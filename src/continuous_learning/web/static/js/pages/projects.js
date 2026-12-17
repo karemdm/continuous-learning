@@ -129,29 +129,32 @@ function render(root, listing, actions, highlight) {
 }
 
 /**
+ * Read the list and draw it.
+ * @param {Object} s - the state of the page: `{root, loaded, actions}` (`loaded`: the last listing, `actions`: see `render`).
+ * @param {string|null} highlight - the id of the card to highlight.
+ */
+async function refreshList(s, highlight) {
+  const { root } = s;
+  try {
+    const listing = await api("/api/project-cards", { quiet: true });
+    const projects = listing.projects.map(listedProject);
+    s.loaded = { ...listing, projects };
+    render(root, s.loaded, s.actions, highlight);
+  } catch (error) {
+    root.querySelector("#projects-loading").hidden = true;
+    root.querySelector("#projects-error").hidden = false;
+    root.querySelector("#projects-error-text").textContent = errorText(error);
+  }
+}
+
+/**
  * Fill the Projects page (called when the page is shown, and again when the language changes).
  * @param {HTMLElement} root - the element that holds the cloned `view-projects` template.
  * @returns {Promise<void>} resolves when the list is shown (or the error is).
  */
 export async function showProjects(root) {
-  let loaded = null;
-  /**
-   * Read the list and draw it.
-   * @param {string|null} highlight - the id of the card to highlight.
-   */
-  async function refresh(highlight) {
-    try {
-      const listing = await api("/api/project-cards", { quiet: true });
-      const projects = listing.projects.map(listedProject);
-      loaded = { ...listing, projects };
-      render(root, loaded, actions, highlight);
-    } catch (error) {
-      root.querySelector("#projects-loading").hidden = true;
-      root.querySelector("#projects-error").hidden = false;
-      root.querySelector("#projects-error-text").textContent = errorText(error);
-    }
-  }
-
+  const s = { root, loaded: null, actions: null };
+  const refresh = (highlight) => refreshList(s, highlight);
   const archive = mountArchive(root, refresh);
   const actions = {
     refresh,
@@ -169,6 +172,7 @@ export async function showProjects(root) {
         refresh(null);
       }),
   };
+  s.actions = actions;
   const create = () =>
     newProjectDialog((project) => {
       showToast(t("ui.project.created_toast", { name: project.name }), { kind: "ok" });
@@ -180,7 +184,7 @@ export async function showProjects(root) {
   const example = () => openExampleDialog(() => refresh(null));
   root.querySelector("#example-project-top").addEventListener("click", example);
   root.querySelector("#onboarding-example").addEventListener("click", example);
-  const redraw = () => loaded && render(root, loaded, actions, null);
+  const redraw = () => s.loaded && render(root, s.loaded, actions, null);
   root.querySelector("#projects-search").addEventListener("input", redraw);
   root.querySelector("#projects-sort").value = readSetting("projects_sort", "updated");
   root.querySelector("#projects-sort").addEventListener("change", (event) => {

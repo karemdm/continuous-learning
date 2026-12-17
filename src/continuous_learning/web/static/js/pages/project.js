@@ -54,6 +54,87 @@ function fillHeader(root, project, section) {
 }
 
 /**
+ * Scroll to the field that adds a class and put the cursor in it.
+ * @param {HTMLElement} root - the page.
+ */
+function focusClassField(root) {
+  const field = root.querySelector("#class-name");
+  field.scrollIntoView({ block: "center" });
+  field.focus();
+}
+
+/**
+ * Read the counts again and draw the next step, the types and the tasks.
+ * @param {Object} s - the state of the page: `{root, section, project}`.
+ * @returns {Promise<void>} resolves when they are drawn.
+ */
+async function showSummary(s) {
+  const q = (selector) => s.root.querySelector(selector);
+  s.project = await withTypes(s.project);
+  mountCurationLink(q("#curation-link"), s.project);  // one line, only when a leak is found
+  await mountProjectSummary(
+    { nextStep: q("#next-step"), metrics: q("#project-metrics"), labels: q("#project-labels"), progress: q("#project-progress"), types: q("#project-types"), tasks: q("#project-tasks"), classes: q("#project-classes") },
+    s.project,
+    { onAddClasses: () => addClasses(s), onTypeAdded: () => typeAdded(s) },
+  );
+}
+
+/**
+ * Open the field that adds classes (the classes are managed in Settings, which opens on the field).
+ * @param {Object} s - the state of the page.
+ */
+function addClasses(s) {
+  if (s.section !== "settings") {
+    window.location.hash = projectHref(s.project.id, "settings", null, null, { focus: "classes" });
+    return;
+  }
+  focusClassField(s.root);
+}
+
+/**
+ * Draw the page again after a type was added.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the page is drawn.
+ */
+async function typeAdded(s) {
+  s.project = await withTypes(s.project);
+  draw(s);
+}
+
+/**
+ * Draw everything that depends on the annotation type in use: the classes panel (Settings) and the next step,
+ * the types and the tasks.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the summary is drawn.
+ */
+async function draw(s) {
+  const { root } = s;
+  const q = (selector) => root.querySelector(selector);
+  fillHeader(root, s.project, s.section);
+  if (s.section !== "settings") {
+    return showSummary(s);
+  }
+  const panel = q("#class-panel");
+  const first = panel.hidden;
+  if (first) {
+    q("#project-danger").hidden = true;  // the sections below the types wait for them, so nothing moves under the pointer
+  }
+  await showSummary(s);  // draws Annotation types, which sit above the classes
+  if (!root.isConnected) {
+    return;  // the person already went elsewhere
+  }
+  q("#project-danger").hidden = false;
+  panel.hidden = false;
+  mountClassPanel(panel, s.project, () => showSummary(s));
+  mountProjectInstructions(q("#project-instructions"), s.project);
+  mountCheckSettings(q("#project-checks"), s.project);  // the thresholds of the geometry checks, with a type of shapes
+  if (first && readQuery(window.location.hash).focus === "classes") {  // "Add classes" of the Overview, once
+    window.history.replaceState(null, "", withQueryKey(window.location.hash, "focus", ""));
+    focusClassField(root);
+  }
+}
+
+/**
  * Show a page of the project named by the address.
  * @param {HTMLElement} root - the element that holds the cloned `view-project` template.
  * @param {string} id - the project id taken from the address.
@@ -81,84 +162,19 @@ export async function showProject(root, id, section) {
     root.querySelector("#project-error").hidden = false;
     return;
   }
-  const q = (selector) => root.querySelector(selector);
-
-  /**
-   * Read the counts again and draw the next step, the types and the tasks.
-   * @returns {Promise<void>} resolves when they are drawn.
-   */
-  async function showSummary() {
-    project = await withTypes(project);
-    mountCurationLink(q("#curation-link"), project);  // one line, only when a leak is found
-    await mountProjectSummary(
-      { nextStep: q("#next-step"), metrics: q("#project-metrics"), labels: q("#project-labels"), progress: q("#project-progress"), types: q("#project-types"), tasks: q("#project-tasks"), classes: q("#project-classes") },
-      project,
-      {
-        onAddClasses: () => {
-          if (section !== "settings") {
-            window.location.hash = projectHref(project.id, "settings", null, null, { focus: "classes" });  // the classes are managed in Settings, which opens on the field
-            return;
-          }
-          focusClassField();
-        },
-        onTypeAdded: async () => {
-          project = await withTypes(project);
-          draw();
-        },
-      },
-    );
-  }
-
-  /**
-   * Scroll to the field that adds a class and put the cursor in it.
-   */
-  function focusClassField() {
-    const field = q("#class-name");
-    field.scrollIntoView({ block: "center" });
-    field.focus();
-  }
-
-  /**
-   * Draw everything that depends on the annotation type in use: the classes panel (Settings) and the next step,
-   * the types and the tasks.
-   * @returns {Promise<void>} resolves when the summary is drawn.
-   */
-  async function draw() {
-    fillHeader(root, project, section);
-    if (section !== "settings") {
-      return showSummary();
-    }
-    const panel = q("#class-panel");
-    const first = panel.hidden;
-    if (first) {
-      q("#project-danger").hidden = true;  // the sections below the types wait for them, so nothing moves under the pointer
-    }
-    await showSummary();  // draws Annotation types, which sit above the classes
-    if (!root.isConnected) {
-      return;  // the person already went elsewhere
-    }
-    q("#project-danger").hidden = false;
-    panel.hidden = false;
-    mountClassPanel(panel, project, () => showSummary());
-    mountProjectInstructions(q("#project-instructions"), project);
-    mountCheckSettings(q("#project-checks"), project);  // the thresholds of the geometry checks, with a type of shapes
-    if (first && readQuery(window.location.hash).focus === "classes") {  // "Add classes" of the Overview, once
-      window.history.replaceState(null, "", withQueryKey(window.location.hash, "focus", ""));
-      focusClassField();
-    }
-  }
-
+  const s = { root, section, project };
   setCurrentProject(project);
-  draw().finally(stopLoading);
+  draw(s).finally(stopLoading);
+  const q = (selector) => root.querySelector(selector);
   q("#project-edit").addEventListener("click", () =>
-    editProjectDialog(project, "name", async (saved) => {
-      project = await withTypes(saved);
+    editProjectDialog(s.project, "name", async (saved) => {
+      s.project = await withTypes(saved);
       setCurrentProject(saved);
-      fillHeader(root, project, section);
+      fillHeader(root, s.project, section);
     }),
   );
   q("#project-delete").addEventListener("click", () =>
-    deleteProjectDialog(project, () => {
+    deleteProjectDialog(s.project, () => {
       setCurrentProject(null);
       window.location.hash = "#/projects";
     }),

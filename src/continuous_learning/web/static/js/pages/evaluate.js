@@ -133,6 +133,72 @@ function drawNext(project, card, suggesting, cards) {
 }
 
 /**
+ * Measure a version again, then read it and draw the page once more.
+ * @param {Object} s - the state of the sections.
+ * @param {Object} card - the version shown.
+ * @returns {Promise<void>} settles when the page is drawn again, or at once when nothing was measured.
+ */
+async function remeasure(s, card) {
+  const made = await measureAgain({ base: s.data.base, number: card.number, host: s.errorsHost, signal: s.signal });
+  if (made) {
+    const fresh = await api(`${s.data.base}/models/${card.number}`, { quiet: true });
+    s.cards.splice(s.cards.findIndex((item) => item.number === card.number), 1, fresh);
+    s.groups.cache.clear();  // a new measure changes the groups too
+    paintMeasure(s);
+  }
+}
+
+/**
+ * Open the list of the box errors of a version.
+ * @param {Object} s - the state of the sections.
+ * @param {Object} card - the version shown.
+ * @param {string} [classId] - the class to start on (anything else means all of them).
+ */
+function openErrors(s, card, classId = "") {
+  const errors = createBoxErrors({ base: s.data.base, number: card.number, classes: s.project.classes, classId: typeof classId === "string" ? classId : "" });
+  s.errorsHost.replaceChildren(errors.element);
+  errors.open();
+  errors.element.scrollIntoView({ block: "start" });
+}
+
+/**
+ * Draw the measure of the version picked.
+ * @param {Object} s - the state of the sections.
+ */
+function paintMeasure(s) {
+  const { cards, project, data, groups, likely, threshold } = s;
+  const card = cards.find((item) => item.number === s.shown);
+  s.nextHost.replaceChildren(...(card ? [drawNext(project, card, data.suggesting, cards)] : []));
+  if (!card) {
+    s.subtitle.textContent = "";
+    s.measure.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));
+    return;
+  }
+  showGroups(groups, card);
+  if (s.shapes) {
+    const kept = { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) };
+    s.subtitle.textContent = isUnscored(card.measure) ? t("ui.evaluate.mask.model_unscored", kept) : t("ui.evaluate.mask.model_on", kept);
+    s.errorsHost.replaceChildren();
+    s.measure.replaceChildren(drawMaskMeasure(card, project.classes, { base: data.base, dataHref: s.dataHref, reference: data.reference?.total ?? null, onMeasure: () => remeasure(s, card), leaveOut: data.leaveOut }));
+    return;
+  }
+  if (s.boxes) {
+    s.subtitle.textContent = t("ui.evaluate.box.model_on", { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) });
+    s.errorsHost.replaceChildren();
+    s.errorsButton.onclick = () => openErrors(s, card);
+    s.errorsButton.hidden = measureStatus(card.measure ?? { status: "none" }) === "none";
+    s.measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref: s.dataHref, onErrors: (classId) => openErrors(s, card, classId), onMeasure: () => remeasure(s, card), leaveOut: data.leaveOut }));
+    return;
+  }
+  s.subtitle.textContent = t("ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 });
+  showLikely(likely, card);
+  if (threshold) {
+    showThreshold(threshold, card);
+  }
+  s.measure.replaceChildren(drawMeasure(card, project.classes, s.view, () => paintMeasure(s)));
+}
+
+/**
  * Mount the sections.
  * @param {HTMLElement} root - the page.
  * @param {Object} project - the project with its types.
@@ -141,8 +207,6 @@ function drawNext(project, card, suggesting, cards) {
  */
 function mountEvaluate(root, project, data, signal) {
   const cards = data.info.models;
-  const view = { mode: "counts" };
-  let shown = cards.find((card) => card.number === data.suggesting)?.number ?? cards[0]?.number ?? null;
   const body = root.querySelector("#evaluate-body");
   if (cards.length === 0) {
     body.replaceChildren(drawNoVersions(project));
@@ -152,91 +216,31 @@ function mountEvaluate(root, project, data, signal) {
     body.replaceChildren(drawNoReference(project, data.labeled));
     return;
   }
-  const select = el("select", { class: "input", id: "evaluate-model", onchange: () => {
-    shown = Number(select.value);
-    paintMeasure();
-  } }, ...cards.map((card) => el("option", { value: String(card.number), text: `m${card.number} · ${versionName(card, data.families)}${card.number === data.current ? ` · ${t("ui.models.versions.current")}` : ""}` })));
-  if (shown !== null) {
-    select.value = String(shown);
-  }
-  const measure = el("div", { class: "eval-body" });
-  const subtitle = el("p", { class: "muted" });
   const shapes = SHAPE_TYPES.has(project.type);
   const boxes = BOX_TYPES.has(project.type);
   const objects = boxes || shapes;
-  const errorsHost = el("div", { class: "errors-host" });
-  const errorsButton = el("button", { type: "button", class: "btn btn-ghost btn-sm", hidden: true }, icon("eye"), el("span", { text: t("ui.evaluate.errors.see") }));
-  const dataHref = reserveHref();
-  const nextHost = el("div", { class: "evaluate-next-host" });
-  const flagLine = el("p", { class: "muted mark-line", role: "note", hidden: true });  // images kept to measure that are flagged
-  const groups = createGroups(project, data.base);
-  const options = objects ? createEvaluateOptions(data.base, data.leaveOut, (value) => {
-    data.leaveOut = value;
-    groups.cache.clear();  // the groups follow the choice
-    paintMeasure();
-  }, shapes) : null;
-  const likely = objects ? null : createLikely(project, data.base);  // the Likely level of classification and anomaly
-  const threshold = project.type === ANOMALY ? createThreshold(data.base) : null;  // the threshold chosen by a goal
-  drawFlaggedReference(flagLine, project);
-
-  /**
-   * Draw the measure of the version picked.
-   */
-  function paintMeasure() {
-    const card = cards.find((item) => item.number === shown);
-    nextHost.replaceChildren(...(card ? [drawNext(project, card, data.suggesting, cards)] : []));
-    if (!card) {
-      subtitle.textContent = "";
-      measure.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));
-      return;
-    }
-    showGroups(groups, card);
-    if (shapes) {
-      const kept = { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) };
-      subtitle.textContent = isUnscored(card.measure) ? t("ui.evaluate.mask.model_unscored", kept) : t("ui.evaluate.mask.model_on", kept);
-      errorsHost.replaceChildren();
-      const onMeasure = async () => {
-        const made = await measureAgain({ base: data.base, number: card.number, host: errorsHost, signal });
-        if (made) {
-          const fresh = await api(`${data.base}/models/${card.number}`, { quiet: true });
-          cards.splice(cards.findIndex((item) => item.number === card.number), 1, fresh);
-          groups.cache.clear();  // a new measure changes the groups too
-          paintMeasure();
-        }
-      };
-      measure.replaceChildren(drawMaskMeasure(card, project.classes, { base: data.base, dataHref, reference: data.reference?.total ?? null, onMeasure, leaveOut: data.leaveOut }));
-      return;
-    }
-    if (boxes) {
-      subtitle.textContent = t("ui.evaluate.box.model_on", { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) });
-      errorsHost.replaceChildren();
-      const onErrors = (classId = "") => {
-        const view = createBoxErrors({ base: data.base, number: card.number, classes: project.classes, classId: typeof classId === "string" ? classId : "" });
-        errorsHost.replaceChildren(view.element);
-        view.open();
-        view.element.scrollIntoView({ block: "start" });
-      };
-      const onMeasure = async () => {
-        const made = await measureAgain({ base: data.base, number: card.number, host: errorsHost, signal });
-        if (made) {
-          const fresh = await api(`${data.base}/models/${card.number}`, { quiet: true });
-          cards.splice(cards.findIndex((item) => item.number === card.number), 1, fresh);
-          groups.cache.clear();  // a new measure changes the groups too
-          paintMeasure();
-        }
-      };
-      errorsButton.onclick = () => onErrors();
-      errorsButton.hidden = measureStatus(card.measure ?? { status: "none" }) === "none";
-      measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref, onErrors, onMeasure, leaveOut: data.leaveOut }));
-      return;
-    }
-    subtitle.textContent = t("ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 });
-    showLikely(likely, card);
-    if (threshold) {
-      showThreshold(threshold, card);
-    }
-    measure.replaceChildren(drawMeasure(card, project.classes, view, paintMeasure));
+  const s = {
+    cards, project, data, signal, shapes, boxes,
+    view: { mode: "counts" },
+    shown: cards.find((card) => card.number === data.suggesting)?.number ?? cards[0]?.number ?? null,
+    measure: el("div", { class: "eval-body" }),
+    subtitle: el("p", { class: "muted" }),
+    errorsHost: el("div", { class: "errors-host" }),
+    errorsButton: el("button", { type: "button", class: "btn btn-ghost btn-sm", hidden: true }, icon("eye"), el("span", { text: t("ui.evaluate.errors.see") })),
+    dataHref: reserveHref(),
+    nextHost: el("div", { class: "evaluate-next-host" }),
+    groups: createGroups(project, data.base),
+    likely: objects ? null : createLikely(project, data.base),  // the Likely level of classification and anomaly
+    threshold: project.type === ANOMALY ? createThreshold(data.base) : null,  // the threshold chosen by a goal
+  };
+  const select = el("select", { class: "input", id: "evaluate-model", onchange: (event) => pickVersion(s, event.target) }, ...cards.map((card) => el("option", { value: String(card.number), text: `m${card.number} · ${versionName(card, data.families)}${card.number === data.current ? ` · ${t("ui.models.versions.current")}` : ""}` })));
+  if (s.shown !== null) {
+    select.value = String(s.shown);
   }
+  const flagLine = el("p", { class: "muted mark-line", role: "note", hidden: true });  // images kept to measure that are flagged
+  const options = objects ? createEvaluateOptions(data.base, data.leaveOut, (value) => leaveOutChanged(s, value), shapes) : null;
+  drawFlaggedReference(flagLine, project);
+  const { subtitle, errorsButton, errorsHost, groups, likely, threshold, measure, nextHost } = s;
 
   const referenceBody = objects ? el("p", { text: t("ui.evaluate.reference.total", { count: data.reference.total, shown: formatNumber(data.reference.total) }) }) : drawReferenceSet(data.reference, project.classes, FLOOR);
   const referenceSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-reference-title" }, el("h2", { id: "evaluate-reference-title", text: t(objects ? "ui.evaluate.box.reference_title" : "ui.evaluate.reference.title") }), referenceBody);
@@ -244,7 +248,79 @@ function mountEvaluate(root, project, data, signal) {
   const points = shapes ? [] : curvePoints(cards, data.current, data.families);
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, boxes ? BOX_CURVE : project.type === ANOMALY ? ANOMALY_CURVE : undefined) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
   body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, ...(threshold ? [threshold.element] : []), errorsHost, groups.element, ...(likely ? [likely.element] : []), ...(shapes ? [] : [curveSection]), nextHost);
-  paintMeasure();
+  paintMeasure(s);
+}
+
+/**
+ * Show another version in the measure, after the person picked it.
+ * @param {Object} s - the state of the sections.
+ * @param {HTMLSelectElement} select - the picker.
+ */
+function pickVersion(s, select) {
+  s.shown = Number(select.value);
+  paintMeasure(s);
+}
+
+/**
+ * Draw the measure again after the choice to leave difficult objects out changed.
+ * @param {Object} s - the state of the sections.
+ * @param {boolean} value - the new choice.
+ */
+function leaveOutChanged(s, value) {
+  s.data.leaveOut = value;
+  s.groups.cache.clear();  // the groups follow the choice
+  paintMeasure(s);
+}
+
+/**
+ * Read the project and the families, then draw the page (or the notice when the type cannot learn yet).
+ * @param {HTMLElement} root - the page.
+ * @param {Object} shown - the project shown (id only).
+ * @param {AbortSignal} signal - aborting it stops the page.
+ * @param {Array} answer - `[project, families answer]`.
+ * @returns {Promise<void>} settles when the page is drawn.
+ */
+async function drawPage(root, shown, signal, [project, answer]) {
+  const loading = root.querySelector("#evaluate-loading");
+  root.querySelector("#evaluate-project").textContent = project.name;
+  const families = visibleFamilies(answer);
+  if (!learnsKind(families, project.type)) {  // no learning family for the type: its models route is not called
+    if (!signal.aborted) {
+      loading.hidden = true;
+      root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id, "evaluate"));
+    }
+    return;
+  }
+  const data = await loadEvaluate(project, families);
+  if (signal.aborted) {
+    return;
+  }
+  loading.hidden = true;
+  mountEvaluate(root, project, data, signal);
+}
+
+/**
+ * Show why the page could not be drawn.
+ * @param {HTMLElement} root - the page.
+ * @param {Object} shown - the project shown (id only).
+ * @param {AbortSignal} signal - aborting it ends the page, so nothing is shown.
+ * @param {Error} error - what went wrong.
+ */
+function failPage(root, shown, signal, error) {
+  if (signal.aborted) {
+    return;
+  }
+  if (error.status === 404 && error.code === "project_not_found") {
+    setCurrentProject(null);
+    return;
+  }
+  root.querySelector("#evaluate-loading").hidden = true;
+  if (isTypeSoon(error)) {  // models of this type come later: a notice with links, not an error
+    root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id, "evaluate"));
+    return;
+  }
+  root.querySelector("#evaluate-error-text").textContent = errorText(error);
+  root.querySelector("#evaluate-error").hidden = false;
 }
 
 /**
@@ -265,39 +341,8 @@ export function showEvaluate(root, restart) {
   const loading = root.querySelector("#evaluate-loading");
   const stopLoading = startLoading(loading, "cards", restart, 0);
   Promise.all([api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes), api("/api/families", { quiet: true })])
-    .then(async ([project, answer]) => {
-      root.querySelector("#evaluate-project").textContent = project.name;
-      const families = visibleFamilies(answer);
-      if (!learnsKind(families, project.type)) {  // no learning family for the type: its models route is not called
-        if (!signal.aborted) {
-          loading.hidden = true;
-          root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id, "evaluate"));
-        }
-        return;
-      }
-      const data = await loadEvaluate(project, families);
-      if (signal.aborted) {
-        return;
-      }
-      loading.hidden = true;
-      mountEvaluate(root, project, data, signal);
-    })
-    .catch((error) => {
-      if (signal.aborted) {
-        return;
-      }
-      if (error.status === 404 && error.code === "project_not_found") {
-        setCurrentProject(null);
-        return;
-      }
-      loading.hidden = true;
-      if (isTypeSoon(error)) {  // models of this type come later: a notice with links, not an error
-        root.querySelector("#evaluate-body").replaceChildren(drawTypeSoon(shown.id, "evaluate"));
-        return;
-      }
-      root.querySelector("#evaluate-error-text").textContent = errorText(error);
-      root.querySelector("#evaluate-error").hidden = false;
-    });
+    .then((answer) => drawPage(root, shown, signal, answer))
+    .catch((error) => failPage(root, shown, signal, error));
   return () => {
     stopLoading();
     controller.abort();
