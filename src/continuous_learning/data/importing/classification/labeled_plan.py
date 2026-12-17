@@ -18,7 +18,6 @@ from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
     TEACH_ALL,
 )
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.masks import Pairs, confirm_pairs, find_pairs
 from continuous_learning.labeling.classes.filters import (
     ensure_box_type,
@@ -26,6 +25,7 @@ from continuous_learning.labeling.classes.filters import (
     ensure_shape_type,
 )
 from continuous_learning.projects.classes import Classes, find
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import (
     CLASSIFICATION,
     ProjectClass,

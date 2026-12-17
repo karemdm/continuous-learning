@@ -13,7 +13,6 @@ import pytest
 
 from continuous_learning.core.scheduler import Job, Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
@@ -26,6 +25,7 @@ from continuous_learning.ml.segmentation import segment
 from continuous_learning.ml.versions.models import numbers, read_card, reserve_number, version_dir, write_card
 from continuous_learning.ml.versions.versions import list_runs, read_answers, write_current
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
 WAIT = 60

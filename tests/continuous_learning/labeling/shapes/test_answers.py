@@ -6,10 +6,10 @@ import pytest
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable
 from continuous_learning.core.storage import write_json
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
+from continuous_learning.projects.image_records import ImageRecord
 
 
 def image_id(number):

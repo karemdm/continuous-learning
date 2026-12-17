@@ -44,8 +44,8 @@ from continuous_learning.data.formats.box_scan import (
 )
 from continuous_learning.data.formats.boxes import PIXEL_DIGITS, VOC_FOLDER, BoxImage, number
 from continuous_learning.data.formats.cvat import cvat_xml, parse_xml
-from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 from continuous_learning.labeling.boxes.boxes import FLAGS
+from continuous_learning.projects.image_records import EXTENSIONS, Candidate
 from continuous_learning.projects.project_models import ProjectClass
 
 FILE_MAX = 64 * 1024 * 1024  # an XML larger than this is not read

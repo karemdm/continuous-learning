@@ -19,10 +19,10 @@ from pathlib import Path
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.media.image_records import IMAGES_FILE, MASKS_FOLDER, STORE_FOLDER
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection.card import licences_of
 from continuous_learning.ml.versions.models import CARD_FILE
+from continuous_learning.projects.image_records import IMAGES_FILE, MASKS_FOLDER, STORE_FOLDER
 
 IMAGES_PREFIX = "images/"
 MASKS_PREFIX = IMAGES_PREFIX + MASKS_FOLDER + "/"

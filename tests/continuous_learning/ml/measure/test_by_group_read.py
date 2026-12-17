@@ -2,7 +2,6 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors_ml import GroupsNotAvailable
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.measure import by_group as bg
 from continuous_learning.ml.measure import by_group_read as reader
@@ -10,6 +9,7 @@ from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, MEASURED, NO
 from continuous_learning.ml.segmentation.measure import KeptMatches
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_answers
+from continuous_learning.projects.image_records import ImageRecord
 
 
 def record(image_id, group):

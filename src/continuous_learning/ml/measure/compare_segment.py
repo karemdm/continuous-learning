@@ -43,7 +43,6 @@ import numpy as np
 from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import kept_apart
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.detection.box_matching import ClassMatches
@@ -83,6 +82,7 @@ from continuous_learning.ml.segmentation.measure import (
     read_matches,
 )
 from continuous_learning.ml.versions.models import version_card, version_dir
+from continuous_learning.projects.image_records import ImageRecord
 
 IOU = 0.5
 

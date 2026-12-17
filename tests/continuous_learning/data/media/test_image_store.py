@@ -15,8 +15,8 @@ from continuous_learning.core.errors_projects import DamagedFile, ProjectBusy, P
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media import image_collect, image_ingest
 from continuous_learning.data.media.image_collect import collect, hash_file
-from continuous_learning.data.media.image_records import IN_MEMORY_MAX
 from continuous_learning.data.media.images import Images
+from continuous_learning.projects.image_records import IN_MEMORY_MAX
 from continuous_learning.projects.projects import Projects
 
 

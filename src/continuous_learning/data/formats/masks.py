@@ -60,7 +60,6 @@ from continuous_learning.data.formats.shapes import (
     shape_mask,
 )
 from continuous_learning.data.formats.yolo import read_names
-from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 from continuous_learning.data.media.masks import (
     IMAGE_FOLDERS,
     MASK_EXTENSIONS,
@@ -71,6 +70,7 @@ from continuous_learning.data.media.masks import (
     find_pairs,
 )
 from continuous_learning.labeling.shapes.shapes import class_map
+from continuous_learning.projects.image_records import EXTENSIONS, Candidate
 from continuous_learning.projects.project_models import ProjectClass
 
 SMOOTHED = 255  # the value a smoothed 0/255 mask is read as

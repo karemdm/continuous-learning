@@ -32,9 +32,9 @@ from pathlib import Path
 from typing import Any
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 from continuous_learning.data.media.thumbnails import read_image
 from continuous_learning.labeling.boxes.boxes import FLAGS
+from continuous_learning.projects.image_records import EXTENSIONS, Candidate
 
 COCO = "coco"
 

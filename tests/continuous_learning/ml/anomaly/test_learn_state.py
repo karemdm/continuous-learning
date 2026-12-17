@@ -5,7 +5,6 @@ import pytest
 from PIL import Image
 
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import MIN_NORMAL
@@ -18,6 +17,7 @@ from continuous_learning.ml.anomaly.learn_state import (
     normal_class,
 )
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import ANOMALY
 from continuous_learning.projects.projects import Projects
 

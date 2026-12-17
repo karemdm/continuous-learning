@@ -19,11 +19,11 @@ from continuous_learning.core.errors_projects import (
     TypeNotFound,
 )
 from continuous_learning.core.storage import write_json
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask
 from continuous_learning.labeling.shapes.mask_pixels import iou, mask_name
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput, polygon_of
+from continuous_learning.projects.image_records import ImageRecord
 
 
 def image_id(number):

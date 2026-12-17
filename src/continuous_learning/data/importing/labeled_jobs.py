@@ -24,11 +24,11 @@ from continuous_learning.data.importing.classification.labeled_plan import (
 )
 from continuous_learning.data.importing.jobs import place_in_task, target_params
 from continuous_learning.data.importing.reference_split import PURPOSES
-from continuous_learning.data.media.image_records import Candidate, ImportReport
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.checks.scan import issue_counts
 from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects.image_records import Candidate, ImportReport
 from continuous_learning.projects.tasks import ImportTarget
 
 

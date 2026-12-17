@@ -11,7 +11,6 @@ from PIL import Image
 
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
@@ -32,6 +31,7 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.versions.models import list_cards, version_dir
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import ANOMALY
 from continuous_learning.projects.projects import Projects
 

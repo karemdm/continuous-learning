@@ -5,7 +5,6 @@ from functools import partial
 
 from continuous_learning.core.errors_labels import InvalidProvenance, InvalidRequest
 from continuous_learning.core.errors_projects import TypeNotAvailable
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.boxes import (
     BOX,
 )
@@ -35,6 +34,7 @@ from continuous_learning.labeling.shapes.shapes import (
     SHAPE_KINDS,
     mask_paths,
 )
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import CLASSIFICATION
 
 

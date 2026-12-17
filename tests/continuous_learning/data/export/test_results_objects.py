@@ -9,9 +9,9 @@ from continuous_learning.data.export.results_objects import (
     pixels,
     segmentation,
 )
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.shapes.mask_files import write_mask
 from continuous_learning.labeling.shapes.mask_pixels import encode_png
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import ProjectClass
 
 IMAGE = "a" * 16

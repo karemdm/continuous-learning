@@ -11,7 +11,7 @@ import threading
 from pathlib import Path
 
 from continuous_learning.core.storage import backup_of
-from continuous_learning.data.media.image_records import IMAGES_FILE
+from continuous_learning.projects.image_records import IMAGES_FILE
 from continuous_learning.projects.task_models import TASKS_FILE
 
 DATA_FILES: tuple[str, ...] = (TASKS_FILE, IMAGES_FILE)

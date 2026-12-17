@@ -35,7 +35,7 @@ from continuous_learning.core.errors_data import (
     TooFewColumns,
 )
 from continuous_learning.data.importing.classification.labeled_plan import Scan
-from continuous_learning.data.media.image_records import Candidate
+from continuous_learning.projects.image_records import Candidate
 
 ENCODING = "utf-8-sig"  # reads UTF-8 with or without the byte order mark
 FALLBACK_ENCODING = "cp1252"  # what Excel writes on a Portuguese Windows

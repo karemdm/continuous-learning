@@ -22,13 +22,13 @@ from pathlib import Path
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import CacheBusy
 from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.image_trash_file import read_trash
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core import cleanup
 from continuous_learning.ml.core.patch_cache import drop_patches
 from continuous_learning.ml.embeddings.embeddings import drop_everywhere
+from continuous_learning.projects.image_records import ImageRecord
 
 
 def image_records(images: Images, project_id: str) -> list[ImageRecord]:

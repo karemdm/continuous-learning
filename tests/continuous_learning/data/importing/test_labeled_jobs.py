@@ -12,8 +12,8 @@ from continuous_learning.data.importing.labeled_jobs import (
     labeled_params,
     outcome_counts,
 )
-from continuous_learning.data.media.image_records import ImportReport
 from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
+from continuous_learning.projects.image_records import ImportReport
 
 
 class FakeImages:

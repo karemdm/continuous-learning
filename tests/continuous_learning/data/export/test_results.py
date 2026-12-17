@@ -17,11 +17,11 @@ from continuous_learning.data.export.results import (
     plan_results,
     submit_results,
 )
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
 
 WAIT = 20

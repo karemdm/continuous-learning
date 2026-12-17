@@ -2,8 +2,8 @@
 
 import time
 
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.projects.image_records import Candidate
 
 WAIT = 60
 

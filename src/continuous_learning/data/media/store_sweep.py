@@ -8,7 +8,7 @@ A file counts only when its name starts with an id and a dot; any other file or 
 from collections.abc import Iterator, Set
 from pathlib import Path
 
-from continuous_learning.data.media.image_records import ID_LENGTH, ID_PATTERN
+from continuous_learning.projects.image_records import ID_LENGTH, ID_PATTERN
 
 
 def file_id(path: Path) -> str | None:

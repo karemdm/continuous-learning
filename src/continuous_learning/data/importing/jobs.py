@@ -16,8 +16,8 @@ from continuous_learning.core.job_entry import Cleanup, Run
 from continuous_learning.core.scheduler import ACTIVE_STATES, Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.image_collect import collect
-from continuous_learning.data.media.image_records import Candidate, ImportReport, Spooled
 from continuous_learning.data.media.images import Images
+from continuous_learning.projects.image_records import Candidate, ImportReport, Spooled
 from continuous_learning.projects.tasks import ImportTarget
 
 IMPORT_IMAGES = "import_images"

@@ -55,10 +55,10 @@ from continuous_learning.data.export.training_manifest import build_training_man
 from continuous_learning.data.export.training_masks import MASK_OUTPUTS, write_mask_parts
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import shapes as shape_formats
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.masks import GROUND_TRUTH_FOLDER
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import (
     ANOMALY,
     CLASSIFICATION,

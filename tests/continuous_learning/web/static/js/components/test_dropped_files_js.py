@@ -3,7 +3,7 @@ import json
 
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, node_run
 
-from continuous_learning.data.media.image_records import EXTENSIONS
+from continuous_learning.projects.image_records import EXTENSIONS
 
 MODULE = ("components", "dropped-files.js")
 

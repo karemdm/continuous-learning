@@ -15,7 +15,7 @@ from pathlib import Path
 
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.data.media.image_records import FORMAT_VERSION, ImageRecord
+from continuous_learning.projects.image_records import FORMAT_VERSION, ImageRecord
 
 TRASH_FILE = "image_trash.json"
 

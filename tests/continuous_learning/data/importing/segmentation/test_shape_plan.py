@@ -34,12 +34,12 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
     reaches_outside,
     scan_shapes,
 )
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_pixels import rle_encode
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
 WIDTH, HEIGHT = 60, 40

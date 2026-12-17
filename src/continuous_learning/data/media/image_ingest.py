@@ -24,7 +24,10 @@ from continuous_learning.data.media.image_collect import (
     upload_folder,
 )
 from continuous_learning.data.media.image_parallel import AHEAD_PER_WORKER, Prepared, Probe, worker_count
-from continuous_learning.data.media.image_records import (
+from continuous_learning.data.media.image_store import ImageStore
+from continuous_learning.data.media.masks import BMP_SUFFIX, Pairs, convert_bmp, find_pairs, read_mask
+from continuous_learning.data.media.thumbnails import FORMATS, ImageInfo, read_image
+from continuous_learning.projects.image_records import (
     CHUNK,
     EXTENSIONS,
     ID_LENGTH,
@@ -45,9 +48,6 @@ from continuous_learning.data.media.image_records import (
     Spooled,
     _Run,
 )
-from continuous_learning.data.media.image_store import ImageStore
-from continuous_learning.data.media.masks import BMP_SUFFIX, Pairs, convert_bmp, find_pairs, read_mask
-from continuous_learning.data.media.thumbnails import FORMATS, ImageInfo, read_image
 
 
 class ImageIngest(ImageStore):

@@ -14,7 +14,7 @@ from tests.continuous_learning.web.page_helpers import (
 )
 
 from continuous_learning.core.errors import texts
-from continuous_learning.data.media.image_records import EXTENSIONS
+from continuous_learning.projects.image_records import EXTENSIONS
 from continuous_learning.web import pages
 from continuous_learning.web.pages import PROJECT_SECTIONS, STATIC_DIR
 

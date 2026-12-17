@@ -26,7 +26,6 @@ from pathlib import Path
 from continuous_learning.core.errors_projects import CacheNotClearable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.media.image_records import THUMBS_FOLDER
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.install import CACHE_FOLDER
@@ -34,6 +33,7 @@ from continuous_learning.ml.catalog.weights import WEIGHTS_FOLDER
 from continuous_learning.ml.core import cleanup, purge
 from continuous_learning.ml.core.run_folder import RUNS_DIR
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER
+from continuous_learning.projects.image_records import THUMBS_FOLDER
 from continuous_learning.projects.project_models import TRASH_FOLDER
 
 WEIGHTS = "weights"

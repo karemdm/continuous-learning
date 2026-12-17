@@ -20,7 +20,6 @@ from PIL import Image
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.examples import Examples
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
@@ -32,6 +31,7 @@ from continuous_learning.ml.learning.auto_learn import AutoLearn, AutoMemory
 from continuous_learning.ml.learning.auto_learn_setting import AutoLearnSetting, write_auto_learn
 from continuous_learning.ml.learning.learn import submit_learn
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
 FORMAT_BY_EXTENSION = {

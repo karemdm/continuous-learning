@@ -15,7 +15,7 @@ from continuous_learning.data.export.training_manifest import (
     objects_key,
     part_of,
 )
-from continuous_learning.data.media.image_records import ImageRecord
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import Project, ProjectClass
 
 

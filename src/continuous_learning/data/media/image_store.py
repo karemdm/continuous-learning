@@ -9,7 +9,10 @@ from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_projects import DamagedFile, ProjectBusy
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.media.exclusions import Exclusions
-from continuous_learning.data.media.image_records import (
+from continuous_learning.data.media.image_trash_file import TRASH_FILE, read_trash
+from continuous_learning.data.media.store_sweep import unlisted
+from continuous_learning.data.media.thumbnails import read_image, thumb_name
+from continuous_learning.projects.image_records import (
     FORMAT_VERSION,
     ID_PATTERN,
     IMAGES_FILE,
@@ -21,9 +24,6 @@ from continuous_learning.data.media.image_records import (
     RemovalListener,
     _Run,
 )
-from continuous_learning.data.media.image_trash_file import TRASH_FILE, read_trash
-from continuous_learning.data.media.store_sweep import unlisted
-from continuous_learning.data.media.thumbnails import read_image, thumb_name
 from continuous_learning.projects.project_models import TRASH_FOLDER
 from continuous_learning.projects.projects import Projects
 

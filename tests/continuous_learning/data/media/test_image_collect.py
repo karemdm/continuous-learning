@@ -16,7 +16,7 @@ from continuous_learning.data.media.image_collect import (
     hash_file,
     upload_folder,
 )
-from continuous_learning.data.media.image_records import BATCH, Candidate
+from continuous_learning.projects.image_records import BATCH, Candidate
 
 
 @pytest.fixture

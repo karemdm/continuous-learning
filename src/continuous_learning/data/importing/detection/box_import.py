@@ -87,7 +87,6 @@ from continuous_learning.data.importing.reference_split import (
     default_seed,
     group_of,
 )
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput, clean_import
 from continuous_learning.labeling.classes.constants import IMPORT, KEPT, REPLACED
@@ -95,6 +94,7 @@ from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERE
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import DETECTION
 from continuous_learning.projects.tasks import ImportTarget
 
