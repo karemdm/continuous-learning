@@ -1,0 +1,1 @@
+- Label: the counts of the side panel tabs are badges on the same line, and the four tabs fit the panel.

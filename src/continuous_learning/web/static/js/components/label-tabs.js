@@ -7,6 +7,7 @@
  */
 
 import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 
 let counter = 0;
@@ -26,7 +27,7 @@ function paintTabs({ tabs, buttons, list, current }) {
     button.setAttribute("aria-selected", String(chosen));
     button.tabIndex = chosen ? 0 : -1;
     const count = tab.count ? tab.count() : null;
-    button.replaceChildren(t(tab.label), ...(count === null ? [] : [" ", el("span", { class: "tab-count", text: String(count) })]));
+    button.replaceChildren(t(tab.label), ...(count ? [el("span", { class: "count", text: formatNumber(count) })] : []));
     tab.panel.hidden = !chosen;
   }
   list.setAttribute("aria-label", t("ui.label.panel"));
@@ -54,7 +55,7 @@ function showTab(bar, id, byPerson = false) {
  * Create the tabs.
  * @param {Object} options - how it works.
  * @param {Array<{id: string, label: string, panel: HTMLElement, count?: Function}>} options.tabs - the tabs: `label`
- *   is a text key; `count`, when given, gives the number shown after the name (mono, muted), or null for none.
+ *   is a text key; `count`, when given, gives the number shown after the name in a count badge (none for 0 or null).
  * @param {string} options.initial - the id of the tab to show first.
  * @param {Function} [options.onChange] - called with the id when the person chooses a tab.
  * @returns {Object} the tabs: `element` (tab list and panels), `show(id)`, `current()` and `refresh()`.
