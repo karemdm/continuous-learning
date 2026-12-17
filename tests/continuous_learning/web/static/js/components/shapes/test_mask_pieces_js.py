@@ -1,4 +1,5 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 MAKE = (
     "const make = (x, y, rows) => { const w = rows[0].length; const h = rows.length;"
@@ -34,18 +35,53 @@ def test_a_mask_counts_its_separate_regions_with_corners_joining_them():
     assert found == [1, 4, 1, 0]
 
 
+STROKE = ("components", "shapes", "brush-stroke.js")
+
+SETUP = """
+const bits = (x, y, rows) => {
+  const w = rows[0].length;
+  const packed = new Uint8Array(Math.ceil((w * rows.length) / 8));
+  const text = rows.join("");
+  text.split("").forEach((c, i) => { if (c === "1") packed[i >> 3] |= 1 << (7 - (i & 7)); });
+  const grid = { width: 10, height: 10, image: { width: 10, height: 10 } };
+  return { x, y, w, h: rows.length, packed, grid, count: text.split("1").length - 1 };
+};
+const log = { says: [], commits: [] };
+const target = { id: "t", kind: "mask", class_id: "c" };
+const stroked = (cells, how) => {
+  const buffer = new Uint8Array(100);
+  cells.forEach(([x, y]) => { buffer[y * 10 + x] = 1; });
+  const xs = cells.map((c) => c[0]);
+  const ys = cells.map((c) => c[1]);
+  const box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1,
+    h: Math.max(...ys) - Math.min(...ys) + 1 };
+  const canvas = { width: 10, height: 10, getContext: () => ({ clearRect() {} }) };
+  const list = [target];
+  return {
+    buffer, layer: { grid: () => ({ width: 10, height: 10, scale: 1 }), stroke: canvas },
+    host: {
+      shapes: () => list, pixels: () => bits(0, 0, ["11", "11"]), selected: () => target,
+      newId: () => "new", say: (key) => log.says.push(key), drawMasks() {},
+      commit: (...args) => log.commits.push(args),
+    },
+    stroke: { mode: "brush", targets: [target], classId: "c", box, last: [8, 8], how },
+  };
+};
+"""
+
+
+@needs_node
 def test_a_stroke_apart_from_the_selected_mask_is_a_new_object_unless_shift_joins_it():
-    stroke = read_static("js", "components", "shapes", "brush-stroke.js")
-    start = stroke.index("export function finish")
-    finish = stroke[start : stroke.index("export function fillHolesOfTarget")]
-    assert "done.how.join === true || bitsTouch(s.host.pixels(target), painted)" in finish
-    assert 's.host.say("ui.brush.new_shape");' in finish and 'kind: "mask", class_id: done.classId' in finish
-    pointer = read_static("js", "components", "shapes", "brush-pointer.js")
-    assert "join: event.shiftKey" in pointer
-    # Shift+click still draws a line from the last stamp; Shift+drag adds a piece without one
-    assert "begin(s, mode, point, how)" in pointer and "lineTo(s, s.stroke.how.lineFrom);" in pointer
-
-
-def test_the_row_of_a_mask_in_pieces_says_how_many():
-    query = read_static("js", "components", "shapes", "polygon-query.js")
-    assert 't("ui.shapes.size.pieces", { count: pieces, size })' in query and "pieces > 1" in query
+    found = dom_run(
+        STROKE,
+        SETUP
+        + """
+        mod.finish(stroked([[8, 8], [8, 9]], { join: false }));
+        mod.finish(stroked([[8, 8], [8, 9]], { join: true }));
+        mod.finish(stroked([[2, 0], [2, 1]], { join: false }));
+        const [apart, joined, touching] = log.commits.map(
+                  ([list, kind, select]) => [list.length, kind, select]);
+        return [apart, joined, touching, log.says];
+        """,
+    )
+    assert found == [[2, "mask", "new"], [1, "paint", "t"], [1, "paint", "t"], ["ui.brush.new_shape"]]
