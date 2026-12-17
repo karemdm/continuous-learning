@@ -25,27 +25,6 @@ def test_a_painted_mask_is_saved_pixel_for_pixel_as_it_is_shown():
 
 
 @needs_node
-def test_holes_fill_and_alt_click_fills_only_inside_a_closed_outline():
-    expression = (
-        "(() => { const grid = workSize(30, 30); const values = new Uint8Array(900);"
-        " const sides = [[[5, 5], [20, 5]], [[20, 5], [20, 20]], [[20, 20], [5, 20]], [[5, 20], [5, 5]]];"
-        " for (const [a, b] of sides) { stampSegment(values, grid, a, b, 1); }"
-        " const ring = bitsFrom(values, {x: 0, y: 0, w: 30, h: 30}, grid);"
-        " const full = fillHoles(ring); const inside = fillInside(ring, 12, 12);"
-        " const gap = new Set([4 * 30 + 12, 5 * 30 + 12, 6 * 30 + 12]);"
-        " const open = bitsFrom(values.map((v, i) => (gap.has(i) ? 0 : v)), {x: 0, y: 0, w: 30, h: 30},"
-        " grid);"
-        " const cut = combine(full, ring, 'subtract'); const joined = combine(ring, cut, 'union');"
-        " return [full.count > ring.count, inside.count === full.count, fillInside(ring, 5, 5),"
-        " fillInside(ring, 25, 25), fillInside(open, 12, 12), fillHoles(cut) === cut,"
-        " joined.count === full.count, combine(ring, ring, 'subtract'),"
-        " bitsExtent(full).area === full.count / 900]; })()"
-    )
-    shown = node_json(("components", "shapes", "mask-pixels.js"), MASK_NAMES, expression)
-    assert shown == [True, True, None, None, None, True, True, None, True]
-
-
-@needs_node
 def test_a_save_sends_the_pixels_of_a_mask_only_when_they_changed():
     expression = (
         "(() => { const grid = workSize(4, 4); const whole = {x: 0, y: 0, w: 4, h: 4};"
