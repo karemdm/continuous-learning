@@ -1,6 +1,6 @@
 import numpy as np
 
-from continuous_learning.labeling.shapes.mask_parts import connected_parts, row_runs
+from continuous_learning.labeling.shapes.mask_parts import connected_parts, kept_parts, row_runs
 
 
 def test_a_mask_with_no_pixel_has_no_part():
@@ -39,3 +39,15 @@ def test_runs_are_listed_per_row():
     mask[0, 4:6] = True
     mask[1, 0] = True
     assert row_runs(mask) == [(0, 1, 3), (0, 4, 6), (1, 0, 1)]
+
+
+def test_kept_parts_leave_the_specks_out_but_never_the_largest_part():
+    mask = np.zeros((100, 100), dtype=bool)
+    mask[0:20, 0:20] = True
+    mask[50:60, 50:60] = True
+    mask[99, 99] = True  # 1 pixel of 10 000: a speck
+    assert [int(part.sum()) for part in kept_parts(mask)] == [400, 100]
+    lone = np.zeros((100, 100), dtype=bool)
+    lone[5, 5] = True
+    assert [int(part.sum()) for part in kept_parts(lone)] == [1]
+    assert kept_parts(np.zeros((3, 3), dtype=bool)) == []

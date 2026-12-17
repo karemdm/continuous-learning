@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
 
 from continuous_learning.core.errors_ml import NotEnoughExamples
 from continuous_learning.core.storage import JsonObject
@@ -14,6 +15,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask
+from continuous_learning.labeling.shapes.mask_parts import kept_parts
 from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KIND_REGION, MaskGuess
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Family
@@ -349,7 +351,29 @@ def reading_of(choice: DetectChoice, classes: Sequence[str]) -> Reading:
     )
 
 
-def guesses_of(path: Path, reading: Reading, size: tuple[int, int], threshold: float) -> list[MaskGuess]:
+def part_score(part: Mask, plane: NDArray[np.float64]) -> float:
+    """Give the mean probability of a class under the pixels of one part of its region.
+
+    Args:
+        part: ``(height, width)`` booleans, the size of the image, with at least one pixel set.
+        plane: the probabilities of the class on the grid of cells of the model.
+
+    Returns:
+        The mean of the cells read at the centres of the pixels of the part.
+    """
+    rows, columns = np.nonzero(part)
+    height, width = part.shape
+    cells_height, cells_width = plane.shape
+    return float(
+        plane[
+            (2 * rows + 1) * cells_height // (2 * height), (2 * columns + 1) * cells_width // (2 * width)
+        ].mean()
+    )
+
+
+def guesses_of(
+    path: Path, reading: Reading, size: tuple[int, int], threshold: float, *, split: bool = False
+) -> list[MaskGuess]:
     """Read the file of an image and turn it into guesses with their level.
 
     Args:
@@ -357,6 +381,9 @@ def guesses_of(path: Path, reading: Reading, size: tuple[int, int], threshold: f
         reading: the output and thresholds of the job.
         size: the width and height of the image in pixels.
         threshold: the score from which a guess is Likely (infinity for none).
+        split: True to give one guess per connected part of each mask (``kept_parts``, specks left out), as
+            the suggestions show them: a part of an object keeps its score, a part of a region gets the mean
+            probability under its own pixels.
 
     Returns:
         For objects, the masks after the score threshold and the NMS, best first; for regions, the pixels of
@@ -368,8 +395,9 @@ def guesses_of(path: Path, reading: Reading, size: tuple[int, int], threshold: f
     if reading.output == "instance_masks":
         masks = read_instances(path, reading.classes, size, reading.score_threshold)
         return [
-            MaskGuess(item.class_id, item.mask, item.score, level_of(item.score, threshold))
+            MaskGuess(item.class_id, part, item.score, level_of(item.score, threshold))
             for item in suppress_masks(masks, reading.nms_iou)
+            for part in (kept_parts(item.mask) if split else [item.mask])
         ]
     region = read_regions(path, reading.classes)
     thresholds = {**dict.fromkeys(reading.classes, reading.region_threshold), **reading.thresholds}
@@ -383,9 +411,11 @@ def guesses_of(path: Path, reading: Reading, size: tuple[int, int], threshold: f
             continue
         inside = cells == index
         plane = region.probs[index].astype(np.float64)
-        score = float(plane[inside].mean() if inside.any() else plane.max())
-        level = level_of(score, threshold) if reading.provides_scores else UNCERTAIN
-        found.append(MaskGuess(class_id, mask, score, level))
+        whole = float(plane[inside].mean() if inside.any() else plane.max())
+        for part in kept_parts(mask) if split else [mask]:
+            score = part_score(part, plane) if split else whole
+            level = level_of(score, threshold) if reading.provides_scores else UNCERTAIN
+            found.append(MaskGuess(class_id, part, score, level))
     return found
 
 
@@ -534,7 +564,9 @@ def write_answers_and_suggestions(
         record = records.get(image_id)
         if image_id not in present or record is None:
             continue
-        guesses = guesses_of(folder / f"{image_id}.npz", reading, (record.width, record.height), threshold)
+        guesses = guesses_of(
+            folder / f"{image_id}.npz", reading, (record.width, record.height), threshold, split=True
+        )
         answers[image_id] = summary_of(guesses, number, run)
         if live:
             labels.suggest_masks_many(

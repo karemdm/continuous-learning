@@ -372,6 +372,11 @@ images kept apart steadily: on people it lowered it, because a rejected region o
 surface defects it either left more wrong regions or left fewer with a gain that was not steady across seeds; so a
 rejection only hides its region.
 
+**One suggestion per area.** A version writes one suggestion per connected part of each mask (two pixels that
+share an edge are in the same part), so two separate areas are two suggestions with their own boxes. Parts under a
+thousandth of the image are left out as specks, except the largest part of a mask. A part of an object keeps the
+score of the object; a part of a region gets the mean probability under its own pixels.
+
 **Review.** A person answers one suggestion at a time, as for boxes. *Accept* adds the suggestion to the label as
 `confirmed` (`accepted_batch` for "Accept Likely in this image", which answers several suggestions in one write);
 *Correct* adds it as `corrected` with another class, with pixels the person edited, or both; *Reject* keeps it in

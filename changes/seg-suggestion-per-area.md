@@ -1,0 +1,1 @@
+- A segmentation suggestion that covers separate areas now comes as one suggestion per area, each with its own box; specks smaller than 0.1% of the image are left out, and each area of a region gets its own score.

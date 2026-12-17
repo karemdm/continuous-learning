@@ -11,6 +11,8 @@ import numpy as np
 
 from continuous_learning.labeling.shapes.geometry import Mask
 
+SPECK_SHARE = 0.001  # a part smaller than this share of the image is a speck, not an object
+
 
 def find(parents: list[int], item: int) -> int:
     """Give the root of the set an item belongs to (path halving).
@@ -106,3 +108,24 @@ def connected_parts(mask: Mask) -> Iterator[Mask]:
             row, first, last = runs[item]
             painted[row, first:last] = True
         yield painted
+
+
+def kept_parts(mask: Mask) -> list[Mask]:
+    """Split a mask into the parts that are objects: every connected part but the specks.
+
+    A speck is a part smaller than ``SPECK_SHARE`` of the image. The largest part is kept even when it is a
+    speck, so a mask with a pixel set always gives a part.
+
+    Args:
+        mask: ``(height, width)`` booleans.
+
+    Returns:
+        The parts, the largest first; empty for a mask with no pixel set.
+    """
+    limit = SPECK_SHARE * mask.size
+    parts: list[Mask] = []
+    for part in connected_parts(mask):
+        if parts and int(part.sum()) < limit:
+            break  # the parts come largest first: the rest are specks too
+        parts.append(part)
+    return parts

@@ -10,8 +10,12 @@ in the JSON::
      "run": "j0012"}
 
 - ``mask`` is one object of a model that gives separate objects (``instance_masks``);
-- ``region`` is the union of the pixels of one class of a model that gives the class of each pixel
-  (``region_probs``); its ``score`` is the mean probability inside the region.
+- ``region`` is pixels of one class of a model that gives the class of each pixel (``region_probs``); its
+  ``score`` is the mean probability inside the region.
+
+A version writes one suggestion per connected part of each mask (``mask_parts.kept_parts``), so two separate
+areas are two suggestions with their own boxes; a part of an object keeps its score, a part of a region gets
+the mean probability under its own pixels.
 
 ``bbox`` and ``area`` are relative to the image. The level is ``likely`` or ``uncertain``, never shown as a
 number. The suggestions of an image are ordered Uncertain first, then Likely, best score first inside a level

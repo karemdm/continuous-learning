@@ -23,7 +23,7 @@ from continuous_learning.ml.segmentation import measure as segment_measure
 from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation import segment
 from continuous_learning.ml.segmentation import state as segment_state
-from continuous_learning.ml.segmentation.mask_predictions import REGIONS_FOLDER
+from continuous_learning.ml.segmentation.mask_predictions import INSTANCES_FOLDER, REGIONS_FOLDER
 from continuous_learning.ml.segmentation.region_baseline import position_prior, write_prior
 from continuous_learning.ml.versions.versions import read_order
 from continuous_learning.projects.classes import Classes
@@ -167,6 +167,46 @@ def test_guesses_of_a_region_file_are_a_region_per_class_with_the_mean_probabili
     both = segment_state.guesses_of(folder / "a.npz", softer, (8, 8), 0.0)
     assert [(item.class_id, item.level) for item in both] == [("c1", "uncertain"), ("c2", "uncertain")]
     assert isinstance(both[0], MaskGuess) and both[0].mask.shape == (8, 8)
+
+
+def test_split_guesses_of_a_region_are_one_per_part_with_the_probability_under_each(tmp_path):
+    probs = np.zeros((1, 4, 8), dtype=np.float16)
+    probs[0, :, :2] = 0.9
+    probs[0, :, 5:] = 0.6
+    folder = tmp_path / REGIONS_FOLDER
+    folder.mkdir()
+    np.savez(folder / "a.npz", classes=np.array(["c1"]), probs=probs)
+    reading = segment_state.Reading("region_probs", REGIONS_FOLDER, ["c1"], 0.3, 0.5, 0.5, {}, True)
+    whole = segment_state.guesses_of(folder / "a.npz", reading, (16, 8), 0.8)
+    parts = segment_state.guesses_of(folder / "a.npz", reading, (16, 8), 0.8, split=True)
+    assert len(whole) == 1
+    assert [(round(item.score, 2), item.level, int(item.mask.sum())) for item in parts] == [
+        (0.6, "uncertain", 40),
+        (0.9, "likely", 32),
+    ]
+
+
+def test_split_guesses_of_an_object_keep_its_score_and_leave_specks_out(tmp_path):
+    mask = np.zeros((40, 50), dtype=bool)
+    mask[1:11, 1:11] = True  # background first, as the runs start
+    mask[20:30, 30:45] = True
+    mask[39, 49] = True  # a speck: under 0.1% of the image
+    flat = mask.ravel(order="F")
+    change = np.flatnonzero(flat[1:] != flat[:-1]) + 1
+    counts = np.diff(np.concatenate(([0], change, [flat.size])))
+    folder = tmp_path / INSTANCES_FOLDER
+    folder.mkdir()
+    np.savez(
+        folder / "a.npz",
+        size=np.array([40, 50], dtype=np.int32),
+        classes=np.array(["c1"]),
+        scores=np.array([0.7], dtype=np.float32),
+        counts=counts.astype(np.int64),
+        offsets=np.array([0, len(counts)], dtype=np.int64),
+    )
+    reading = segment_state.Reading("instance_masks", INSTANCES_FOLDER, ["c1"], 0.3, 0.5, 0.5, {}, True)
+    parts = segment_state.guesses_of(folder / "a.npz", reading, (50, 40), 0.5, split=True)
+    assert [(round(item.score, 2), int(item.mask.sum())) for item in parts] == [(0.7, 150), (0.7, 100)]
 
 
 def test_the_summary_of_an_answer_keeps_the_box_and_the_area_but_no_pixels():
