@@ -68,7 +68,8 @@ from continuous_learning.ml.measure.by_group_anomaly import (
 from continuous_learning.ml.measure.compare import examples_of
 from continuous_learning.ml.measure.compare_boxes import saved_threshold, with_answers
 from continuous_learning.ml.measure.compare_boxes_cache import reference_images
-from continuous_learning.ml.measure.compare_segment import class_matches, eligible
+from continuous_learning.ml.measure.compare_segment import class_matches
+from continuous_learning.ml.measure.compare_segment_sides import eligible
 from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, RESAMPLES, SEED
 from continuous_learning.ml.segmentation.measure import INSTANCES, KeptMatches, Loader, Reading, read_matches
 from continuous_learning.ml.versions.models import version_card
