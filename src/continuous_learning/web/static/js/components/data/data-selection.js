@@ -20,7 +20,6 @@ import { startPromote } from "../reference-promote.js";
 import { startReserveSelected } from "../reserve-dialog.js";
 import { lightboxFlag, readCounts, stackParts } from "./data-flags.js";
 import { openExport } from "./data-menus.js";
-import { allShownSelected } from "./data-paint.js";
 import { afterReserve, readReview } from "./data-review.js";
 import { lightboxTags } from "./data-tags.js";
 import { openTrash } from "./data-trash.js";
@@ -201,7 +200,7 @@ export function wireSelection(s) {
   q("#selection-label").addEventListener("click", () => labelSelected(s));
   q("#selection-reserve").addEventListener("click", () => startReserveSelected({ project, images: grid.selectedImages(), onDone: () => afterReserve(s) }));
   q("#selection-promote").addEventListener("click", () => startPromote({ project, images: grid.selectedImages(), onDone: () => afterPromote(s) }));
-  q("#select-all").addEventListener("click", () => (allShownSelected(s) ? grid.clearSelection() : grid.selectAll()));
+  q("#select-all").addEventListener("click", () => grid.selectAll());
   q("#selection-clear").addEventListener("click", () => grid.clearSelection());
   q("#selection-open").addEventListener("click", () => openSelected(s));
   q("#selection-remove").addEventListener("click", () => confirmRemove(s));

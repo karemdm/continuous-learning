@@ -195,7 +195,6 @@ export function buildFilters(s) {
   q(s, "#label-filters").append(s.filters.element);
   s.reviewFilter = createReviewFilter({
     ordering: true,
-    onLearn: () => s.learn.button.querySelector("button")?.focus(),
     onChange: (...args) => applyReview(s, ...args),
     onShow: (...args) => showNewer(s, ...args),
     onClear: (count) => clearOrphans(s.base, count, () => showNewer(s, null)),

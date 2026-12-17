@@ -28,7 +28,7 @@ import { createCuration } from "../curation/curation.js";
 import { createDataSearch } from "./data-search.js";
 import { cancelExportJob, dismissExport, openExport } from "./data-menus.js";
 import { onGridChange } from "./data-paint.js";
-import { applyReview, focusLearn, onEverything, onFilterChange, onLearned, onModelState, openInLabel, reserveShare } from "./data-review.js";
+import { applyReview, onEverything, onFilterChange, onLearned, onModelState, openInLabel, openLearn, reserveShare } from "./data-review.js";
 import { onReferenceToggle, onSearch, onTasks, setIds, showScope } from "./data-scope.js";
 import { markQuery } from "../image-flags.js";
 import { markDecorate } from "./data-flags.js";
@@ -130,7 +130,7 @@ export function buildFilters(s) {
   s.reviewFilter = createReviewFilter({
     boxes: BOX_TYPES.has(project.type),
     words: wordsFor(SHAPE_TYPES.has(project.type)),
-    onLearn: () => focusLearn(s),
+    onLearn: isObjectType(project.type) ? () => openLearn(s) : null,  // classes have their Learn button
     onChange: (state) => applyReview(s, state),
     onEverything: () => onEverything(s),
   });

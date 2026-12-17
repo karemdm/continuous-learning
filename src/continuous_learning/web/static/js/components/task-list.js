@@ -221,12 +221,17 @@ function jobRow(s, task, job) {
         text: t("ui.tasks.job.label"),
         onclick: () => labelJob(task.id, job.n),
       }),
-      createMenu({
-        label: t("ui.jobs.actions", { task: task.name, job: job.n }),
-        items: [
-          { label: t("ui.jobs.menu.delete"), icon: "trash", danger: true, onSelect: () => deleteJobDialog({ projectId: s.project.id, task, job: job.n, onDeleted: () => changed(s) }) },
-        ],
-      }),
+      el(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-ghost btn-icon btn-sm job-delete",
+          "aria-label": t("ui.jobs.delete_named", { task: task.name, job: job.n }),
+          title: t("ui.jobs.delete_named", { task: task.name, job: job.n }),
+          onclick: () => deleteJobDialog({ projectId: s.project.id, task, job: job.n, onDeleted: () => changed(s) }),
+        },
+        icon("trash"),
+      ),
     ),
   );
 }

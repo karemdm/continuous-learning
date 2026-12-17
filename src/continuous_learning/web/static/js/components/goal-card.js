@@ -1,7 +1,8 @@
 /**
  * The card "Progress" of Overview, the one table of the classes: for each class the images labeled now, the goal (one
  * number for every class, 10 until the person changes it), a bar and how many are missing; the classes under the goal
- * link to Label on that class, or to Data to add images when no image is left to label. Its head links to the classes
+ * link to Label on that class; when no image is left to label, the row of the whole project links to Data to add
+ * images (one link, not one per class). Its head links to the classes
  * in Settings. A line under the title says what is counted and what the goal sets. A goal is a plan, never a rule: nothing
  * waits for it and saving it never changes learning.
  * @module components/goal-card
@@ -63,16 +64,32 @@ function toLabel(classId) {
 }
 
 /**
- * Build the link of a class under the goal: Label on that class, or Data to add images when none is left to label.
+ * Build the link of a class under the goal: Label on that class, none when no image is left to label (the row of the
+ * whole project then links to Data).
  * @param {Object} item - the class.
  * @param {number|undefined} unlabeled - the images nobody labeled yet (undefined when not known).
- * @returns {HTMLElement} the link.
+ * @returns {HTMLElement|null} the link.
  */
 function classLink(item, unlabeled) {
   if (unlabeled === 0) {
-    return el("a", { class: "btn btn-link btn-sm", href: sectionHref("data"), "aria-label": `${t("ui.data.add")}: ${item.name}`, text: t("ui.data.add") });
+    return null;
   }
   return el("button", { type: "button", class: "btn btn-link btn-sm", "aria-label": `${t("ui.goal.label_class")}: ${item.name}`, text: t("ui.goal.label_class"), onclick: () => toLabel(item.id) });
+}
+
+/**
+ * Build the note of the row of the whole project: reached, or how many are missing with a link to Data when no image
+ * is left to label.
+ * @param {number} missing - the images missing to reach the goal of every class.
+ * @param {number|undefined} unlabeled - the images nobody labeled yet (undefined when not known).
+ * @returns {HTMLElement[]} the note and, when it helps, the link.
+ */
+function projectNote(missing, unlabeled) {
+  if (missing === 0) {
+    return [el("span", { class: "goal-ok", text: t("ui.goal.reached") })];
+  }
+  const note = el("span", { class: "goal-missing", text: t("ui.goal.missing", { count: formatNumber(missing) }) });
+  return unlabeled === 0 ? [note, el("a", { class: "btn btn-link btn-sm", href: sectionHref("data"), text: t("ui.data.add") })] : [note];
 }
 
 /**
@@ -159,7 +176,7 @@ async function saveGoal(host, data, value) {
  * @param {Object<string, number>} data.counts - the labeled images per class id.
  * @param {number} data.goal - the images wanted per class.
  * @param {Object|null} [data.pace] - the answer of `GET .../pace` (the lines of the pace show with at least 20 labels).
- * @param {number} [data.unlabeled] - the images nobody labeled yet: at zero a class under the goal links to Data.
+ * @param {number} [data.unlabeled] - the images nobody labeled yet: at zero the row of the whole project links to Data.
  */
 export function drawGoalCard(host, data) {
   const { project, counts, goal, pace, unlabeled } = data;
@@ -183,7 +200,7 @@ export function drawGoalCard(host, data) {
         el("span", { class: "goal-name-text", text: t("ui.goal.project") }),
         el("span", { class: "goal-count num", text: t("ui.goal.of", { count: formatNumber(progress.done), goal: formatNumber(progress.total) }) }),
         goalBar(progress.done, progress.total, t("ui.goal.project")),
-        el("span", { class: "goal-note" }, progress.missing === 0 ? el("span", { class: "goal-ok", text: t("ui.goal.reached") }) : el("span", { class: "goal-missing", text: t("ui.goal.missing", { count: formatNumber(progress.missing) }) })),
+        el("span", { class: "goal-note" }, ...projectNote(progress.missing, unlabeled)),
       ),
       ...paceLines(pace, progress.missing),
       el("ul", { class: "goal-list", "aria-label": t("ui.goal.title") }, ...progress.rows.map((row) => classRow(row, goal, unlabeled))),

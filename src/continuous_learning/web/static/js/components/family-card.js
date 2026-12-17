@@ -8,7 +8,7 @@ import { el } from "../shell/dom.js";
 import { licenceChips, licenceParts, localized, unavailableReason } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { createInstallBox, createRemoveMenu } from "./install-extra.js";
+import { createInstallBox, createRemoveButton } from "./install-extra.js";
 import { VERDICT_TEXT } from "./verdict-text.js";
 
 const REASON_TEXT = {
@@ -181,7 +181,7 @@ export function prefer(s, item) {
  */
 function familyName(s, item) {
   const name = el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) });
-  return item.can_remove ? el("span", { class: "pick-head" }, name, createRemoveMenu({ family: item, families: s.families, onRemoved: s.onInstalled, signal: s.signal })) : name;
+  return item.can_remove ? el("span", { class: "pick-head" }, name, createRemoveButton({ family: item, families: s.families, onRemoved: s.onInstalled, signal: s.signal })) : name;
 }
 
 /**

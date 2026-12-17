@@ -74,14 +74,17 @@ def test_the_progress_card_is_the_one_table_of_the_classes_and_links_to_data_whe
           manage: [manage.textContent, manage.getAttribute("href")],
           rows: host.querySelectorAll(".goal-row .goal-name-text").map((name) => name.textContent),
           some: links(host), none: links(draw(0)),
+          whole: [host, draw(0)].map((card) => card.querySelectorAll(".goal-project .btn").map((link) => [link.localName, link.textContent, link.getAttribute("href")])),
         };
         """,
     )
     assert shown["manage"] == ["ui.project.manage_classes", "#/p/p1/settings"]
     assert shown["rows"] == ["A", "B"]
-    # only the class under the goal has a link: to Label while images are left, to Data when none is
+    # only the class under the goal links to Label while images are left; when none is, the row of the whole
+    # project links to Data once (not one identical link per class)
     assert shown["some"] == [["button", "ui.goal.label_class", None]]
-    assert shown["none"] == [["a", "ui.data.add", "#/p/p1/data"]]
+    assert shown["none"] == []
+    assert shown["whole"] == [[], [["a", "ui.data.add", "#/p/p1/data"]]]
 
 
 def test_the_project_summary_counts_the_images_left_to_label_for_the_card():
