@@ -72,6 +72,18 @@ def test_an_image_taught_by_an_import_gets_no_reference(labels, pid, ids):
     assert record.reference is None and record.class_label.via == "import"
 
 
+def test_an_image_kept_to_measure_with_another_class_is_a_conflict_and_never_an_example(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    kept = labels.import_class(pid, ids[0], "c002", replace_existing=False)
+    assert (kept.outcome, kept.previous) == ("kept", "c001")
+    record = labels.get(pid, ids[0])
+    assert record.class_label is None and record.reference.class_id == "c001"
+    replaced = labels.import_class(pid, ids[0], "c002", replace_existing=True)
+    assert (replaced.outcome, replaced.previous) == ("replaced", "c001")
+    record = labels.get(pid, ids[0])
+    assert record.class_label is None and record.reference.class_id == "c002"
+
+
 def test_promoting_moves_the_reference_into_the_label_and_refuses_the_rest(labels, pid, ids):
     labels.import_reference(pid, ids[0], "c002", "measure_all")
     labels.import_reference(pid, ids[1], "c001", "measure_all")
