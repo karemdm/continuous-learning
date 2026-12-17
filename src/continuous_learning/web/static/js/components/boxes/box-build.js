@@ -47,7 +47,7 @@ import { acceptAll, deleteSelection, forgetRejected, useRegionSuggestion } from 
 import { buildCopyButton } from "./box-copy.js";
 import { buildCopyPick } from "./box-copy-pick.js";
 import { applyReview, createClass, maskUrl, openBatch, readSteps, refreshSummary, segmentService, showNewer } from "./box-data.js";
-import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, levelsChanged, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, showEverything, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
+import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, showEverything, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
 import { askConflict, changed, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
 import { canLeave, chooseClass, cycleFill, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
 import { announce, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom, placeActions } from "./box-paint.js";
@@ -178,7 +178,6 @@ export function buildReview(s) {
     onChange: (value) => thresholdChanged(s, value),
     onAcceptAll: () => acceptAll(s),
     onBatch: () => openBatch(s),
-    onLevels: (levels) => levelsChanged(s, levels),
   });
   s.errorLayer = createErrorLayer({
     host: s.canvas.layer("errors"),
@@ -188,7 +187,7 @@ export function buildReview(s) {
     words: s.say,
   });
   s.review = (s.shaped ? createMaskReview : createBoxReview)({
-    levels: s.shaped ? s.threshold.levels() : undefined,  // the levels the person kept for this project (they filter only with real scores)
+    levels: s.shaped ? s.threshold.levels() : undefined,  // every level: the slider alone decides how many are shown
     host: s.canvas.layer("suggestions"),
     projectId: s.project.id,
     type: s.project.type,

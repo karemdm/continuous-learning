@@ -1,0 +1,1 @@
+- Label: the bar of the suggestions keeps the slider and *Accept the Likely...*; the per-image accept button and the Likely / Uncertain toggles are gone (Mark complete accepts the Likely rest, Shift+A stays).

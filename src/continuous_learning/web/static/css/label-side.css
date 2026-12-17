@@ -148,10 +148,6 @@
 .threshold-ask { position: absolute; inset-inline: 0; inset-block-end: calc(100% + var(--space-1)); z-index: 6; box-shadow: var(--elev-2, 0 4px 16px rgb(0 0 0 / 0.18)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .threshold-ask[hidden] { display: none; }
 .threshold-ask-text { margin: 0; flex: 1 1 16rem; font-size: var(--text-base); }
-.threshold-levels { display: flex; gap: var(--space-1); flex: none; }
-.threshold-level { display: inline-flex; align-items: center; gap: var(--space-1); }
-.threshold-level[aria-pressed="true"] { background: var(--selected-soft, var(--brand-soft, var(--surface-2))); border-color: var(--brand); }
-.threshold-level[aria-pressed="false"] .threshold-level-word { display: none; }
 .threshold-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .threshold-actions[hidden] { display: none; }
 .label-current > .threshold-actions { flex: none; margin-inline-start: auto; flex-wrap: nowrap; }
@@ -168,24 +164,20 @@
   .box-threshold .threshold-end:nth-child(3) { order: 3; inline-size: 100px; }
   .box-threshold .threshold-count { order: 4; flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
   .box-threshold .btn-link, .box-threshold .threshold-why { order: 5; flex: none; }
-  .box-threshold .threshold-levels { order: 6; margin-inline-start: auto; }
-  .box-threshold .threshold-level { min-block-size: 28px; }
-  .box-threshold .threshold-actions { order: 7; }
+  .box-threshold .threshold-actions { order: 7; margin-inline-start: auto; }
   .box-threshold .threshold-why.is-reason { order: 8; flex: 1 1 100%; }  /* why Likely is not there yet: its own row */
   .box-threshold { container: threshold / inline-size; }
 }
-/* a narrow stage (the queue and the side panel open) keeps the slider and the Likely and Uncertain toggles on ONE row:
-   the words at the ends of the track and of the toggles give way; the slider and the toggles keep their
-   names for screen readers and on hover */
+/* a narrow stage (the queue and the side panel open) keeps the slider on ONE row: the words at the ends of the track
+   give way; the slider keeps its name for screen readers and on hover */
 @container threshold (max-width: 759px) {
   .box-threshold .threshold-end { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .box-threshold .threshold-level .threshold-level-word { display: none; }
   .box-threshold .threshold-range { flex: 1 1 6rem; min-inline-size: 6rem; }
 }
 .box-threshold.is-answered { min-block-size: 66px; }  /* the height of the bar with its reason line */
 .box-threshold.is-answered .threshold-line, .box-threshold.is-answered .threshold-actions, .box-threshold.is-answered .threshold-ask { visibility: hidden; }  /* the bar keeps its size, so the image keeps its place */
 .box-threshold.is-batch-only { grid-template-columns: minmax(0, 1fr); }
-.box-threshold.is-batch-only .threshold-line, .box-threshold.is-batch-only .threshold-count, .box-threshold.is-batch-only .threshold-accept { display: none; }
+.box-threshold.is-batch-only .threshold-line, .box-threshold.is-batch-only .threshold-count { display: none; }
 /* the dialog of "Accept the likely": a sample of cropped boxes to mark right or wrong, the bound, the job */
 .batch-dialog { display: grid; gap: var(--space-3); min-inline-size: 0; }
 .batch-form { display: grid; gap: var(--space-3); }
@@ -214,8 +206,7 @@
   .threshold-foot { justify-content: space-between; order: -1; }
   .threshold-range { min-block-size: 44px; max-inline-size: none; }
   .threshold-end { font-size: var(--text-xs, 0.75rem); white-space: normal; max-inline-size: 5.5rem; text-align: center; line-height: 1.2; }
-  .threshold-accept, .threshold-batch { min-block-size: 44px; }
-  .threshold-level { min-block-size: 44px; min-inline-size: 44px; justify-content: center; }
+  .threshold-batch { min-block-size: 44px; }
   .box-threshold .btn-link { min-block-size: 44px; }
 }
 

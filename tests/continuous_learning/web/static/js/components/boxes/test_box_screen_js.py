@@ -117,10 +117,10 @@ def test_the_more_actions_button_off_with_no_shape_says_why_in_its_tooltip():
 
 
 def test_the_review_strip_names_what_accept_in_bulk_takes_and_hints_the_correct_keys():
-    """The button said "all" but takes the Likely boxes; Correct had no visible hint."""
+    """Accept in batch says it takes the Likely boxes; Correct had no visible hint."""
     for language, likely in (("en", "Likely"), ("pt", "Prováveis")):
         texts = words(language)
-        assert likely in texts["ui.boxreview.accept_all"]
+        assert likely in texts["ui.boxbatch.button"]
         assert "Enter" in texts["ui.boxreview.editing"] and "Esc" in texts["ui.boxreview.editing"]
         assert "Enter" in texts["ui.boxreview.hint"]
 

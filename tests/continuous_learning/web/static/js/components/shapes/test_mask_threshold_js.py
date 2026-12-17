@@ -7,13 +7,12 @@ MODULE = ("components", "shapes", "mask-threshold.js")
 STORE_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "store.js").as_uri())
 
 SETUP = """
-const log = { changes: [], accepted: 0, batches: 0, levels: [] };
+const log = { changes: [], accepted: 0, batches: 0 };
 const make = () => mod.createMaskThreshold({
   projectId: "p1",
   onChange: (value) => log.changes.push(value),
   onAcceptAll: () => { log.accepted += 1; },
   onBatch: () => { log.batches += 1; },
-  onLevels: (levels) => log.levels.push([...levels]),
 });
 const bar = make();
 const tally = (shown, total, acceptable) => bar.setTally({ shown, total, acceptable });
@@ -81,19 +80,18 @@ def test_the_cutoffs_of_the_scope_replace_the_scores_of_the_image_and_the_place_
 def test_accept_all_asks_first_and_sends_nothing_until_the_person_accepts():
     found = run("""
     tally(2, 2, 0);
-    const accept = bar.element.querySelector(".threshold-accept");
-    const off = [accept.disabled, accept.getAttribute("aria-disabled")];
+    const off = [bar.element.querySelector(".threshold-accept"), bar.element.querySelector(".threshold-level")];
     bar.askAcceptAll();
     const refused = bar.asking();
     tally(2, 2, 2);
-    accept.click();
+    bar.askAcceptAll();
     const ask = bar.element.querySelector(".threshold-ask");
     const open = [bar.asking(), ask.hidden, ask.querySelector(".threshold-ask-text").textContent];
     ask.querySelector(".btn-primary").click();
     return [off, refused, open, log.accepted, bar.asking(), ask.hidden];
     """)
     assert found == [
-        [True, "true"],
+        [None, None],  # Shift+A only: no button per image and no level toggles
         False,
         [True, False, "ui.maskreview.accept_all.ask"],
         1,
@@ -106,37 +104,22 @@ def test_accept_all_asks_first_and_sends_nothing_until_the_person_accepts():
 def test_closing_the_question_or_pressing_escape_sends_nothing_and_returns_the_focus():
     found = run("""
     tally(2, 2, 2);
-    const accept = bar.element.querySelector(".threshold-accept");
+    const image = document.createElement("div");
+    image.tabIndex = 0;
+    document.body.append(image);
     const ask = bar.element.querySelector(".threshold-ask");
-    accept.click();
+    image.focus();
+    bar.askAcceptAll();
     ask.querySelector(".btn-secondary").click();
-    const closed = [bar.asking(), document.activeElement === accept];
-    accept.click();
+    const closed = [bar.asking(), document.activeElement === image];
+    bar.askAcceptAll();
     ask.dispatchEvent(Object.assign(new Event("keydown", { bubbles: true }), { key: "Escape" }));
     const escaped = [bar.asking(), log.accepted];
-    accept.click();
+    bar.askAcceptAll();
     tally(2, 2, 0);
     return [closed, escaped, bar.asking()];
     """)
     assert found == [[False, True], [False, 0], False]
-
-
-@needs_node
-def test_the_level_toggles_keep_one_level_on_tell_the_screen_and_are_kept_for_the_project():
-    found = run("""
-    bar.setScored(true);
-    tally(1, 1, 1);
-    const [likely, uncertain] = bar.element.querySelectorAll(".threshold-level");
-    likely.click();
-    const on = (button) => button.getAttribute("aria-pressed");
-    const afterOne = [[...bar.levels()], on(likely), on(uncertain)];
-    uncertain.click();
-    const refused = [[...bar.levels()], log.levels.length];
-    const later = make();
-    later.setScored(true);
-    return [afterOne, refused, [...later.levels()], log.levels];
-    """)
-    assert found == [[["uncertain"], "false", "true"], [["uncertain"], 1], ["uncertain"], [["uncertain"]]]
 
 
 @needs_node
