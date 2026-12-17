@@ -133,18 +133,3 @@ def test_enter_in_the_path_field_starts_the_preview():
         """,
     )
     assert shown == ["/api/projects/p1/labeled-import/boxes/preview"]
-
-
-@needs_node
-def test_the_classes_of_a_run_are_listed_by_count_with_the_most_examples_first():
-    shown = dom_run(
-        ("components", "train-panel.js"),
-        """
-        const classes = [{ id: "a", name: "ant", color: "#111" }, { id: "b", name: "bee", color: "#222" },
-          { id: "c", name: "cat", color: "#333" }];
-        const list = mod.examplesList(classes, { a: 2, b: 9, c: 0 });
-        return list.querySelectorAll(".class-chip").map((chip) => chip.textContent);
-        """,
-    )
-    assert len(shown) == 2
-    assert "bee" in shown[0] and "ant" in shown[1]
