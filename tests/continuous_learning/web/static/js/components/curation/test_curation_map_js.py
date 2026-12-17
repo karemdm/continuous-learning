@@ -1,4 +1,34 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
+
+MODULE = ("components", "curation", "curation-map.js")
+
+SETUP = """
+window.addEventListener = () => {};
+globalThis.fetch = async () => ({
+  status: 200,
+  ok: true,
+  headers: { get: () => null },
+  json: async () => ({ ready: false, reason: "not_embedded" }),
+});
+const events = [];
+const section = (data = null) => {
+  const controller = new AbortController();
+  const made = mod.createMapSection({
+    project: { id: "p", type: "detection" },
+    classes: [],
+    signal: controller.signal,
+    getTask: () => null,
+    getRegions: () => [],
+    onEmbed: async () => events.push("embed"),
+    onOpenGroup: (group) => events.push(group),
+    onDraft: () => {},
+    onEdit: () => {},
+  });
+  made.m.data = data;
+  return made;
+};
+"""
 
 
 @needs_node
@@ -13,27 +43,136 @@ def test_the_curation_map_fills_the_window_height_side_by_side_and_stays_square_
     code += "mapHeight(1200, {width: 1920, height: 1080}, 300.6)]"
     module = ("components", "curation", "curation-map.js")
     assert node_json(module, "mapHeight", code) == [598, 480, 500, 640, 779]
-    source = read_static("js", "components", "curation", "curation-map.js")
-    assert "roomAround(m))" in source and "observer.observe(document.body);" in source
 
 
+@needs_node
 def test_the_map_canvas_takes_keys_as_an_application_and_points_to_their_list():
-    script = read_static("js", "components", "curation", "curation-map.js")
-    assert 'role: "application", "aria-describedby": "cur-map-keys"' in script
-    assert 'id: "cur-map-keys", text: t("ui.curation.map.keys")' in script
-    assert 'role: "img"' not in script
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const { element } = section();
+        const canvas = element.querySelector("canvas");
+        const keys = element.querySelector("#cur-map-keys");
+        return {
+          role: canvas.getAttribute("role"),
+          describedBy: canvas.getAttribute("aria-describedby"),
+          keys: keys.textContent,
+          hiddenFromSight: keys.classList.contains("sr-only"),
+          tabindex: canvas.getAttribute("tabindex"),
+        };
+        """,
+    )
+    assert shown == {
+        "role": "application",
+        "describedBy": "cur-map-keys",
+        "keys": "ui.curation.map.keys",
+        "hiddenFromSight": True,
+        "tabindex": "0",
+    }
 
 
+@needs_node
+def test_before_the_images_are_embedded_the_map_shows_one_empty_state_and_hides_its_tools():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const made = section();
+        await made.load();
+        const { element } = made;
+        const block = element.querySelector(".cur-embed-block");
+        block.querySelector("button").click();
+        await tick();
+        return {
+          lead: block.querySelector("p").textContent,
+          toolbarHidden: element.querySelector(".cur-map-tools").hidden,
+          frameHidden: element.querySelector(".cur-map-frame").hidden,
+          messageHidden: element.querySelector(".cur-map-message").hidden,
+          events,
+        };
+        """,
+    )
+    assert shown["lead"] == "ui.curation.map.empty_lead"
+    assert shown["toolbarHidden"] is True and shown["frameHidden"] is True
+    assert shown["messageHidden"] is False and shown["events"] == ["embed"]
+
+
+@needs_node
 def test_the_hover_tip_asks_for_a_thumbnail_only_where_the_pointer_rests():
-    code = read_static("js", "components", "curation", "curation-map.js")
-    assert "const TIP_REST_MS = 120;" in code and "m.tipTimer = window.setTimeout(() => {" in code
-    assert "m.tipName.textContent = m.data.ids[index];" in code  # the name shows at once
-    assert code.count("/thumb`") == 1
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const made = section({ ids: ["a.jpg", "b.jpg"] });
+        const { m } = made;
+        const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+        m.hooks.onHover(0, 10, 10);
+        const atOnce = {
+          name: m.tipName.textContent,
+          src: m.tipImage.getAttribute("src"),
+          hidden: m.tip.hidden,
+        };
+        m.hooks.onHover(1, 20, 20);
+        await wait(20);
+        const moved = m.tipImage.getAttribute("src");
+        await wait(200);
+        const rested = m.tipImage.getAttribute("src");
+        m.hooks.onHover(-1, 0, 0);
+        return { atOnce, moved, rested, after: m.tip.hidden };
+        """,
+    )
+    assert shown["atOnce"] == {"name": "a.jpg", "src": None, "hidden": False}
+    assert shown["moved"] is None
+    assert shown["rested"] == "/api/images/b.jpg/thumb" and shown["after"] is True
 
 
-def test_the_map_writes_its_toolbar_again_when_the_language_changes():
-    code = read_static("js", "components", "curation", "curation-map.js")
-    assert "if (m.language === currentLanguage()) {" in code
-    assert code.count("buildToolbar(m, {") == 1 and code.count("buildZoomControls(m)") == 1
-    repaint = code[code.index("function repaint(m) {") :]
-    assert repaint.index("paintTexts(m);") < repaint.index("syncToolbar(m);")
+@needs_node
+def test_enter_on_a_cluster_chip_opens_the_group_and_the_arrows_move_between_chips():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const { m, clusters } = section();
+        const chips = [4, 7].map((id) => {
+          const chip = document.createElement("button");
+          chip.setAttribute("data-cluster", String(id));
+          clusters.append(chip);
+          return chip;
+        });
+        const press = (target, key) => {
+          const event = new Event("keydown", { bubbles: true, cancelable: true });
+          event.key = key;
+          target.dispatchEvent(event);
+          return event.defaultPrevented;
+        };
+        const prevented = press(chips[1], "Enter");
+        chips[0].focus();
+        press(chips[0], "ArrowRight");
+        const moved = document.activeElement === chips[1];
+        return { prevented, events, moved };
+        """,
+    )
+    assert shown == {"prevented": True, "events": [{"kind": "cluster", "id": 7}], "moved": True}
+
+
+@needs_node
+def test_the_toolbar_is_written_again_only_when_the_language_changes():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const made = section();
+        const { m } = made;
+        const tools = () => m.toolbar.children.slice();
+        const before = tools();
+        made.repaint();
+        const same = tools().every((node, at) => node === before[at]) && before.length > 0;
+        m.language = "other";
+        made.repaint();
+        const after = tools();
+        const fresh = after.every((node, at) => node !== before[at]);
+        return { same, rebuilt: after.length === before.length && fresh };
+        """,
+    )
+    assert shown == {"same": True, "rebuilt": True}

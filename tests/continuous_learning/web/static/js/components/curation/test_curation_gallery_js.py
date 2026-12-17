@@ -1,4 +1,7 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
+
+MODULE = ("components", "curation", "curation-gallery.js")
 
 
 @needs_node
@@ -10,12 +13,115 @@ def test_the_gallery_steps_to_the_previous_and_next_group_and_stops_at_either_en
     assert node_json(module, "stepGroup", code) == [0, 2, None, None, None]
 
 
+GALLERY = """
+globalThis.fetch = async () => ({
+  status: 200,
+  ok: true,
+  headers: { get: () => null },
+  json: async () => ({
+    total: 3,
+    items: ["a", "b", "c"].map((id) => ({ id, name: id, width: 10, height: 10 })),
+  }),
+});
+window.addEventListener = () => {};
+window.removeEventListener = () => {};
+globalThis.getComputedStyle = () => ({
+  getPropertyValue: () => "",
+  gridTemplateColumns: "1fr 1fr 1fr",
+  rowGap: "0px",
+});
+const moves = [];
+const s = {
+  project: { id: "p", type: "detection" },
+  classes: [],
+  ids: ["a", "b", "c"],
+  check: "leaks",
+  source: "Cluster 1",
+  summary: { taught: 1, measure: 0, unlabeled: 2 },
+  element: document.createElement("div"),
+  map: { m: { data: { clusters: [{ id: 0 }, { id: 1 }, { id: 2 }] } } },
+  regions: [],
+  findingCache: { found: new Map() },
+};
+const hooks = {
+  selectGroup: async (group) => moves.push(group.id),
+  closed: () => moves.push("closed"),
+  reload: async () => {},
+  clear: () => moves.push("cleared"),
+  saveRegion: () => {},
+};
+const key = (g, name) => {
+  const event = new Event("keydown", { bubbles: true, cancelable: true });
+  event.key = name;
+  g.dialog.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+"""
+
+
+@needs_node
 def test_the_gallery_opens_with_the_whole_group_ticked_and_its_bar_acts_on_the_ticked_images():
-    # the bar said "Label 8" with no image ticked, and Space dropped the selection to one image
-    gallery = read_static("js", "components", "curation", "curation-gallery.js")
-    assert "g.grid.selectAll(s.ids);" in gallery and "ids: () => g.grid.selectedIds()," in gallery
-    assert "galleryIds" not in gallery
-    grid = read_static("js", "components", "image-grid.js")
-    assert "selectAll: (ids) => selectEverything(s, ids)," in grid
-    keys = read_static("js", "components", "grid", "grid-keys.js")
-    assert "function selectEverything(s, ids = loadedImages(s).map((image) => image.id)) {" in keys
+    shown = dom_run(
+        MODULE,
+        GALLERY
+        + """
+        const g = mod.openGallery(s, hooks, { kind: "cluster", id: 1 });
+        await tick(); await tick();
+        const label = g.bar.element.children[1].textContent;
+        return {
+          open: g.dialog.open,
+          inBody: document.body.contains(g.dialog),
+          selected: g.grid.selectedIds(),
+          bar: g.bar.element.hidden,
+          label,
+          title: g.title.textContent,
+          sizes: g.sizes.querySelectorAll("button").map((b) => b.getAttribute("aria-pressed")),
+          chips: g.chips.querySelectorAll("button").map((b) => b.disabled),
+          stored: s.gallery === g,
+        };
+        """,
+    )
+    assert shown["open"] is True and shown["inBody"] is True and shown["stored"] is True
+    assert shown["selected"] == ["a", "b", "c"] and shown["bar"] is False
+    assert shown["label"] == "ui.curation.label_n"
+    assert shown["title"] == "ui.curation.gallery.title"
+    assert shown["sizes"] == ["false", "false", "true"]
+    assert shown["chips"] == [False, True, False]
+
+
+@needs_node
+def test_the_bracket_keys_step_between_groups_and_the_buttons_stop_at_either_end():
+    shown = dom_run(
+        MODULE,
+        GALLERY
+        + """
+        const g = mod.openGallery(s, hooks, { kind: "cluster", id: 1 });
+        await tick();
+        const prevented = [key(g, "["), key(g, "x")];
+        await tick(); await tick();
+        const afterBack = [g.group.id, g.previous.disabled, g.next.disabled];
+        key(g, "]"); key(g, "]");
+        await tick(); await tick();
+        return { prevented, afterBack, end: [g.group.id, g.previous.disabled, g.next.disabled], moves };
+        """,
+    )
+    assert shown["prevented"] == [True, False]
+    assert shown["afterBack"] == [0, True, False]
+    assert shown["end"] == [2, False, True]
+    assert shown["moves"] == [0, 1, 2]
+
+
+@needs_node
+def test_closing_the_gallery_runs_the_close_hook_and_the_clear_button_closes_it_and_clears():
+    shown = dom_run(
+        MODULE,
+        GALLERY
+        + """
+        const g = mod.openGallery(s, hooks, { kind: "cluster", id: 1 });
+        await tick();
+        g.bar.element.querySelector(".cur-clear").click();
+        return { moves, open: g.dialog.open, gone: s.gallery };
+        """,
+    )
+    assert shown["moves"] == ["closed", "cleared"]
+    assert shown["open"] is False and shown["gone"] is None

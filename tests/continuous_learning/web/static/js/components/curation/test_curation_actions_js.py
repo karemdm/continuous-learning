@@ -1,47 +1,132 @@
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
 
 from continuous_learning.core.errors import texts
 
+MODULE = ("components", "curation", "curation-actions.js")
 
-def test_the_action_bar_is_label_view_role_more_and_exclude_and_pt_says_usar_para_ensinar():
-    # one primary, two menus, one destructive; Save as region leaves Regions
-    bar = read_static("js", "components", "curation", "curation-actions.js")
-    order = [
-        "clear,",
-        '"ui.curation.label_n"',
-        "viewButton(hooks),",
-        "role,",
-        "more,",
-        "excludeMenu(",
-    ]
-    assert 'text: t("ui.curation.bar.view_images")' in bar
-    start = bar.index("const buttons = [")
-    places = [bar.index(part, start) for part in order]
-    assert places == sorted(places) and "createMenu" not in bar
-    assert 'kind: "danger", title: t("ui.curation.bar.exclude_help")' in bar
-    for key in ("teach", "measure", "review", "open_images", "save_region", "create_tag"):
-        assert f't("ui.curation.bar.{key}_help")' in bar
+SETUP = """
+const calls = [];
+const makeHooks = (ids) => ({
+  ids: () => ids,
+  grid: { selectedIds: () => ids, selectAll: () => calls.push("selectAll") },
+  reload: () => calls.push("reload"),
+  clear: () => calls.push("clear"),
+  view: () => calls.push("view"),
+  saveRegion: () => calls.push("saveRegion"),
+});
+const bar = (check, ids) => {
+  const s = { check, project: { id: "p", type: "detection" }, ids, classes: [] };
+  const made = mod.createActionBar(s, makeHooks(ids));
+  made.paint();
+  return made.element;
+};
+const rootText = (node) => node.children.map((child) => child.textContent);
+"""
+
+
+@needs_node
+def test_the_action_bar_is_label_view_role_more_and_exclude_and_stays_hidden_with_nothing_selected():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const full = bar("leaks", ["a", "b"]);
+        const empty = bar("leaks", []);
+        const classes = full.children.map((child) => child.className.split(" ").pop());
+        const kinds = full.children.map((child) => child.classList.contains("btn-primary"));
+        return {
+          classes,
+          hiddenFull: full.hidden,
+          hiddenEmpty: empty.hidden,
+          primary: kinds,
+          label: full.children[1].textContent,
+          exclude: full.querySelector(".cur-bar-exclude .btn").getAttribute("title"),
+          danger: full.querySelector(".cur-bar-exclude .btn").classList.contains("btn-danger"),
+          helps: full.querySelectorAll(".btn").map((b) => b.getAttribute("title")),
+        };
+        """,
+    )
+    assert shown["hiddenFull"] is False and shown["hiddenEmpty"] is True
+    assert shown["classes"][:3] == ["cur-clear", "btn-primary", "btn-secondary"]
+    assert shown["primary"][:3] == [False, True, False]
+    assert shown["label"] == "ui.curation.label_n"
+    assert shown["exclude"] == "ui.curation.bar.exclude_help" and shown["danger"] is True
+    assert "ui.curation.bar.label_help" in shown["helps"]
+
+
+@needs_node
+def test_the_bar_menus_follow_the_primary_action_and_the_clear_and_view_buttons_call_their_hooks():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const element = bar("leaks", ["a", "b"]);
+        const menus = element.querySelectorAll(".cur-bar-popover");
+        const order = element.children.map((child) => child.classList.contains("cur-bar-popover")
+          ? child.className.split(" ").pop() : child.textContent || child.className);
+        element.querySelector(".cur-clear").click();
+        element.querySelectorAll(".btn-secondary").find((b) => b.children.length === 2).click();
+        return { order, calls, menus: menus.length };
+        """,
+    )
+    names = [name for name in shown["order"] if name.startswith("cur-bar-")]
+    assert names == ["cur-bar-role", "cur-bar-more", "cur-bar-exclude", "cur-bar-sheet"]
+    assert shown["calls"] == ["clear", "view"]
+
+
+@needs_node
+def test_the_restore_button_shows_only_in_the_excluded_check_and_restores_the_selection_count():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const plain = bar("leaks", ["a"]);
+        const excluded = bar("excluded", ["a", "b", "c"]);
+        return {
+          plain: plain.querySelectorAll(".cur-restore").length,
+          excluded: excluded.querySelectorAll(".cur-restore").length,
+          restoreText: excluded.querySelector(".cur-restore").textContent,
+        };
+        """,
+    )
+    assert shown == {"plain": 0, "excluded": 1, "restoreText": "ui.curation.restore_n"}
+
+
+@needs_node
+def test_the_phone_menu_holds_role_more_and_exclude_and_the_clear_button_is_part_of_the_bar():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const element = bar("excluded", ["a", "b"]);
+        const sheet = element.querySelector(".cur-bar-sheet");
+        const button = sheet.querySelector("button");
+        button.click();
+        await tick();
+        const panel = sheet.querySelector(".cur-bar-panel");
+        return {
+          sheet: Boolean(sheet),
+          label: button.getAttribute("aria-label"),
+          items: panel.querySelectorAll(".popover-item").map((item) => item.textContent),
+          danger: panel.querySelectorAll(".menu-item-danger").length,
+        };
+        """,
+    )
+    assert shown["label"] == "ui.curation.bar.more_actions"
+    items = " ".join(shown["items"])
+    for key in ("teach_with", "keep_measure", "send_review", "show_images", "restore_n"):
+        assert f"ui.curation.{key}" in items
+    assert shown["danger"] == 5
+
+
+def test_the_action_names_read_the_same_in_curation_and_in_images():
     pt, en = texts("pt"), texts("en")
-    for words in (pt, en):  # one name for the action in Curation and in Data > Images
+    for words in (pt, en):
         assert words["ui.curation.teach_with"] == words["ui.reference.promote.confirm"]
     assert (pt["ui.curation.bar.role"], pt["ui.curation.bar.more"]) == ("Papel", "Mais")
     assert pt["ui.curation.label_n.other"] == "Rotular {count}"
     assert en["ui.curation.show_images"] == "Open in Images"
+    assert pt["ui.curation.bar.more_actions"] == "Mais ações"
+    assert en["ui.curation.bar.view_short"] == "View"
     assert not [key for key, text in pt.items() if key.startswith("ui.curation") and "exclu" in text.lower()]
-    regions = read_static("js", "components", "curation", "curation-regions.js")
-    assert "from_selection" not in regions and "ui.curation.region.from_selection" not in pt
-    selection = read_static("js", "components", "curation", "curation-selection.js")
-    assert "const ticked = s.grid.selectedIds().filter((id) => selected.has(id));" in selection
-
-
-def test_the_phone_bar_keeps_label_view_and_more_actions_and_moves_the_rest_to_its_menu():
-    # on a phone the bar is [×] Label N · View · ⋯, and ⋯ holds Role, More and Exclude
-    actions = read_static("js", "components", "curation", "curation-actions.js")
-    sheet = 'sheetMenu(t("ui.curation.bar.more_actions"), (panel, close) => fillSheet(s, hooks, panel, close)'
-    assert sheet in actions
-    assert "...roleItems(s, hooks, notes), ...moreItems(s, hooks, notes)" in actions
-    assert "...excludeParts(s, hooks, close)]" in actions
-    css = read_static("css", "curation.css")
-    assert ".cur-actions .cur-bar-role, .cur-actions .cur-bar-more, .cur-actions .cur-bar-exclude," in css
-    assert texts("pt")["ui.curation.bar.more_actions"] == "Mais ações"
-    assert texts("en")["ui.curation.bar.view_short"] == "View"

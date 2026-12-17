@@ -1,4 +1,5 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 MODULE = ("components", "curation", "map-render.js")
 
@@ -22,11 +23,79 @@ def test_a_cluster_number_sits_inside_a_wide_cluster_and_beside_a_thin_or_tiny_o
     assert single["x"] > 50 and single["y"] == 60
 
 
+DRAW = """
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => "#123456" });
+const draw = (over = {}) => {
+  const log = [];
+  const ctx = new Proxy({}, {
+    get: (_, name) => (
+      name === "measureText" ? () => ({ width: 8 }) : (...args) => log.push([name, ...args])
+    ),
+    set: () => true,
+  });
+  const canvas = document.createElement("canvas");
+  canvas.getContext = () => ctx;
+  const m = {
+    canvas,
+    size: { width: 400, height: 400 },
+    view: { cx: 0, cy: 0, zoom: 1 },
+    colorBy: "class",
+    classes: [],
+    data: {
+      ids: ["a", "b", "c", "d", "e"],
+      x: [-0.5, -0.4, -0.45, 0.5, 0.0],
+      y: [-0.5, -0.5, -0.4, 0.5, 0.0],
+      cluster: [0, 0, 0, 1, 2],
+      label: [null, null, null, null, null],
+      role: ["unlabeled", "taught", "measure", "unlabeled", "unlabeled"],
+      task: [null, null, null, null, null],
+      group: [null, null, null, null, null],
+    },
+    regions: [],
+    visibleRegions: new Set(),
+    selected: new Set(),
+    ...over,
+  };
+  mod.renderMap(m);
+  return log;
+};
+"""
+
+
+@needs_node
 def test_every_cluster_gets_its_number_on_a_plate_above_the_points():
-    code = read_static("js", *MODULE)
-    numbers = code.index("function drawClusterNumbers(")
-    assert "if (points.length < 3)" not in code[numbers : code.index("function outlineOf(")]
-    assert "ctx.fillStyle = palette.surface;" in code[numbers:]
-    assert code.index("drawPoints(ctx, m, paint, palette);") < code.index(
-        "drawClusterNumbers(ctx, m, palette);\n  }\n"
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + """
+        const log = draw();
+        const names = log.map((entry) => entry[0]);
+        const numbers = log.filter((entry) => entry[0] === "fillText").map((entry) => entry[1]);
+        const lastDot = names.lastIndexOf("arc");
+        const firstNumber = names.indexOf("fillText");
+        const plates = names.filter((name) => name === "rect").length;
+        return { numbers, plates, numbersAfterPoints: firstNumber > lastDot };
+        """,
     )
+    assert shown == {"numbers": ["1", "2", "3"], "plates": 3, "numbersAfterPoints": True}
+
+
+@needs_node
+def test_with_the_clusters_hidden_the_map_draws_the_points_and_no_hulls_or_numbers():
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + """
+        const shownLog = draw();
+        const hiddenLog = draw({ showClusters: false });
+        const count = (log, name) => log.filter((entry) => entry[0] === name).length;
+        return {
+          dots: [count(shownLog, "arc"), count(hiddenLog, "arc")],
+          numbers: [count(shownLog, "fillText"), count(hiddenLog, "fillText")],
+          hulls: [count(shownLog, "closePath") > 0, count(hiddenLog, "closePath") > 0],
+        };
+        """,
+    )
+    assert shown["dots"][0] == shown["dots"][1] and shown["dots"][1] >= 5
+    assert shown["numbers"] == [3, 0]
+    assert shown["hulls"] == [True, False]

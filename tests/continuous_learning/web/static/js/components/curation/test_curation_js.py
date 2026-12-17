@@ -1,29 +1,106 @@
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
 
 from continuous_learning.core.errors import texts
 
+MODULE = ("components", "curation", "curation.js")
 
-def test_the_gallery_opens_from_four_places_and_a_tile_click_opens_the_lightbox():
-    # View images, a double click on a cluster, Enter on a chip or region, Show images;
-    # the selection grid under the map ignored a click (its onOpen was empty)
-    curation = read_static("js", "components", "curation", "curation.js")
-    assert "onOpen: (index) => viewImage(s, s.grid, index), clickOpens: true" in curation
-    assert "view: () => openGroup(s, currentGroup(s))" in curation
-    assert "onOpenGroup: (group) => openGroup(s, group)" in curation
-    tools = read_static("js", "components", "curation", "map-tools.js")
-    assert 'm.onOpenGroup?.({ kind: "cluster", id: m.focusCluster });' in tools
-    map_js = read_static("js", "components", "curation", "curation-map.js")
-    assert 'if (event.key === "Enter" && chip) {' in map_js
-    regions = read_static("js", "components", "curation", "curation-regions.js")
-    assert regions.count('hooks.open({ kind: "region", id: region.id })') == 2
-    grid = read_static("js", "components", "grid", "grid-keys.js")
-    assert "} else if (s.clickOpens) {\n    setActive(s, index);\n    s.onOpen(index);" in grid.replace(
-        "\r\n", "\n"
+SETUP = """
+window.addEventListener = () => {};
+globalThis.getComputedStyle = () => ({ gridTemplateColumns: "1fr 1fr", rowGap: "0px" });
+const answers = { map: { ready: false, reason: "not_embedded" }, images: { items: [], total: 0 } };
+globalThis.fetch = async (url) => {
+  const key = Object.keys(answers).find((name) => url.includes(`/${name}`));
+  const ok = key !== undefined;
+  return {
+    status: ok ? 200 : 404,
+    ok,
+    headers: { get: () => null },
+    json: async () => (ok ? answers[key] : {}),
+  };
+};
+const make = async () => {
+  const controller = new AbortController();
+  const tab = mod.createCuration({
+    project: { id: "p", type: "detection" },
+    classes: [],
+    getTasks: () => [],
+    getTotal: () => 0,
+    signal: controller.signal,
+  });
+  document.body.append(tab.element);
+  tab.show(true);
+  await tick(); await tick(); await tick();
+  return tab;
+};
+const part = (tab, name) => tab.element.querySelector(name);
+"""
+
+
+@needs_node
+def test_before_the_images_are_embedded_the_tab_shows_only_the_map_empty_state():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const tab = await make();
+        return {
+          side: part(tab, ".cur-side").hidden,
+          search: part(tab, ".cur-head").children[1].hidden,
+          empty: part(tab, ".cur-embed-block") !== null,
+          tools: part(tab, ".cur-map-tools").hidden,
+          shown: tab.element.hidden,
+        };
+        """,
     )
-    gallery = read_static("js", "components", "curation", "curation-gallery.js")
-    assert 'event.key === "[" ? -1 : 1' in gallery and "clickOpens: true" in gallery
-    assert "g.dialog.showModal();" in gallery and "createActionBar(s," in gallery
-    css = read_static("css", "curation.css")
-    assert ".cur-gallery .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }" in css
+    assert shown["side"] is True and shown["search"] is True and shown["empty"] is True
+    assert shown["tools"] is True
+    assert shown["shown"] is False
+
+
+@needs_node
+def test_once_the_map_is_there_the_side_panel_and_search_come_back():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const tab = await make();
+        tab.element.querySelector(".cur-side").hidden = true;
+        answers.map = { ready: false, reason: "too_few" };
+        await tab.reload();
+        await tick(); await tick();
+        return {
+          side: part(tab, ".cur-side").hidden,
+          search: part(tab, ".cur-head").children[1].hidden,
+          empty: part(tab, ".cur-embed-block"),
+        };
+        """,
+    )
+    assert shown == {"side": False, "search": False, "empty": None}
+
+
+@needs_node
+def test_the_tab_has_the_checks_the_map_the_summary_the_bar_and_the_grid_in_order():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const tab = await make();
+        return tab.element.children.map((child) => child.className.split(" ")[0]);
+        """,
+    )
+    assert shown == [
+        "cur-head",
+        "cur-tiles",
+        "cur-maprow",
+        "cur-panel",
+        "cur-summary",
+        "cur-bar-host",
+        "cur-grid-line",
+        "cur-grid",
+    ]
+
+
+def test_the_gallery_texts_are_translated():
     assert texts("pt")["ui.curation.gallery.back"] == "Voltar ao mapa"
     assert texts("en")["ui.curation.gallery.title.other"] == "{source} · {count} images"
