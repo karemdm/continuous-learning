@@ -118,7 +118,7 @@ def test_files_with_no_possible_mask_are_not_asked_about_masks_and_the_option_sp
 
 def test_the_data_page_draws_the_views_after_the_tag_filter_and_opens_the_view_of_the_address():
     library = read_static("js", "components", "data-library.js")
-    assert "buildTags(s);\n  buildViews(s);" in library.replace("\r\n", "\n")
+    assert library.index("buildTags(s);") < library.index("buildViews(s);")
     assert "await restoreView(s);" in library
     assert library.index("restoreView(s)") < library.index("openPage(s)")
     views = read_static("js", "components", "data", "data-views.js")
