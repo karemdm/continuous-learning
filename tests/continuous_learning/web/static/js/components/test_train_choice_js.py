@@ -42,15 +42,19 @@ def test_the_header_learn_sends_and_names_the_family_and_size_kept_from_train():
     names = "familyToInstall, learnModelName, panelOptions, readTrainChoice, saveTrainChoice"
     module = ("components", "train-choice.js")
     before, after, gone, train, other, lost, install, fallback = node_json(module, names, expression)
-    assert before == [{}, {"name": "AnomalyDINO · ViT-S/14", "chosen": False}]
+    assert before == [{}, {"name": "AnomalyDINO · ViT-S/14", "chosen": False, "recommended": True}]
     assert after == [
         {"family": "ano-dinomaly", "variant": "vitb14"},
-        {"name": "Dinomaly · ViT-B/14", "chosen": True},
+        {"name": "Dinomaly · ViT-B/14", "chosen": True, "recommended": False},
     ]
     assert gone == {} and train == {"family": "ano-musc"} and other is None
-    assert lost == [{}, {"name": "AnomalyDINO · ViT-S/14", "chosen": False}]
+    assert lost == [{}, {"name": "AnomalyDINO · ViT-S/14", "chosen": False, "recommended": True}]
     assert install == [{}, "ano-anomalydino"]
-    assert fallback == [{"family": "ano-dinomaly"}, None, {"name": "Dinomaly · ViT-S/14", "chosen": False}]
+    assert fallback == [
+        {"family": "ano-dinomaly"},
+        None,
+        {"name": "Dinomaly · ViT-S/14", "chosen": False, "recommended": False},
+    ]
     panel = read_static("js", "components", "learn-panel.js")
     assert "getOptions = null" in panel and "s.getOptions()" not in panel and "modelNote(s)" in panel
     train_panel = read_static("js", "components", "train-panel.js")
