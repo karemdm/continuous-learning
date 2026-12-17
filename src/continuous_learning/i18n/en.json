@@ -1656,6 +1656,7 @@
   "ui.components.title": "Installed components",
   "ui.components.help": "Additional components that families need. Remove the ones you do not use.",
   "ui.components.help_fixed": "Additional components that families need. This environment is not managed by the app, so they cannot be removed here.",
+  "ui.components.help_server": "Additional components that families need. This environment runs with the app, so they cannot be removed here.",
   "ui.components.empty": "No additional components are installed.",
   "ui.components.search": "Search components or families",
   "ui.components.no_match": "No component matches.",
