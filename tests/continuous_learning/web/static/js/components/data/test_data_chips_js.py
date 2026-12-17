@@ -12,7 +12,7 @@ globalThis.location = { hash: "#/p/p1/data" };
 globalThis.history = { replaceState: (_a, _b, hash) => { location.hash = hash; } };
 globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}), headers: new Headers() });
 const root = document.createElement("div");
-for (const id of ["filters-chips", "filters-toggle", "filters-count", "data-loading", "data-empty",
+for (const id of ["filters-chips", "filters-toggle", "filters-count", "data-loading", "data-empty", "data-empty-trash",
   "data-tabs",
   "data-library", "data-tasks", "data-curation", "data-actions", "data-tab-tasks-count",
     "data-tab-images-count",

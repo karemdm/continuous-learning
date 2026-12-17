@@ -20,6 +20,7 @@ import { applyReview, focusLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
 import { FILTER_SEGMENTS, PHONE, routeWithTab } from "./data-state.js";
 import { clearTags } from "./data-tags.js";
+import { paintEmptyTrash } from "./data-trash.js";
 import { paintViews } from "./data-views.js";
 
 /**
@@ -93,6 +94,11 @@ export function paint(s) {
   q("#data-curation").hidden = !s.settled || bare || s.tab !== "curation";
   s.curation?.show(!q("#data-curation").hidden);  // the Curation tab keeps its own parts
   q("#data-actions").hidden = !s.settled || empty;
+  if (empty) {
+    paintEmptyTrash(s);
+  } else {
+    q("#data-empty-trash").hidden = true;
+  }
   placeTab(s);
   for (const button of s.root.querySelectorAll("[data-tab]")) {
     const chosen = button.dataset.tab === s.tab;
