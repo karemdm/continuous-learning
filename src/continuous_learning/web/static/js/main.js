@@ -8,6 +8,7 @@
  * @module main
  */
 
+import { newProjectDialog } from "./components/project-dialogs.js";
 import { showStorage } from "./components/storage-card.js";
 import { showLearningPace } from "./components/learning-pace.js";
 import { showTrash } from "./components/trash-page.js";
@@ -243,9 +244,19 @@ function goTo(section) {
 }
 
 /**
+ * Open the dialog of a new project and, once it is made, its Overview (the command of the palette).
+ */
+function newProject() {
+  newProjectDialog((project) => {
+    showToast(t("ui.project.created_toast", { name: project.name }), { kind: "ok" });
+    openProject(project.id);
+  });
+}
+
+/**
  * Register the commands of the application (each has an `id`, so the shortcuts list, the command palette and the
  * keys share one registry): Ctrl or Command + K opens the palette, `?` lists the shortcuts, `g` then `o`, `d`, `l`,
- * `m` or `e` opens a section of the project, and some commands have no key (Projects, Settings, Help).
+ * `m` or `e` opens a section of the project, and some commands have no key (Projects, Activity, New project, Import, Learn and suggest, Settings, Help).
  */
 function registerShortcuts() {
   registerHotkey({
@@ -279,6 +290,10 @@ function registerShortcuts() {
   const keyless = [
     ["go.projects", () => t("ui.hotkeys.goto", { area: t("area.projects") }), () => { window.location.hash = "#/projects"; }],
     ["go.project_settings", () => t("ui.hotkeys.goto", { area: t("area.settings") }), () => goTo("settings")],
+    ["go.activity", () => t("ui.hotkeys.goto", { area: t("ui.activity.label") }), () => { window.location.hash = "#/activity"; }],
+    ["project.new", () => t("ui.projects.new"), newProject],
+    ["project.import", () => t("ui.data.import"), () => goTo("data")],
+    ["project.learn", () => t("ui.learn.button"), () => goTo("models")],
     ["go.app_settings", () => t("ui.hotkeys.goto", { area: t("ui.nav.app_settings") }), () => { window.location.hash = "#/settings"; }],
     ["help.open", () => t("ui.help.title"), showHelp],
   ];

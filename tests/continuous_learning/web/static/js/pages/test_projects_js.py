@@ -43,3 +43,10 @@ def test_the_search_finds_a_project_by_its_id_and_the_type_chips_count_and_keep_
     assert result["byId"] == ["p0003"] and result["both"] == ["p0002"]
     script = read_static("js", "pages", "projects.js")
     assert 'readSetting("projects_type"' in script and 'writeSetting("projects_type"' in script
+
+
+def test_the_buttons_of_the_head_wait_for_the_list_so_a_click_never_lands_on_one_that_moves(client):
+    page = client.get("/").text
+    assert re.search(r'class="page-head-buttons" id="projects-buttons" hidden', page)
+    script = read_static("js", "pages", "projects.js")
+    assert script.count('#projects-buttons").hidden = false') == 2  # with the list and with the error

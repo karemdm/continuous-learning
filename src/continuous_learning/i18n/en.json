@@ -303,6 +303,8 @@
   "ui.help.screen.projects.do": "Open a project, or make one with New project. To try the app first, use Example project.",
   "ui.help.screen.app_settings.what": "Settings of the whole app, the same in every project: appearance, keyboard shortcuts, and the components and caches the app keeps.",
   "ui.help.screen.app_settings.do": "Change only what you need. The classes and annotation types of a project are in the Settings of that project.",
+  "ui.help.screen.activity.what": "Every job of every project, newest first, and the history of the versions.",
+  "ui.help.screen.activity.do": "Follow what is running or queued, cancel a job, or open a project to see the result.",
   "ui.help.screen.overview.what": "Where this project stands: how many images it has, how many are labeled, and its next step.",
   "ui.help.screen.overview.do": "Follow the next step at the top: its main button opens the screen where you do it.",
   "ui.help.screen.data.what": "The images of the project: import them, look through them, filter them and keep some apart to measure the model.",

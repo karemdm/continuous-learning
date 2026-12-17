@@ -83,3 +83,9 @@ def test_an_unreachable_app_is_not_shown_as_a_missing_project():
     for name in ("data", "label", "models", "evaluate"):
         section = page[page.index(f'id="{name}-error-text"') :]
         assert "data-retry" in section[: section.index("</section>")]
+
+
+def test_the_palette_offers_activity_new_project_import_and_learn_and_suggest():
+    script = read_static("js", "main.js")
+    for command in ("go.activity", "project.new", "project.import", "project.learn"):
+        assert f'["{command}"' in script

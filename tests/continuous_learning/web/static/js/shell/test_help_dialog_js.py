@@ -34,10 +34,10 @@ const openAt = (hash) => {
 def test_the_help_names_the_screen_of_each_address():
     routes = (
         '[{kind: "projects"}, {kind: "settings"}, {kind: "not-found"},'
-        ' {kind: "project", section: "label"}, {kind: "project", section: "settings"}]'
+        ' {kind: "project", section: "label"}, {kind: "project", section: "settings"}, {kind: "activity"}]'
     )
     screens = dom_run(MODULE, f"return {routes}.map(mod.helpScreen);")
-    assert screens == ["projects", "app_settings", "projects", "label", "settings"]
+    assert screens == ["projects", "app_settings", "projects", "label", "settings", "activity"]
 
 
 @needs_node

@@ -138,6 +138,7 @@ function render(root, listing, actions, highlight) {
   const { projects, damaged } = listing;
   const q = (selector) => root.querySelector(selector);
   q("#projects-loading").hidden = true;
+  q("#projects-buttons").hidden = false;  // shown with the list, so a click never lands on a button that moves
   q("#projects-error").hidden = true;
   q("#projects-count").textContent = t("ui.projects.count", { count: projects.length });
   q("#new-project").hidden = projects.length === 0;
@@ -205,6 +206,7 @@ async function refreshList(s, highlight) {
     render(root, s.loaded, s.actions, highlight);
   } catch (error) {
     root.querySelector("#projects-loading").hidden = true;
+    root.querySelector("#projects-buttons").hidden = false;
     root.querySelector("#projects-error").hidden = false;
     root.querySelector("#projects-error-text").textContent = errorText(error);
   }
