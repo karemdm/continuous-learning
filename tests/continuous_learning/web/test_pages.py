@@ -280,17 +280,14 @@ def test_no_text_names_the_machine_its_speed_or_a_local_path():
         assert "Custa mais tempo" not in manifest.read_text(encoding="utf-8")
 
 
-def test_delete_project_texts_do_not_promise_a_trash_the_app_cannot_open():
-    """No text of the delete flow says the project goes to a trash or can be restored."""
+def test_delete_project_texts_say_the_project_goes_to_the_trash_where_it_can_be_restored():
+    """The danger zone and the delete dialog name the trash of App settings and the way back."""
     for language in ("en", "pt"):
         data = texts(language)
-        for key in (
-            "ui.project.menu.delete",
-            "ui.project.delete_confirm",
-            "ui.project.deleted",
-            "ui.project.danger.body",
-            "ui.project.delete_recover",
-        ):
+        for key in ("ui.project.danger.body", "ui.project.delete_recover"):
+            assert re.search(r"trash|lixeira", data[key], re.IGNORECASE), (language, key)
+            assert re.search(r"restor|restaur", data[key], re.IGNORECASE), (language, key)
+        for key in ("ui.project.menu.delete", "ui.project.delete_confirm", "ui.project.deleted"):
             assert not re.search(r"trash|lixeira", data[key], re.IGNORECASE), (language, key)
 
 
