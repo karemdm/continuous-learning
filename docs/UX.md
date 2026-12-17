@@ -1037,7 +1037,7 @@ Reject, the queue sorted by uncertainty): one editor, two modes.
 |        | [img] ok|            [   IMAGE   ]                        | [2] stain B   8 |
 |        | [img] <-|                                                 | [3] normal   10 |
 |        | [img]   |                                                 | [0] Skip        |
-|        | [img]   | [V move][B box][P poly][R brush] 100% [F fit]   | (few: stain B)  |
+|        | [img]   | [V move][B box][P poly][R brush] 100% [0 fit][⛶]| (few: stain B)  |
 |        | 18/60   | [<-]  Z undo            [Save and next  Enter]  | Looks like:     |
 +--------+---------+-------------------------------------------------+ [3 thumbs]      |
 ```
@@ -1148,8 +1148,12 @@ cancels); with nothing to answer, Enter with the Box tool adds a box in the midd
 corner, Tab and Shift+Tab walk the boxes (on the image), Esc cancels a drawing, then deselects, then goes back to
 Select; Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y) undo and redo per image; tap `H` to hide or show every shape (the eye in the header of the Shapes tab does the same; the state resets on the next image), hold `H` to only peek, hold `Space` to
 pan. Every change is drawn at once and the whole image (boxes, `complete`, `absent`) is saved a moment later with
-its `rev`; another tab that saved first opens a dialog to keep its boxes or this tab's. Zoom `+/-`/wheel, `0` or `F`
-fit. Overlapping boxes, of the person or suggested: boxes are drawn largest first (a box inside another lies on
+its `rev`; another tab that saved first opens a dialog to keep its boxes or this tab's. Zoom `+/-`/wheel, `0`
+fit. **Full screen** (the button after fit in the bottom bar, or `F`) is for large images: it hides the app
+menu, the top bar and the rows over the image and asks the browser for real full screen, while the tools, the strip,
+the side panel, the bottom bar, every shortcut and dialogs stay; the button, `F` or Esc leave (an Esc that closes a
+dialog or cancels a drawing does only that). It is not offered on a phone or a touch screen, where Draw mode already
+gives the whole screen. Overlapping boxes, of the person or suggested: boxes are drawn largest first (a box inside another lies on
 top), a press takes the selected box when it is under the pointer (so it can be dragged from anywhere inside it) and
 else the smallest box there, and a click that does not move goes on to the next box under the pointer, smallest first
 and round again; the Shapes tab reaches any box too. A suggested box that was moved keeps its place, marked as

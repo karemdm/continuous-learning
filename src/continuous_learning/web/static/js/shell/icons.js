@@ -36,6 +36,8 @@ const PATHS = {
   stop: "M6 6h12v12H6z",
   undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
   fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+  expand: "M14 4h6v6M20 4l-6 6M10 20H4v-6M4 20l6-6",  // full screen
+  collapse: "M20 10h-6V4M14 10l6-6M4 14h6v6M10 14l-6 6",  // leave full screen
   minus: "M5 12h14",
   sliders: "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0",  // project settings and filters, as the sidebar
   queue: "M4 5h16v4H4zM4 11h16v4H4zM4 17h16v3H4z",
