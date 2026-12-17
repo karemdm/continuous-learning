@@ -8,8 +8,8 @@ while a job uses the project (``ProjectBusy``). The file is ``<project>/image_tr
 (``data/media/image_trash_file.py``).
 
 The trash is one of the three states of an image (``IMAGE_ACTIVE``, ``IMAGE_EXCLUDED``, ``IMAGE_TRASHED`` in
-``image_records.py``). Moving to the trash does not tell the removal listeners, so a state that lives apart
-from the index (the curation exclusions) is kept; ``empty`` and the removal for good do tell them.
+``projects/image_records.py``). Moving to the trash does not tell the removal listeners, so a state that lives
+apart from the index (the curation exclusions) is kept; ``empty`` and the removal for good do tell them.
 """
 
 from collections.abc import Iterable

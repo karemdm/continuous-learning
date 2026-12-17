@@ -5,9 +5,9 @@ import pytest
 from continuous_learning.core.errors_projects import ProjectBusy
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_collect import collect
+from continuous_learning.data.media.image_trash import ImageTrash
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.image_trash import ImageTrash
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 
