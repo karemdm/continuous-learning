@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.ml.core.groups import save_groups
+from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 WAIT = 10

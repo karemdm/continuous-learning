@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from continuous_learning.ml.core.groups import near_duplicate_groups, save_groups
+from continuous_learning.data.groups import near_duplicate_groups, save_groups
 from continuous_learning.ml.curation.clustering import Choice, read_choice
 from continuous_learning.ml.curation.findings import write_findings
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore

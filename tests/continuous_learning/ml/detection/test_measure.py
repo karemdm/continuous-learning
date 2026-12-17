@@ -11,6 +11,7 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.groups import save_groups
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
@@ -19,7 +20,6 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core import operation
 from continuous_learning.ml.core.finetune_data import open_entries
-from continuous_learning.ml.core.groups import save_groups
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure

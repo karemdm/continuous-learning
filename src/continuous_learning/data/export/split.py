@@ -12,7 +12,7 @@ classes in the same proportion. The split is:
   an image with no object counts in a class of its own (``NO_OBJECT``).
 - **Grouped** (on by default): near-copies of one picture and the images of one import batch go to the same
   part, so a copy of a training image never grades the model. Near-copies are the near-duplicate groups of the
-  embeddings (``ml/core/groups.py``); an import batch is the folder the images came from
+  embeddings (``data/groups.py``); an import batch is the folder the images came from
   (``ImageRecord.group``, the group the labelled import draws over, ``reference_split.group_of``).
   A folder is not kept together when it is no batch: when it holds every image of one of its classes (the
   folders of a dataset are often its classes), or when it is larger than the smallest of validation and test

@@ -32,10 +32,10 @@ import numpy as np
 
 from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.groups import kept_apart
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.anomaly import Levels
 from continuous_learning.ml.anomaly.scores import share
-from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.embeddings.heads import (
     DONT_KNOW,
     LIKELY,

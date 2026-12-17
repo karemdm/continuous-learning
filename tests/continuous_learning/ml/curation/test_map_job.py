@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.ml.core.groups import save_groups
+from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation import map_job
 from continuous_learning.ml.curation.clustering import Choice, write_choice
 from continuous_learning.ml.curation.map_job import (

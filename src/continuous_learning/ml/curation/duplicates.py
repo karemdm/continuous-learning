@@ -1,6 +1,6 @@
 """Duplicate and similar groups of a project, from the stored embeddings (NumPy only, no model).
 
-- **Duplicates**: the near-duplicate groups of ``ml/core/groups.py`` (cosine at or above its threshold, 0.95
+- **Duplicates**: the near-duplicate groups of ``data/groups.py`` (cosine at or above its threshold, 0.95
   by default) that hold at least two images.
 - **Similar**: a lower band for review only, ``SIMILAR_THRESHOLD`` (0.90) up to the duplicate threshold. The
   images at or above 0.90 are joined in connected components, and a component is listed when it joins at least
@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 
 import numpy as np
 
-from continuous_learning.ml.core.groups import near_duplicate_groups
+from continuous_learning.data.groups import near_duplicate_groups
 
 SIMILAR_THRESHOLD = 0.90
 MAX_SIMILAR_GROUP = 50

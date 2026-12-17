@@ -8,9 +8,9 @@ anomaly; the other types answer ``supported: false``.
 """
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.curation.label_check import check_labels
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION, require_type

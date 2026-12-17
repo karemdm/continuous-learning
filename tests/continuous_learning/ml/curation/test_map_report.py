@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from continuous_learning.ml.core.groups import save_groups
+from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation.clustering import Choice, write_choice
 from continuous_learning.ml.curation.map_report import build_map, cluster_summaries
 from continuous_learning.ml.curation.map_store import StoredMap, map_key, write_map

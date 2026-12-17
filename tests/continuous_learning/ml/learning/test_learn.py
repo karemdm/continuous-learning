@@ -13,13 +13,13 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.groups import save_groups
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CONFIRMED
 from continuous_learning.labeling.classes.review import review_counts
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.core.groups import save_groups
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore

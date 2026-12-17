@@ -27,9 +27,9 @@ import numpy as np
 from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.data.groups import kept_apart
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.anomaly import ABNORMAL, FLOOR_PER_SIDE, NORMAL, auroc
-from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, examples_of, verdict_of
 from continuous_learning.ml.measure.measure import RESAMPLES, SEED, estimate, interval
 from continuous_learning.ml.versions.models import version_card, version_dir

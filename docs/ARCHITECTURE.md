@@ -759,7 +759,7 @@ shared (`data/importing/labeled_import.py`).
   Stratified by class by default (iterative stratification: units from the rarest class to the most common, each
   to the part that still wants the most of its rarest class; an image of boxes, polygons or masks counts for each
   of its classes, an image with no object in a stratum of its own). Grouped by default: a unit is the images
-  linked by a near-duplicate group (`groups.json`, `ml/core/groups.py`) or by an import batch (the import folder,
+  linked by a near-duplicate group (`groups.json`, `data/groups.py`) or by an import batch (the import folder,
   `ImageRecord.group`); a folder that holds every image of one of its classes (a class folder) or that is larger
   than the smallest of `val` and `test` (a flat dataset folder) is no batch and is not kept together. The images
   kept to measure are left out, or with `measure` go to `test` only, with every image grouped with them. The order
@@ -972,7 +972,7 @@ repository and the model card are Apache-2.0, which is what the catalogue record
 
 ### 3.5 Groups and near-duplicates
 
-- Near-duplicate groups by embedding (`ml/core/groups.py`): connected components of cosine >= `threshold` between the
+- Near-duplicate groups by embedding (`data/groups.py`): connected components of cosine >= `threshold` between the
   cached vectors of a project's images (0.95 by default; how it was chosen is in
   [evaluation.md](models/evaluation.md#5-near-duplicate-groups-in-practice)). The group id is the smallest image id
   of the group. The `embed` job computes them after every run (also when nothing was missing) and writes

@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 
-from continuous_learning.ml.core.groups import load_groups
+from continuous_learning.data.groups import load_groups
 from continuous_learning.ml.measure.by_group_compare import compare_groups
 from continuous_learning.ml.measure.by_group_read import group_metrics
 from continuous_learning.projects.project_models import require_type

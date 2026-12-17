@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from continuous_learning.ml.core.groups import save_groups
+from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation.picks_report import build_picks
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 

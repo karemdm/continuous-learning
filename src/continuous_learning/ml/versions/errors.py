@@ -11,8 +11,8 @@ from typing import Any
 
 from continuous_learning.core.errors_ml import ErrorsNotAvailable
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.groups import load_groups
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection.box_errors import errors_page
 from continuous_learning.ml.detection.box_errors_cache import CACHE, fingerprint

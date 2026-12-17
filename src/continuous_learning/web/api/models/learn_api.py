@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
@@ -25,7 +26,6 @@ from continuous_learning.ml.anomaly import learn_state as anomaly_state
 from continuous_learning.ml.anomaly.choice import ANOMALY_FAMILY
 from continuous_learning.ml.catalog.families import families_to_reinstall
 from continuous_learning.ml.core.finetune_data import open_entries
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.detection import derived
 from continuous_learning.ml.detection.state import box_learn_state
 from continuous_learning.ml.learning.advice import finetune_advice

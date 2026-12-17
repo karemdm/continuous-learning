@@ -13,8 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 MIN_POINTS = 20

@@ -17,10 +17,10 @@ from typing import Any, Protocol
 
 from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Family
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.protocol import EPOCH, Message
 from continuous_learning.ml.core.runner import Limits, Outcome
 from continuous_learning.ml.core.split import Split

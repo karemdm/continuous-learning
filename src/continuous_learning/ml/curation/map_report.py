@@ -14,9 +14,9 @@ from collections.abc import Sequence
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.curation.clustering import NEEDS_SKLEARN, Choice, parse_label, read_choice
 from continuous_learning.ml.curation.clusters import cluster
 from continuous_learning.ml.curation.duplicates import members_of

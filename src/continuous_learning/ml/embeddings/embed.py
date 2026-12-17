@@ -11,7 +11,7 @@ One job, on the lane of its device (one heavy job per device):
 3. **Worker.** ``<ml_python> run.py spec.json`` runs the component's worker (``embed``); each ``segment``
    line is committed to the workspace cache at once, so half-done work survives a cancel or a crash.
 4. **Groups.** The near-duplicate groups of the project are computed from every cached vector of its images
-   (``ml/core/groups.py``) and written to ``<project>/groups.json``; this also runs when nothing was missing.
+   (``data/groups.py``) and written to ``<project>/groups.json``; this also runs when nothing was missing.
    A component whose file says ``"near_duplicates": false`` (SigLIP 2: its embeddings are so close to each
    other that the threshold chosen on DINOv2 would join almost every image) leaves the groups as they are.
 
@@ -32,6 +32,13 @@ from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.threads import cpu_threads
+from continuous_learning.data.groups import (
+    DEFAULT_THRESHOLD,
+    Groups,
+    load_groups,
+    near_duplicate_groups,
+    save_groups,
+)
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.component_types import Component, Variant
 from continuous_learning.ml.catalog.components import (
@@ -45,13 +52,6 @@ from continuous_learning.ml.catalog.weights import (
     ensure_weights,
     is_cached,
     require_consent,
-)
-from continuous_learning.ml.core.groups import (
-    DEFAULT_THRESHOLD,
-    Groups,
-    load_groups,
-    near_duplicate_groups,
-    save_groups,
 )
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION, SEGMENT, Message
 from continuous_learning.ml.core.run_folder import run_dir

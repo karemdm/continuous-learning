@@ -44,11 +44,11 @@ from PIL import Image
 
 from continuous_learning.core.errors_ml import NoMeasureOverlay
 from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.data.groups import kept_apart
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import shape_dataset_item
-from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.measure.boxes import REFERENCE, SUBSET_CAP, Subset, choose_subset
 from continuous_learning.ml.measure.masks import MaskIndex, MaskLabel, measure_instance_masks
 from continuous_learning.ml.measure.regions import (
