@@ -26,16 +26,49 @@ export async function openTrash(s, onChanged) {
   view.all = el("input", { type: "checkbox", class: "trash-all-box" });
   view.all.addEventListener("change", () => chooseAll(view, view.all.checked));
   view.allRow = el("label", { class: "trash-all", hidden: true }, view.all, el("span", { text: t("ui.data.trash.select_all") }));
-  const body = el("div", { class: "form" }, el("p", { class: "muted", text: t("ui.data.trash.help") }), view.summary, view.allRow, view.list, view.failure);
+  view.body = el("div", { class: "form" }, el("p", { class: "muted", text: t("ui.data.trash.help") }), view.summary, view.allRow, view.list, view.failure);
+  showTrash(view);
+  await read(view);
+}
+
+/**
+ * Show the dialog of the trash (again, after the confirmation closed it).
+ * @param {Object} view - the state of the dialog.
+ */
+function showTrash(view) {
   openDialog({
     title: t("ui.data.trash.title"),
-    body,
+    body: view.body,
     actions: [
-      { label: t("ui.data.trash.delete"), kind: "danger", onClick: () => change(view, "empty", deleteBody(view), "ui.data.trash.emptied", true) },
+      { label: t("ui.data.trash.delete"), kind: "danger", onClick: () => confirmDelete(view) },
       { label: t("ui.data.trash.restore"), kind: "primary", onClick: () => change(view, "restore", { ids: [...view.chosen] }, "ui.data.trash.restored", true) },
     ],
   });
-  await read(view);
+}
+
+/**
+ * Ask before deleting for good: say how many images go and that it cannot be undone. Cancel has the focus. The
+ * dialog of the trash comes back when this one closes, with the ticks kept.
+ * @param {Object} view - the state of the dialog.
+ * @returns {boolean} false: the dialog of the trash stays as it is until the confirmation opens.
+ */
+function confirmDelete(view) {
+  view.failure.textContent = "";
+  if (view.chosen.size === 0) {
+    view.failure.textContent = t("ui.data.trash.choose");
+    return false;
+  }
+  const body = deleteBody(view);
+  const count = body.ids ? body.ids.length : view.total;
+  const text = el("div", {}, el("p", { text: t("ui.data.trash.confirm.what", { count }) }), el("p", { class: "muted", text: t("ui.trash.confirm.final") }));
+  const dialog = openDialog({
+    title: t("ui.data.trash.confirm.title", { count }),
+    body: text,
+    onClose: () => showTrash(view),
+    actions: [{ label: t("ui.trash.delete"), kind: "danger", onClick: () => change(view, "empty", body, "ui.data.trash.emptied").then(() => undefined) }],
+  });
+  dialog.element.querySelector(".dialog-foot button")?.focus();
+  return false;
 }
 
 /**

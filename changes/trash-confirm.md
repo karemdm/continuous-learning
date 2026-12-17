@@ -1,0 +1,1 @@
+- Data > Trash: *Delete selected for good* now asks first, saying how many images go and that it cannot be undone; Cancel has the focus.
