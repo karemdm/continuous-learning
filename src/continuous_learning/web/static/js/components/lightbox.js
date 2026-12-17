@@ -28,6 +28,60 @@ function fitMarks(marks, picture) {
 }
 
 /**
+ * Show the image at the current position.
+ * @param {Object} box - the options, the position and the elements of the lightbox.
+ */
+function show(box) {
+  const { imageAt, total, marks, describe, extra, title, meta, picture, previous, next } = box;
+  const image = imageAt(box.current);
+  if (!image) {
+    return;
+  }
+  box.token += 1;
+  const mine = box.token;
+  title.textContent = image.name;
+  meta.textContent = [
+    t("ui.data.lightbox.position", { index: formatNumber(box.current + 1), total: formatNumber(total()) }),
+    t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
+    describe(image),
+  ].filter(Boolean).join(" · ");
+  picture.alt = image.name;
+  picture.classList.add("is-loading");
+  picture.src = `/api/images/${image.id}/thumb`;
+  const original = new Image();
+  original.addEventListener("load", () => {
+    if (mine === box.token) {
+      picture.src = original.src;
+      picture.classList.remove("is-loading");
+    }
+  });
+  original.src = `/api/images/${image.id}/view`;
+  marks?.show(image);
+  extra?.show(image);
+  previous.disabled = box.current === 0;
+  next.disabled = box.current >= total() - 1;
+}
+
+/**
+ * Go to another image, loading the next page of the grid when needed.
+ * @param {Object} box - the options, the position and the elements of the lightbox.
+ * @param {number} step - -1 for the previous image, 1 for the next one.
+ */
+async function move(box, step) {
+  const target = box.current + step;
+  if (target < 0 || target >= box.total()) {
+    return;
+  }
+  if (!box.imageAt(target)) {
+    await box.loadMore(target);
+  }
+  if (box.imageAt(target)) {
+    box.current = target;
+    show(box);
+  }
+}
+
+/**
  * Open the lightbox.
  * @param {Object} options - what to show.
  * @param {number} options.index - the position of the image to open.
@@ -45,8 +99,6 @@ function fitMarks(marks, picture) {
  *   image shown (the tags of the image); none for nothing.
  */
 export function openLightbox({ index, imageAt, total, loadMore, onClose, marks = null, describe = () => "", extra = null, openInLabel = null }) {
-  let current = index;
-  let token = 0;
   const title = el("h2", { class: "lightbox-title", id: "lightbox-title" });
   const meta = el("p", { class: "muted lightbox-meta", id: "lightbox-meta", "aria-live": "polite" });
   const picture = el("img", { class: "lightbox-img", alt: "", decoding: "async" });
@@ -66,65 +118,15 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
   if (marks) {
     new ResizeObserver(() => fitMarks(marks, picture)).observe(picture);
   }
-
-  /**
-   * Show the image at the current position.
-   */
-  const show = () => {
-    const image = imageAt(current);
-    if (!image) {
-      return;
-    }
-    token += 1;
-    const mine = token;
-    title.textContent = image.name;
-    meta.textContent = [
-      t("ui.data.lightbox.position", { index: formatNumber(current + 1), total: formatNumber(total()) }),
-      t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
-      describe(image),
-    ].filter(Boolean).join(" · ");
-    picture.alt = image.name;
-    picture.classList.add("is-loading");
-    picture.src = `/api/images/${image.id}/thumb`;
-    const original = new Image();
-    original.addEventListener("load", () => {
-      if (mine === token) {
-        picture.src = original.src;
-        picture.classList.remove("is-loading");
-      }
-    });
-    original.src = `/api/images/${image.id}/view`;
-    marks?.show(image);
-    extra?.show(image);
-    previous.disabled = current === 0;
-    next.disabled = current >= total() - 1;
-  };
-
-  /**
-   * Go to another image, loading the next page of the grid when needed.
-   * @param {number} step - -1 for the previous image, 1 for the next one.
-   */
-  const move = async (step) => {
-    const target = current + step;
-    if (target < 0 || target >= total()) {
-      return;
-    }
-    if (!imageAt(target)) {
-      await loadMore(target);
-    }
-    if (imageAt(target)) {
-      current = target;
-      show();
-    }
-  };
-
-  previous.addEventListener("click", () => move(-1));
-  next.addEventListener("click", () => move(1));
-  const close = closeAndClean(dialog, () => onClose(current));
+  const box = { imageAt, total, loadMore, marks, describe, extra, current: index, token: 0 };
+  Object.assign(box, { title, meta, picture, previous, next });
+  previous.addEventListener("click", () => move(box, -1));
+  next.addEventListener("click", () => move(box, 1));
+  const close = closeAndClean(dialog, () => onClose(box.current));
   closeX.addEventListener("click", close);
   closeText.addEventListener("click", close);
   toLabel.addEventListener("click", () => {
-    const image = imageAt(current);
+    const image = imageAt(box.current);
     close();
     openInLabel(image);
   });
@@ -134,10 +136,10 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
     }
     if (event.key === "ArrowLeft") {
       event.preventDefault();
-      move(-1);
+      move(box, -1);
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
-      move(1);
+      move(box, 1);
     }
   });
   dialog.addEventListener("click", (event) => {
@@ -148,6 +150,6 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
 
   document.body.append(dialog);
   dialog.showModal();
-  show();
+  show(box);
   closeText.focus();
 }
