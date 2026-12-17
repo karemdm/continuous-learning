@@ -111,5 +111,5 @@ def test_the_geometry_checks_reach_label_data_and_settings():
     assert "readCounts(s);" in read_static(
         "js", "components", "data", "data-import.js"
     )  # the chip counts an import
-    assert 'mountCheckSettings(q("#project-checks"), project);' in read_static("js", "pages", "project.js")
+    assert 'mountCheckSettings(q("#project-checks"), s.project);' in read_static("js", "pages", "project.js")
     assert ".geo-strip {" in read_static("css", "checks.css")

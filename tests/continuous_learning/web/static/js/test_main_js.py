@@ -51,7 +51,7 @@ def test_the_title_is_the_new_section_and_the_page_shows_a_placeholder_while_the
     assert "startLoading(view, SECTION_SHAPES[route.section]" in main and "waiting?.();" in main
     project = read_static("js", "pages", "project.js")
     assert 'startLoading(root.querySelector("#project-loading"), "cards"' in project
-    assert "draw().finally(stopLoading);" in project
+    assert "draw(s).finally(stopLoading);" in project
     template = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     assert 'id="project-loading"' in template
 
