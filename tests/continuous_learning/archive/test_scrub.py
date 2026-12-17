@@ -1,6 +1,6 @@
 import json
 
-from continuous_learning.data.archive.scrub import Scrubber, is_path, last_part, user_names
+from continuous_learning.archive.scrub import Scrubber, is_path, last_part, user_names
 
 
 def test_a_whole_path_keeps_only_its_last_part():

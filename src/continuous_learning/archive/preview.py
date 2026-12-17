@@ -9,10 +9,10 @@ a free name is chosen in the folder (``Flowers.zip``, then ``Flowers (2).zip``).
 import re
 from pathlib import Path
 
+from continuous_learning.archive.contents import WEIGHTS, plan_project
+from continuous_learning.archive.media import version_weights
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.archive.contents import WEIGHTS, plan_project
-from continuous_learning.data.archive.media import version_weights
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.versions.models import MODELS_FOLDER
 

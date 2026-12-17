@@ -16,10 +16,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from continuous_learning.core.errors_archive import ArchiveExists
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.archive.contents import WEIGHTS, Plan, Planned, plan_project
-from continuous_learning.data.archive.manifest import (
+from continuous_learning.archive.contents import WEIGHTS, Plan, Planned, plan_project
+from continuous_learning.archive.manifest import (
     MANIFEST_NAME,
     PROJECT_PREFIX,
     ArchiveEntry,
@@ -27,14 +25,16 @@ from continuous_learning.data.archive.manifest import (
     has_label,
     has_reference,
 )
-from continuous_learning.data.archive.media import (
+from continuous_learning.archive.media import (
     IMAGE_MISSING,
     StoredFile,
     read_records,
     store_files,
     version_weights,
 )
-from continuous_learning.data.archive.scrub import Scrubber
+from continuous_learning.archive.scrub import Scrubber
+from continuous_learning.core.errors_archive import ArchiveExists
+from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.versions.models import MODELS_FOLDER
 from continuous_learning.projects.projects import Projects

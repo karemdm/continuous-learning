@@ -4,15 +4,15 @@ import zipfile
 
 import pytest
 
-from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid, ArchiveNewerFormat
-from continuous_learning.core.errors_data import FileNotFound
-from continuous_learning.data.archive.manifest import ARCHIVE_FORMAT, ARCHIVE_FORMAT_VERSION, ArchiveEntry
-from continuous_learning.data.archive.reader import (
+from continuous_learning.archive.manifest import ARCHIVE_FORMAT, ARCHIVE_FORMAT_VERSION, ArchiveEntry
+from continuous_learning.archive.reader import (
     named_after_hash,
     read_manifest,
     safe_name,
     verify,
 )
+from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid, ArchiveNewerFormat
+from continuous_learning.core.errors_data import FileNotFound
 
 PROJECT = b'{"format_version": 1, "id": "p0001", "name": "Flowers"}'
 

@@ -3,9 +3,7 @@ import zipfile
 
 import pytest
 
-from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveNewerFormat
-from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.archive.importer import (
+from continuous_learning.archive.importer import (
     BUSY_REASON,
     ArchiveImport,
     free_name,
@@ -14,7 +12,9 @@ from continuous_learning.data.archive.importer import (
     missing_weights,
     write_bytes,
 )
-from continuous_learning.data.archive.writer import ExportOptions, write_archive
+from continuous_learning.archive.writer import ExportOptions, write_archive
+from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveNewerFormat
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.projects import Projects
 
 

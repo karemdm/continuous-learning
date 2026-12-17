@@ -4,13 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors_archive import ArchiveExists
-from continuous_learning.data.archive import scrub
-from continuous_learning.data.archive.contents import DATA, Planned
-from continuous_learning.data.archive.manifest import ARCHIVE_FORMAT_VERSION, MANIFEST_NAME, ArchiveEntry
-from continuous_learning.data.archive.media import IMAGE_MISSING
-from continuous_learning.data.archive.scrub import user_names
-from continuous_learning.data.archive.writer import (
+from continuous_learning.archive import scrub
+from continuous_learning.archive.contents import DATA, Planned
+from continuous_learning.archive.manifest import ARCHIVE_FORMAT_VERSION, MANIFEST_NAME, ArchiveEntry
+from continuous_learning.archive.media import IMAGE_MISSING
+from continuous_learning.archive.scrub import user_names
+from continuous_learning.archive.writer import (
     PART_SUFFIX,
     Counter,
     ExportOptions,
@@ -19,6 +18,7 @@ from continuous_learning.data.archive.writer import (
     no_progress,
     write_archive,
 )
+from continuous_learning.core.errors_archive import ArchiveExists
 
 FAKE_USER = "ana-test-user"  # the conftest imports from a folder named after this user
 
@@ -120,7 +120,7 @@ def broken(*_):
 
 
 def test_a_failure_removes_the_partial_archive(kit, tmp_path, monkeypatch):
-    monkeypatch.setattr("continuous_learning.data.archive.writer.file_bytes", broken)
+    monkeypatch.setattr("continuous_learning.archive.writer.file_bytes", broken)
     with pytest.raises(OSError):
         write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
     assert list(tmp_path.glob("a.zip*")) == []

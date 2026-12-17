@@ -1,6 +1,6 @@
 import itertools
 
-from continuous_learning.data.archive.remap import JobRemap, job_ids, run_file_job
+from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
 
 
 def test_job_ids_are_found_under_job_and_run_only():

@@ -23,17 +23,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid, ArchiveNewerFormat
-from continuous_learning.core.errors_data import FileNotFound
-from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.archive.manifest import (
+from continuous_learning.archive.manifest import (
     ARCHIVE_FORMAT,
     ARCHIVE_FORMAT_VERSION,
     MANIFEST_NAME,
     PROJECT_PREFIX,
     ArchiveEntry,
 )
-from continuous_learning.data.archive.media import IMAGES_PREFIX
+from continuous_learning.archive.media import IMAGES_PREFIX
+from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid, ArchiveNewerFormat
+from continuous_learning.core.errors_data import FileNotFound
+from continuous_learning.core.storage import JsonObject
 
 PROJECT_FILE_NAME = PROJECT_PREFIX + "project.json"
 CHUNK = 1024 * 1024

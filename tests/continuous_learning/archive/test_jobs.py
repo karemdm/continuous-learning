@@ -1,9 +1,9 @@
 import pytest
 
+from continuous_learning.archive.jobs import EXPORT_PROJECT, IMPORT_PROJECT, submit_export, submit_import
+from continuous_learning.archive.writer import ExportOptions
 from continuous_learning.core.errors_archive import ArchiveExists, ArchiveFolderNotFound, ArchiveInvalid
 from continuous_learning.core.errors_data import FileNotFound
-from continuous_learning.data.archive.jobs import EXPORT_PROJECT, IMPORT_PROJECT, submit_export, submit_import
-from continuous_learning.data.archive.writer import ExportOptions
 
 
 def test_export_then_import_as_jobs(kit, tmp_path):

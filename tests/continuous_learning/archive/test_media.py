@@ -1,6 +1,6 @@
 import json
 
-from continuous_learning.data.archive.media import (
+from continuous_learning.archive.media import (
     StoredFile,
     family_licences,
     read_records,

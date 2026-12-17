@@ -2,8 +2,8 @@
 
 import pytest
 
-from continuous_learning.data.archive import scrub
-from continuous_learning.data.archive.scrub import user_names
+from continuous_learning.archive import scrub
+from continuous_learning.archive.scrub import user_names
 from continuous_learning.data.media.tags import Tags
 
 FAKE_USER = "ana-test-user"
