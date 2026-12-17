@@ -155,7 +155,8 @@ def near_examples(ids: Iterable[str], examples: Iterable[str], by_image: Mapping
 
     An image kept to measure in the group of an image a version learned from is nearly a copy of its example:
     measuring on it grades the version on what it was shown. An image without a group (not embedded, or no
-    groups yet) is its own group, so it shares it with nobody.
+    groups yet) is its own group, so it shares it with nobody. An example itself is always near: an image kept
+    to measure after the version learned from it is the very picture it was shown.
 
     Args:
         ids: the images to check (the ones kept to measure).
@@ -163,10 +164,15 @@ def near_examples(ids: Iterable[str], examples: Iterable[str], by_image: Mapping
         by_image: the near-duplicate group of each image.
 
     Returns:
-        The ids of ``ids`` whose group holds an example.
+        The ids of ``ids`` that are an example or whose group holds one.
     """
-    taken = {by_image[image_id] for image_id in examples if image_id in by_image}
-    return {image_id for image_id in ids if image_id in by_image and by_image[image_id] in taken}
+    learned = set(examples)
+    taken = {by_image[image_id] for image_id in learned if image_id in by_image}
+    return {
+        image_id
+        for image_id in ids
+        if image_id in learned or (image_id in by_image and by_image[image_id] in taken)
+    }
 
 
 def kept_apart(
