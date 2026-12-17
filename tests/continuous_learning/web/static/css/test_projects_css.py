@@ -44,3 +44,10 @@ def test_on_a_phone_the_primary_page_action_comes_first():
     css = (STATIC_DIR / "css" / "projects.css").read_text(encoding="utf-8")
     assert ".page-head-buttons > .btn-primary { order: -1; }" in css
     assert ".next-step-actions > .btn-primary { order: -1; flex: 1 1 100%;" in css
+
+
+def test_an_overview_card_alone_on_its_row_takes_the_whole_row():
+    projects = read_static("css", "projects.css")
+    lone = ".overview-columns:not(:has(> #project-classes:not([hidden]))) > #project-labels,"
+    assert lone in projects
+    assert projects[projects.index(lone) :].split("}")[0].endswith("{ grid-column: 1 / -1; ")

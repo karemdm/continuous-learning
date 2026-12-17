@@ -498,6 +498,9 @@ textarea.input { resize: vertical; }
 /* ---------- Overview: the card "Progress" (the labeling goal per class) ---------- */
 
 .overview-wide { grid-column: 1 / -1; }
+/* a card alone on its row (Classes is hidden while Progress lists the classes) takes the whole row, as Progress */
+.overview-columns:not(:has(> #project-classes:not([hidden]))) > #project-labels,
+.overview-columns:not(:has(> #project-labels:not([hidden]))) > #project-classes { grid-column: 1 / -1; }
 .goal-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-inline-start: auto; font-size: var(--text-base); }
 .goal-input { inline-size: 5rem; min-block-size: var(--control-row); text-align: end; font-variant-numeric: tabular-nums; }
 .goal-form .btn { min-block-size: var(--control-row); }
