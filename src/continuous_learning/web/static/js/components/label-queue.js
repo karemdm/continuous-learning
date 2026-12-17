@@ -19,17 +19,12 @@
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
-import { icon } from "../shell/icons.js";
-import { ALL, filterQuery, matchesStatus } from "../shell/image-filter.js";
-import { personChip, personText, suggestionChip, suggestionText } from "./provenance-chip.js";
-import { stateIcon, stateOf, stateText } from "./status-mark.js";
+import { ALL, filterQuery } from "../shell/image-filter.js";
+import { buildBox, indexOfId, paintAll, patchImage, putBack, renumber, rowOffset, setBoxes, setClasses } from "./queue-box.js";
 
 const PAGE_SIZE = 200;
 const NEAR_END = 30;
 const FIND_PAGES = 10;  // pages read past its old position to find the open image again after a reload
-/** The icon of each reason of the most useful order (the level icons, and layers for coverage). */
-const REASON_ICONS = { unsure: "warning", looks_new: "question", variety: "layers" };
-
 /**
  * Create the queue.
  * @param {Object} options - how it works.
@@ -117,103 +112,6 @@ function listState(s) {
  */
 function notify(s) {
   s.onChange(listState(s));
-}
-
-/**
- * Find an image among the loaded ones.
- * @param {Object} s - the state of the queue.
- * @param {string} id - the image id.
- * @returns {number} its position, or -1.
- */
-function indexOfId(s, id) {
-  return s.items.findIndex((image) => image.id === id);
-}
-
-/**
- * Say what the box of an image is, for a screen reader.
- * @param {Object} s - the state of the queue.
- * @param {Object} image - the image.
- * @param {number} index - its position.
- * @returns {string} for example "Image 3 of 40: tile.jpg, labelled Crack".
- */
-function describe(s, image, index) {
-  const item = image.label ? s.classes.get(image.label.class_id) : null;
-  const guess = item ? null : image.suggestion;
-  let state = t("ui.label.queue.unlabeled");
-  if (item) {
-    state = personText(item, image.label.source);
-  } else if (stateOf(image) !== "to_label") {
-    state = stateText(image);
-  } else if (guess?.level) {
-    const blind = Boolean(image.reference && !image.reference.seen);
-    const rejected = blind ? [] : (guess.rejected ?? []).map((id) => s.classes.get(id)).filter(Boolean);
-    state = `${state}, ${suggestionText(blind ? null : (s.classes.get(guess.class_id) ?? null), guess.level, rejected)}`;
-  }
-  const reason = image.reason ? `, ${t(`ui.review.reason.${image.reason}`)}` : "";
-  return `${t("ui.label.queue.item", { index: index + 1, total: s.total, name: image.name, state })}${reason}`;
-}
-
-/**
- * Draw the mark of a box: the class colour and name, or nothing while unlabelled.
- * @param {Object} s - the state of the queue.
- * @param {HTMLElement} box - the list item.
- * @param {Object} image - the image.
- * @param {number} index - its position.
- */
-function paintBox(s, box, image, index) {
-  const item = image.label ? s.classes.get(image.label.class_id) : null;
-  const guess = item || !image.suggestion?.level ? null : image.suggestion;
-  const blind = Boolean(image.reference && !image.reference.seen);  // kept to measure: never the class of the guess
-  const guessed = guess && guess.level !== "dont_know" && !blind ? (s.classes.get(guess.class_id) ?? null) : null;
-  const marked = stateOf(image);
-  const boxes = !item && marked !== "to_label" ? image.boxes ?? 0 : null;
-  box.classList.toggle("is-labeled", (item !== undefined && item !== null) || boxes !== null);
-  box.classList.toggle("is-suggested", guess !== null);
-  box.classList.toggle("is-stale", !matchesStatus(s.filter, image.boxes ?? 0, Boolean(image.complete), image.absent ?? 0));  // no longer in this list: faded, not moved
-  box.style.setProperty("--c", item ? item.color : guessed ? guessed.color : "transparent");
-  box.setAttribute("aria-label", describe(s, image, index));
-  const mark = box.querySelector(".queue-mark");
-  mark.replaceChildren();
-  if (item) {
-    mark.append(personChip(item, { source: image.label.source, extra: "is-mini" }));
-  } else if (boxes !== null) {
-    mark.append(
-      stateIcon(marked),
-      el("span", { class: "queue-boxes", "aria-hidden": "true" }, icon("box"), el("span", { text: String(boxes) })),
-    );
-  } else if (guess) {
-    mark.append(suggestionChip(guessed, guess.level, "is-mini", (guess.rejected ?? []).map((id) => s.classes.get(id)).filter(Boolean)));
-  }
-}
-
-/**
- * Draw every loaded box again.
- * @param {Object} s - the state of the queue.
- */
-function paintAll(s) {
-  s.items.forEach((image, index) => paintBox(s, s.list.children[index], image, index));
-}
-
-/**
- * Build the box of an image.
- * @param {Object} s - the state of the queue.
- * @param {Object} image - the image.
- * @param {number} index - its position.
- * @returns {HTMLElement} the list item.
- */
-function buildBox(s, image, index) {
-  const box = el(
-    "li",
-    { class: "queue-item", role: "option", "aria-selected": "false", tabindex: "-1", "data-id": image.id, "data-index": String(index), title: image.name },
-    el("img", { class: "queue-img", src: `/api/images/${image.id}/thumb`, alt: "", loading: "lazy", decoding: "async", draggable: "false" }),
-    el("span", { class: "queue-number", "aria-hidden": "true", text: String(index + 1) }),
-    el("span", { class: "queue-mark" }),
-    image.reason
-      ? el("span", { class: `queue-reason is-${image.reason}`, title: t(`ui.review.reason.${image.reason}`), "aria-hidden": "true" }, icon(REASON_ICONS[image.reason] ?? "info"))
-      : null,
-  );
-  paintBox(s, box, image, index);
-  return box;
 }
 
 /**
@@ -435,55 +333,6 @@ function onListKey(s, event) {
 }
 
 /**
- * Write the positions again from a box on (after a box was taken out or put back); the boxes before it only get
- * their spoken label again, because the total they quote changed.
- * @param {Object} s - the state of the queue.
- * @param {number} from - the first position that moved.
- */
-function renumber(s, from) {
-  for (let index = 0; index < Math.min(from, s.items.length); index += 1) {
-    s.list.children[index].setAttribute("aria-label", describe(s, s.items[index], index));
-  }
-  for (let index = from; index < s.items.length; index += 1) {
-    const box = s.list.children[index];
-    box.dataset.index = String(index);
-    box.querySelector(".queue-number").textContent = String(index + 1);
-    paintBox(s, box, s.items[index], index);
-  }
-}
-
-/**
- * Measure where the current row is in the visible part of the list.
- * @param {Object} s - the state of the queue.
- * @returns {{top: number, left: number}|null} its offset from the top left of the list, or null without one.
- */
-function rowOffset(s) {
-  const box = s.list.children[s.current];
-  if (!box || box === s.sentinel) {
-    return null;
-  }
-  const view = s.list.getBoundingClientRect();
-  const rect = box.getBoundingClientRect();
-  return { top: rect.top - view.top, left: rect.left - view.left };
-}
-
-/**
- * Scroll the list so the current row is where it was before a reload.
- * @param {Object} s - the state of the queue.
- * @param {{top: number, left: number}|null} offset - what `rowOffset` measured.
- */
-function putBack(s, offset) {
-  const box = s.list.children[s.current];
-  if (!box || offset === null) {
-    return;
-  }
-  const view = s.list.getBoundingClientRect();
-  const rect = box.getBoundingClientRect();
-  s.list.scrollTop += rect.top - view.top - offset.top;
-  s.list.scrollLeft += rect.left - view.left - offset.left;
-}
-
-/**
  * Find an image again after a reload: by its id, loading pages (up to `FIND_PAGES` beyond its old position).
  * @param {Object} s - the state of the queue.
  * @param {{id: string, index: number}} keep - the image and its old position.
@@ -552,43 +401,6 @@ async function reload(s, next, keep) {
 function setScope(s, next, quiet) {
   s.scope = next;
   return quiet ? Promise.resolve(!s.failed) : reload(s, s.filter, null);
-}
-
-/**
- * Change what is known about an image of the strip (its label, or its suggestion after a reject) and draw it again.
- * @param {Object} s - the state of the queue.
- * @param {string} imageId - the image id.
- * @param {Object} patch - the fields to change.
- */
-function patchImage(s, imageId, patch) {
-  const index = indexOfId(s, imageId);
-  if (index !== -1) {
-    Object.assign(s.items[index], patch);
-    paintBox(s, s.list.children[index], s.items[index], index);
-  }
-}
-
-/**
- * Change the box count shown for an image of the strip (annotation types of boxes).
- * @param {Object} s - the state of the queue.
- * @param {string} imageId - the image id.
- * @param {{boxes: number, complete: boolean}} marks - how many boxes it has and whether it is complete.
- */
-function setBoxes(s, imageId, marks) {
-  const index = indexOfId(s, imageId);
-  if (index !== -1 && (s.items[index].boxes !== marks.boxes || s.items[index].complete !== marks.complete)) {
-    patchImage(s, imageId, { boxes: marks.boxes, complete: marks.complete });
-  }
-}
-
-/**
- * Give the queue other classes (colours and names of the marks).
- * @param {Object} s - the state of the queue.
- * @param {Array<{id: string, name: string, color: string}>} next - the classes.
- */
-function setClasses(s, next) {
-  s.classes = new Map(next.map((item) => [item.id, item]));
-  paintAll(s);
 }
 
 /**
