@@ -1,8 +1,7 @@
 """Files and functions stay small, and nothing is defined inside a function.
 
 Ceilings, which the test enforces: Python and JavaScript modules at most 1000 lines, CSS files 800, and
-functions (Python and JavaScript) 120, with 100 as the reference. A split belongs at a natural seam, never
-just to hit a number.
+functions (Python and JavaScript) 100. A split belongs at a natural seam, never just to hit a number.
 
 In JavaScript a named function, a class or an arrow function kept in a variable inside another function counts
 as nested; only short inline arrow callbacks (up to 15 lines) are allowed there.
@@ -23,8 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "continuous_learning"
 ALLOWLIST = Path(__file__).with_name("size_allowlist.json")
 
-PY_FILE, PY_FUNCTION = 1000, 120
-JS_FILE, JS_FUNCTION = 1000, 120
+PY_FILE, PY_FUNCTION = 1000, 100
+JS_FILE, JS_FUNCTION = 1000, 100
 CSS_FILE = 800
 JS_CALLBACK = 15  # lines of an inline arrow callback inside a function
 

@@ -115,29 +115,70 @@ export function shapesApi(s) {
 }
 
 /**
+ * Add a copy of a polygon, a little to the right and down, and select it (a mask is not copied here).
+ * @param {Object} s - the state of the editor.
+ * @param {string} id - the id of the shape to copy.
+ * @returns {boolean} true when the shape was copied.
+ */
+function duplicateShape(s, id) {
+  const shape = s.shapes.find((item) => item.id === id);
+  if (!shape || shape.kind !== "polygon") {
+    return false;
+  }
+  const made = withRings({ ...shape, id: nextBoxId(s.taken), source: "human" }, moveRings(ringsOf(shape), DUPLICATE_SHIFT, DUPLICATE_SHIFT));
+  s.selectedId = made.id;
+  s.picked = new Set();
+  commit(s, [...s.shapes, made], "add");
+  s.onSelect(made.id);
+  return true;
+}
+
+/**
+ * Give the selected shape another class.
+ * @param {Object} s - the state of the editor.
+ * @param {string} classId - the class id.
+ * @returns {boolean} true when a shape changed.
+ */
+function classOfSelected(s, classId) {
+  if (s.brush.painting()) {
+    return false;  // a digit during a stroke waits: one stroke is never split in two classes
+  }
+  const name = s.classOf(classId)?.name ?? "";
+  if (s.sam.active()) {
+    // click-to-segment: a digit chooses the class of the next mask, never the class of a mask already kept
+    if (s.selectedId !== null) {
+      select(s, null);
+    }
+    say(s, "ui.sam.class", { name });
+    s.sam.refresh();
+    return false;
+  }
+  const shape = s.shapes.find((item) => item.id === s.selectedId);
+  if (!shape || shape.class_id === classId) {
+    if (s.draft !== null) {
+      drawDraft(s);
+    }
+    if (s.brush.active()) {
+      say(s, "ui.brush.class.brush", { name });
+    }
+    paintHud(s);
+    return false;
+  }
+  commit(s, s.shapes.map((item) => (item.id === shape.id ? { ...item, class_id: classId } : item)), "class");
+  if (s.brush.active()) {
+    say(s, shape.kind === "mask" ? "ui.brush.class.selected" : "ui.brush.class.brush", { name });
+  }
+  return true;
+}
+
+/**
  * The methods of the editor that change the list: copies, deletions, the class and walking through the shapes.
  * @param {Object} s - the state of the editor.
  * @returns {Object} the methods.
  */
 export function editApi(s) {
   return {
-    /**
-     * Add a copy of a polygon, a little to the right and down, and select it (a mask is not copied here).
-     * @param {string} id - the id of the shape to copy.
-     * @returns {boolean} true when the shape was copied.
-     */
-    duplicate(id) {
-      const shape = s.shapes.find((item) => item.id === id);
-      if (!shape || shape.kind !== "polygon") {
-        return false;
-      }
-      const made = withRings({ ...shape, id: nextBoxId(s.taken), source: "human" }, moveRings(ringsOf(shape), DUPLICATE_SHIFT, DUPLICATE_SHIFT));
-      s.selectedId = made.id;
-      s.picked = new Set();
-      commit(s, [...s.shapes, made], "add");
-      s.onSelect(made.id);
-      return true;
-    },
+    duplicate: (id) => duplicateShape(s, id),
     /**
      * Delete every shape of the image (one undoable change).
      * @returns {boolean} true when there was a shape to delete.
@@ -179,42 +220,7 @@ export function editApi(s) {
       commit(s, s.shapes.map((item) => (item.id === id ? withFlag(item, name, on) : item)), "flag");
       return true;
     },
-    /**
-     * Give the selected shape another class.
-     * @param {string} classId - the class id.
-     * @returns {boolean} true when a shape changed.
-     */
-    setClassOfSelected(classId) {
-      if (s.brush.painting()) {
-        return false;  // a digit during a stroke waits: one stroke is never split in two classes
-      }
-      const name = s.classOf(classId)?.name ?? "";
-      if (s.sam.active()) {
-        // click-to-segment: a digit chooses the class of the next mask, never the class of a mask already kept
-        if (s.selectedId !== null) {
-          select(s, null);
-        }
-        say(s, "ui.sam.class", { name });
-        s.sam.refresh();
-        return false;
-      }
-      const shape = s.shapes.find((item) => item.id === s.selectedId);
-      if (!shape || shape.class_id === classId) {
-        if (s.draft !== null) {
-          drawDraft(s);
-        }
-        if (s.brush.active()) {
-          say(s, "ui.brush.class.brush", { name });
-        }
-        paintHud(s);
-        return false;
-      }
-      commit(s, s.shapes.map((item) => (item.id === shape.id ? { ...item, class_id: classId } : item)), "class");
-      if (s.brush.active()) {
-        say(s, shape.kind === "mask" ? "ui.brush.class.selected" : "ui.brush.class.brush", { name });
-      }
-      return true;
-    },
+    setClassOfSelected: (classId) => classOfSelected(s, classId),
     /**
      * Select the next or the previous shape (Tab and Shift+Tab).
      * @param {number} step - 1 or -1.
