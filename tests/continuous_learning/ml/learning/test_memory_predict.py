@@ -1,0 +1,61 @@
+"""Tests of ml.learning.memory_predict."""
+
+import numpy as np
+import pytest
+from tests.continuous_learning.ml.learning.test_learn import CLASS_NAMES, FAST, WAIT, Stack
+
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.ml.embeddings.heads import head_arrays
+from continuous_learning.ml.learning.finetune import submit_predict
+from continuous_learning.ml.learning.memory_predict import model_from_head
+from continuous_learning.ml.versions.models import HEAD_FILE, list_cards, version_dir
+from continuous_learning.ml.versions.versions import read_answers, write_current
+
+
+@pytest.fixture
+def kit(tmp_path, fake_components, make_image):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        opened = Stack(workspace, fake_components, tmp_path / "src", make_image)
+        yield opened
+        opened.scheduler.shutdown()
+
+
+def predict(kit):
+    job = submit_predict(
+        kit.scheduler, kit.images, kit.labels, None, kit.components, kit.devices, kit.pid, limits=FAST
+    )
+    return kit.scheduler.wait(job.id, WAIT)
+
+
+def test_the_stored_head_answers_as_the_version_did(kit):
+    kit.populate(per_class=12, teach=4, references=2)
+    kit.learn()
+    project = kit.images.projects.path_of(kit.pid)
+    with np.load(version_dir(project, 1) / HEAD_FILE, allow_pickle=False) as arrays:
+        model = model_from_head(arrays)
+    assert head_arrays(model).keys() == set(arrays.files)
+    rng = np.random.default_rng(3)
+    queries = rng.normal(size=(5, model.support.shape[1])).astype(np.float32)
+    queries /= np.linalg.norm(queries, axis=1, keepdims=True)
+    assert model.predict(queries).level  # it answers new vectors
+
+
+def test_images_added_after_a_version_of_examples_get_its_suggestions_without_a_new_version(kit):
+    kit.populate(per_class=12, teach=4, references=2)
+    assert kit.learn().result["model"] == 1
+    project = kit.images.projects.path_of(kit.pid)
+    write_current(project, "classification", 1)
+    before = read_answers(project, 1)
+    added = kit.add_images(6)
+    kinds = np.repeat(np.arange(len(CLASS_NAMES)), 2)
+    kit.embed_with_structure(added, kinds, seed=7)
+    done = predict(kit)
+    assert done.state == "done" and done.result["predicted"] == 6 and done.result["suggested"] == 6
+    assert [card["number"] for card in list_cards(project)] == [1]  # no copy version
+    answers = read_answers(project, 1)
+    assert answers.items() >= before.items() and set(answers) - set(before) == set(added)
+    for image_id, kind in zip(added, kinds, strict=True):
+        suggestion = kit.labels.get(kit.pid, image_id).suggestions[0]
+        assert (suggestion["model"], suggestion["class"]) == (1, kit.class_ids[int(kind)])
+        assert suggestion["near"] and all(near["image"] for near in suggestion["near"])
+    assert predict(kit).result["predicted"] == 0  # answered already: nothing to do again

@@ -91,6 +91,8 @@ from continuous_learning.ml.embeddings.heads import (
 )
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.learning.finetune_card import train_card, train_result
+from continuous_learning.ml.learning.memory_family import MEMORY
+from continuous_learning.ml.learning.memory_predict import HEAD, submit_memory_predict
 from continuous_learning.ml.measure.likely_target import finetune_level
 from continuous_learning.ml.versions.lineage import version_lineage
 from continuous_learning.ml.versions.models import (
@@ -537,7 +539,7 @@ def submit_predict(
         TypeNotFound: if the project does not have the annotation type.
         ModelNotCurrent: if no version is current or another one is.
         ModelNotFound: if the version does not exist.
-        ModelNotPredictable: if the version is of the memory family.
+        ModelNotPredictable: if the version was neither fine-tuned nor made from examples with a head.
         FamilyNotFound: if its family is no longer in the catalogue.
     """
     require_type(images.projects.get(project_id), annotation_type)
@@ -547,6 +549,10 @@ def submit_predict(
     if number is None or number != current:
         raise ModelNotCurrent(0 if number is None else number, current)
     card = version_card(project_dir, annotation_type, number)
+    if card.get("approach") == MEMORY and card["artefact"]["kind"] == HEAD:  # its head answers new images
+        return submit_memory_predict(
+            scheduler, images, labels, components, devices, project_id, annotation_type, card, device
+        )
     if card.get("approach") != FINETUNE:
         raise ModelNotPredictable(number)
     family = families.get(str(card["family"]))

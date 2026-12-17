@@ -352,3 +352,21 @@ def test_the_current_version_says_when_the_labels_changed_since_it_learned():
     )
     changed = [ENGLISH["ui.models.versions.data_changed"]]
     assert shown == [changed, changed, [], []]
+
+
+@needs_node
+def test_the_current_version_of_examples_of_classification_suggests_again_for_new_images():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const current = (card) => draw(card, { isCurrent: true });
+        const parts = (node) => [texts(node, "button span"), texts(node, "p.muted")];
+        return [parts(current({ artefact: { kind: "head" } })), parts(current({ type: "anomaly", artefact: { kind: "bank" } }))];
+        """,
+    )
+    (head_buttons, head_notes), (bank_buttons, bank_notes) = shown
+    assert ENGLISH["ui.models.predict.button"] in head_buttons
+    assert ENGLISH["ui.models.predict.memory"] not in head_notes
+    assert ENGLISH["ui.models.predict.button"] not in bank_buttons
+    assert ENGLISH["ui.models.predict.memory"] in bank_notes

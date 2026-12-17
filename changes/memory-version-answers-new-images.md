@@ -1,0 +1,1 @@
+- The current version of examples suggests for images imported after it: "Suggest again with this version" (and `cl predict`) embeds them and runs its head, without adding a copy version.
