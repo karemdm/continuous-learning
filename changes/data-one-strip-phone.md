@@ -1,0 +1,1 @@
+- On a phone, Data shows one result strip at a time (the export one while it is there) so the tabs are not pushed down.

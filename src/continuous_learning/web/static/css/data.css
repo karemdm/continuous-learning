@@ -181,6 +181,8 @@
 .report-more { display: grid; gap: var(--space-4); }
 .report-more[hidden] { display: none; }
 @media (max-width: 479px) { .report-dismiss-text { display: none; } }
+/* a phone shows one result strip at a time: the export one while it is there, then the import one */
+@media (max-width: 767px) { #data-report:has(~ #data-export > .export-card:not([hidden])) { display: none; } }
 /* a clean report becomes a toast at the bottom corner after a while (import-report.js); a phone keeps the strip */
 @media (min-width: 768px) {
   .report-docked {
