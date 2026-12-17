@@ -8,7 +8,8 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import ComponentNotFound
-from continuous_learning.ml.catalog.components import Component, Components, Variant, variant_parts
+from continuous_learning.ml.catalog.component_types import Component, Variant
+from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.extras import STANDALONE_EXTRAS
 from continuous_learning.ml.catalog.families import (
     NEEDS_EXTRA,

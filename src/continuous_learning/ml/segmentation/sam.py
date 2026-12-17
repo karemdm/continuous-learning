@@ -31,7 +31,8 @@ from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.threads import cpu_threads
 from continuous_learning.data.media.images import Images
-from continuous_learning.ml.catalog.components import Component, Components, Variant, check_installed
+from continuous_learning.ml.catalog.component_types import Component, Variant
+from continuous_learning.ml.catalog.components import Components, check_installed
 from continuous_learning.ml.catalog.weights import (
     DownloadCancelled,
     ensure_weights,

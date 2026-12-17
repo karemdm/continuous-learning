@@ -3,7 +3,8 @@ import json
 import pytest
 
 from continuous_learning.core.errors_ml import ComponentNotFound
-from continuous_learning.ml.catalog.components import ComponentError, Components
+from continuous_learning.ml.catalog.component_types import ComponentError
+from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.weights import weights_path
 from continuous_learning.ml.search.towers import (
     TOKENIZER_ID,

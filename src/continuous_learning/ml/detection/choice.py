@@ -11,7 +11,8 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.phases import download_progress
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.catalog.components import Component, Components, Variant, variant_parts
+from continuous_learning.ml.catalog.component_types import Component, Variant
+from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import (
     Families,
     Family,
