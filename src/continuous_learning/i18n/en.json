@@ -2942,6 +2942,7 @@
   "ui.project.labels.person": "Labeled by a person",
   "ui.project.labels.batch": "of which accepted in batch, not used to learn",
   "ui.project.labels.suggestions": "Model suggestions",
+  "ui.project.labels.likely_boxes": "Images with Likely boxes to review",
   "ui.project.labels.show_labeled": "Show labeled",
   "ui.project.labels.review": "Review them",
   "ui.project.labels.show_to_label": "Show to label",

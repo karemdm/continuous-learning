@@ -1,17 +1,19 @@
 /**
  * The card "Labels" of Overview: what a person labeled, what the model suggests (per level) and what is left to
  * label, as separate numbers that are never added, each with a link to the same view in Data or Label; then the
- * rows of the flags and checks (`mark-links.js`). A type of boxes has no review counts here: its card shows only
- * those rows, and none at all while nothing waits for a check and nothing is flagged.
+ * rows of the flags and checks (`mark-links.js`). A type of boxes has no review counts here: its card shows the images
+ * with Likely boxes waiting for review (when there are some) and those rows, and none at all while nothing waits.
  * @module components/labels-card
  */
 
+import { api } from "../shell/api.js";
 import { sectionHref } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestFilter, requestReview } from "../shell/image-filter.js";
+import { BOX_TYPES, typePath } from "../shell/types.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 
 /**
@@ -79,6 +81,36 @@ function reviewRows(review, projectId) {
 }
 
 /**
+ * Read how many images have Likely boxes waiting for review, for a type of boxes.
+ * @param {Object} project - the project with its `type`.
+ * @returns {Promise<number|null>} the images, or null for a type that is not of boxes or when they cannot be read.
+ */
+export async function readLikelyBoxes(project) {
+  if (!BOX_TYPES.has(project.type)) {
+    return null;
+  }
+  try {
+    const found = await api(`${typePath(project.id, project.type)}/suggestions/summary`, { quiet: true });
+    return found.images?.likely ?? 0;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Build the row of the images with Likely boxes waiting for review, with its link to them in Label.
+ * @param {number|null} images - the images (`readLikelyBoxes`); none or null gives no row.
+ * @param {string} projectId - the project (for the link).
+ * @returns {HTMLElement[]} the row, or nothing.
+ */
+function likelyBoxesRows(images, projectId) {
+  if (!images) {
+    return [];
+  }
+  return [labelsRow("suggestion", t("ui.project.labels.likely_boxes"), images, { text: t("ui.project.labels.review"), onClick: () => toReview(projectId) })];
+}
+
+/**
  * Draw the card "Labels": what a person labeled and what the model suggests, never added together, then the flags
  * and checks.
  * @param {HTMLElement} host - the element to fill.
@@ -86,9 +118,11 @@ function reviewRows(review, projectId) {
  *   the flags and checks, and no card without them).
  * @param {string} projectId - the project (for the links).
  * @param {HTMLElement[]} [marks] - the rows of the flags and checks (`markRows`), after the others.
+ * @param {number|null} [likelyBoxes] - for a type of boxes, the images with Likely boxes waiting (`readLikelyBoxes`).
  */
-export function drawLabels(host, review, projectId, marks = []) {
-  host.hidden = !review && marks.length === 0;
+export function drawLabels(host, review, projectId, marks = [], likelyBoxes = null) {
+  const boxes = likelyBoxesRows(likelyBoxes, projectId);
+  host.hidden = !review && boxes.length === 0 && marks.length === 0;
   if (host.hidden) {
     host.replaceChildren();
     return;
@@ -98,7 +132,7 @@ export function drawLabels(host, review, projectId, marks = []) {
     el(
       "div",
       { class: "labels-card" },
-      el("dl", { class: "labels-list" }, ...(review ? reviewRows(review, projectId) : []), ...marks),
+      el("dl", { class: "labels-list" }, ...(review ? reviewRows(review, projectId) : []), ...boxes, ...marks),
       ...(review?.held_back > 0 ? [el("p", { class: "muted labels-held", text: t("ui.project.labels.held", { count: formatNumber(review.held_back) }) })] : []),
     ),
   );
