@@ -44,15 +44,17 @@ const FLOOR = 10;
  * Read what the page shows.
  * @param {Object} project - the project with its types.
  * @param {Array<Object>} families - the family catalogue, already read (it says whether the type can learn).
- * @returns {Promise<Object>} `{base, families, info, current, reference, labeled, leaveOut}` (`labeled`: the images a
- *   person labeled; `leaveOut`: the saved choice to leave difficult objects out, false for the other types).
+ * @returns {Promise<Object>} `{base, families, info, current, suggesting, reference, labeled, leaveOut}` (`suggesting`:
+ *   the version the suggestions come from, the current one else the newest; `labeled`: the images a person labeled;
+ *   `leaveOut`: the saved choice to leave difficult objects out, false for the other types).
  */
 async function loadEvaluate(project, families) {
   const base = typePath(project.id, project.type);
   const quiet = { quiet: true };
   const [info, current, summary] = await Promise.all([api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet)]);
   const leaveOut = isObjectType(project.type) ? await readLeaveOut(base) : false;
-  return { base, families, info, current: current.current, reference: summary.reference, labeled: summary.labeled ?? 0, leaveOut };
+  const suggesting = info.suggesting ?? null;
+  return { base, families, info, current: current.current, suggesting, reference: summary.reference, labeled: summary.labeled ?? 0, leaveOut };
 }
 
 /**
@@ -104,16 +106,16 @@ function drawNoVersions(project) {
  * Draw the next-step band at the end of Evaluate.
  * @param {Object} project - the project.
  * @param {Object} card - the version shown.
- * @param {number|null} current - the current version.
+ * @param {number|null} suggesting - the version the suggestions come from.
  * @param {Array<Object>} cards - every version.
  * @returns {HTMLElement} the band.
  */
-function drawNext(project, card, current, cards) {
+function drawNext(project, card, suggesting, cards) {
   const measured = cards.filter((item) => measureStatus(item.measure ?? { status: "none" }) === "measured").length;
   // a measure with images but nothing to score would not get better with more images kept to measure
   const status = isUnscored(card.measure) ? "unscored" : measureStatus(card.measure ?? { status: "none" });
   const missed = status === "measured" && missesMost(card.measure);
-  const step = evaluateNext({ status, shown: card.number, current, measured, missed });
+  const step = evaluateNext({ status, shown: card.number, current: suggesting, measured, missed });
   // the sentence, the address and the button of each step
   const target = {
     reserve: ["ui.evaluate.next.reserve", reserveHref(), "ui.evaluate.next.open_data"],
@@ -140,7 +142,7 @@ function drawNext(project, card, current, cards) {
 function mountEvaluate(root, project, data, signal) {
   const cards = data.info.models;
   const view = { mode: "counts" };
-  let shown = cards.find((card) => card.number === data.current)?.number ?? cards[0]?.number ?? null;
+  let shown = cards.find((card) => card.number === data.suggesting)?.number ?? cards[0]?.number ?? null;
   const body = root.querySelector("#evaluate-body");
   if (cards.length === 0) {
     body.replaceChildren(drawNoVersions(project));
@@ -182,7 +184,7 @@ function mountEvaluate(root, project, data, signal) {
    */
   function paintMeasure() {
     const card = cards.find((item) => item.number === shown);
-    nextHost.replaceChildren(...(card ? [drawNext(project, card, data.current, cards)] : []));
+    nextHost.replaceChildren(...(card ? [drawNext(project, card, data.suggesting, cards)] : []));
     if (!card) {
       subtitle.textContent = "";
       measure.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));
