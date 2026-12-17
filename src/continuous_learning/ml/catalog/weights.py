@@ -41,7 +41,7 @@ from continuous_learning.core.errors_install import WeightsChecksumMismatch, Wei
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.storage import replace_file
 from continuous_learning.ml.catalog.code import code_folder, code_ready
-from continuous_learning.ml.catalog.components import Component, Variant
+from continuous_learning.ml.catalog.component_types import Component, Variant
 from continuous_learning.ml.catalog.weights_check import is_intact, record
 
 WEIGHTS_FOLDER = Path("cache") / "weights"

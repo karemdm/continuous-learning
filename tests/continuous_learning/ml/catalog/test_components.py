@@ -4,9 +4,9 @@ import json
 import pytest
 
 from continuous_learning.core.errors_ml import ComponentNotFound, ComponentNotInstalled, MlPythonUnavailable
+from continuous_learning.ml.catalog.component_types import ComponentError
 from continuous_learning.ml.catalog.components import (
     COMPONENTS_DIR,
-    ComponentError,
     Components,
     check_installed,
     extractor_description,

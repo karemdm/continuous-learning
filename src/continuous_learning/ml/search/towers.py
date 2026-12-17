@@ -16,7 +16,8 @@ from functools import cache
 from pathlib import Path
 
 from continuous_learning.core.errors_ml import ComponentNotFound
-from continuous_learning.ml.catalog.components import Component, Components, Variant, Weights, _weights
+from continuous_learning.ml.catalog.component_types import Component, Variant, Weights
+from continuous_learning.ml.catalog.components import Components, _weights
 
 TOWERS_FILE = Path(__file__).with_name("text_towers.json")
 TEXT_SUFFIX = "-text"

@@ -12,7 +12,7 @@ from pathlib import Path
 from continuous_learning.core.phases import download_progress
 from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.catalog.components import Component, Variant
+from continuous_learning.ml.catalog.component_types import Component, Variant
 from continuous_learning.ml.catalog.weights import ensure_weights
 from continuous_learning.ml.core.operation import operation_spec
 from continuous_learning.ml.detection.derived import Source

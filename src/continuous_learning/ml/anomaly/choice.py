@@ -6,7 +6,8 @@ from typing import Any
 
 from continuous_learning.core.errors_ml import FamilyNotTrainable, FamilyParamsInvalid
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.catalog.components import Component, Components, Variant
+from continuous_learning.ml.catalog.component_types import Component, Variant
+from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import (
     Families,
     Family,
