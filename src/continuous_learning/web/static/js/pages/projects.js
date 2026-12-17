@@ -1,6 +1,6 @@
 /**
- * The Projects page: the list of projects as a table (or tiles, the choice is remembered) with a search and a
- * sort, the empty state with the three first steps, the damaged folders in a small warning, the dialogs to
+ * The Projects page: the list of projects as a table (or tiles, the choice is remembered) with a search (name,
+ * description or id), a sort and, when the projects use two types or more, chips that keep one type (with counts), the empty state with the three first steps, the damaged folders in a small warning, the dialogs to
  * create, rename, describe and delete, and the export and import of a whole project (`archive-panel.js`).
  *
  * The page markup is `<template id="view-projects">` in `index.html` (texts translated by `data-i18n`); this
@@ -13,11 +13,15 @@ import { openExampleDialog } from "../components/example-dialog.js";
 import { changeTypeDialog } from "../components/change-type-dialog.js";
 import { damagedItem } from "../components/damaged-folders.js";
 import { projectCard, projectRow } from "../components/project-card.js";
+import { TYPE_ICONS } from "../components/type-card.js";
 import { deleteProjectDialog, editProjectDialog, newProjectDialog } from "../components/project-dialogs.js";
 import { saveTemplateDialog } from "../components/template-dialogs.js";
 import { api, errorText } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { CLASSIFICATION } from "../shell/types.js";
@@ -64,19 +68,63 @@ function listedProject(card) {
 }
 
 /**
- * Keep the projects whose name or description has the words of the search, in the chosen order.
- * @param {Array<Object>} projects - every project.
+ * Keep the projects whose name, description or id has the words of the search and that have the chosen type, in
+ * the chosen order.
+ * @param {Array<Object>} projects - every project, each with its `typeList`.
  * @param {string} query - what was typed.
  * @param {string} sort - a key of `SORTS`.
+ * @param {string} [type=""] - the annotation type to keep ("" for every type).
  * @returns {Array<Object>} the projects to show.
  */
-function visibleProjects(projects, query, sort) {
+export function visibleProjects(projects, query, sort, type = "") {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const shown = projects.filter((project) => {
-    const text = `${project.name} ${project.description}`.toLocaleLowerCase();
-    return words.every((word) => text.includes(word));
+    const text = `${project.name} ${project.description} ${project.id}`.toLocaleLowerCase();
+    return words.every((word) => text.includes(word)) && (!type || project.typeList.some((item) => item.id === type));
   });
   return shown.sort(SORTS[sort] ?? SORTS.updated);
+}
+
+/**
+ * Count the projects of each annotation type; a project with two types counts in both.
+ * @param {Array<Object>} projects - every project, each with its `typeList`.
+ * @returns {Array<[string, number]>} the types used, in the order of `TYPE_ICONS`, with their counts.
+ */
+export function typeCounts(projects) {
+  return Object.keys(TYPE_ICONS)
+    .map((type) => [type, projects.filter((project) => project.typeList.some((item) => item.id === type)).length])
+    .filter(([, count]) => count > 0);
+}
+
+/**
+ * Build one chip of the type filter: its icon, its name and its count.
+ * @param {string} type - the annotation type, or "" for All.
+ * @param {number} count - the projects it keeps.
+ * @param {string} chosen - the type chosen now.
+ * @param {Function} onPick - called with the type when the chip is pressed.
+ * @returns {HTMLElement} the chip.
+ */
+function typeChip(type, count, chosen, onPick) {
+  return el(
+    "button",
+    { type: "button", class: "chip", "data-type": type || null, "aria-pressed": String(type === chosen), onclick: () => onPick(type) },
+    type ? icon(TYPE_ICONS[type]) : null,
+    el("span", { text: type ? t(`ui.type.${type}.chip`) : t("ui.projects.type_all") }),
+    el("span", { class: "chip-count", text: formatNumber(count) }),
+  );
+}
+
+/**
+ * Draw the chips of the type filter: All, then each type the projects use. They show only with two types or more.
+ * @param {HTMLElement} bar - the place of the chips.
+ * @param {Array<Object>} projects - every project.
+ * @param {string} chosen - the type chosen ("" for All).
+ * @param {Function} onPick - called with the type when a chip is pressed.
+ */
+function drawTypeChips(bar, projects, chosen, onPick) {
+  const counts = typeCounts(projects);
+  bar.hidden = counts.length < 2;
+  bar.replaceChildren(...(bar.hidden ? [] : [typeChip("", projects.length, chosen, onPick), ...counts.map(([type, count]) => typeChip(type, count, chosen, onPick))]));
 }
 
 /**
@@ -98,7 +146,10 @@ function render(root, listing, actions, highlight) {
   q("#projects-toolbar").hidden = projects.length === 0;
 
   const view = readSetting("projects_view", "list") === "tiles" ? "tiles" : "list";
-  const shown = visibleProjects(projects, q("#projects-search").value.trim(), q("#projects-sort").value);
+  const used = typeCounts(projects).map(([type]) => type);
+  const type = used.length > 1 && used.includes(readSetting("projects_type", "")) ? readSetting("projects_type", "") : "";
+  drawTypeChips(q("#projects-types"), projects, type, actions.pickType);
+  const shown = visibleProjects(projects, q("#projects-search").value.trim(), q("#projects-sort").value, type);
   for (const button of root.querySelectorAll("#projects-view button")) {
     button.setAttribute("aria-pressed", String(button.dataset.view === view));
   }
@@ -125,6 +176,18 @@ function render(root, listing, actions, highlight) {
     card.classList.add("is-new");
     card.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
     card.focus({ preventScroll: true });
+  }
+}
+
+/**
+ * Keep the projects of one annotation type (remembered like the sort) and draw the list again.
+ * @param {Object} s - the state of the page: `{root, loaded, actions}`.
+ * @param {string} type - the type, or "" for every type.
+ */
+function chooseType(s, type) {
+  writeSetting("projects_type", type);
+  if (s.loaded) {
+    render(s.root, s.loaded, s.actions, null);
   }
 }
 
@@ -164,6 +227,7 @@ export async function showProjects(root) {
     rename: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id)),
     describe: (project) => editProjectDialog(project, "description", (saved) => refresh(saved.id)),
     changeType: (project) => changeTypeDialog(project, project.type, () => refresh(project.id)),
+    pickType: (type) => chooseType(s, type),
     remove: (project) =>
       deleteProjectDialog(project, () => {
         if (currentProject()?.id === project.id) {
