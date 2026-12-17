@@ -8,6 +8,7 @@ import { isTypingTarget, registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
 import { keyIs, keyMatch, pageKey } from "../../shell/key-catalog.js";
 import { enterAction } from "../box-keys.js";
+import { toggleFull } from "../label-fullscreen.js";
 import { confirmCheck, isChecking } from "../label-check.js";
 import { flagKey } from "../label-flags.js";
 import { noteKey } from "../label-notes.js";
@@ -334,6 +335,7 @@ export function registerKeys(s) {
       { ...pageKey("label.zoom_in"), description: () => t("ui.label.keys.zoom_in"), handler: () => s.canvas.zoomBy(1) },
       { ...pageKey("label.zoom_out"), description: () => t("ui.label.keys.zoom_out"), handler: () => s.canvas.zoomBy(-1) },
       { ...pageKey("box.fit"), description: () => t("ui.label.keys.fit"), handler: () => s.canvas.fit() },
+      { ...pageKey("box.full"), description: () => t("ui.label.keys.full"), handler: () => toggleFull() },
     ],
     s.signal,
   );

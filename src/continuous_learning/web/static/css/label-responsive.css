@@ -126,3 +126,13 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   .label-app[data-kind="classes"] .label-toolbar :is(#label-first, #label-last, #label-zoom-in, #label-zoom-out, .toolbar-break) { display: none; }
   .label-app[data-kind="classes"] .label-toolbar > .label-goto-cluster { flex: 0 1 auto; }
 }
+
+/* full screen for large images: the annotator takes the whole window; the app menu, the breadcrumb bar and the rows
+   over the image step aside, the tools, the strip, the panel and the bottom bar stay */
+body[data-label-full] :is(.sidebar, .topbar, .label-head, .review-filter, .learn-card-host) { display: none; }
+body[data-label-full] .shell { grid-template-columns: minmax(0, 1fr); }
+body[data-label-full] .content { grid-column: 1 / -1; }
+body[data-label-full] #label-full { color: var(--accent); }
+@media (max-width: 767px), (pointer: coarse) and (max-width: 1099px) {
+  #label-full { display: none; }  /* a phone or a tablet draws in its own full-screen mode */
+}

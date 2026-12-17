@@ -6,6 +6,7 @@
  */
 
 import { mountBoxes } from "../components/boxes/box-screen.js";
+import { mountFullscreen } from "../components/label-fullscreen.js";
 import { mountInstructions } from "../components/label-instructions.js";
 import { mountLabel } from "../components/label/label-screen.js";
 import { mountSplitter } from "../components/label-splitter.js";
@@ -39,6 +40,7 @@ export function showLabel(root, restart, scope = null) {
   root.querySelector("#label-head-more").addEventListener("click", (event) => toggleHead(root, event.currentTarget));
   const splitter = mountSplitter({ handle: root.querySelector("#label-splitter"), layout: root.querySelector("#label-layout"), signal });
   document.addEventListener("cl:language", splitter.refresh, { signal });
+  mountFullscreen(root.querySelector("#label-full"), signal);
 
   const stopLoading = startLoading(root.querySelector("#label-loading"), "stage", restart, 0);
   api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes).then(
