@@ -49,6 +49,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from continuous_learning.core.download import DownloadCancelled
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import (
     ModelNotFound,
@@ -64,7 +65,7 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import (
     Families,
 )
-from continuous_learning.ml.catalog.weights import DownloadCancelled, require_consent_all
+from continuous_learning.ml.catalog.weights import require_consent_all
 from continuous_learning.ml.core.finetune_choice import FINETUNE
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.operation import operation_spec

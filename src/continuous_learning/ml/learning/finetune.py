@@ -33,6 +33,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from continuous_learning.core.download import DownloadCancelled
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import (
     ModelNotCurrent,
@@ -54,7 +55,7 @@ from continuous_learning.ml.catalog.families import (
     check_ready,
     runnable_kinds,
 )
-from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent
+from continuous_learning.ml.catalog.weights import ensure_weights, require_consent
 from continuous_learning.ml.core.finetune_choice import (
     DEFAULT_FAMILY,
     FINETUNE,

@@ -26,6 +26,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from continuous_learning.core.download import DownloadCancelled
 from continuous_learning.core.errors_ml import WorkerProtocol
 from continuous_learning.core.phases import download_progress
 from continuous_learning.core.restart import Resume
@@ -47,12 +48,7 @@ from continuous_learning.ml.catalog.components import (
     extractor_description,
     extractor_fingerprint,
 )
-from continuous_learning.ml.catalog.weights import (
-    DownloadCancelled,
-    ensure_weights,
-    is_cached,
-    require_consent,
-)
+from continuous_learning.ml.catalog.weights import ensure_weights, is_cached, require_consent
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION, SEGMENT, Message
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
