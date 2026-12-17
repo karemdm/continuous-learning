@@ -1,0 +1,222 @@
+"""What the scheduler keeps about a job besides its record: the run, the cancel flags, the steps and the ETA.
+
+A job reports its progress by step (phase, unit and total). Each step remembers when it was first reported,
+so the estimate of the time left counts from the start of the current step, and two steps that alternate
+(``masks`` and ``matching`` on every image, ``train`` and ``validate`` once per epoch) each keep their own
+start.
+"""
+
+import logging
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from continuous_learning.core.errors import Params
+from continuous_learning.core.job import CANCELLED, DONE, FAILED, QUEUED, RUNNING, Job
+from continuous_learning.core.restart import Resume
+from continuous_learning.core.storage import JsonObject, utc_now
+
+LOGGER = logging.getLogger(__name__)
+
+ETA_AFTER_SECONDS = 5.0  # no estimate before the job has run this long...
+ETA_AFTER_FRACTION = 0.05  # ...and has done this fraction of its work
+
+# A step of a job as the ETA tells them apart: its phase, its unit and its total.
+StepKey = tuple[str | None, str, int]
+# Called once when the job is over or was cancelled before it started (remove temporary files).
+Cleanup = Callable[[], None]
+
+
+@dataclass
+class Step:
+    """When a step of a job was first reported, so its ETA counts from there.
+
+    Attributes:
+        started_at: clock value of the first report of the step.
+        first_done: the units done at that report.
+        last_done: the units done at the latest report (a smaller count means the step started again).
+    """
+
+    started_at: float
+    first_done: int
+    last_done: int
+
+
+@dataclass
+class Entry:
+    """A job with what only this process knows about it.
+
+    Attributes:
+        job: the public record.
+        run: the function to run (None for a job read from ``queue.json`` until its remake gives it one).
+        cleanup: called when the job is over, whatever the outcome.
+        resume: how to make the job again after a restart (``core/restart.py``), or None.
+        app_stop: the stop was asked by the app closing, not by a person.
+        cancel_requested: a cancel was asked.
+        cancel_seen: the job saw the cancel through ``cancelled()`` (so it really stopped early).
+        started_at: clock value when it began to run.
+        first: a person waits for it: it runs before the queued jobs of its lane that are not ``first``.
+        steps: the steps the job reported, by phase, unit and total (the ETA of the current one counts from
+            its first report).
+    """
+
+    job: Job
+    run: "Run | None" = None
+    cleanup: Cleanup | None = None
+    resume: Resume | None = None
+    app_stop: bool = False
+    cancel_requested: bool = False
+    cancel_seen: bool = False
+    started_at: float = 0.0
+    steps: dict[StepKey, Step] = field(default_factory=dict)
+    first: bool = False
+
+
+class Reporter(Protocol):
+    """Where a running job reports: the scheduler that runs it."""
+
+    def report_progress(
+        self, entry: Entry, done: int, total: int, unit: str = "items", phase: str | None = None
+    ) -> None:
+        """Record the progress of a running job."""
+
+    def poll_cancel(self, entry: Entry) -> bool:
+        """Tell a running job whether it must stop."""
+
+
+class JobContext:
+    """What a running job gets: where to report progress and how to learn that it must stop."""
+
+    def __init__(self, scheduler: Reporter, entry: Entry) -> None:
+        self._scheduler = scheduler
+        self._entry = entry
+
+    @property
+    def job_id(self) -> str:
+        """Give the id of the running job (a worker names its run folder after it).
+
+        Returns:
+            The job id.
+        """
+        return self._entry.job.id
+
+    def progress(self, done: int, total: int, unit: str = "items", phase: str | None = None) -> None:
+        """Report the work done so far.
+
+        Args:
+            done: units of work done.
+            total: units of work in all.
+            unit: what the units count (``items``, ``bytes`` or ``labels``); the interface words the progress
+                with it.
+            phase: the step of the job (``download``, ``predict``...), or None when it has no named steps.
+        """
+        self._scheduler.report_progress(self._entry, done, total, unit, phase)
+
+    def cancelled(self) -> bool:
+        """Tell whether the job was asked to stop. Once it says True the job ends as ``cancelled``.
+
+        Returns:
+            True when a cancel was requested (or the app is shutting down).
+        """
+        return self._scheduler.poll_cancel(self._entry)
+
+    def resumes_later(self) -> bool:
+        """Tell whether a stop now is the app closing and sends the job back to the queue (keep its files).
+
+        Returns:
+            True when the job can be made again and the app, not a person, stops it.
+        """
+        return self._entry.app_stop and self._entry.resume is not None
+
+
+# What a job runs: it gets the context and returns the result stored in the job.
+Run = Callable[[JobContext], JsonObject]
+
+
+def record_step(entry: Entry, key: StepKey, done: int, now: float) -> None:
+    """Remember the step a progress report belongs to.
+
+    Args:
+        entry: the job.
+        key: the phase, unit and total of the report.
+        done: the units done.
+        now: the clock value of the report.
+    """
+    step = entry.steps.get(key)
+    if step is None and not entry.steps:  # the first step counts from the start of the job
+        entry.steps[key] = Step(entry.started_at, 0, done)
+    elif step is None or done < step.last_done:  # a new step, or the same one started again
+        entry.steps[key] = Step(now, done, done)
+    else:
+        step.last_done = done
+
+
+def eta_seconds(entry: Entry, now: float) -> int | None:
+    """Estimate the seconds left of a running job.
+
+    Args:
+        entry: the job.
+        now: the clock value.
+
+    Returns:
+        The estimate for the current phase, or None before it has run 5 s and done 5% of its total (or when
+        the total is unknown).
+    """
+    job = entry.job
+    if job.state != RUNNING or job.total <= 0 or job.done <= 0:
+        return None
+    step = entry.steps.get((job.phase, job.unit, job.total))
+    started_at, first_done = (entry.started_at, 0) if step is None else (step.started_at, step.first_done)
+    elapsed = now - started_at
+    progressed = job.done - first_done
+    if elapsed < ETA_AFTER_SECONDS or job.done / job.total < ETA_AFTER_FRACTION or progressed <= 0:
+        return None
+    return round(elapsed / progressed * max(job.total - job.done, 0))
+
+
+def lane_queue(entries: Iterable[Entry], lane: str) -> list[Entry]:
+    """List the queued jobs of a lane in the order they will run.
+
+    Args:
+        entries: the jobs, in the order they were submitted.
+        lane: the lane.
+
+    Returns:
+        The ``first`` jobs, then the others, each in the order they were submitted.
+    """
+    queued = [entry for entry in entries if entry.job.state == QUEUED and entry.job.lane == lane]
+    return sorted(queued, key=lambda entry: not entry.first)
+
+
+def record_end(entry: Entry, result: JsonObject | None, code: str | None, params: Params) -> None:
+    """Record how a job ended: ``failed`` with an error code, ``cancelled`` if it saw a cancel, else ``done``.
+
+    Args:
+        entry: the job (its record is changed in place).
+        result: what the job returned, or None.
+        code: the error code, or None when it raised no error.
+        params: the public params of the error.
+    """
+    job = entry.job
+    job.finished = utc_now()
+    job.result = result
+    if code is not None:
+        job.state, job.error_code, job.error_params = FAILED, code, params
+    else:
+        job.state = CANCELLED if entry.cancel_seen else DONE
+    if job.state == DONE:  # a job that ended well is in no step; a failed one keeps its step
+        job.phase = None
+
+
+def clean_up(cleanup: Cleanup | None) -> None:
+    """Run the cleanup of a job; a failure is logged and goes no further.
+
+    Args:
+        cleanup: the function, or None.
+    """
+    if cleanup is None:
+        return
+    try:
+        cleanup()
+    except Exception:
+        LOGGER.exception("cleanup of a job failed")

@@ -6,9 +6,10 @@ from functools import partial
 
 import pytest
 
+from continuous_learning.core import queue_file as queue_file_module
 from continuous_learning.core import scheduler as scheduler_module
 from continuous_learning.core.errors_jobs import JobActive, JobFinished, JobNotFound
-from continuous_learning.core.errors_projects import DiskFull, UnsupportedFormatVersion
+from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.core.restart import MAX_RESUMES, Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import write_json
@@ -287,13 +288,6 @@ def test_an_unexpected_exception_becomes_unknown_and_is_logged(queue, caplog):
     assert "secret detail" in caplog.text  # the log has the traceback, the API never does
 
 
-def test_a_failing_cleanup_is_logged_and_the_job_still_ends(queue, caplog):
-    job = queue.submit("demo", quick, cleanup=partial(fail_with, RuntimeError("cleanup broke")))
-    with caplog.at_level(logging.ERROR, logger=scheduler_module.LOGGER.name):
-        assert queue.wait(job.id, WAIT).state == "done"
-    assert "cleanup of a job failed" in caplog.text
-
-
 def test_cleanup_runs_after_a_job_ended(queue):
     cleaned = []
     job = queue.submit("demo", quick, cleanup=partial(cleaned.append, "x"))
@@ -371,17 +365,6 @@ def test_progress_is_written_at_most_once_per_interval(workspace):
         scheduler.shutdown()
 
 
-def test_a_failing_write_of_the_queue_does_not_kill_the_worker(queue, workspace, monkeypatch, caplog):
-    def full(path, data, **_):
-        raise DiskFull(path)
-
-    monkeypatch.setattr(scheduler_module, "write_json", full)
-    with caplog.at_level(logging.ERROR, logger=scheduler_module.LOGGER.name):
-        job = queue.submit("demo", quick)
-        assert queue.wait(job.id, WAIT).state == "done"
-    assert "could not write" in caplog.text
-
-
 def test_restart_marks_running_and_queued_jobs_as_interrupted_and_keeps_the_history(workspace):
     def job(number, state, **extra):
         return {
@@ -445,34 +428,8 @@ def test_restart_after_a_real_run_never_reruns_a_queued_job(workspace):
         second.shutdown()
 
 
-def test_a_damaged_queue_file_is_moved_aside_and_the_queue_starts_empty(workspace, caplog):
-    path = workspace.root / "queue.json"
-    path.write_text("{ not json", encoding="utf-8")
-    with caplog.at_level(logging.WARNING, logger=scheduler_module.LOGGER.name):
-        scheduler = Scheduler(workspace)
-    assert scheduler.list() == []
-    assert (
-        not path.exists()
-        and (workspace.root / "queue.damaged.json").read_text(encoding="utf-8") == "{ not json"
-    )
-    assert "damaged" in caplog.text
-
-
-def test_a_queue_file_with_a_broken_job_is_moved_aside(workspace):
-    write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": [{"id": "j0001"}]})
-    assert Scheduler(workspace).list() == []
-    assert (workspace.root / "queue.damaged.json").is_file()
-
-
-def test_a_queue_file_from_a_newer_version_is_left_alone(workspace):
-    write_json(workspace.root / "queue.json", {"format_version": 99, "jobs": []})
-    with pytest.raises(UnsupportedFormatVersion):
-        Scheduler(workspace)
-    assert (workspace.root / "queue.json").is_file()
-
-
 def test_the_history_keeps_only_the_last_finished_jobs(workspace, monkeypatch):
-    monkeypatch.setattr(scheduler_module, "RETAIN", 3)
+    monkeypatch.setattr(queue_file_module, "RETAIN", 3)
     scheduler = Scheduler(workspace)
     scheduler.start()
     started, gate = threading.Event(), threading.Event()
@@ -494,7 +451,7 @@ def test_the_history_keeps_only_the_last_finished_jobs(workspace, monkeypatch):
 
 
 def test_jobs_that_are_not_finished_are_never_forgotten(workspace, monkeypatch):
-    monkeypatch.setattr(scheduler_module, "RETAIN", 1)
+    monkeypatch.setattr(queue_file_module, "RETAIN", 1)
     scheduler = Scheduler(workspace)  # not started: everything stays queued
     jobs = [scheduler.submit("demo", quick) for _ in range(4)]
     for job in jobs[:3]:
@@ -580,20 +537,6 @@ def test_unknown_lanes_are_refused(queue):
             queue.submit("demo", quick, lane=lane)
 
 
-def test_a_queue_file_without_devices_still_reads(workspace):
-    old = {
-        "id": "j0001",
-        "kind": "import_images",
-        "lane": "light",
-        "project": None,
-        "state": "done",
-        "created": "2026-01-01T00:00:00Z",
-    }
-    write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": [old]})
-    job = Scheduler(workspace).get("j0001")
-    assert job.device is None and job.state == "done"
-
-
 def test_a_job_queued_on_a_device_before_start_gets_its_lane_at_start(workspace):
     scheduler = Scheduler(workspace)
     job = scheduler.submit("embed", quick, lane="cpu")
@@ -641,23 +584,6 @@ def test_a_job_that_names_no_phase_has_none_and_the_two_argument_call_still_work
     gate.set()
 
 
-def test_a_queue_json_without_a_phase_reads_as_no_phase(workspace):
-    entry = {
-        "id": "j0001",
-        "kind": "import_images",
-        "lane": "light",
-        "project": None,
-        "state": "done",
-        "created": "2026-01-01T00:00:00+00:00",
-        "progress": {"done": 2, "total": 2},
-    }
-    write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": [entry]})
-    assert Scheduler(workspace).get("j0001").phase is None
-    entry["progress"]["phase"] = "write"
-    write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": [entry]})
-    assert Scheduler(workspace).get("j0001").phase == "write"
-
-
 def test_the_eta_counts_from_the_start_of_the_current_phase(workspace):
     clock = Clock()
     scheduler = Scheduler(workspace, clock)
@@ -679,48 +605,6 @@ def test_the_eta_counts_from_the_start_of_the_current_phase(workspace):
         clock.now += 2.0
         scheduler.report_progress(entry, 50, 100, "items", "predict")
         assert scheduler.get(job.id).eta_seconds is None  # not 5 s into the phase yet
-    finally:
-        gate.set()
-        scheduler.shutdown()
-
-
-def test_the_eta_stays_steady_when_two_phases_alternate_on_every_image(workspace):
-    clock = Clock()
-    scheduler = Scheduler(workspace, clock)
-    scheduler.start()
-    started, gate = threading.Event(), threading.Event()
-    try:
-        job = scheduler.submit("demo", partial(with_phases, started, gate, [(0, 0, "items", None)]))
-        assert started.wait(WAIT)
-        entry = scheduler._entries[job.id]
-        for image in range(1, 21):  # masks then matching for each of 20 of 100 images, 1 s each
-            clock.now += 0.5
-            scheduler.report_progress(entry, image, 100, "items", "masks")
-            clock.now += 0.5
-            scheduler.report_progress(entry, image, 100, "items", "matching")
-        assert scheduler.get(job.id).eta_seconds == 80  # 20 images in 20 s, 80 left: not None at every swap
-    finally:
-        gate.set()
-        scheduler.shutdown()
-
-
-def test_the_eta_of_a_training_counts_its_validations_too(workspace):
-    clock = Clock()
-    scheduler = Scheduler(workspace, clock)
-    scheduler.start()
-    started, gate = threading.Event(), threading.Event()
-    try:
-        job = scheduler.submit("demo", partial(with_phases, started, gate, [(0, 0, "items", None)]))
-        assert started.wait(WAIT)
-        entry = scheduler._entries[job.id]
-        scheduler.report_progress(entry, 0, 40, "items", "train")  # 4 epochs of 10 batches
-        for epoch in range(1, 3):
-            clock.now += 8.0
-            scheduler.report_progress(entry, epoch * 10, 40, "items", "train")
-            clock.now += 2.0
-            scheduler.report_progress(entry, 5, 5, "items", "validate")
-        scheduler.report_progress(entry, 20, 40, "items", "train")  # back to the training: no new start
-        assert scheduler.get(job.id).eta_seconds == 20  # 20 batches with their validations in 20 s
     finally:
         gate.set()
         scheduler.shutdown()
