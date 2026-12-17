@@ -55,15 +55,12 @@ from continuous_learning.labeling.review import (
 )
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import relative_path
-from continuous_learning.labeling.shapes.mask_parts import connected_parts
+from continuous_learning.labeling.shapes.mask_parts import SPECK_SHARE, connected_parts
 from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_extent, mask_name
 from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KINDS
 from continuous_learning.labeling.shapes.shapes import MASK
 
 PARTS_MAX = 1000  # the most objects one region makes when it is accepted
-SPECK_SHARE = (
-    0.001  # a piece the eraser cut off a region is a speck, not an object, below this share of the image
-)
 
 __all__ = ["PARTS_MAX", "MaskAnswer", "review_many_masks", "review_mask", "undo_masks"]
 

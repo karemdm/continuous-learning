@@ -67,7 +67,7 @@ def check_marked(
         path = folder / f"{image_id}.npz"
         if record is None or entry is None or not path.is_file():
             continue
-        guesses = guesses_of(path, reading, (record.width, record.height), threshold)
+        guesses = guesses_of(path, reading, (record.width, record.height), threshold, split=True)
         seen += 1
         found += int(bool(contradicting_masks(guesses, entry.complete, entry.absent)))
         if live:
