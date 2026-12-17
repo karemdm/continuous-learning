@@ -61,15 +61,25 @@ export function buildResults({ projects, classes, images, projectId }, go) {
     keys: "",
     run: () => go(projectHref(project.id, "overview")),
   }));
-  const data = (query) => () => go(projectHref(projectId, "data", null, null, query));
-  const ofClasses = classes.map((item) => ({ id: `class.${item.id}`, name: item.name, kind: "class", keys: "", run: data({ class: item.id }) }));
+  const data = (query) => () => go(projectHref(projectId, "data", null, null, { ...query, tab: "images" }));  // the filter shows on Images
+  const projectName = projects.find((project) => project.id === projectId)?.name ?? "";
+  const ofClasses = classes.map((item) => ({ id: `class.${item.id}`, name: item.name, kind: "class", detail: projectName, keys: "", run: data({ class: item.id }) }));
   const ofImages = images.map((item) => ({ id: `image.${item.id}`, name: item.name, kind: "image", keys: "", run: data({ ids: item.id }), matched: true }));
   return [...commands, ...opened, ...ofClasses, ...ofImages];
 }
 
 /**
+ * Write the kind of a result; a class also says the project it belongs to.
+ * @param {{kind: string, detail?: string}} item - the result.
+ * @returns {string} the text.
+ */
+function kindText(item) {
+  return item.detail ? `${t(KINDS[item.kind])} · ${item.detail}` : t(KINDS[item.kind]);
+}
+
+/**
  * Draw one result.
- * @param {{id: string, name: string, kind: string, keys: string}} item - the result.
+ * @param {{id: string, name: string, kind: string, keys: string, detail?: string}} item - the result.
  * @param {string} prefix - the id prefix of this palette.
  * @param {number} index - its place in the list.
  * @param {boolean} mixed - the list mixes kinds, so the kind of each result is written.
@@ -80,7 +90,7 @@ function optionFor(item, prefix, index, mixed) {
     "div",
     { class: "palette-option", role: "option", id: `${prefix}-${index}`, "aria-selected": "false", "data-index": index },
     el("span", { class: "palette-name", text: item.name }),
-    mixed ? el("span", { class: "palette-kind muted", text: t(KINDS[item.kind]) }) : null,
+    mixed || item.detail ? el("span", { class: "palette-kind muted", text: kindText(item) }) : null,
     item.keys === "" ? null : el("kbd", { text: item.keys }),
   );
 }

@@ -80,6 +80,8 @@ export function paint(s) {
   paintActiveFilters(s);
   if (!narrowed && !loading) {
     s.projectImages = total;
+  } else if (s.projectImages === 0 && s.tasksKnown) {
+    s.projectImages = s.tasks.reduce((sum, task) => sum + task.images, 0);  // the page opened already filtered
   }
   const bare = total === 0 && !narrowed && !failed && !loading;  // nothing to list (yet): no library, no filters (the toolbar stays while a list is read again)
   const empty = s.settled && bare && s.session === null && !loading;

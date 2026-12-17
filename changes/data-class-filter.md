@@ -1,0 +1,1 @@
+- Data opened with a class filter counts the images of the project, and a class in the command palette names its project and opens the Images tab.

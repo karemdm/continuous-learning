@@ -70,13 +70,15 @@ def test_the_results_are_the_commands_without_the_palette_then_projects_classes_
           images: [{ id: 7, name: "crack-7.png" }], projectId: "p0001",
         }, (href) => log.push(href));
         results.forEach((item) => item.run());
-        return { ids: results.map((item) => item.id), kinds: results.map((item) => item.kind), log, matched: results.map((item) => Boolean(item.matched)) };
+        return { ids: results.map((item) => item.id), details: results.map((item) => item.detail ?? null), kinds: results.map((item) => item.kind), log, matched: results.map((item) => Boolean(item.matched)) };
         """,
     )
     assert shown["ids"] == ["go.data", "project.p0001", "class.c1", "image.7"]
     assert shown["kinds"] == ["command", "project", "class", "image"]
     assert shown["log"][0] == "data" and shown["log"][1].endswith("/p/p0001/overview")
+    assert shown["details"] == [None, None, "Cracks", None]  # a class names its project
     assert "class=c1" in shown["log"][2] and "ids=7" in shown["log"][3]
+    assert all("tab=images" in href for href in shown["log"][2:])  # the filter shows on Images
     assert shown["matched"] == [False, False, False, True]
 
 
