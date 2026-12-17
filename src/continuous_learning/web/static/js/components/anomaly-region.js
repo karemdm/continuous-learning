@@ -13,6 +13,20 @@ import { readSetting, writeSetting } from "../shell/store.js";
 const KEY = "region_";
 
 /**
+ * Show or hide the region and tell the page.
+ * @param {Object} s - the state of the control: `on`, `available`, `picture`, `projectId` and `onChange`.
+ * @param {string|null} imageId - the image whose region to draw, or null for none.
+ */
+function paintRegion(s, imageId) {
+  const shown = s.on && s.available && imageId !== null;
+  if (shown) {
+    s.picture.src = `/api/projects/${s.projectId}/images/${imageId}/defect-region.png`;
+  }
+  s.picture.hidden = !shown;
+  s.onChange({ on: s.on, available: s.available });
+}
+
+/**
  * Create "Defect region" for a project.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project (the choice is remembered for it).
@@ -26,47 +40,33 @@ const KEY = "region_";
  *   `id` and `masks`, or null).
  */
 export function createAnomalyRegion({ projectId, layer, onChange, onBlocked }) {
-  let on = readSetting(KEY + projectId, "on") !== "off";
-  let available = false;
   const picture = el("img", { class: "anomaly-region", alt: "", "aria-hidden": "true", draggable: "false" });
   picture.hidden = true;
   layer.append(picture);
 
-  /**
-   * Show or hide the region and tell the page.
-   * @param {string|null} imageId - the image whose region to draw, or null for none.
-   */
-  function paint(imageId) {
-    const shown = on && available && imageId !== null;
-    if (shown) {
-      picture.src = `/api/projects/${projectId}/images/${imageId}/defect-region.png`;
-    }
-    picture.hidden = !shown;
-    onChange({ on, available });
-  }
-
+  const s = { on: readSetting(KEY + projectId, "on") !== "off", available: false, picture, projectId, onChange };
   let current = null;
   picture.addEventListener("error", () => {
-    available = false;
+    s.available = false;
     picture.hidden = true;
-    onChange({ on, available });
+    onChange({ on: s.on, available: s.available });
   });
 
   return {
-    isOn: () => on,
+    isOn: () => s.on,
     toggle() {
-      if (!available) {
+      if (!s.available) {
         onBlocked(t("ui.anomaly.region.none"));
         return;
       }
-      on = !on;
-      writeSetting(KEY + projectId, on ? "on" : "off");
-      paint(current);
+      s.on = !s.on;
+      writeSetting(KEY + projectId, s.on ? "on" : "off");
+      paintRegion(s, current);
     },
     setImage(image) {
       current = image?.id ?? null;
-      available = Boolean(image && image.masks > 0);
-      paint(current);
+      s.available = Boolean(image && image.masks > 0);
+      paintRegion(s, current);
     },
   };
 }

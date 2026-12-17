@@ -57,6 +57,28 @@ async function moveClassImages(projectId, fromId, toId, type = CLASSIFICATION) {
 }
 
 /**
+ * Move the images to the class chosen and say what happened.
+ * @param {Object} s - what is moved: `projectId`, `type`, `from` and `onDone`.
+ * @param {{id: string, name: string}} target - the class chosen.
+ * @returns {Promise<void>} resolves when the move is done and reported.
+ */
+async function moveToClass(s, target) {
+  pushRecent(s.projectId, target.id);
+  try {
+    const { updated, failed } = await moveClassImages(s.projectId, s.from.id, target.id, s.type);
+    if (updated > 0) {
+      showToast(t("ui.batch.done", { count: updated, name: target.name }), { kind: "ok" });
+    }
+    if (failed > 0) {
+      showToast(t("ui.batch.failed_title", { count: failed }), { kind: "error" });
+    }
+  } catch (error) {
+    report(error);
+  }
+  s.onDone();
+}
+
+/**
  * Ask for the class to give and move the images of a class to it.
  * @param {Object} options - what to move.
  * @param {string} options.projectId - the project.
@@ -70,32 +92,12 @@ async function moveClassImages(projectId, fromId, toId, type = CLASSIFICATION) {
 export function chooseClassToMoveTo({ projectId, type = CLASSIFICATION, from, count, classes, counts, onDone }) {
   const others = classes.filter((item) => item.id !== from.id);
 
-  /**
-   * Move the images to the class chosen and say what happened.
-   * @param {{id: string, name: string}} target - the class chosen.
-   */
-  async function run(target) {
-    pushRecent(projectId, target.id);
-    try {
-      const { updated, failed } = await moveClassImages(projectId, from.id, target.id, type);
-      if (updated > 0) {
-        showToast(t("ui.batch.done", { count: updated, name: target.name }), { kind: "ok" });
-      }
-      if (failed > 0) {
-        showToast(t("ui.batch.failed_title", { count: failed }), { kind: "error" });
-      }
-    } catch (error) {
-      report(error);
-    }
-    onDone();
-  }
-
   openClassDialog({
     projectId,
     title: t("ui.class.move_title", { count, name: from.name }),
     classes: others,
     counts,
     describe: (item) => t("ui.class.move_as", { name: item.name }),
-    onPick: run,
+    onPick: (target) => moveToClass({ projectId, type, from, onDone }, target),
   });
 }

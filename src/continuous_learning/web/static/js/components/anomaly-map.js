@@ -21,6 +21,70 @@ const REASONS = {
 };
 
 /**
+ * Read the stops of the ramp from the tokens of the theme in use.
+ * @returns {number[][]} the seven colours.
+ */
+function stops() {
+  const style = getComputedStyle(document.documentElement);
+  return HEAT_TOKENS.map((name) => parseHex(style.getPropertyValue(name)));
+}
+
+/**
+ * Draw a map: one pixel per patch; the browser smooths it over the image.
+ * @param {HTMLCanvasElement} canvas - the canvas of the map.
+ * @param {{grid: number[], values: number[]}} map - the answer of the maps route.
+ */
+function drawMap(canvas, { grid, values }) {
+  const [rows, columns] = grid;
+  canvas.width = columns;
+  canvas.height = rows;
+  canvas.getContext("2d").putImageData(new ImageData(gridPixels(stops(), values), columns, rows), 0, 0);
+}
+
+/**
+ * Show or hide the map and the legend and tell the page.
+ * @param {Object} s - the state of the control.
+ * @param {boolean} shown - a map is drawn.
+ */
+function paintMap(s, shown) {
+  s.canvas.hidden = !shown;
+  s.legend.hidden = !shown;
+  s.onChange({ on: s.on, reason: s.reason });
+}
+
+/**
+ * Read the map of the image on screen and draw it (when the control is on).
+ * @param {Object} s - the state of the control.
+ * @returns {Promise<void>} resolves when it is drawn or the reason it is not is known.
+ */
+async function refreshMap(s) {
+  s.token += 1;
+  const mine = s.token;
+  s.reason = null;
+  if (s.imageId === null || !s.hasVersion()) {
+    s.reason = s.imageId === null ? "no_map" : "no_version";  // before the first version there is no map to read
+    paintMap(s, false);
+    return;
+  }
+  try {
+    const map = await api(`${s.base}/maps/${s.imageId}`, { quiet: true });
+    if (mine !== s.token) {
+      return;
+    }
+    if (s.on) {
+      drawMap(s.canvas, map);
+    }
+    paintMap(s, s.on);
+  } catch (error) {
+    if (mine !== s.token) {
+      return;
+    }
+    s.reason = error instanceof ApiError && error.params?.reason in REASONS ? error.params.reason : "no_map";
+    paintMap(s, false);
+  }
+}
+
+/**
  * Create "Show where" for a project.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project (the choice is remembered for it).
@@ -38,10 +102,6 @@ const REASONS = {
  *   image).
  */
 export function createAnomalyMap({ projectId, base, layer, onChange, onBlocked, hasVersion = () => true }) {
-  let on = readSetting(KEY + projectId, "off") === "on";
-  let imageId = null;
-  let token = 0;
-  let reason = null;
   const canvas = el("canvas", { class: "overlay-heat anomaly-map", "aria-hidden": "true" });
   canvas.hidden = true;
   layer.append(canvas);
@@ -49,83 +109,23 @@ export function createAnomalyMap({ projectId, base, layer, onChange, onBlocked, 
   const scale = el("div", { class: "legend-scale" }, el("span", { text: t("ui.anomaly.where.low") }), el("span", { text: t("ui.anomaly.where.high") }));
   const legend = el("div", { class: "legend anomaly-legend", role: "group", "aria-label": t("ui.anomaly.where.legend") }, el("span", { class: "legend-title", text: t("ui.anomaly.where.legend") }), ramp, scale, el("span", { class: "legend-note", text: t("ui.anomaly.where.note") }));
   legend.hidden = true;
-
-  /**
-   * Read the stops of the ramp from the tokens of the theme in use.
-   * @returns {number[][]} the seven colours.
-   */
-  function stops() {
-    const style = getComputedStyle(document.documentElement);
-    return HEAT_TOKENS.map((name) => parseHex(style.getPropertyValue(name)));
-  }
-
-  /**
-   * Draw a map: one pixel per patch; the browser smooths it over the image.
-   * @param {{grid: number[], values: number[]}} map - the answer of the maps route.
-   */
-  function draw({ grid, values }) {
-    const [rows, columns] = grid;
-    canvas.width = columns;
-    canvas.height = rows;
-    canvas.getContext("2d").putImageData(new ImageData(gridPixels(stops(), values), columns, rows), 0, 0);
-  }
-
-  /**
-   * Show or hide the map and the legend and tell the page.
-   * @param {boolean} shown - a map is drawn.
-   */
-  function paint(shown) {
-    canvas.hidden = !shown;
-    legend.hidden = !shown;
-    onChange({ on, reason });
-  }
-
-  /**
-   * Read the map of the image on screen and draw it (when the control is on).
-   * @returns {Promise<void>} resolves when it is drawn or the reason it is not is known.
-   */
-  async function refresh() {
-    token += 1;
-    const mine = token;
-    reason = null;
-    if (imageId === null || !hasVersion()) {
-      reason = imageId === null ? "no_map" : "no_version";  // before the first version there is no map to read
-      paint(false);
-      return;
-    }
-    try {
-      const map = await api(`${base}/maps/${imageId}`, { quiet: true });
-      if (mine !== token) {
-        return;
-      }
-      if (on) {
-        draw(map);
-      }
-      paint(on);
-    } catch (error) {
-      if (mine !== token) {
-        return;
-      }
-      reason = error instanceof ApiError && error.params?.reason in REASONS ? error.params.reason : "no_map";
-      paint(false);
-    }
-  }
+  const s = { on: readSetting(KEY + projectId, "off") === "on", imageId: null, token: 0, reason: null, base, canvas, legend, hasVersion, onChange };
 
   return {
     legend,
-    isOn: () => on,
+    isOn: () => s.on,
     async toggle() {
-      if (reason !== null) {
-        onBlocked(t(REASONS[reason] ?? REASONS.no_map));
+      if (s.reason !== null) {
+        onBlocked(t(REASONS[s.reason] ?? REASONS.no_map));
         return;
       }
-      on = !on;
-      writeSetting(KEY + projectId, on ? "on" : "off");
-      await refresh();
+      s.on = !s.on;
+      writeSetting(KEY + projectId, s.on ? "on" : "off");
+      await refreshMap(s);
     },
     setImage(next) {
-      imageId = next;
-      return refresh();
+      s.imageId = next;
+      return refreshMap(s);
     },
     reasonText: (key) => t(REASONS[key] ?? REASONS.no_map),
   };

@@ -54,6 +54,40 @@ function tintMask(canvas, pixels, region) {
 }
 
 /**
+ * Draw the crop of a box on its canvas once the thumbnail has loaded: a square around the box, then the frame of the
+ * box or, for a mask or region, the tint of its pixels.
+ * @param {HTMLCanvasElement} canvas - the canvas of the crop.
+ * @param {HTMLImageElement} picture - the loaded thumbnail.
+ * @param {{bbox: number[]}} item - the suggestion.
+ * @param {?string} maskUrl - the PNG of the suggestion, or null for a box.
+ */
+function drawCrop(canvas, picture, item, maskUrl) {
+  const [x, y, w, h] = item.bbox;
+  const width = picture.naturalWidth;
+  const height = picture.naturalHeight;
+  // a square around the box with a margin, moved inside the image: the crop always fills the tile (no bars)
+  const side = Math.min(Math.min(width, height), Math.max(w * width, h * height) * (1 + 2 * PAD));
+  const left = Math.min(Math.max(0, (x + w / 2) * width - side / 2), width - side);
+  const top = Math.min(Math.max(0, (y + h / 2) * height - side / 2), height - side);
+  const scale = canvas.width / side;
+  const draw = canvas.getContext("2d");
+  draw.drawImage(picture, left, top, side, side, 0, 0, canvas.width, canvas.height);
+  if (maskUrl) {
+    const pixels = new Image();
+    pixels.addEventListener("load", () => tintMask(canvas, pixels, [left / width, top / height, side / width, side / height]));
+    pixels.src = maskUrl;
+    return;
+  }
+  const frame = [(x * width - left) * scale, (y * height - top) * scale, w * width * scale, h * height * scale];
+  draw.lineWidth = 6;  // a white line of 2 px between two black ones of 1 px (the canvas is drawn at twice its size)
+  draw.strokeStyle = "#000";
+  draw.strokeRect(...frame);
+  draw.lineWidth = 4;
+  draw.strokeStyle = "#fff";
+  draw.strokeRect(...frame);
+}
+
+/**
  * Draw the crop of a sampled box, mask or region: the image around it, with the box outlined or the pixels tinted.
  * @param {{image_id: string, bbox: number[]}} item - the sampled suggestion (relative `[x, y, w, h]`).
  * @param {?string} maskUrl - the PNG of the suggestion (masks and regions), or null for a box.
@@ -62,31 +96,7 @@ function tintMask(canvas, pixels, region) {
 function cropOf(item, maskUrl) {
   const canvas = el("canvas", { class: "batch-crop", width: String(CROP * 2), height: String(CROP * 2), "aria-hidden": "true" });
   const picture = new Image();
-  picture.addEventListener("load", () => {
-    const [x, y, w, h] = item.bbox;
-    const width = picture.naturalWidth;
-    const height = picture.naturalHeight;
-    // a square around the box with a margin, moved inside the image: the crop always fills the tile (no bars)
-    const side = Math.min(Math.min(width, height), Math.max(w * width, h * height) * (1 + 2 * PAD));
-    const left = Math.min(Math.max(0, (x + w / 2) * width - side / 2), width - side);
-    const top = Math.min(Math.max(0, (y + h / 2) * height - side / 2), height - side);
-    const scale = canvas.width / side;
-    const draw = canvas.getContext("2d");
-    draw.drawImage(picture, left, top, side, side, 0, 0, canvas.width, canvas.height);
-    if (maskUrl) {
-      const pixels = new Image();
-      pixels.addEventListener("load", () => tintMask(canvas, pixels, [left / width, top / height, side / width, side / height]));
-      pixels.src = maskUrl;
-      return;
-    }
-    const frame = [(x * width - left) * scale, (y * height - top) * scale, w * width * scale, h * height * scale];
-    draw.lineWidth = 6;  // a white line of 2 px between two black ones of 1 px (the canvas is drawn at twice its size)
-    draw.strokeStyle = "#000";
-    draw.strokeRect(...frame);
-    draw.lineWidth = 4;
-    draw.strokeStyle = "#fff";
-    draw.strokeRect(...frame);
-  });
+  picture.addEventListener("load", () => drawCrop(canvas, picture, item, maskUrl));
   picture.src = `/api/images/${item.image_id}/thumb`;
   return canvas;
 }

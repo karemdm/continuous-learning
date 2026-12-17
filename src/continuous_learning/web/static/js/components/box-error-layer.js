@@ -31,6 +31,75 @@ function drawnErrors(row) {
 }
 
 /**
+ * Draw the badge of one box in error.
+ * @param {Object} item - what `drawnErrors` gave.
+ * @returns {HTMLElement} the badge, at the top left of the box.
+ */
+function badgeOf(item) {
+  return el("span", { class: `er-badge er-badge-${item.side}`, style: `left:${item.bbox[0] * 100}%;top:${item.bbox[1] * 100}%` }, kindGlyph(item.kind), el("span", { text: t(`ui.evaluate.errors.kind.${item.kind}`) }));
+}
+
+/**
+ * Draw what the answer says, or nothing.
+ * @param {Object} s - the state of the layer.
+ * @param {Object|null} row - the `image` of the answer, or null.
+ */
+function paintErrors(s, row) {
+  const items = drawnErrors(row);
+  s.surface.replaceChildren(...items.flatMap((item) => [
+    el("div", { class: `er-box er-box-${item.side}`, style: `left:${item.bbox[0] * 100}%;top:${item.bbox[1] * 100}%;width:${item.bbox[2] * 100}%;height:${item.bbox[3] * 100}%` }),
+    badgeOf(item),
+  ]));
+  const parts = countParts(row?.counts);
+  s.summary.hidden = !s.on || row === null;
+  s.summary.textContent = parts.length === 0 ? t("ui.labelerrors.none") : parts.map((part) => `${s.words(`ui.evaluate.errors.kind.${part.kind}`)} ${part.count}`).join(", ");
+  s.onChange();
+}
+
+/**
+ * Read the errors of the image on screen and draw them (nothing is drawn while the layer is off).
+ * @param {Object} s - the state of the layer.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+async function refreshErrors(s) {
+  const id = s.imageId();
+  s.serial += 1;
+  const mine = s.serial;
+  if (!s.on || s.model === null || id === null) {
+    paintErrors(s, null);
+    return;
+  }
+  try {
+    const answer = await api(`${s.base}/models/${s.model}/image-errors/${id}`, { quiet: true });
+    if (mine === s.serial) {
+      paintErrors(s, answer.image);
+      s.summary.hidden = false;
+      if (!answer.available) {
+        s.summary.textContent = t("ui.labelerrors.unavailable");
+      }
+    }
+  } catch (cause) {
+    if (mine === s.serial) {
+      paintErrors(s, null);
+    }
+  }
+}
+
+/**
+ * Show or hide the toggle for a version.
+ * @param {Object} s - the state of the layer.
+ * @param {number|null} number - the version whose answers are on screen, or null for none.
+ */
+function setErrorModel(s, number) {
+  s.model = number;
+  s.button.hidden = number === null;
+  s.label.textContent = t("ui.labelerrors.toggle", { model: number ?? "" });
+  s.button.title = s.words("ui.labelerrors.hint", { model: number ?? "" });
+  s.button.setAttribute("aria-label", s.button.title);
+  refreshErrors(s);
+}
+
+/**
  * Create the layer and its toggle.
  * @param {Object} options - how it works.
  * @param {HTMLElement} options.host - the `errors` layer of the canvas.
@@ -47,85 +116,18 @@ export function createErrorLayer({ host, base, imageId, onChange, words = t }) {
   const label = el("span");
   const button = el("button", { type: "button", class: "btn btn-ghost label-errors", id: "label-errors", hidden: true, "aria-pressed": "false", "aria-keyshortcuts": "E" }, icon("warning"), label);
   const summary = el("p", { class: "muted er-summary", role: "status", hidden: true });
-  let model = null;
-  let on = false;
-  let serial = 0;
-
-  /**
-   * Draw the badge of one box in error.
-   * @param {Object} item - what `drawnErrors` gave.
-   * @returns {HTMLElement} the badge, at the top left of the box.
-   */
-  function badge(item) {
-    return el("span", { class: `er-badge er-badge-${item.side}`, style: `left:${item.bbox[0] * 100}%;top:${item.bbox[1] * 100}%` }, kindGlyph(item.kind), el("span", { text: t(`ui.evaluate.errors.kind.${item.kind}`) }));
-  }
-
-  /**
-   * Draw what the answer says, or nothing.
-   * @param {Object|null} row - the `image` of the answer, or null.
-   */
-  function paint(row) {
-    const items = drawnErrors(row);
-    surface.replaceChildren(...items.flatMap((item) => [
-      el("div", { class: `er-box er-box-${item.side}`, style: `left:${item.bbox[0] * 100}%;top:${item.bbox[1] * 100}%;width:${item.bbox[2] * 100}%;height:${item.bbox[3] * 100}%` }),
-      badge(item),
-    ]));
-    const parts = countParts(row?.counts);
-    summary.hidden = !on || row === null;
-    summary.textContent = parts.length === 0 ? t("ui.labelerrors.none") : parts.map((part) => `${words(`ui.evaluate.errors.kind.${part.kind}`)} ${part.count}`).join(", ");
-    onChange();
-  }
-
-  /**
-   * Read the errors of the image on screen and draw them (nothing is drawn while the layer is off).
-   * @returns {Promise<void>} resolves when drawn.
-   */
-  async function refresh() {
-    const id = imageId();
-    const mine = ++serial;
-    if (!on || model === null || id === null) {
-      paint(null);
-      return;
-    }
-    try {
-      const answer = await api(`${base}/models/${model}/image-errors/${id}`, { quiet: true });
-      if (mine === serial) {
-        paint(answer.image);
-        summary.hidden = false;
-        if (!answer.available) {
-          summary.textContent = t("ui.labelerrors.unavailable");
-        }
-      }
-    } catch (cause) {
-      if (mine === serial) {
-        paint(null);
-      }
-    }
-  }
-
-  /**
-   * Show or hide the toggle for a version.
-   * @param {number|null} number - the version whose answers are on screen, or null for none.
-   */
-  function setModel(number) {
-    model = number;
-    button.hidden = number === null;
-    label.textContent = t("ui.labelerrors.toggle", { model: number ?? "" });
-    button.title = words("ui.labelerrors.hint", { model: number ?? "" });
-    button.setAttribute("aria-label", button.title);
-    refresh();
-  }
+  const s = { model: null, on: false, serial: 0, surface, summary, button, label, base, imageId, onChange, words };
 
   button.addEventListener("click", () => {
-    on = !on;
-    button.setAttribute("aria-pressed", String(on));
-    refresh();
+    s.on = !s.on;
+    button.setAttribute("aria-pressed", String(s.on));
+    refreshErrors(s);
   });
   return {
     button,
     summary,
-    setModel,
-    refresh,
+    setModel: (number) => setErrorModel(s, number),
+    refresh: () => refreshErrors(s),
     /**
      * Hide the layer while H is held, or show it again.
      * @param {boolean} hidden - true to hide.
@@ -145,7 +147,7 @@ export function createErrorLayer({ host, base, imageId, onChange, words = t }) {
      * @returns {boolean} true when it draws.
      */
     isOn() {
-      return on;
+      return s.on;
     },
     /**
      * Turn the layer on or off as the toggle does.
