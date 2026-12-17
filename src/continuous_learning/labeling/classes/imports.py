@@ -43,7 +43,8 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
 
         An image that already has a different class keeps it unless ``replace_existing`` is True; the answer
         says which of the two happened so the import report can list the conflicts. Nothing is written when
-        the image already has the class.
+        the image already has the class. An image kept to measure with another class is a conflict too, and
+        it is never moved into the examples: ``replace_existing`` changes only the class it is measured with.
 
         Args:
             project_id: the project id.
@@ -69,7 +70,15 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
             find(self.projects.get(project_id), class_id, annotation_type)
             ensure_image_class_type(annotation_type)
             self._ensure_image(project_id, image_id)
-            before = self._read(project_id, image_id).record(annotation_type).class_label
+            stored = self._read(project_id, image_id)
+            current = stored.record(annotation_type)
+            before, kept = current.class_label, current.reference
+            if before is None and kept is not None and kept.class_id != class_id:
+                if not replace_existing:
+                    return ImportedLabel(KEPT, kept.class_id)
+                changed = replace(current, reference=replace(kept, class_id=class_id))
+                self._store(project_id, stored.with_record(changed), annotation_type)
+                return ImportedLabel(REPLACED, kept.class_id)
             if before is not None and before.class_id == class_id:
                 return ImportedLabel(SAME, class_id)
             if before is not None and not replace_existing:
