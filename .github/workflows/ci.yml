@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+# The tests of the interface scripts run in Node and skip without it; here a missing Node fails the run.
+env:
+  CL_REQUIRE_NODE: "1"
+
 # A pull request keeps only its newest run. Every other run (each push to main, a manual run) has a group of its
 # own commit, so a newer push never cancels it, not even while it waits in the queue: each main commit gets the
 # full matrix, macOS included.
