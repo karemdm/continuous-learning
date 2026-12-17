@@ -2,7 +2,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 MODULE = ("components", "curation", "curation-text.js")
 
-LAST = "exclu" + "ded"  # the tenth check
+LAST = "excluded"  # the tenth check
 CHECKS = [
     *"leaks duplicates similar mislabels unusable odd exposure blurry picks".split(),
     LAST,
