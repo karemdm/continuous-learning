@@ -70,6 +70,29 @@ function drawPerClass(measure, classes) {
 }
 
 /**
+ * Make one button of the mode toggle of the matrix.
+ * @param {{mode: string}} view - the mode of the matrix; set when the button is pressed.
+ * @param {Function} redraw - called after the mode changed.
+ * @param {string} mode - `counts` or `rows`.
+ * @param {string} label - the text of the button.
+ * @returns {HTMLElement} the button, pressed when it is the current mode.
+ */
+function modeButton(view, redraw, mode, label) {
+  return el("button", { type: "button", "aria-pressed": String(view.mode === mode), text: label, onclick: () => chooseMode(view, redraw, mode) });
+}
+
+/**
+ * Set the mode of the matrix and draw it again.
+ * @param {{mode: string}} view - the mode of the matrix.
+ * @param {Function} redraw - draws the matrix again.
+ * @param {string} mode - `counts` or `rows`.
+ */
+function chooseMode(view, redraw, mode) {
+  view.mode = mode;
+  redraw();
+}
+
+/**
  * Draw the confusion matrix as a table: the truth in the rows, the answer of the model in the columns.
  * @param {Object|undefined} confusion - `confusion` of a measure (`classes`, `counts`), absent in an old card.
  * @param {Array<Object>} classes - the classes of the type.
