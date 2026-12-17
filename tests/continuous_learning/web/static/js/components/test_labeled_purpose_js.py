@@ -1,7 +1,7 @@
 import json
 import random
 
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_labeled_dialog
+from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_labeled_dialog, read_static
 
 from continuous_learning.data.importing.reference_split import plan_sets
 
@@ -56,3 +56,13 @@ def test_the_split_of_an_import_with_several_classes_per_image_is_the_one_of_the
             expected = sum(count for members, count in plan.items() if row["key"] in members)
             available = sum(count for members, count in ordered if row["key"] in members)
             assert row["taught"] == expected and expected >= min(per_class, available)
+
+
+@needs_node
+def test_teaching_from_a_few_with_more_examples_than_images_keeps_nothing_and_the_dialog_says_so():
+    totals = "[{key: 'id:c001', name: 'a', images: 8}, {key: 'id:c002', name: 'b', images: 8}]"
+    split = node_json(
+        ("components", "labeled-purpose.js"), "splitCounts", f"splitCounts({totals}, 'teach_some', 10)"
+    )
+    assert (split["taught"], split["reference"]) == (16, 0)
+    assert '"ui.labeled.purpose.keep_none"' in read_static("js", "components", "labeled-purpose.js")

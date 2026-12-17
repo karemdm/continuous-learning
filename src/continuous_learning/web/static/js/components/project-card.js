@@ -48,6 +48,11 @@ function labeledText(project) {
     return "–";
   }
   const labeled = labeledCount(project);
+  const references = project.references ?? 0;
+  if (references > 0 && project.images > 0) {  // the share is of the images that can be labeled: say so
+    const labelable = labelableImages(project.images, references);
+    return `${t("ui.projects.labeled_of", { labeled: formatNumber(labeled), total: formatNumber(labelable) })} · ${t("ui.data.count.references", { number: formatNumber(references) })}`;
+  }
   return project.images === 0 ? formatNumber(0) : `${formatNumber(labeled)} · ${formatPercent(labeledShare(project))}`;
 }
 

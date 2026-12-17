@@ -40,7 +40,8 @@ def test_the_projects_list_counts_progress_without_the_images_kept_to_measure():
         return row.querySelector(".cell-labeled").textContent;
         """,
     )
-    assert "240" in shown and "100" in shown and "80" not in shown
+    # "240 of 240 · 60 kept to measure", never a bare percentage next to the 300 images
+    assert shown == "ui.projects.labeled_of · ui.data.count.references"
     assert '"/api/project-cards"' in read_static(
         "js", "pages", "projects.js"
     )  # the route counts the references of the first type
