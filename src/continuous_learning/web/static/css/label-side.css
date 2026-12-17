@@ -117,10 +117,10 @@
   .review-order-label, .review-filter .review-order-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .label-app .review-filter .review-everything { display: none; }  /* as on a phone: the segment on screen pressed again shows everything */
 }
-.label-learn .btn, .label-head :is(#label-keys, #label-instructions) { white-space: nowrap; }
+.label-learn .btn, .label-head #label-instructions { white-space: nowrap; }
 @media (min-width: 768px) and (max-width: 1599px) {
-  /* the header is one row with the auto-learn bar: Keyboard shortcuts keeps its icon and its name for screen readers */
-  .label-head :is(#label-keys, #label-instructions) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* the header is one row with the auto-learn bar: Instructions keeps its icon and its name for screen readers */
+  .label-head #label-instructions span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* ---------- the key badge: one slot for the key badge, 44 px targets on touch ---------- */

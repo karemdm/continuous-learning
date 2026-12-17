@@ -35,7 +35,7 @@ const make = (id) => {
     parent.append(node);
     return node;
   };
-  for (const name of ["label-keys", "label-splitter", "label-layout", "label-loading", "label-error-text",
+  for (const name of ["label-splitter", "label-layout", "label-loading", "label-error-text",
     "label-instructions"]) add(root, "div", name);
   add(root, "button", "label-head-more").setAttribute("aria-expanded", "false");
   add(root, "div", "", "label-head");

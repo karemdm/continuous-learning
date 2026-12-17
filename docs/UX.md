@@ -687,7 +687,7 @@ from 768 px: on a short window or a zoomed page (125 to 175%), when the rows aro
 instead of squeezing it, the side panels keep the height of the stage (their lists scroll inside them) and the tool rail
 stays a full column, never a scrolling strip. While the workspace shows, the sidebar keeps only its icons.
 The rows around the picture are compact, so a segmentation image with suggestions to review fits a 1440 x 900 window
-with no page scroll: the header is one row (Keyboard shortcuts is an icon up to 1599 px), the review filter is one row,
+with no page scroll: the header is one row (the shortcuts open from Help or the `?` key), the review filter is one row,
 the rows of the stage are 6 px apart from 1100 px, the image name line and the state strip ("No label yet", the
 answers) share one row on a stage of 1000 px and more, and the bar under the image keeps one row on a narrow stage
 (the first and last image buttons give way there; Home, End and the number box still reach them). The bar of the
@@ -1164,8 +1164,8 @@ bar hides it), because a pending suggestion contradicts "nothing else here". Ans
 message when the class has boxes there; drawing a box of an absent class removes the mark); the Shapes footer lists
 those classes as chips with a remove button. The strip over the image is always 36 px high (state word, count, and
 for a selected box its chip), so the image never moves when the first box is drawn or the next image has boxes. An
-image with no boxes shows "Unknown", "No boxes" and the button [Nothing to find here `Ctrl+Enter`] on one line
-(never wrapped): one click marks it complete with no boxes, with a toast "Marked complete. Undo" (5 s) that undoes
+image with no boxes shows "Unknown" and "No boxes" on one line (never wrapped); *Mark complete* (`Ctrl+Enter`) in
+the bottom bar marks it complete with no boxes, with a toast "Marked complete. Undo" (5 s) that undoes
 it even after the next image opened; `Ctrl+Z` and the Undo button do the same while the image on screen has nothing to undo (they go back to the image that was marked and take the mark off, as in classes). "No boxes yet. Draw one (B)." is said once, in the empty Shapes tab. The how-to
 line ("Draw a box (B): it gets the class ... Keys 1 to 9 change the class.") shows in the strip only until the first
 box of the project is drawn and only when the canvas is at least 900 px wide. Every mark is part of the state of the

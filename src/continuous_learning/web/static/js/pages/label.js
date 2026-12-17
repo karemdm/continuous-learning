@@ -13,7 +13,6 @@ import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { startLoading } from "../shell/loading.js";
 import { BOX_TYPES, SHAPE_TYPES, withTypes } from "../shell/types.js";
-import { showShortcuts } from "../shell/shortcuts-dialog.js";
 
 /**
  * Show the Label page.
@@ -37,7 +36,6 @@ export function showLabel(root, restart, scope = null) {
     },
     { signal },
   );
-  root.querySelector("#label-keys").addEventListener("click", showShortcuts);
   root.querySelector("#label-head-more").addEventListener("click", (event) => toggleHead(root, event.currentTarget));
   const splitter = mountSplitter({ handle: root.querySelector("#label-splitter"), layout: root.querySelector("#label-layout"), signal });
   document.addEventListener("cl:language", splitter.refresh, { signal });

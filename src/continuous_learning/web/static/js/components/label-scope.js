@@ -36,7 +36,6 @@ const COUNT_LIMIT = 5000;
 export function showLabelError(root, message, projectId, scoped) {
   root.querySelector("#label-error-text").textContent = message;
   root.querySelector("#label-error").hidden = false;
-  root.querySelector("#label-keys").hidden = true;
   if (scoped) {
     const link = root.querySelector("#label-error-link");
     link.href = projectHref(projectId, "label");

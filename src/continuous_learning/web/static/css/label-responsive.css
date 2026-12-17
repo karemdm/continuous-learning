@@ -32,7 +32,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
 
 /* 768 to 1099: a narrower tool rail (icons) and the queue as a filmstrip under the image */
 @media (max-width: 1099px) {
-  :is(#label-keys, #label-instructions) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* icon only: the progress keeps the room */
+  #label-instructions span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* icon only: the progress keeps the room */
   .label-queue { grid-column: 1; grid-row: 2; }
   .queue-list { display: flex; overflow-x: auto; overflow-y: hidden; padding-block: 4px; }
   .queue-sentinel { flex: none; inline-size: 1px; block-size: auto; }
@@ -98,7 +98,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   .current-chip { flex: 0 1 auto; max-inline-size: 100%; }
   .tab { min-block-size: 2.25rem; }
   body[data-workspace] .topbar { padding-block: var(--space-1); }
-  #label-keys { display: none; }  /* keyboard shortcuts mean little on a phone */
   /* the header is one row, the title, the task and ⋯, over a line of progress. The goal, Learn, Learn again on its
      own, the order, Check labels and the hint to learn first wait behind ⋯, as the overflow menu of a mobile app */
   .label-head > .area-title { order: -3; }
