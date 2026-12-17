@@ -535,6 +535,8 @@
   "ui.data.type_hint": "Import and export here are for {type}. To import or export {others}, switch the annotation type at the top of the page.",
   "ui.data.count.images.one": "{number} image",
   "ui.data.count.images.other": "{number} images",
+  "ui.data.count.images_shown.one": "{shown} of {number} image",
+  "ui.data.count.images_shown.other": "{shown} of {number} images",
   "ui.data.count.tasks.one": "{number} task",
   "ui.data.count.tasks.other": "{number} tasks",
   "ui.data.count.references": "{number} kept to measure",
