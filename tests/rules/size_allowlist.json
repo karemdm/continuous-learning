@@ -146,25 +146,6 @@
     "web/static/js/components/version-actions.js::confirmMakeCurrent><arrow>>onClick",
     "web/static/js/components/version-actions.js::confirmMakeCurrent><arrow>>onClose",
     "web/static/js/components/version-actions.js::deleteVersionDialog>remove",
-    "web/static/js/components/version-actions.js::openModelExport>start",
-    "web/static/js/pages/evaluate.js::mountEvaluate>onchange",
-    "web/static/js/pages/evaluate.js::mountEvaluate>paintMeasure",
-    "web/static/js/pages/evaluate.js::mountEvaluate>paintMeasure>onErrors",
-    "web/static/js/pages/evaluate.js::mountEvaluate>paintMeasure>onMeasure",
-    "web/static/js/pages/evaluate.js::mountEvaluate>paintMeasure>onMeasure#2",
-    "web/static/js/pages/evaluate.js::showEvaluate><arrow>",
-    "web/static/js/pages/evaluate.js::showEvaluate><arrow>#2",
-    "web/static/js/pages/models.js::createTabs>select",
-    "web/static/js/pages/models.js::mountModels>openRun",
-    "web/static/js/pages/models.js::mountModels>openVersion",
-    "web/static/js/pages/models.js::mountModels>reload",
-    "web/static/js/pages/models.js::showModels><arrow>",
-    "web/static/js/pages/models.js::showModels>failed",
-    "web/static/js/pages/project.js::showProject>draw",
-    "web/static/js/pages/project.js::showProject>focusClassField",
-    "web/static/js/pages/project.js::showProject>showSummary",
-    "web/static/js/pages/project.js::showProject>showSummary>onAddClasses",
-    "web/static/js/pages/project.js::showProject>showSummary>onTypeAdded",
-    "web/static/js/pages/projects.js::showProjects>refresh"
+    "web/static/js/components/version-actions.js::openModelExport>start"
   ]
 }

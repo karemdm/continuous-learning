@@ -55,6 +55,26 @@ async function loadModels(project, families) {
 }
 
 /**
+ * Pick a tab: show its panel and remember it.
+ * @param {Object} s - the state of the strip: `{project, names, buttons, panels, onSelect}`.
+ * @param {string} name - the tab.
+ * @param {boolean} [focus] - move the focus to the tab (an arrow key moved here).
+ */
+function selectTab(s, name, focus = false) {
+  for (const key of s.names) {
+    const on = key === name;
+    s.buttons.get(key).setAttribute("aria-selected", String(on));
+    s.buttons.get(key).tabIndex = on ? 0 : -1;
+    s.panels[key].hidden = !on;
+  }
+  writeSetting(TAB_KEY + s.project.id, name);
+  if (focus) {
+    s.buttons.get(name).focus();
+  }
+  s.onSelect(name);
+}
+
+/**
  * Build the tab strip and its panels.
  * @param {Object} project - the project.
  * @param {Object<string, HTMLElement>} panels - the panel of each tab.
@@ -62,36 +82,16 @@ async function loadModels(project, families) {
  * @returns {{element: HTMLElement, select: Function}} the strip and a function that picks a tab.
  */
 function createTabs(project, panels, onSelect) {
-  const names = Object.keys(panels);
-  const buttons = new Map();
+  const s = { project, panels, onSelect, names: Object.keys(panels), buttons: new Map() };
+  const { names, buttons } = s;
   const element = el("div", { class: "tabs models-tabs", role: "tablist", "aria-label": t("ui.models.tabs") });
-
-  /**
-   * Pick a tab: show its panel and remember it.
-   * @param {string} name - the tab.
-   * @param {boolean} [focus] - move the focus to the tab (an arrow key moved here).
-   */
-  function select(name, focus = false) {
-    for (const key of names) {
-      const on = key === name;
-      buttons.get(key).setAttribute("aria-selected", String(on));
-      buttons.get(key).tabIndex = on ? 0 : -1;
-      panels[key].hidden = !on;
-    }
-    writeSetting(TAB_KEY + project.id, name);
-    if (focus) {
-      buttons.get(name).focus();
-    }
-    onSelect(name);
-  }
-
   for (const name of names) {
-    const button = el("button", { type: "button", class: "tab", role: "tab", id: `models-tab-${name}`, "aria-controls": `models-panel-${name}`, text: t(TAB_TEXT[name]), onclick: () => select(name) });
+    const button = el("button", { type: "button", class: "tab", role: "tab", id: `models-tab-${name}`, "aria-controls": `models-panel-${name}`, text: t(TAB_TEXT[name]), onclick: () => selectTab(s, name) });
     button.addEventListener("keydown", (event) => {
       const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
       if (step !== undefined) {
         event.preventDefault();
-        select(names[(names.indexOf(name) + step + names.length) % names.length], true);
+        selectTab(s, names[(names.indexOf(name) + step + names.length) % names.length], true);
       }
     });
     buttons.set(name, button);
@@ -100,7 +100,7 @@ function createTabs(project, panels, onSelect) {
     panels[name].setAttribute("aria-labelledby", button.id);
     element.append(button);
   }
-  return { element, select };
+  return { element, select: (name, focus) => selectTab(s, name, focus) };
 }
 
 /**
@@ -121,6 +121,43 @@ function placeTab(projectId, tab, opening) {
 }
 
 /**
+ * Read the versions again and repaint the three tabs.
+ * @param {Object} m - the state of the page: `{base, feed, info, current, train, runs, versions}`.
+ * @returns {Promise<void>} settles when the tabs are painted.
+ */
+async function reloadModels(m) {
+  try {
+    [m.info, m.current] = await Promise.all([api(`${m.base}/models`, { quiet: true }), api(`${m.base}/models/current`, { quiet: true }).then((answer) => answer.current)]);
+  } catch (error) {
+    /* what was shown stays */
+  }
+  await m.feed.refresh();
+  m.train.repaint();
+  m.runs.repaint();
+  m.versions.repaint();
+}
+
+/**
+ * Open a version on the Versions tab.
+ * @param {Object} m - the state of the page.
+ * @param {number} number - the version.
+ */
+function openVersion(m, number) {
+  m.versions.open(number);
+  m.tabs.select("versions", true);
+}
+
+/**
+ * Open a run on the Runs tab.
+ * @param {Object} m - the state of the page.
+ * @param {string} job - the job id of the run.
+ */
+function openRun(m, job) {
+  m.tabs.select("runs");
+  m.runs.open(job);
+}
+
+/**
  * Mount the tabs of a project that was read.
  * @param {HTMLElement} root - the page.
  * @param {Object} project - the project with its types.
@@ -130,50 +167,34 @@ function placeTab(projectId, tab, opening) {
  */
 function mountModels(root, project, data, signal, restart) {
   const { base } = data;
-  let info = data.info;
-  let current = data.current;
   const feed = createRunsFeed({ base, signal });
   const panels = { train: el("div"), runs: el("div"), versions: el("div") };
-  let tabs = null;
+  const m = { base, feed, info: data.info, current: data.current, tabs: null, train: null, runs: null, versions: null };
   const ctx = {
     project, base, signal, feed, restart,
     families: data.families,
     devices: data.devices,
     reference: data.reference,
     inProgress: data.inProgress,
-    info: () => info,
-    current: () => current,
-    reload: async () => {
-      try {
-        [info, current] = await Promise.all([api(`${base}/models`, { quiet: true }), api(`${base}/models/current`, { quiet: true }).then((answer) => answer.current)]);
-      } catch (error) {
-        /* what was shown stays */
-      }
-      await feed.refresh();
-      train.repaint();
-      runs.repaint();
-      versions.repaint();
-    },
-    hasVersion: (number) => info.models.some((card) => card.number === number),
-    openVersion: (number) => {
-      versions.open(number);
-      tabs.select("versions", true);
-    },
-    openRuns: () => tabs.select("runs", true),
-    openRun: (job) => {
-      tabs.select("runs");
-      runs.open(job);
-    },
-    openTrain: () => tabs.select("train", true),
+    info: () => m.info,
+    current: () => m.current,
+    reload: () => reloadModels(m),
+    hasVersion: (number) => m.info.models.some((card) => card.number === number),
+    openVersion: (number) => openVersion(m, number),
+    openRuns: () => m.tabs.select("runs", true),
+    openRun: (job) => openRun(m, job),
+    openTrain: () => m.tabs.select("train", true),
   };
   const train = createTrainPanel(ctx);
   const runs = createRunList(ctx);
   const versions = createVersionList(ctx);
+  Object.assign(m, { train, runs, versions });
   panels.train.append(train.element);
   panels.runs.append(runs.element);
   panels.versions.append(versions.element);
   let opening = true;  // the tab the address or the memory gives is written over the address; a click is a new step
-  tabs = createTabs(project, panels, (name) => placeTab(project.id, name, opening));
+  const tabs = createTabs(project, panels, (name) => placeTab(project.id, name, opening));
+  m.tabs = tabs;
   root.querySelector("#models-body").replaceChildren(tabs.element, panels.train, panels.runs, panels.versions);
   const asked = parseHash(window.location.hash).tab;
   const saved = asked ?? readSetting(TAB_KEY + project.id, "train");
@@ -201,6 +222,55 @@ function mountModels(root, project, data, signal, restart) {
 }
 
 /**
+ * Read the versions of the project, then mount the tabs (or draw the notice when the type cannot learn yet).
+ * @param {Object} page - `{root, body, shown, signal, restart, stopLoading}` of the page being shown.
+ * @param {Array} answer - `[project, families answer]`.
+ * @returns {Promise<void>} settles when the page is drawn.
+ */
+async function drawPage(page, [project, answer]) {
+  const { root, body, shown, signal } = page;
+  root.querySelector("#models-project").textContent = project.name;
+  const families = visibleFamilies(answer);
+  if (!learnsKind(families, project.type)) {  // no learning family for the type: its models route is not called
+    if (!signal.aborted) {
+      page.stopLoading();
+      body.replaceChildren(drawTypeSoon(shown.id, "models"));
+    }
+    return;
+  }
+  const data = await loadModels(project, families);
+  if (signal.aborted) {
+    return;
+  }
+  page.stopLoading();
+  mountModels(root, project, data, signal, page.restart);
+}
+
+/**
+ * Show why the page could not be drawn.
+ * @param {Object} page - `{root, body, shown, signal, restart, stopLoading}` of the page being shown.
+ * @param {Error} error - what went wrong.
+ */
+function failPage(page, error) {
+  const { root, body, shown } = page;
+  if (page.signal.aborted) {
+    return;
+  }
+  if (error.status === 404 && error.code === "project_not_found") {
+    setCurrentProject(null);
+    return;
+  }
+  page.stopLoading();
+  body.replaceChildren();
+  if (isTypeSoon(error)) {  // models of this type come later: a notice with links, not an error
+    body.append(drawTypeSoon(shown.id, "models"));
+    return;
+  }
+  root.querySelector("#models-error-text").textContent = errorText(error);
+  root.querySelector("#models-error").hidden = false;
+}
+
+/**
  * Show the Models page.
  * @param {HTMLElement} root - the element that holds the cloned `view-models` template.
  * @param {Function} restart - draws the page again (the type or the project changed).
@@ -216,47 +286,13 @@ export function showModels(root, restart) {
     }
   }, { signal });
   const body = root.querySelector("#models-body");
-  const failed = (error) => {
-    stopLoading();
-    body.replaceChildren();
-    if (isTypeSoon(error)) {  // models of this type come later: a notice with links, not an error
-      body.append(drawTypeSoon(shown.id, "models"));
-      return;
-    }
-    root.querySelector("#models-error-text").textContent = errorText(error);
-    root.querySelector("#models-error").hidden = false;
-  };
   // the shape of the tab is drawn at once (the page is empty until the data comes); the tabs replace it when they are ready
   const expected = parseHash(window.location.hash).tab ?? readSetting(TAB_KEY + shown.id, "train");
   const stopLoading = startLoading(body, TABS.includes(expected) && expected !== "train" ? "rows" : "train", restart, 0);
+  const page = { root, body, shown, signal, restart, stopLoading };
   Promise.all([readProject(shown.id), api("/api/families", { quiet: true })])
-    .then(async ([project, answer]) => {
-      root.querySelector("#models-project").textContent = project.name;
-      const families = visibleFamilies(answer);
-      if (!learnsKind(families, project.type)) {  // no learning family for the type: its models route is not called
-        if (!signal.aborted) {
-          stopLoading();
-          body.replaceChildren(drawTypeSoon(shown.id, "models"));
-        }
-        return;
-      }
-      const data = await loadModels(project, families);
-      if (signal.aborted) {
-        return;
-      }
-      stopLoading();
-      mountModels(root, project, data, signal, restart);
-    })
-    .catch((error) => {
-      if (signal.aborted) {
-        return;
-      }
-      if (error.status === 404 && error.code === "project_not_found") {
-        setCurrentProject(null);
-        return;
-      }
-      failed(error);
-    });
+    .then((answer) => drawPage(page, answer))
+    .catch((error) => failPage(page, error));
   return () => {
     stopLoading();
     controller.abort();
