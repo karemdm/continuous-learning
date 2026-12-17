@@ -38,6 +38,110 @@ function placeInMenu(list) {
 }
 
 /**
+ * Close the list.
+ * @param {Object} menu - the parts of the menu: `button`, `list`, `onOutside` and `onMove`.
+ * @param {boolean} refocus - give the focus back to the button.
+ */
+function closeMenu(menu, refocus) {
+  menu.list.hidden = true;
+  menu.button.setAttribute("aria-expanded", "false");
+  document.removeEventListener("pointerdown", menu.onOutside);
+  document.removeEventListener("scroll", menu.onMove, true);
+  window.removeEventListener("resize", menu.onMove);
+  placeInMenu(menu.list);
+  if (refocus) {
+    menu.button.focus();
+  }
+}
+
+/**
+ * Close the list when a click lands outside the menu.
+ * @param {Object} menu - the parts of the menu (see `closeMenu`), with `wrapper`.
+ * @param {Event} event - the pointer event.
+ */
+function closeOnOutside(menu, event) {
+  if (!menu.wrapper.contains(event.target)) {
+    closeMenu(menu, false);
+  }
+}
+
+/**
+ * Open the list and focus its first item.
+ * @param {Object} menu - the parts of the menu (see `closeMenu`), with `wrapper` and `buttons`.
+ */
+function openMenu(menu) {
+  menu.list.hidden = false;
+  menu.button.setAttribute("aria-expanded", "true");
+  document.addEventListener("pointerdown", menu.onOutside);
+  if (menu.wrapper.closest(".table-frame, .table-scroll") !== null) {
+    // a scrolling frame would clip the list: it floats over the page and closes when the page moves
+    placeOnTop(menu.list, menu.button);
+    document.addEventListener("scroll", menu.onMove, true);
+    window.addEventListener("resize", menu.onMove);
+  }
+  menu.buttons[0].focus({ preventScroll: true });
+}
+
+/**
+ * Close the list and run the action of an item.
+ * @param {Object} menu - the parts of the menu (see `closeMenu`).
+ * @param {{onSelect: Function}} item - the action chosen.
+ */
+function selectItem(menu, item) {
+  closeMenu(menu, false);
+  item.onSelect();
+}
+
+/**
+ * Build the button of an item.
+ * @param {Object} menu - the parts of the menu (see `closeMenu`).
+ * @param {{label: string, icon: string, onSelect: Function, danger?: boolean}} item - the action.
+ * @returns {HTMLElement} the button.
+ */
+function menuItem(menu, item) {
+  return el(
+    "button",
+    {
+      type: "button",
+      role: "menuitem",
+      class: item.danger ? "menu-item menu-item-danger" : "menu-item",
+      onclick: () => selectItem(menu, item),
+    },
+    icon(item.icon),
+    el("span", { text: item.label }),
+  );
+}
+
+/**
+ * Move between the items with the keys, close with Esc or Tab.
+ * @param {Object} menu - the parts of the menu (see `closeMenu`), with `list` and `buttons`.
+ * @param {KeyboardEvent} event - the key pressed inside the menu.
+ */
+function handleMenuKey(menu, event) {
+  if (menu.list.hidden) {
+    return;
+  }
+  const { buttons } = menu;
+  const index = buttons.indexOf(document.activeElement);
+  const moves = {
+    ArrowDown: (index + 1) % buttons.length,
+    ArrowUp: (index - 1 + buttons.length) % buttons.length,
+    Home: 0,
+    End: buttons.length - 1,
+  };
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu(menu, true);
+  } else if (event.key in moves) {
+    event.preventDefault();
+    buttons[moves[event.key]].focus();
+  } else if (event.key === "Tab") {
+    closeMenu(menu, false);
+  }
+}
+
+/**
  * Build an actions menu.
  * @param {Object} options - the menu.
  * @param {string} options.label - the (translated) accessible name of the button, for example "Actions for X".
@@ -66,86 +170,14 @@ export function createMenu({ label, items, text, iconName = "more", variant = "s
   const list = el("ul", { class: "menu-list", role: "menu", "aria-label": label, hidden: true });
   const wrapper = el("div", { class: "menu" }, button, list);
 
-  const inFrame = () => wrapper.closest(".table-frame, .table-scroll") !== null;
-  const onOutside = (event) => {
-    if (!wrapper.contains(event.target)) {
-      close(false);
-    }
-  };
-  const onMove = () => close(false);
-
-  /**
-   * Close the list.
-   * @param {boolean} refocus - give the focus back to the button.
-   */
-  function close(refocus) {
-    list.hidden = true;
-    button.setAttribute("aria-expanded", "false");
-    document.removeEventListener("pointerdown", onOutside);
-    document.removeEventListener("scroll", onMove, true);
-    window.removeEventListener("resize", onMove);
-    placeInMenu(list);
-    if (refocus) {
-      button.focus();
-    }
-  }
-
-  const buttons = items.map((item) =>
-    el(
-      "button",
-      {
-        type: "button",
-        role: "menuitem",
-        class: item.danger ? "menu-item menu-item-danger" : "menu-item",
-        onclick: () => {
-          close(false);
-          item.onSelect();
-        },
-      },
-      icon(item.icon),
-      el("span", { text: item.label }),
-    ),
-  );
-  for (const entry of buttons) {
+  const menu = { wrapper, button, list, buttons: [], onOutside: null, onMove: null };
+  menu.onOutside = (event) => closeOnOutside(menu, event);
+  menu.onMove = () => closeMenu(menu, false);
+  menu.buttons = items.map((item) => menuItem(menu, item));
+  for (const entry of menu.buttons) {
     list.append(el("li", { role: "none" }, entry));
   }
-
-  /** Open the list and focus its first item. */
-  function open() {
-    list.hidden = false;
-    button.setAttribute("aria-expanded", "true");
-    document.addEventListener("pointerdown", onOutside);
-    if (inFrame()) {
-      // a scrolling frame would clip the list: it floats over the page and closes when the page moves
-      placeOnTop(list, button);
-      document.addEventListener("scroll", onMove, true);
-      window.addEventListener("resize", onMove);
-    }
-    buttons[0].focus({ preventScroll: true });
-  }
-
-  button.addEventListener("click", () => (list.hidden ? open() : close(true)));
-  wrapper.addEventListener("keydown", (event) => {
-    if (list.hidden) {
-      return;
-    }
-    const index = buttons.indexOf(document.activeElement);
-    const moves = {
-      ArrowDown: (index + 1) % buttons.length,
-      ArrowUp: (index - 1 + buttons.length) % buttons.length,
-      Home: 0,
-      End: buttons.length - 1,
-    };
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-    } else if (event.key in moves) {
-      event.preventDefault();
-      buttons[moves[event.key]].focus();
-    } else if (event.key === "Tab") {
-      close(false);
-    }
-  });
+  button.addEventListener("click", () => (list.hidden ? openMenu(menu) : closeMenu(menu, true)));
+  wrapper.addEventListener("keydown", (event) => handleMenuKey(menu, event));
   return wrapper;
 }

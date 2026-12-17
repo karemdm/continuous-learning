@@ -46,6 +46,24 @@ export function makeField({ id, label, value, multiline = false }) {
 }
 
 /**
+ * Check the fields once: write each problem under its field (if touched) and set the main button.
+ * @param {Array<[{input: HTMLElement, error: HTMLElement, touched: boolean}, Function]>} rules - each field with the
+ *   rule that checks its value.
+ * @param {Function} submit - returns the main button of the dialog.
+ * @returns {boolean} true when every field can be sent.
+ */
+function checkFields(rules, submit) {
+  let valid = true;
+  for (const [field, rule] of rules) {
+    const problem = rule(field.input.value);
+    valid = valid && problem === null;
+    setFieldError(field, problem && field.touched ? codeText(problem.code, problem.params) : "");
+  }
+  submit().disabled = !valid;
+  return valid;
+}
+
+/**
  * Check the name and the description as the person types. A problem is written under its field once the field
  * was touched (typed in or left), and the main button of the dialog is disabled while one of them is wrong.
  * @param {Object} form - the fields and the dialog.
@@ -59,16 +77,7 @@ export function watchFields({ name, description, submit }) {
   if (description) {
     rules.push([description, descriptionProblem]);
   }
-  const check = () => {
-    let valid = true;
-    for (const [field, rule] of rules) {
-      const problem = rule(field.input.value);
-      valid = valid && problem === null;
-      setFieldError(field, problem && field.touched ? codeText(problem.code, problem.params) : "");
-    }
-    submit().disabled = !valid;
-    return valid;
-  };
+  const check = () => checkFields(rules, submit);
   for (const [field] of rules) {
     field.input.addEventListener("input", () => {
       field.touched = true;
@@ -184,6 +193,40 @@ function typeCards(catalogue) {
 }
 
 /**
+ * Send the New project form.
+ * @param {Object} form - `name`, `description`, `general`, `body`, `cards`, `start`, `onCreated` and `check`.
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the form or the API refused it.
+ */
+async function createProject(form) {
+  const { name, description, general, body, cards } = form;
+  general.textContent = "";
+  name.touched = true;
+  description.touched = true;
+  if (!form.check()) {
+    return false;
+  }
+  if (!cards.hidden && !typeChosen(body, general)) {
+    return false;
+  }
+  const types = cards.hidden ? undefined : [...body.querySelectorAll('input[name="np-type"]:checked')].map((input) => input.value);
+  try {
+    const project = await api("/api/projects", {
+      method: "POST",
+      quiet: true,
+      body: { name: name.input.value, description: description.input.value, ...(types ? { types } : form.start.source()) },
+    });
+    window.setTimeout(() => form.onCreated(project), 0);
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    placeError(error, { name, description, general });
+    return false;
+  }
+}
+
+/**
  * Open the New project dialog.
  * @param {Function} onCreated - called with the new project (as the API gave it) after the dialog closed.
  * @returns {Promise<void>} resolves when the dialog is open.
@@ -207,48 +250,46 @@ export async function newProjectDialog(onCreated) {
       general.textContent = "";
     }
   });
-  let check = () => true;
-
-  /**
-   * Send the form.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the form or the API refused it.
-   */
-  async function create() {
-    general.textContent = "";
-    name.touched = true;
-    description.touched = true;
-    if (!check()) {
-      return false;
-    }
-    if (!cards.hidden && !typeChosen(body, general)) {
-      return false;
-    }
-    const types = cards.hidden ? undefined : [...body.querySelectorAll('input[name="np-type"]:checked')].map((input) => input.value);
-    try {
-      const project = await api("/api/projects", {
-        method: "POST",
-        quiet: true,
-        body: { name: name.input.value, description: description.input.value, ...(types ? { types } : start.source()) },
-      });
-      window.setTimeout(() => onCreated(project), 0);
-      return undefined;
-    } catch (error) {
-      if (!(error instanceof ApiError)) {
-        throw error;
-      }
-      placeError(error, { name, description, general });
-      return false;
-    }
-  }
+  const form = { name, description, general, body, cards, start, onCreated, check: () => true };
 
   const dialog = openDialog({
     title: t("ui.project.new_title"),
     body,
     initialFocus: "#np-name",
-    actions: [{ label: t("ui.project.create"), kind: "primary", onClick: create }],
+    actions: [{ label: t("ui.project.create"), kind: "primary", onClick: () => createProject(form) }],
   });
-  check = watchFields({ name, description, submit: () => dialog.element.querySelector(".dialog-foot .btn-primary") });
-  check();
+  form.check = watchFields({ name, description, submit: () => dialog.element.querySelector(".dialog-foot .btn-primary") });
+  form.check();
+}
+
+/**
+ * Send the changes of the Edit form.
+ * @param {Object} form - `project`, `name`, `description`, `general`, `onSaved` and `check`.
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the form or the API refused them.
+ */
+async function saveProject(form) {
+  const { name, description, general } = form;
+  general.textContent = "";
+  name.touched = true;
+  description.touched = true;
+  if (!form.check()) {
+    return false;
+  }
+  try {
+    const saved = await api(`/api/projects/${form.project.id}`, {
+      method: "PATCH",
+      quiet: true,
+      body: { name: name.input.value, description: description.input.value },
+    });
+    window.setTimeout(() => form.onSaved(saved), 0);
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    placeError(error, { name, description, general });
+    return false;
+  }
 }
 
 /**
@@ -268,44 +309,16 @@ export function editProjectDialog(project, focus, onSaved) {
   const general = el("p", { class: "field-error", role: "alert" });
   const body = el("div", { class: "form" }, name.row, description.row, general);
   submitOnEnter(body);
-  let check = () => true;
-
-  /**
-   * Send the changes.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the form or the API refused them.
-   */
-  async function save() {
-    general.textContent = "";
-    name.touched = true;
-    description.touched = true;
-    if (!check()) {
-      return false;
-    }
-    try {
-      const saved = await api(`/api/projects/${project.id}`, {
-        method: "PATCH",
-        quiet: true,
-        body: { name: name.input.value, description: description.input.value },
-      });
-      window.setTimeout(() => onSaved(saved), 0);
-      return undefined;
-    } catch (error) {
-      if (!(error instanceof ApiError)) {
-        throw error;
-      }
-      placeError(error, { name, description, general });
-      return false;
-    }
-  }
+  const form = { project, name, description, general, onSaved, check: () => true };
 
   const dialog = openDialog({
     title: t("ui.project.edit_title"),
     body,
     initialFocus: focus === "description" ? "#ep-description" : "#ep-name",
-    actions: [{ label: t("ui.project.save"), kind: "primary", onClick: save }],
+    actions: [{ label: t("ui.project.save"), kind: "primary", onClick: () => saveProject(form) }],
   });
-  check = watchFields({ name, description, submit: () => dialog.element.querySelector(".dialog-foot .btn-primary") });
-  check();
+  form.check = watchFields({ name, description, submit: () => dialog.element.querySelector(".dialog-foot .btn-primary") });
+  form.check();
 }
 
 /**
@@ -321,6 +334,42 @@ function purgeOption() {
     el("p", { class: "muted", id: "delete-project-purge-hint", text: t("ui.project.delete_purge_hint") }),
   );
   return { row, input };
+}
+
+/**
+ * Tell whether the name typed is the name of the project.
+ * @param {{typed: {input: HTMLInputElement}, project: {name: string}}} form - the Delete form.
+ * @returns {boolean} true when it matches (ignoring spaces around it).
+ */
+function nameMatches(form) {
+  return form.typed.input.value.trim().normalize("NFC") === form.project.name.normalize("NFC");
+}
+
+/**
+ * Delete the project.
+ * @param {Object} form - `project`, `purge`, `typed`, `general` and `onDeleted`.
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the name is not typed or the API refused it.
+ */
+async function removeProject(form) {
+  const { project, purge, typed, general } = form;
+  general.textContent = "";
+  if (!nameMatches(form)) {
+    setFieldError(typed, t("ui.project.delete_type_wrong"));
+    typed.input.focus();
+    return false;
+  }
+  try {
+    await api(`/api/projects/${project.id}${purge.input.checked ? "?purge=true" : ""}`, { method: "DELETE", quiet: true });
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    general.textContent = errorText(error);
+    return false;
+  }
+  showToast(t("ui.project.deleted", { name: project.name }), { kind: "ok" });
+  window.setTimeout(() => form.onDeleted(project), 0);
+  return undefined;
 }
 
 /**
@@ -358,50 +407,19 @@ export async function deleteProjectDialog(project, onDeleted) {
     general,
   );
 
-  /**
-   * Tell whether the name typed is the name of the project.
-   * @returns {boolean} true when it matches (ignoring spaces around it).
-   */
-  function matches() {
-    return typed.input.value.trim().normalize("NFC") === project.name.normalize("NFC");
-  }
-
-  /**
-   * Delete the project.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the name is not typed or the API refused it.
-   */
-  async function remove() {
-    general.textContent = "";
-    if (!matches()) {
-      setFieldError(typed, t("ui.project.delete_type_wrong"));
-      typed.input.focus();
-      return false;
-    }
-    try {
-      await api(`/api/projects/${project.id}${purge.input.checked ? "?purge=true" : ""}`, { method: "DELETE", quiet: true });
-    } catch (error) {
-      if (!(error instanceof ApiError)) {
-        throw error;
-      }
-      general.textContent = errorText(error);
-      return false;
-    }
-    showToast(t("ui.project.deleted", { name: project.name }), { kind: "ok" });
-    window.setTimeout(() => onDeleted(project), 0);
-    return undefined;
-  }
+  const form = { project, purge, typed, general, onDeleted };
 
   const dialog = openDialog({
     title: t("ui.project.delete_title", { name: project.name }),
     body,
     initialFocus: "#delete-project-name",
-    actions: [{ label: t("ui.project.delete_confirm"), kind: "danger", onClick: remove }],
+    actions: [{ label: t("ui.project.delete_confirm"), kind: "danger", onClick: () => removeProject(form) }],
   });
   const button = dialog.element.querySelector(".btn-danger");
   button.disabled = true;
   typed.input.addEventListener("input", () => {
     setFieldError(typed, "");
     general.textContent = busyText(impact);
-    button.disabled = Boolean(impact.busy) || !matches();
+    button.disabled = Boolean(impact.busy) || !nameMatches(form);
   });
 }

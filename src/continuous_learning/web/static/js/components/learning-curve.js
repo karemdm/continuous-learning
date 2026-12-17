@@ -190,6 +190,68 @@ function marker(shape, x, y, radius) {
 }
 
 /**
+ * Draw the curve for a width: the viewBox is that width in pixels, so the text keeps its size.
+ * @param {{root: SVGElement, points: Array<Object>, painted: number}} curve - the figure, its points and the
+ *   width drawn last.
+ * @param {number} width - the width of the container in pixels.
+ */
+function paintCurve(curve, width) {
+  const next = Math.round(width);
+  if (next <= 0 || next === curve.painted) {
+    return;
+  }
+  curve.painted = next;
+  const box = { ...BOX, width: next };
+  const layout = curveLayout(curve.points, box);
+  curve.root.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+  const parts = [];
+  for (const tick of layout.yTicks) {
+    parts.push(svg("line", { class: "chart-grid", x1: box.left, x2: box.width - box.right, y1: tick.y, y2: tick.y }));
+    const label = svg("text", { class: "chart-tick", x: box.left - 5, y: tick.y + 4, "text-anchor": "end" });
+    label.textContent = formatDecimal(tick.value, 1);
+    parts.push(label);
+  }
+  // a number of examples whose label would touch the one before it is left off the axis (the table has every one)
+  let previous = -Infinity;
+  for (const tick of layout.xTicks) {
+    if (tick.x - previous < 40) {
+      continue;
+    }
+    previous = tick.x;
+    const label = svg("text", { class: "chart-tick", x: tick.x, y: box.height - 8, "text-anchor": "middle" });
+    label.textContent = formatDecimal(tick.value, tick.value % 1 === 0 ? 0 : 1);
+    parts.push(label);
+  }
+  for (const line of layout.series) {
+    const group = svg("g", { class: `curve-tone-${line.tone}` });
+    for (const segment of line.segments) {
+      if (segment.band) {
+        group.append(svg("polygon", { class: "chart-band", points: segment.band }), svg("polyline", { class: "chart-line chart-line-curve", points: segment.line }));
+      }
+    }
+    for (const point of line.points) {
+      group.append(marker(line.shape, point.px, point.py, point.current ? 6 : 4));
+      const name = svg("text", { class: "chart-tick", x: point.px, y: Math.max(10, point.py - 9), "text-anchor": "middle" });
+      name.textContent = `m${point.number}`;
+      group.append(name);
+    }
+    parts.push(group);
+  }
+  curve.root.replaceChildren(...parts);
+}
+
+/**
+ * Show or hide the table of the curve and say so on its button.
+ * @param {HTMLElement} toggle - the button.
+ * @param {HTMLElement} table - the table frame.
+ */
+function toggleTable(toggle, table) {
+  table.hidden = !table.hidden;
+  toggle.setAttribute("aria-expanded", String(!table.hidden));
+  toggle.textContent = table.hidden ? t("ui.models.chart.table") : t("ui.models.chart.hide_table");
+}
+
+/**
  * Draw the learning curve with its legend, its table and its note.
  * @param {Array<{number: number, family?: string, familyName?: string, x: number, value: number, low: number, high: number, current: boolean}>} points - the
  *   measured versions (`curvePoints`).
@@ -202,58 +264,10 @@ export function drawLearningCurve(points, texts = IMAGE_CURVE) {
   const summary = t("ui.evaluate.curve.summary", { count: points.length });
   const root = svg("svg", { class: "chart curve-svg", role: "img", "aria-label": summary });
   const chart = el("div", { class: "curve-chart" }, root);
-  let painted = 0;
-  /**
-   * Draw the curve for a width: the viewBox is that width in pixels, so the text keeps its size.
-   * @param {number} width - the width of the container in pixels.
-   */
-  const paint = (width) => {
-    const next = Math.round(width);
-    if (next <= 0 || next === painted) {
-      return;
-    }
-    painted = next;
-    const box = { ...BOX, width: next };
-    const layout = curveLayout(points, box);
-    root.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
-    const parts = [];
-    for (const tick of layout.yTicks) {
-      parts.push(svg("line", { class: "chart-grid", x1: box.left, x2: box.width - box.right, y1: tick.y, y2: tick.y }));
-      const label = svg("text", { class: "chart-tick", x: box.left - 5, y: tick.y + 4, "text-anchor": "end" });
-      label.textContent = formatDecimal(tick.value, 1);
-      parts.push(label);
-    }
-    // a number of examples whose label would touch the one before it is left off the axis (the table has every one)
-    let previous = -Infinity;
-    for (const tick of layout.xTicks) {
-      if (tick.x - previous < 40) {
-        continue;
-      }
-      previous = tick.x;
-      const label = svg("text", { class: "chart-tick", x: tick.x, y: box.height - 8, "text-anchor": "middle" });
-      label.textContent = formatDecimal(tick.value, tick.value % 1 === 0 ? 0 : 1);
-      parts.push(label);
-    }
-    for (const line of layout.series) {
-      const group = svg("g", { class: `curve-tone-${line.tone}` });
-      for (const segment of line.segments) {
-        if (segment.band) {
-          group.append(svg("polygon", { class: "chart-band", points: segment.band }), svg("polyline", { class: "chart-line chart-line-curve", points: segment.line }));
-        }
-      }
-      for (const point of line.points) {
-        group.append(marker(line.shape, point.px, point.py, point.current ? 6 : 4));
-        const name = svg("text", { class: "chart-tick", x: point.px, y: Math.max(10, point.py - 9), "text-anchor": "middle" });
-        name.textContent = `m${point.number}`;
-        group.append(name);
-      }
-      parts.push(group);
-    }
-    root.replaceChildren(...parts);
-  };
-  paint(BOX.width);
+  const curve = { root, points, painted: 0 };
+  paintCurve(curve, BOX.width);
   if (typeof ResizeObserver === "function") {
-    new ResizeObserver((entries) => paint(entries[0].contentRect.width)).observe(chart);
+    new ResizeObserver((entries) => paintCurve(curve, entries[0].contentRect.width)).observe(chart);
   }
   const legend = el("ul", { class: "curve-legend", "aria-label": t("ui.evaluate.curve.legend") }, ...series.map((item) => {
     const key = svg("svg", { class: "curve-key", viewBox: "0 0 24 12", "aria-hidden": "true" });
@@ -262,11 +276,7 @@ export function drawLearningCurve(points, texts = IMAGE_CURVE) {
   }));
   const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { class: "num", text: measuredOnText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
   const table = el("div", { class: "table-frame chart-table", hidden: true }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.measured_on") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
-  const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm chart-table-toggle", "aria-expanded": "false", text: t("ui.models.chart.table"), onclick: () => {
-    table.hidden = !table.hidden;
-    toggle.setAttribute("aria-expanded", String(!table.hidden));
-    toggle.textContent = table.hidden ? t("ui.models.chart.table") : t("ui.models.chart.hide_table");
-  } });
+  const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm chart-table-toggle", "aria-expanded": "false", text: t("ui.models.chart.table"), onclick: () => toggleTable(toggle, table) });
   const figure = el("figure", { class: "chart-figure curve-figure" }, el("figcaption", { class: "chart-title" }, el("span", { text: t(texts.title) }), el("span", { class: "muted", text: t(texts.axis) })), legend, chart);
   return el("div", { class: "curves" }, figure, points.length === 1 ? el("p", { class: "muted", text: t("ui.evaluate.curve.single") }) : null, ...unjoinedNotes(points), toggle, table, el("p", { class: "muted", text: t("ui.evaluate.curve.note") }));
 }
