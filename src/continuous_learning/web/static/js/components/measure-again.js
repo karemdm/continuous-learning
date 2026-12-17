@@ -21,6 +21,21 @@ function drawCard(text, actions) {
 }
 
 /**
+ * Ask the server to cancel the job of a measure; the card shows that it is being cancelled.
+ * @param {{job: ?{id: string}, cancel: HTMLElement}} run - the job (once started) and its Cancel button.
+ * @returns {Promise<void>} resolves when the request ended.
+ */
+async function cancelMeasure(run) {
+  run.cancel.disabled = true;
+  run.cancel.textContent = t("ui.evaluate.box.measure_cancelling");
+  try {
+    await api(`/api/jobs/${run.job.id}/cancel`, { method: "POST", quiet: true });
+  } catch (cause) {
+    /* the job may have ended in the meantime: the poll shows how */
+  }
+}
+
+/**
  * Start the measure of a version again and follow it until it ends.
  * @param {{base: string, number: number, host: HTMLElement, signal: AbortSignal}} options - the type path, the
  *   version, where the card is drawn and the signal that stops the following.
@@ -28,20 +43,17 @@ function drawCard(text, actions) {
  *   cancelled, failed (the card says why and offers Try again) or the page was left.
  */
 export async function measureAgain({ base, number, host, signal }) {
-  let job = null;
-  const cancel = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_cancel"), onclick: async () => {
-    cancel.disabled = true;
-    cancel.textContent = t("ui.evaluate.box.measure_cancelling");
-    try {
-      await api(`/api/jobs/${job.id}/cancel`, { method: "POST", quiet: true });
-    } catch (cause) {
-      /* the job may have ended in the meantime: the poll shows how */
-    }
-  } });
-  host.replaceChildren(drawCard(t("ui.evaluate.box.measuring"), [cancel]));
+  const run = { job: null, cancel: null };
+  run.cancel = el("button", {
+    type: "button",
+    class: "btn btn-secondary btn-sm",
+    text: t("ui.evaluate.box.measure_cancel"),
+    onclick: () => cancelMeasure(run),
+  });
+  host.replaceChildren(drawCard(t("ui.evaluate.box.measuring"), [run.cancel]));
   try {
-    job = await api(`${base}/models/${number}/measure`, { method: "POST", body: {}, quiet: true });
-    const ended = await pollJob(job.id, () => undefined, signal);
+    run.job = await api(`${base}/models/${number}/measure`, { method: "POST", body: {}, quiet: true });
+    const ended = await pollJob(run.job.id, () => undefined, signal);
     if (ended === null) {
       return false;
     }

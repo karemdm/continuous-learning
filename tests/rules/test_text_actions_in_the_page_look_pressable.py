@@ -13,7 +13,7 @@ JS = WEB / "static" / "js" / "components"
 ACTIONS = [
     ("import-report.js", "onclick: onShowNew"),
     ("model-picker.js", "ui.models.picker.reset"),
-    ("learning-curve.js", "ui.models.chart.table"),
+    ("learning-curve.js", "chart-table-toggle"),
     ("run-chart.js", "const toggle ="),
     ("export-dialog.js", "export-other"),
 ]
