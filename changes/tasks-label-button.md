@@ -1,0 +1,1 @@
+- Overview: each task row shows Label as a button beside Open, in place of a menu with one item.

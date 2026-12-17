@@ -26,7 +26,6 @@ import { drawGoalCard, readGoal } from "./goal-card.js";
 import { drawLabels, labelsRow, readLikelyBoxes } from "./labels-card.js";
 import { markRows } from "./mark-links.js";
 import { measureStatus } from "../shell/measure.js";
-import { createMenu } from "./menu.js";
 import { primaryOf } from "./run-cells.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
@@ -252,10 +251,7 @@ function taskRow(task, projectId) {
         "div",
         { class: "task-actions" },
         el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.open_named", { name: task.name }), text: t("ui.tasks.open"), onclick: () => showTask(projectId, task.id) }),
-        createMenu({
-          label: t("ui.tasks.more_named", { name: task.name }),
-          items: [{ label: t("ui.project.tasks.label"), icon: "tag", onSelect: () => labelJob(task.id, null) }],
-        }),
+        el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.project.tasks.label_named", { name: task.name }), onclick: () => labelJob(task.id, null) }, icon("tag"), t("ui.project.tasks.label")),
       ),
     ),
   );
