@@ -10,7 +10,7 @@ compares five ways of choosing the next ``ROUND`` images to label:
 - **entropy**: the highest entropy of the softmax of the scores at ``TEMPERATURE`` first (random before the
   first model).
 - **k-center**: farthest-first traversal from the labelled images, with or without a model.
-- **mix**: the shipped order, ``ranking.most_useful_order`` as ``learn.useful_order`` calls it (k-center
+- **mix**: the shipped order, ``ranking.most_useful_order`` as ``useful_order`` calls it (k-center
   before the first model, then Don't know and low margins spread in blocks, picked among the next ``POOL``
   of the ranking in the first rounds and the next ``BLOCK`` from the third, with ``AT_RANDOM`` images of each
   block drawn at random by ``ranking.draws_of``).

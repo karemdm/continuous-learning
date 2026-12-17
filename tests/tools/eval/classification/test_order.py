@@ -7,7 +7,7 @@ import sys
 import numpy as np
 
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
-from continuous_learning.ml.learning import learn
+from continuous_learning.ml.learning import learn_answers
 from tools.eval.classification import data as eval_data
 from tools.eval.classification import order as eval_order
 
@@ -76,7 +76,7 @@ def test_the_mix_replays_the_order_the_learning_keeps():
         picks = eval_order.choose(
             "mix", found, model, labeled, candidates, np.random.default_rng(0), round_number
         )
-        kept = learn.useful_order(
+        kept = learn_answers.useful_order(
             ids, targets, found.vectors[labeled], model.predict(targets), {}, {}, round_number
         )
         assert [found.ids[row] for row in picks] == [image for image, _ in kept[:10]]

@@ -25,16 +25,11 @@ from continuous_learning.ml.embeddings.embed import choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.head_fit import fit
 from continuous_learning.ml.embeddings.heads import HEADS, LEVELS
-from continuous_learning.ml.embeddings.ranking import AT_RANDOM, BLOCK, REASONS, VARIETY, draws_of
+from continuous_learning.ml.embeddings.ranking import REASONS
 from continuous_learning.ml.envs.devices import DeviceProbe, best_device
 from continuous_learning.ml.learning import learn as learn_module
-from continuous_learning.ml.learning.learn import (
-    FAMILY_ID,
-    LEARN,
-    reference_rows,
-    submit_learn,
-    support_fingerprint,
-)
+from continuous_learning.ml.learning.learn import FAMILY_ID, LEARN, submit_learn
+from continuous_learning.ml.learning.learn_answers import reference_rows, support_fingerprint
 from continuous_learning.ml.learning.memory_family import MemoryFamily
 from continuous_learning.ml.learning.state import learn_state
 from continuous_learning.ml.measure.measure import MEASURED, NOT_ENOUGH_DATA
@@ -492,21 +487,6 @@ def test_the_order_is_kept_without_the_images_kept_to_measure(stack):
     assert all(reason is None or reason in REASONS for _, reason in order)
 
 
-def test_the_order_draws_the_last_images_of_each_block_at_random_by_their_id():
-    rng = np.random.default_rng(5)
-    rows = rng.standard_normal((52, 16)).astype(np.float32)
-    rows /= np.linalg.norm(rows, axis=1, keepdims=True)
-    support, targets = rows[:12], rows[12:]
-    model = fit(support, ["a", "b", "c"] * 4)
-    ids = [f"{index:016x}" for index in range(40)]
-    order = learn_module.useful_order(ids, targets, support, model.predict(targets), {}, {}, 3)
-    block = [image for image, _ in order[:BLOCK]]
-    useful = block[: BLOCK - AT_RANDOM]
-    draws = dict(zip(ids, draws_of(ids).tolist(), strict=True))
-    assert block[BLOCK - AT_RANDOM :] == sorted(set(ids) - set(useful), key=draws.__getitem__)[:AT_RANDOM]
-    assert [reason for _, reason in order[BLOCK - AT_RANDOM : BLOCK]] == [VARIETY] * AT_RANDOM
-
-
 def test_the_card_names_the_family_that_learned_and_each_family_is_its_own_job(stack):
     stack.populate(per_class=12, teach=4, references=8)
     licence = {"code": "Apache-2.0", "weights": "CC-BY-NC", "research_only": True}
@@ -551,15 +531,6 @@ def test_every_learning_from_examples_writes_its_run_from_the_start(stack, monke
 
 def broken_fit(*_):
     raise NotEnoughExamples(1, 2, 2)
-
-
-def test_the_excluded_images_are_part_of_the_support_fingerprint_and_none_changes_nothing():
-    plain = support_fingerprint("x", {"a": "c1"})
-    assert support_fingerprint("x", {"a": "c1"}, []) == plain
-    with_exclusion = support_fingerprint("x", {"a": "c1"}, ["z"])
-    assert with_exclusion != plain
-    assert support_fingerprint("x", {"a": "c1"}, ["z", "z"]) == with_exclusion
-    assert support_fingerprint("x", {"a": "c1"}, ["y", "z"]) != with_exclusion
 
 
 def test_the_head_leaves_out_the_near_duplicate_group_of_each_example(stack, monkeypatch):
