@@ -1263,7 +1263,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `gc` | clean cache, merge segments | light | background | yes |
 | `ml_env_create`, `ml_install_extra`, `ml_uninstall_extra`, `ml_env_rebuild`, `ml_env_delete` | make the ML environment of the app; `pip install` an extra in the ML Python; remove an extra, rebuild or delete the managed environment (section 10) | cpu | normal | no (one at a time, refused with `ml_env_busy` while any ML job is waiting or running) |
 
-State: `queued -> running -> done | failed | cancelled`. Implemented in `core/scheduler.py` (kinds in `data/importing/jobs.py`
+State: `queued -> running -> done | failed | cancelled`. Implemented in `core/scheduler.py`, with the job context and ETA in `core/job_entry.py` and `queue.json` in `core/queue_file.py` (kinds in `data/importing/jobs.py`
 and the modules of each job): one worker thread per lane, FIFO, concurrency 1 per lane. The lanes that exist are
 `light` and the device lanes `cpu`, `mps` and `cuda:N`; a device lane gets its thread with its first job, and a
 job on a device lane records that lane as its `device` (`null` for a light job). A job is a function that gets a `JobContext` (`progress(done, total)` and

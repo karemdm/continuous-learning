@@ -17,9 +17,9 @@ State of a job: ``queued -> running -> done | failed | cancelled``.
 - An error inside a job ends it as ``failed`` with the code and params of the ``AppError``; any other
   exception is logged and becomes the code ``unknown``. A traceback never reaches the API.
 - The queue is written to ``<workspace>/queue.json`` on every state change and, while a job runs, at most
-  once a second for its progress. On start the jobs that can resume go back to the queue and every other job
-  that was queued or running is marked ``failed`` with the code ``interrupted`` (``core/restart.py``). The
-  history of finished jobs (the last ``RETAIN``) is kept.
+  once a second for its progress (``core/queue_file.py``). On start the jobs that can resume go back to the
+  queue and every other job that was queued or running is marked ``failed`` with the code ``interrupted``
+  (``core/restart.py``). The history of the last finished jobs is kept.
 """
 
 import logging
@@ -27,13 +27,12 @@ import re
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 
 from continuous_learning.core.disk_space import WRITING_KINDS, require_free_space
 from continuous_learning.core.errors import UNKNOWN_CODE, AppError, Params
 from continuous_learning.core.errors_install import MlEnvBusy
 from continuous_learning.core.errors_jobs import JobActive, JobFinished, JobNotFound
-from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.finish_listeners import FinishListeners
 from continuous_learning.core.job import (  # the job and its states are imported from here too
     ACTIVE_STATES as ACTIVE_STATES,
@@ -45,128 +44,37 @@ from continuous_learning.core.job import FINISHED_STATES as FINISHED_STATES
 from continuous_learning.core.job import QUEUED as QUEUED
 from continuous_learning.core.job import RUNNING as RUNNING
 from continuous_learning.core.job import Job as Job
+from continuous_learning.core.job_entry import (
+    Cleanup,
+    Entry,
+    Run,
+    StepKey,
+    clean_up,
+    eta_seconds,
+    lane_queue,
+    record_end,
+    record_step,
+)
+from continuous_learning.core.job_entry import (
+    JobContext as JobContext,  # jobs import their context from here too
+)
 from continuous_learning.core.logs import CURRENT_JOB
-from continuous_learning.core.restart import Remakes, Resume, goes_back, stored, written_at
-from continuous_learning.core.storage import JsonObject, read_json, replace_file, utc_now, write_json
+from continuous_learning.core.queue_file import INTERRUPTED, QUEUE_FILE, prune, read_queue, write_queue
+from continuous_learning.core.restart import Remakes, Resume
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.core.workspace import Workspace
 
 LOGGER = logging.getLogger(__name__)
 
-FORMAT_VERSION = 1
-QUEUE_FILE = "queue.json"
-DAMAGED_FILE = "queue.damaged.json"
 JOB_COUNTER = "job"
 LIGHT = "light"
 LANES: tuple[str, ...] = (LIGHT,)  # started with the scheduler; device lanes start with their first job
 DEVICE_LANE = re.compile(r"^(cpu|mps|cuda:\d+)$")
 
-INTERRUPTED = "interrupted"
-RETAIN = 200  # finished jobs kept in the history
 PERSIST_INTERVAL = 1.0  # seconds between two writes caused only by progress
-ETA_AFTER_SECONDS = 5.0  # no estimate before the job has run this long...
-ETA_AFTER_FRACTION = 0.05  # ...and has done this fraction of its work
 SHUTDOWN_TIMEOUT = 10.0  # seconds to wait for a running job to stop on a clean shutdown
 
 Clock = Callable[[], float]
-
-
-class JobContext:
-    """What a running job gets: where to report progress and how to learn that it must stop."""
-
-    def __init__(self, scheduler: "Scheduler", entry: "_Entry") -> None:
-        self._scheduler = scheduler
-        self._entry = entry
-
-    @property
-    def job_id(self) -> str:
-        """Give the id of the running job (a worker names its run folder after it).
-
-        Returns:
-            The job id.
-        """
-        return self._entry.job.id
-
-    def progress(self, done: int, total: int, unit: str = "items", phase: str | None = None) -> None:
-        """Report the work done so far.
-
-        Args:
-            done: units of work done.
-            total: units of work in all.
-            unit: what the units count (``items``, ``bytes`` or ``labels``); the interface words the progress
-                with it.
-            phase: the step of the job (``download``, ``predict``...), or None when it has no named steps.
-        """
-        self._scheduler.report_progress(self._entry, done, total, unit, phase)
-
-    def cancelled(self) -> bool:
-        """Tell whether the job was asked to stop. Once it says True the job ends as ``cancelled``.
-
-        Returns:
-            True when a cancel was requested (or the app is shutting down).
-        """
-        return self._scheduler.poll_cancel(self._entry)
-
-    def resumes_later(self) -> bool:
-        """Tell whether a stop now is the app closing and sends the job back to the queue (keep its files).
-
-        Returns:
-            True when the job can be made again and the app, not a person, stops it.
-        """
-        return self._entry.app_stop and self._entry.resume is not None
-
-
-# What a job runs: it gets the context and returns the result stored in the job.
-Run = Callable[[JobContext], JsonObject]
-# Called once when the job is over or was cancelled before it started (remove temporary files).
-Cleanup = Callable[[], None]
-# A step of a job as the ETA tells them apart: its phase, its unit and its total.
-StepKey = tuple[str | None, str, int]
-
-
-@dataclass
-class _Step:
-    """When a step of a job was first reported, so its ETA counts from there.
-
-    Attributes:
-        started_at: clock value of the first report of the step.
-        first_done: the units done at that report.
-        last_done: the units done at the latest report (a smaller count means the step started again).
-    """
-
-    started_at: float
-    first_done: int
-    last_done: int
-
-
-@dataclass
-class _Entry:
-    """A job with what only this process knows about it.
-
-    Attributes:
-        job: the public record.
-        run: the function to run (None for a job read from ``queue.json`` until its remake gives it one).
-        cleanup: called when the job is over, whatever the outcome.
-        resume: how to make the job again after a restart (``core/restart.py``), or None.
-        app_stop: the stop was asked by the app closing, not by a person.
-        cancel_requested: a cancel was asked.
-        cancel_seen: the job saw the cancel through ``cancelled()`` (so it really stopped early).
-        started_at: clock value when it began to run.
-        first: a person waits for it: it runs before the queued jobs of its lane that are not ``first``.
-        steps: the steps the job reported, by phase, unit and total (the ETA of the current one counts from
-            its first report). Two phases that alternate on every image (``masks`` and ``matching``) or once
-            per epoch (``train`` and ``validate``) each keep their own start, so the estimate stays steady.
-    """
-
-    job: Job
-    run: Run | None = None
-    cleanup: Cleanup | None = None
-    resume: Resume | None = None
-    app_stop: bool = False
-    cancel_requested: bool = False
-    cancel_seen: bool = False
-    started_at: float = 0.0
-    steps: dict[StepKey, _Step] = field(default_factory=dict)
-    first: bool = False
 
 
 def is_lane(name: str) -> bool:
@@ -189,7 +97,7 @@ class Scheduler:
         self._clock = clock
         self._path = workspace.root / QUEUE_FILE
         self._cond = threading.Condition()  # guards everything below
-        self._entries: dict[str, _Entry] = {}
+        self._entries: dict[str, Entry] = {}
         self._threads: dict[str, threading.Thread] = {}
         self.finished: FinishListeners[Job] = FinishListeners()  # told after each job ends (``finished.add``)
         self.remakes = Remakes(self._cond)  # makes the jobs of queue.json again (``add`` before ``start``)
@@ -284,7 +192,7 @@ class Scheduler:
             number = self.workspace.next_id(JOB_COUNTER)
             job = Job(f"j{number:04d}", kind, lane, project, QUEUED, utc_now(), dict(params or {}))
             job.device = None if lane == LIGHT else lane
-            self._entries[job.id] = _Entry(job, run, cleanup, resume, first=first)
+            self._entries[job.id] = Entry(job, run, cleanup, resume, first=first)
             if self._started and not self._stopping:
                 self._start_lane(lane)
             self._save()
@@ -412,11 +320,11 @@ class Scheduler:
                 entry.job.state = CANCELLED
                 entry.job.finished = utc_now()
                 cleanup, entry.cleanup = entry.cleanup, None
-                self._prune()
+                prune(self._entries)
                 self._save()
                 self._cond.notify_all()
             view = self._view(entry)
-        self._clean(cleanup)
+        clean_up(cleanup)
         return view
 
     def forget(self, job_id: str) -> Job:
@@ -481,7 +389,7 @@ class Scheduler:
             return self._view(entry)
 
     def report_progress(
-        self, entry: _Entry, done: int, total: int, unit: str = "items", phase: str | None = None
+        self, entry: Entry, done: int, total: int, unit: str = "items", phase: str | None = None
     ) -> None:
         """Record the progress of a running job; the file is written at most once per interval.
 
@@ -495,13 +403,7 @@ class Scheduler:
         with self._cond:
             job = entry.job
             key: StepKey = (phase, unit, total)
-            step = entry.steps.get(key)
-            if step is None and not entry.steps:  # the first step counts from the start of the job, as before
-                entry.steps[key] = _Step(entry.started_at, 0, done)
-            elif step is None or done < step.last_done:  # a new step, or the same one started again
-                entry.steps[key] = _Step(self._clock(), done, done)
-            else:
-                step.last_done = done
+            record_step(entry, key, done, self._clock())
             job.phase = phase
             job.done = done
             job.total = total
@@ -509,7 +411,7 @@ class Scheduler:
             if self._clock() - self._saved_at >= PERSIST_INTERVAL:
                 self._save()
 
-    def poll_cancel(self, entry: _Entry) -> bool:
+    def poll_cancel(self, entry: Entry) -> bool:
         """Tell a running job whether it must stop, and remember that it saw it.
 
         Args:
@@ -535,7 +437,7 @@ class Scheduler:
         self._threads[lane] = thread
         thread.start()
 
-    def _entry(self, job_id: str) -> _Entry:
+    def _entry(self, job_id: str) -> Entry:
         """Find a job.
 
         Args:
@@ -552,7 +454,7 @@ class Scheduler:
             raise JobNotFound(job_id)
         return entry
 
-    def _view(self, entry: _Entry) -> Job:
+    def _view(self, entry: Entry) -> Job:
         """Copy a job for a reader, with its ETA.
 
         Args:
@@ -563,85 +465,26 @@ class Scheduler:
         """
         job = entry.job
         return replace(
-            job, params=dict(job.params), error_params=dict(job.error_params), eta_seconds=self._eta(entry)
+            job,
+            params=dict(job.params),
+            error_params=dict(job.error_params),
+            eta_seconds=eta_seconds(entry, self._clock()),
         )
 
-    def _eta(self, entry: _Entry) -> int | None:
-        """Estimate the seconds left of a running job.
-
-        Args:
-            entry: the job.
-
-        Returns:
-            The estimate for the current phase, or None before it has run 5 s and done 5% of its total (or
-            when the total is unknown).
-        """
-        job = entry.job
-        if job.state != RUNNING or job.total <= 0 or job.done <= 0:
-            return None
-        step = entry.steps.get((job.phase, job.unit, job.total))
-        started_at, first_done = (entry.started_at, 0) if step is None else (step.started_at, step.first_done)
-        elapsed = self._clock() - started_at
-        progressed = job.done - first_done
-        if elapsed < ETA_AFTER_SECONDS or job.done / job.total < ETA_AFTER_FRACTION or progressed <= 0:
-            return None
-        return round(elapsed / progressed * max(job.total - job.done, 0))
-
     def _recover(self) -> None:
-        """Read ``queue.json``: what was queued or running goes back to the queue or is marked interrupted.
-
-        A damaged file is moved aside as ``queue.damaged.json`` (not lost) and the queue starts empty.
+        """Read ``queue.json`` (``core/queue_file.py``) and write it back when a job changed.
 
         Raises:
             UnsupportedFormatVersion: if the file was written by a newer version (it is left untouched).
         """
-        if not self._path.exists():
-            return
-        try:
-            data = read_json(self._path, FORMAT_VERSION, backup=True)
-            items = data.get("jobs", [])
-            jobs = [(Job.from_json(item), Resume.from_json(item.get("resume"))) for item in items]
-        except (DamagedFile, KeyError, TypeError, ValueError, AttributeError):
-            LOGGER.warning("queue.json is damaged; moved aside as %s", DAMAGED_FILE)
-            replace_file(self._path, self._path.with_name(DAMAGED_FILE))
-            return
-        finished = written_at(self._path)  # the last write while the jobs ran, never the restart
-        changed = False
-        for job, resume in jobs:
-            if job.state in ACTIVE_STATES and goes_back(job.state == QUEUED, job.resumed, resume):
-                if (
-                    job.state == RUNNING
-                ):  # it starts again from the beginning: the old progress is not true any more
-                    job.resumed += 1
-                    job.done, job.total, job.phase = 0, 0, None
-                job.state, job.started, changed = QUEUED, None, True
-            elif job.state in ACTIVE_STATES:
-                job.state, job.finished, job.error_code, job.error_params = FAILED, finished, INTERRUPTED, {}
-                changed = True
-            self._entries[job.id] = _Entry(job, resume=resume)
-        self._prune()
+        self._entries, changed = read_queue(self._path)
+        prune(self._entries)
         if changed:
             self._save()
 
-    def _prune(self) -> None:
-        """Forget the oldest finished jobs beyond ``RETAIN``; waiting and running ones always stay."""
-        finished = [key for key, entry in self._entries.items() if entry.job.state in FINISHED_STATES]
-        for key in finished[: max(len(finished) - RETAIN, 0)]:
-            del self._entries[key]
-
     def _save(self) -> None:
-        """Write ``queue.json``. A failure is logged: a full disk must not kill the worker.
-
-        The caller holds the lock.
-        """
-        data: JsonObject = {
-            "format_version": FORMAT_VERSION,
-            "jobs": [stored(entry.job.to_json(), entry.resume) for entry in self._entries.values()],
-        }
-        try:
-            write_json(self._path, data, backup=True)
-        except (AppError, OSError):
-            LOGGER.exception("could not write %s", self._path)
+        """Write ``queue.json``; a failure is logged. The caller holds the lock."""
+        write_queue(self._path, self._entries)
         self._saved_at = self._clock()
 
     def _work(self, lane: str) -> None:
@@ -656,7 +499,7 @@ class Scheduler:
                 return
             self._execute(entry)
 
-    def _take(self, lane: str) -> _Entry | None:
+    def _take(self, lane: str) -> Entry | None:
         """Wait for the next queued job of a lane (``_next``) and mark it running.
 
         Args:
@@ -678,21 +521,7 @@ class Scheduler:
                 self._cond.wait()
             return None
 
-    def _queued(self, lane: str) -> Sequence[_Entry]:
-        """List the queued jobs of a lane in the order they will run. The caller holds the lock.
-
-        Args:
-            lane: the lane.
-
-        Returns:
-            The ``first`` jobs, then the others, each in the order they were submitted.
-        """
-        queued = [
-            entry for entry in self._entries.values() if entry.job.state == QUEUED and entry.job.lane == lane
-        ]
-        return sorted(queued, key=lambda entry: not entry.first)
-
-    def _next(self, lane: str) -> _Entry | None:
+    def _next(self, lane: str) -> Entry | None:
         """Give the queued job of a lane that runs next. The caller holds the lock.
 
         Args:
@@ -701,7 +530,7 @@ class Scheduler:
         Returns:
             The job, or None when nothing is queued in the lane.
         """
-        queued = self._queued(lane)
+        queued = lane_queue(self._entries.values(), lane)
         return queued[0] if queued else None
 
     def ahead(self, job_id: str) -> int:
@@ -726,9 +555,11 @@ class Scheduler:
             running = sum(
                 1 for other in self._entries.values() if other.job.lane == lane and other.job.state == RUNNING
             )
-            return running + [other.job.id for other in self._queued(lane)].index(job_id)
+            return running + [other.job.id for other in lane_queue(self._entries.values(), lane)].index(
+                job_id
+            )
 
-    def _execute(self, entry: _Entry) -> None:
+    def _execute(self, entry: Entry) -> None:
         """Run a job and record how it ended.
 
         Args:
@@ -752,36 +583,15 @@ class Scheduler:
             code, params = UNKNOWN_CODE, {"code": "job"}
         back = code is None and entry.cancel_seen and entry.app_stop and entry.resume is not None
         if not back:  # a job that goes back to the queue is not over: it keeps its files
-            self._clean(entry.cleanup)
+            clean_up(entry.cleanup)
         with self._cond:
             job = entry.job
             if back:  # stopped by the app closing: it goes on at the next start
                 job.state, job.started, entry.run, entry.cleanup = QUEUED, None, None, None
                 self._save()
                 return
-            job.finished = utc_now()
-            job.result = result
-            if code is not None:
-                job.state, job.error_code, job.error_params = FAILED, code, params
-            else:
-                job.state = CANCELLED if entry.cancel_seen else DONE
-            if job.state == DONE:  # a job that ended well is in no step; a failed one keeps its step
-                job.phase = None
-            self._prune()
+            record_end(entry, result, code, params)
+            prune(self._entries)
             self._save()
             self._cond.notify_all()
         self.finished.call(job)
-
-    @staticmethod
-    def _clean(cleanup: Cleanup | None) -> None:
-        """Run the cleanup of a job; a failure is logged and goes no further.
-
-        Args:
-            cleanup: the function, or None.
-        """
-        if cleanup is None:
-            return
-        try:
-            cleanup()
-        except Exception:
-            LOGGER.exception("cleanup of a job failed")
