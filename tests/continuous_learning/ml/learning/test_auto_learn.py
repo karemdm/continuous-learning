@@ -23,11 +23,12 @@ from continuous_learning.ml.detection import detect
 from continuous_learning.ml.embeddings.embed import EMBED
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.learning import auto_learn
-from continuous_learning.ml.learning.auto_learn import COOLDOWN, MIN_BOX_SUPPORT, AutoLearn, AutoMemory
+from continuous_learning.ml.learning.auto_learn import COOLDOWN, AutoLearn, AutoMemory
 from continuous_learning.ml.learning.auto_learn_setting import (
     AutoLearnSetting,
     write_auto_learn,
 )
+from continuous_learning.ml.learning.auto_learn_state import MIN_BOX_SUPPORT
 from continuous_learning.ml.learning.learn import LEARN
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.ml.versions.versions import list_runs, read_current, write_current

@@ -11,7 +11,8 @@ from fastapi import Depends, Request
 from pydantic import BaseModel
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.ml.learning.auto_learn import AUTO_TYPES, AutoLearn, AutoState
+from continuous_learning.ml.learning.auto_learn import AUTO_TYPES, AutoLearn
+from continuous_learning.ml.learning.auto_learn_state import AutoState
 
 
 class AutoOut(BaseModel):

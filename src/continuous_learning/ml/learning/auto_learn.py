@@ -3,38 +3,37 @@
 An optional setting makes a type learn again after every ``every`` new examples; it is kept in
 ``models/auto_learn.json`` (``auto_learn_setting.py``), off by default.
 
-``AutoLearn.check`` runs after a label was written, and after the setting was saved as on, and
-queues a light ``learn_and_suggest`` with ``origin``
-``auto`` when all of this holds, in this order: the setting is on; no learning (or embedding) of the project
-waits or runs; no older version was made current (a person who kept an older version current keeps its
-suggestions, so a newer one would change nothing until they choose it; when the current version is the newest,
-learning goes on and the new version waits in Versions for a person to make it current); the type has at least
-``MIN_SUPPORT`` examples, below which nothing is Likely, and a first version; the last automatic learning did
-not fail, or ``every`` more examples came since; every image has an
-embedding and the weights are available (an automatic learning never queues ``ml_embed`` and never
-downloads, because the consent is a person's); ``every`` new examples came since the newest version; the last
-automatic learning ended more than ``COOLDOWN`` seconds ago. Anything else does nothing; the state says why.
+``AutoLearn.check`` runs after a label was written, and after the setting was saved as on, and queues a light
+``learn_and_suggest`` with ``origin`` ``auto`` when all of this holds, in this order: the setting is on; no
+learning (or embedding) of the project waits or runs; no older version was made current (a person who kept an
+older version current keeps its suggestions, so a newer one would change nothing until they choose it; when
+the current version is the newest, learning goes on and the new version waits in Versions for a person to make
+it current); the type has at least ``MIN_SUPPORT`` examples, below which nothing is Likely, and a first
+version; the last automatic learning did not fail, or ``every`` more examples came since; every image has an
+embedding and the weights are available (an automatic learning never queues ``ml_embed`` and never downloads,
+because the consent is a person's); ``every`` new examples came since the newest version; the last automatic
+learning ended more than ``COOLDOWN`` seconds ago. Anything else does nothing; the state says why.
 
-The anomaly type follows the same rule with its own learning: an example is an image labelled Normal or
-with a defect class (unit: images), the minimum is ``MIN_NORMAL`` images labelled Normal (below it there is no
+The anomaly type follows the same rule with its own learning: an example is an image labelled Normal or with a
+defect class (unit: images), the minimum is ``MIN_NORMAL`` images labelled Normal (below it there is no
 threshold, so no suggestion), the job is the ``learn_and_suggest`` of the family of the newest version
-(``ml/anomaly/learn.py``) with its variant and parameters, and "the weights are on this computer"
-means the backbone of that variant; there is no embedding to wait for.
+(``ml/anomaly/learn.py``) with its variant and parameters, and "the weights are on this computer" means the
+backbone of that variant; there is no embedding to wait for.
 
-A type of boxes follows the same rule with its own unit and job: an example is an image of the
-support, Complete or No object (the images a detection family learns from; an In progress image does not
-count), the minimum is ``MIN_BOX_SUPPORT`` such images (the levels of boxes are calibrated on the
-boxes of a validation share of them), the job is the ``ml_train`` of the family of the newest
-version (``ml/detection/detect.py``) with its variant and parameters on the best device, and "the weights
-are on this computer" means every component of the variant; there is no embedding to wait for.
+A type of boxes follows the same rule with its own unit and job: an example is an image of the support,
+Complete or No object (the images a detection family learns from; an In progress image does not count), the
+minimum is ``MIN_BOX_SUPPORT`` such images (the levels of boxes are calibrated on the boxes of a validation
+share of them), the job is the ``ml_train`` of the family of the newest version (``ml/detection/detect.py``)
+with its variant and parameters on the best device, and "the weights are on this computer" means every
+component of the variant; there is no embedding to wait for.
 
-A segmentation type follows the rule of boxes: an example is an image of the support (marked complete),
-the minimum is ``MIN_BOX_SUPPORT`` such images, the job is the ``ml_train`` of the segmenter of the newest
-version (``ml/segmentation/segment.py``) with its variant and parameters.
+A segmentation type follows the rule of boxes: an example is an image of the support (marked complete), the
+minimum is ``MIN_BOX_SUPPORT`` such images, the job is the ``ml_train`` of the segmenter of the newest version
+(``ml/segmentation/segment.py``) with its variant and parameters.
 
 The learning is the one a person starts, with the family, variant, size, views and head of the newest version.
-It waits in the queue behind what runs, never cancels or reorders a job, never touches a label and never
-makes a version current: a person chooses that, looking at the measure on the reference.
+It waits in the queue behind what runs, never cancels or reorders a job, never touches a label and never makes
+a version current: a person chooses that, looking at the measure on the reference.
 """
 
 import threading
@@ -62,68 +61,38 @@ from continuous_learning.ml.detection.detect import submit_train
 from continuous_learning.ml.detection.state import box_learn_state
 from continuous_learning.ml.embeddings.embed import EMBED, Extractor, choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
-from continuous_learning.ml.embeddings.heads import HEAD_AUTO, LIKELY_MIN_SUPPORT
+from continuous_learning.ml.embeddings.heads import HEAD_AUTO
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.learning.auto_learn_setting import read_auto_learn
+from continuous_learning.ml.learning.auto_learn_state import (
+    BELOW_MIN,
+    COUNTING,
+    DAMAGED,
+    ERROR,
+    NO_VERSION,
+    NO_WEIGHTS,
+    NOT_EMBEDDED,
+    OFF,
+    PINNED,
+    QUEUED,
+    READY,
+    RUNNING_STATE,
+    AutoState,
+    below_min,
+)
 from continuous_learning.ml.learning.learn import LEARN, submit_learn
 from continuous_learning.ml.learning.memory_family import MemoryFamily
-from continuous_learning.ml.learning.state import LearnState, learn_state
+from continuous_learning.ml.learning.state import learn_state
 from continuous_learning.ml.segmentation import segment
 from continuous_learning.ml.segmentation import state as segment_state
 from continuous_learning.ml.versions.models import read_card
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_of
 from continuous_learning.projects.project_models import ANOMALY, require_type
 
-MIN_SUPPORT = LIKELY_MIN_SUPPORT  # examples a type needs before it learns on its own
-MIN_BOX_SUPPORT = 10  # Complete or No object images a type of boxes needs before it learns on its own
 # The types that learn again on their own: classes of whole images, boxes, polygons and masks, anomaly
 AUTO_TYPES: frozenset[str] = CLASSIFIER_TYPES | OBJECT_TYPES | {ANOMALY}
 COOLDOWN = 60.0  # seconds between the end of an automatic learning and the start of the next
 AUTO_ORIGIN = "auto"  # the ``origin`` of a learning started here
-DAMAGED = "damaged_file"
-OFF = "off"  # the states of ``AutoState``
-COUNTING = "counting"
-BELOW_MIN = "below_min"
-NO_VERSION = "no_version"
-QUEUED = "queued"
-RUNNING_STATE = "running"
-PINNED = "pinned"
-NOT_EMBEDDED = "not_embedded"
-NO_WEIGHTS = "no_weights"
-ERROR = "error"
-READY = "ready"
-
-
-@dataclass(frozen=True)
-class AutoState:
-    """What the setting is doing now, for the card of Learn.
-
-    Attributes:
-        enabled: whether the type learns again on its own.
-        every: the new examples that start a learning.
-        state: ``off``, ``counting``, ``below_min`` (fewer than ``MIN_SUPPORT`` examples), ``no_version``
-            (nobody made the first version yet), ``queued``, ``running``, ``pinned`` (a version was made
-            current), ``not_embedded``, ``no_weights``, ``error`` or, only inside a check, ``ready``.
-        count: the new examples since the newest version.
-        since: the number of the newest version, or None; while a learning waits or runs, the version it
-            builds on (the one before ``next``).
-        support: the examples now.
-        missing: the images without an embedding (``not_embedded``).
-        current: the pinned version (``pinned``).
-        next: the number the running learning will make (``running``).
-        reason: the code of the last failure (``error``).
-    """
-
-    enabled: bool
-    every: int
-    state: str
-    count: int = 0
-    since: int | None = None
-    support: int = 0
-    missing: int = 0
-    current: int | None = None
-    next: int | None = None
-    reason: str | None = None
 
 
 @dataclass
@@ -139,27 +108,6 @@ class AutoMemory:
     lock: threading.Lock = field(default_factory=threading.Lock)
     queued: dict[tuple[str, str], tuple[str, int]] = field(default_factory=dict)
     errors: dict[tuple[str, str], tuple[str, int]] = field(default_factory=dict)
-
-
-def below_min(annotation_type: str, learn: LearnState) -> bool:
-    """Tell whether a type has too few examples to learn on its own.
-
-    Args:
-        annotation_type: the annotation type.
-        learn: its learn state.
-
-    Returns:
-        True when it cannot learn, and below ``MIN_SUPPORT`` examples (classes), ``MIN_BOX_SUPPORT``
-        complete images (boxes) or while the anomaly type has fewer than ``MIN_NORMAL`` images labelled Normal
-        (its learn state then gives a ``reason``: no threshold, so no suggestion).
-    """
-    if not learn.can_learn:
-        return True
-    if annotation_type in OBJECT_TYPES:
-        return learn.support < MIN_BOX_SUPPORT
-    if annotation_type == ANOMALY:
-        return learn.reason is not None
-    return learn.support < MIN_SUPPORT
 
 
 def seconds_since(stamp: str | None, now: datetime) -> float:
