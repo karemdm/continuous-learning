@@ -91,16 +91,6 @@ export function thresholdChanged(s, value) {
 }
 
 /**
- * The levels the threshold shows changed.
- * @param {Object} s - the state of the screen (`createState`).
- * @param {Object} levels - the levels now on.
- */
-export function levelsChanged(s, levels) {
-  s.review.setLevels(levels);
-  paintCurrent(s);
-}
-
-/**
  * The suggestions on screen changed: draw the strip, the bar of the threshold and the Shapes tab.
  * @param {Object} s - the state of the screen (`createState`).
  */

@@ -12,26 +12,48 @@ BAR = """
 const bar = mod.createBoxThreshold({ projectId: "p1", onChange() {}, onAcceptAll() {}, onBatch() {} });
 document.body.append(bar.element);
 const why = bar.element.querySelector(".threshold-why");
-const accept = bar.element.querySelector(".threshold-accept");
 const batch = bar.element.querySelector(".threshold-batch");
 bar.setSteps([0.9, 0.5]);
 """
 
 
 @needs_node
-def test_the_buttons_of_accept_in_batch_are_off_and_say_why_in_view():
+def test_accept_in_batch_is_off_and_says_why_in_view_and_the_bar_has_no_per_image_button_or_level_toggles():
     shown = dom_run(
         MODULE,
         BAR
         + """
         bar.setTally({ shown: 2, total: 2, acceptable: 0 });
-        return { described: [accept.getAttribute("aria-describedby"), batch.getAttribute("aria-describedby")], id: why.id,
-          off: [accept.disabled, batch.disabled], why: [why.hidden, why.textContent], muted: why.classList.contains("muted") };
+        const buttons = [...bar.element.querySelectorAll("button")].filter((b) => !b.closest(".threshold-ask") && b.className.includes("btn-secondary"));
+        return { described: batch.getAttribute("aria-describedby"), id: why.id, off: batch.disabled, buttons: buttons.length,
+          why: [why.hidden, why.textContent], muted: why.classList.contains("muted"), levels: [...bar.levels()] };
         """,
     )
-    assert shown["described"] == [shown["id"], shown["id"]]
-    assert shown["off"] == [True, True] and shown["muted"] is True
+    assert shown["described"] == shown["id"] and shown["off"] is True and shown["muted"] is True
+    assert shown["buttons"] == 1  # "Accept the Likely..." only: Mark complete accepts the Likely rest of the image
     assert shown["why"] == [False, "ui.boxreview.accept_all.none"]
+    assert shown["levels"] == ["likely", "uncertain"]  # the slider alone decides how many boxes are shown
+
+
+@needs_node
+def test_shift_a_asks_in_the_bar_and_close_gives_the_focus_back():
+    shown = dom_run(
+        MODULE,
+        BAR
+        + """
+        const image = document.createElement("div");
+        image.tabIndex = 0;
+        document.body.append(image);
+        image.focus();
+        bar.setTally({ shown: 2, total: 2, acceptable: 2 });
+        bar.askAcceptAll();
+        const asking = bar.asking();
+        const [, close] = bar.element.querySelectorAll(".threshold-ask button");
+        close.click();
+        return [asking, bar.asking(), document.activeElement === image];
+        """,
+    )
+    assert shown == [True, False, True]
 
 
 def test_the_buttons_of_accept_in_batch_look_off():

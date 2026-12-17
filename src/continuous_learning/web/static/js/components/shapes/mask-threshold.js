@@ -1,15 +1,14 @@
 /**
- * The bar of the review of suggested masks and regions: the slider and
- * the level toggles that decide which suggestions of the image are shown, the live count and "Accept Likely in this
- * image".
+ * The bar of the review of suggested masks and regions: the slider that decides which suggestions of the image are
+ * shown, the live count and "Accept the Likely...".
  *
- * The slider and the toggles are there only when the version that suggested gives real scores (`provides_scores`):
+ * The slider is there only when the version that suggested gives real scores (`provides_scores`):
  * their steps are the cutoffs the server places by rank of the scores of the whole scope (`thresholds` of
  * `GET .../suggestions/summary`, as for boxes), so each step adds a similar number of suggestions and the place is kept
  * per project; until the scope answers they are the scores of the suggestions of the image on screen (the number of a
  * score is never shown). For hard
  * masks every suggestion is Uncertain, so the bar leaves them out and says so. The slider only hides: nothing stored
- * changes. `[` and `]` move it one step. "Accept Likely in this image" (Shift+A) asks once and is disabled while no
+ * changes. `[` and `]` move it one step. Shift+A accepts the Likely suggestions of the image after one question (no button: Mark complete accepts them too) and does nothing while no
  * Likely suggestion is shown. "Accept the likely..." opens the batch dialog (`box-batch.js`) for the whole scope.
  * @module components/shapes/mask-threshold
  */
@@ -18,9 +17,9 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
-import { buildLevels, paintLevels, showAllLevels } from "../review/review-levels.js";
+import { buildEnds, paintEnds, returnFocus } from "../review/review-levels.js";
 
-/** The levels a suggested mask can have, and the order of their toggles. */
+/** The levels a suggested mask can have. */
 const LEVELS = ["likely", "uncertain"];
 
 /**
@@ -29,23 +28,19 @@ const LEVELS = ["likely", "uncertain"];
  * @returns {Object} the state.
  */
 function createState(options) {
-  const levelsKey = `mask_levels_${options.projectId}`;
-  const saved = readSetting(levelsKey, LEVELS.join(",")).split(",").filter((level) => LEVELS.includes(level));
-  const s = { ...options, key: `mask_threshold_${options.projectId}`, levelsKey, shownLevels: new Set(saved.length > 0 ? saved : LEVELS), steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, asking: false, seen: "", scopeSteps: false, batchCount: 0 };
+  const s = { ...options, key: `mask_threshold_${options.projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, asking: false, seen: "", scopeSteps: false, batchCount: 0, askFrom: null };
   // scopeSteps: true once the scope gave its cutoffs, the scores of the image no longer set the steps
-  buildLevels(s, LEVELS, paint);
+  buildEnds(s);
   s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
-  s.line = el("div", { class: "threshold-line" }, s.few, s.slider, s.many, s.toggles);
+  s.line = el("div", { class: "threshold-line" }, s.few, s.slider, s.many);
   s.count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
   s.more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => showMore(s) });
-  s.accept = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-accept", onclick: () => askAcceptAll(s) });
   s.batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => s.onBatch() });
   s.why = el("span", { class: "threshold-why muted", id: "threshold-why", hidden: true });
-  s.accept.setAttribute("aria-describedby", s.why.id);
   s.batch.setAttribute("aria-describedby", s.why.id);
   s.note = el("p", { class: "threshold-note muted", hidden: true });
   s.ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
-  s.actions = el("span", { class: "threshold-actions" }, s.accept, s.batch);
+  s.actions = el("span", { class: "threshold-actions" }, s.batch);
   s.foot = el("div", { class: "threshold-foot" }, s.count, s.more, s.why, s.actions);
   s.element = el("div", { class: "box-threshold mask-threshold", role: "group", hidden: true }, s.line, s.note, s.foot, s.ask);
   return s;
@@ -66,22 +61,21 @@ function move(s, next) {
 }
 
 /**
- * "Show more": every level on and the slider at the lowest cutoff.
+ * "Show more": the slider at the lowest cutoff.
  * @param {Object} s - the state of the bar.
  */
 function showMore(s) {
-  showAllLevels(s, LEVELS);
   move(s, 0);
 }
 
 /**
- * Draw the slider line: the level toggles, the two ends and the slider.
+ * Draw the slider line: the two ends and the slider.
  * @param {Object} s - the state of the bar.
  * @param {string} text - the count of the slider, for screen readers.
  */
 function paintLine(s, text) {
   s.line.hidden = !s.scored;
-  paintLevels(s, { levels: "ui.maskreview.levels", few: "ui.maskreview.threshold.few", many: "ui.maskreview.threshold.many" });
+  paintEnds(s, { few: "ui.maskreview.threshold.few", many: "ui.maskreview.threshold.many" });
   s.slider.max = String(s.steps.length - 1);
   s.slider.value = String(s.steps.length - 1 - s.place);
   s.slider.setAttribute("aria-label", t("ui.maskreview.threshold.label"));
@@ -90,20 +84,16 @@ function paintLine(s, text) {
 }
 
 /**
- * Draw the two accept buttons and the reason they are off.
+ * Draw "Accept the Likely..." and the reason no Likely suggestion can be accepted.
  * @param {Object} s - the state of the bar.
  */
 function paintActions(s) {
-  const { accept, batch, tally, batchCount } = s;
-  accept.textContent = t("ui.maskreview.accept_all");
-  accept.disabled = tally.acceptable === 0;
-  accept.title = tally.acceptable === 0 ? t("ui.maskreview.accept_all.none") : "";
-  accept.setAttribute("aria-disabled", String(tally.acceptable === 0));
+  const { batch, tally, batchCount } = s;
   batch.textContent = t("ui.maskbatch.button");
   batch.disabled = batchCount === 0;
   batch.title = batchCount === 0 ? t("ui.maskreview.accept_all.none") : "";
   batch.setAttribute("aria-disabled", String(batchCount === 0));
-  s.why.textContent = (tally.total > 0 && accept.disabled) || batch.disabled ? t("ui.maskreview.accept_all.none") : "";
+  s.why.textContent = (tally.total > 0 && tally.acceptable === 0) || batch.disabled ? t("ui.maskreview.accept_all.none") : "";
   s.why.hidden = s.why.textContent === "";
 }
 
@@ -129,7 +119,7 @@ function paint(s) {
 }
 
 /**
- * Close the question of "Accept Likely in this image".
+ * Close the question of Shift+A (accept the Likely suggestions of the image).
  * @param {Object} s - the state of the bar.
  * @param {boolean} yes - the person accepted.
  */
@@ -139,12 +129,12 @@ function answer(s, yes) {
   if (yes) {
     s.onAcceptAll();
   } else {
-    s.accept.focus();
+    returnFocus(s);
   }
 }
 
 /**
- * Open the question of "Accept Likely in this image" (nothing is sent until the person accepts).
+ * Open the question of Shift+A (nothing is sent until the person accepts).
  * @param {Object} s - the state of the bar.
  */
 function askAcceptAll(s) {
@@ -152,6 +142,7 @@ function askAcceptAll(s) {
     return;
   }
   s.asking = true;
+  s.askFrom = document.activeElement;
   const yes = el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.review.accept"), onclick: () => answer(s, true) });
   const no = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.close"), onclick: () => answer(s, false) });
   s.ask.replaceChildren(el("p", { class: "threshold-ask-text", text: t("ui.maskreview.accept_all.ask", { count: s.tally.acceptable }) }), el("span", { class: "answer-buttons" }, yes, no));
@@ -261,17 +252,16 @@ function step(s, direction) {
 /**
  * Create the bar.
  * @param {Object} options - how it works.
- * @param {string} options.projectId - the project (the levels shown are kept per project).
+ * @param {string} options.projectId - the project (the place of the slider is kept per project).
  * @param {Function} options.onChange - called with the score from which suggestions are shown when the slider moves.
- * @param {Function} options.onAcceptAll - called when the person confirms "Accept Likely in this image".
+ * @param {Function} options.onAcceptAll - called when the person confirms the Likely suggestions of the image (Shift+A).
  * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
- * @param {Function} options.onLevels - called with the Set of levels to show when the person toggles one.
  * @returns {Object} the bar, with the same face as `createBoxThreshold`: `element`, `actions`, `dock()`, `setSteps`,
  *   `setBatch`, `setTally`, `value()`, `levels()`, `step(direction)`, `askAcceptAll()`, `asking()` and `refresh()`, plus
  *   `setScored(on)` and `setScores(scores)` (the steps of the image on screen, used until the scope gives its own).
  */
-export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch, onLevels }) {
-  const s = createState({ projectId, onChange, onAcceptAll, onBatch, onLevels });
+export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch }) {
+  const s = createState({ projectId, onChange, onAcceptAll, onBatch });
   s.ask.addEventListener("keydown", (event) => onAskKey(s, event));
   paint(s);
   return {
@@ -284,7 +274,7 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch,
     setScores: (scores) => setScores(s, scores),
     setTally: (next) => setTally(s, next),
     value: () => (s.scored ? s.steps[s.place] : 0),
-    levels: () => (s.scored ? new Set(s.shownLevels) : new Set(LEVELS)),
+    levels: () => new Set(LEVELS),
     step: (direction) => step(s, direction),
     askAcceptAll: () => askAcceptAll(s),
     asking: () => s.asking,

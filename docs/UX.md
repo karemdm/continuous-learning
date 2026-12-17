@@ -691,8 +691,10 @@ with no page scroll: the header is one row (the shortcuts open from Help or the 
 the rows of the stage are 6 px apart from 1100 px, the image name line and the state strip ("No label yet", the
 answers) share one row on a stage of 1000 px and more, and the bar under the image keeps one row on a narrow stage
 (the first and last image buttons give way there; Home, End and the number box still reach them). The bar of the
-suggestions (the slider, the count, the Likely and Uncertain toggles) also keeps one row on a narrow stage: the words at
-the ends of the slider and on the toggles give way, and stay in their names and tooltips.
+suggestions (the slider, the count and *Accept the Likely...*) also keeps one row on a narrow stage: the words at the
+ends of the slider give way, and stay in its name and tooltip. The bar has no level toggles (the level chips over the
+list pick the images, the slider how many suggestions of the image are shown) and no per-image accept button (*Mark
+complete* accepts the Likely rest after asking, and `Shift + A` accepts them without marking the image).
 
 - **Header strip** (built, 40 px): the same 20/28 title as every screen (the breadcrumb names the project, so there is
   no subtitle), the task select and the progress in **one line** ("22 of 1,009 labeled (2%)" with the

@@ -218,10 +218,10 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     assert "s.orderInfo, s.orderHelp);" in script and "s.statusNote, s.orderHelp" not in script
     # the line of a newer version shares the row of the filter and ends in an ellipsis
     assert ".review-source-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }" in css
-    # the slider of the suggestions and the Likely / Uncertain toggles stay one row in a narrow stage
+    # the slider of the suggestions stays one row in a narrow stage; the bar has no level toggles
     narrow = css[css.index("@container threshold (max-width: 759px)") :].split("\n}\n")[0]
     assert ".threshold-end { position: absolute;" in narrow
-    assert ".threshold-level-word { display: none; }" in narrow
+    assert ".threshold-level" not in css
     # the bar of the image keeps one row in a narrow stage; the rows around the picture are 6 px apart
     assert ".label-toolbar #label-first, .label-toolbar #label-last { display: none; }" in css
     wide = css[css.index(".label-queue { contain: size; }") :].split("\n}\n")[0]

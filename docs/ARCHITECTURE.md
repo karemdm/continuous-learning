@@ -645,7 +645,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   *Labeled*) while it has any suggested box nobody answered, whatever boxes it has already: a classification image
   leaves the review with its class, a box image leaves it with its last suggestion. One write may answer several
   boxes of an image (`ops` of the same action, up to 300, one `run` check for all, `updated.suggestions` for one
-  undo): the screen uses it for *Accept Likely in this image* (`batch`, so `accepted_batch`, never an example).
+  undo): the screen uses it for Shift+A, the Likely boxes of the image (`batch`, so `accepted_batch`, never an example).
   `GET .../suggestions/summary` counts boxes and images per level for the scope (a task or a job) and gives the
   `thresholds` of the slider, score cutoffs placed by rank so each step adds a similar number of boxes, and
   `likely` (`{status, more_images, images_left}` of the calibration of the version that suggests, null without one: when Likely
@@ -1564,7 +1564,7 @@ i18n/pt.json en.json   (in the package root, not under web/)
   `box-editor-api.js` and `box-editor-pointer.js` share, the pure geometry in `box-geometry.js`), `box-review.js` (the
   review of suggested boxes in the `suggestions` layer, the same way: `box-review-state.js`, `box-review-view.js`,
   `box-review-answers.js`, `box-review-drag.js` and `box-review-api.js`; selecting, answering, Accept all, Retry
-  and Undo, the outline of a suggestion and the level toggles of the threshold are shared with the review of masks in
+  and Undo, the outline of a suggestion and the ends of the slider of the threshold are shared with the review of masks in
   `components/review/`, and `box-review-answers.js` and `shapes/review-actions.js` only give the adapter of their
   shape in `s.shape`), `boxes-dialog.js` (the import dialogs for
   boxes, polygons and masks, with `boxes-dialog-parts.js`, `boxes-dialog-source.js` and `boxes-dialog-preview.js`),
