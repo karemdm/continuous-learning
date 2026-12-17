@@ -167,3 +167,36 @@ def test_show_more_appears_when_every_suggestion_is_hidden_and_goes_to_the_lowes
     return [shown, count, bar.value(), log.changes.at(-1), [...bar.levels()]];
     """)
     assert found == [False, "ui.maskreview.threshold.hidden", 0, 0, ["likely", "uncertain"]]
+
+
+@needs_node
+def test_step_moves_one_cutoff_with_scores_stops_at_the_ends_and_does_nothing_without_scores():
+    found = run("""
+    bar.step(-1);
+    const unscored = [bar.value(), log.changes.length];
+    bar.setScored(true);
+    tally(3, 3, 2);
+    bar.setScores([0.4, 0.6, 0.8]);
+    const slider = bar.element.querySelector(".threshold-range");
+    const seen = [[bar.value(), slider.value]];
+    for (const direction of [-1, -1, -1, -1, 1, 1, 1, 1]) {
+      bar.step(direction);
+      seen.push([bar.value(), slider.value]);
+    }
+    return [unscored, seen, log.changes];
+    """)
+    assert found == [
+        [0, 0],
+        [
+            [0, "3"],
+            [0.4, "2"],
+            [0.6, "1"],
+            [0.8, "0"],
+            [0.8, "0"],
+            [0.6, "1"],
+            [0.4, "2"],
+            [0, "3"],
+            [0, "3"],
+        ],
+        [0.4, 0.6, 0.8, 0.8, 0.6, 0.4, 0, 0],
+    ]
