@@ -58,7 +58,7 @@ function bind(s, table) {
  * @param {Function} options.announce - says a sentence through the live strip.
  * @param {Function} [options.onPick] - called with the id of a suggestion the person pressed on the image.
  * @param {Function} [options.onHover] - called with the id of the hovered suggestion, or null.
- * @returns {Object} the review: `open`, `prefetch`, `clear`, `setImage`, `setZoom`, `setPeek`, `setThreshold`, `setLevels`, `tally`,
+ * @returns {Object} the review: `open`, `prefetch`, `clear`, `setImage`, `setZoom`, `setPeek`, `setThreshold`, `tally`,
  *   `count`, `selected`, `index`, `active`, `editing`, `setEditing`, `walk`, `select`, `accept`, `reject`,
  *   `rejectOne`, `acceptable`, `acceptAll`, `settled`, `setClass`, `nudge`, `resizeBy`, `look`, `list`, `setHidden`, `setHover`, `describeOne`,
  *   `redraw`, `undo`, `canUndo`, `forgetUndo` and `refresh`.

@@ -22,7 +22,7 @@ def test_the_review_of_masks_has_the_face_of_the_review_of_boxes():
         SETUP
         + """
         const names = ["accept", "reject", "undo", "selected", "walk", "setEditing", "editing",
-          "setThreshold", "setLevels", "list", "setImage", "acceptRegion", "pickAt", "refresh"];
+          "setThreshold", "list", "setImage", "acceptRegion", "pickAt", "refresh"];
         return [names.filter((name) => !(name in review)), Object.values(review).every(
           (value) => typeof value === "function")];
         """,

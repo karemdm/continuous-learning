@@ -143,16 +143,6 @@ function setThreshold(s, value) {
 }
 
 /**
- * Show only the suggestions of some levels (the toggles of the bar); the others stay stored and come back.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {Set<string>} next - the levels to show (`likely`, `uncertain`).
- */
-function setLevels(s, next) {
-  s.levels = new Set(next);
-  reselect(s);
-}
-
-/**
  * Count the suggestions of the image that wait for an answer.
  * @param {Object} s - the state of the review (`createReviewState`).
  * @returns {{shown: number, total: number}} those the slider shows, and all of them.
@@ -428,7 +418,6 @@ export const REVIEW_API = {
   setZoom,
   setPeek,
   setThreshold,
-  setLevels,
   tally,
   acceptable: acceptableCount,
   acceptAll,
