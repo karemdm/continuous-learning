@@ -149,6 +149,32 @@ class FamilyParamsInvalid(AppError):
         super().__init__("family_params_invalid", {"family": family, "field": name, **names})
 
 
+class FamilyParamOutOfRange(AppError):
+    """A number given for a parameter of a family is outside the range its schema allows.
+
+    Args:
+        family: the family id.
+        name: the parameter key.
+        family_name: the name of the family as the interface shows it (a text per language), or the id.
+        field_name: the label of the parameter as the interface shows it (a text per language), or the key.
+        minimum: the smallest value allowed.
+        maximum: the largest value allowed.
+    """
+
+    def __init__(
+        self,
+        family: str,
+        name: str,
+        family_name: Mapping[str, str] | str,
+        field_name: Mapping[str, str] | str,
+        minimum: float,
+        maximum: float,
+    ) -> None:
+        names = {"family_name": family_name or family, "field_name": field_name or name}
+        bounds = {"minimum": minimum, "maximum": maximum}
+        super().__init__("family_param_out_of_range", {"family": family, "field": name, **names, **bounds})
+
+
 class ComponentNotFound(AppError):
     """There is no shared network (component) with the id or the variant (or its file is damaged)."""
 

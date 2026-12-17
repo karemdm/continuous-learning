@@ -155,6 +155,8 @@ def test_share_gives_a_wilson_interval_around_the_share():
     found = share(8, 10)
     assert found["value"] == 0.8 and found["low"] < 0.8 < found["high"] and found["n"] == 10
     assert share(0, 0)["value"] is None
+    none, every = share(0, 14), share(14, 14)
+    assert str(none["low"]) == "0.0" and str(every["high"]) == "1.0"  # never -0.0 nor past 1
 
 
 def test_measure_anomaly_adds_the_shares_at_the_threshold():

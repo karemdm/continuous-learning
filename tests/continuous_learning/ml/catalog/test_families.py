@@ -11,6 +11,7 @@ from continuous_learning.core.errors_ml import (
     FamilyLicenceGate,
     FamilyNotFound,
     FamilyNotInstalled,
+    FamilyParamOutOfRange,
     FamilyParamsInvalid,
     FamilyRequiresGpu,
     MlPythonUnavailable,
@@ -243,10 +244,20 @@ def test_resolve_params_fills_defaults_per_device():
     assert resolve_params(family, {"dim": 32}, "cpu")["dim"] == 32
 
 
-@pytest.mark.parametrize("values", [{"dim": 1}, {"dim": 5000}, {"dim": "8"}, {"dim": True}, {"size": 3}])
+@pytest.mark.parametrize("values", [{"dim": "8"}, {"dim": True}, {"size": 3}])
 def test_resolve_params_refuses_bad_values(values):
     with pytest.raises(FamilyParamsInvalid):
         resolve_params(load_manifest(FAKE), values, "cpu")
+
+
+@pytest.mark.parametrize("value", [1, 5000])
+def test_a_number_out_of_range_is_refused_with_the_range(value):
+    family = load_manifest(FAKE)
+    spec = family.params["properties"]["dim"]
+    with pytest.raises(FamilyParamOutOfRange) as caught:
+        resolve_params(family, {"dim": value}, "cpu")
+    assert caught.value.code == "family_param_out_of_range"
+    assert (caught.value.params["minimum"], caught.value.params["maximum"]) == (spec["minimum"], spec["maximum"])
 
 
 def test_a_refused_parameter_names_the_family_and_the_parameter_as_the_interface_does():

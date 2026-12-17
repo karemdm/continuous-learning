@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from continuous_learning.core.errors_data import NothingToExport
+from continuous_learning.core.errors_data import NoResultsToExport
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
@@ -158,7 +158,7 @@ def test_an_image_kept_to_measure_never_gives_its_answer(stack, tmp_path):
 
 def test_nothing_answered_is_refused(stack):
     project, images, labels, _ = stack
-    with pytest.raises(NothingToExport):
+    with pytest.raises(NoResultsToExport):
         plan_results(images, labels, project.id, ResultOptions("classification"))
 
 

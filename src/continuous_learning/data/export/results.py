@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Literal
 
 from continuous_learning.core.disk_space import require_free_space
-from continuous_learning.core.errors_data import ExportFolderNotEmpty, NothingToExport
+from continuous_learning.core.errors_data import ExportFolderNotEmpty, NoResultsToExport
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.export.files import Written, roll_back, write_error, write_text
@@ -121,7 +121,7 @@ def plan_results(
         ProjectNotFound: if there is no such project.
         TypeNotFound: if the project does not have the annotation type.
         TaskNotFound: if ``options.task`` is not a task of the project.
-        NothingToExport: if no chosen image has an answer.
+        NoResultsToExport: if no chosen image has an answer.
     """
     project = images.projects.get(project_id)
     require_type(project, options.annotation_type)
@@ -144,7 +144,7 @@ def plan_results(
         project_id, "all", 0, total, annotation_type=kind, only=chosen, suggested=True, include_reference=True
     )
     if not answered:
-        raise NothingToExport
+        raise NoResultsToExport
     held = len(pending) - len(answered)
     return ResultPlan(
         project, options, tuple(record for record, _ in answered), len(chosen) - len(pending), held
@@ -371,7 +371,7 @@ def submit_results(
 
     Raises:
         DiskSpaceLow: if the drive it writes to has too little free space.
-        NothingToExport: if no chosen image has an answer (see ``plan_results`` for the others).
+        NoResultsToExport: if no chosen image has an answer (see ``plan_results`` for the others).
     """
     plan = plan_results(images, labels, project_id, options, tasks, tags)
     params: dict[str, str | int] = {

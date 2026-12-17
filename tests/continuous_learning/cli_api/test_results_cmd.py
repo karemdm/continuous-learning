@@ -30,7 +30,7 @@ class Transport:
         if method == "GET":
             return {"types": ["classification"]}
         if path.endswith("/export/results") and self.refuse_export:
-            raise ApiError(422, "nothing_to_export", "none")
+            raise ApiError(422, "no_results_to_export", "none")
         if path.endswith("/predict") and self.refuse_predict:
             raise ApiError(409, "model_not_predictable", "learn again")
         if path.endswith("/current"):

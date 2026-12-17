@@ -58,8 +58,8 @@ def share(hits: int, total: int) -> JsonObject:
         "hits": hits,
         "n": total,
         "value": round(hits / total, 4),
-        "low": round(low, 4),
-        "high": round(high, 4),
+        "low": round(max(0.0, low), 4),  # 0 hits: the bound is 0, never a rounding just below it (-0.0)
+        "high": round(min(1.0, high), 4),
     }
 
 

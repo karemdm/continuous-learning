@@ -99,8 +99,8 @@ def train(
         202 with the queued ``ml_train`` job (its history per epoch is in ``GET .../runs``); 404
         ``project_not_found``, ``type_not_found`` or ``family_not_found``; 409 ``not_enough_examples``,
         ``weights_consent_required``, ``family_not_installed``, ``family_device_not_supported`` or
-        ``device_unavailable``; 422 ``family_not_trainable``, ``family_params_invalid`` or
-        ``type_not_available``; 503 ``ml_python_unavailable``.
+        ``device_unavailable``; 422 ``family_not_trainable``, ``family_params_invalid``,
+        ``family_param_out_of_range`` or ``type_not_available``; 503 ``ml_python_unavailable``.
     """
     if annotation_type in SHAPE_TYPES:
         return job_out(

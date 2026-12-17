@@ -161,6 +161,13 @@ class NothingToExport(AppError):
         super().__init__("nothing_to_export")
 
 
+class NoResultsToExport(AppError):
+    """No chosen image has a suggestion waiting for review: an export of the results has nothing to write."""
+
+    def __init__(self) -> None:
+        super().__init__("no_results_to_export")
+
+
 class ExportOutputFormat(AppError):
     """A format of polygons and masks that does not write the output asked for."""
 
