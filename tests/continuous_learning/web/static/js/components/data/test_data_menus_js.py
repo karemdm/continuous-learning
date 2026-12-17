@@ -23,7 +23,6 @@ const holder = (attr) => {
 };
 const imports = holder("data-import-menu");
 const exportsHolder = holder("data-export-menu");
-const more = holder("data-more-menu");
 const empty = document.createElement("div");
 empty.id = "data-empty";
 const hint = document.createElement("p");
@@ -37,22 +36,6 @@ const caption = document.createElement("span");
 caption.setAttribute("data-i18n", "ui.labeled.entry");
 labeled.append(caption);
 root.append(empty, input, labeled);
-const clicks = [];
-const trash = document.createElement("button");
-trash.id = "data-trash";
-trash.addEventListener("click", () => clicks.push("trash"));
-const learnHolder = document.createElement("div");
-learnHolder.id = "data-learn";
-const learn = document.createElement("button");
-learn.className = "learn-button";
-learn.title = "Learn from labels";
-const learnLabel = document.createElement("span");
-learnLabel.className = "learn-label";
-learnLabel.textContent = "Learn";
-learn.append(learnLabel);
-learn.addEventListener("click", () => clicks.push("learn"));
-learnHolder.append(learn);
-root.append(trash, learnHolder);
 const make = (type) => ({
   root, q: (selector) => (selector.includes("^=") ? hint : root.querySelector(selector)),
     project: { id: "p1", type }, tasks: [], session: null,
@@ -109,28 +92,3 @@ def test_the_menus_offer_the_imports_and_the_exports_of_the_type_and_wait_during
     assert "ui.export.menu.voc" in shown["exportLabels"]
     assert "ui.export.menu.folders" not in shown["exportLabels"]
     assert shown["disabled"] is True
-
-
-@needs_node
-def test_a_phone_keeps_trash_and_learn_in_a_more_menu_that_copies_the_learn_button():
-    shown = dom_run(
-        MODULE,
-        PAGE
-        + """
-        const s = make("classification");
-        mod.paintMenus(s);
-        const menu = more.firstElementChild;
-        menu.dispatchEvent(new Event("click", { bubbles: true }));
-        const [trashItem, learnItem] = items(more);
-        const copied = { label: learnItem.textContent, title: learnItem.title, hidden: learnItem.hidden };
-        trashItem.click();
-        learnItem.click();
-        learnLabel.remove();
-        learnHolder.remove();
-        menu.dispatchEvent(new Event("click", { bubbles: true }));
-        return { copied, clicks, hiddenAfter: items(more)[1].hidden };
-        """,
-    )
-    assert shown["copied"] == {"label": "Learn", "title": "Learn from labels", "hidden": False}
-    assert shown["clicks"] == ["trash", "learn"]
-    assert shown["hiddenAfter"] is True

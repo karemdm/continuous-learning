@@ -37,15 +37,12 @@
   .data-actions > * { flex: 1 1 auto; }
   .data-actions .menu, .data-actions .menu > .btn, .data-actions .btn { inline-size: 100%; }
   .data-actions .menu > .btn, .data-actions .btn { min-block-size: var(--hit-min); }  /* 44 px tap targets on a phone */
-  /* one row: Import, Export and a "more" menu that holds Trash and Learn */
+  /* one row: Import and Export, then Trash and Learn as 44 px icon buttons named by their hidden words */
   .data-actions { flex-wrap: wrap; }
-  .data-actions > #data-trash, .data-actions .learn-button { display: none; }
-  .data-actions > [data-more-menu] { flex: 0 0 auto; }
-  .data-actions [data-more-menu] .menu, .data-actions [data-more-menu] .menu > .btn { inline-size: var(--hit-min); }
-  .data-actions [data-more-menu] .menu-list { inset-inline: auto 0; }
-}
-@media (min-width: 768px) {
-  .data-actions > [data-more-menu] { display: none; }
+  .data-actions > #data-trash, .data-actions > .data-learn { flex: 0 0 auto; }
+  .data-actions > #data-trash, .data-actions .learn-button { inline-size: var(--hit-min); padding-inline: 0; justify-content: center; }
+  .data-actions .data-learn .learn-reason { display: none; }
+  .data-trash-label, .data-actions .learn-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (max-width: 899px) {
   .add-buttons { display: none; }

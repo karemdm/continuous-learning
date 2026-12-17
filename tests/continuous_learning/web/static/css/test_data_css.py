@@ -49,3 +49,13 @@ def test_a_phone_shows_one_result_strip_of_data_at_a_time():
     css = (STATIC_DIR / "css" / "data.css").read_text(encoding="utf-8")
     assert "#data-report:has(~ #data-export > .export-card:not([hidden])) { display: none; }" in css
     assert css.index("@media (max-width: 767px) { #data-report:has(") > css.index(".report-actions")
+
+
+def test_a_phone_shows_trash_and_learn_as_icon_buttons_named_by_their_words():
+    css = read_static("css", "data.css")
+    phone = css.split("@media (max-width: 767px)")[1]
+    assert ".data-actions > #data-trash, .data-actions .learn-button { inline-size: var(--hit-min);" in phone
+    assert ".data-trash-label, .data-actions .learn-label { position: absolute;" in phone
+    assert "data-more-menu" not in css
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert 'id="data-trash" data-i18n-title="ui.data.trash.open"' in page and "data-more-menu" not in page
