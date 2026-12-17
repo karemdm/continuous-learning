@@ -143,7 +143,9 @@ export function buildFilters(s) {
 }
 
 /**
- * Build the Learn panel (the button in the toolbar and the card under it).
+ * Build the Learn panel (the button in the toolbar and the card under it). Boxes, polygons and masks have no Learn
+ * button in Data: theirs only opens Models > Train, which Label and Overview already offer; classes keep it, since
+ * Data labels them in batch.
  * @param {Object} s - the state of the page.
  */
 export function buildLearn(s) {
@@ -158,6 +160,8 @@ export function buildLearn(s) {
     onLearned: () => onLearned(s),
     onState: (data) => onModelState(s, data),
   });
-  q("#data-learn").append(s.learn.button);
+  if (!isObjectType(project.type)) {
+    q("#data-learn").append(s.learn.button);
+  }
   q("#data-learn-card").append(s.learn.card);
 }

@@ -80,7 +80,7 @@ def test_the_cutoffs_of_the_scope_replace_the_scores_of_the_image_and_the_place_
 def test_accept_all_asks_first_and_sends_nothing_until_the_person_accepts():
     found = run("""
     tally(2, 2, 0);
-    const off = [bar.element.querySelector(".threshold-accept"), bar.element.querySelector(".threshold-level")];
+    const off = [".threshold-accept", ".threshold-level"].map((name) => bar.element.querySelector(name));
     bar.askAcceptAll();
     const refused = bar.asking();
     tally(2, 2, 2);

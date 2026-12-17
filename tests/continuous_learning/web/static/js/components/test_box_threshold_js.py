@@ -30,7 +30,8 @@ def test_accept_in_batch_is_off_and_says_why_in_view_and_the_bar_has_no_per_imag
         """,
     )
     assert shown["described"] == shown["id"] and shown["off"] is True and shown["muted"] is True
-    assert shown["buttons"] == 1  # "Accept the Likely..." only: Mark complete accepts the Likely rest of the image
+    # "Accept the Likely..." only: Mark complete accepts the Likely rest of the image
+    assert shown["buttons"] == 1
     assert shown["why"] == [False, "ui.boxreview.accept_all.none"]
     assert shown["levels"] == ["likely", "uncertain"]  # the slider alone decides how many boxes are shown
 

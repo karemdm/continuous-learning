@@ -1,0 +1,1 @@
+- Data: boxes, polygons and masks have no Learn button in the header (Label and Overview open the training); classification keeps it.
