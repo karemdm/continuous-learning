@@ -360,6 +360,24 @@ export function groupNetworks(networks, reason) {
 }
 
 /**
+ * The place of a network in the order of a list: 0 the recommended one, 1 a usable one that learns from examples, 2 a
+ * fine-tuning one, 3 one that cannot be chosen.
+ * @param {Object} network - the network.
+ * @param {Function} reason - gives why a network cannot be chosen now, or null.
+ * @param {string} kind - the kind of the chosen device.
+ * @returns {number} the rank.
+ */
+function networkRank(network, reason, kind) {
+  if (reason(network) !== null) {
+    return 3;
+  }
+  if ((network.recommended_for ?? []).includes(kind)) {
+    return 0;
+  }
+  return network.approach === FINETUNE ? 2 : 1;
+}
+
+/**
  * Order the networks of a list: the recommended one, then the usable ones (those that learn from examples before the
  * fine-tuning ones), then the ones that cannot be chosen; each part keeps the order given.
  * @param {Array<Object>} networks - the networks.
@@ -368,16 +386,8 @@ export function groupNetworks(networks, reason) {
  * @returns {Array<Object>} a sorted copy.
  */
 export function orderNetworks(networks, reason, kind) {
-  const rank = (network) => {
-    if (reason(network) !== null) {
-      return 3;
-    }
-    if ((network.recommended_for ?? []).includes(kind)) {
-      return 0;
-    }
-    return network.approach === FINETUNE ? 2 : 1;
-  };
-  return networks.map((network, index) => ({ network, index })).sort((a, b) => rank(a.network) - rank(b.network) || a.index - b.index).map((item) => item.network);
+  const rank = (item) => networkRank(item.network, reason, kind);
+  return networks.map((network, index) => ({ network, index })).sort((a, b) => rank(a) - rank(b) || a.index - b.index).map((item) => item.network);
 }
 
 /**

@@ -29,6 +29,7 @@ let state = { kind: "projects", projectId: null, section: null, name: "" };
 let peek = false;
 let drawer = false;
 let projectMenu = null;
+let layout = "";
 
 /**
  * Tell whether a media query matches now.
@@ -179,28 +180,34 @@ function drawProjectList(projects, filter) {
 }
 
 /**
+ * Open the project switcher: clear the search, draw the list known and read it again.
+ * @param {{projects: Array<{id: string, name: string}>, search: HTMLInputElement}} s - the projects listed and the
+ *   search box.
+ */
+function openProjectMenu(s) {
+  s.search.value = "";
+  drawProjectList(s.projects, "");
+  api("/api/projects", { quiet: true }).then(
+    (listing) => {
+      s.projects = [...listing.projects].reverse();
+      drawProjectList(s.projects, s.search.value);
+    },
+    () => {},
+  );
+}
+
+/**
  * Connect the project switcher: it lists the projects (newest first) each time it opens, with a search box.
  */
 function initProjectSwitcher() {
-  let projects = [];
-  const search = document.getElementById("project-search");
+  const s = { projects: [], search: document.getElementById("project-search") };
   projectMenu = createPopover({
     wrapper: document.getElementById("project-switch"),
     button: document.getElementById("project-switcher"),
     panel: document.getElementById("project-menu"),
-    onOpen: () => {
-      search.value = "";
-      drawProjectList(projects, "");
-      api("/api/projects", { quiet: true }).then(
-        (listing) => {
-          projects = [...listing.projects].reverse();
-          drawProjectList(projects, search.value);
-        },
-        () => {},
-      );
-    },
+    onOpen: () => openProjectMenu(s),
   });
-  search.addEventListener("input", () => drawProjectList(projects, search.value));
+  s.search.addEventListener("input", () => drawProjectList(s.projects, s.search.value));
   document.getElementById("project-menu").addEventListener("click", (event) => {
     if (event.target.closest("a")) {
       projectMenu.close(false);
@@ -225,6 +232,16 @@ function initMore() {
 }
 
 /**
+ * Start the sidebar over after a resize or a rotation, so no drawer or peek is left half open.
+ */
+function restartSidebar() {
+  drawer = false;
+  peek = false;
+  layout = layoutKey();
+  syncSidebar();
+}
+
+/**
  * Start the navigation: the collapse button, the drawer of a phone and the sheets.
  */
 export function initSidebar() {
@@ -244,20 +261,14 @@ export function initSidebar() {
       document.getElementById("open-drawer").focus();
     }
   });
-  let layout = layoutKey();
-  const restart = () => {
-    drawer = false;
-    peek = false;  // a resize or a rotation starts the sidebar over, so no drawer or peek is left half open
-    layout = layoutKey();
-    syncSidebar();
-  };
+  layout = layoutKey();
   for (const query of [WIDE, PHONE]) {
-    window.matchMedia(query).addEventListener("change", restart);
+    window.matchMedia(query).addEventListener("change", restartSidebar);
   }
   // some windows resize without a media event: the layout is checked again on every resize
   window.addEventListener("resize", () => {
     if (layoutKey() !== layout) {
-      restart();
+      restartSidebar();
     }
   });
   initProjectSwitcher();
