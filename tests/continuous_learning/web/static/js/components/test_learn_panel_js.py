@@ -1,17 +1,88 @@
+# ruff: noqa: E501 (lines of JavaScript)
+import json
+
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import (
+    STATIC_DIR,
+    needs_node,
     read_data_page,
     read_label_css,
     read_label_screen,
     read_static,
 )
 
-from continuous_learning.web.pages import STATIC_DIR
+MODULE = ("components", "learn-panel.js")
+EN_TEXTS = json.dumps(str(STATIC_DIR.parents[1] / "i18n" / "en.json"))
+I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
+
+# the server of the panel: `routes` maps a part of the path to [status, body] or to a function of the request
+PANEL = (
+    """
+globalThis.location = { hash: "" };
+const toasts = document.createElement("div");
+toasts.setAttribute("id", "toasts");
+document.body.append(toasts);
+const requests = [];
+const card = (number, extra = {}) => ({ number, family: "f1", variant: "v1", head: "linear", support: { n: 10 }, measure: { status: "none", n: 0 }, ...extra });
+const state = (extra = {}) => ({ can_learn: true, classes_ready: 2, new_since_last: 0, per_class: {}, min_classes: 2, ...extra });
+const routes = {
+  "/api/families": [200, { families: [{ id: "f1", functionality: "classification" }, { id: "f2", functionality: "anomaly" }] }],
+  "/models": [200, { models: [], current: null, state: state() }],
+  "/api/jobs?project": [200, { jobs: [] }],
+};
+const answer = (path, request) => {
+  const found = Object.keys(routes).filter((part) => path.includes(part)).sort((a, b) => b.length - a.length)[0];
+  const value = found === undefined ? [404, {}] : routes[found];
+  return typeof value === "function" ? value(request) : value;
+};
+globalThis.fetch = async (url, init = {}) => {
+  const path = String(url);
+  if (path.startsWith("/api/i18n/")) {
+    const { readFileSync } = await import("node:fs");
+    const texts = JSON.parse(readFileSync("""
+    + EN_TEXTS
+    + """, "utf-8"));
+    return { ok: true, status: 200, json: async () => texts, headers: new Headers() };
+  }
+  const request = { path, method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null };
+  requests.push(request);
+  const [status, body] = answer(path, request);
+  return { ok: status < 300, status, json: async () => body, headers: new Headers() };
+};
+const settle = async () => { for (let i = 0; i < 20; i += 1) await tick(); };
+const panelOf = async (options = {}) => {
+  const learned = [];
+  const panel = mod.createLearnPanel({ projectId: "p1", type: "classification", signal: new AbortController().signal, onLearned: (result) => learned.push(result), ...options });
+  document.body.append(panel.button, panel.card);
+  await settle();
+  return { panel, learned, button: panel.button.querySelector(".learn-button"), reason: panel.button.querySelector(".learn-reason") };
+};
+const label = (button) => button.querySelector(".learn-label").textContent;
+const paths = () => requests.map((r) => `${r.method} ${r.path}`);
+const english = async () => (await import("""
+    + I18N_URL
+    + """)).setLanguage("en", false);
+"""
+)
 
 
-def test_label_folds_the_model_banner_and_puts_the_answer_strip_under_the_image_on_a_phone():
-    panel = read_static("js", "components", "learn-panel.js")
-    fold = read_static("js", "components", "learn-fold.js")
-    assert 'el("details", { class: "learn-fold"' in panel and "ui.learn.fold.details" in fold
+@needs_node
+def test_label_folds_the_model_banner_into_one_line_with_details():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/models"] = [200, { models: [card(1)], current: null, state: state({ new_since_last: 3 }) }];
+        const { panel } = await panelOf({ fold: true });
+        const folded = panel.card.querySelector("details.learn-fold");
+        return [Boolean(folded), folded.open, folded.querySelector(".learn-summary-more").textContent, panel.card.classList.contains("is-folded")];
+        """,
+    )
+    assert shown == [True, True, "ui.learn.fold.details", True]
+
+
+def test_label_asks_for_the_folded_panel_and_the_answer_strip_sits_under_the_image_on_a_phone():
+    # the options of a whole screen and the style sheet: no runtime equivalent in Node
     assert "fold: true" in read_label_screen()
     assert "ui.review.segment_short.review" in read_static("js", "components", "review-filter.js")
     css = read_label_css()
@@ -24,99 +95,224 @@ def test_label_folds_the_model_banner_and_puts_the_answer_strip_under_the_image_
     assert ".label-stage-top > .label-current:has(.answer-buttons) { grid-row: 5;" in phone
 
 
+@needs_node
 def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again():
-    panel = read_static("js", "components", "learn-panel.js")
-    assert "async function adopt(s)" in panel and "findActiveJob(s.projectId" in panel
-    assert "item.params.learn_type === type" in panel  # the embedding that queues the learning counts too
-    assert "adopt(s);" in panel and "await finish(s, ended);" in panel
-
-
-def test_the_learn_panel_reads_the_models_state_when_it_is_created_so_the_button_is_right_on_opening():
-    panel = read_static("js", "components", "learn-panel.js")
-    assert "refresh(s);\n  adopt(s);\n  return {" in panel
-    label = read_label_screen()
-    assert "createLearnPanel(" in label  # Label relies on the panel's own first read
-
-
-def test_the_learn_result_line_describes_the_current_version_not_the_newest():
-    panel = read_static("js", "components", "learn-panel.js")
-    assert "card.number === s.info?.current" in panel and "resultLine(shown)" in panel
-    assert "resultLine(newest)" not in panel
-
-
-def test_a_finished_learning_links_to_its_version_and_models_opens_it_in_versions():
-    panel = read_static("js", "components", "learn-panel.js")
-    assert 'actionLabel: t("ui.learn.see_version"' in panel and "s.onOpenVersion(number)" in panel
-    assert 'writeSetting(`models_tab_${s.projectId}`, "versions")' in panel
-    assert "onOpenVersion: (number) => ctx.openVersion(number)" in read_static(
-        "js", "components", "train-panel.js"
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        // the embedding that queues the learning counts too
+        routes["/api/jobs?project"] = [200, { jobs: [{ id: "e1", kind: "ml_embed", state: "running", params: { learn_type: "classification" } }] }];
+        routes["/api/jobs/e1"] = [200, { id: "e1", kind: "ml_embed", state: "done", result: { next_job: "l1" } }];
+        routes["/api/jobs/l1"] = [200, { id: "l1", kind: "learn_and_suggest", state: "done", result: { model: 1 } }];
+        const { learned, panel } = await panelOf();
+        return { followed: paths().filter((p) => p.startsWith("GET /api/jobs/")), learned, busy: panel.busy() };
+        """,
     )
+    assert shown == {
+        "followed": ["GET /api/jobs/e1", "GET /api/jobs/l1"],
+        "learned": [{"model": 1}],
+        "busy": False,
+    }
 
 
+@needs_node
+def test_the_learn_panel_reads_the_models_state_when_it_is_created_so_the_button_is_right_on_opening():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/models"] = [200, { models: [card(1)], current: 1, state: state() }];
+        const { button } = await panelOf();
+        return [label(button), button.disabled, paths().some((p) => p.includes("/types/classification/models"))];
+        """,
+    )
+    assert shown == ["ui.learn.button_again", False, True]
+    assert "createLearnPanel(" in read_label_screen()  # Label relies on the panel's own first read
+
+
+@needs_node
+def test_the_learn_result_line_describes_the_current_version_not_the_newest():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const measured = { status: "measured", n: 20, auroc: { value: 0.9, low: 0.8, high: 0.95 } };
+        routes["/models"] = [200, { models: [card(2), card(1, { measure: measured })], current: 1, state: state() }];
+        const { panel } = await panelOf();
+        const line = panel.card.querySelector(".learn-line").textContent;
+        return [panel.latest().number, line.includes("ui.learn.result.measured_auroc"), line.includes("ui.learn.result.none")];
+        """,
+    )
+    assert shown == [1, True, False]
+
+
+@needs_node
+def test_a_finished_learning_links_to_its_version_and_models_opens_it_in_versions():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/learn"] = [200, { id: "l1", kind: "learn_and_suggest", state: "queued" }];
+        routes["/api/jobs/l1"] = [200, { id: "l1", kind: "learn_and_suggest", state: "done", result: { model: 3 } }];
+        const opened = [];
+        const learn = async (options) => {
+          const { button } = await panelOf(options);
+          button.click();
+          await settle();
+          const action = [...document.querySelectorAll("button")].find((b) => b.textContent === "ui.learn.see_version");
+          action.click();
+          action.remove();
+        };
+        await learn({ onOpenVersion: (number) => opened.push(number) });
+        await learn({});
+        return [opened, localStorage.getItem("cl.models_tab_p1"), location.hash];
+        """,
+    )
+    assert shown == [[3], "versions", "#/p/p1/models"]
+    train = read_static("js", "components", "train-panel.js")
+    assert "onOpenVersion: (number) => ctx.openVersion(number)" in train  # Models shows it in Versions
+
+
+@needs_node
 def test_the_learn_panel_checks_the_kind_before_it_calls_the_models_route():
-    panel = read_static("js", "components", "learn-panel.js")
-    check = panel.index("learnsKind(answer.families, type)")
-    assert check < panel.index("${base}/models"), "the models route must come after the family check"
-    assert "learnable === false" in panel and "ui.learn.reason.later" in panel
-    assert "button.disabled = later || s.running !== null" in panel
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/api/families"] = [200, { families: [{ id: "f1", functionality: "detection" }] }];
+        const { button, reason } = await panelOf();
+        return [paths().some((p) => p.includes("/models")), button.disabled, reason.textContent];
+        """,
+    )
+    assert shown == [False, True, "ui.learn.reason.later"]
 
 
+@needs_node
 def test_the_header_learn_button_gives_the_reason_as_title_and_description():
-    panel = read_static("js", "components", "learn-panel.js")
-    assert 's.button.setAttribute("aria-describedby", s.reason.id);' in panel
-    assert "button.title = [why || (newest" in panel and "ui.learn.help" in panel
-    assert 'const why = later ? t("ui.learn.reason.later")' in panel
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const { button, reason } = await panelOf();
+        const ready = [button.title, reason.hidden];
+        routes["/models"] = [200, { models: [], current: null, state: state({ can_learn: false, classes_ready: 1 }) }];
+        const few = await panelOf({ projectId: "p2" });
+        return { ready, described: few.button.getAttribute("aria-describedby") === few.reason.id, title: few.button.title, reason: [few.reason.textContent, few.reason.title], disabled: few.button.disabled };
+        """,
+    )
+    assert shown["ready"] == ["ui.learn.help", True]
+    assert shown["described"] is True and shown["disabled"] is True
+    assert shown["title"] == "ui.learn.reason.few" and shown["reason"] == ["ui.learn.reason.few"] * 2
 
 
-def test_data_opens_with_its_header_compacted_and_the_version_box_closed():
-    """The header of Data took rows above the images: version box open, filters on two rows."""
-    panel = read_static("js", "components", "learn-panel.js")
-    assert "s.folded.open = fresh && s.openFold;" in read_static("js", "components", "learn-fold.js")
+@needs_node
+def test_data_opens_with_the_version_box_closed_while_label_opens_it_on_new_examples():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/models"] = [200, { models: [card(1)], current: null, state: state({ new_since_last: 4 }) }];
+        const open = async (openFold) => (await panelOf({ fold: true, openFold })).panel.card.querySelector("details.learn-fold").open;
+        return [await open(false), await open(true)];
+        """,
+    )
+    assert shown == [False, True]
     assert "openFold: false," in read_static("js", "components", "data", "data-build.js")
-    css = read_static("css", "data.css")
-    # the counts share the line of the title; the reason of a disabled button is one line, whole in a tooltip
+
+
+def test_data_has_its_header_compacted_and_its_filters_behind_a_button():
+    """The header of Data took rows above the images: the counts share the line of the title."""
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     assert '<header class="page-head page-head-actions data-head">' in page
     assert '<div class="data-title">' in page
-    assert "reason.title = reason.textContent = why || missing;" in panel
-    # at every width the filters sit behind the Filters button, in a panel that opens under the toolbar
+    css = read_static("css", "data.css")
     assert ".library-bar[data-open] .library-controls { display: flex; }" in css
     assert "#select-all { margin-inline-start: auto; }" in css
-    # "No image is kept to measure" is one line that can be closed, remembered per project and type
-    bar = read_static("js", "components", "reference-bar.js")
-    assert "reference_none_closed_${projectId}_${type}" in bar and "(none && closed)" in bar
 
 
-def test_data_sends_a_project_of_objects_to_train_instead_of_asking_for_a_learning():
+@needs_node
+def test_a_project_of_objects_opens_train_instead_of_asking_for_a_learning():
     """Boxes, polygons and masks learn in Models > Train; asking for a learning there failed."""
-    panel = read_static("js", "components", "learn-panel.js")
-    data = read_data_page()
-    act = panel.split("function act(s) {")[1].split("\n}")[0]
-    assert "if (!s.toTrain) {" in act and "openTrain(s.projectId);" in act and "start(s, false);" in act
-    assert "onclick: () => act(s) }" in panel and "onLearnOnce: () => act(s) }" in panel
-    train = read_static("js", "components", "learn-train.js")
-    assert 'writeSetting(`models_tab_${projectId}`, "train")' in train
-    assert "toTrain: isObjectType(project.type)" in data
-    assert "line.textContent = shown && !s.compact && !s.toTrain" in panel
-    assert "button.title = t(`${trainKey(s.type)}.help`);" in panel
-    assert 'SHAPE_TYPES.has(type) ? "ui.learn.to_train_shapes" : "ui.learn.to_train"' in train
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/api/families"] = [200, { families: [{ id: "f1", functionality: "detection" }, { id: "f3", functionality: "segmentation" }] }];
+        routes["/models"] = [200, { models: [card(1)], current: null, state: state() }];
+        const { button, panel } = await panelOf({ type: "detection", toTrain: true });
+        button.click();
+        await settle();
+        const shapes = await panelOf({ projectId: "p2", type: "segmentation", toTrain: true });
+        return { label: label(button), title: button.title, line: panel.card.querySelector(".learn-line").textContent,
+          posted: paths().filter((p) => p.startsWith("POST")), tab: localStorage.getItem("cl.models_tab_p1"),
+          hash: location.hash, shapes: [label(shapes.button), shapes.button.title] };
+        """,
+    )
+    assert shown["label"] == "ui.learn.to_train" and shown["title"] == "ui.learn.to_train.help"
+    assert shown["line"] == "" and shown["posted"] == []
+    assert shown["tab"] == "train" and shown["hash"] == "#/p/p1/models"
+    assert shown["shapes"] == ["ui.learn.to_train_shapes", "ui.learn.to_train_shapes.help"]
+    assert "toTrain: isObjectType(project.type)" in read_data_page()
 
 
+@needs_node
 def test_the_failure_of_a_learning_can_be_closed():
     """The failure has a Close button and goes when the next learning starts."""
-    panel = read_static("js", "components", "learn-panel.js")
-    failure = panel.split("function paintFailure(s) {")[1].split("\n}")[0]
-    assert 'onclick: () => dismissFailure(s) }, icon("close")' in failure
-    dismiss = panel.split("function dismissFailure(s) {")[1]
-    assert 'Object.assign(s, { failure: null, failureCode: "" });' in dismiss
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/learn"] = [500, { code: "boom", params: {} }];
+        const { button, panel } = await panelOf();
+        button.click();
+        await settle();
+        const failure = panel.card.querySelector(".learn-failure");
+        const before = [failure.hidden, failure.querySelector(".mono")?.textContent];
+        failure.querySelector(".learn-failure-close").click();
+        return [before, failure.hidden, failure.childNodes.length];
+        """,
+    )
+    assert shown == [[False, "boom"], True, 0]
 
 
+@needs_node
+def test_a_learning_with_nothing_new_asks_and_learns_again_on_purpose():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/learn"] = (request) => request.body.again ? [200, { id: "l1", kind: "learn_and_suggest", state: "queued" }] : [409, { code: "nothing_new", params: { model: 2 } }];
+        routes["/api/jobs/l1"] = [200, { id: "l1", kind: "learn_and_suggest", state: "done", result: { model: 3 } }];
+        const { button, learned } = await panelOf();
+        button.click();
+        await settle();
+        const dialog = document.querySelector("dialog");
+        const asked = dialog.textContent.includes("ui.learn.same.title");
+        [...dialog.querySelector(".dialog-foot").querySelectorAll("button")].at(-1).click();
+        await settle();
+        return { asked, bodies: requests.filter((r) => r.method === "POST").map((r) => [r.body.consent, r.body.again]), learned };
+        """,
+    )
+    assert shown["asked"] is True
+    assert shown["bodies"] == [[False, False], [False, True]] and shown["learned"] == [{"model": 3}]
+
+
+@needs_node
 def test_the_learn_button_of_the_anomaly_type_counts_its_normal_images():
-    panel = read_static("js", "components", "learn-panel.js")
-    assert "item.reserved === true" in panel
-    assert "learnLabel(s, newest, state)" in panel
-    words = read_static("js", "components", "learn-texts.js")
-    assert 's.type === "anomaly" && state' in words
-    assert "state.per_class[s.normalId]" in words
-    assert 't("ui.learn.button_normal", { count, shown: formatNumber(count) })' in words
-    assert 't("ui.learn.button_again_normal"' in words
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        await english();
+        routes["/classes"] = [200, { classes: [{ id: "a1", reserved: false }, { id: "n1", reserved: true }] }];
+        routes["/models"] = [200, { models: [], current: null, state: state({ per_class: { n1: 7, a1: 2 }, min_classes: 1 }) }];
+        const first = label((await panelOf({ type: "anomaly" })).button);
+        routes["/models"] = [200, { models: [card(1)], current: 1, state: state({ per_class: { n1: 1 }, min_classes: 1 }) }];
+        const again = label((await panelOf({ projectId: "p2", type: "anomaly" })).button);
+        return [first, again];
+        """,
+    )
+    first, again = shown
+    assert "7" in first and "2" not in first
+    assert "1" in again and "2" in again  # one Normal image, for version m2

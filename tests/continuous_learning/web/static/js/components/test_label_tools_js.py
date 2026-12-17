@@ -1,27 +1,50 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import re
 
-from tests.continuous_learning.web.page_helpers import read_label_screen, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_label_screen
+
+MODULE = ("components", "label-tools.js")
 
 
-def test_the_tool_rail_lists_only_tools_that_exist_and_the_tabs_only_panels_that_exist():
-    tools = read_static("js", "components", "label-tools.js")
-    assert re.search(r"export const TOOLS = \{\s*classification: \[\{", tools)
+@needs_node
+def test_the_tool_rail_lists_only_the_tools_of_each_type():
     # classification has one tool, detection Select, Box and Pan,
     # segmentation Select, Polygon, Brush, Eraser, Click-to-segment and Pan
-    assert tools.count('{ id: "') == 10
-    assert re.findall(r'\{ id: "([a-z]+)", icon', tools) == [
-        "select",
-        "polygon",
-        "brush",
-        "eraser",
-        "segment",
-        "pan",
-        "classify",
-        "select",
-        "box",
-        "pan",
-    ]
-    assert "segmentation: SHAPE_TOOLS" in tools and "instance_segmentation" not in tools
-    screen = read_label_screen()
-    ids = re.findall(r'\{ id: "([a-z]+)", label: "ui\.label\.(?:classes|tab\.[a-z]+)"', screen)
+    shown = dom_run(
+        MODULE,
+        """
+        const rail = mod.createToolRail({ items: mod.TOOLS.detection });
+        return { tools: Object.fromEntries(Object.entries(mod.TOOLS).map(([type, tools]) => [type, tools.map((tool) => tool.id)])),
+          buttons: rail.element.querySelectorAll(".tool-button").map((button) => button.dataset.tool) };
+        """,
+    )
+    assert shown["tools"] == {
+        "classification": ["classify"],
+        "detection": ["select", "box", "pan"],
+        "segmentation": ["select", "polygon", "brush", "eraser", "segment", "pan"],
+    }
+    assert shown["buttons"] == ["select", "box", "pan"]
+
+
+@needs_node
+def test_a_disabled_tool_stays_on_the_rail_with_its_reason():
+    shown = dom_run(
+        MODULE,
+        """
+        const clicks = [];
+        const rail = mod.createToolRail({ items: [{ id: "box", icon: "box", label: "ui.label.tool.box", caption: "ui.label.tool.box_short", onClick: () => clicks.push("box") }] });
+        const button = rail.element.querySelector(".tool-button");
+        rail.setPressed("box", true);
+        rail.setDisabled("box", true, "Why");
+        button.click();
+        return [button.getAttribute("aria-pressed"), button.getAttribute("aria-disabled"), button.title, clicks];
+        """,
+    )
+    assert shown == ["true", "true", "ui.label.tool.box. Why", ["box"]]
+
+
+def test_the_tabs_of_the_label_screen_list_only_panels_that_exist():
+    # the tabs are wired inside the whole Label screen, which does not run in Node
+    ids = re.findall(r'\{ id: "([a-z]+)", label: "ui\.label\.(?:classes|tab\.[a-z]+)"', read_label_screen())
     assert ids == ["classes", "info"]
