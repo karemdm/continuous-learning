@@ -164,7 +164,11 @@ def test_the_truth_is_painted_on_the_grid_and_moved_with_the_view_of_the_image(t
     family = worker.Family(spec_of(tmp_path))
     line = read_lines(Path(family.inputs["dataset"]))[0]
     masks, labels = family.truth_of(line)
-    assert masks.shape == (1, worker.FAKE_GRID, worker.FAKE_GRID) and labels.tolist() == [0]
+    assert masks.shape == (
+        1,
+        worker._rfdetr_seg_fake.FAKE_GRID,
+        worker._rfdetr_seg_fake.FAKE_GRID,
+    ) and labels.tolist() == [0]
     flipped, _ = family.truth_of(line, worker._det_augment.View(mirror=True))
     assert np.array_equal(flipped[0], masks[0][:, ::-1]) and not np.array_equal(flipped, masks)
     turned, _ = family.truth_of(line, worker._det_augment.View(turns=1))
@@ -247,7 +251,7 @@ def test_export_writes_a_stand_in_and_skips_the_check_with_the_numpy_engine(tmp_
     }
     result = worker.Family(spec).export(session()[0])
     assert (result["file"], result["layout"], result["check"]) == ("model.onnx", "queries", "skipped")
-    assert result["grid"] == worker.FAKE_GRID and (tmp_path / "x" / "model.onnx").is_file()
+    assert result["grid"] == worker._rfdetr_seg_fake.FAKE_GRID and (tmp_path / "x" / "model.onnx").is_file()
 
 
 @pytest.mark.ml
