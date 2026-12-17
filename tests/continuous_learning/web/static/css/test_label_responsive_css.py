@@ -43,3 +43,11 @@ def test_a_phone_folds_the_label_header_and_docks_the_classes_above_the_bottom_b
     dock = phone[phone.index('.label-app[data-kind="classes"] .label-picker-host {') :]
     assert "position: fixed;" in dock
     assert "inset-block-end: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));" in dock
+
+
+def test_a_phone_folds_the_status_chips_and_issues_so_the_image_comes_first():
+    css = read_static("css/label-responsive.css")
+    phone = css[css.index("@media (max-width: 767px)") :]
+    closed = '.label-app:not([data-head="open"])'
+    assert f'{closed} :is(.review-status-note, .label-issues-open[aria-pressed="false"]),' in phone
+    assert f'{closed} .review-statuses:has(> .is-all[aria-pressed="true"]) {{ display: none; }}' in phone

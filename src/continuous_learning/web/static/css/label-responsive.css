@@ -111,6 +111,10 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   .label-head > .label-progress { flex: 1 1 100%; }
   .label-head:not([data-head="open"]) > :is(#label-goal, #label-learn, #label-auto) { display: none; }
   .label-app:not([data-head="open"]) :is(.review-order, .label-check-open, .review-learn-first) { display: none; }
+  /* the filters of the queue took 255 px over the image: the three states stay; the status chips, their note and
+     Issues wait behind ⋯ while they filter nothing (a status that is on stays in view) */
+  .label-app:not([data-head="open"]) :is(.review-status-note, .label-issues-open[aria-pressed="false"]),
+  .label-app:not([data-head="open"]) .review-statuses:has(> .is-all[aria-pressed="true"]) { display: none; }
   /* classes of the whole image: the class buttons are a strip fixed above the bottom bar, so one image and its
      classes fit the screen; the bar of the image keeps one row (a pinch zooms, Fit goes back) */
   .label-app[data-kind="classes"] { --picture-min: 40dvh; padding-block-end: 8rem; }

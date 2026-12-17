@@ -1,0 +1,1 @@
+- Label on a phone: the image starts higher because the status chips, their note and Issues fold behind the ⋯ button while they filter nothing; a status that is on stays in view.
