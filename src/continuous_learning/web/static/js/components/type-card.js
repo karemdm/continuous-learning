@@ -9,7 +9,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 
 /** The icon of each type, in `shell/icons.js`. */
-const TYPE_ICONS = { classification: "tag", detection: "box", segmentation: "segment", anomaly: "warning" };
+export const TYPE_ICONS = { classification: "tag", detection: "box", segmentation: "segment", anomaly: "warning" };
 
 /**
  * Build the card of a type.

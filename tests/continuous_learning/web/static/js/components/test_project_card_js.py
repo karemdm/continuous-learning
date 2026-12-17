@@ -123,3 +123,21 @@ def test_a_whole_project_is_imported_from_the_header_of_the_list():
     assert "openArchiveImportDialog((job) => follow(s, job))" in panel
     assert "await s.refresh(ended.result.project)" in panel  # the new project is highlighted in the list
     assert "readSetting(DISMISSED_KEY" in panel  # a hidden report does not come back
+
+
+@needs_node
+def test_a_project_shows_its_id_and_a_tag_with_the_colour_and_icon_of_each_type():
+    shown = dom_run(
+        MODULE,
+        CARD
+        + """
+        const two = { ...project, typeList: [{ id: "detection", labeled: 1 }, { id: "anomaly", labeled: 0 }] };
+        const read = (node) => ({
+          id: node.querySelector(".project-id").textContent,
+          tags: node.querySelectorAll(".type-tag").map((tag) => [tag.dataset.type, Boolean(tag.querySelector("svg")), tag.textContent.length > 0]),
+        });
+        return { row: read(mod.projectRow(two, actions)), tile: read(mod.projectCard(two, actions)) };
+        """,
+    )
+    expected = {"id": "p1", "tags": [["detection", True, True], ["anomaly", True, True]]}
+    assert shown["row"] == expected and shown["tile"] == expected

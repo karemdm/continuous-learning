@@ -1,17 +1,21 @@
 /**
  * The two ways to show a project in the Projects list: a table row (the default) and a tile. Both give the
- * name as a link, the annotation types, the classes as plain swatches, the counts, the date and the actions menu.
+ * name as a link with the id of the project (the one of the addresses and the command line), the annotation types
+ * as tags with the colour and the icon of each type, the classes as plain swatches, the counts, the date and the
+ * actions menu.
  * @module components/project-card
  */
 
 import { el } from "../shell/dom.js";
 import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
 import { labelableImages, progressFraction } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
 import { classSwatch } from "./class-chip.js";
 import { createMenu } from "./menu.js";
 import { projectCover } from "./project-cover.js";
+import { TYPE_ICONS } from "./type-card.js";
 
 const MAX_SWATCHES = 6;
 
@@ -94,12 +98,24 @@ function swatches(project) {
 }
 
 /**
- * Build the badges of the annotation types of a project.
+ * Build the tags of the annotation types of a project: the colour and the icon of each type, and its name (the
+ * type is never told by colour alone).
  * @param {Object} project - the project with its `typeList`.
- * @returns {HTMLElement[]} one badge per type.
+ * @returns {HTMLElement[]} one tag per type.
  */
-function typeBadges(project) {
-  return project.typeList.map((type) => el("span", { class: "badge badge-brand", text: t(`ui.type.${type.id}.chip`) }));
+export function typeTags(project) {
+  return project.typeList.map((type) =>
+    el("span", { class: "type-tag", "data-type": type.id }, icon(TYPE_ICONS[type.id] ?? "layers"), el("span", { text: t(`ui.type.${type.id}.chip`) })),
+  );
+}
+
+/**
+ * Build the id of a project, as the addresses and the command line know it.
+ * @param {Object} project - the project.
+ * @returns {HTMLElement} the small id.
+ */
+function projectId(project) {
+  return el("span", { class: "project-id", text: project.id, title: t("ui.projects.id") });
 }
 
 /**
@@ -124,10 +140,11 @@ export function projectRow(project, actions) {
       "th",
       { scope: "row", class: "project-row-name" },
       el("a", { class: "hit", href: projectHref(project.id), text: project.name }),
+      projectId(project),
       project.description ? el("span", { class: "project-row-desc muted", text: project.description }) : null,
       summary,
     ),
-    el("td", { class: "cell-type" }, el("span", { class: "cell-badges" }, ...typeBadges(project))),
+    el("td", { class: "cell-type" }, el("span", { class: "cell-badges" }, ...typeTags(project))),
     el("td", { class: "cell-classes" }, swatches(project)),
     el("td", { class: "num cell-images", text: project.images === null ? "–" : formatNumber(project.images) }),
     el("td", { class: "num cell-labeled", text: labeledText(project) }),
@@ -152,11 +169,11 @@ export function projectCard(project, actions) {
     el(
       "header",
       { class: "project-card-head" },
-      el("h2", { class: "project-name" }, el("a", { href: projectHref(project.id), text: project.name })),
+      el("h2", { class: "project-name" }, el("a", { href: projectHref(project.id), text: project.name }), projectId(project)),
       projectMenu(project, actions),
     ),
     project.description ? el("p", { class: "project-desc", text: project.description }) : null,
-    el("div", { class: "cell-badges" }, ...typeBadges(project)),
+    el("div", { class: "cell-badges" }, ...typeTags(project)),
     count ? swatches(project) : null,
     el(
       "p",

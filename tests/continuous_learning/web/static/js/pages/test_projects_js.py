@@ -1,6 +1,6 @@
 import re
 
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
 
 
 def test_the_projects_list_is_a_table_with_search_sort_and_a_remembered_view(client):
@@ -20,3 +20,26 @@ def test_a_new_project_opens_after_it_is_created():
     create = script[script.index("const create = () =>") : script.index('root.querySelector("#new-project")')]
     assert "openProject(project.id);" in create and "refresh(project.id)" not in create
     assert 'rename: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id))' in script
+
+
+@needs_node
+def test_the_search_finds_a_project_by_its_id_and_the_type_chips_count_and_keep_one_type():
+    names = "visibleProjects, typeCounts"
+    expression = """(() => {
+  const project = (id, name, types) => ({ id, name, description: "", updated: "2026-12-0" + id.slice(-1), typeList: types.map((type) => ({ id: type })) });
+  const all = [project("p0001", "Cracks", ["classification"]), project("p0002", "Boards", ["detection", "segmentation"]), project("p0003", "Chips", ["detection"])];
+  const ids = (list) => list.map((item) => item.id);
+  return {
+    counts: typeCounts(all),
+    detection: ids(visibleProjects(all, "", "name", "detection")),
+    every: ids(visibleProjects(all, "", "name", "")),
+    byId: ids(visibleProjects(all, "p0003", "name")),
+    both: ids(visibleProjects(all, "boa", "name", "segmentation")),
+  };
+})()"""  # noqa: E501 (JavaScript lines)
+    result = node_json(("pages", "projects.js"), names, expression)
+    assert result["counts"] == [["classification", 1], ["detection", 2], ["segmentation", 1]]
+    assert result["detection"] == ["p0002", "p0003"] and result["every"] == ["p0002", "p0003", "p0001"]
+    assert result["byId"] == ["p0003"] and result["both"] == ["p0002"]
+    script = read_static("js", "pages", "projects.js")
+    assert 'readSetting("projects_type"' in script and 'writeSetting("projects_type"' in script

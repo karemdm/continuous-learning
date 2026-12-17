@@ -1,0 +1,1 @@
+- Projects: chips keep the projects of one type, with counts; each type has its own colour and icon; the id of a project is shown next to its name and found by the search.

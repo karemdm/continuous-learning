@@ -86,6 +86,9 @@
       <button type="button" data-view="tiles" aria-pressed="false" data-i18n="ui.projects.view.tiles">{{ t["ui.projects.view.tiles"] }}</button>
     </div>
   </div>
+  {#- one chip per annotation type the projects use, with its count; shown with two types or more -#}
+  <div class="projects-types" id="projects-types" role="group" aria-label="{{ t['ui.projects.types'] }}"
+       data-i18n-aria-label="ui.projects.types" hidden></div>
   <div class="table-frame table-scroll projects-frame" id="project-table-frame" hidden>
     <table class="table projects-table">
       <thead>
