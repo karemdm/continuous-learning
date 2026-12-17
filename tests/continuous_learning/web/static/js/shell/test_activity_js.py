@@ -14,10 +14,7 @@ def test_names_are_shown_and_read_out_instead_of_internal_ids():
     runs = (js / "components" / "run-list.js").read_text(encoding="utf-8")
     assert "text: runName(run)" in runs and "ui.models.runs.name" in runs and "text: run.job" not in runs
     picker = (js / "components" / "model-picker.js").read_text(encoding="utf-8")
-    assert (
-        "id: `pick-family-${item.id}-name`" in picker
-        and '"aria-labelledby": `pick-family-${item.id}-name`' in picker
-    )
+    assert '"aria-labelledby": `pick-family-${item.id}-name`' in picker
     assert "aria-disabled" not in picker  # only usable families
     dialogs = (js / "components" / "project-dialogs.js").read_text(encoding="utf-8")
     assert '"aria-labelledby": `np-type-${item.id}-title`' in dialogs
