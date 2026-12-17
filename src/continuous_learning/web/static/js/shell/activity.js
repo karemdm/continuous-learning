@@ -2,7 +2,8 @@
  * The activity button of the top bar: how many jobs of the queue are running or waiting, and a list of the jobs (what
  * and which step, which project, how far in that step) with the last finished, failed and cancelled ones under them,
  * each with its time, the error of a failed one and a link to what it made. Chips filter the list; the chip Versions
- * shows the history of the versions of the project open (`activity-versions.js`). It asks
+ * shows the history of the versions of the project open (`activity-versions.js`). Under the list, a link opens the
+ * Activity page (`pages/activity.js`) with every job and pages. It asks
  * `GET /api/jobs` every few seconds while the page is visible; a failed request is ignored, the next one tries again.
  * @module shell/activity
  */
@@ -16,12 +17,13 @@ import { t } from "./i18n.js";
 import { modelsHref, projectHref } from "./routes.js";
 
 const EVERY_MS = 3000;
-const ACTIVE = ["queued", "running"];
+/** The states of a job that is not finished. */
+export const ACTIVE = ["queued", "running"];
 const MAX_ROWS = 30;
 /** The chips of the list and the states each one keeps. */
-const FILTERS = { all: null, active: ACTIVE, done: ["done"], failed: ["failed", "cancelled"], versions: [] };
+export const FILTERS = { all: null, active: ACTIVE, done: ["done"], failed: ["failed", "cancelled"], versions: [] };
 /** The text of each chip. */
-const FILTER_TEXTS = { all: "ui.activity.filter.all", active: "ui.activity.filter.active", done: "ui.activity.filter.done", failed: "ui.activity.filter.failed", versions: "ui.activity.filter.versions" };
+export const FILTER_TEXTS = { all: "ui.activity.filter.all", active: "ui.activity.filter.active", done: "ui.activity.filter.done", failed: "ui.activity.filter.failed", versions: "ui.activity.filter.versions" };
 /** The text of the state of a finished job. */
 const STATE_TEXTS = { done: "ui.activity.state.done", failed: "ui.activity.state.failed", cancelled: "ui.activity.state.cancelled" };
 /** The jobs whose result is a page of the project, and that page. */
@@ -124,7 +126,7 @@ function stateText(job) {
  * @param {Object} job - the job of the API.
  * @returns {HTMLElement} the list item.
  */
-function jobRow(job) {
+export function jobRow(job) {
   const href = jobHref(job);
   const name = href ? el("a", { href, "data-activity-link": "", text: jobName(job) }) : el("span", { text: jobName(job) });
   const details = [
@@ -140,6 +142,16 @@ function jobRow(job) {
     el("span", { class: "activity-project muted", text: names.get(job.project) ?? job.project ?? "" }),
     el("span", { class: "activity-state muted", text: stateText(job) }),
   );
+}
+
+/**
+ * Keep the names of the projects, so a row says the name of its project and not its id.
+ * @param {Array<{id: string, name: string}>} projects - the projects of the API.
+ */
+export function rememberNames(projects) {
+  for (const project of projects) {
+    names.set(project.id, project.name);
+  }
 }
 
 /**
@@ -206,9 +218,7 @@ async function refreshActivity() {
   try {
     jobs = (await api(`/api/jobs?limit=${MAX_ROWS * 2}`, { quiet: true })).jobs;
     if (jobs.some((job) => job.project && !names.has(job.project))) {
-      for (const project of (await api("/api/projects", { quiet: true })).projects) {
-        names.set(project.id, project.name);
-      }
+      rememberNames((await api("/api/projects", { quiet: true })).projects);
     }
   } catch (error) {
     return;
@@ -239,12 +249,13 @@ function tickActivity() {
 export function initActivity() {
   const panel = document.getElementById("activity-panel");
   panel.querySelector(".activity-list").before(el("div", { class: "activity-filters", id: "activity-filters", role: "group" }));
-  createPopover({
+  const popover = createPopover({
     wrapper: document.getElementById("activity"),
     button: document.getElementById("activity-button"),
     panel,
     onOpen: openActivity,
   });
+  window.addEventListener("hashchange", () => popover.close(false));  // a link of the panel was followed
   document.addEventListener("visibilitychange", tickActivity);
   const timer = window.setInterval(tickActivity, EVERY_MS);
   window.addEventListener("pagehide", () => window.clearInterval(timer), { once: true });

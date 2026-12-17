@@ -509,6 +509,34 @@
   </section>
 </template>
 
+{#- the jobs of every project, with filters and pages (pages/activity.js) -#}
+<template id="view-activity">
+  <header class="page-head">
+    <div>
+      <h1 class="area-title" tabindex="-1" data-i18n="ui.activity.label">{{ t["ui.activity.label"] }}</h1>
+      <p class="muted" data-i18n="ui.activity.page.lead">{{ t["ui.activity.page.lead"] }}</p>
+    </div>
+  </header>
+  <div class="activity-toolbar">
+    <div class="chips activity-page-filters" id="activity-page-filters" role="group"
+         aria-label="{{ t['ui.activity.filter.label'] }}" data-i18n-aria-label="ui.activity.filter.label"></div>
+    <label class="activity-project-pick">
+      <span class="field-label" data-i18n="ui.activity.page.project">{{ t["ui.activity.page.project"] }}</span>
+      <select class="input" id="activity-page-project"></select>
+    </label>
+  </div>
+  <section class="card activity-page-card">
+    <ul class="activity-list activity-page-list" id="activity-page-list" aria-live="polite"></ul>
+    <nav class="activity-pager" id="activity-pager" aria-label="{{ t['ui.activity.page.pages'] }}" data-i18n-aria-label="ui.activity.page.pages">
+      <span class="muted" id="activity-page-range" role="status"></span>
+      <span class="activity-pager-buttons">
+        <button type="button" class="btn btn-secondary btn-sm" id="activity-page-prev" data-i18n="ui.activity.page.previous">{{ t["ui.activity.page.previous"] }}</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="activity-page-next" data-i18n="ui.activity.page.next">{{ t["ui.activity.page.next"] }}</button>
+      </span>
+    </nav>
+  </section>
+</template>
+
 <template id="view-settings">
   <header class="page-head">
     <h1 class="area-title" tabindex="-1" data-i18n="ui.nav.app_settings">{{ t["ui.nav.app_settings"] }}</h1>

@@ -1,0 +1,131 @@
+# ruff: noqa: E501 (lines of JavaScript)
+import json
+
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, node_json
+
+MODULE = ("pages", "activity.js")
+
+SETUP = (
+    "const i18n = await import("
+    + json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
+    + """);
+const words = {
+  "ui.activity.kind.ml_train": "Training", "ui.activity.state.done": "Done", "ui.activity.state.failed": "Failed",
+  "ui.activity.filter.all": "All", "ui.activity.filter.active": "Running", "ui.activity.filter.done": "Done",
+  "ui.activity.filter.failed": "Failed", "ui.activity.filter.versions": "Versions",
+  "ui.activity.none": "Nothing", "ui.activity.none_here": "None here", "ui.loading": "Loading",
+  "ui.activity.page.all_projects": "All projects", "ui.activity.page.range": "{first}-{last} of {total}",
+  "ui.activity.page.versions_pick": "Pick a project", "ui.activity.versions.made": "m{model} made",
+  "ui.activity.versions.none": "no history",
+};
+const calls = [];
+let total = 60;
+globalThis.fetch = async (path) => {
+  const url = String(path);
+  calls.push(url);
+  let data = words;
+  if (url.startsWith("/api/jobs")) {
+    const offset = Number(new URL(url, "http://x").searchParams.get("offset"));
+    const count = Math.max(0, Math.min(25, total - offset));
+    data = { jobs: Array.from({ length: count }, (_, n) => ({ id: `j${offset + n}`, kind: "ml_train", project: "p0002", state: "done", params: {} })), total };
+  } else if (url === "/api/projects") {
+    data = { projects: [{ id: "p0002", name: "Boards", types: ["detection"] }, { id: "p0001", name: "Apples", types: ["classification"] }] };
+  } else if (url.endsWith("/version-history")) {
+    data = { events: [{ event: "made", type: "detection", version: 1, at: "2026-12-01T10:00:00Z" }], notes: {} };
+  }
+  return { ok: true, status: 200, headers: { get: () => null }, json: async () => data };
+};
+const addresses = [];
+window.location = { hash: "" };
+window.history = { replaceState: (state, title, href) => { addresses.push(href); window.location.hash = href; } };
+window.setInterval = () => 1;
+window.clearInterval = () => {};
+await i18n.setLanguage("en", false);
+const root = document.createElement("div");
+document.body.append(root);
+const make = (tag, id) => { const node = document.createElement(tag); node.setAttribute("id", id); root.append(node); return node; };
+for (const [tag, id] of [["div", "activity-page-filters"], ["select", "activity-page-project"], ["ul", "activity-page-list"], ["nav", "activity-pager"], ["span", "activity-page-range"], ["button", "activity-page-prev"], ["button", "activity-page-next"]]) make(tag, id);
+const settle = async () => { for (let n = 0; n < 8; n += 1) await tick(); };
+const $ = (id) => root.querySelector(`#${id}`);
+const chip = (name) => root.querySelector(`[data-activity-filter="${name}"]`);
+const rows = () => $("activity-page-list").children.map((row) => row.textContent);
+"""
+)
+
+
+@needs_node
+def test_the_choice_is_read_from_and_written_to_the_address_and_asks_the_jobs_of_its_page():
+    names = "readChoice, choiceHref, jobsPath"
+    expression = """(() => ({
+  read: [readChoice("#/activity"), readChoice("#/activity?show=failed&project=p0003&page=3"), readChoice("#/activity?show=nope&project=x&page=-1")],
+  href: [choiceHref({ show: "all", project: "", page: 1 }), choiceHref({ show: "done", project: "p0001", page: 2 })],
+  path: [jobsPath({ show: "all", project: "", page: 1 }), jobsPath({ show: "failed", project: "p0001", page: 3 })],
+}))()"""
+    result = node_json(MODULE, names, expression)
+    assert result["read"] == [
+        {"show": "all", "project": "", "page": 1},
+        {"show": "failed", "project": "p0003", "page": 3},
+        {"show": "all", "project": "", "page": 1},
+    ]
+    assert result["href"] == ["#/activity", "#/activity?show=done&project=p0001&page=2"]
+    assert result["path"] == [
+        "/api/jobs?limit=25&offset=0",
+        "/api/jobs?limit=25&offset=50&state=failed&state=cancelled&project=p0001",
+    ]
+
+
+@needs_node
+def test_the_page_lists_the_jobs_a_page_at_a_time_and_the_filters_go_back_to_the_first_page():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        window.location.hash = "#/activity";
+        mod.showActivityPage(root);
+        await settle();
+        const first = { rows: rows().length, range: $("activity-page-range").textContent, prev: $("activity-page-prev").disabled,
+          options: $("activity-page-project").children.map((option) => option.textContent), project: rows()[0] };
+        $("activity-page-next").click();
+        await settle();
+        const second = { range: $("activity-page-range").textContent, href: addresses.at(-1) };
+        $("activity-page-next").click();
+        await settle();
+        const last = { rows: rows().length, next: $("activity-page-next").disabled };
+        chip("done").click();
+        await settle();
+        return { first, second, last, done: { href: addresses.at(-1), pressed: chip("done").getAttribute("aria-pressed"), asked: calls.at(-1) } };
+        """,
+    )
+    assert shown["first"]["rows"] == 25 and shown["first"]["range"] == "1-25 of 60" and shown["first"]["prev"]
+    assert shown["first"]["options"] == ["All projects", "Apples", "Boards"]
+    assert "Boards" in shown["first"]["project"]  # the row names the project, not its id
+    assert shown["second"] == {"range": "26-50 of 60", "href": "#/activity?page=2"}
+    assert shown["last"] == {"rows": 10, "next": True}
+    assert shown["done"] == {
+        "href": "#/activity?show=done",
+        "pressed": "true",
+        "asked": "/api/jobs?limit=25&offset=0&state=done",
+    }
+
+
+@needs_node
+def test_versions_ask_for_a_project_then_list_its_history():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        window.location.hash = "#/activity?show=versions";
+        mod.showActivityPage(root);
+        await settle();
+        const without = rows();
+        const select = $("activity-page-project");
+        select.value = "p0002";
+        select.dispatchEvent(new Event("change"));
+        await settle();
+        return { without, rows: rows(), href: addresses.at(-1) };
+        """,
+    )
+    assert shown["without"] == ["Pick a project"]
+    assert len(shown["rows"]) == 1 and shown["rows"][0].startswith("m1 made")
+    assert shown["href"] == "#/activity?show=versions&project=p0002"

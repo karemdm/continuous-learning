@@ -32,6 +32,9 @@ function crumbsFor(route, name) {
   if (route.kind === "settings") {
     return [{ text: t("ui.nav.app_settings"), href: null }];
   }
+  if (route.kind === "activity") {
+    return [{ text: t("ui.activity.label"), href: null }];
+  }
   if (route.kind === "project") {
     return [
       projects,

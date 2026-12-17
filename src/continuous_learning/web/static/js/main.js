@@ -1,7 +1,7 @@
 /**
  * Entry point of the interface: starts the theme, the texts, the shell (sidebar, top bar, shortcuts) and the router.
  *
- * The address picks the page. Application pages: `#/projects`, `#/settings` and `#/settings/trash`. A project has its own pages under
+ * The address picks the page. Application pages: `#/projects`, `#/activity`, `#/settings` and `#/settings/trash`. A project has its own pages under
  * `#/p/<id>/<section>` (overview, data, label[/<task>/<job>], models, evaluate, settings); the old addresses
  * (`#/data`, `#/label/<task>/<job>`, `#/projects/<id>`) are rewritten to these using the project opened last
  * (see `shell/routes.js`). The section sets `data-area` on `<body>`, which only tints the navigation icon and marker.
@@ -17,6 +17,7 @@ import { showEvaluate } from "./pages/evaluate.js";
 import { showLabel } from "./pages/label.js";
 import { showModels } from "./pages/models.js";
 import { showProject } from "./pages/project.js";
+import { showActivityPage } from "./pages/activity.js";
 import { showProjects } from "./pages/projects.js";
 import { initActivity } from "./shell/activity.js";
 import { errorText } from "./shell/api.js";
@@ -118,7 +119,9 @@ function bindSettings(page) {
  */
 function updateTitle() {
   let name = t("area.projects");
-  if (route.kind === "settings") {
+  if (route.kind === "activity") {
+    name = t("ui.activity.label");
+  } else if (route.kind === "settings") {
     name = route.tab === "trash" ? t("ui.trash.title") : t("ui.nav.app_settings");
   } else if (route.kind === "project") {
     const known = currentProject()?.id === route.projectId ? currentProject().name : "";
@@ -136,7 +139,7 @@ function updateTitle() {
  */
 function drawChrome() {
   const name = route.kind === "project" ? (currentProject()?.name ?? "") : "";
-  document.body.dataset.area = route.kind === "project" ? route.section : route.kind === "settings" ? "settings" : "projects";
+  document.body.dataset.area = route.kind === "project" ? route.section : ["settings", "activity"].includes(route.kind) ? route.kind : "projects";
   updateSidebar({ kind: route.kind, projectId: route.projectId, section: route.section, name });
   drawBreadcrumb(route, name);
   updateTitle();
@@ -187,7 +190,7 @@ async function renderRoute(moveFocus) {
   drawTypeSwitcher(route.kind === "project" ? route.projectId : null, () => renderRoute(false));
 
   const settingsView = route.tab === "trash" ? "view-trash" : "view-settings";
-  const id = { projects: "view-projects", settings: settingsView, "not-found": "view-notfound", offline: "view-offline" }[route.kind] ?? SECTION_VIEWS[route.section];
+  const id = { projects: "view-projects", activity: "view-activity", settings: settingsView, "not-found": "view-notfound", offline: "view-offline" }[route.kind] ?? SECTION_VIEWS[route.section];
   const page = document.createElement("div");
   page.className = "view-page";
   page.append(document.getElementById(id).content.cloneNode(true));
@@ -215,6 +218,8 @@ async function renderRoute(moveFocus) {
     leavePage = showModels(page, () => renderRoute(false));
   } else if (id === "view-evaluate") {
     leavePage = showEvaluate(page, () => renderRoute(false));
+  } else if (id === "view-activity") {
+    leavePage = showActivityPage(page);
   } else if (id === "view-settings") {
     bindSettings(page);
   } else if (id === "view-trash") {
@@ -306,7 +311,7 @@ async function boot() {
     drawChrome();
     // these pages are drawn by scripts from the data, so they are drawn again (Models keeps its tab and its run); Data and Label follow the language themselves
     const trash = route.kind === "settings" && route.tab === "trash";
-    if (trash || ["projects", "not-found", "offline"].includes(route.kind) || (route.kind === "project" && ["overview", "settings", "models", "evaluate"].includes(route.section))) {
+    if (trash || ["projects", "activity", "not-found", "offline"].includes(route.kind) || (route.kind === "project" && ["overview", "settings", "models", "evaluate"].includes(route.section))) {
       renderRoute(false);
     }
   });

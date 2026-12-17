@@ -1,7 +1,7 @@
 /**
  * The addresses of the interface and how to read them.
  *
- * Application pages: `#/projects` (the list, the home), `#/settings` and `#/settings/trash` (the deleted projects). Everything about one project lives under
+ * Application pages: `#/projects` (the list, the home), `#/activity` (the jobs and versions of every project), `#/settings` and `#/settings/trash` (the deleted projects). Everything about one project lives under
  * `#/p/<id>/<section>`: `overview`, `data`, `label[/<task>[/<job>]]`, `models[/<tab>]` (`train`, `runs` or
  * `versions`), `evaluate` and `settings`.
  * The first addresses of the application (`#/data`, `#/label/<task>/<job>`, `#/projects/<id>`, ...) are still
@@ -99,7 +99,7 @@ export function withQueryKey(hash, key, value) {
  * Read an address.
  * @param {string} hash - `window.location.hash`.
  * @returns {{kind: string, projectId: string|null, section: string|null, scope: {task: number, job: number|null}|null, tab: string|null, query: Object<string, string>}}
- *   `kind` is "projects", "settings" (the settings of the application), "project" (a section of a project) or
+ *   `kind` is "projects", "activity", "settings" (the settings of the application), "project" (a section of a project) or
  *   "not-found" (an address under `#/p/` that names no valid project); `scope` is the task and job of a Label
  *   address, or null; `tab` is the tab of a Models address (its old `?tab=` counts too) or the page under
  *   `#/settings/` (`trash`), else null; `query` is what
@@ -109,6 +109,9 @@ export function parseHash(hash) {
   const query = readQuery(hash);
   const parts = hash.split("?")[0].replace(/^#\/?/, "").split("/");
   const none = { projectId: null, section: null, scope: null, tab: null, query };
+  if (parts[0] === "activity") {
+    return { kind: "activity", ...none };
+  }
   if (parts[0] === "settings") {
     return { kind: "settings", ...none, tab: SETTINGS_PAGES.includes(parts[1]) && parts.length === 2 ? parts[1] : null };
   }
@@ -165,7 +168,7 @@ export function legacyRedirect(hash, currentId) {
   if (first === "settings" && parts.length === 2 && SETTINGS_PAGES.includes(second)) {
     return null;
   }
-  if (first === "settings" || first === "projects") {
+  if (first === "settings" || first === "projects" || first === "activity") {
     return parts.length === 1 ? null : `#/${first}`;  // a tail the page does not know is dropped
   }
   return "#/projects";  // an unknown address is the list
