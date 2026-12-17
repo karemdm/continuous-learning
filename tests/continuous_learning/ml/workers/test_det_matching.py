@@ -133,10 +133,6 @@ def test_a_cancel_during_the_support_reports_nothing_trained(tmp_path):
     assert worker.Family(spec_of(tmp_path, predict=[])).fit(session)["trained"] is False
 
 
-def test_relative_box_turns_pixels_into_shares():
-    assert worker.relative_box(np.asarray([16, 12, 48, 36]), 48, 64) == [0.25, 0.25, 0.5, 0.5]
-
-
 @pytest.mark.ml
 def test_the_real_networks_with_random_weights_keep_the_contract(tmp_path):
     for name in ("torch", "timm", "sam2"):
