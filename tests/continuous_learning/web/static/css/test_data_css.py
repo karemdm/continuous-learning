@@ -43,3 +43,9 @@ def test_the_data_header_buttons_keep_their_label_on_one_line_and_the_title_give
     assert ".data-title { flex: 1 1 0; }" in desktop
     assert ".data-actions > *, .data-actions .learn-host > .btn { flex-shrink: 0; }" in desktop
     assert ".data-actions .btn { white-space: nowrap; overflow-wrap: normal; }" in desktop
+
+
+def test_a_phone_shows_one_result_strip_of_data_at_a_time():
+    css = (STATIC_DIR / "css" / "data.css").read_text(encoding="utf-8")
+    assert "#data-report:has(~ #data-export > .export-card:not([hidden])) { display: none; }" in css
+    assert css.index("@media (max-width: 767px) { #data-report:has(") > css.index(".report-actions")
