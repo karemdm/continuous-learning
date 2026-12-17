@@ -29,3 +29,9 @@ def test_the_search_by_text_is_a_filter_of_images_and_a_selection_of_curation(cl
     for lang in ("pt", "en"):
         words = texts(lang)
         assert "{name}" in words["ui.text_search.note"] and "{query}" in words["ui.text_search.source"]
+
+
+def test_only_classes_have_the_learn_button_in_data():
+    # for boxes, polygons and masks the button only opened Models > Train, which Label and Overview offer
+    build = read_static("js", "components", "data", "data-build.js")
+    assert 'if (!isObjectType(project.type)) {\n    q("#data-learn").append(s.learn.button);' in build
