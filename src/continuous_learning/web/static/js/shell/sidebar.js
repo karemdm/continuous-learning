@@ -59,13 +59,13 @@ function layoutKey() {
 /**
  * Give the key of the navigation item that stands for the page on screen.
  * @param {{kind: string, section: string|null}} route - the route (see `parseHash`).
- * @returns {string|null} "projects", "app-settings", a section name or null.
+ * @returns {string|null} "projects", "activity", "app-settings", a section name or null.
  */
 function navKey(route) {
   if (route.kind === "project") {
     return route.section;
   }
-  return { projects: "projects", settings: "app-settings" }[route.kind] ?? null;
+  return { projects: "projects", activity: "activity", settings: "app-settings" }[route.kind] ?? null;
 }
 
 /**

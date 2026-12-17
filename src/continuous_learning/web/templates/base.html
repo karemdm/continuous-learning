@@ -50,6 +50,11 @@
               {{ icon("projects") }}<span class="nav-text" data-i18n="area.projects">{{ t["area.projects"] }}</span>
             </a>
           </li>
+          <li>
+            <a class="nav-item" href="#/activity" data-nav="activity" data-area="activity">
+              {{ icon("activity") }}<span class="nav-text" data-i18n="ui.activity.label">{{ t["ui.activity.label"] }}</span>
+            </a>
+          </li>
         </ul>
         <div class="nav-project" id="nav-project" hidden>
           <p class="nav-heading nav-text" data-i18n="ui.nav.project">{{ t["ui.nav.project"] }}</p>
@@ -112,6 +117,7 @@
             <div class="popover-panel activity-panel" id="activity-panel" hidden>
               <p class="menu-group" data-i18n="ui.activity.label">{{ t["ui.activity.label"] }}</p>
               <ul class="activity-list" id="activity-list" aria-live="polite"></ul>
+              <a class="menu-item popover-item activity-all" href="#/activity" data-activity-link="">{{ icon("activity") }}<span data-i18n="ui.activity.see_all">{{ t["ui.activity.see_all"] }}</span></a>
             </div>
           </div>
           <div class="segmented topbar-lang" role="group" aria-label="{{ t['ui.language.label'] }}" data-i18n-aria-label="ui.language.label">
@@ -169,6 +175,9 @@
         {{ icon(section) }}<span data-i18n="area.{{ section }}">{{ t["area." ~ section] }}</span>
       </a>
       {%- endfor %}
+      <a class="nav-item" href="#/activity" data-nav="activity" data-area="activity" data-outside>
+        {{ icon("activity") }}<span data-i18n="ui.activity.label">{{ t["ui.activity.label"] }}</span>
+      </a>
       <a class="nav-item" href="#/settings" data-nav="app-settings" data-area="settings" data-outside>
         {{ icon("app_settings") }}<span data-i18n="area.settings">{{ t["area.settings"] }}</span>
       </a>
@@ -183,6 +192,7 @@
           </a>
           {%- endfor %}
           <a class="menu-item popover-item" href="#/projects" data-nav="projects">{{ icon("projects") }}<span data-i18n="area.projects">{{ t["area.projects"] }}</span></a>
+          <a class="menu-item popover-item" href="#/activity" data-nav="activity">{{ icon("activity") }}<span data-i18n="ui.activity.label">{{ t["ui.activity.label"] }}</span></a>
           <a class="menu-item popover-item" href="#/settings" data-nav="app-settings">{{ icon("app_settings") }}<span data-i18n="ui.nav.app_settings">{{ t["ui.nav.app_settings"] }}</span></a>
         </div>
       </div>

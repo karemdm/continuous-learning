@@ -38,7 +38,7 @@ def test_addresses_are_read_and_old_ones_are_rewritten_to_the_project_routes():
     expression = """(() => {
   const read = (hash) => { const { kind, projectId, section, scope } = parseHash(hash); return [kind, projectId, section, scope]; };
   return {
-    app: [read(""), read("#/projects"), read("#/settings"), read("#/whatever")],
+    app: [read(""), read("#/projects"), read("#/settings"), read("#/whatever"), read("#/activity?show=done")],
     project: [read("#/p/p0001/overview"), read("#/p/p0001/data"), read("#/p/p0002/models"), read("#/p/p0001/settings")],
     label: [read("#/p/p0001/label"), read("#/p/p0001/label/3"), read("#/p/p0001/label/3/2"), read("#/p/p0001/label/x/2")],
     unknown_section: read("#/p/p0001/nope"),
@@ -46,7 +46,7 @@ def test_addresses_are_read_and_old_ones_are_rewritten_to_the_project_routes():
     href: [projectHref("p0001"), projectHref("p0001", "data"), projectHref("p0001", "label", 3), projectHref("p0001", "label", 3, 2), projectHref("p0001", "data", 3, 2)],
     old: ["#/data", "#/label", "#/label/3", "#/label/3/2", "#/models", "#/evaluate", "#/overview", "#/projects/p0007"].map((hash) => legacyRedirect(hash, "p0001")),
     no_project: ["#/data", "#/label/3/2"].map((hash) => legacyRedirect(hash, null)),
-    keep: ["", "#/projects", "#/settings", "#/p/p0001/data", "#/p/p0001/label/3/2"].map((hash) => legacyRedirect(hash, "p0001")),
+    keep: ["", "#/projects", "#/settings", "#/activity", "#/p/p0001/data", "#/p/p0001/label/3/2"].map((hash) => legacyRedirect(hash, "p0001")),
     complete: ["#/p/p0001", "#/p/p0001/", "#/p/p0001/nope", "#/p/p0001/data/"].map((hash) => legacyRedirect(hash, null)),
     unknown: ["#/foo", "#/foo/bar", "#/projects/", "#/settings/x", "#/nada?x=1"].map((hash) => legacyRedirect(hash, "p0001")),
   };
@@ -57,6 +57,7 @@ def test_addresses_are_read_and_old_ones_are_rewritten_to_the_project_routes():
         ["projects", None, None, None],
         ["settings", None, None, None],
         ["projects", None, None, None],
+        ["activity", None, None, None],
     ]
     assert [item[:3] for item in result["project"]] == [
         ["project", "p0001", "overview"],
@@ -90,7 +91,7 @@ def test_addresses_are_read_and_old_ones_are_rewritten_to_the_project_routes():
         "#/p/p0007/overview",
     ]
     assert result["no_project"] == ["#/projects", "#/projects"]  # nothing to open: the list of projects
-    assert result["keep"] == [None] * 5
+    assert result["keep"] == [None] * 6
     assert result["complete"] == [
         "#/p/p0001/overview",
         "#/p/p0001/overview",

@@ -209,4 +209,4 @@
 [data-area="label"]    { --area: var(--area-label); }
 [data-area="learn"], [data-area="models"] { --area: var(--area-models); }
 [data-area="review"], [data-area="evolve"], [data-area="evaluate"] { --area: var(--area-evaluate); }
-[data-area="settings"] { --area: var(--area-neutral); }
+[data-area="settings"], [data-area="activity"] { --area: var(--area-neutral); }

@@ -27,9 +27,14 @@ def test_the_shell_is_served_at_the_root(client):
     assert (
         '<main id="main"' in page and 'class="skip-link"' in page and 'aria-label="Main navigation"' in page
     )
-    # the application items and the six sections of a project (their addresses are filled in by the script)
+    # the application items (Projects, Activity, Settings) and the six sections of a project
     assert 'href="#/projects"' in page and 'href="#/settings"' in page
-    assert set(re.findall(r'data-nav="([\w-]+)"', page)) == {"projects", "app-settings", *PROJECT_SECTIONS}
+    assert set(re.findall(r'data-nav="([\w-]+)"', page)) == {
+        "projects",
+        "activity",
+        "app-settings",
+        *PROJECT_SECTIONS,
+    }
 
 
 def test_the_page_is_written_in_the_language_of_the_request(client):
@@ -106,6 +111,7 @@ def test_the_shell_has_a_sidebar_a_top_bar_and_a_bottom_bar(client):
         'id="app-menu"',
         'id="bottombar"',
         'id="more-button"',
+        'href="#/activity" data-nav="activity"',  # the Activity page, in the sidebar and the bottom bar
     ):
         assert marker in page, marker
     # the sections come in this order in the sidebar, and the first four in the bottom bar (then More)
@@ -131,6 +137,7 @@ def test_the_views_of_the_routes_exist_and_the_pickers_of_the_old_pages_are_gone
         "view-soon",
         "view-notfound",
         "view-settings",
+        "view-activity",
     ):
         assert f'<template id="{view}">' in page, view
     assert 'id="notfound-text"' in page and 'href="#/projects"' in page

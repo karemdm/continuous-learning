@@ -44,7 +44,7 @@ export function eventText(event) {
  * @param {boolean} manyTypes - the project has more than one type, so the row names it.
  * @returns {HTMLElement} the list item.
  */
-function eventRow(projectId, event, notes, manyTypes) {
+export function eventRow(projectId, event, notes, manyTypes) {
   const name = el("a", { href: modelsHref(projectId, "versions"), "data-activity-link": "", text: eventText(event) });
   const note = event.version !== null && event.event !== "deleted" ? notes[String(event.version)] : null;
   return el(
