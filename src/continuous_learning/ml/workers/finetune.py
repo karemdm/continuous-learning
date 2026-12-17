@@ -6,7 +6,7 @@ It fine-tunes a timm backbone for image classification.
 
 - ``fit``: build the network with its pretrained weights (the file the server downloaded and checked) and a
   new linear head with one output per class, train the last ``unfrozen_blocks`` blocks (or, with ``method``
-  ``lora``, low-rank updates of the attention layers of every block, see ``LoraLinear``) and the head on
+  ``lora``, low-rank updates of the attention layers of every block, see ``_lora.py``) and the head on
   ``inputs.train``, measure the macro-F1 on ``inputs.validation`` after every epoch (an ``epoch`` line),
   keep the weights of the best epoch, stop early after ``patience`` epochs without improvement, then write
   ``weights/model.pt`` (the state dict), the softmax scores of the validation images (to calibrate the
@@ -26,7 +26,7 @@ often). Everything random comes from ``seed``: the same spec gives the same weig
 A cancel is checked before every batch.
 
 **LoRA** (``method: lora``, a vision transformer only): every pretrained weight stays frozen; the ``qkv`` and
-``proj`` layers of the attention of every block get a trained update of rank ``lora_rank`` (``LoraLinear``),
+``proj`` layers of the attention of every block get a trained update of rank ``lora_rank`` (``_lora.py``),
 and the head and the final norm are trained too. After the training the updates are folded into the layers,
 so ``weights/model.pt`` is a plain timm state dict that ``predict`` and ``export`` read as for the other
 method. No dependency beyond torch: the update is two small linear layers.
@@ -46,24 +46,17 @@ import _memory
 import numpy as np
 import timm
 import torch
+from _cls_views import EIGHT_BITS, augment, load_pixels
 from _common import ONNX_OPSET, ONNX_TOLERANCE
-from PIL import Image
+from _lora import add_lora, merge_lora
 
 WEIGHTS_FILE = "weights/model.pt"
 HEAD_LR_FACTOR = 10.0  # the new head learns faster than the pretrained blocks
 WEIGHT_DECAY = 0.05
 LABEL_SMOOTHING = 0.1
-CROP_SCALE = {"none": 1.0, "light": 0.85, "strong": 0.6}
-JITTER = {"none": 0.0, "light": 0.1, "strong": 0.2}
 NORM_NAMES = ("norm", "fc_norm", "head_drop", "conv_head", "bn2", "global_pool")
-EIGHT_BITS = 255.0
 SELF_CHECK_SIZE = 32
 LORA = "lora"
-LORA_ALPHA = (
-    16.0  # the update is scaled by alpha / rank, so a larger rank does not need another learning rate
-)
-LORA_LAYERS = ("qkv", "proj")  # the linear layers of the attention of a timm ViT block
-FINAL_NORMS = ("norm", "fc_norm")
 
 
 def macro_f1(truth: np.ndarray, answer: np.ndarray, classes: int) -> tuple[float, float]:
@@ -87,119 +80,6 @@ def macro_f1(truth: np.ndarray, answer: np.ndarray, classes: int) -> tuple[float
         if denominator:
             scores.append(2.0 * true_positive / denominator)
     return float(np.mean(scores)) if scores else 0.0, float(np.mean(truth == answer))
-
-
-def load_pixels(
-    items: list[dict[str, Any]], size: int, session: Any
-) -> tuple[list[dict[str, Any]], np.ndarray]:
-    """Decode and squash images once, keeping them as 8-bit pixels.
-
-    Args:
-        items: ``[{id, path, ...}]``.
-        size: the side of the square.
-        session: the protocol session (``bad_image`` warnings).
-
-    Returns:
-        The items that could be read and their pixels, uint8 ``(n, size, size, 3)``.
-    """
-    kept: list[dict[str, Any]] = []
-    arrays: list[np.ndarray] = []
-    for item in items:
-        try:
-            image = _embedding.decode(str(item["path"])).resize((size, size), Image.Resampling.BICUBIC)
-        except (OSError, ValueError, Image.DecompressionBombError) as error:
-            session.warning("bad_image", f"cannot read {item['id']}: {error}", {"image": item["id"]})
-            continue
-        kept.append(item)
-        arrays.append(np.asarray(image, dtype=np.uint8))
-    pixels = np.stack(arrays) if arrays else np.zeros((0, size, size, 3), dtype=np.uint8)
-    return kept, pixels
-
-
-def augment(pixels: np.ndarray, rng: np.random.Generator, level: str, rotations: bool) -> np.ndarray:
-    """Make one random training view of an image.
-
-    Args:
-        pixels: uint8 ``(size, size, 3)``.
-        rng: the random generator.
-        level: ``none``, ``light`` or ``strong``.
-        rotations: also rotate by 90 degrees and mirror vertically (images without orientation).
-
-    Returns:
-        float32 ``(size, size, 3)`` on a 0 to 1 scale.
-    """
-    size = pixels.shape[0]
-    view = pixels
-    scale = CROP_SCALE[level]
-    if scale < 1.0:
-        side = int(round(size * float(np.sqrt(rng.uniform(scale, 1.0)))))
-        top, left = (int(rng.integers(0, size - side + 1)) for _ in range(2))
-        crop = Image.fromarray(view[top : top + side, left : left + side])
-        view = np.asarray(crop.resize((size, size), Image.Resampling.BICUBIC))
-    if level != "none" and rng.random() < 0.5:
-        view = view[:, ::-1]
-    if rotations:
-        view = np.rot90(view, int(rng.integers(0, 4)))
-        if rng.random() < 0.5:
-            view = view[::-1]
-    values = view.astype(np.float32) / np.float32(EIGHT_BITS)
-    jitter = JITTER[level]
-    if jitter:
-        contrast = np.float32(rng.uniform(1.0 - jitter, 1.0 + jitter))
-        brightness = np.float32(rng.uniform(-jitter, jitter))
-        values = np.clip((values - values.mean()) * contrast + values.mean() + brightness, 0.0, 1.0)
-    return np.ascontiguousarray(values)
-
-
-class LoraLinear(torch.nn.Module):  # type: ignore[misc,unused-ignore]  # torch is Any where it is not installed
-    """A frozen linear layer plus a trained low-rank update (LoRA): ``base(x) + scale * up(down(x))``.
-
-    ``up`` starts at zero, so the network starts exactly as the pretrained one. ``merged`` folds the update
-    into a plain ``torch.nn.Linear``, so the saved weights load into the timm network as it is (prediction
-    and export need no LoRA code).
-
-    Args:
-        base: the pretrained layer (frozen).
-        rank: the rank of the update.
-    """
-
-    def __init__(self, base: Any, rank: int) -> None:
-        super().__init__()
-        self.base = base
-        self.rank = rank
-        self.scale = LORA_ALPHA / rank
-        self.down = torch.nn.Linear(base.in_features, rank, bias=False)
-        self.up = torch.nn.Linear(rank, base.out_features, bias=False)
-        torch.nn.init.kaiming_uniform_(self.down.weight, a=5**0.5)
-        torch.nn.init.zeros_(self.up.weight)
-        for param in self.base.parameters():
-            param.requires_grad = False
-
-    def forward(self, values: Any) -> Any:
-        """Apply the layer.
-
-        Args:
-            values: the input.
-
-        Returns:
-            The output of the base layer plus the low-rank update.
-        """
-        return self.base(values) + self.up(self.down(values)) * self.scale
-
-    def merged(self) -> Any:
-        """Fold the update into a plain linear layer.
-
-        Returns:
-            A ``torch.nn.Linear`` with the same output as this layer.
-        """
-        layer = torch.nn.Linear(
-            self.base.in_features, self.base.out_features, bias=self.base.bias is not None
-        )
-        with torch.no_grad():
-            layer.weight.copy_(self.base.weight + self.scale * (self.up.weight @ self.down.weight))
-            if self.base.bias is not None:
-                layer.bias.copy_(self.base.bias)
-        return layer.to(self.base.weight.device)
 
 
 class Family:
@@ -304,49 +184,6 @@ class Family:
                 names.append(name)
         return names
 
-    def add_lora(self, model: Any, rank: int) -> list[str]:
-        """Freeze the network and give the attention layers of every block a trained low-rank update.
-
-        Args:
-            model: the model (a timm ViT: ``blocks[i].attn.qkv`` and ``.proj``).
-            rank: the rank of the updates.
-
-        Returns:
-            The names of the trained parameters: the updates, the head and the final norm.
-
-        Raises:
-            ValueError: if the network has no attention blocks.
-        """
-        blocks = list(model.blocks) if hasattr(model, "blocks") else []
-        if not blocks:
-            raise ValueError(f"LoRA needs a vision transformer, not {self.model_name}")
-        for param in model.parameters():
-            param.requires_grad = False
-        for block in blocks:
-            for name in LORA_LAYERS:
-                setattr(block.attn, name, LoraLinear(getattr(block.attn, name), rank).to(self.device))
-        for param in model.get_classifier().parameters():
-            param.requires_grad = True
-        for name in FINAL_NORMS:
-            layer = getattr(model, name, None)
-            if isinstance(layer, torch.nn.Module):
-                for param in layer.parameters():
-                    param.requires_grad = True
-        return [name for name, param in model.named_parameters() if param.requires_grad]
-
-    def merge_lora(self, model: Any) -> None:
-        """Fold every LoRA update into its layer, so the state dict is the plain timm one.
-
-        Args:
-            model: the model.
-        """
-        for block in list(getattr(model, "blocks", [])):
-            attention = getattr(block, "attn", None)  # a CNN (EfficientNet) has blocks without attention
-            for name in LORA_LAYERS:
-                layer = getattr(attention, name, None)
-                if isinstance(layer, LoraLinear):
-                    setattr(attention, name, layer.merged())
-
     def prepare_training(self, model: Any) -> list[str]:
         """Choose what trains: LoRA updates or the last blocks, as ``params.method`` says.
 
@@ -357,7 +194,10 @@ class Family:
             The names of the trained parameters.
         """
         if str(self.params.get("method", "")) == LORA:
-            return self.add_lora(model, int(self.params.get("lora_rank", 8)))
+            trained: list[str] = add_lora(
+                model, int(self.params.get("lora_rank", 8)), self.device, self.model_name
+            )
+            return trained
         return self.freeze(model, int(self.params.get("unfrozen_blocks", 2)))
 
     def tensor(self, views: np.ndarray) -> Any:
@@ -614,7 +454,7 @@ class Family:
         if best is None or session.cancelled():
             return {"epochs_run": len(history), "history": history, "trained": False}
         model.load_state_dict(best[2])
-        self.merge_lora(model)
+        merge_lora(model)
         self.save_weights(model)
         resumable.clear()
         predict_start = time.perf_counter()
@@ -719,7 +559,7 @@ class Family:
         self.size = SELF_CHECK_SIZE if not self.is_vit() else self.size
         model = self.build(2, pretrained=False)
         if str(self.params.get("method", "")) == LORA:
-            self.add_lora(model, 2)
+            add_lora(model, 2, self.device, self.model_name)
         else:
             self.freeze(model, 1)
         optimizer = self.optimizer(model)
