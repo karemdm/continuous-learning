@@ -108,10 +108,10 @@ def test_a_family_that_works_from_sentences_learns_without_a_count_of_images():
         """,
     )
     assert shown == [
-        "Learn from the sentences alone",
+        "Learn and suggest",
         "Learn again from the sentences alone (m2)",
-        "Learn from 4 Normal images",
-    ]
+        "Learn and suggest · 4 Normal",
+    ]  # one name for the main action in every type, as the notices call it
     for language in ("en", "pt"):
         assert "{count}" not in words(language)["ui.learn.button_prompts"]
         assert "{model}" in words(language)["ui.learn.button_again_prompts"]
