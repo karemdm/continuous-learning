@@ -39,5 +39,5 @@ def test_app_settings_and_project_settings_have_different_icons():
     base = (WEB / "templates" / "base.html").read_text(encoding="utf-8")
     # the sections of a project draw icon(section); every link to the app settings draws the gear
     assert 'icon("settings")' not in base
-    assert base.count('icon("app_settings")') == 4
+    assert base.count('icon("app_settings")') == 3
     assert macro("app_settings") != macro("settings")

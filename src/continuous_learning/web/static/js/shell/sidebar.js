@@ -4,8 +4,8 @@
  *
  * The sidebar is 232 px wide and collapses to 56 px of icons (the choice is remembered in the browser). It is
  * collapsed by itself below 1280 px, where the toggle opens it over the page for a moment
- * (a "peek") instead of pushing the page. Below 768 px it is a drawer that the menu button of the top bar opens, and
- * the bottom bar takes over: Overview, Data, Label, Models and More.
+ * (a "peek") instead of pushing the page. Below 768 px it is hidden and the bottom bar takes over: Overview, Data,
+ * Label, Models and More (inside a project), or Projects, Activity and the settings.
  * @module shell/sidebar
  */
 
@@ -27,7 +27,6 @@ const toggle = document.getElementById("sidebar-toggle");
 
 let state = { kind: "projects", projectId: null, section: null, name: "" };
 let peek = false;
-let drawer = false;
 let projectMenu = null;
 let layout = "";
 
@@ -69,18 +68,11 @@ function navKey(route) {
 }
 
 /**
- * Show or hide the scrim and the inert state that belong to the drawer and the peek.
+ * Show or hide the scrim of the peek; on a phone the sidebar is out of reach (the bottom bar has every place).
  */
 function syncOverlay() {
-  scrim.hidden = !(drawer || peek);
-  const phone = matches(PHONE);
-  sidebar.inert = phone && !drawer;
-  // an open drawer is modal: the page and the bottom bar cannot take the focus while it is on screen
-  const behind = phone && drawer;
-  for (const part of [document.querySelector(".content"), document.getElementById("bottombar")]) {
-    part.inert = behind;
-  }
-  document.getElementById("open-drawer").setAttribute("aria-expanded", String(behind));
+  scrim.hidden = !peek;
+  sidebar.inert = matches(PHONE);
 }
 
 /**
@@ -93,7 +85,6 @@ function syncSidebar() {
   }
   shell.dataset.collapsed = String(collapsed);
   shell.dataset.peek = String(peek);
-  shell.dataset.drawer = drawer ? "open" : "closed";
   const open = !collapsed || peek;
   toggle.setAttribute("aria-expanded", String(open));
   toggle.querySelector("[data-i18n]").dataset.i18n = open ? "ui.nav.collapse" : "ui.nav.expand";
@@ -124,11 +115,10 @@ function syncSidebar() {
 }
 
 /**
- * Close the drawer and the peek (after a navigation, Esc or a click on the scrim).
+ * Close the peek (after a navigation, Esc or a click on the scrim).
  */
 function closeOverlays() {
-  const was = drawer || peek;
-  drawer = false;
+  const was = peek;
   peek = false;
   syncSidebar();
   return was;
@@ -232,33 +222,27 @@ function initMore() {
 }
 
 /**
- * Start the sidebar over after a resize or a rotation, so no drawer or peek is left half open.
+ * Start the sidebar over after a resize or a rotation, so no peek is left half open.
  */
 function restartSidebar() {
-  drawer = false;
   peek = false;
   layout = layoutKey();
   syncSidebar();
 }
 
 /**
- * Start the navigation: the collapse button, the drawer of a phone and the sheets.
+ * Start the navigation: the collapse button, the peek and the sheets.
  */
 export function initSidebar() {
   toggle.addEventListener("click", toggleSidebar);
-  document.getElementById("open-drawer").addEventListener("click", () => {
-    drawer = true;
-    syncSidebar();
-    sidebar.querySelector("a, button")?.focus();
-  });
   scrim.addEventListener("click", () => {
     if (closeOverlays()) {
-      document.getElementById("open-drawer").focus();  // the focus was in the drawer that is gone
+      toggle.focus();  // the focus was in the peek that is gone
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && (drawer || peek) && closeOverlays()) {
-      document.getElementById("open-drawer").focus();
+    if (event.key === "Escape" && peek && closeOverlays()) {
+      toggle.focus();
     }
   });
   layout = layoutKey();
@@ -307,7 +291,6 @@ export function updateSidebar(next) {
   }
   document.getElementById("switcher-name").textContent = next.name;
   document.getElementById("project-dot").textContent = next.name ? [...next.name][0].toUpperCase() : "";
-  drawer = false;
   peek = false;
   projectMenu?.close(false);
   syncSidebar();

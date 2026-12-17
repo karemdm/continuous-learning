@@ -17,17 +17,13 @@ def test_a_button_with_visible_words_is_named_with_them(client):
     assert en["ui.nav.switch_project_named"].startswith("{name}")
 
 
-def test_the_open_phone_drawer_is_modal_and_ignores_motion_when_asked():
-    """The page and bottom bar are inert behind the drawer; the menu button says it is open."""
+def test_a_phone_has_the_bottom_bar_and_no_drawer_that_repeats_it():
+    """The menu button opened the sidebar as a drawer with the same places as the bottom bar."""
     sidebar = read_static("js", "shell", "sidebar.js")
-    assert "const behind = phone && drawer;" in sidebar and "part.inert = behind;" in sidebar
-    assert '.querySelector(".content")' in sidebar and 'getElementById("bottombar")' in sidebar
-    assert '"aria-expanded", String(behind)' in sidebar
-    assert 'id="open-drawer" aria-controls="sidebar" aria-expanded="false"' in (
-        STATIC_DIR.parent / "templates" / "base.html"
-    ).read_text(encoding="utf-8")
+    assert "sidebar.inert = matches(PHONE);" in sidebar and "drawer" not in sidebar
+    assert "open-drawer" not in (STATIC_DIR.parent / "templates" / "base.html").read_text(encoding="utf-8")
     css = read_static("css", "shell.css")
-    assert "@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }" in css
+    assert ".sidebar { display: none; }" in css
 
 
 def test_every_section_keeps_the_sidebar_the_person_chose_and_label_has_a_page_title_like_the_others():
@@ -40,6 +36,6 @@ def test_every_section_keeps_the_sidebar_the_person_chose_and_label_has_a_page_t
     assert "label-project" not in page
 
 
-def test_a_resize_that_changes_the_layout_closes_the_drawer():
+def test_a_resize_that_changes_the_layout_closes_the_peek():
     sidebar = read_static("js", "shell", "sidebar.js")
     assert 'window.addEventListener("resize"' in sidebar and "layoutKey()" in sidebar

@@ -7,7 +7,7 @@
 
 .sidebar [hidden], .bottombar [hidden], .topbar [hidden], .scrim[hidden], .popover-panel[hidden] { display: none !important; }
 
-/* ---------- layout: sidebar | content (the sidebar is a drawer and the bottom bar takes over under 768 px) ---------- */
+/* ---------- layout: sidebar | content (under 768 px the bottom bar takes over and the sidebar hides) ---------- */
 
 .shell {
   --sidebar-width: 14.5rem;  /* 232 px; 56 px collapsed */
@@ -129,7 +129,6 @@
 .project-menu .input { inline-size: 100%; }
 .menu-items { list-style: none; margin: 0; padding: 0; max-block-size: 16rem; overflow-y: auto; }
 .menu-group { padding: var(--space-1_5) var(--space-3) var(--space-1); color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
-.menu-rule { margin: var(--space-1) 0; border: 0; border-block-start: 1px solid var(--border); }
 .menu-empty { padding: var(--space-2) var(--space-3); font-size: var(--text-base); }
 .menu-text { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-item[aria-current="true"] { background: var(--surface-3); font-weight: var(--weight-strong); }
@@ -150,7 +149,6 @@ a.menu-item { text-decoration: none; }
   background: var(--surface);
   border-block-end: 1px solid var(--border);
 }
-.topbar-menu { display: none; }
 .breadcrumb { flex: 1; min-inline-size: 0; }
 .breadcrumb ol { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; font-size: var(--text-base); white-space: nowrap; }
 .crumb { display: flex; align-items: center; min-inline-size: 0; flex: 0 1 auto; color: var(--text-2); }
@@ -161,7 +159,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .topbar-actions { display: flex; align-items: center; gap: var(--space-1); }
 .topbar-lang > button { min-block-size: var(--control-sm); padding-inline: 10px; }
 .topbar-lang > button[aria-pressed="true"]::before { content: none; }
-@media (min-width: 768px) { .menu-narrow { display: none; } }  /* theme and language are direct controls in the bar; narrow screens keep them in the menu */
+@media (min-width: 768px) { .topbar-more { display: none; } }  /* theme and language are direct controls in the bar; a phone keeps them in this menu */
 .topbar-type .type-switcher { margin: 0; flex-wrap: nowrap; }
 
 /* the activity button: a quiet icon; with work in the queue it turns and shows how many */
@@ -215,27 +213,13 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .scrim { position: fixed; inset: 0; z-index: 35; background: var(--backdrop); }
 .shell[data-peek="true"] .scrim { background: transparent; }
 
-/* ---------- under 768 px: drawer, bottom bar, one column ---------- */
+/* ---------- under 768 px: no sidebar, bottom bar, one column ---------- */
 
 @media (max-width: 767px) {
   .shell { display: block; padding-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
-  .sidebar {
-    position: fixed;
-    inset-block: 0;
-    inset-inline-start: 0;
-    inline-size: min(17rem, 86vw);
-    transform: translateX(-102%);
-    visibility: hidden;
-    transition: transform 0.2s ease, visibility 0.2s;
-    box-shadow: var(--elev-3);
-    overflow-y: auto;
-  }
-  [dir="rtl"] .sidebar { transform: translateX(102%); }
-  .shell[data-drawer="open"] .sidebar { transform: none; visibility: visible; }
-  @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }  /* the drawer appears without sliding */
+  .sidebar { display: none; }  /* the bottom bar reaches every place */
   .nav-toggle { display: none; }
-  .topbar { padding-inline: var(--space-2); gap: var(--space-1); }
-  .topbar-menu { display: inline-flex; }
+  .topbar { padding-inline: var(--gutter) var(--space-2); gap: var(--space-1); }  /* the crumb lines up with the page */
   .topbar-lang, .topbar-theme { display: none; }  /* narrow: theme and language stay in the menu */
   /* the annotation type switcher is a full-width second row of the top bar, 44 px high */
   .topbar { flex-wrap: wrap; block-size: auto; min-block-size: 48px; row-gap: 0; }
