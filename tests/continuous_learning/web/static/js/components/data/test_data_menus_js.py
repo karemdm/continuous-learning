@@ -1,26 +1,136 @@
 import json
 
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
 
 from continuous_learning.web.pages import STATIC_DIR
 
+MODULE = ("components", "data", "data-menus.js")
 
+PAGE = """
+globalThis.addEventListener = () => {};
+globalThis.removeEventListener = () => {};
+// the stub reads double quotes only
+const findAll = Element.prototype.querySelectorAll;
+Element.prototype.querySelectorAll = function (selector) { return findAll.call(this,
+  selector.replaceAll("'", '"')); };
+const root = document.createElement("div");
+const holder = (attr) => {
+  const node = document.createElement("div");
+  node.setAttribute(attr, "");
+  root.append(node);
+  return node;
+};
+const imports = holder("data-import-menu");
+const exportsHolder = holder("data-export-menu");
+const more = holder("data-more-menu");
+const empty = document.createElement("div");
+empty.id = "data-empty";
+const hint = document.createElement("p");
+hint.setAttribute("data-i18n", "ui.data.empty.labeled");
+empty.append(hint);
+const input = document.createElement("input");
+input.id = "file-input";
+const labeled = document.createElement("button");
+labeled.setAttribute("data-import", "labeled");
+const caption = document.createElement("span");
+caption.setAttribute("data-i18n", "ui.labeled.entry");
+labeled.append(caption);
+root.append(empty, input, labeled);
+const clicks = [];
+const trash = document.createElement("button");
+trash.id = "data-trash";
+trash.addEventListener("click", () => clicks.push("trash"));
+const learnHolder = document.createElement("div");
+learnHolder.id = "data-learn";
+const learn = document.createElement("button");
+learn.className = "learn-button";
+learn.title = "Learn from labels";
+const learnLabel = document.createElement("span");
+learnLabel.className = "learn-label";
+learnLabel.textContent = "Learn";
+learn.append(learnLabel);
+learn.addEventListener("click", () => clicks.push("learn"));
+learnHolder.append(learn);
+root.append(trash, learnHolder);
+const make = (type) => ({
+  root, q: (selector) => (selector.includes("^=") ? hint : root.querySelector(selector)),
+    project: { id: "p1", type }, tasks: [], session: null,
+  importButtons: [labeled], signal: new AbortController().signal, fileInput: null, grid: null,
+});
+const items = (holderNode) => holderNode.querySelectorAll("[role='menuitem']");
+"""
+
+
+@needs_node
 def test_the_empty_data_hint_names_the_import_button_of_the_type():
-    menus = read_static("js", "components", "data", "data-menus.js")
-    assert "labeledHint(s)" in menus
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const out = {};
+        for (const type of ["classification", "detection", "segmentation"]) {
+          const s = make(type);
+          mod.wireImportButtons(s);
+          out[type] = [hint.dataset.i18n, caption.dataset.i18n];
+        }
+        return out;
+        """,
+    )
+    assert shown == {
+        "classification": ["ui.data.empty.labeled", "ui.labeled.entry"],
+        "detection": ["ui.data.empty.labeled_boxes", "ui.boximport.entry"],
+        "segmentation": ["ui.data.empty.labeled_shapes", "ui.shapeimport.entry"],
+    }
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert texts["ui.boximport.entry"] in texts["ui.data.empty.labeled_boxes"]
         assert texts["ui.shapeimport.entry"] in texts["ui.data.empty.labeled_shapes"]
 
 
-def test_a_phone_keeps_the_data_actions_on_one_row_with_trash_and_learn_in_a_more_menu():
-    menus = read_static("js", "components", "data", "data-menus.js")
-    assert '"[data-more-menu]"' in menus and 'label: t("ui.data.more")' in menus
-    assert "learnButton()?.click()" in menus and "item.disabled = source.disabled;" in menus
-    css = read_static("css", "data.css")
-    assert ".data-actions > #data-trash, .data-actions .learn-button { display: none; }" in css
-    assert ".data-actions > [data-more-menu] { display: none; }" in css
-    for language in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert texts["ui.data.more"]
+@needs_node
+def test_the_menus_offer_the_imports_and_the_exports_of_the_type_and_wait_during_an_import():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const s = make("detection");
+        mod.paintMenus(s);
+        const count = (node) => items(node).length;
+        const first = [count(imports), count(exportsHolder)];
+        const exportLabels = items(exportsHolder).map((item) => item.textContent);
+        s.session = {};
+        mod.paintMenus(s);
+        const trigger = imports.querySelector(".menu > button");
+        return { first, exportLabels, disabled: trigger.disabled };
+        """,
+    )
+    assert shown["first"] == [3, 7]
+    assert "ui.export.menu.voc" in shown["exportLabels"]
+    assert "ui.export.menu.folders" not in shown["exportLabels"]
+    assert shown["disabled"] is True
+
+
+@needs_node
+def test_a_phone_keeps_trash_and_learn_in_a_more_menu_that_copies_the_learn_button():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const s = make("classification");
+        mod.paintMenus(s);
+        const menu = more.firstElementChild;
+        menu.dispatchEvent(new Event("click", { bubbles: true }));
+        const [trashItem, learnItem] = items(more);
+        const copied = { label: learnItem.textContent, title: learnItem.title, hidden: learnItem.hidden };
+        trashItem.click();
+        learnItem.click();
+        learnLabel.remove();
+        learnHolder.remove();
+        menu.dispatchEvent(new Event("click", { bubbles: true }));
+        return { copied, clicks, hiddenAfter: items(more)[1].hidden };
+        """,
+    )
+    assert shown["copied"] == {"label": "Learn", "title": "Learn from labels", "hidden": False}
+    assert shown["clicks"] == ["trash", "learn"]
+    assert shown["hiddenAfter"] is True
