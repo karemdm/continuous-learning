@@ -29,7 +29,7 @@ const entry = (name) => [...picker.panel.querySelectorAll(".picker-entry")].find
 
 
 @needs_node
-def test_browse_lists_the_typed_folder_and_use_this_folder_fills_the_field():
+def test_browse_lists_the_typed_folder_the_field_follows_it_and_use_this_folder_closes_the_list():
     shown = dom_run(
         MODULE,
         PICKER
@@ -40,8 +40,9 @@ def test_browse_lists_the_typed_folder_and_use_this_folder_fills_the_field():
         const opened = [picker.panel.hidden, browse.getAttribute("aria-expanded"), picker.panel.querySelector("#p-where").textContent];
         entry("sub").click();
         await tick();
+        const browsing = [input.value, picker.panel.hidden];
         [...picker.panel.querySelectorAll("button")].find((b) => b.textContent === "ui.browse.use_folder").click();
-        return { opened, requests, typed, closed: [picker.panel.hidden, browse.getAttribute("aria-expanded")], focused: document.activeElement === input };
+        return { opened, browsing, requests, typed, closed: [picker.panel.hidden, browse.getAttribute("aria-expanded")], focused: document.activeElement === input };
         """,
     )
     assert shown["opened"] == [False, "true", "/data"]
@@ -49,7 +50,12 @@ def test_browse_lists_the_typed_folder_and_use_this_folder_fills_the_field():
         "/api/browse?path=%2Fdata&drives=false",
         "/api/browse?path=%2Fdata%2Fsub&drives=false",
     ]
-    assert shown["typed"] == ["/data/sub"] and shown["closed"] == [True, "false"] and shown["focused"] is True
+    assert shown["browsing"] == ["/data/sub", False]
+    assert (
+        shown["typed"] == ["/data/sub", "/data/sub"]
+        and shown["closed"] == [True, "false"]
+        and shown["focused"] is True
+    )
 
 
 @needs_node
