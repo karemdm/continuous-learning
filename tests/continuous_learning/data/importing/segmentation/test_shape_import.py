@@ -218,6 +218,22 @@ def test_a_mask_folder_gives_one_instance_per_part_of_a_value(stack, pid, pictur
     assert sorted(name for name, _, _ in found) == ["Cell", "Cell", "Dust"]
 
 
+def test_an_instance_id_split_by_a_later_object_stays_one_object(stack, pid, pictures):
+    pixels = np.zeros((HEIGHT, WIDTH), dtype=np.uint16)
+    pixels[rect_mask(*CELL_RECT)] = 1
+    middle = (CELL_RECT[0] + CELL_RECT[2]) // 2
+    pixels[:, middle - 1 : middle + 1] = 2  # a later object over the middle cuts id 1 in two islands
+    (pictures / "masks").mkdir()
+    Image.fromarray(pixels).save(pictures / "masks" / "a.png")
+    table = {"masks/a.png": [{"id": 1, "class": "Cell"}, {"id": 2, "class": "Dust"}]}
+    (pictures / "instances.json").write_text(json.dumps(table), encoding="utf-8")
+    run(stack, pid, "masks", pictures, SEGMENTATION)
+    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEGMENTATION)
+    assert sorted(name for name, _, _ in found) == ["Cell", "Dust"]
+    (cell,) = [mask for name, _, mask in found if name == "Cell"]
+    assert iou(cell, pixels == 1) > 0.99  # both islands, in one object
+
+
 def test_teach_some_keeps_the_rest_as_reference_and_a_second_run_changes_nothing(stack, pid, pictures):
     source = write_coco(pictures)
     done = run(stack, pid, "coco", source, SEGMENTATION, purpose="measure_all")

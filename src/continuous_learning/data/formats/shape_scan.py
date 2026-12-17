@@ -56,6 +56,9 @@ CVAT_MASK = "cvat_mask"
 VALUES = "values"
 
 
+INSTANCE = "instance"  # the pixels of one object id of an instance mask file: one object, whatever its parts
+
+
 SHAPE_KIND = "shape_kind"
 
 
@@ -107,9 +110,10 @@ class RawShape:
 
     Attributes:
         name: the class name found (a COCO category, a CVAT label, a YOLO class or a pixel value or its name).
-        kind: ``rings``, ``coco_rle``, ``cvat_mask`` or ``values``.
+        kind: ``rings``, ``coco_rle``, ``cvat_mask``, ``values`` or ``instance``.
         data: the geometry: the rings relative to the image; the COCO run-length object; ``(counts, left, top,
-            width, height)`` of a CVAT mask in pixels; ``(path, values)`` of a mask file.
+            width, height)`` of a CVAT mask in pixels; ``(path, values)`` of a mask file (``values`` and
+            ``instance``).
         order: the place of the shape in the source (CVAT z-order then document order, COCO annotation id,
             YOLO-seg line, mask value); the order of the objects of the image.
         crowd: True for a COCO ``iscrowd`` region.
