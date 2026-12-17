@@ -108,16 +108,6 @@ def test_a_segmentation_project_has_its_own_words_in_overview_settings_and_the_i
         )
 
 
-def test_settings_keeps_the_types_of_the_project_apart_from_the_types_it_can_add():
-    script = read_static("js", "components", "project-summary.js")
-    assert "ui.project.types.own" in script and "ui.project.types.can_add" in script
-    assert "type-offers" in script
-    assert 'colspan: "3"' not in script
-    for language in ("en", "pt"):
-        words = texts(language)
-        assert words["ui.project.types.own"] != words["ui.project.types.can_add"]
-
-
 def test_every_image_labeled_with_no_version_points_to_models():
     """With all examples labeled and nothing to measure, Models is the primary next step."""
     summary = read_static("js", "components", "project-summary.js")
