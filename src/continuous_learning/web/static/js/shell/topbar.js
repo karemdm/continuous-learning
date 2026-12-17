@@ -12,7 +12,6 @@ import { currentLanguage, setLanguage, t } from "./i18n.js";
 import { projectHref } from "./routes.js";
 import { showHelp } from "./help-dialog.js";
 import { showPalette } from "./palette.js";
-import { showShortcuts } from "./shortcuts-dialog.js";
 import { THEMES, applyTheme, currentTheme } from "./theme.js";
 import { icon } from "./icons.js";
 import { showToast } from "./toast.js";
@@ -154,7 +153,7 @@ async function toggleLanguage(item) {
 }
 
 /**
- * Connect the help button and the menu of the application.
+ * Connect the help button, the palette, the theme and language controls and the menu that holds them on a phone.
  */
 export function initTopbar() {
   const menu = createPopover({
@@ -183,11 +182,6 @@ export function initTopbar() {
   for (const item of document.querySelectorAll("[data-lang-pick]")) {
     item.addEventListener("click", () => toggleLanguage(item));
   }
-  document.getElementById("menu-shortcuts").addEventListener("click", () => {
-    menu.close(false);
-    showShortcuts();
-  });
-  document.querySelector("#app-menu-panel a").addEventListener("click", () => menu.close(false));
   document.getElementById("help-button").addEventListener("click", showHelp);
   document.getElementById("palette-button").addEventListener("click", () => showPalette());
   syncMenu();
