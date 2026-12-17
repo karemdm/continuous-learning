@@ -1,20 +1,14 @@
 /**
- * The chip **Versions** of the activity panel: the history of the versions of the project open, newest first. A
+ * The rows of the history of the versions on the Activity page: the history of the versions of the project open, newest first. A
  * version made (and whether it learned on its own), made current or deleted, and learning on its own switched on
- * or off, each with its type, its time and its note, and a link to Models > Versions. It is read from
- * `GET /api/projects/{id}/version-history`, which keeps more than the jobs of the queue.
+ * or off, each with its type, its time and its note, and a link to Models > Versions.
  * @module shell/activity-versions
  */
 
-import { api } from "./api.js";
-import { currentProject } from "./current-project.js";
 import { el } from "./dom.js";
 import { formatDate } from "./format.js";
 import { t } from "./i18n.js";
 import { modelsHref } from "./routes.js";
-
-/** The rows shown at most. */
-export const MAX_VERSION_ROWS = 50;
 
 /** The text of each event; a version made on its own has its own text. */
 const EVENT_TEXTS = {
@@ -59,30 +53,4 @@ export function eventRow(projectId, event, notes, manyTypes) {
     ),
     el("span", { class: "activity-project muted", text: manyTypes ? t(`ui.type.${event.type}.chip`) : "" }),
   );
-}
-
-/**
- * Draw the history of the versions of the project open in the list.
- * @param {HTMLElement} list - the list of the panel.
- * @returns {Promise<void>} resolves when drawn (a failed read says so in the list).
- */
-export async function drawVersionHistory(list) {
-  const project = currentProject();
-  if (!project) {
-    list.replaceChildren(el("li", { class: "menu-empty muted", text: t("ui.activity.versions.no_project") }));
-    return;
-  }
-  let answer;
-  try {
-    answer = await api(`/api/projects/${project.id}/version-history`, { quiet: true });
-  } catch (error) {
-    list.replaceChildren(el("li", { class: "menu-empty muted", text: t("ui.activity.versions.unreadable") }));
-    return;
-  }
-  if (!list.isConnected || list.dataset.showing !== "versions") {
-    return;  // the person chose another chip meanwhile
-  }
-  const manyTypes = (project.types?.length ?? 1) > 1;
-  const rows = answer.events.slice(0, MAX_VERSION_ROWS).map((event) => eventRow(project.id, event, answer.notes, manyTypes));
-  list.replaceChildren(...(rows.length > 0 ? rows : [el("li", { class: "menu-empty muted", text: t("ui.activity.versions.none") })]));
 }

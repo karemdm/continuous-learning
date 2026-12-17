@@ -103,15 +103,17 @@ function ignoreOpen() {}
  * @param {HTMLElement} options.panel - the floating panel (`hidden` while closed).
  * @param {Function} [options.onOpen] - called each time the panel opens, to fill it.
  * @param {Function} [options.onClose] - called each time the panel closes.
+ * @param {Function} [options.canOpen] - asked before the panel opens; when it answers false the click only does what
+ *   that function did (for example go to a page).
  * @returns {{open: Function, close: Function, isOpen: Function}} the controls.
  */
-export function createPopover({ wrapper, button, panel, onOpen = ignoreOpen, onClose }) {
+export function createPopover({ wrapper, button, panel, onOpen = ignoreOpen, onClose, canOpen = () => true }) {
   const pop = { wrapper, button, panel, onOpen, onClose, onOutside: null };
   pop.onOutside = (event) => closeOnOutside(pop, event);
   const open = () => openPanel(pop);
   const close = (refocus) => closePanel(pop, refocus);
   button.setAttribute("aria-expanded", "false");
-  button.addEventListener("click", () => (panel.hidden ? open() : close(true)));
+  button.addEventListener("click", () => (panel.hidden ? canOpen() && open() : close(true)));
   wrapper.addEventListener("keydown", (event) => handlePopoverKey(pop, event));
   wrapper.addEventListener("focusout", (event) => closeOnFocusLeave(pop, event));
   return { open, close, isOpen: () => !panel.hidden };

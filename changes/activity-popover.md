@@ -1,0 +1,1 @@
+- The Activity control of the top bar lists only the jobs running or waiting, with progress and Cancel, and a link to the Activity page; with nothing running it opens that page.
