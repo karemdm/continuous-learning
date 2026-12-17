@@ -112,6 +112,24 @@ def test_the_data_header_says_how_many_images_are_kept_to_measure():
 
 
 @needs_node
+def test_a_page_opened_with_a_filter_counts_the_images_of_the_project_from_its_tasks():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.settled = true;
+        s.tasksKnown = true;
+        s.filter = { kind: "class", classIds: ["c001"] };
+        s.info.total = 3;
+        s.tasks = [{ id: 1, images: 24, labeled: 9, references: 15 }];
+        mod.paint(s);
+        return [s.projectImages, text("data-tab-images-count")];
+        """,
+    )
+    assert shown == [24, "24"]
+
+
+@needs_node
 def test_an_empty_list_says_why_and_offers_the_way_out_of_each_filter():
     shown = dom_run(
         MODULE,
