@@ -279,8 +279,8 @@ measure the model and the suggestions of a model (lines with nothing are left ou
 job also says that a file another project uses stays on disk for that project, and that the model versions
 already made stay as they are (each one that kept the list of its training images says, in its card, how many of them no longer exist; a version made before the list was kept says so). A
 **job** delete adds that the later jobs move up by one number. A **project** delete (Projects row menu and Settings
-danger zone) keeps its button off until the person types the name of the project, and says the app cannot bring the
-project back: a copy of its data stays on disk (in the `trash` folder of the workspace) and can only be recovered by hand (its files stay in the store). An option, off by default, deletes the trash copy
+danger zone) keeps its button off until the person types the name of the project, and says the project goes to the trash
+of App settings (the `trash` folder of the workspace), where it can be restored (its files stay in the store). An option, off by default, deletes the trash copy
 instead, together with the project's embeddings and thumbnails and the downloaded weights that no remaining version uses; it is refused while a job of the queue runs. While a job of the
 queue (an import, learning, a training, a prediction) uses the project, the dialog opens with the reason
 in words ("a training is running", never a job id) and the button off, before anything is asked or sent, and nothing
