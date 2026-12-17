@@ -5,9 +5,10 @@ An import is a job of the queue: the route validates, spools the uploaded files,
 project has: an id nobody lists is a 404, so the store is never browsable.
 """
 
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse, Response
 
 from continuous_learning.core.errors_data import ImageNotFound
@@ -112,12 +113,69 @@ def get_defect_region(
     return Response(body, media_type="image/png", headers=headers)
 
 
+@dataclass(frozen=True)
+class ReviewQuery:
+    """What a list of images shows of the review: suggestions, the reference and the order.
+
+    Attributes:
+        show_reference: give the class of each reference label.
+        suggested: True for the images pending review, False for the images to label, None for no filter.
+        include_reference: include the images whose reference no person has seen.
+        sort: ``import``, ``review`` or ``useful``.
+        check: only the images marked as having no object where a version found a box.
+    """
+
+    show_reference: bool
+    suggested: bool | None
+    include_reference: bool
+    sort: str
+    check: bool
+
+
+def review_query(
+    show_reference: bool = False,
+    suggested: bool | None = None,
+    include_reference: bool = False,
+    sort: Literal["import", "review", "useful"] = "import",
+    check: bool = False,
+) -> ReviewQuery:
+    """Read the review parameters of a list of images.
+
+    Args:
+        show_reference: True to give the class of each reference label; by default an image only says that it
+            has one, so a screen that must stay blind never receives the answer.
+        suggested: True for only the images pending review: no label in the annotation type and a suggestion
+            (of ``level`` when given); False for only the images to label (no label and nothing to review: the
+            images held back by the reference rule count here unless ``include_reference``); ``state`` and
+            ``role`` are then ignored.
+        include_reference: True to include the images whose reference no person has seen in ``suggested``
+            and to give an empty suggestion for them; by default they are held back (not listed by those
+            filters and without ``suggestion`` in any list), so the measure stays blind. Such an image never
+            matches ``level`` and goes last with ``sort=review``, so its level cannot be inferred.
+        sort: ``import`` (default), ``review`` (only with ``suggested``): Uncertain, Don't know, then
+            Likely, import order inside a level, or ``useful`` (only with ``suggested``): the most useful
+            order kept by the version whose suggestions are shown (``ml/embeddings/ranking.py``), each image
+            with its ``reason``; images it does not hold follow in import order and the images kept to measure
+            come last in import order, without a reason. Without such an order (``order.ready`` false) the
+            list keeps its default: import order, or the review order with ``suggested=true``.
+        check: with ``suggested=true``, only images marked as having no object where a version found a box.
+
+    Returns:
+        The parameters.
+    """
+    return ReviewQuery(show_reference, suggested, include_reference, sort, check)
+
+
+ReviewQueryDep = Annotated[ReviewQuery, Depends(review_query)]
+
+
 @router.get("/projects/{project_id}/images")
 def list_images(
     project_id: str,
     labels: LabelsDep,
     tasks: TasksDep,
     marked: MarkFilterDep,
+    review: ReviewQueryDep,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=PAGE_MAX)] = PAGE_DEFAULT,
     state: Literal["all", "unlabeled", "labeled"] = "all",
@@ -129,11 +187,6 @@ def list_images(
     level: Annotated[list[LevelName] | None, Query()] = None,
     marks: Literal["complete", "boxes", "empty"] | None = None,
     status: Annotated[list[StatusName] | None, Query()] = None,
-    show_reference: bool = False,
-    suggested: bool | None = None,
-    include_reference: bool = False,
-    sort: Literal["import", "review", "useful"] = "import",
-    check: bool = False,
     image_state: Literal["active", "excluded"] = "active",
     q: Annotated[str | None, Query(max_length=NAME_QUERY_MAX)] = None,
     ids: Annotated[str | None, Query(max_length=IDS_QUERY_MAX)] = None,
@@ -158,6 +211,7 @@ def list_images(
         tasks: the task store.
         marked: ``tag``, ``tag_mode``, ``flagged``, ``checked`` and ``geometry_issues``: see
             ``images_mark_filter.py``.
+        review: ``show_reference``, ``suggested``, ``include_reference``, ``sort`` and ``check``.
         task: only the images of this task (404 ``task_not_found``), in the order of the task.
         job: only the images of this job of the task, from 1 (404 ``task_job_not_found``); needs ``task``
             (422).
@@ -175,23 +229,6 @@ def list_images(
             no box); repeat it for several (``status=complete&status=no_object``). Each image is in exactly
             one state. It composes (AND) with ``suggested``, ``class_id``, ``task`` and ``job``; 422
             ``invalid_request`` for a type that is not of boxes.
-        show_reference: True to give the class of each reference label; by default an image only says that it
-            has one, so a screen that must stay blind never receives the answer.
-        suggested: True for only the images pending review: no label in the annotation type and a suggestion
-            (of ``level`` when given); False for only the images to label (no label and nothing to review: the
-            images held back by the reference rule count here unless ``include_reference``); ``state`` and
-            ``role`` are then ignored.
-        include_reference: True to include the images whose reference no person has seen in ``suggested``
-            and to give an empty suggestion for them; by default they are held back (not listed by those
-            filters and without ``suggestion`` in any list), so the measure stays blind. Such an image never
-            matches ``level`` and goes last with ``sort=review``, so its level cannot be inferred.
-        sort: ``import`` (default), ``review`` (only with ``suggested``): Uncertain, Don't know, then
-            Likely, import order inside a level, or ``useful`` (only with ``suggested``): the most useful
-            order kept by the version whose suggestions are shown (``ml/embeddings/ranking.py``), each image
-            with its ``reason``; images it does not hold follow in import order and the images kept to measure
-            come last in import order, without a reason. Without such an order (``order.ready`` false) the
-            list keeps its default: import order, or the review order with ``suggested=true``.
-        check: with ``suggested=true``, only images marked as having no object where a version found a box.
         image_state: ``active`` (default) or ``excluded`` (the excluded images are in no other list).
         q: only the images whose file name contains this text, ignoring case and surrounding spaces; blank
             is no filter; 422 above 200 characters. It composes (AND) with every other filter.
@@ -205,7 +242,7 @@ def list_images(
         ``show_reference``), its tags, its flag and when its label was checked.
     """
     annotation_type, only = listing_scope(labels, tasks, project_id, annotation_type, task, job, ids)
-    useful = sort == "useful" and suggested is not None
+    useful = review.sort == "useful" and review.suggested is not None
     number, kept = useful_of(labels, project_id, annotation_type) if useful else (None, None)
     reasons = dict(kept or [])
     total, page = labels.list_images(
@@ -220,15 +257,16 @@ def list_images(
         level=level,
         marks=marks,
         status=status,
-        suggested=suggested,
-        include_reference=include_reference,
-        review_order=sort == "review" or (useful and kept is None and bool(suggested)),
+        suggested=review.suggested,
+        include_reference=review.include_reference,
+        review_order=review.sort == "review" or (useful and kept is None and bool(review.suggested)),
         useful_order=None if kept is None else [image_id for image_id, _ in kept],
-        check=check,
+        check=review.check,
         name=q,
         excluded=image_state == IMAGE_EXCLUDED,
     )
-    items = listed_items(tasks, project_id, page, show_reference, include_reference, reasons, image_state)
+    shown = (review.show_reference, review.include_reference)
+    items = listed_items(tasks, project_id, page, *shown, reasons, image_state)
     marked.fill(project_id, annotation_type, items)
     order = OrderOut(ready=kept is not None, model=number) if useful else None
     return ImageListOut(total=total, offset=offset, limit=limit, items=items, order=order)

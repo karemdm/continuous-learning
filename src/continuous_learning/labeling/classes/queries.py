@@ -52,7 +52,7 @@ from continuous_learning.projects.project_models import CLASSIFICATION, require_
 
 def _choose(
     records: Collection[ImageRecord],
-    entries: Mapping[str, LabelEntry],
+    entries: dict[str, LabelEntry],
     state: LabelState,
     wanted_classes: tuple[str, ...],
     role: Role | None,
@@ -114,6 +114,73 @@ def _choose(
         if wanted_classes:
             chosen = [item for item in chosen if has_any_class(entries.get(item.id), wanted_classes)]
     return chosen
+
+
+def _records_of(
+    known: Mapping[str, ImageRecord], only: Sequence[str] | None, name: str | None
+) -> Collection[ImageRecord]:
+    """The records a list starts from: every known image, or the ones of ``only``, by file name.
+
+    Args:
+        known: image id to record, in import order.
+        only: when given, only these image ids, in this order; unknown ids are skipped.
+        name: when given (and not blank), only the images whose file name contains this text, ignoring case.
+
+    Returns:
+        The records, in import order (the order of ``only`` when given).
+    """
+    records: Collection[ImageRecord] = (
+        known.values() if only is None else [known[item] for item in only if item in known]
+    )
+    part = (name or "").strip().casefold()
+    if part:
+        records = [item for item in records if part in item.name.casefold()]
+    return records
+
+
+def _with_status(
+    chosen: list[ImageRecord],
+    entries: dict[str, LabelEntry],
+    statuses: Collection[str],
+    include_reference: bool,
+) -> list[ImageRecord]:
+    """Keep the images in one of some box states (``box_status``).
+
+    Args:
+        chosen: the matching images, in their order.
+        entries: image id to its entry in the annotation type.
+        statuses: the states wanted.
+        include_reference: whether the images kept to measure are listed.
+
+    Returns:
+        The images in one of the states, in their order.
+    """
+    return [item for item in chosen if has_status(entries.get(item.id), statuses, include_reference)]
+
+
+def _page(
+    chosen: list[ImageRecord],
+    entries: dict[str, LabelEntry],
+    offset: int,
+    limit: int,
+    useful_order: Sequence[str] | None,
+) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
+    """Order the matching images by usefulness when asked and cut one page of them.
+
+    Args:
+        chosen: the matching images, in their order.
+        entries: image id to its entry in the annotation type.
+        offset: how many matching images to skip.
+        limit: the most images to return.
+        useful_order: when given, the most useful order of a version (``sort_useful``).
+
+    Returns:
+        The number of matching images and the page, each image with its entry.
+    """
+    if useful_order is not None:
+        chosen = sort_useful(list(chosen), entries, useful_order)
+    page = islice(chosen, offset, offset + limit)
+    return len(chosen), [(item, entries.get(item.id)) for item in page]
 
 
 class LabelQueries(BoxLabels):
@@ -284,20 +351,14 @@ class LabelQueries(BoxLabels):
         require_type(self.projects.get(project_id), annotation_type)
         statuses = status_filter(status, annotation_type)
         known = self.images.excluded(project_id) if excluded else self.images.active(project_id)
-        records: Collection[ImageRecord] = (
-            known.values() if only is None else [known[item] for item in only if item in known]
-        )
-        part = (name or "").strip().casefold()
-        if part:
-            records = [item for item in records if part in item.name.casefold()]
+        records = _records_of(known, only, name)
         entries = self._index(project_id, annotation_type).entries
         levels = () if level is None else (level,) if isinstance(level, str) else tuple(level)
-        wanted_classes = class_filter(class_id)
         chosen = _choose(
             records,
             entries,
             state,
-            wanted_classes,
+            class_filter(class_id),
             role,
             levels,
             marks,
@@ -307,14 +368,8 @@ class LabelQueries(BoxLabels):
             check,
         )
         if statuses and marks is None and not (role is not None and suggested is None and not levels):
-            chosen = [
-                item for item in chosen if has_status(entries.get(item.id), statuses, include_reference)
-            ]
-        if useful_order is not None and suggested is not None:
-            chosen = sort_useful(list(chosen), entries, useful_order)
-        total = len(chosen)
-        page = islice(chosen, offset, offset + limit)
-        return total, [(item, entries.get(item.id)) for item in page]
+            chosen = _with_status(chosen, entries, statuses, include_reference)
+        return _page(chosen, entries, offset, limit, useful_order if suggested is not None else None)
 
     def support(
         self, project_id: str, include_batch_accepted: bool = False, *, annotation_type: str = CLASSIFICATION

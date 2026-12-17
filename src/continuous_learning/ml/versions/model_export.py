@@ -520,6 +520,113 @@ def memory_extractor(components: Components, card: JsonObject) -> Extractor:
     )
 
 
+def _require_memory_head(project_dir: Path, number: int, card: JsonObject) -> None:
+    """Check that a version that is neither fine-tuned nor of regions is a memory one with its head kept.
+
+    Args:
+        project_dir: the project folder.
+        number: the version number.
+        card: the card of the version.
+
+    Raises:
+        FamilyNotExportable: if the version is not a memory one.
+        ModelNotExportable: if the memory version was learned before its head was kept.
+    """
+    if card.get("approach", MEMORY) != MEMORY:
+        raise FamilyNotExportable(number, str(card.get("family", "")))
+    if not (version_dir(project_dir, number) / HEAD_FILE).is_file():
+        raise ModelNotExportable(number)
+
+
+def _detector_run(
+    images: Images,
+    devices: DeviceProbe,
+    project_id: str,
+    detector: DetectChoice,
+    card: JsonObject,
+    names: dict[str, str],
+    target: Path,
+    folder: str,
+    limits: Limits | None,
+) -> Callable[[JobContext], JsonObject]:
+    """The export job of a detector version.
+
+    Args:
+        images: the image store.
+        devices: the detected devices (the ML Python).
+        project_id: the project.
+        detector: the detector of the version.
+        card: the card of the version.
+        names: class id to class name.
+        target: the export folder, checked.
+        folder: the export folder as asked.
+        limits: the limits of the ML worker.
+
+    Returns:
+        The function the scheduler calls.
+    """
+    return partial(
+        run_detector_export,
+        images,
+        devices.python,
+        project_id,
+        detector,
+        card,
+        names,
+        target,
+        folder,
+        limits,
+    )
+
+
+def _finetuned_run(
+    images: Images,
+    devices: DeviceProbe,
+    families: Families,
+    components: Components,
+    project_id: str,
+    card: JsonObject,
+    names: dict[str, str],
+    target: Path,
+    folder: str,
+    limits: Limits | None,
+) -> Callable[[JobContext], JsonObject]:
+    """The export job of a fine-tuned version, with the component and family of its card.
+
+    Args:
+        images: the image store.
+        devices: the detected devices (the ML Python).
+        families: the family catalogue.
+        components: the component catalogue.
+        project_id: the project.
+        card: the card of the version.
+        names: class id to class name.
+        target: the export folder, checked.
+        folder: the export folder as asked.
+        limits: the limits of the ML worker.
+
+    Returns:
+        The function the scheduler calls.
+    """
+    family = families.get(str(card["family"]))
+    component, variant = components.find(f"{card['component']['id']}:{card['component']['variant']}")
+    assert variant is not None
+    choice = Choice(family, {"id": card["variant"]}, component, variant, CPU, dict(card["params"]))
+    return partial(
+        run_model_export,
+        images,
+        devices.python,
+        project_id,
+        family,
+        card,
+        component_spec(choice, None),
+        names,
+        target,
+        folder,
+        limits,
+    )
+
+
 def submit_model_export(
     scheduler: Scheduler,
     images: Images,
@@ -575,10 +682,8 @@ def submit_model_export(
         raise AnomalyNotExportable(number)
     regions = region_choice(families, components, card) if annotation_type in SHAPE_TYPES else None
     finetuned = card.get("approach") == FINETUNE
-    if regions is None and not finetuned and card.get("approach", MEMORY) != MEMORY:
-        raise FamilyNotExportable(number, str(card.get("family", "")))
-    if regions is None and not finetuned and not (version_dir(project_dir, number) / HEAD_FILE).is_file():
-        raise ModelNotExportable(number)
+    if regions is None and not finetuned:
+        _require_memory_head(project_dir, number, card)
     detector_version = regions is None and finetuned and "component" not in card
     detector = detector_choice(families, components, card) if detector_version else None
     target = check_export_folder(folder, scheduler.workspace.root)
@@ -591,17 +696,8 @@ def submit_model_export(
         )
     if detector is not None:
         require_consent_to_run(scheduler.workspace.root, detector.family, detector.parts)
-        run_detector = partial(
-            run_detector_export,
-            images,
-            devices.python,
-            project_id,
-            detector,
-            card,
-            names,
-            target,
-            folder,
-            limits,
+        run_detector = _detector_run(
+            images, devices, project_id, detector, card, names, target, folder, limits
         )
         return scheduler.submit(EXPORT, run_detector, project_id, params, lane=CPU)
     if not finetuned:
@@ -620,21 +716,7 @@ def submit_model_export(
             limits,
         )
         return scheduler.submit(EXPORT, run_memory, project_id, params, lane=CPU)
-    family = families.get(str(card["family"]))
-    component, variant = components.find(f"{card['component']['id']}:{card['component']['variant']}")
-    assert variant is not None
-    choice = Choice(family, {"id": card["variant"]}, component, variant, CPU, dict(card["params"]))
-    run = partial(
-        run_model_export,
-        images,
-        devices.python,
-        project_id,
-        family,
-        card,
-        component_spec(choice, None),
-        names,
-        target,
-        folder,
-        limits,
+    run = _finetuned_run(
+        images, devices, families, components, project_id, card, names, target, folder, limits
     )
     return scheduler.submit(EXPORT, run, project_id, params, lane=CPU)

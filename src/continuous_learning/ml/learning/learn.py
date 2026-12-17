@@ -399,6 +399,128 @@ def chain_learn(
     return scheduler.submit(LEARN, run, project_id, params, lane=LIGHT).id
 
 
+def _learn_params(
+    annotation_type: str, family_id: str, component_id: str, extractor: Extractor, head: str, origin: str
+) -> dict[str, str | int]:
+    """The parameters of a learning job: what tells two learnings apart.
+
+    Args:
+        annotation_type: the annotation type.
+        family_id: the family that learns.
+        component_id: the component of the embedding.
+        extractor: the embedding the head learns on.
+        head: the head asked for.
+        origin: who asked for it (kept only when it is not a person's learning).
+
+    Returns:
+        ``{type, family, component, variant, extractor_fp, views, head}`` and ``origin`` when it is not
+        ``TRAIN_ORIGIN``.
+    """
+    params: dict[str, str | int] = {
+        "type": annotation_type,
+        "family": family_id,
+        "component": component_id,
+        "variant": extractor.variant.id,
+        "extractor_fp": extractor.fingerprint,
+        "views": extractor.views,
+        "head": head,
+    }
+    if origin != TRAIN_ORIGIN:
+        params["origin"] = origin
+    return params
+
+
+def _refuse_same_support(
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    annotation_type: str,
+    extractor: Extractor,
+    family_id: str,
+    head: str,
+) -> None:
+    """Refuse a person's learning that would copy the newest version of the same settings and examples.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type.
+        extractor: the embedding the head learns on.
+        family_id: the family that learns.
+        head: the head asked for.
+    """
+    project_dir = images.projects.path_of(project_id)
+    support = labels.support(project_id, annotation_type=annotation_type)
+    fingerprint = support_fingerprint(extractor.fingerprint, support, excluded_in(project_dir))
+    refuse_copy(project_dir, annotation_type, family_id, head, fingerprint)
+
+
+def _embed_then_learn(
+    scheduler: Scheduler,
+    images: Images,
+    components: Components,
+    devices: DeviceProbe,
+    project_id: str,
+    params: dict[str, str | int],
+    run: Run,
+    extractor: Extractor,
+    *,
+    component_id: str,
+    variant_id: str | None,
+    device: str,
+    consent: bool,
+    size: int | None,
+    limits: Limits | None,
+    views: int,
+) -> Job:
+    """Queue the embedding a learning waits for; the learning is queued when it ends.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        components: the component catalogue.
+        devices: the detected devices.
+        project_id: the project.
+        params: the parameters of the learning (``_learn_params``).
+        run: the learning job.
+        extractor: the embedding the head learns on.
+        component_id: the component id asked for.
+        variant_id: the variant asked for (None for the default).
+        device: the device asked for.
+        consent: whether downloading the weights is allowed.
+        size: the input size asked for (None for the default).
+        limits: the limits of the ML worker.
+        views: the views asked for.
+
+    Returns:
+        The embedding job, or the one already under way for the same embedding and learning.
+    """
+    chained = {"learn_type": str(params["type"]), "learn_head": str(params["head"])}
+    twin = scheduler.find_active(
+        EMBED, project_id, {"extractor_fp": extractor.fingerprint, "views": extractor.views, **chained}
+    )
+    if twin is not None:  # its embedding is under way and queues the learning when it ends
+        return twin
+    after = partial(chain_learn, scheduler, project_id, params, run)
+    return submit_embed(
+        scheduler,
+        images,
+        components,
+        devices,
+        project_id,
+        component_id,
+        variant_id,
+        device,
+        consent,
+        size,
+        limits=limits,
+        after=after,
+        views=views,
+        extra=chained,
+    )
+
+
 def submit_learn(
     scheduler: Scheduler,
     images: Images,
@@ -474,47 +596,28 @@ def submit_learn(
     run = partial(
         run_learn, images, labels, project_id, annotation_type, extractor, head, chosen, origin=origin
     )
-    params: dict[str, str | int] = {
-        "type": annotation_type,
-        "family": chosen.id,
-        "component": component.id,
-        "variant": extractor.variant.id,
-        "extractor_fp": extractor.fingerprint,
-        "views": extractor.views,
-        "head": head,
-    }
-    if origin != TRAIN_ORIGIN:
-        params["origin"] = origin
+    params = _learn_params(annotation_type, chosen.id, component.id, extractor, head, origin)
     twin = scheduler.find_active(LEARN, project_id, params)
     if twin is not None:  # the same learning is already waiting or running: follow it, do not queue it twice
         return twin
     if origin == TRAIN_ORIGIN and not again:
-        project_dir = images.projects.path_of(project_id)
-        support = labels.support(project_id, annotation_type=annotation_type)
-        fingerprint = support_fingerprint(extractor.fingerprint, support, excluded_in(project_dir))
-        refuse_copy(project_dir, annotation_type, chosen.id, head, fingerprint)
+        _refuse_same_support(images, labels, project_id, annotation_type, extractor, chosen.id, head)
     if not store.missing(images.active(project_id)):
         return scheduler.submit(LEARN, run, project_id, params, lane=LIGHT)
-    chained = {"learn_type": annotation_type, "learn_head": head}
-    twin = scheduler.find_active(
-        EMBED, project_id, {"extractor_fp": extractor.fingerprint, "views": extractor.views, **chained}
-    )
-    if twin is not None:  # its embedding is under way and queues the learning when it ends
-        return twin
-    after = partial(chain_learn, scheduler, project_id, params, run)
-    return submit_embed(
+    return _embed_then_learn(
         scheduler,
         images,
         components,
         devices,
         project_id,
-        component_id,
-        variant_id,
-        device,
-        consent,
-        size,
+        params,
+        run,
+        extractor,
+        component_id=component_id,
+        variant_id=variant_id,
+        device=device,
+        consent=consent,
+        size=size,
         limits=limits,
-        after=after,
         views=views,
-        extra=chained,
     )
