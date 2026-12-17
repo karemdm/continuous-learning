@@ -46,3 +46,20 @@ def test_the_settings_scripts_never_format_a_size_a_path_or_a_command():
         code = (JS / "components" / name).read_text(encoding="utf-8")
         assert "formatBytes" not in code and ".bytes" not in code, name
         assert "pip install" not in code and "pip " not in code.replace("pip`", "").replace('"pip"', ""), name
+
+
+def test_every_component_of_the_catalogue_has_a_name_in_both_languages():
+    manifests = [
+        *(ROOT / "ml" / "families").glob("*/manifest.json"),
+        *(ROOT / "ml" / "components").glob("*.json"),
+    ]
+    extras = {json.loads(path.read_text(encoding="utf-8")).get("extra", "") for path in manifests} - {""}
+    assert extras
+    listed = re.search(
+        r"const KNOWN_EXTRAS = \[(.*?)\];", (JS / "components" / "components-card.js").read_text("utf-8")
+    )
+    assert listed and not extras - set(re.findall(r'"([^"]+)"', listed.group(1)))
+    for lang in ("pt", "en"):
+        data = texts(lang)
+        missing = sorted(extra for extra in extras if not data.get(f"ui.components.name.{extra}"))
+        assert not missing, f"{lang}: components shown by their id: {missing}"

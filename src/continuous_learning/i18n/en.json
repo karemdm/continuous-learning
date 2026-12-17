@@ -1615,6 +1615,7 @@
   "ui.components.name.rfdetr": "RF-DETR",
   "ui.components.name.maskrcnn": "Fine-tuning of objects (Mask R-CNN)",
   "ui.components.name.segtrain": "Fine-tuning of regions (U-Net)",
+  "ui.components.name.segformer": "Fine-tuning of regions (SegFormer)",
   "ui.components.name.openclip": "OpenCLIP networks (WinCLIP anomalies, BioCLIP)",
   "ui.components.env.title": "Environment of the models",
   "ui.components.env.help": "The place where the models run. When the app manages it, you can rebuild or delete it here.",
