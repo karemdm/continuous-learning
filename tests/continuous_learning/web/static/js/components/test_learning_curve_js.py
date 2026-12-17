@@ -1,16 +1,60 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
-from tests.continuous_learning.web.page_helpers import needs_node, node_json
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, node_json
 
-from continuous_learning.web.pages import STATIC_DIR
+MODULE = ("components", "learning-curve.js")
+MEASURE_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "evaluate-measure.js").as_uri())
+CURVE_POINTS = """
+const points = [
+  { number: 1, family: "f", familyName: "F", x: 5, value: 0.5, low: 0.4, high: 0.6, basis: "40:0", n: 40 },
+  { number: 2, family: "f", familyName: "F", x: 10, value: 0.6, low: 0.5, high: 0.7, basis: "40:0", n: 40 },
+  { number: 3, family: "f", familyName: "F", x: 15, value: 0.7, low: 0.6, high: 0.8, basis: "36:4", n: 36 },
+  { number: 4, family: "f", familyName: "F", x: 20, value: 0.8, low: 0.7, high: 0.9, basis: "stale:4", stale: true, n: 40 },
+];
+const drawn = mod.drawLearningCurve(points);
+const toggle = drawn.querySelector(".chart-table-toggle");
+const table = drawn.querySelector(".chart-table");
+"""
 
 
-def test_the_charts_and_the_matrix_have_a_table_for_the_same_numbers():
-    js = STATIC_DIR / "js" / "components"
-    assert "ui.models.chart.table" in (js / "learning-curve.js").read_text(encoding="utf-8")
-    matrix = (js / "evaluate-measure.js").read_text(encoding="utf-8")
-    assert 'el("table", { class: "table matrix" }' in matrix and 'scope: "row"' in matrix
-    assert "ui.evaluate.matrix.missing" in matrix  # an old version that kept no matrix says so
+@needs_node
+def test_the_learning_curve_has_a_table_for_the_same_numbers():
+    shown = dom_run(
+        MODULE,
+        CURVE_POINTS
+        + """
+        const before = [toggle.textContent, table.hidden, toggle.getAttribute("aria-expanded")];
+        toggle.click();
+        return { before, after: [toggle.textContent, table.hidden, toggle.getAttribute("aria-expanded")],
+          rows: [...table.querySelectorAll("tbody tr")].map((row) => row.querySelector("td").textContent) };
+        """,
+    )
+    assert shown["before"] == ["ui.models.chart.table", True, "false"]
+    assert shown["after"] == ["ui.models.chart.hide_table", False, "true"]
+    assert shown["rows"] == ["m1", "m2", "m3", "m4"]
+
+
+@needs_node
+def test_the_confusion_matrix_is_a_table_with_named_rows_and_an_old_version_says_it_kept_none():
+    shown = dom_run(
+        MODULE,
+        "const measures = await import("
+        + MEASURE_URL
+        + """);
+        const range = { value: 0.8, low: 0.7, high: 0.9 };
+        const classes = [{ id: "a", name: "A", color: "#ff0000" }, { id: "b", name: "B", color: "#00ff00" }];
+        const measure = { status: "measured", n: 10, macro_f1: range, accuracy: range, balanced_accuracy: range,
+          classes: [{ class: "a", n: 5, enough: true }, { class: "b", n: 5, enough: true }] };
+        const draw = (confusion) => measures.drawMeasure({ measure: { ...measure, confusion } }, classes, { mode: "counts" }, () => {});
+        const kept = draw({ classes: ["a", "b"], counts: [[4, 1], [0, 5]] }).querySelector("table.matrix");
+        const old = draw(undefined);
+        return { rows: kept.querySelectorAll('tbody th[scope="row"]').length,
+          missing: old.textContent.includes("ui.evaluate.matrix.missing"), matrix: old.querySelector("table.matrix") };
+        """,
+    )
+    assert shown == {"rows": 2, "missing": True, "matrix": None}
 
 
 @needs_node
@@ -20,7 +64,7 @@ def test_the_curve_layout_puts_more_examples_to_the_right_and_a_single_point_in_
     expression = (
         f"[curveLayout({points}, {box}), curveLayout([{{x: 5, value: 0.5, low: 0.4, high: 0.6}}], {box})]"  # noqa: E501
     )
-    two, one = node_json(("components", "learning-curve.js"), "curveLayout", expression)
+    two, one = node_json(MODULE, "curveLayout", expression)
     # the axis runs from 19 to 61 examples (half a step of room each side): the points sit inside the plot
     assert two["points"][0]["px"] == 52 and two["points"][1]["px"] == 532
     assert two["points"][0]["py"] > two["points"][1]["py"]  # a higher macro-F1 is higher on screen
@@ -37,7 +81,7 @@ def test_the_curve_of_one_version_runs_from_zero_with_round_ticks():
         f"[curveLayout([{{number: 1, x: 120, value: 1, low: 0.92, high: 1}}], {box}),"
         " [0.3, 1, 1.83, 7, 20, 40, 41].map(roundStep)]"
     )
-    layout, steps = node_json(("components", "learning-curve.js"), "curveLayout, roundStep", expression)
+    layout, steps = node_json(MODULE, "curveLayout, roundStep", expression)
     assert [tick["value"] for tick in layout["xTicks"]] == [0, 50, 100, 150, 200]
     assert layout["points"][0]["px"] == 40 + (560 - 40 - 16) / 2  # 120 sits in the middle of 0 to 240
     assert steps == [1, 1, 2, 10, 20, 50, 50]
@@ -50,7 +94,7 @@ def test_the_curve_of_two_close_versions_has_whole_examples_and_points_inside_th
         " {number: 2, family: 'ft', familyName: 'Fine-tune', x: 11.2, value: 0.75, low: 0.65, high: 0.85}]"  # noqa: E501 (JavaScript)
     )
     box = "{width: 560, height: 240, left: 40, right: 16, top: 16, bottom: 28}"
-    layout = node_json(("components", "learning-curve.js"), "curveLayout", f"curveLayout({points}, {box})")
+    layout = node_json(MODULE, "curveLayout", f"curveLayout({points}, {box})")
     assert [tick["value"] for tick in layout["xTicks"]] == [10, 11, 12]  # no 10.8 or 11.2 on the axis
     assert all(40 < point["px"] < 544 for point in layout["points"])  # neither point sits on the edge
 
@@ -100,16 +144,27 @@ def test_a_line_joins_only_the_versions_measured_on_the_same_reference_images():
         f"[curveLayout({points}, {box}).series.map((item) => item.segments.map((part) => [part.numbers, part.band !== ''])),"  # noqa: E501 (JavaScript)
         f" unjoined({points})]"
     )
-    segments, notes = node_json(("components", "learning-curve.js"), "curveLayout, unjoined", expression)
+    segments, notes = node_json(MODULE, "curveLayout, unjoined", expression)
     assert segments == [[[[1, 2], True], [[3], False], [[4], False]], [[[5], False]]]
     # a family of one version is not "apart"; a stale version is named for its own reason
     assert notes == {"stale": [4], "apart": [3]}
 
 
-def test_the_curve_names_the_versions_it_does_not_join_and_the_note_says_lines_join_like_with_like():
-    code = (STATIC_DIR / "js" / "components" / "learning-curve.js").read_text(encoding="utf-8")
-    assert "ui.evaluate.curve.stale" in code and "ui.evaluate.curve.apart" in code
-    assert "ui.evaluate.curve.measured_on" in code
+@needs_node
+def test_the_curve_names_the_versions_it_does_not_join_and_the_table_says_what_each_was_measured_on():
+    shown = dom_run(
+        MODULE,
+        CURVE_POINTS
+        + """
+        const notes = [...drawn.querySelectorAll("[data-curve-note]")].map((note) => [note.dataset.curveNote, note.getAttribute("role")]);
+        return { notes, heads: [...table.querySelectorAll("th")].map((th) => th.textContent) };
+        """,
+    )
+    assert shown["notes"] == [["stale", "note"], ["apart", "note"]]
+    assert "ui.evaluate.curve.measured_on" in shown["heads"]
+
+
+def test_the_note_of_the_curve_says_lines_join_like_with_like():
     for lang in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         for key in ("stale", "apart"):

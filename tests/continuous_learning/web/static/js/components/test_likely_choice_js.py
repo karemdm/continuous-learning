@@ -1,6 +1,14 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+# ruff: noqa: E501 (lines of JavaScript)
+import json
+
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, node_json, read_static
 
 from continuous_learning.core.errors import texts
+
+MODULE = ("components", "likely-choice.js")
+EVALUATE_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "evaluate-likely.js").as_uri())
+CARD_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "version-card.js").as_uri())
 
 
 @needs_node
@@ -10,7 +18,7 @@ def test_the_chosen_likely_level_is_the_last_one_written_with_its_shares_rounded
         " {number: 3, likely_choice: {chosen_at: '2026-12-02T10:00:00+00:00'}}]"
     )
     found = node_json(
-        ("components", "likely-choice.js"),
+        MODULE,
         "latestChoice, percentDown, targetPercent, choiceText",
         f"[latestChoice({cards}).model, latestChoice([{{number: 1}}]), latestChoice(undefined),"
         " percentDown(0.996),"
@@ -22,6 +30,7 @@ def test_the_chosen_likely_level_is_the_last_one_written_with_its_shares_rounded
     assert found[5] == "99.5%" and found[6] == "95%" and found[7] == "ui.likely.chosen_short"
 
 
+@needs_node
 def test_a_version_says_which_likely_level_it_used_and_why_it_kept_its_own():
     accuracy = "{value: 0.97, low: 0.92, high: 0.99}"
     used = (
@@ -29,7 +38,7 @@ def test_a_version_says_which_likely_level_it_used_and_why_it_kept_its_own():
         f" accuracy: {accuracy}}}"
     )
     found = node_json(
-        ("components", "likely-choice.js"),
+        MODULE,
         "usedText",
         f"[usedText(4, {used}, 'classification'), usedText(4, {used}, 'anomaly'),"
         " usedText(4, {source: 'own', target: 0.95, from_model: 3, reason: 'unreachable'}, 'classification'),"
@@ -44,15 +53,39 @@ def test_a_version_says_which_likely_level_it_used_and_why_it_kept_its_own():
         "ui.likely.used_own",
         "",
     ]
-    card = read_static("js", "components", "evaluate-likely.js")
-    assert "drawUsed(s)" in card and "[drawUsed(s), ...drawShort(found, s.type)]" in card
-    assert "likelyUsedNote(card)" in read_static("js", "components", "version-card.js")
-    review = read_static("js", "components", "label", "label-review.js")
-    assert "card.likely_level ?? null" in review
     for language in ("en", "pt"):
         words = texts(language)
         for key in ("used_target", "used_target_anomaly", "used_unreachable", "used_short"):
             assert "{target}" in words[f"ui.likely.{key}"] and "{from}" in words[f"ui.likely.{key}"]
+
+
+@needs_node
+def test_the_likely_card_and_the_version_card_show_the_level_the_version_used():
+    shown = dom_run(
+        MODULE,
+        "const likely = await import("
+        + EVALUATE_URL
+        + ");\nconst versions = await import("
+        + CARD_URL
+        + """);
+        const own = { source: "own", target: 0.95, from_model: 3, reason: "unreachable" };
+        const drawn = likely.drawLikely({ card: { number: 4, likely_level: own }, type: "classification" }, { status: "none" });
+        const plain = likely.drawLikely({ card: { number: 4 }, type: "classification" }, { status: "none" });
+        const note = versions.likelyUsedNote({ number: 4, type: "classification", likely_level: own });
+        return { drawn: drawn.map((node) => [node.className, node.textContent]), plain: plain.length,
+          note: note.textContent, none: versions.likelyUsedNote({ number: 4, type: "classification" }) };
+        """,
+    )
+    assert shown["drawn"] == [
+        ["notice-inline likely-used", "ui.likely.used_unreachable"],
+        ["muted", "ui.likely.none"],
+    ]
+    assert shown["plain"] == 1
+    assert shown["note"] == "ui.likely.used_unreachable" and shown["none"] is None
+
+
+def test_the_review_of_the_label_screen_passes_the_level_the_version_used():
+    assert "card.likely_level ?? null" in read_static("js", "components", "label", "label-review.js")
 
 
 @needs_node
@@ -62,7 +95,7 @@ def test_a_level_from_a_target_says_its_cross_fitted_counts_or_that_they_came_fr
     apart = f"cross_fitted: {{counted: 'cross_fitted', n: 30, coverage: 0.4, accuracy: {accuracy}}}"
     few = "cross_fitted: {counted: 'cross_fitted', n: 3, coverage: 0.1, accuracy: null}"
     found = node_json(
-        ("components", "likely-choice.js"),
+        MODULE,
         "usedText",
         f"[usedText(4, {{{base}, accuracy: {accuracy}, {apart}}}, 'classification'),"
         f" usedText(4, {{{base}, accuracy: {accuracy}, {apart}}}, 'anomaly'),"

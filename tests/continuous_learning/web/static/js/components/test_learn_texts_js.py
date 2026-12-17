@@ -1,105 +1,165 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, read_static
 
 from continuous_learning.core.errors import texts
-from continuous_learning.web.pages import STATIC_DIR
 
-
-def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_which_version_it_makes():
-    panel = read_static("js", "components", "learn-texts.js")
-    assert 't("ui.learn.button_again", { model: newest.number + 1 })' in panel
-    assert (
-        "LEARN_AGAIN_FROM" not in panel
-    )  # the line shows after the first version, not only after five examples
-    texts_en = json.loads((STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8"))
-    assert texts_en["ui.learn.button_again"] == "Learn again (m{model})"
-    assert "replaces the suggestions of the images nobody labeled" in texts_en["ui.learn.again.replaces"]
-    assert "labels are never changed" in texts_en["ui.learn.again.replaces"].lower()
-    assert "make m{next} current" in texts_en["ui.learn.again.keeps"]
-
-
-def test_the_learn_line_names_the_measure_of_segmentation_models():
-    learn = read_static("js", "components", "learn-texts.js")
-    assert 'map50: "ui.learn.result.measured_mask_map"' in learn
-    assert 'miou: "ui.learn.result.measured_miou"' in learn
-    assert 'typeof measure.n === "object" ? measure.n.images : measure.n' in learn
-    texts = {
-        lang: json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
-        for lang in ("pt", "en")
+MODULE = ("components", "learn-texts.js")
+I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
+CARD_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "version-card.js").as_uri())
+WORDS = json.dumps(
+    {
+        key: text
+        for key, text in texts("en").items()
+        if key.startswith(("ui.learn.", "ui.models.compare.auroc"))
     }
-    assert "mAP50" in texts["pt"]["ui.learn.result.measured_mask_map"]
-    assert "mIoU" in texts["en"]["ui.learn.result.measured_miou"]
+)
+FAMILIES = ("ano-padim", "ano-efficientad", "ano-winclip", "ano-dinomaly", "ano-musc", "ano-embedding")
+
+SETUP = (
+    "globalThis.fetch = async () => ({ ok: true, json: async () => ("
+    + WORDS
+    + ") });\nawait (await import("
+    + I18N_URL
+    + """)).setLanguage("en", false);
+const range = (value) => ({ value, low: value - 0.05, high: value + 0.05 });
+const card = (extra) => ({ number: 3, support: { n: 12 }, head: { head: "knn" }, ...extra });
+"""
+)
 
 
-def test_an_anomaly_version_shows_its_image_auroc_in_the_card_the_learn_line_and_compare():
-    learn = read_static("js", "components", "learn-texts.js")
-    assert (
-        'card.head?.head ?? (card.family in NAMES ? card.family : "bank")' in learn
-        and "ui.learn.result.measured_auroc" in learn
+def words(language):
+    return json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+
+
+@needs_node
+def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_which_version_it_makes():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const s = { type: "classification" };
+        return [mod.learnLabel(s, null), mod.learnLabel(s, { number: 2 }), mod.againText(2, 5, null), mod.againText(2, 0, 1)];
+        """,
     )
-    card = read_static("js", "components", "version-card.js")
-    assert "if (measure.auroc) {" in card and 'part(t("ui.models.compare.auroc"), "auroc")' in card
-    panel = read_static("js", "components", "compare-panel.js")
-    assert 'anomaly: "ui.models.compare.intro_anomaly"' in panel
+    assert shown[:2] == ["Learn and suggest", "Learn again (m3)"]
+    assert shown[2].startswith(
+        "5 new examples since m2. Learning again creates m3 and replaces the suggestions"
+    )
+    assert shown[3].startswith("No new examples since m2.") and "make m3 current" in shown[3]
+    assert "labels are never changed" in shown[2].lower()
 
 
+@needs_node
+def test_the_learn_line_names_the_measure_of_segmentation_models():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        return [
+          mod.resultLine(card({ measure: { status: "measured", n: { images: 40 }, map50: range(0.5) } })),
+          mod.resultLine(card({ measure: { status: "measured", n: 30, miou: range(0.6) } })),
+        ];
+        """,
+    )
+    assert "measured on 40 images kept to measure: mask mAP50 0.50" in shown[0]
+    assert "measured on 30 images kept to measure: mIoU 0.60" in shown[1]
+    pt = words("pt")
+    assert "mAP50" in pt["ui.learn.result.measured_mask_map"]
+    assert "mIoU" in words("en")["ui.learn.result.measured_miou"]
+
+
+@needs_node
+def test_an_anomaly_version_shows_its_image_auroc_in_the_card_and_the_learn_line():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const measure = { status: "measured", n: 20, auroc: range(0.9) };
+        const versions = await import("""
+        + CARD_URL
+        + """);
+        const tiles = versions.measureTiles({ family: "ano-padim", measure });
+        return [mod.resultLine({ number: 1, support: { n: 8 }, family: "ano-padim", measure }),
+          [...tiles.querySelectorAll(".metric-label")].map((node) => node.textContent)];
+        """,
+    )
+    assert shown[0].startswith("Version m1: learned from 8 examples (distribution of the Normal images)")
+    assert "image AUROC 0.90" in shown[0]
+    assert shown[1] == [texts("en")["ui.models.compare.auroc"]]
+
+
+def test_the_compare_panel_has_its_own_intro_for_the_anomaly_type():
+    assert 'anomaly: "ui.models.compare.intro_anomaly"' in read_static("js", "components", "compare-panel.js")
+
+
+@needs_node
 def test_a_family_that_works_from_sentences_learns_without_a_count_of_images():
-    panel = read_static("js", "components", "learn-texts.js")
-    assert "count === 0 && state.min_classes === 0" in panel
-    assert 't("ui.learn.button_prompts")' in panel and 't("ui.learn.button_again_prompts"' in panel
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const s = { type: "anomaly", normalId: "n" };
+        const prompts = { per_class: {}, min_classes: 0 };
+        const counted = { per_class: { n: 4 }, min_classes: 1 };
+        return [mod.learnLabel(s, null, prompts), mod.learnLabel(s, { number: 1 }, prompts), mod.learnLabel(s, null, counted)];
+        """,
+    )
+    assert shown == [
+        "Learn from the sentences alone",
+        "Learn again from the sentences alone (m2)",
+        "Learn from 4 Normal images",
+    ]
     for language in ("en", "pt"):
-        words = json.loads(
-            (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
-        )
-        assert "{count}" not in words["ui.learn.button_prompts"]
-        assert "{model}" in words["ui.learn.button_again_prompts"]
+        assert "{count}" not in words(language)["ui.learn.button_prompts"]
+        assert "{model}" in words(language)["ui.learn.button_again_prompts"]
 
 
+@needs_node
 def test_the_result_of_an_anomaly_version_names_what_its_family_keeps():
-    panel = read_static("js", "components", "learn-texts.js")
-    assert "card.family in NAMES ? card.family" in panel
-    for family in (
-        "ano-padim",
-        "ano-efficientad",
-        "ano-winclip",
-        "ano-dinomaly",
-        "ano-musc",
-        "ano-embedding",
-    ):
-        assert f'"{family}": "ui.learn.head.{family.removeprefix("ano-")}"' in panel
+    shown = dom_run(
+        MODULE,
+        SETUP + "return " + json.dumps(FAMILIES) + ".map((family) => mod.headName({ family }));",
+    )
+    english = texts("en")
+    assert shown == [english[f"ui.learn.head.{family.removeprefix('ano-')}"] for family in FAMILIES]
     for language in ("en", "pt"):
-        words = json.loads(
-            (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
-        )
-        for family in (
-            "ano-padim",
-            "ano-efficientad",
-            "ano-winclip",
-            "ano-dinomaly",
-            "ano-musc",
-            "ano-embedding",
-        ):
-            assert words[f"ui.learn.head.{family.removeprefix('ano-')}"]
+        assert all(words(language)[f"ui.learn.head.{family.removeprefix('ano-')}"] for family in FAMILIES)
 
 
+@needs_node
 def test_an_anomaly_version_is_named_by_its_bank_in_the_train_panel():
-    """A version without a head said "prototype"; it is the bank of Normal patches."""
-    panel = read_static("js", "components", "learn-texts.js")
-    text = panel[panel.index("export function learnedText(card) {") :]
-    assert "headName(card)" in text[: text.index("\n}\n")]
-    named = panel[panel.index("export function headName(card) {") :]
-    assert "NAMES[headKind(card)]" in named[: named.index("\n}\n")]
-    assert "card.head?.head] ??" not in panel
+    """A version without a head is the bank of Normal patches, not a prototype."""
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        return [mod.learnedText({ number: 2, support: { n: 9 }, family: "ano-patchcore" }),
+          mod.learnedText(card({ approach: "finetune" })), mod.headName(card({}))];
+        """,
+    )
+    assert shown == [
+        "m2 learned from 9 examples (Normal patch bank).",
+        "m3 learned from 12 examples (fine-tuning).",
+        "k-NN: the most similar examples",
+    ]
 
 
+@needs_node
 def test_the_reason_learn_is_off_names_the_normal_images_the_chosen_family_needs():
-    panel = read_static("js", "components", "learn-texts.js")
-    assert "minimum: formatNumber(state.min_classes)" in panel and "count: state.needed" in panel
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        return [mod.missingText({ reason: "need_normal", needed: 3, min_classes: 16 }), mod.missingText({ reason: "other", needed: 1 })];
+        """,
+    )
+    assert shown == ["Label 3 more images as Normal to learn: this model needs at least 16.", ""]
     for language in ("en", "pt"):
-        words = texts(language)
-        assert (
-            "ui.learn.reason.need_normal" not in words
-        )  # the old sentence said 1, whatever the family needs
-        assert all("{minimum}" in words[f"ui.learn.reason.need_normal.{form}"] for form in ("one", "other"))
-    assert texts("en")["ui.learn.reason.need_normal.other"].startswith("Label {shown} more images as Normal")
+        language_words = texts(language)
+        assert "ui.learn.reason.need_normal" not in language_words
+        assert all(
+            "{minimum}" in language_words[f"ui.learn.reason.need_normal.{form}"] for form in ("one", "other")
+        )
