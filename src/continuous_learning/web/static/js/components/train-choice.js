@@ -5,7 +5,7 @@
  * @module components/train-choice
  */
 
-import { localized, offered, variantLabel, writeChoice } from "../shell/families.js";
+import { localized, offered, unavailableReason, variantLabel, writeChoice } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { modelsHref, parseHash, readQuery } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
@@ -51,6 +51,19 @@ export function readTrainChoice(projectId, type) {
 }
 
 /**
+ * Find the family kept from Train in the catalogue, when it can still be used (a family whose components were
+ * removed, or whose licence is not accepted, is left out so the default is used instead of a failing learn).
+ * @param {Array<Object>} families - the family catalogue.
+ * @param {string} type - the annotation type.
+ * @param {{family: string}|null} choice - what `readTrainChoice` gives.
+ * @returns {Object|undefined} the family, or undefined.
+ */
+function usableChoice(families, type, choice) {
+  const found = choice ? offered(families, type).find((item) => item.id === choice.family) : undefined;
+  return found && !unavailableReason(found, null) ? found : undefined;
+}
+
+/**
  * Give the fields a Learn button sends: what its page gives (Train), else the family and the size kept from Train
  * while the catalogue still offers that family, else nothing (the server takes its default family).
  * @param {{getOptions: Function|null, projectId: string, type: string, families: Array<Object>}} s - the state of the
@@ -62,7 +75,7 @@ export function panelOptions(s) {
     return s.getOptions();
   }
   const choice = LEARN_TYPES.has(s.type) ? readTrainChoice(s.projectId, s.type) : null;
-  return choice && offered(s.families, s.type).some((item) => item.id === choice.family) ? choice : {};
+  return usableChoice(s.families, s.type, choice) ? choice : {};
 }
 
 /**
@@ -85,7 +98,7 @@ function steadyVariant(family) {
  */
 export function learnModelName(families, type, choice) {
   const list = offered(families, type);
-  const chosen = choice ? list.find((item) => item.id === choice.family) : undefined;
+  const chosen = usableChoice(families, type, choice);
   const family = chosen ?? list.find((item) => (item.recommended_for ?? []).length > 0);
   if (!family) {
     return null;
