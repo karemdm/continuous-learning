@@ -47,8 +47,9 @@ import numpy as np
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import NotEnoughExamples
+from continuous_learning.core.job_entry import Run
 from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce
-from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Run, Scheduler
+from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.data.media.images import Images
