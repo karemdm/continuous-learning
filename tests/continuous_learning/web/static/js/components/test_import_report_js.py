@@ -1,21 +1,101 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+import json
+
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, read_static
+
+MODULE = ("components", "import-report.js")
+I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
+CARD_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "import-card.js").as_uri())
+ENGLISH = json.dumps(str(STATIC_DIR.parents[1] / "i18n" / "en.json"))
+
+SETUP = (
+    """
+const english = """
+    + ENGLISH
+    + """;
+globalThis.fetch = async () => {
+  const words = JSON.parse((await import("node:fs")).readFileSync(english, "utf-8"));
+  return { ok: true, status: 200, json: async () => words, headers: new Headers() };
+};
+await (await import("""
+    + I18N_URL
+    + """)).setLanguage("en", false);
+const timers = [];
+globalThis.setTimeout = (fn, ms) => timers.push([fn, ms]);
+const counts = (more) => ({ added: 3, duplicates: 0, refused: 0, ignored: 0, total: 3, masks: 0, masks_unsure: 0, ...more });
+const report = (more) => mod.createImportReport({ state: "done", source: "folder", path: "C:/data/Photos", known: true, counts: counts({}), refused: [], duplicates: [], ignored: [], ...more }, { onShowNew() {}, onDismiss() {} });
+const run = () => timers.splice(0).forEach(([fn]) => fn());
+let hovered = null;
+const matches = Element.prototype.matches;
+Element.prototype.matches = function (selector) {
+  return selector.includes(":hover") ? this === hovered : matches.call(this, selector);
+};
+"""
+)
 
 
+@needs_node
 def test_the_import_report_is_one_line_with_the_folder_name_and_the_details_on_demand():
-    report = read_static("js", "components", "import-report.js")
-    assert "report-compact" in report and "folderName(report.path)" in report and "aria-expanded" in report
-    assert "ui.data.report.sum.done" in report and "hidden: !expanded" in report
-    css = read_static("css", "data.css")
-    assert ".report-more[hidden] { display: none; }" in css
-    assert "folderName(state.path)" in read_static("js", "components", "import-card.js")
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const made = report({});
+        const more = made.querySelector(".report-more");
+        const toggle = made.querySelector("[aria-expanded]");
+        const closed = [more.hidden, toggle.getAttribute("aria-expanded")];
+        toggle.click();
+        const cards = await import("""
+        + CARD_URL
+        + """);
+        const card = cards.createImportCard({ onCancel() {} });
+        card.update({ stage: "importing", source: "folder", path: "C:/data/Photos", done: 1, total: 3 });
+        return {
+          cls: made.className, line: made.querySelector("h2").textContent, closed, open: [more.hidden, toggle.getAttribute("aria-expanded")],
+          source: more.querySelector(".report-note").textContent, card: card.element.querySelector(".import-source").textContent,
+        };
+        """,
+    )
+    assert shown["cls"] == "report report-compact report-ok"
+    assert shown["line"] == "Import finished: 3 added."
+    assert shown["closed"] == [True, "false"] and shown["open"] == [False, "true"]
+    # the folder name, not the whole path
+    assert shown["source"] == "From the folder Photos" and shown["card"] == "From the folder Photos"
+    assert ".report-more[hidden] { display: none; }" in read_static("css", "data.css")
 
 
+@needs_node
 def test_a_clean_import_report_becomes_a_toast_after_a_while():
     """The import report kept a row above the images until it was hidden."""
-    script = read_static("js", "components", "import-report.js")
-    assert 'if (tone === "ok" || tone === "info") {' in script  # a report that needs a look stays in the page
-    assert 'if (!more.hidden || section.matches(":hover, :focus-within")) {' in script
-    assert 'toggle.closest(".report")?.classList.remove("report-docked");' in script  # Details brings it back
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const docked = (made) => made.classList.contains("report-docked");
+        const clean = report({});
+        document.body.append(clean);
+        const delay = timers[0][1];
+        hovered = clean;
+        run();
+        const hover = docked(clean);  // a report under the pointer waits
+        hovered = null;
+        run();
+        const after = docked(clean);
+        clean.querySelector("[aria-expanded]").click();  // Details brings it back into the page
+        const back = docked(clean);
+        run();
+        const open = docked(clean);  // a report with its details open waits
+        timers.splice(0);
+        const warned = report({ counts: counts({ refused: 2 }), refused: [{ name: "a.txt", code: "not_an_image", params: {} }] });
+        document.body.append(warned);
+        return { delay, hover, after, back, open, warned: timers.length };
+        """,
+    )
+    assert shown == {"delay": 10000, "hover": False, "after": True, "back": False, "open": False, "warned": 0}
+
+
+def test_a_docked_report_is_a_toast_from_768_px():
     css = read_static("css", "data.css")
     docked = css[css.index("@media (min-width: 768px) {\n  .report-docked {") :].split("\n}\n")[0]
     assert (

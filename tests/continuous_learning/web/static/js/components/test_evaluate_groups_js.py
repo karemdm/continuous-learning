@@ -1,6 +1,17 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+import json
+
+from tests.continuous_learning.web.page_helpers import (
+    STATIC_DIR,
+    needs_node,
+    node_json,
+    node_run,
+    read_static,
+)
 
 from continuous_learning.core.errors import texts
+
+MODULE = ("components", "evaluate-groups.js")
+IDS_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "ids-chip.js").as_uri())
 
 
 @needs_node
@@ -19,7 +30,7 @@ def test_the_groups_of_evaluate_name_each_group_note_the_floor_and_link_the_erro
         " groupsErrorText({code: 'groups_not_available', params: {reason: 'output'}}),"
         " groupsErrorText({code: 'groups_not_available', params: {reason: 'answers_not_kept'}})]"
     )
-    found = node_json(("components", "evaluate-groups.js"), names, expression)
+    found = node_json(MODULE, names, expression)
     cls, anomaly, boxes, masks, tag, untagged, no_batch, small = found[:8]
     short, side, nothing, worse, plain = found[8:13]
     assert cls == anomaly == ["tag", "batch"] and boxes == masks == ["tag", "batch", "size"]
@@ -32,14 +43,33 @@ def test_the_groups_of_evaluate_name_each_group_note_the_floor_and_link_the_erro
     assert href == "#/p/p0001/data?ids=i001,i002" and none is None and capped == 500  # the most Data takes
     assert (small_cut, large_cut) == ("0.33%", "3%")
     assert regions.endswith("unavailable.output") and answers.endswith("unavailable.answers")
-    page = read_static("js", "pages", "evaluate.js")
-    assert "groups.element" in page and "showGroups(groups, card)" in page and "groups.cache.clear()" in page
     for language in ("en", "pt"):
         words = texts(language)
         assert "{floor}" in words["ui.evaluate.groups.short"]
         assert "{rest}" in words["ui.evaluate.groups.worse"]
         assert words["ui.evaluate.groups.by.tag"] == "Tag"
     assert texts("pt")["ui.evaluate.groups.by.batch"] == "Batch de importação"
+
+
+@needs_node
+def test_the_link_to_the_errors_of_a_group_gives_the_data_page_the_ids_to_filter():
+    found = node_run(
+        MODULE,
+        """
+        const chips = await import("""
+        + IDS_URL
+        + """);
+        const href = mod.errorsHref("p0001", { error_ids: ["i001", "i002", "i001"] });
+        const ids = chips.idsFromRoute(href);
+        return [ids, chips.idsQuery(ids)];
+        """,
+    )
+    assert found == [["i001", "i002"], {"ids": "i001,i002"}]
+
+
+def test_evaluate_shows_the_groups_under_the_measure_and_the_grid_filters_by_the_ids():
+    page = read_static("js", "pages", "evaluate.js")
+    assert "groups.element" in page and "showGroups(groups, card)" in page and "groups.cache.clear()" in page
     build = read_static("js", "components", "data", "data-build.js")
     assert "...idsQuery(s.ids) }" in build  # a link with ids filters the first page of the grid too
 
@@ -51,9 +81,7 @@ def test_a_group_says_when_the_whole_measure_is_short_and_when_its_number_is_a_r
         " groupValueText(undefined, undefined), groupValueText({value: 0.5, low: 0.4, high: 0.6}, 'recall'),"
         " groupValueText({value: 0.5, low: 0.4, high: 0.6}, undefined)]"
     )
-    whole, dash, recall, plain = node_json(
-        ("components", "evaluate-groups.js"), "noteKey, groupValueText", expression
-    )
+    whole, dash, recall, plain = node_json(MODULE, "noteKey, groupValueText", expression)
     assert whole == "ui.evaluate.groups.short_whole" and dash == "–"
     assert recall.startswith(plain) and recall != plain
 

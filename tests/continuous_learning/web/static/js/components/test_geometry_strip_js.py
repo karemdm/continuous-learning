@@ -1,12 +1,94 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
+
+MODULE = ("components", "geometry-strip.js")
+
+SETUP = """
+const region = document.createElement("div");
+region.setAttribute("id", "toasts");
+document.body.append(region);
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+const asked = [];
+let ignored = false;
+globalThis.fetch = async (url, init) => {
+  asked.push([init?.method ?? "GET", String(url), init?.body ? JSON.parse(init.body) : null]);
+  const issues = [{ object_id: "b1", kind: "duplicate", values: { other: "b2", iou: 0.9 }, ignored }];
+  if (init?.method === "POST") ignored = String(url).endsWith("/ignore");
+  return { ok: true, status: 200, headers: new Headers(), json: async () => ({ issues }) };
+};
+const page = document.createElement("main");
+const work = document.createElement("div");
+work.setAttribute("id", "label-work");
+page.append(work);
+document.body.append(page);
+const fixed = [];
+const s = {
+  base: "/api/projects/p1/types/detection", signal: new AbortController().signal,
+  q: (selector) => page.querySelector(selector),
+  canvas: { element: document.createElement("div"), layer: () => work },
+  editor: { boxes: () => [{ id: "b1", class_id: "c1", bbox: [0, 0, 0.5, 0.5] }, { id: "b2", class_id: "c1", bbox: [0, 0, 0.5, 0.5] }] },
+  byId: new Map([["c1", { name: "Cat" }]]),
+  onGeometryFix: (id) => fixed.push(id),
+};
+"""
 
 
-def test_the_geometry_checks_show_a_strip_in_label_a_chip_in_data_and_thresholds_in_settings():
-    strip = read_static("js", "components", "geometry-strip.js")
-    assert 's.q("#label-work").after(g.element);' in strip  # under the editor
-    assert "s.onGeometryFix?.(issue.object_id);" in strip and "/geometry-issues/${kind}" in strip
-    assert 'actionLabel: t("ui.label.undo")' in strip  # Ignore this has Undo
-    assert "PUT" not in strip and "/boxes" not in strip  # it never writes a label
+@needs_node
+def test_the_geometry_strip_sits_under_the_editor_and_fix_selects_the_object():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.buildGeometryStrip(s);
+        await mod.readIssues(s, "i1");
+        const strip = page.querySelector(".geo-strip");
+        strip.querySelector(".geo-fix").click();
+        return {
+          after: page.children.indexOf(strip) === page.children.indexOf(work) + 1, hidden: strip.hidden, text: strip.querySelector(".geo-text").textContent,
+          outlined: work.querySelectorAll(".geo-box").length, fixed, asked,
+        };
+        """,
+    )
+    assert shown["after"] is True and shown["hidden"] is False
+    assert shown["text"] == "ui.checks.kind.duplicate" and shown["outlined"] == 2
+    assert shown["fixed"] == ["b1"]
+    assert shown["asked"] == [["GET", "/api/projects/p1/types/detection/geometry-issues/i1", None]]
+
+
+@needs_node
+def test_ignore_this_has_undo_and_never_writes_a_label():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.buildGeometryStrip(s);
+        await mod.readIssues(s, "i1");
+        const strip = page.querySelector(".geo-strip");
+        strip.querySelector(".geo-ignore").click();
+        await tick();
+        await tick();
+        const hidden = strip.hidden;
+        const undo = region.querySelector(".btn-tertiary");
+        const label = undo.textContent;
+        undo.click();
+        await tick();
+        await tick();
+        return { hidden, label, back: strip.hidden, asked: asked.map(([method, url]) => `${method} ${url.split("/types/detection")[1]}`) };
+        """,
+    )
+    assert shown["hidden"] is True and shown["label"] == "ui.label.undo" and shown["back"] is False
+    assert shown["asked"] == [
+        "GET /geometry-issues/i1",
+        "POST /geometry-issues/ignore",
+        "GET /geometry-issues/i1",
+        "POST /geometry-issues/unignore",
+        "GET /geometry-issues/i1",
+    ]
+
+
+def test_the_geometry_checks_reach_label_data_and_settings():
+    """The strip in Label, the chip and filter in Data and the thresholds in Settings are wired in whole screens."""
     screen = read_static("js", "components", "boxes", "box-screen.js")
     assert "buildGeometryStrip(s);" in screen and "buildIssuesFilter(s);" in screen
     assert 'setTool(s, "select");' in screen and "s.editor.select(id);" in screen
