@@ -3571,6 +3571,7 @@
   "ui.boxreview.likely.beyond": "Nenhuma caixa pode ser Provável ainda: o modelo ainda não consegue confirmar que suas melhores caixas acertam com frequência suficiente, e as imagens que restam neste projeto provavelmente não bastam. Adicione mais imagens, marque-as como completas, com todos os objetos desenhados, e aprenda de novo.",
   "ui.boxreview.likely.too_few": "Nenhuma caixa pode ser Provável ainda: há poucas imagens marcadas como completas para verificar com que frequência as caixas acertam. Marque mais imagens como completas, com todos os objetos desenhados, e aprenda de novo.",
   "ui.boxreview.likely.unreachable": "Nenhuma caixa pode ser Provável ainda: nas imagens marcadas como completas, até as melhores caixas erram com frequência demais. Mais imagens marcadas como completas, com todos os objetos desenhados, podem ajudar; depois, aprenda de novo.",
+  "ui.review.likely_rule": "Uma caixa só é Provável a partir de uma pontuação em que, nas imagens marcadas como completas, com segurança pelo menos 9 em cada 10 caixas acertaram; as demais ficam Incertas, qualquer que seja a pontuação.",
   "ui.boxreview.accept_all.ask.one": "Aceitar a {count} caixa como está? Fica revisada, mas não é usada como exemplo.",
   "ui.boxreview.accept_all.ask.other": "Aceitar as {count} caixas como estão? Ficam revisadas, mas não são usadas como exemplos.",
   "ui.boxreview.accepted_all.one": "Aceitando {count} caixa.",

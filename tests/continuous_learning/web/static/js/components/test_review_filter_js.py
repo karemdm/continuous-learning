@@ -136,3 +136,27 @@ def test_the_order_menu_and_the_reasons_are_words_never_numbers():
         for key in ("help_to_label", "help_review", "help_useful"):
             assert not re.search(r"[0-9%]", words[f"ui.review.order.{key}"])
         assert "ui.review.order.help" not in words and words["ui.review.order.info"]
+
+
+@needs_node
+def test_suggestions_to_review_say_why_no_box_is_likely_and_how_the_level_is_set():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const { filter } = make({ boxes: true });
+        filter.setCounts({ to_review: 3, likely: 0, uncertain: 3 }, 2);
+        filter.set({ segment: "review" });
+        const note = () => filter.element.querySelector(".review-likely-note");
+        const read = () => [note().hidden, note().textContent];
+        filter.setLikely({ status: "too_few_examples", more_images: null, images_left: 40 });
+        const few = read();
+        filter.set({ segment: "to_label" });
+        const elsewhere = note().hidden;
+        filter.set({ segment: "review" });
+        filter.setLikely({ status: "calibrated" });
+        return { few, elsewhere, calibrated: note().hidden };
+        """,
+    )
+    assert shown["few"] == [False, "ui.boxreview.likely.too_few ui.review.likely_rule"]
+    assert shown["elsewhere"] is True and shown["calibrated"] is True

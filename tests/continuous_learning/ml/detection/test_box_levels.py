@@ -67,8 +67,14 @@ def test_calibration_finds_the_lowest_score_still_precise_enough():
 
 
 def test_calibration_says_when_no_score_is_precise_enough():
-    threshold, info = score_calibration(np.linspace(0.9, 0.1, 20), np.array([0, 1] * 10))
+    threshold, info = score_calibration(np.linspace(0.9, 0.1, 40), np.array([0, 1] * 20))
     assert math.isinf(threshold) and info["status"] == "unreachable"
+
+
+def test_fewer_boxes_than_any_likely_needs_are_too_few_even_when_all_are_right():
+    # 20 right boxes cannot back Likely whatever they are: more checked images can, so it is not unreachable
+    threshold, info = score_calibration(np.linspace(0.95, 0.9, 20), np.ones(20, dtype=np.int64))
+    assert math.isinf(threshold) and info == {"status": "too_few_examples", "answers": 20, "precision": None}
 
 
 def test_level_of():

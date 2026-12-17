@@ -3571,6 +3571,7 @@
   "ui.boxreview.likely.beyond": "No box can be Likely yet: the model cannot yet confirm that its best boxes are right often enough, and the images left in this project probably are not enough. Add more images, mark them complete with every object boxed, and learn again.",
   "ui.boxreview.likely.too_few": "No box can be Likely yet: too few images marked complete to check how often its boxes are right. Mark more images complete, with every object boxed, then learn again.",
   "ui.boxreview.likely.unreachable": "No box can be Likely yet: on the images marked complete even its best boxes are wrong too often. More images marked complete, with every object boxed, may help; then learn again.",
+  "ui.review.likely_rule": "A box is Likely only from a score at which, on the images marked complete, reliably at least 9 boxes in 10 were right; every other box is Uncertain, whatever its score.",
   "ui.boxreview.accept_all.ask.one": "Accept the {count} box as it is? It stays as reviewed but is not used as an example.",
   "ui.boxreview.accept_all.ask.other": "Accept the {count} boxes as they are? They stay as reviewed but are not used as examples.",
   "ui.boxreview.accepted_all.one": "Accepting {count} box.",

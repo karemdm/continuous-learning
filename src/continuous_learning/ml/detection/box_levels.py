@@ -45,6 +45,7 @@ from continuous_learning.ml.embeddings.heads import (
     LIKELY_TOO_FEW,
     LIKELY_UNREACHABLE,
     UNCERTAIN,
+    first_passing_count,
     likely_cutoff,
     wilson_lower,
 )
@@ -119,9 +120,11 @@ def score_calibration(scores: np.ndarray, right: np.ndarray) -> tuple[float, Jso
     Returns:
         The threshold (infinity when no box can be Likely) and what the calibration found: ``status``
         (``calibrated``, ``too_few_examples`` or ``unreachable``), ``answers`` (the boxes at or above the
-        threshold) and ``precision`` (their share of right boxes).
+        threshold) and ``precision`` (their share of right boxes). Fewer boxes than even all right ones
+        would need (``first_passing_count``) are too few, not unreachable: more checked images can still
+        bring Likely.
     """
-    if len(scores) < LIKELY_MIN_ANSWERS:
+    if len(scores) < max(LIKELY_MIN_ANSWERS, first_passing_count()):
         return float("inf"), {"status": LIKELY_TOO_FEW, "answers": int(len(scores)), "precision": None}
     order = np.argsort(-scores, kind="stable")
     ranked = scores[order]

@@ -29,6 +29,7 @@ import { readSetting, writeSetting } from "../shell/store.js";
 import { createPopover } from "./popover.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { paintOrder } from "./review-order.js";
+import { noLikelyText } from "./box-threshold.js";
 import { paintSource, show } from "./review-source.js";
 
 /** The segments, in the order they are drawn. */
@@ -86,6 +87,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     setModel: (on) => setModel(s, on),
     setNewer: (next) => setNewer(s, next),
     setOrderReady: (ready) => setOrderReady(s, ready),
+    setLikely: (likely) => setLikely(s, likely),
     newer: () => s.newer,
     show: () => show(s),
     refresh: () => paint(s),
@@ -112,6 +114,7 @@ function createState(options) {
     newer: null,
     showState: "idle",
     justShown: null,
+    likely: null,
   };
 }
 
@@ -134,6 +137,8 @@ function buildElements(s) {
   s.includeText = el("span");
   s.includeHelp = el("span", { class: "muted review-include-help sr-only" });
   s.includeRow = el("label", { class: "check review-include" }, s.include, s.includeText, s.includeHelp);
+  // why no box is Likely when the version could not calibrate the level, and how the level is set
+  s.likelyNote = el("p", { class: "muted review-likely-note", hidden: true });
   s.source = el("div", { class: "review-source", role: "status", "aria-live": "polite", "aria-atomic": "true" });
   s.everything = s.onEverything ? el("button", { type: "button", class: "btn btn-ghost btn-sm review-everything", onclick: () => s.onEverything() }) : null;
   s.live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
@@ -149,7 +154,7 @@ function buildElements(s) {
   // model line is the tooltip of the segment unless a newer one is offered
   const upper = el("div", { class: "review-row review-row-upper" }, s.segments, s.orderBox, s.includeRow, s.everything);
   const lower = el("div", { class: "review-row review-row-lower" }, s.levels, s.statuses);
-  s.element = el("div", { class: "review-filter" }, upper, s.learnNote, lower, s.statusNote, s.source, s.live);
+  s.element = el("div", { class: "review-filter" }, upper, s.learnNote, lower, s.likelyNote, s.statusNote, s.source, s.live);
 }
 
 /**
@@ -391,6 +396,7 @@ function paint(s) {
   if (s.learnLink) {
     s.learnLink.textContent = t("ui.review.learn_first_link");
   }
+  paintLikely(s, reviewing);
   paintSource(s);
   paintOrder(s);
   if (s.everything) {
@@ -465,6 +471,28 @@ function setNewer(s, next) {
     s.showState = "idle";
   }
   paintSource(s);
+}
+
+/**
+ * Say why no box is Likely under "Suggestions to review" when the version that suggests could not calibrate the
+ * level, and how the level is set; nothing when it could.
+ * @param {Object} s - the state of the filter.
+ * @param {boolean} reviewing - "Suggestions to review" is chosen.
+ */
+function paintLikely(s, reviewing) {
+  const shown = reviewing && s.boxes && s.likely !== null && s.likely.status !== "calibrated";
+  s.likelyNote.hidden = !shown;
+  s.likelyNote.textContent = shown ? `${noLikelyText(s.likely)} ${t("ui.review.likely_rule")}` : "";
+}
+
+/**
+ * Keep the calibration of Likely of the version that suggests (the `likely` of the summary of the suggestions).
+ * @param {Object} s - the state of the filter.
+ * @param {?{status: string, more_images: ?number, images_left: ?number}} likely - the calibration, or null.
+ */
+function setLikely(s, likely) {
+  s.likely = likely;
+  paintLikely(s, s.state.segment === "review");
 }
 
 /**
