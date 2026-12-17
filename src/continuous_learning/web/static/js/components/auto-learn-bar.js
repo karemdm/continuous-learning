@@ -32,6 +32,38 @@ export function barState(auto) {
 }
 
 /**
+ * Keep the panel inside the window: it opens towards the right from the button, and moves left when the bar sits
+ * near the right edge (the header wraps at some widths) so that its switch can be reached. A bottom sheet needs nothing.
+ * @param {{panel: HTMLElement, element: HTMLElement}} s - the panel and the bar.
+ */
+function fitPanel(s) {
+  const { panel, element } = s;
+  panel.style.insetInlineStart = "";
+  if (getComputedStyle(panel).position === "fixed") {
+    return;
+  }
+  panel.hidden = false;  // it has no size while hidden
+  const margin = 16;
+  const left = element.getBoundingClientRect().left;
+  const shift = Math.min(0, window.innerWidth - margin - panel.offsetWidth - left);
+  panel.style.insetInlineStart = `${Math.max(margin - left, shift)}px`;
+}
+
+/**
+ * Draw the words of the button.
+ * @param {{auto: Object|null, label: HTMLElement, state: HTMLElement, set: HTMLElement, panel: HTMLElement}} s - the
+ *   state of the bar and its parts.
+ */
+function paintBar(s) {
+  const shown = barState(s.auto);
+  s.label.textContent = t("ui.learn.auto.bar.label");
+  s.state.replaceChildren(...(shown.attention ? [el("span", { class: "auto-bar-warn", "aria-hidden": "true" }, icon("warning"))] : []), el("span", { text: t(shown.key) }));
+  s.state.classList.toggle("is-attention", shown.attention);
+  s.set.textContent = t("ui.learn.auto.bar.set_up");
+  s.panel.setAttribute("aria-label", t("ui.learn.auto.title"));
+}
+
+/**
  * Create the bar.
  * @param {Object} options - how it works.
  * @param {HTMLElement[]} options.content - what the popover holds (the row of the setting, and the model line).
@@ -40,7 +72,6 @@ export function barState(auto) {
  *   language) and `close()` (close the popover).
  */
 export function createAutoLearnBar({ content }) {
-  let auto = null;
   const panelId = `auto-pop-${Math.random().toString(36).slice(2, 8)}`;
   const label = el("span", { class: "auto-bar-label" });
   const state = el("span", { class: "auto-bar-state" });
@@ -48,48 +79,21 @@ export function createAutoLearnBar({ content }) {
   const button = el("button", { type: "button", class: "btn btn-ghost auto-bar-button", "aria-haspopup": "dialog", "aria-controls": panelId }, label, state, el("span", { class: "auto-bar-dot", "aria-hidden": "true", text: "·" }), set);
   const panel = el("div", { class: "auto-pop", id: panelId, role: "dialog", hidden: true }, ...content);
   const element = el("div", { class: "auto-bar", hidden: true }, button, panel);
-  const popover = createPopover({ wrapper: element, button, panel, onOpen: fit });
+  const s = { auto: null, label, state, set, panel, element };
+  const popover = createPopover({ wrapper: element, button, panel, onOpen: () => fitPanel(s) });
 
-  /**
-   * Keep the panel inside the window: it opens towards the right from the button, and moves left when the bar sits
-   * near the right edge (the header wraps at some widths) so that its switch can be reached. A bottom sheet needs nothing.
-   */
-  function fit() {
-    panel.style.insetInlineStart = "";
-    if (getComputedStyle(panel).position === "fixed") {
-      return;
-    }
-    panel.hidden = false;  // it has no size while hidden
-    const margin = 16;
-    const left = element.getBoundingClientRect().left;
-    const shift = Math.min(0, window.innerWidth - margin - panel.offsetWidth - left);
-    panel.style.insetInlineStart = `${Math.max(margin - left, shift)}px`;
-  }
-
-  /**
-   * Draw the words of the button.
-   */
-  function paint() {
-    const shown = barState(auto);
-    label.textContent = t("ui.learn.auto.bar.label");
-    state.replaceChildren(...(shown.attention ? [el("span", { class: "auto-bar-warn", "aria-hidden": "true" }, icon("warning"))] : []), el("span", { text: t(shown.key) }));
-    state.classList.toggle("is-attention", shown.attention);
-    set.textContent = t("ui.learn.auto.bar.set_up");
-    panel.setAttribute("aria-label", t("ui.learn.auto.title"));
-  }
-
-  paint();
+  paintBar(s);
   return {
     element,
     update(next) {
-      auto = next;
+      s.auto = next;
       element.hidden = !next;
       if (!next) {
         popover.close(false);
       }
-      paint();
+      paintBar(s);
     },
-    refreshTexts: paint,
+    refreshTexts: () => paintBar(s),
     close: () => popover.close(false),
   };
 }

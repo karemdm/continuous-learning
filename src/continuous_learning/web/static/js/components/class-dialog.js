@@ -11,6 +11,17 @@ import { readRecent } from "../shell/recent-classes.js";
 import { createClassPicker } from "./class-picker.js";
 
 /**
+ * Close the dialog and hand the class chosen on.
+ * @param {{handle: {close: Function}|null}} s - the dialog being open.
+ * @param {Function} onPick - called with the class chosen.
+ * @param {{id: string, name: string}} item - the class chosen.
+ */
+function pickClass(s, onPick, item) {
+  s.handle.close();
+  onPick(item);
+}
+
+/**
  * Ask the person for a class.
  * @param {Object} options - what to show.
  * @param {string} options.projectId - the project (its recent classes are shown first).
@@ -23,17 +34,14 @@ import { createClassPicker } from "./class-picker.js";
  * @returns {{element: HTMLDialogElement, close: Function}} the dialog.
  */
 export function openClassDialog({ projectId, title, notes = [], classes, counts = {}, describe, onPick }) {
-  let handle = null;
+  const s = { handle: null };
   const picker = createClassPicker({
     classes,
     counts,
     recent: readRecent(projectId),
     numbered: false,
     describe,
-    onPick: (item) => {
-      handle.close();
-      onPick(item);
-    },
+    onPick: (item) => pickClass(s, onPick, item),
   });
   const body = el(
     "div",
@@ -41,6 +49,6 @@ export function openClassDialog({ projectId, title, notes = [], classes, counts 
     ...notes.map((text) => el("p", { class: "muted", text })),
     picker.element,
   );
-  handle = openDialog({ title, body, initialFocus: ".picker-input" });
-  return handle;
+  s.handle = openDialog({ title, body, initialFocus: ".picker-input" });
+  return s.handle;
 }

@@ -33,6 +33,39 @@ function showFailures(failed, names) {
 }
 
 /**
+ * Send the images and report what happened.
+ * @param {Object} s - what is labelled: `project`, `ids`, `names`, `grid` and `onLabeled`.
+ * @param {{id: string, name: string}} item - the class chosen.
+ * @returns {Promise<void>} resolves when the images are sent and the result is shown.
+ */
+async function labelImages(s, item) {
+  const { project, ids, grid } = s;
+  pushRecent(project.id, item.id);
+  const updated = [];
+  const failed = [];
+  try {
+    for (let at = 0; at < ids.length; at += CHUNK) {
+      const answer = await api(`${typePath(project.id, project.type)}/labels/bulk`, { method: "POST", body: { image_ids: ids.slice(at, at + CHUNK), class_id: item.id } });
+      updated.push(...answer.updated);
+      failed.push(...answer.failed);
+    }
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+  }
+  if (updated.length > 0) {
+    grid.setLabels(updated, { class_id: item.id, source: "human", rev: 0 });
+    grid.clearSelection();  // kept, it would ride along unseen into the next batch and replace those classes too
+    showToast(t("ui.batch.done", { count: updated.length, name: item.name }), { kind: "ok" });
+    s.onLabeled(updated, item.id);
+  }
+  if (failed.length > 0) {
+    showFailures(failed, s.names);
+  }
+}
+
+/**
  * Ask for a class and label the selected images with it.
  * @param {Object} options - what to label.
  * @param {{id: string, name: string, type: string}} options.project - the project and the annotation type worked on.
@@ -60,36 +93,6 @@ export async function startBatchLabel({ project, classes, grid, onLabeled }) {
     notes.push(t("ui.batch.replace", { count: replaced }));
   }
 
-  /**
-   * Send the images and report what happened.
-   * @param {{id: string, name: string}} item - the class chosen.
-   */
-  async function label(item) {
-    pushRecent(project.id, item.id);
-    const updated = [];
-    const failed = [];
-    try {
-      for (let at = 0; at < ids.length; at += CHUNK) {
-        const answer = await api(`${typePath(project.id, project.type)}/labels/bulk`, { method: "POST", body: { image_ids: ids.slice(at, at + CHUNK), class_id: item.id } });
-        updated.push(...answer.updated);
-        failed.push(...answer.failed);
-      }
-    } catch (error) {
-      if (!(error instanceof ApiError)) {
-        throw error;
-      }
-    }
-    if (updated.length > 0) {
-      grid.setLabels(updated, { class_id: item.id, source: "human", rev: 0 });
-      grid.clearSelection();  // kept, it would ride along unseen into the next batch and replace those classes too
-      showToast(t("ui.batch.done", { count: updated.length, name: item.name }), { kind: "ok" });
-      onLabeled(updated, item.id);
-    }
-    if (failed.length > 0) {
-      showFailures(failed, names);
-    }
-  }
-
   openClassDialog({
     projectId: project.id,
     title: t("ui.batch.title", { count: ids.length }),
@@ -97,6 +100,6 @@ export async function startBatchLabel({ project, classes, grid, onLabeled }) {
     classes,
     counts,
     describe: (item) => t("ui.batch.label_as", { name: item.name }),
-    onPick: label,
+    onPick: (item) => labelImages({ project, ids, names, grid, onLabeled }, item),
   });
 }

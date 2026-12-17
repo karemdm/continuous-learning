@@ -15,6 +15,73 @@ import { CLASS_FILTER_MAX } from "../shell/image-filter.js";
 import { classSwatch } from "./class-chip.js";
 
 /**
+ * Draw the button that applies the choice: its count, and disabled with none.
+ * @param {{chosen: Set<string>, apply: HTMLButtonElement}} s - the state of the dialog.
+ */
+function paintApply(s) {
+  s.apply.textContent = t("ui.filter.show_classes", { count: s.chosen.size });
+  s.apply.disabled = s.chosen.size === 0;
+}
+
+/**
+ * Toggle one class (at most `CLASS_FILTER_MAX` can be chosen).
+ * @param {{chosen: Set<string>, apply: HTMLButtonElement}} s - the state of the dialog.
+ * @param {string} id - the class id.
+ * @param {HTMLInputElement} box - its checkbox, which follows the result.
+ */
+function toggleClass(s, id, box) {
+  if (s.chosen.has(id)) {
+    s.chosen.delete(id);
+  } else if (s.chosen.size < CLASS_FILTER_MAX) {
+    s.chosen.add(id);
+  }
+  box.checked = s.chosen.has(id);
+  paintApply(s);
+}
+
+/**
+ * Build the row of a class.
+ * @param {Object} s - the state of the dialog.
+ * @param {{id: string, name: string, color: string}} item - the class.
+ * @returns {HTMLElement} the list item.
+ */
+function classRow(s, item) {
+  const count = s.counts[item.id] ?? 0;
+  const box = el("input", { type: "checkbox", "data-class": item.id, checked: s.chosen.has(item.id), "aria-label": `${item.name}, ${t("ui.picker.images", { count })}` });
+  box.addEventListener("change", () => toggleClass(s, item.id, box));
+  // the click on the checkbox itself already toggled it: `toggleClass` only keeps the set and the box in step
+  box.addEventListener("click", (event) => event.stopPropagation());
+  return el(
+    "li",
+    {},
+    el("label", { class: "class-multi-row", title: item.name }, box, classSwatch(item), el("span", { class: "picker-name", text: item.name }), el("span", { class: "picker-count", "aria-hidden": "true", text: formatNumber(count) })),
+  );
+}
+
+/**
+ * Draw the rows that match the text typed.
+ * @param {Object} s - the state of the dialog.
+ */
+function renderRows(s) {
+  const shown = searchByName(s.classes, s.query);
+  s.list.replaceChildren(...shown.map((item) => classRow(s, item)));
+  s.empty.hidden = shown.length > 0;
+}
+
+/**
+ * Apply the choice and close.
+ * @param {Object} s - the state of the dialog.
+ */
+function applyChoice(s) {
+  if (s.chosen.size === 0) {
+    return;
+  }
+  const ids = s.classes.map((item) => item.id).filter((id) => s.chosen.has(id));
+  s.handle.close();
+  s.onApply(ids);
+}
+
+/**
  * Ask the person for the classes to show.
  * @param {Object} options - what to show.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes in project order.
@@ -25,14 +92,11 @@ import { classSwatch } from "./class-chip.js";
  * @returns {{element: HTMLDialogElement, close: Function}} the dialog.
  */
 export function openClassMultiDialog({ classes, counts = {}, selected = [], onApply }) {
-  const chosen = new Set(selected);
-  let handle = null;
-  let query = "";
   const search = el("input", { type: "search", class: "input picker-input", autocomplete: "off", spellcheck: "false", "aria-label": t("ui.picker.search"), placeholder: t("ui.picker.search") });
   const list = el("ul", { class: "class-multi-list" });
   const empty = el("p", { class: "muted", hidden: true, text: t("ui.filter.no_class_match") });
   const apply = el("button", { type: "button", class: "btn btn-primary" });
-  const cancel = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.filter.cancel"), onclick: () => handle.close() });
+  const cancel = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.filter.cancel"), onclick: () => s.handle.close() });
   const body = el(
     "div",
     { class: "class-dialog class-multi" },
@@ -42,72 +106,11 @@ export function openClassMultiDialog({ classes, counts = {}, selected = [], onAp
     empty,
     el("div", { class: "class-multi-foot" }, cancel, apply),
   );
-
-  /**
-   * Draw the button that applies the choice: its count, and disabled with none.
-   */
-  function paintApply() {
-    apply.textContent = t("ui.filter.show_classes", { count: chosen.size });
-    apply.disabled = chosen.size === 0;
-  }
-
-  /**
-   * Toggle one class (at most `CLASS_FILTER_MAX` can be chosen).
-   * @param {string} id - the class id.
-   * @param {HTMLInputElement} box - its checkbox, which follows the result.
-   */
-  function toggle(id, box) {
-    if (chosen.has(id)) {
-      chosen.delete(id);
-    } else if (chosen.size < CLASS_FILTER_MAX) {
-      chosen.add(id);
-    }
-    box.checked = chosen.has(id);
-    paintApply();
-  }
-
-  /**
-   * Build the row of a class.
-   * @param {{id: string, name: string, color: string}} item - the class.
-   * @returns {HTMLElement} the list item.
-   */
-  function row(item) {
-    const count = counts[item.id] ?? 0;
-    const box = el("input", { type: "checkbox", "data-class": item.id, checked: chosen.has(item.id), "aria-label": `${item.name}, ${t("ui.picker.images", { count })}` });
-    box.addEventListener("change", () => toggle(item.id, box));
-    // the click on the checkbox itself already toggled it: `toggle` only keeps the set and the box in step
-    box.addEventListener("click", (event) => event.stopPropagation());
-    return el(
-      "li",
-      {},
-      el("label", { class: "class-multi-row", title: item.name }, box, classSwatch(item), el("span", { class: "picker-name", text: item.name }), el("span", { class: "picker-count", "aria-hidden": "true", text: formatNumber(count) })),
-    );
-  }
-
-  /**
-   * Draw the rows that match the text typed.
-   */
-  function render() {
-    const shown = searchByName(classes, query);
-    list.replaceChildren(...shown.map(row));
-    empty.hidden = shown.length > 0;
-  }
-
-  /**
-   * Apply the choice and close.
-   */
-  function done() {
-    if (chosen.size === 0) {
-      return;
-    }
-    const ids = classes.map((item) => item.id).filter((id) => chosen.has(id));
-    handle.close();
-    onApply(ids);
-  }
+  const s = { chosen: new Set(selected), handle: null, query: "", classes, counts, apply, list, empty, onApply };
 
   search.addEventListener("input", () => {
-    query = search.value;
-    render();
+    s.query = search.value;
+    renderRows(s);
   });
   search.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
@@ -118,9 +121,9 @@ export function openClassMultiDialog({ classes, counts = {}, selected = [], onAp
       }
     }
   });
-  apply.addEventListener("click", done);
-  paintApply();
-  render();
-  handle = openDialog({ title: t("ui.filter.class_title"), body, closeButton: false, initialFocus: ".picker-input" });
-  return handle;
+  apply.addEventListener("click", () => applyChoice(s));
+  paintApply(s);
+  renderRows(s);
+  s.handle = openDialog({ title: t("ui.filter.class_title"), body, closeButton: false, initialFocus: ".picker-input" });
+  return s.handle;
 }
