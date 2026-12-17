@@ -89,7 +89,7 @@ function setSize(g, name) {
 
 /**
  * Draw the head for the group shown: its name and size, the role chips with their counts, and whether a
- * previous or next group exists.
+ * previous or next group exists (the arrows are hidden for a selection, which is no group of a list).
  * @param {Object} s - the state of the tab.
  * @param {Object} g - the state of the gallery.
  */
@@ -101,6 +101,7 @@ function paintHead(s, g) {
     ...ROLES.map((item) => el("button", { type: "button", class: "btn btn-secondary btn-sm cur-gallery-chip", text: t(item.key, { count: summary[item.count] ?? 0 }), "aria-pressed": String(g.role === item.role), disabled: !summary[item.count], onclick: () => filterRole(s, g, item.role) })),
   );
   const ids = g.group ? groupIds(s, g.group.kind) : [];
+  g.previous.hidden = g.next.hidden = ids.length < 2;  // a selection or a lone group has no other group to go to
   g.previous.disabled = !g.group || stepGroup(ids, g.group.id, -1) === null;
   g.next.disabled = !g.group || stepGroup(ids, g.group.id, 1) === null;
 }

@@ -129,27 +129,35 @@ def test_restoring_the_ticked_images_sends_their_ids_reads_the_list_again_and_te
 
 
 @needs_node
-def test_emptying_the_trash_needs_no_choice_and_deleting_for_good_sends_only_the_ticked_ones():
+def test_select_all_ticks_every_image_and_deleting_them_all_empties_the_whole_trash():
     shown = dom_run(
         MODULE,
         PAGE
         + """
         await mod.openTrash(s, () => changed.push(1));
         tick_box(1);
+        const one = dialog().querySelector("[role=status]").textContent;
         button("ui.data.trash.delete").click();
         await settle();
         const forGood = { post: posts()[0],
           names: rows().map((r) => r.querySelector(".trash-name").textContent) };
-        button("ui.data.trash.empty").click();
+        const all = dialog().querySelector(".trash-all-box");
+        all.checked = true;
+        all.dispatchEvent(new Event("change", { bubbles: true }));
+        const ticked = rows().map((r) => r.querySelector("input").hasAttribute("checked"));
+        button("ui.data.trash.delete").click();
         await settle();
-        return { forGood, empty: posts()[1], rows: rows().length, changed: changed.length };
+        return { one, forGood, ticked, empty: posts()[1], rows: rows().length, changed: changed.length,
+          hidden: dialog().querySelector(".trash-all").hidden };
         """,
     )
+    assert shown["one"] == "ui.data.trash.count ui.data.trash.selected"
     assert shown["forGood"]["post"]["body"] == {"ids": ["i2"]}
     assert shown["forGood"]["post"]["url"] == "/api/projects/p1/images/trash/empty"
     assert shown["forGood"]["names"] == ["a.png", "c.png"]
-    assert shown["empty"]["body"] == {}
-    assert shown["rows"] == 0 and shown["changed"] == 2
+    assert shown["ticked"] == [True, True]
+    assert shown["empty"]["body"] == {}  # every image ticked: the images past the list go too
+    assert shown["rows"] == 0 and shown["changed"] == 2 and shown["hidden"] is True
 
 
 @needs_node

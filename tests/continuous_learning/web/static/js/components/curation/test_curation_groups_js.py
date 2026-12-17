@@ -31,6 +31,7 @@ def test_a_duplicate_card_keeps_the_taught_image_and_excludes_the_rest():
           head: card.querySelector(".cur-group-head").textContent,
                  first: card.querySelectorAll("figure")[0].querySelector(".cur-thumb-name").textContent,
                  kept: card.querySelectorAll(".cur-kept").length,
+                 badge: card.querySelectorAll("figcaption .cur-kept").length, hint: exclude.title,
                    excluded: card.querySelectorAll(".is-excluded").length,
                  calls };
         """,
@@ -38,7 +39,8 @@ def test_a_duplicate_card_keeps_the_taught_image_and_excludes_the_rest():
     assert shown["group"] == "g1"
     assert shown["head"] == "ui.curation.group_size"
     assert shown["first"] == "t1.png"
-    assert shown["kept"] == 1
+    assert shown["kept"] == 1 and shown["badge"] == 0  # on the picture, so every caption has one chip
+    assert shown["hint"] == "ui.curation.exclude_rest_hint"
     assert shown["excluded"] == 1
     assert shown["calls"] == [["select", ["u1", "m1", "t1", "x1"]], ["exclude", ["u1", "m1"]]]
 

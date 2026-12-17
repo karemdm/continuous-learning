@@ -37,7 +37,8 @@ function thumbnail(image, kept) {
     "figure",
     { class: `cur-thumb${image.image_state === "excluded" ? " is-excluded" : ""}` },
     el("img", { src: `/api/images/${image.id}/thumb`, alt: "", loading: "lazy", decoding: "async" }),
-    el("figcaption", {}, el("span", { class: `cur-chip cur-role-${image.role}`, text: roleLabel(image.role) }), kept ? el("span", { class: "cur-chip cur-kept", text: t("ui.curation.kept") }) : null),
+    kept ? el("span", { class: "cur-chip cur-kept", text: t("ui.curation.kept") }) : null,  // on the picture: every caption keeps one line
+    el("figcaption", {}, el("span", { class: `cur-chip cur-role-${image.role}`, text: roleLabel(image.role) })),
     el("span", { class: "cur-thumb-name", text: image.name }),
   );
 }
@@ -75,7 +76,7 @@ function groupCard(group, check, act) {
       "div",
       { class: "cur-group-actions" },
       el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.select_group"), onclick: () => act.select(ids) }),
-      check === "similar" ? null : el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.exclude_rest"), disabled: active.length < 2, onclick: () => act.excludeRest(active.filter((image) => image.id !== kept).map((image) => image.id)) }),
+      check === "similar" ? null : el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.exclude_rest"), title: t("ui.curation.exclude_rest_hint"), disabled: active.length < 2, onclick: () => act.excludeRest(active.filter((image) => image.id !== kept).map((image) => image.id)) }),
     ),
   );
 }

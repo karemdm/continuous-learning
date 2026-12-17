@@ -30,19 +30,20 @@
 .cur-panel { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .cur-panel-title { margin: 0; font-size: var(--text-md); }
 .cur-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: var(--space-3); }
-.cur-group { display: grid; gap: var(--space-2); padding: var(--space-3); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.cur-group { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
 .cur-group-head { margin: 0; font-weight: 600; }
-.cur-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--space-2); }
-.cur-thumb { display: grid; gap: var(--space-1); margin: 0; }
+.cur-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); align-items: start; gap: var(--space-2); }
+.cur-thumb { position: relative; display: grid; gap: var(--space-1); min-inline-size: 0; margin: 0; }
 .cur-thumb img { inline-size: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-xs); background: var(--surface-3); }
 .cur-thumb.is-excluded img { opacity: 0.45; }
-.cur-thumb figcaption { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.cur-thumb figcaption { display: flex; min-inline-size: 0; }
 .cur-thumb-name { font-size: var(--text-xs); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cur-chip { padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-xs); font-size: var(--text-xs); background: var(--surface); }
+.cur-chip { max-inline-size: 100%; padding: 0 var(--space-2); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-xs); font-size: var(--text-xs); line-height: 1.125rem; white-space: nowrap; text-overflow: ellipsis; background: var(--surface); }
 .cur-role-measure { border-color: var(--reference); }
 .cur-role-taught { border-color: var(--human); }
-.cur-kept { border-color: var(--ok); }
-.cur-group-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* the image a group keeps: a badge on the corner of its picture */
+.cur-kept { position: absolute; inset-block-start: var(--space-1); inset-inline-start: var(--space-1); border-color: var(--ok); }
+.cur-group-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: auto; }
 
 /* rows: mislabels, health findings, picks, excluded */
 .cur-rows { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
@@ -186,7 +187,7 @@
   .cur-tile-find { display: none; }
   .cur-tile-count { font-size: var(--text-md); }
   .cur-tile-count.is-not-run { font-family: inherit; font-size: var(--text-sm); font-weight: 400; color: var(--text-2); }  /* "Not run" reads as a word, not a figure */
-  .cur-tile-bar { position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 2px; border-radius: 0; }
+  .cur-tile-bar { display: none; }  /* a 2 px share line on a pill read as a stray line under it: the count says it */
 }
 
 /* a wide window: the map fills the width and the height, and a 22 rem side column holds the cluster buttons, the
