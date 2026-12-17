@@ -5,7 +5,7 @@ MODULE = ("components", "curation", "curation-tiles.js")
 
 PAGE = """
 const group = (task) => ({ images: [{ task }] });
-const noParts = { findings: null, labelCheck: null, health: null, ["exclu" + "ded"]: null };
+const noParts = { findings: null, labelCheck: null, health: null, excluded: null };
 const makeState = (over = {}) => ({
   check: "leaks",
   task: null,
