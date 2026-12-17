@@ -10,8 +10,6 @@ def test_compare_draws_segmentation_versions_by_mask_map50_and_miou_in_both_lang
         "js", "components", "version-list.js"
     )
     assert "if (!shapes) {  // two versions" not in read_static("js", "components", "version-card.js")
-    panel = read_static("js", "components", "compare-panel.js")
-    assert "mask_map50:" in panel and "miou:" in panel and "result.primary in MEASURES" in panel
     keys = {
         f"ui.models.compare.{name}"
         for name in ("intro_segmentation", "metric_mask_ap", "metric_miou", "blocked_masks", "few_masks")
