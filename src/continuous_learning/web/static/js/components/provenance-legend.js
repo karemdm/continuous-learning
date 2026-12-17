@@ -37,6 +37,21 @@ function items() {
 }
 
 /**
+ * Write the texts of the legend.
+ * @param {HTMLElement} body - the paragraph that holds the two samples.
+ * @param {HTMLElement|null} button - the "?" button of the folded legend, or null when it is not folded.
+ */
+function paintLegend(body, button) {
+  body.setAttribute("aria-label", t("ui.provenance.legend.title"));
+  body.replaceChildren(...items());
+  if (button) {
+    button.querySelector(".legend-toggle-label").textContent = t("ui.provenance.legend.title");  // shown from 768 px up
+    button.title = t("ui.provenance.legend.title");
+    body.hidden = button.getAttribute("aria-expanded") !== "true";
+  }
+}
+
+/**
  * Create the legend.
  * @param {Object} [options] - how to show it.
  * @param {boolean} [options.folded=false] - a "?" button that opens the legend under it (the Data toolbar, phones).
@@ -48,19 +63,6 @@ export function createProvenanceLegend({ folded = false } = {}) {
     ? el("button", { type: "button", class: "btn btn-ghost btn-sm legend-toggle", "aria-expanded": "false" }, icon("help"), el("span", { class: "legend-toggle-label" }))
     : null;
   const element = folded ? el("div", { class: "legend-fold" }, button, body) : body;
-
-  /**
-   * Write the texts.
-   */
-  function paint() {
-    body.setAttribute("aria-label", t("ui.provenance.legend.title"));
-    body.replaceChildren(...items());
-    if (button) {
-      button.querySelector(".legend-toggle-label").textContent = t("ui.provenance.legend.title");  // shown from 768 px up
-      button.title = t("ui.provenance.legend.title");
-      body.hidden = button.getAttribute("aria-expanded") !== "true";
-    }
-  }
 
   if (button) {
     // a floating panel: Esc, a click outside or the focus moving to something else (a dialog) closes it; it keeps
@@ -83,6 +85,7 @@ export function createProvenanceLegend({ folded = false } = {}) {
       },
     });
   }
+  const paint = () => paintLegend(body, button);
   paint();
   return { element, refresh: paint };
 }

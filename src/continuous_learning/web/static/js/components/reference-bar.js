@@ -35,6 +35,72 @@ function agreementText(data) {
 }
 
 /**
+ * Draw the sentence and the switch.
+ * @param {Object} state - the line: its elements (`element`, `note`, `label`, `reserve`, `toggle`, `close`) and what it
+ *   shows (`data`, `labeled`, `active`, `closed`).
+ */
+function paintBar(state) {
+  const none = state.data !== null && state.data.total + state.data.seen === 0;
+  state.element.hidden = state.data === null || state.data.total + state.data.seen + state.labeled === 0 || (none && state.closed);
+  if (state.data === null) {
+    return;
+  }
+  state.close.hidden = !none;  // only the notice that nothing is kept to measure can be closed
+  state.close.setAttribute("aria-label", t("ui.close"));
+  state.close.title = t("ui.close");
+  state.label.textContent = t("ui.reference.show");
+  state.reserve.textContent = t("ui.reference.reserve.button");
+  state.reserve.hidden = state.labeled === 0;
+  state.toggle.hidden = state.data.total + state.data.seen === 0;
+  const quiet = state.data.total + state.data.seen > 0 && !state.active;  // the long sentence about them is the answer to the chip
+  state.note.hidden = quiet && state.reserve.hidden;
+  if (state.data.total + state.data.seen === 0) {
+    state.note.textContent = t("ui.reference.none");
+    state.note.title = state.note.textContent;
+    return;
+  }
+  if (quiet) {  // a short sentence, so "Keep some to measure..." never stands alone
+    state.note.textContent = t("ui.reference.kept_short", { count: state.data.total, images: formatNumber(state.data.total) });
+    state.note.removeAttribute("title");
+    return;
+  }
+  const parts = [t("ui.reference.total", { count: state.data.total, images: formatNumber(state.data.total) })];
+  if (state.data.seen > 0) {
+    parts.push(t("ui.reference.seen", { count: state.data.seen, images: formatNumber(state.data.seen) }));
+  }
+  parts.push(agreementText(state.data));
+  state.note.textContent = parts.filter(Boolean).join(" ");
+  state.note.title = state.note.textContent;  // the strip is clamped on a phone; the whole sentence stays reachable
+}
+
+/**
+ * Read the counts of the references from the server.
+ * @param {Object} state - the line (see `paintBar`), with `projectId`, `type` and `onCount` too.
+ * @returns {Promise<void>} resolves when the line is drawn.
+ */
+async function reloadBar(state) {
+  try {
+    const summary = await api(`${typePath(state.projectId, state.type)}/labels/summary`, { quiet: true });
+    state.data = summary.reference;
+    state.labeled = summary.labeled;
+  } catch (error) {
+    state.data = null;  // no line rather than a wrong one
+  }
+  state.onCount?.(state.data === null ? null : state.data.total);
+  paintBar(state);
+}
+
+/**
+ * Close the notice that nothing is kept to measure, and remember it.
+ * @param {Object} state - the line (see `paintBar`), with `closedKey` too.
+ */
+function closeNotice(state) {
+  state.closed = true;
+  writeSetting(state.closedKey, "1");
+  paintBar(state);
+}
+
+/**
  * Create the line.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project.
@@ -47,9 +113,6 @@ function agreementText(data) {
  *   chip is on: the sentence about them shows) and `refresh()` (texts again).
  */
 export function createReferenceBar({ projectId, type, show, onToggle, onReserve, onCount = null }) {
-  let data = null;
-  let active = false;
-  let labeled = 0;
   const note = el("p", { class: "reference-note", role: "status" });
   const check = el("input", { type: "checkbox", id: "show-reference" });
   check.checked = show;
@@ -59,79 +122,25 @@ export function createReferenceBar({ projectId, type, show, onToggle, onReserve,
   reserve.addEventListener("click", onReserve);
   const toggle = el("label", { class: "check reference-toggle", for: "show-reference" }, check, label);
   const closedKey = `reference_none_closed_${projectId}_${type}`;
-  let closed = readSetting(closedKey, "") === "1";
   const close = el("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm reference-close" }, icon("close"));
-  close.addEventListener("click", () => {
-    closed = true;
-    writeSetting(closedKey, "1");
-    paint();
-  });
   const element = el("div", { class: "reference-bar", hidden: true }, note, reserve, toggle, close);
-
-  /**
-   * Draw the sentence and the switch.
-   */
-  function paint() {
-    const none = data !== null && data.total + data.seen === 0;
-    element.hidden = data === null || data.total + data.seen + labeled === 0 || (none && closed);
-    if (data === null) {
-      return;
-    }
-    close.hidden = !none;  // only the notice that nothing is kept to measure can be closed
-    close.setAttribute("aria-label", t("ui.close"));
-    close.title = t("ui.close");
-    label.textContent = t("ui.reference.show");
-    reserve.textContent = t("ui.reference.reserve.button");
-    reserve.hidden = labeled === 0;
-    toggle.hidden = data.total + data.seen === 0;
-    const quiet = data.total + data.seen > 0 && !active;  // the long sentence about them is the answer to the chip
-    note.hidden = quiet && reserve.hidden;
-    if (data.total + data.seen === 0) {
-      note.textContent = t("ui.reference.none");
-      note.title = note.textContent;
-      return;
-    }
-    if (quiet) {  // a short sentence, so "Keep some to measure..." never stands alone
-      note.textContent = t("ui.reference.kept_short", { count: data.total, images: formatNumber(data.total) });
-      note.removeAttribute("title");
-      return;
-    }
-    const parts = [t("ui.reference.total", { count: data.total, images: formatNumber(data.total) })];
-    if (data.seen > 0) {
-      parts.push(t("ui.reference.seen", { count: data.seen, images: formatNumber(data.seen) }));
-    }
-    parts.push(agreementText(data));
-    note.textContent = parts.filter(Boolean).join(" ");
-    note.title = note.textContent;  // the strip is clamped on a phone; the whole sentence stays reachable
-  }
-
-  /**
-   * Read the counts of the references from the server.
-   * @returns {Promise<void>} resolves when the line is drawn.
-   */
-  async function reload() {
-    try {
-      const summary = await api(`${typePath(projectId, type)}/labels/summary`, { quiet: true });
-      data = summary.reference;
-      labeled = summary.labeled;
-    } catch (error) {
-      data = null;  // no line rather than a wrong one
-    }
-    onCount?.(data === null ? null : data.total);
-    paint();
-  }
+  const state = {
+    projectId, type, onCount, closedKey, element, note, label, reserve, toggle, close,
+    data: null, active: false, labeled: 0, closed: readSetting(closedKey, "") === "1",
+  };
+  close.addEventListener("click", () => closeNotice(state));
 
   return {
     element,
-    reload,
+    reload: () => reloadBar(state),
     /**
      * Say whether the "Kept to measure" chip is on.
      * @param {boolean} on - true while the list shows the images kept to measure.
      */
     setActive(on) {
-      active = on;
-      paint();
+      state.active = on;
+      paintBar(state);
     },
-    refresh: paint,
+    refresh: () => paintBar(state),
   };
 }

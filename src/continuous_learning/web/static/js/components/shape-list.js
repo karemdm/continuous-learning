@@ -60,6 +60,11 @@ export function splitKeys(keys) {
 }
 
 /**
+ * The default of `onHideAll`: nobody is told when the eye of the header is pressed.
+ */
+function ignoreHideAll() {}
+
+/**
  * Create the list.
  * @param {Object} options - how it works.
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
@@ -83,7 +88,7 @@ export function splitKeys(keys) {
  *   `count()`, `total()`, `refresh()`, `allHidden()`, `setAllHidden(on)` and `resetView()` (every box shown again, for the next
  *   image).
  */
-export function createShapeList({ classOf, describe, sizeOf, detailOf = sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll = () => {}, words = t }) {
+export function createShapeList({ classOf, describe, sizeOf, detailOf = sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll = ignoreHideAll, words = t }) {
   const s = createState({ classOf, describe, sizeOf, detailOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll, words });
   s.list.addEventListener("keydown", (event) => onListKey(s, event));
   paint(s);

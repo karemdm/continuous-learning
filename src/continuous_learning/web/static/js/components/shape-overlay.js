@@ -64,6 +64,30 @@ export function drawPolygon(context, shape, color, size) {
 }
 
 /**
+ * Draw a loaded mask on a canvas and tint it in the class colour.
+ * @param {HTMLImageElement} picture - the loaded PNG of the mask.
+ * @param {string} color - the class colour.
+ * @param {{width: number, height: number}} size - the size of the canvas.
+ * @returns {HTMLCanvasElement} the tinted layer.
+ */
+function tintLayer(picture, color, size) {
+  const layer = el("canvas", { width: String(size.width), height: String(size.height) });
+  const context = layer.getContext("2d", { willReadFrequently: true });
+  context.drawImage(picture, 0, 0, size.width, size.height);
+  const pixels = context.getImageData(0, 0, size.width, size.height);
+  const [red, green, blue] = channels(color);
+  for (let at = 0; at < pixels.data.length; at += 4) {
+    const set = pixels.data[at] > 127;
+    pixels.data[at] = red;
+    pixels.data[at + 1] = green;
+    pixels.data[at + 2] = blue;
+    pixels.data[at + 3] = set ? Math.round(FILL * 255) : 0;
+  }
+  context.putImageData(pixels, 0, 0);
+  return layer;
+}
+
+/**
  * Read the PNG of a mask and tint it in the class colour.
  * @param {string} url - the address of the PNG (a pixel is set when it is not black).
  * @param {string} color - the class colour.
@@ -73,22 +97,7 @@ export function drawPolygon(context, shape, color, size) {
 export function tintedMask(url, color, size) {
   return new Promise((resolve) => {
     const picture = new Image();
-    picture.addEventListener("load", () => {
-      const layer = el("canvas", { width: String(size.width), height: String(size.height) });
-      const context = layer.getContext("2d", { willReadFrequently: true });
-      context.drawImage(picture, 0, 0, size.width, size.height);
-      const pixels = context.getImageData(0, 0, size.width, size.height);
-      const [red, green, blue] = channels(color);
-      for (let at = 0; at < pixels.data.length; at += 4) {
-        const set = pixels.data[at] > 127;
-        pixels.data[at] = red;
-        pixels.data[at + 1] = green;
-        pixels.data[at + 2] = blue;
-        pixels.data[at + 3] = set ? Math.round(FILL * 255) : 0;
-      }
-      context.putImageData(pixels, 0, 0);
-      resolve(layer);
-    });
+    picture.addEventListener("load", () => resolve(tintLayer(picture, color, size)));
     picture.addEventListener("error", () => resolve(null));
     picture.src = url;
   });
