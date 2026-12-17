@@ -12,109 +12,35 @@
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { BOXES_UNIT, OBJECTS_UNIT, deviceKind, licenceName, runsAsTraining, variantLabel, writeChoice } from "../shell/families.js";
+import { BOXES_UNIT, OBJECTS_UNIT, deviceKind, licenceName, runsAsTraining, variantLabel } from "../shell/families.js";
 import { formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { pollJob } from "../shell/poll.js";
 import { estimateSeconds, pastRate } from "../shell/train-estimate.js";
-import { modelsHref, parseHash, readQuery } from "../shell/routes.js";
+import { readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
 import { SHAPE_TYPES, typePath } from "../shell/types.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
+import { examplesList } from "./example-chips.js";
 import { createGoalLine } from "./goal-status.js";
 import { createLikelyNote, latestChoice } from "./likely-choice.js";
-import { classSwatch } from "./class-chip.js";
 import { askConsent } from "./learn-consent.js";
 import { createLearnPanel } from "./learn-panel.js";
 import { createModelPicker } from "./model-picker.js";
-import { createPopover } from "./popover.js";
 import { reserveHref, reserveLink } from "./reserve-link.js";
 import { drawRunDetail, stepStatus } from "./run-detail.js";
 import { briefText, createTrainBrief, startsBrief } from "./train-brief.js";
-import { readTrainChoice, saveTrainChoice } from "./train-choice.js";
+import { placeChoice, saveTrainChoice, startQuery } from "./train-choice.js";
 
 
 const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
-const MAX_CHIPS = 12;  // more classes than this: the first 12 and "+N" with the rest in a popover
 
 /** The texts of the side column for each unit of the examples: a title, the empty sentence, the count and the button. */
 const EXAMPLE_WORDS = { title: "ui.models.train.examples", none: "ui.models.train.no_examples", count: "ui.models.train.example_count", start: "ui.models.train.start" };
 const BOX_WORDS = { title: "ui.models.train.boxes", none: "ui.models.train.no_boxes", none_open: "ui.models.train.no_boxes_complete", count: "ui.models.train.box_count", start: "ui.models.train.start_boxes" };
 const OBJECT_WORDS = { title: "ui.models.train.objects", none: "ui.models.train.no_objects", none_open: "ui.models.train.no_objects_complete", count: "ui.models.train.object_count", start: "ui.models.train.start_objects" };
-
-/**
- * Make one chip of a class: the swatch, the name and the count (muted).
- * @param {{id: string, name: string, color: string}} item - the class.
- * @param {number} count - its examples.
- * @returns {HTMLElement} the list item.
- */
-function classChip(item, count) {
-  return el("li", { class: "class-chip" }, classSwatch(item), el("span", { class: "class-chip-name", text: item.name }), el("span", { class: "muted", text: formatNumber(count) }));
-}
-
-/**
- * Make the "+N" of a long list: a button that opens a popover with the classes that did not fit (Esc closes it and
- * gives the focus back to the button).
- * @param {HTMLElement[]} rest - the chips that did not fit.
- * @returns {HTMLElement} the list item.
- */
-function moreChips(rest) {
-  const panelId = `chips-more-${Math.random().toString(36).slice(2, 8)}`;
-  const label = t("ui.models.train.more_classes", { count: rest.length });
-  const button = el("button", { type: "button", class: "chips-more-button", "aria-haspopup": "dialog", "aria-controls": panelId, "aria-label": label, text: `+${rest.length}` });
-  const panel = el("div", { class: "chips-more-pop", id: panelId, role: "dialog", "aria-label": label, tabindex: "-1", hidden: true }, el("ul", { class: "class-chips" }, ...rest));
-  const wrapper = el("li", { class: "chips-more" }, button, panel);
-  createPopover({ wrapper, button, panel });
-  button.addEventListener("click", () => {
-    if (!panel.hidden) {
-      panel.focus();
-    }
-  });
-  return wrapper;
-}
-
-/**
- * Make the list of the examples per class, each with its swatch and name, the class with most examples first (equal
- * counts keep the order of the classes); past 12 classes it shows the first 12 and "+N".
- * @param {Array<{id: string, name: string, color: string}>} classes - the classes of the type.
- * @param {Object<string, number>} perClass - examples by class id.
- * @returns {HTMLElement} the list.
- */
-export function examplesList(classes, perClass) {
-  const counted = classes.filter((item) => (perClass[item.id] ?? 0) > 0);
-  const items = counted.sort((a, b) => perClass[b.id] - perClass[a.id]).map((item) => classChip(item, perClass[item.id]));
-  const shown = items.length > MAX_CHIPS ? [...items.slice(0, MAX_CHIPS), moreChips(items.slice(MAX_CHIPS))] : items;
-  return el("ul", { class: "class-chips" }, ...shown);
-}
-
-/**
- * Keep the choice of the picker in the address without a new history entry (Back does not walk through clicks); the
- * address changes only while the Train tab is open, and only its own keys.
- * @param {string} projectId - the project.
- * @param {{group: string|null, network: string|null, size: string|null}} choice - the choice.
- */
-function placeChoice(projectId, choice) {
-  const query = readQuery(window.location.hash);
-  const tab = parseHash(window.location.hash).tab;
-  if (query.run || (tab && tab !== "train")) {
-    return;
-  }
-  window.history.replaceState(window.history.state, "", modelsHref(projectId, "train", writeChoice(choice)));
-}
-
-/**
- * Give the choice the picker starts with: the one of the address, else the family and the size last chosen here for
- * the type (the Learn button of Data and Label uses them).
- * @param {{id: string, type: string}} project - the project and the type worked on.
- * @returns {Object<string, string>} the query the picker reads.
- */
-function startQuery(project) {
-  const query = readQuery(window.location.hash);
-  const kept = query.network ? null : readTrainChoice(project.id, project.type);
-  return kept ? { ...query, network: kept.family, size: kept.variant ?? "" } : query;
-}
 
 /**
  * Draw the panel again after the choice changed, keep it for the Learn button of Data and Label when the family

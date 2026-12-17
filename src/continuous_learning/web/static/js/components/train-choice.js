@@ -1,11 +1,13 @@
 /**
  * The model the Learn button of Data and Label uses: the family and the size last chosen in Models > Train for a type
- * that learns with that button, kept in this browser, or the recommended family when nothing was chosen there.
+ * that learns with that button, kept in this browser, or the recommended family when nothing was chosen there; and
+ * the choice of the Train picker kept in the address.
  * @module components/train-choice
  */
 
-import { localized, offered, variantLabel } from "../shell/families.js";
+import { localized, offered, variantLabel, writeChoice } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
+import { modelsHref, parseHash, readQuery } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 
 /** The types whose Learn button of Data and Label learns at once (`POST .../learn`) with a family chosen in Train. */
@@ -107,4 +109,31 @@ export function modelNote(s) {
     return "";
   }
   return model.chosen ? t("ui.learn.model_chosen", { name: model.name }) : t("ui.learn.model_recommended", { name: model.name });
+}
+
+/**
+ * Keep the choice of the picker in the address without a new history entry (Back does not walk through clicks); the
+ * address changes only while the Train tab is open, and only its own keys.
+ * @param {string} projectId - the project.
+ * @param {{group: string|null, network: string|null, size: string|null}} choice - the choice.
+ */
+export function placeChoice(projectId, choice) {
+  const query = readQuery(window.location.hash);
+  const tab = parseHash(window.location.hash).tab;
+  if (query.run || (tab && tab !== "train")) {
+    return;
+  }
+  window.history.replaceState(window.history.state, "", modelsHref(projectId, "train", writeChoice(choice)));
+}
+
+/**
+ * Give the choice the picker starts with: the one of the address, else the family and the size last chosen here for
+ * the type (the Learn button of Data and Label uses them).
+ * @param {{id: string, type: string}} project - the project and the type worked on.
+ * @returns {Object<string, string>} the query the picker reads.
+ */
+export function startQuery(project) {
+  const query = readQuery(window.location.hash);
+  const kept = query.network ? null : readTrainChoice(project.id, project.type);
+  return kept ? { ...query, network: kept.family, size: kept.variant ?? "" } : query;
 }

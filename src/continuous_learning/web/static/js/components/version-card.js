@@ -17,7 +17,7 @@ import { anomalyLevelNotes, levelCounts, measureStatus, rangeText, similarText }
 import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
 import { createMenu } from "./menu.js";
-import { examplesList } from "./train-panel.js";
+import { examplesList } from "./example-chips.js";
 import { usedText } from "./likely-choice.js";
 import { reserveLink } from "./reserve-link.js";
 import { drawCurves } from "./run-chart.js";

@@ -21,7 +21,7 @@ import { suggestionsLine } from "../shell/measure.js";
 import { examplesCell, isMeasured, measureCell, measureNoteKey, measureTd, primaryOf, runName, runReason } from "./run-cells.js";
 import { drawCurves, metricOf } from "./run-chart.js";
 import { boxSteps, isBoxRun, paramRows, restartedNote, splitNote, stateBadge, tile, warningNotes } from "./run-detail.js";
-import { examplesList } from "./train-panel.js";
+import { examplesList } from "./example-chips.js";
 
 /** How many runs a page reads. */
 const PAGE = 50;

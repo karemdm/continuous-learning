@@ -5,11 +5,9 @@ from tests.continuous_learning.web.page_helpers import read_label_css, read_stat
 from continuous_learning.web.pages import STATIC_DIR
 
 
-def test_the_auto_learn_block_is_one_box_and_long_class_lists_fold_into_a_plus_n_popover():
+def test_the_auto_learn_block_is_one_box_and_says_more_classes_in_both_languages():
     row = read_static("js", "components", "auto-learn-row.js")
     assert "createPopover" in row and "ui.learn.auto.info" in row and "ui.learn.auto.on" not in row
-    chips = read_static("js", "components", "train-panel.js")
-    assert "MAX_CHIPS = 12" in chips and 'class: "chips-more-button"' in chips
     label = read_label_css()
     assert "inline-size: 96px" in label[label.index(".auto-every {") :].splitlines()[0]
     assert ".auto-pop .auto-row {" not in label  # one box, the same in the popover and in Models

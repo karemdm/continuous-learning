@@ -1,3 +1,4 @@
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
 
 
@@ -39,3 +40,27 @@ def test_the_header_learn_sends_and_names_the_family_and_size_kept_from_train():
     train_panel = read_static("js", "components", "train-panel.js")
     assert "saveTrainChoice(s.project.id, s.project.type, s.picker.choice())" in train_panel
     assert "query: startQuery(s.project)" in train_panel
+
+
+@needs_node
+def test_the_picker_starts_from_the_address_else_from_the_choice_kept_and_writes_back_only_on_train():
+    shown = dom_run(
+        ("components", "train-choice.js"),
+        """
+        const written = [];
+        globalThis.history = { state: null, replaceState: (_state, _title, url) => written.push(url) };
+        globalThis.location = { hash: "#/p/p1/models/train" };
+        const empty = mod.startQuery({ id: "p1", type: "classification" });
+        mod.saveTrainChoice("p1", "classification", { family: "cls-memory", variant: "s" });
+        const kept = mod.startQuery({ id: "p1", type: "classification" });
+        globalThis.location.hash = "#/p/p1/models/train?network=other";
+        const address = mod.startQuery({ id: "p1", type: "classification" });
+        mod.placeChoice("p1", { group: null, network: "cls-memory", size: null });
+        globalThis.location.hash = "#/p/p1/models/runs";
+        mod.placeChoice("p1", { group: null, network: "cls-memory", size: null });
+        return [empty, kept, address.network, written.length];
+        """,
+    )
+    empty, kept, network, writes = shown
+    assert empty == {} and kept == {"network": "cls-memory", "size": "s"}
+    assert network == "other" and writes == 1
