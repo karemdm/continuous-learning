@@ -34,6 +34,60 @@ const SOURCE_HELP = { folder: "ui.labeled.source_help.folder", csv: "ui.labeled.
 const EMPTY_TEXT = { folder: "ui.labeled.empty.folder", csv: "ui.labeled.empty.csv" };
 
 /**
+ * Show the texts of the kind chosen.
+ * @param {Object} form - the state and the fields of the dialog.
+ */
+function paintKind(form) {
+  const { project, state, path, picker, label, help, masksRow } = form;
+  label.textContent = t(PATH_TEXT[state.kind]);
+  path.setAttribute("placeholder", t(PLACEHOLDER_TEXT[state.kind]));
+  path.value = readSetting(PATH_KEYS[state.kind], "") ?? "";
+  picker.setMode(state.kind);
+  help.textContent = t(SOURCE_HELP[state.kind]);
+  masksRow.hidden = state.kind !== "folder" || !offersMasks(project);
+}
+
+/**
+ * Read the preview and open the second dialog.
+ * @param {Object} form - the state and the fields of the dialog.
+ * @returns {Promise<boolean|undefined>} false (keeps this dialog open) when the server refused the source.
+ */
+async function preview(form) {
+  const { project, onStarted, tasks, state, warning, path, error, masks, status } = form;
+  error.textContent = "";
+  path.removeAttribute("aria-invalid");
+  const typed = path.value.trim();
+  if (typed === "") {
+    error.textContent = t(EMPTY_TEXT[state.kind]);
+    path.setAttribute("aria-invalid", "true");
+    path.focus();
+    return false;
+  }
+  const next = { ...state, path: typed, detectMasks: masks.checked, stripPrefix: false, anchor: null, level: null, confirmed: warning.confirmed(typed) };
+  status.textContent = t("ui.labeled.reading");
+  try {
+    const data = await requestPreview(project.id, next);
+    writeSetting(PATH_KEYS[next.kind], typed);
+    writeSetting(KIND_KEY, next.kind);
+    if (offersMasks(project)) {
+      writeSetting(MASKS_KEY, next.detectMasks ? "on" : "off");
+    }
+    window.setTimeout(() => openPreview(project, next, data, onStarted, tasks), 0);
+    return undefined;
+  } catch (failure) {
+    status.textContent = "";
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    error.textContent = errorText(failure);
+    warning.note(failure, typed);
+    path.setAttribute("aria-invalid", "true");
+    path.focus();
+    return false;
+  }
+}
+
+/**
  * Open the first dialog: the kind of source and its path.
  * @param {{id: string, name: string, type: string, classes?: Array}} project - the project that receives the images and
  *   the annotation type the labels go to.
@@ -65,25 +119,15 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
   masks.checked = state.detectMasks;
   const masksRow = el("label", { class: "check", for: "labeled-masks" }, masks, el("span", { text: t("ui.data.folder.masks") }));
   const status = el("p", { class: "muted", role: "status" });
-
-  /**
-   * Show the texts of the kind chosen.
-   */
-  function paintKind() {
-    label.textContent = t(PATH_TEXT[state.kind]);
-    path.setAttribute("placeholder", t(PLACEHOLDER_TEXT[state.kind]));
-    path.value = readSetting(PATH_KEYS[state.kind], "") ?? "";
-    picker.setMode(state.kind);
-    help.textContent = t(SOURCE_HELP[state.kind]);
-    masksRow.hidden = state.kind !== "folder" || !offersMasks(project);
-  }
+  const fields = { path, picker, label, help, error, masks, masksRow, status };
+  const form = { project, onStarted, tasks, state, warning, ...fields };
 
   for (const item of kinds) {
     item.input.addEventListener("change", () => {
       state.path = path.value;
       writeSetting(PATH_KEYS[state.kind], path.value.trim());
       state.kind = item.kind;
-      paintKind();
+      paintKind(form);
     });
   }
   const body = el(
@@ -96,51 +140,12 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
     masksRow,
     status,
   );
-  paintKind();
-
-  /**
-   * Read the preview and open the second dialog.
-   * @returns {Promise<boolean|undefined>} false (keeps this dialog open) when the server refused the source.
-   */
-  async function preview() {
-    error.textContent = "";
-    path.removeAttribute("aria-invalid");
-    const typed = path.value.trim();
-    if (typed === "") {
-      error.textContent = t(EMPTY_TEXT[state.kind]);
-      path.setAttribute("aria-invalid", "true");
-      path.focus();
-      return false;
-    }
-    const next = { ...state, path: typed, detectMasks: masks.checked, stripPrefix: false, anchor: null, level: null, confirmed: warning.confirmed(typed) };
-    status.textContent = t("ui.labeled.reading");
-    try {
-      const data = await requestPreview(project.id, next);
-      writeSetting(PATH_KEYS[next.kind], typed);
-      writeSetting(KIND_KEY, next.kind);
-      if (offersMasks(project)) {
-        writeSetting(MASKS_KEY, next.detectMasks ? "on" : "off");
-      }
-      window.setTimeout(() => openPreview(project, next, data, onStarted, tasks), 0);
-      return undefined;
-    } catch (failure) {
-      status.textContent = "";
-      if (!(failure instanceof ApiError)) {
-        throw failure;
-      }
-      error.textContent = errorText(failure);
-      warning.note(failure, typed);
-      path.setAttribute("aria-invalid", "true");
-      path.focus();
-      return false;
-    }
-  }
-
+  paintKind(form);
   path.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
       document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
     }
   });
-  openDialog({ title: t("ui.labeled.title"), body, initialFocus: "#labeled-path", actions: [{ label: t("ui.labeled.preview"), kind: "primary", onClick: preview }] });
+  openDialog({ title: t("ui.labeled.title"), body, initialFocus: "#labeled-path", actions: [{ label: t("ui.labeled.preview"), kind: "primary", onClick: () => preview(form) }] });
 }

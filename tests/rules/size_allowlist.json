@@ -4,11 +4,6 @@
     "web/static/js/components/label-session.js::createLabelSession"
   ],
   "nested": [
-    "web/static/js/components/image-tune.js::createImageTune>apply",
-    "web/static/js/components/image-tune.js::createImageTune>onToggle",
-    "web/static/js/components/image-tune.js::createImageTune>paint",
-    "web/static/js/components/image-tune.js::createImageTune>resetAll",
-    "web/static/js/components/image-tune.js::createImageTune>setOpen",
     "web/static/js/components/label-session.js::createLabelSession>answerRun",
     "web/static/js/components/label-session.js::createLabelSession>enqueue",
     "web/static/js/components/label-session.js::createLabelSession>forgetRun",
@@ -18,11 +13,6 @@
     "web/static/js/components/label-session.js::createLabelSession>undoAnswer",
     "web/static/js/components/label-tools.js::createToolRail>paint",
     "web/static/js/components/label-tools.js::createToolRail>update",
-    "web/static/js/components/labeled-dialog.js::openLabeledImport>paintKind",
-    "web/static/js/components/labeled-dialog.js::openLabeledImport>preview",
-    "web/static/js/components/labeled-purpose.js::createPurposeChooser>paint",
-    "web/static/js/components/lightbox.js::openLightbox>move",
-    "web/static/js/components/lightbox.js::openLightbox>show",
     "web/static/js/components/project-summary.js::taskRow>show",
     "web/static/js/components/provenance-legend.js::createProvenanceLegend>paint",
     "web/static/js/components/reference-bar.js::createReferenceBar>paint",

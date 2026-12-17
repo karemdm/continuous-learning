@@ -160,6 +160,45 @@ export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKe
 }
 
 /**
+ * Write the texts and the counts for the current choice.
+ * @param {Object} c - the choice, the counts and the elements of the chooser.
+ */
+function paintPurpose(c) {
+  const { anomaly, purpose, legend, cards, numberLabel, numberField, note, total } = c;
+  const { head, rows, table, scroll } = c;
+  legend.textContent = t("ui.labeled.purpose.title");
+  for (const card of cards) {
+    card.title.textContent = t(TITLE[card.value]);
+    card.help.textContent = t(anomaly && card.value === "teach_some" ? "ui.labeled.purpose.teach_some.help_anomaly" : HELP[card.value]);
+  }
+  numberLabel.textContent = t(anomaly ? "ui.labeled.purpose.per_class_normal" : "ui.labeled.purpose.per_class");
+  numberField.hidden = purpose !== "teach_some";
+  note.textContent = purpose === "teach_all" ? t("ui.labeled.purpose.teach_all.warning") : t("ui.labeled.purpose.hidden_note");
+  const split = splitCounts(c.totals, purpose, c.perClass, c.limit, c.teachKeys, c.sets);
+  total.textContent = t("ui.labeled.purpose.total", {
+    taught: t("ui.labeled.purpose.teach_count", { count: split.taught }),
+    reference: t("ui.labeled.purpose.keep_count", { count: split.reference }),
+  });
+  const labels = { class: t("ui.labeled.purpose.col.class"), taught: t("ui.labeled.purpose.col.taught"), reference: t("ui.labeled.purpose.col.reference") };
+  for (const cell of head.children) {
+    cell.textContent = labels[cell.dataset.col];
+  }
+  rows.replaceChildren(
+    ...split.rows.map((row) =>
+      el(
+        "tr",
+        {},
+        el("th", { scope: "row", "data-label": labels.class, text: row.name }),
+        el("td", { class: "map-num", "data-label": labels.taught, text: formatNumber(row.taught) }),
+        el("td", { class: "map-num", "data-label": labels.reference, text: formatNumber(row.reference) }),
+      ),
+    ),
+  );
+  table.hidden = split.rows.length === 0;
+  scroll.hidden = purpose !== "teach_some";  // the split per class only says something when a few teach
+}
+
+/**
  * Create the question.
  * @param {Object} options - how it works.
  * @param {Function} options.onChange - called after the person changes the purpose or the number per class.
@@ -171,19 +210,15 @@ export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKe
  *   several), `hide(hidden)` and `refresh()` (texts again).
  */
 export function createPurposeChooser({ onChange, anomaly = false }) {
-  let purpose = PURPOSES[0];
-  let perClass = DEFAULT_PER_CLASS;
-  let totals = [];
-  let limit = Infinity;
-  let teachKeys = null;
-  let sets = null;
+  const c = { anomaly, purpose: PURPOSES[0], perClass: DEFAULT_PER_CLASS };
+  Object.assign(c, { totals: [], limit: Infinity, teachKeys: null, sets: null });
   const legend = el("legend", { class: "field-label" });
   const cards = PURPOSES.map((value) => {
     const input = el("input", { type: "radio", name: "labeled-purpose", id: `labeled-purpose-${value}`, value });
-    input.checked = purpose === value;
+    input.checked = c.purpose === value;
     input.addEventListener("change", () => {
-      purpose = value;
-      paint();
+      c.purpose = value;
+      paintPurpose(c);
       onChange();
     });
     const title = el("span", { class: "purpose-title" });
@@ -191,10 +226,10 @@ export function createPurposeChooser({ onChange, anomaly = false }) {
     return { value, input, title, help, label: el("label", { class: "purpose-card", for: input.id }, input, el("span", { class: "purpose-text" }, title, help)) };
   });
   const number = el("select", { class: "input", id: "labeled-per-class" }, ...PER_CLASS_CHOICES.map((value) => el("option", { value: String(value), text: formatNumber(value) })));
-  number.value = String(perClass);
+  number.value = String(c.perClass);
   number.addEventListener("change", () => {
-    perClass = Number(number.value);
-    paint();
+    c.perClass = Number(number.value);
+    paintPurpose(c);
     onChange();
   });
   const numberLabel = el("label", { class: "field-label", for: "labeled-per-class" });
@@ -207,46 +242,11 @@ export function createPurposeChooser({ onChange, anomaly = false }) {
   const scroll = el("div", { class: "table-frame purpose-scroll" }, table);
   const element = el("fieldset", { class: "purpose" }, legend, el("div", { class: "purpose-cards" }, ...cards.map((card) => card.label)), numberField, note, total, scroll);
 
-  /**
-   * Write the texts and the counts for the current choice.
-   */
-  function paint() {
-    legend.textContent = t("ui.labeled.purpose.title");
-    for (const card of cards) {
-      card.title.textContent = t(TITLE[card.value]);
-      card.help.textContent = t(anomaly && card.value === "teach_some" ? "ui.labeled.purpose.teach_some.help_anomaly" : HELP[card.value]);
-    }
-    numberLabel.textContent = t(anomaly ? "ui.labeled.purpose.per_class_normal" : "ui.labeled.purpose.per_class");
-    numberField.hidden = purpose !== "teach_some";
-    note.textContent = purpose === "teach_all" ? t("ui.labeled.purpose.teach_all.warning") : t("ui.labeled.purpose.hidden_note");
-    const split = splitCounts(totals, purpose, perClass, limit, teachKeys, sets);
-    total.textContent = t("ui.labeled.purpose.total", {
-      taught: t("ui.labeled.purpose.teach_count", { count: split.taught }),
-      reference: t("ui.labeled.purpose.keep_count", { count: split.reference }),
-    });
-    const labels = { class: t("ui.labeled.purpose.col.class"), taught: t("ui.labeled.purpose.col.taught"), reference: t("ui.labeled.purpose.col.reference") };
-    for (const cell of head.children) {
-      cell.textContent = labels[cell.dataset.col];
-    }
-    rows.replaceChildren(
-      ...split.rows.map((row) =>
-        el(
-          "tr",
-          {},
-          el("th", { scope: "row", "data-label": labels.class, text: row.name }),
-          el("td", { class: "map-num", "data-label": labels.taught, text: formatNumber(row.taught) }),
-          el("td", { class: "map-num", "data-label": labels.reference, text: formatNumber(row.reference) }),
-        ),
-      ),
-    );
-    table.hidden = split.rows.length === 0;
-    scroll.hidden = purpose !== "teach_some";  // the split per class only says something when a few teach
-  }
-
-  paint();
+  Object.assign(c, { legend, cards, numberLabel, numberField, note, total, head, rows, table, scroll });
+  paintPurpose(c);
   return {
     element,
-    values: () => ({ purpose, per_class: perClass }),
+    values: () => ({ purpose: c.purpose, per_class: c.perClass }),
     /**
      * Show the counts of the classes of the import.
      * @param {Array<{key: string, name: string, images: number}>} next - the labelled images of each class.
@@ -256,11 +256,8 @@ export function createPurposeChooser({ onChange, anomaly = false }) {
      *   images of each set of classes (`splitCounts`).
      */
     paint(next, cap = Infinity, only = null, shown = null) {
-      totals = next;
-      limit = cap;
-      teachKeys = only;
-      sets = shown;
-      paint();
+      Object.assign(c, { totals: next, limit: cap, teachKeys: only, sets: shown });
+      paintPurpose(c);
     },
     /**
      * Show or hide the whole question (nothing to ask when no image gets a class).
@@ -269,6 +266,6 @@ export function createPurposeChooser({ onChange, anomaly = false }) {
     hide(hidden) {
       element.hidden = hidden;
     },
-    refresh: paint,
+    refresh: () => paintPurpose(c),
   };
 }

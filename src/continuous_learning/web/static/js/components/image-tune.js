@@ -26,6 +26,87 @@ function show(name, value) {
 }
 
 /**
+ * Do nothing (the default of `onToggle`).
+ */
+function noop() {}
+
+/**
+ * Draw the texts and the values.
+ * @param {Object} s - the state of the panel.
+ */
+function paint(s) {
+  s.title.textContent = t("ui.label.tune.title");
+  s.note.textContent = t("ui.label.tune.note");
+  s.close.setAttribute("aria-label", t("ui.close"));
+  s.close.title = t("ui.close");
+  s.reset.textContent = t("ui.label.tune.reset");
+  s.reset.disabled = isOriginal(s.tune);
+  s.badge.textContent = t("ui.label.tune.badge");
+  s.badge.hidden = isOriginal(s.tune);
+  s.labels.get("brightness").textContent = t("ui.label.tune.brightness");
+  s.labels.get("contrast").textContent = t("ui.label.tune.contrast");
+  s.labels.get("gamma").textContent = t("ui.label.tune.gamma");
+  for (const name of NAMES) {
+    s.outputs.get(name).textContent = show(name, s.tune[name]);
+    s.inputs.get(name).value = String(s.tune[name]);
+  }
+}
+
+/**
+ * Draw, keep and tell the page the values.
+ * @param {Object} s - the state of the panel.
+ */
+function apply(s) {
+  writeTune(s.projectId, s.tune);
+  paint(s);
+  s.onChange(isOriginal(s.tune) ? null : s.tune);
+}
+
+/**
+ * Go back to the original image.
+ * @param {Object} s - the state of the panel.
+ */
+function resetAll(s) {
+  s.tune = { ...ORIGINAL };
+  apply(s);
+}
+
+/**
+ * Open or close the panel.
+ * @param {Object} s - the state of the panel.
+ * @param {boolean} open - true to open.
+ */
+function setOpen(s, open) {
+  s.element.hidden = !open;
+  s.onToggle(open);
+  if (open) {
+    s.inputs.get("brightness").focus();
+  }
+}
+
+/**
+ * Create the slider of one value, kept in the maps of the state.
+ * @param {Object} s - the state of the panel.
+ * @param {string} name - the value.
+ * @returns {HTMLElement} the row: its label, its value and the slider.
+ */
+function tuneRow(s, name) {
+  const { min, max, step } = LIMITS[name];
+  const id = `tune-${name}`;
+  const input = el("input", { type: "range", class: "tune-range", id, min, max, step, value: s.tune[name] });
+  const output = el("output", { class: "tune-value", for: id });
+  const label = el("label", { class: "tune-label", for: id });
+  input.addEventListener("input", () => {
+    s.tune = { ...s.tune, [name]: Number(input.value) };
+    apply(s);
+  });
+  s.inputs.set(name, input);
+  s.outputs.set(name, output);
+  s.labels.set(name, label);
+  return el("div", { class: "tune-row" }, el("div", { class: "tune-head" }, label, output), input);
+}
+
+/**
  * Create the panel and the badge.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project whose values are kept.
@@ -34,108 +115,50 @@ function show(name, value) {
  * @returns {Object} `element` (the panel), `badge` (the button on the image), `open`, `close`, `toggle`,
  *   `isOpen`, `reset`, `isAdjusted` and `refresh()`.
  */
-export function createImageTune({ projectId, onChange, onToggle = () => {} }) {
-  let tune = readTune(projectId);
-  const inputs = new Map();
-  const outputs = new Map();
-  const labels = new Map();
-  const reset = el("button", { type: "button", class: "btn btn-secondary", onclick: () => resetAll() });
-  const close = el("button", { type: "button", class: "btn btn-secondary btn-icon", onclick: () => setOpen(false) }, icon("close"));
-  const title = el("h3", { class: "tune-title", id: "tune-title" });
-  const note = el("p", { class: "muted tune-note" });
-  const rows = NAMES.map((name) => {
-    const { min, max, step } = LIMITS[name];
-    const input = el("input", { type: "range", class: "tune-range", id: `tune-${name}`, min, max, step, value: tune[name] });
-    const output = el("output", { class: "tune-value", for: `tune-${name}` });
-    const label = el("label", { class: "tune-label", for: `tune-${name}` });
-    input.addEventListener("input", () => {
-      tune = { ...tune, [name]: Number(input.value) };
-      apply();
-    });
-    inputs.set(name, input);
-    outputs.set(name, output);
-    labels.set(name, label);
-    return el("div", { class: "tune-row" }, el("div", { class: "tune-head" }, label, output), input);
-  });
-  const element = el(
+export function createImageTune({ projectId, onChange, onToggle = noop }) {
+  const s = {
+    projectId,
+    onChange,
+    onToggle,
+    tune: readTune(projectId),
+    inputs: new Map(),
+    outputs: new Map(),
+    labels: new Map(),
+  };
+  s.reset = el("button", { type: "button", class: "btn btn-secondary", onclick: () => resetAll(s) });
+  const closeClass = "btn btn-secondary btn-icon";
+  s.close = el("button", { type: "button", class: closeClass, onclick: () => setOpen(s, false) }, icon("close"));
+  s.title = el("h3", { class: "tune-title", id: "tune-title" });
+  s.note = el("p", { class: "muted tune-note" });
+  const rows = NAMES.map((name) => tuneRow(s, name));
+  s.element = el(
     "section",
     { class: "tune", hidden: true, "aria-labelledby": "tune-title" },
-    el("div", { class: "tune-bar" }, title, close),
-    note,
+    el("div", { class: "tune-bar" }, s.title, s.close),
+    s.note,
     ...rows,
-    el("div", { class: "tune-actions" }, reset),
+    el("div", { class: "tune-actions" }, s.reset),
   );
-  const badge = el("button", { type: "button", class: "tune-badge", hidden: true, onclick: () => resetAll() });
-
-  /**
-   * Draw the texts and the values.
-   */
-  function paint() {
-    title.textContent = t("ui.label.tune.title");
-    note.textContent = t("ui.label.tune.note");
-    close.setAttribute("aria-label", t("ui.close"));
-    close.title = t("ui.close");
-    reset.textContent = t("ui.label.tune.reset");
-    reset.disabled = isOriginal(tune);
-    badge.textContent = t("ui.label.tune.badge");
-    badge.hidden = isOriginal(tune);
-    labels.get("brightness").textContent = t("ui.label.tune.brightness");
-    labels.get("contrast").textContent = t("ui.label.tune.contrast");
-    labels.get("gamma").textContent = t("ui.label.tune.gamma");
-    for (const name of NAMES) {
-      outputs.get(name).textContent = show(name, tune[name]);
-      inputs.get(name).value = String(tune[name]);
-    }
-  }
-
-  /**
-   * Draw, keep and tell the page the values.
-   */
-  function apply() {
-    writeTune(projectId, tune);
-    paint();
-    onChange(isOriginal(tune) ? null : tune);
-  }
-
-  /**
-   * Go back to the original image.
-   */
-  function resetAll() {
-    tune = { ...ORIGINAL };
-    apply();
-  }
-
-  /**
-   * Open or close the panel.
-   * @param {boolean} open - true to open.
-   */
-  function setOpen(open) {
-    element.hidden = !open;
-    onToggle(open);
-    if (open) {
-      inputs.get("brightness").focus();
-    }
-  }
-
-  element.addEventListener("keydown", (event) => {
+  s.badge = el("button", { type: "button", class: "tune-badge", hidden: true, onclick: () => resetAll(s) });
+  s.element.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       event.stopPropagation();
-      setOpen(false);
+      setOpen(s, false);
     }
   });
-  badge.addEventListener("pointerdown", (event) => event.stopPropagation());
+  s.badge.addEventListener("pointerdown", (event) => event.stopPropagation());
 
-  paint();
-  onChange(isOriginal(tune) ? null : tune);
+  paint(s);
+  onChange(isOriginal(s.tune) ? null : s.tune);
   return {
-    element,
-    badge,
-    open: () => setOpen(true),
-    close: () => setOpen(false),
-    toggle: () => setOpen(element.hidden),
-    isOpen: () => !element.hidden,
-    reset: resetAll,
-    isAdjusted: () => !isOriginal(tune),
-    refresh: paint,
+    element: s.element,
+    badge: s.badge,
+    open: () => setOpen(s, true),
+    close: () => setOpen(s, false),
+    toggle: () => setOpen(s, s.element.hidden),
+    isOpen: () => !s.element.hidden,
+    reset: () => resetAll(s),
+    isAdjusted: () => !isOriginal(s.tune),
+    refresh: () => paint(s),
   };
 }
