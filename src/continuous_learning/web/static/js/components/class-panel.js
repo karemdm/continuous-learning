@@ -1,6 +1,6 @@
 /**
  * The classes panel of the project page: add a class (name and colour), rename it in place, recolour it, describe it,
- * reorder it by dragging or with the up and down buttons, and delete it after a confirmation.
+ * reorder it by dragging (`class-drag.js`) or with the up and down buttons, and delete it after a confirmation.
  * Every change is one API call; the panel draws what the API answered, and a refused change is explained next
  * to where the person was working (or in a toast when it belongs to the whole project, like `project_busy`).
  * @module components/class-panel
@@ -16,6 +16,7 @@ import { requestFilter } from "../shell/image-filter.js";
 import { sectionHref, setCurrentProject } from "../shell/current-project.js";
 import { BOX_TYPES, SHAPE_TYPES, typePath } from "../shell/types.js";
 import { describeClass } from "./class-describe.js";
+import { listenToDrag } from "./class-drag.js";
 import { chooseClassToMoveTo } from "./class-move.js";
 import { classRow } from "./class-row.js";
 import { chooseColor } from "./color-dialog.js";
@@ -47,11 +48,7 @@ function introKey(type) {
 export function mountClassPanel(root, project, onChange = () => {}) {
   const s = createState(project, onChange);
   s.nameInput.addEventListener("input", () => clearNameError(s));
-  s.list.addEventListener("pointerdown", (event) => onGripDown(event));
-  s.list.addEventListener("dragstart", (event) => onDragStart(s, event));
-  s.list.addEventListener("dragover", (event) => onDragOver(s, event));
-  s.list.addEventListener("drop", (event) => event.preventDefault());
-  s.list.addEventListener("dragend", () => onDragEnd(s));
+  listenToDrag(s, (order, keep) => reorder(s, order, keep));
   paintColorButton(s);
   root.replaceChildren(
     el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.project.classes.title") }), s.count),
@@ -443,77 +440,4 @@ async function save(s, name, color) {
     }
   }
   s.nameInput.focus();
-}
-
-/**
- * Find the row the dragged row should go before.
- * @param {Object} s - the state of the panel.
- * @param {number} y - the vertical position of the pointer.
- * @returns {Element|null} the row to insert before, or null to put it last.
- */
-function rowAfter(s, y) {
-  const rows = [...s.list.querySelectorAll(".class-row:not(.is-dragging):not(.is-reserved)")];
-  return rows.find((row) => y < row.getBoundingClientRect().top + row.offsetHeight / 2) ?? null;
-}
-
-/**
- * Let a row be dragged when the pointer goes down on its grip.
- * @param {PointerEvent} event - the pointer.
- */
-function onGripDown(event) {
-  const grip = event.target.closest(".class-grip");
-  if (grip) {
-    grip.closest(".class-row").draggable = true;
-  }
-}
-
-/**
- * Start dragging a row.
- * @param {Object} s - the state of the panel.
- * @param {DragEvent} event - the drag.
- */
-function onDragStart(s, event) {
-  s.dragged = event.target.closest(".class-row");
-  if (!s.dragged) {
-    return;
-  }
-  event.dataTransfer.effectAllowed = "move";
-  event.dataTransfer.setData("text/plain", s.dragged.dataset.class);
-  s.dragged.classList.add("is-dragging");
-}
-
-/**
- * Move the dragged row under the pointer.
- * @param {Object} s - the state of the panel.
- * @param {DragEvent} event - the drag.
- */
-function onDragOver(s, event) {
-  if (!s.dragged) {
-    return;
-  }
-  event.preventDefault();
-  s.list.insertBefore(s.dragged, rowAfter(s, event.clientY));
-}
-
-/**
- * Save the order where the dragged row was dropped.
- * @param {Object} s - the state of the panel.
- */
-async function onDragEnd(s) {
-  if (!s.dragged) {
-    return;
-  }
-  const row = s.dragged;
-  s.dragged = null;
-  row.draggable = false;
-  row.classList.remove("is-dragging");
-  const order = [...s.list.querySelectorAll(".class-row")].map((entry) => entry.dataset.class);
-  if (order.join() === s.classes.map((entry) => entry.id).join()) {
-    return;
-  }
-  const saved = await reorder(s, order, { focus: row.dataset.class });
-  if (saved) {
-    const item = s.classes.find((entry) => entry.id === row.dataset.class);
-    s.live.textContent = t("ui.class.moved", { name: item.name, position: order.indexOf(item.id) + 1, total: s.classes.length });
-  }
 }
