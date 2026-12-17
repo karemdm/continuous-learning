@@ -177,7 +177,6 @@ export async function readSteps(s) {
       s.threshold.setSteps(out.thresholds);
     }
     s.review.setThreshold(s.threshold.value());
-    s.review.setLevels(s.threshold.levels());
     paintThreshold(s);
   } catch (error) {
     /* the slider keeps the steps it has */

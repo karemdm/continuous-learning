@@ -60,21 +60,6 @@ def test_the_counts_and_the_list_cover_the_suggestions_that_wait_and_pass_the_sl
 
 
 @needs_node
-def test_a_level_toggle_that_hides_the_selected_suggestion_moves_the_selection_to_the_first_reachable_one():
-    shown = dom_run(
-        MODULE,
-        SETUP
-        + """
-        api.setLevels(s, new Set(["uncertain"]));
-        const first = { selected: s.selectedId, drawn: s.surface.children.map((n) => n.dataset.sg) };
-        api.setLevels(s, new Set());
-        return { first, none: s.selectedId, active: api.active(s) };
-        """,
-    )
-    assert shown == {"first": {"selected": "b", "drawn": ["b"]}, "none": None, "active": False}
-
-
-@needs_node
 def test_walk_goes_round_at_the_ends_and_at_edge_tells_when_tab_may_leave_the_image():
     shown = dom_run(
         MODULE,

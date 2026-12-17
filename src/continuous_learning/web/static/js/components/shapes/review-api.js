@@ -13,7 +13,7 @@ import { describe, paintHover, render } from "./review-draw.js";
 import { heldAt } from "./review-pointer.js";
 
 /**
- * The methods of the review that open it, show the suggestions and set the view: the image, the zoom, the threshold and the levels.
+ * The methods of the review that open it, show the suggestions and set the view: the image, the zoom and the threshold.
  * @param {Object} s - the state of the review.
  * @returns {Object} the methods.
  */
@@ -66,18 +66,6 @@ export function reviewViewApi(s) {
      */
     setThreshold(value) {
       s.threshold = value;
-      if (!reachable(s).some((entry) => entry.id === s.selectedId)) {
-        s.editing = false;
-        s.selectedId = reachable(s)[0]?.id ?? null;
-      }
-      render(s);
-    },
-    /**
-     * Show only the suggestions of some levels (the toggles of the bar); only with real scores.
-     * @param {Set<string>} next - the levels to show.
-     */
-    setLevels(next) {
-      s.levels = new Set(next);
       if (!reachable(s).some((entry) => entry.id === s.selectedId)) {
         s.editing = false;
         s.selectedId = reachable(s)[0]?.id ?? null;

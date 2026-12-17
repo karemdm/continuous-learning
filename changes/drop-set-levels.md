@@ -1,0 +1,1 @@
+- The suggestion reviews of boxes and masks no longer carry `setLevels`: the slider alone decides how many suggestions show, so the call and its tests are gone.

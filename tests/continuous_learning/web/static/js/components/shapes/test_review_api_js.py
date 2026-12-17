@@ -198,25 +198,6 @@ return [moved, kept, s.selectedId, log.changed];
 
 
 @needs_node
-def test_the_levels_shown_follow_the_toggles_and_move_a_selection_that_is_hidden():
-    found = dom_run(
-        MODULE,
-        SETUP
-        + """
-const s = make([it("a", undefined, { level: "uncertain" }), it("b"), it("c", undefined,
-  { level: "uncertain" })],
-  { selectedId: "a" });
-const api = view(s);
-const levels = new Set(["likely"]);
-api.setLevels(levels);
-levels.add("uncertain");
-return [[...s.levels], s.selectedId, api.tally()];
-""",
-    )
-    assert found == [["likely"], "b", {"shown": 1, "total": 3}]
-
-
-@needs_node
 def test_scores_and_the_tally_count_only_suggestions_that_are_not_on_their_way():
     found = dom_run(
         MODULE,
