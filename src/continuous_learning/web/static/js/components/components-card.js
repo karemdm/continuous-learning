@@ -67,34 +67,113 @@ function groupFamilies(families) {
 }
 
 /**
+ * Build the body of the question about the environment.
+ * @param {string} action - `rebuild` or `delete`.
+ * @returns {HTMLElement} the body.
+ */
+function envDialogBody(action) {
+  return el(
+    "div",
+    { class: "form" },
+    el("p", { text: t(`ui.components.env.${action}.body`) }),
+    el(
+      "ul",
+      { class: "learn-consent-facts" },
+      el("li", { text: t("ui.components.env.kept") }),
+      el("li", { text: t("ui.components.env.again") }),
+    ),
+  );
+}
+
+/**
+ * Agree to the change: the dialog closes after this answer.
+ * @param {{answered: boolean}} s - the answer so far.
+ * @param {Function} resolve - settles the question.
+ */
+function acceptEnvChange(s, resolve) {
+  s.answered = true;
+  resolve(true);
+}
+
+/**
+ * Settle the question as refused when the dialog closes without the agreement.
+ * @param {{answered: boolean}} s - the answer so far.
+ * @param {Function} resolve - settles the question.
+ */
+function closeEnvDialog(s, resolve) {
+  if (!s.answered) {
+    resolve(false);
+  }
+}
+
+/**
+ * Open the question about the environment.
+ * @param {string} action - `rebuild` or `delete`.
+ * @param {Function} resolve - settles the question with true when the person agreed.
+ */
+function openEnvDialog(action, resolve) {
+  const s = { answered: false };
+  openDialog({
+    title: t(`ui.components.env.${action}.title`),
+    body: envDialogBody(action),
+    actions: [{ label: t(`ui.components.env.${action}.accept`), kind: "danger", onClick: () => acceptEnvChange(s, resolve) }],
+    onClose: () => closeEnvDialog(s, resolve),
+  });
+}
+
+/**
  * Ask before rebuilding or deleting the environment, saying what stops working.
  * @param {string} action - `rebuild` or `delete`.
  * @returns {Promise<boolean>} true when the person agreed.
  */
 function askEnvChange(action) {
-  return new Promise((resolve) => {
-    let answered = false;
-    openDialog({
-      title: t(`ui.components.env.${action}.title`),
-      body: el(
-        "div",
-        { class: "form" },
-        el("p", { text: t(`ui.components.env.${action}.body`) }),
-        el(
-          "ul",
-          { class: "learn-consent-facts" },
-          el("li", { text: t("ui.components.env.kept") }),
-          el("li", { text: t("ui.components.env.again") }),
-        ),
-      ),
-      actions: [{ label: t(`ui.components.env.${action}.accept`), kind: "danger", onClick: () => { answered = true; resolve(true); } }],
-      onClose: () => {
-        if (!answered) {
-          resolve(false);
-        }
-      },
-    });
-  });
+  return new Promise((resolve) => openEnvDialog(action, resolve));
+}
+
+/**
+ * Follow a job of the environment until it ends.
+ * @param {{status: HTMLElement, buttons: HTMLElement[], signal: AbortSignal, reload: Function}} s - the section.
+ * @param {string} id - the job id.
+ * @param {string} action - `rebuild` or `delete`, for the words.
+ * @returns {Promise<void>} resolves when the job ended or the page was left.
+ */
+async function followEnvJob(s, id, action) {
+  s.buttons.forEach((button) => { button.disabled = true; });
+  s.status.textContent = t(`ui.components.env.${action}.running`);
+  const job = await pollJob(id, (update) => { s.status.textContent = update.state === "queued" ? t("ui.models.install.queued") : t(`ui.components.env.${action}.running`); }, s.signal).catch(() => null);
+  if (job === null || s.signal.aborted) {
+    return;
+  }
+  if (job.state === "done") {
+    showToast(t(`ui.components.env.${action}.done`), { kind: "success" });
+    s.reload();
+    return;
+  }
+  s.buttons.forEach((button) => { button.disabled = false; });
+  s.status.textContent = job.state === "failed" ? codeText(job.error_code ?? "unknown", job.error_params ?? {}) : t("ui.components.env.cancelled");
+}
+
+/**
+ * Ask, then queue the change.
+ * @param {{status: HTMLElement}} s - the section (see `followEnvJob`).
+ * @param {string} action - `rebuild` or `delete`.
+ * @returns {Promise<void>} resolves when the change was queued and followed, or refused.
+ */
+async function changeEnv(s, action) {
+  s.status.textContent = "";
+  if (!(await askEnvChange(action))) {
+    return;
+  }
+  try {
+    const { method, path } = ACTIONS[action];
+    const job = await api(path, { method, body: { consent: true }, quiet: true });
+    await followEnvJob(s, job.id, action);
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    s.status.textContent = errorText(failure);
+  }
 }
 
 /**
@@ -109,60 +188,19 @@ function envBlock(env, { reload, signal }) {
   const status = el("p", { class: "install-status", role: "status" });
   const managed = env.kind === "managed";
   const buttons = [];
-
-  /**
-   * Follow a job of the environment until it ends.
-   * @param {string} id - the job id.
-   * @param {string} action - `rebuild` or `delete`, for the words.
-   */
-  async function follow(id, action) {
-    buttons.forEach((button) => { button.disabled = true; });
-    status.textContent = t(`ui.components.env.${action}.running`);
-    const job = await pollJob(id, (update) => { status.textContent = update.state === "queued" ? t("ui.models.install.queued") : t(`ui.components.env.${action}.running`); }, signal).catch(() => null);
-    if (job === null || signal.aborted) {
-      return;
-    }
-    if (job.state === "done") {
-      showToast(t(`ui.components.env.${action}.done`), { kind: "success" });
-      reload();
-      return;
-    }
-    buttons.forEach((button) => { button.disabled = false; });
-    status.textContent = job.state === "failed" ? codeText(job.error_code ?? "unknown", job.error_params ?? {}) : t("ui.components.env.cancelled");
-  }
-
-  /**
-   * Ask, then queue the change.
-   * @param {string} action - `rebuild` or `delete`.
-   */
-  async function change(action) {
-    status.textContent = "";
-    if (!(await askEnvChange(action))) {
-      return;
-    }
-    try {
-      const { method, path } = ACTIONS[action];
-      const job = await api(path, { method, body: { consent: true }, quiet: true });
-      await follow(job.id, action);
-    } catch (failure) {
-      if (!(failure instanceof ApiError)) {
-        throw failure;
-      }
-      status.textContent = errorText(failure);
-    }
-  }
+  const s = { status, buttons, signal, reload };
 
   const actions = el("div", { class: "env-actions" });
   if (managed) {
     for (const action of [REBUILD, DELETE]) {
-      const button = el("button", { type: "button", class: "btn btn-secondary", "data-env": action, text: t(`ui.components.env.${action}.button`), onclick: () => change(action) });
+      const button = el("button", { type: "button", class: "btn btn-secondary", "data-env": action, text: t(`ui.components.env.${action}.button`), onclick: () => changeEnv(s, action) });
       buttons.push(button);
       actions.append(button);
     }
   }
   api("/api/jobs", { quiet: true })
     .then((answer) => answer.jobs.find((job) => ENV_JOBS.includes(job.kind) && ACTIVE.includes(job.state)))
-    .then((job) => (job && !signal.aborted && job.kind !== "ml_env_create" ? follow(job.id, job.kind === "ml_env_delete" ? DELETE : REBUILD) : undefined))
+    .then((job) => (job && !signal.aborted && job.kind !== "ml_env_create" ? followEnvJob(s, job.id, job.kind === "ml_env_delete" ? DELETE : REBUILD) : undefined))
     .catch(() => undefined);
   return el(
     "div",

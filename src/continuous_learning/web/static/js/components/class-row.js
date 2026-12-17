@@ -79,6 +79,73 @@ function reservedRow(item, images, handlers) {
 }
 
 /**
+ * Put the name back as text.
+ * @param {Object} e - the edit: `nameWrap`, `nameButton`, `description` and `finished`.
+ */
+function finishEdit(e) {
+  e.finished = true;
+  e.nameWrap.replaceChildren(e.nameButton, e.description);
+  e.nameButton.focus();
+}
+
+/**
+ * Send the new name unless it did not change.
+ * @param {Object} e - the edit: `item`, `handlers`, `input`, `error`, `busy` and `finished` (see `startEdit`).
+ * @returns {Promise<void>} resolves when saved or refused.
+ */
+async function saveEdit(e) {
+  if (e.busy || e.finished) {
+    return;
+  }
+  if (e.input.value.trim() === e.item.name) {
+    finishEdit(e);
+    return;
+  }
+  e.busy = true;
+  const problem = await e.handlers.rename(e.item, e.input.value);
+  e.busy = false;
+  if (problem === null) {
+    e.finished = true;  // the panel redraws the row; leaving the removed field must not save again
+  } else {
+    e.error.textContent = problem;
+    e.input.setAttribute("aria-invalid", "true");
+    e.input.focus();
+  }
+}
+
+/**
+ * Replace the name by a field: Enter or leaving it saves, Esc gives up.
+ * @param {{item: Object, handlers: Object, nameWrap: HTMLElement, nameButton: HTMLElement, description: HTMLElement}} row -
+ *   the row being edited.
+ */
+function startEdit(row) {
+  const { item } = row;
+  const input = el("input", {
+    class: "input class-name-input",
+    type: "text",
+    value: item.name,
+    "aria-label": t("ui.class.rename_field", { name: item.name }),
+    autocomplete: "off",
+  });
+  const error = el("p", { class: "field-error", role: "alert" });
+  const e = { ...row, input, error, busy: false, finished: false };
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      saveEdit(e);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      finishEdit(e);
+    }
+  });
+  input.addEventListener("blur", () => saveEdit(e));
+  row.nameWrap.replaceChildren(input, error);
+  input.focus();
+  input.select();
+}
+
+/**
  * Build the row of a class.
  * @param {{id: string, name: string, color: string, reserved?: boolean}} item - the class.
  * @param {number} index - its position, starting at 0.
@@ -99,6 +166,7 @@ export function classRow(item, index, total, images, handlers) {
     return reservedRow(item, images, handlers);
   }
   const nameWrap = el("div", { class: "class-name-wrap" });
+  const row = { item, handlers, nameWrap, nameButton: null, description: descriptionLine(item) };
   const renameLabel = t("ui.class.rename", { name: item.name });
   const nameButton = el("button", {
     type: "button",
@@ -106,67 +174,10 @@ export function classRow(item, index, total, images, handlers) {
     title: renameLabel,
     "aria-label": renameLabel,
     text: item.name,
-    onclick: () => startEdit(),
+    onclick: () => startEdit(row),
   });
-  const description = descriptionLine(item);
-  nameWrap.append(nameButton, description);
-
-  /** Replace the name by a field: Enter or leaving it saves, Esc gives up. */
-  function startEdit() {
-    const input = el("input", {
-      class: "input class-name-input",
-      type: "text",
-      value: item.name,
-      "aria-label": t("ui.class.rename_field", { name: item.name }),
-      autocomplete: "off",
-    });
-    const error = el("p", { class: "field-error", role: "alert" });
-    let busy = false;
-    let finished = false;
-
-    /** Put the name back as text. */
-    function finish() {
-      finished = true;
-      nameWrap.replaceChildren(nameButton, description);
-      nameButton.focus();
-    }
-
-    /** Send the new name unless it did not change. */
-    async function save() {
-      if (busy || finished) {
-        return;
-      }
-      if (input.value.trim() === item.name) {
-        finish();
-        return;
-      }
-      busy = true;
-      const problem = await handlers.rename(item, input.value);
-      busy = false;
-      if (problem === null) {
-        finished = true;  // the panel redraws the row; leaving the removed field must not save again
-      } else {
-        error.textContent = problem;
-        input.setAttribute("aria-invalid", "true");
-        input.focus();
-      }
-    }
-
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        save();
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        finish();
-      }
-    });
-    input.addEventListener("blur", save);
-    nameWrap.replaceChildren(input, error);
-    input.focus();
-    input.select();
-  }
+  row.nameButton = nameButton;
+  nameWrap.append(nameButton, row.description);
 
   const colorLabel = t("ui.class.recolor", { name: item.name });
   const up = iconButton("up", t("ui.class.move_up", { name: item.name }), () => handlers.move(item, -1));

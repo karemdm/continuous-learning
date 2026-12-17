@@ -60,11 +60,20 @@ export function hsvToHex(h, s, v) {
   const sat = clamp(s, 0, 100) / 100;
   const val = clamp(v, 0, 100) / 100;
   const hue = ((h % 360) + 360) % 360;
-  const channel = (n) => {
-    const k = (n + hue / 60) % 6;
-    return val - val * sat * Math.max(0, Math.min(k, 4 - k, 1));
-  };
-  return "#" + [5, 3, 1].map((n) => Math.round(channel(n) * 255).toString(16).padStart(2, "0")).join("");
+  return "#" + [5, 3, 1].map((n) => Math.round(channel(n, hue, sat, val) * 255).toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * One colour channel of an HSV colour, as a share of 1.
+ * @param {number} n - 5 for red, 3 for green, 1 for blue.
+ * @param {number} hue - the hue (0-360).
+ * @param {number} sat - the saturation (0-1).
+ * @param {number} val - the value (0-1).
+ * @returns {number} the channel (0-1).
+ */
+function channel(n, hue, sat, val) {
+  const k = (n + hue / 60) % 6;
+  return val - val * sat * Math.max(0, Math.min(k, 4 - k, 1));
 }
 
 /**
