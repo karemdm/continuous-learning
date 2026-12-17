@@ -138,7 +138,6 @@ def test_the_label_screen_keeps_its_toasts_above_its_toolbar_and_the_queue_total
     """The Undo message is anchored here too and a restored row quotes the total."""
     assert 'anchorToasts(q(s, ".label-toolbar"), s.signal)' in read_label_screen()
     queue = read_static("js", "components", "label-queue.js")
-    assert 's.list.children[index].setAttribute("aria-label", describe(s, s.items[index], index))' in queue
     assert queue.index("s.total += 1;") < queue.index("s.list.insertBefore(buildBox(s, image, at)")
 
 

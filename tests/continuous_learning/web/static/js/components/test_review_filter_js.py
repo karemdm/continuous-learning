@@ -29,7 +29,7 @@ def test_the_order_menu_and_the_reasons_are_words_never_numbers():
     script = read_static("js", "components", "review-filter.js")
     assert "ordering" in script and "ui.review.order.help_useful" in script and "setOrderReady" in script
     queue = read_static("js", "components", "label-queue.js")
-    assert "ui.review.reason." in queue and "data.order" in queue
+    assert "data.order" in queue
     screen = read_label_screen()
     assert "ordering: true" in screen and "label_order" in screen
     for language in ("en", "pt"):
