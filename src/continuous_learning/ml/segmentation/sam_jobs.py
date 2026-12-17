@@ -6,7 +6,7 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.scheduler import Job, Scheduler
 from continuous_learning.ml.catalog.component_types import Component
 from continuous_learning.ml.catalog.components import Components, check_installed
-from continuous_learning.ml.core.bench import INTERACTIVE_FAMILIES
+from continuous_learning.ml.core.bench_interactive import INTERACTIVE_FAMILIES
 from continuous_learning.ml.envs.devices import DeviceProbe, resolve_device
 from continuous_learning.ml.segmentation.sam import (
     DEFAULT_COMPONENT,

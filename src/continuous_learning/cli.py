@@ -33,11 +33,10 @@ from continuous_learning.ml.core.bench import (
     DEFAULT_COMPONENT,
     DEFAULT_FAMILY_N,
     DEFAULT_N,
-    INTERACTIVE_FAMILIES,
     run_bench,
     run_family_bench,
-    run_interactive_bench,
 )
+from continuous_learning.ml.core.bench_interactive import INTERACTIVE_FAMILIES, run_interactive_bench
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.web.app import create_app
 
