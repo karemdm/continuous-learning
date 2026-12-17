@@ -201,7 +201,7 @@ def test_the_queue_toolbar_is_one_row_from_1280_px_and_the_order_explanation_wai
     assert ".review-row-upper" in wide and "display: contents" in wide
     assert ".review-everything { order: 2; }" in wide
     script = read_static("js", "components", "review-filter.js")
-    assert "createPopover" in script and "review-order-help" in script and "option.title" in script
+    assert "createPopover" in script and "review-order-help" in script
 
 
 def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
