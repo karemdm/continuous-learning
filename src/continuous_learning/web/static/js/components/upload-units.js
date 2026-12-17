@@ -61,6 +61,20 @@ function imageKeys(mask) {
 }
 
 /**
+ * Find the head of the set a position belongs to, flattening the path as it goes.
+ * @param {number[]} root - the parent of each position; updated in place.
+ * @param {number} position - the position to look up.
+ * @returns {number} the head of its set.
+ */
+function findRoot(root, position) {
+  while (root[position] !== position) {
+    root[position] = root[root[position]];
+    position = root[position];
+  }
+  return position;
+}
+
+/**
  * Group files into units that must not be split between batches.
  * @param {string[]} paths - the relative path of each file (the bare name when the browser gave no folder).
  * @returns {number[][]} the units, each a list of positions in `paths` in ascending order; the units are in the
@@ -74,13 +88,7 @@ export function groupUnits(paths) {
     byKey.set(key, [...(byKey.get(key) ?? []), position]);
   });
   const root = paths.map((_, position) => position);
-  const find = (position) => {
-    while (root[position] !== position) {
-      root[position] = root[root[position]];
-      position = root[position];
-    }
-    return position;
-  };
+  const find = (position) => findRoot(root, position);
   parsed.forEach((file, position) => {
     if (!MASK_EXTENSIONS.includes(file.extension)) {
       return;

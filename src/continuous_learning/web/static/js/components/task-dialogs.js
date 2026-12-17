@@ -20,6 +20,25 @@ import { createTaskFields } from "./task-fields.js";
 
 
 /**
+ * Check the fields of the add dialog and hand them over.
+ * @param {Object} state - the dialog: `fields` (the task fields), `masks` (the checkbox), `offerMasks` (whether it is
+ *   shown) and `onStart` (what to call with the values).
+ * @returns {boolean|undefined} false (keeps the dialog open) when a field is wrong.
+ */
+function startAdd(state) {
+  if (!state.fields.validate()) {
+    return false;
+  }
+  state.fields.remember();
+  if (state.offerMasks) {
+    writeSetting(MASKS_KEY, state.masks.checked ? "on" : "off");
+  }
+  const values = { ...state.fields.values(), detect_masks: state.offerMasks && state.masks.checked };
+  window.setTimeout(() => state.onStart(values), 0);
+  return undefined;
+}
+
+/**
  * Ask the name of the task and the images per job for files the person chose or dropped.
  * @param {Object} options - what to show.
  * @param {string} options.projectId - the project.
@@ -46,31 +65,40 @@ export function addFilesDialog({ projectId, tasks, count, onStart, masks: offerM
       body.closest("dialog").querySelector(".dialog-foot .btn-primary").click();
     }
   });
-
-  /**
-   * Check the fields and hand them over.
-   * @returns {boolean|undefined} false (keeps the dialog open) when a field is wrong.
-   */
-  function start() {
-    if (!fields.validate()) {
-      return false;
-    }
-    fields.remember();
-    if (offerMasks) {
-      writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
-    }
-    const values = { ...fields.values(), detect_masks: offerMasks && masks.checked };
-    window.setTimeout(() => onStart(values), 0);
-    return undefined;
-  }
+  const state = { fields, masks, offerMasks, onStart };
 
   openDialog({
     title: t("ui.tasks.add.title"),
     body,
     initialFocus: "#add-task-name",
-    actions: [{ label: t("ui.tasks.add.confirm"), kind: "primary", onClick: start }],
+    actions: [{ label: t("ui.tasks.add.confirm"), kind: "primary", onClick: () => startAdd(state) }],
   });
   fields.input.select();
+}
+
+/**
+ * Send the new name of a task.
+ * @param {Object} state - the dialog: `projectId`, `task`, `onSaved`, `input` (the name field) and `error` (the
+ *   paragraph under it).
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused it.
+ */
+async function saveName(state) {
+  const { projectId, task, onSaved, input, error } = state;
+  error.textContent = "";
+  input.removeAttribute("aria-invalid");
+  try {
+    const saved = await api(`/api/projects/${projectId}/tasks/${task.id}`, { method: "PATCH", body: { name: input.value }, quiet: true });
+    window.setTimeout(() => onSaved(saved), 0);
+    return undefined;
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    error.textContent = errorText(failure);
+    input.setAttribute("aria-invalid", "true");
+    input.focus();
+    return false;
+  }
 }
 
 /**
@@ -98,34 +126,13 @@ export function renameTaskDialog({ projectId, task, onSaved }) {
       body.closest("dialog").querySelector(".dialog-foot .btn-primary").click();
     }
   });
-
-  /**
-   * Send the new name.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused it.
-   */
-  async function save() {
-    error.textContent = "";
-    input.removeAttribute("aria-invalid");
-    try {
-      const saved = await api(`/api/projects/${projectId}/tasks/${task.id}`, { method: "PATCH", body: { name: input.value }, quiet: true });
-      window.setTimeout(() => onSaved(saved), 0);
-      return undefined;
-    } catch (failure) {
-      if (!(failure instanceof ApiError)) {
-        throw failure;
-      }
-      error.textContent = errorText(failure);
-      input.setAttribute("aria-invalid", "true");
-      input.focus();
-      return false;
-    }
-  }
+  const state = { projectId, task, onSaved, input, error };
 
   openDialog({
     title: t("ui.tasks.rename.title"),
     body,
     initialFocus: "#rename-task-name",
-    actions: [{ label: t("ui.tasks.rename.save"), kind: "primary", onClick: save }],
+    actions: [{ label: t("ui.tasks.rename.save"), kind: "primary", onClick: () => saveName(state) }],
   });
   input.select();
 }
@@ -147,6 +154,29 @@ async function impactOrNull(path, gone) {
 }
 
 /**
+ * Send the delete of a task or a job.
+ * @param {Object} state - the dialog: `url` (the DELETE route), `impact` (the counts), `toast` (makes the text of
+ *   the toast), `done` (called with the number removed) and `error` (the paragraph for the refusal).
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
+ */
+async function sendDelete(state) {
+  const { url, impact, toast, done, error } = state;
+  error.textContent = "";
+  try {
+    const answer = await api(`${url}?confirm=${impact.images}`, { method: "DELETE", quiet: true });
+    showToast(toast(answer.deleted), { kind: "ok" });
+    window.setTimeout(() => done(answer.deleted), 0);
+    return undefined;
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    error.textContent = errorText(failure);
+    return false;
+  }
+}
+
+/**
  * Open a confirmation that says what goes (the counts), sends the number of images as `confirm` and shows the
  * refusal of the server (a job of the queue using the project, for example) inside the dialog.
  * @param {Object} options - what to show.
@@ -162,28 +192,8 @@ async function impactOrNull(path, gone) {
 function openDeleteDialog({ title, intro, impact, notes, url, label, done, toast }) {
   const error = el("p", { class: "field-error", role: "alert", text: busyText(impact) });
   const body = el("div", { class: "form" }, ...intro, impactList(impact), ...notes, error);
-
-  /**
-   * Send the delete.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
-   */
-  async function remove() {
-    error.textContent = "";
-    try {
-      const answer = await api(`${url}?confirm=${impact.images}`, { method: "DELETE", quiet: true });
-      showToast(toast(answer.deleted), { kind: "ok" });
-      window.setTimeout(() => done(answer.deleted), 0);
-      return undefined;
-    } catch (failure) {
-      if (!(failure instanceof ApiError)) {
-        throw failure;
-      }
-      error.textContent = errorText(failure);
-      return false;
-    }
-  }
-
-  const dialog = openDialog({ title, body, actions: [{ label, kind: "danger", onClick: remove }] });
+  const state = { url, impact, toast, done, error };
+  const dialog = openDialog({ title, body, actions: [{ label, kind: "danger", onClick: () => sendDelete(state) }] });
   if (impact.busy) {  // refused up front, with the reason in words: the person is not asked to confirm in vain
     dialog.element.querySelector(".btn-danger").disabled = true;
   }

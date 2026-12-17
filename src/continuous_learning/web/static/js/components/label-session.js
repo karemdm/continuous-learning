@@ -68,6 +68,206 @@ function fromStored(raw) {
 }
 
 /**
+ * @typedef {Object} SessionState
+ * @property {string} base - the API path of the annotation type of the project.
+ * @property {Map<string, LabelInfo>} known - the labels seen, by image id.
+ * @property {Array<{imageId: string, before: string|null, review?: boolean}>} undoStack - what can be undone, last last.
+ * @property {Promise<void>} tail - the end of the queue of writes.
+ * @property {number} pending - the writes queued and not finished.
+ * @property {number} changes - how many writes were queued so far: a read that began before one is out of date when it ends.
+ * @property {Function} onSave - called with `"saving"`, `"saved"` or `"error"` (and the error).
+ * @property {Function} onSettled - called when the queue is empty again.
+ */
+
+/**
+ * Read the label of an image from the API (and keep it).
+ * @param {SessionState} state - the session.
+ * @param {string} imageId - the image id.
+ * @returns {Promise<LabelInfo>} the label with its current `rev`.
+ */
+async function loadLabel(state, imageId) {
+  const at = state.changes;
+  const info = fromApi(await api(`${state.base}/labels/${imageId}`, { quiet: true }));
+  if (at === state.changes) {  // a write queued meanwhile knows better: do not give back its old `rev`
+    state.known.set(imageId, info);
+  }
+  return info;
+}
+
+/**
+ * Run a job after the ones before it, counting it for the "saving" state.
+ * @param {SessionState} state - the session.
+ * @param {Function} job - an async function that returns an outcome.
+ * @returns {Promise<Object>} the outcome of the job.
+ */
+function enqueueJob(state, job) {
+  state.changes += 1;
+  state.pending += 1;
+  state.onSave("saving");
+  const run = state.tail.then(job);
+  state.tail = run.then(() => undefined, () => undefined);
+  return run.then((outcome) => {
+    state.pending -= 1;
+    if (outcome.status === "error") {
+      state.onSave("error", outcome.error);
+    } else if (state.pending === 0) {
+      state.onSave("saved");
+    }
+    if (state.pending === 0) {
+      state.onSettled();
+    }
+    return outcome;
+  });
+}
+
+/**
+ * Set or clear the class of an image with the `rev` known for it.
+ * @param {SessionState} state - the session.
+ * @param {string} imageId - the image id.
+ * @param {string|null} classId - the class, or null to clear.
+ * @param {boolean} record - remember it so it can be undone.
+ * @param {"human"|"corrected"|"confirmed"} [source] - how the person decided: `confirmed` accepts the suggestion of a
+ *   model as it is, `corrected` changes the class it suggested, `human` is a label made without one.
+ * @param {"click"|"key"|null} [how] - how the person picked it, kept with the label so a change can be traced.
+ * @returns {Promise<Object>} `{status: "ok", label}`, `{status: "conflict", current}` or `{status: "error", error}`.
+ */
+async function writeLabel(state, imageId, classId, record, source = "human", how = null) {
+  const { base, known, undoStack } = state;
+  try {
+    const before = known.get(imageId) ?? (await loadLabel(state, imageId));
+    let answer;
+    if (classId === null) {
+      answer = await api(`${base}/labels/${imageId}?rev=${before.rev}${how ? `&via=${how}` : ""}`, { method: "DELETE", quiet: true });
+    } else if (source === "confirmed") {
+      answer = await api(`${base}/suggestions/${imageId}/accept`, { method: "POST", body: { rev: before.rev }, quiet: true });
+    } else {
+      answer = await api(`${base}/labels/${imageId}`, { method: "PUT", body: { class_id: classId, rev: before.rev, source, ...(how ? { via: how } : {}) }, quiet: true });
+    }
+    const label = fromApi(answer);
+    known.set(imageId, label);
+    if (record && before.classId !== classId) {
+      undoStack.push({ imageId, before: before.classId });
+      undoStack.splice(0, Math.max(0, undoStack.length - UNDO_MAX));
+    }
+    return { status: "ok", label, before: before.classId };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409 && error.params?.current) {
+      const current = fromStored(error.params.current);
+      current.rev = error.params.current_rev ?? current.rev;
+      known.set(imageId, current);
+      return { status: "conflict", current };
+    }
+    if (source !== "human" && error instanceof ApiError && (error.code === "no_suggestion" || error.code === "invalid_request")) {
+      return writeLabel(state, imageId, classId, record, "human", how);  // the suggestion is gone: it is a plain label by the person
+    }
+    return { status: "error", error };
+  }
+}
+
+/**
+ * Turn a refused write into an outcome.
+ * @param {SessionState} state - the session.
+ * @param {string} imageId - the image id.
+ * @param {Error} error - what the API answered.
+ * @returns {Object} `{status: "conflict", current}` for an old `rev`, else `{status: "error", error}`.
+ */
+function refusedWrite(state, imageId, error) {
+  if (error instanceof ApiError && error.status === 409 && error.params?.current) {
+    const current = fromStored(error.params.current);
+    current.rev = error.params.current_rev ?? current.rev;
+    state.known.set(imageId, current);
+    return { status: "conflict", current };
+  }
+  return { status: "error", error };
+}
+
+/**
+ * Answer the suggestion of an image with the `rev` known for it.
+ * @param {SessionState} state - the session.
+ * @param {string} imageId - the image id.
+ * @param {"accept"|"correct"|"reject"} action - the answer.
+ * @param {string|null} classId - the class chosen instead, for `correct`.
+ * @param {string|null} run - the run of the suggestion shown: a suggestion a newer version replaced meanwhile is
+ *   refused (`suggestion_changed`) and nothing is written.
+ * @returns {Promise<Object>} `{status: "ok", label, before}`, `{status: "changed", model}` (a newer version replaced the
+ *   suggestion), `{status: "conflict", current}` or `{status: "error", error}`.
+ */
+async function answerSuggestion(state, imageId, action, classId, run) {
+  const { base, known, undoStack } = state;
+  try {
+    const before = known.get(imageId) ?? (await loadLabel(state, imageId));
+    const op = { id: "s1", action, ...(classId ? { class_id: classId } : {}) };
+    const body = { rev: before.rev, ops: [op], ...(run ? { run } : {}) };
+    const answer = await api(`${base}/suggestions/${imageId}/review`, { method: "POST", body, quiet: true });
+    const label = fromApi(answer);
+    known.set(imageId, label);
+    undoStack.push({ imageId, before: before.classId, review: true });
+    undoStack.splice(0, Math.max(0, undoStack.length - UNDO_MAX));
+    return { status: "ok", label, before: before.classId };
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "suggestion_changed") {
+      return { status: "changed", model: error.params?.model ?? null };  // nothing was written: not a failed save
+    }
+    return refusedWrite(state, imageId, error);
+  }
+}
+
+/**
+ * Take back the answer to a suggestion: the image is pending review again.
+ * @param {SessionState} state - the session.
+ * @param {string} imageId - the image id.
+ * @returns {Promise<Object>} the outcome, as `answerSuggestion`.
+ */
+async function undoAnswer(state, imageId) {
+  const { base, known } = state;
+  try {
+    const before = known.get(imageId) ?? (await loadLabel(state, imageId));
+    const label = fromApi(await api(`${base}/suggestions/${imageId}/undo`, { method: "POST", body: { rev: before.rev }, quiet: true }));
+    known.set(imageId, label);
+    return { status: "ok", label, before: before.classId };
+  } catch (error) {
+    return refusedWrite(state, imageId, error);
+  }
+}
+
+/**
+ * Forget the rejections of a class on an image, or give them back (`restore`, the Undo of the toast).
+ * @param {SessionState} state - the session.
+ * @param {string} imageId - the image id.
+ * @param {string} classId - the class.
+ * @param {boolean} restore - true to give them back.
+ * @returns {Promise<Object>} `{status: "ok", label}`, `{status: "conflict", current}` or `{status: "error", error}`.
+ */
+async function forgetRejections(state, imageId, classId, restore) {
+  const { base, known } = state;
+  try {
+    const before = known.get(imageId) ?? (await loadLabel(state, imageId));
+    const body = { rev: before.rev, class_id: classId, ...(restore ? { restore: true } : {}) };
+    const label = fromApi(await api(`${base}/suggestions/${imageId}/forget`, { method: "POST", body, quiet: true }));
+    known.set(imageId, label);
+    return { status: "ok", label };
+  } catch (error) {
+    return refusedWrite(state, imageId, error);
+  }
+}
+
+/**
+ * Take the last change off the undo stack and undo it.
+ * @param {SessionState} state - the session.
+ * @returns {Promise<Object>} the outcome plus `imageId` and `classId`, or `{status: "nothing"}` when there is nothing to undo.
+ */
+async function undoLast(state) {
+  const last = state.undoStack.pop();
+  if (!last) {
+    return { status: "nothing" };
+  }
+  if (last.review) {
+    return { ...(await undoAnswer(state, last.imageId)), imageId: last.imageId, classId: null, review: true };
+  }
+  return { ...(await writeLabel(state, last.imageId, last.before, false)), imageId: last.imageId, classId: last.before };
+}
+
+/**
  * Create the session of a project.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project.
@@ -77,202 +277,33 @@ function fromStored(raw) {
  * @returns {Object} the session: `load`, `cached`, `changes`, `remember`, `write`, `undo` and `canUndo`.
  */
 export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, onSettled }) {
-  const base = typePath(projectId, type);
-  /** @type {Map<string, LabelInfo>} */
-  const known = new Map();
-  /** @type {Array<{imageId: string, before: string|null, review?: boolean}>} */
-  const undoStack = [];
-  let tail = Promise.resolve();
-  let pending = 0;
-  /** How many writes were queued so far: a read that began before one is out of date when it ends. */
-  let changes = 0;
-
-  /**
-   * Read the label of an image from the API (and keep it).
-   * @param {string} imageId - the image id.
-   * @returns {Promise<LabelInfo>} the label with its current `rev`.
-   */
-  async function load(imageId) {
-    const at = changes;
-    const info = fromApi(await api(`${base}/labels/${imageId}`, { quiet: true }));
-    if (at === changes) {  // a write queued meanwhile knows better: do not give back its old `rev`
-      known.set(imageId, info);
-    }
-    return info;
-  }
-
-  /**
-   * Run a job after the ones before it, counting it for the "saving" state.
-   * @param {Function} job - an async function that returns an outcome.
-   * @returns {Promise<Object>} the outcome of the job.
-   */
-  function enqueue(job) {
-    changes += 1;
-    pending += 1;
-    onSave("saving");
-    const run = tail.then(job);
-    tail = run.then(() => undefined, () => undefined);
-    return run.then((outcome) => {
-      pending -= 1;
-      if (outcome.status === "error") {
-        onSave("error", outcome.error);
-      } else if (pending === 0) {
-        onSave("saved");
-      }
-      if (pending === 0) {
-        onSettled();
-      }
-      return outcome;
-    });
-  }
-
-  /**
-   * Set or clear the class of an image with the `rev` known for it.
-   * @param {string} imageId - the image id.
-   * @param {string|null} classId - the class, or null to clear.
-   * @param {boolean} record - remember it so it can be undone.
-   * @param {"human"|"corrected"|"confirmed"} [source] - how the person decided: `confirmed` accepts the suggestion of a
-   *   model as it is, `corrected` changes the class it suggested, `human` is a label made without one.
-   * @param {"click"|"key"|null} [how] - how the person picked it, kept with the label so a change can be traced.
-   * @returns {Promise<Object>} `{status: "ok", label}`, `{status: "conflict", current}` or `{status: "error", error}`.
-   */
-  async function run(imageId, classId, record, source = "human", how = null) {
-    try {
-      const before = known.get(imageId) ?? (await load(imageId));
-      let answer;
-      if (classId === null) {
-        answer = await api(`${base}/labels/${imageId}?rev=${before.rev}${how ? `&via=${how}` : ""}`, { method: "DELETE", quiet: true });
-      } else if (source === "confirmed") {
-        answer = await api(`${base}/suggestions/${imageId}/accept`, { method: "POST", body: { rev: before.rev }, quiet: true });
-      } else {
-        answer = await api(`${base}/labels/${imageId}`, { method: "PUT", body: { class_id: classId, rev: before.rev, source, ...(how ? { via: how } : {}) }, quiet: true });
-      }
-      const label = fromApi(answer);
-      known.set(imageId, label);
-      if (record && before.classId !== classId) {
-        undoStack.push({ imageId, before: before.classId });
-        undoStack.splice(0, Math.max(0, undoStack.length - UNDO_MAX));
-      }
-      return { status: "ok", label, before: before.classId };
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409 && error.params?.current) {
-        const current = fromStored(error.params.current);
-        current.rev = error.params.current_rev ?? current.rev;
-        known.set(imageId, current);
-        return { status: "conflict", current };
-      }
-      if (source !== "human" && error instanceof ApiError && (error.code === "no_suggestion" || error.code === "invalid_request")) {
-        return run(imageId, classId, record, "human", how);  // the suggestion is gone: it is a plain label by the person
-      }
-      return { status: "error", error };
-    }
-  }
-
-  /**
-   * Turn a refused write into an outcome.
-   * @param {string} imageId - the image id.
-   * @param {Error} error - what the API answered.
-   * @returns {Object} `{status: "conflict", current}` for an old `rev`, else `{status: "error", error}`.
-   */
-  function refused(imageId, error) {
-    if (error instanceof ApiError && error.status === 409 && error.params?.current) {
-      const current = fromStored(error.params.current);
-      current.rev = error.params.current_rev ?? current.rev;
-      known.set(imageId, current);
-      return { status: "conflict", current };
-    }
-    return { status: "error", error };
-  }
-
-  /**
-   * Answer the suggestion of an image with the `rev` known for it.
-   * @param {string} imageId - the image id.
-   * @param {"accept"|"correct"|"reject"} action - the answer.
-   * @param {string|null} classId - the class chosen instead, for `correct`.
-   * @param {string|null} run - the run of the suggestion shown: a suggestion a newer version replaced meanwhile is
-   *   refused (`suggestion_changed`) and nothing is written.
-   * @returns {Promise<Object>} `{status: "ok", label, before}`, `{status: "changed", model}` (a newer version replaced the
-   *   suggestion), `{status: "conflict", current}` or `{status: "error", error}`.
-   */
-  async function answerRun(imageId, action, classId, run) {
-    try {
-      const before = known.get(imageId) ?? (await load(imageId));
-      const op = { id: "s1", action, ...(classId ? { class_id: classId } : {}) };
-      const body = { rev: before.rev, ops: [op], ...(run ? { run } : {}) };
-      const answer = await api(`${base}/suggestions/${imageId}/review`, { method: "POST", body, quiet: true });
-      const label = fromApi(answer);
-      known.set(imageId, label);
-      undoStack.push({ imageId, before: before.classId, review: true });
-      undoStack.splice(0, Math.max(0, undoStack.length - UNDO_MAX));
-      return { status: "ok", label, before: before.classId };
-    } catch (error) {
-      if (error instanceof ApiError && error.code === "suggestion_changed") {
-        return { status: "changed", model: error.params?.model ?? null };  // nothing was written: not a failed save
-      }
-      return refused(imageId, error);
-    }
-  }
-
-  /**
-   * Take back the answer to a suggestion: the image is pending review again.
-   * @param {string} imageId - the image id.
-   * @returns {Promise<Object>} the outcome, as `answerRun`.
-   */
-  async function undoAnswer(imageId) {
-    try {
-      const before = known.get(imageId) ?? (await load(imageId));
-      const label = fromApi(await api(`${base}/suggestions/${imageId}/undo`, { method: "POST", body: { rev: before.rev }, quiet: true }));
-      known.set(imageId, label);
-      return { status: "ok", label, before: before.classId };
-    } catch (error) {
-      return refused(imageId, error);
-    }
-  }
-
-  /**
-   * Forget the rejections of a class on an image, or give them back (`restore`, the Undo of the toast).
-   * @param {string} imageId - the image id.
-   * @param {string} classId - the class.
-   * @param {boolean} restore - true to give them back.
-   * @returns {Promise<Object>} `{status: "ok", label}`, `{status: "conflict", current}` or `{status: "error", error}`.
-   */
-  async function forgetRun(imageId, classId, restore) {
-    try {
-      const before = known.get(imageId) ?? (await load(imageId));
-      const body = { rev: before.rev, class_id: classId, ...(restore ? { restore: true } : {}) };
-      const label = fromApi(await api(`${base}/suggestions/${imageId}/forget`, { method: "POST", body, quiet: true }));
-      known.set(imageId, label);
-      return { status: "ok", label };
-    } catch (error) {
-      return refused(imageId, error);
-    }
-  }
-
+  const state = { base: typePath(projectId, type), known: new Map(), undoStack: [], tail: Promise.resolve(), pending: 0, changes: 0, onSave, onSettled };
+  const { known, undoStack } = state;
   return {
-    load,
+    load: (imageId) => loadLabel(state, imageId),
     cached: (imageId) => known.get(imageId),
     /**
      * Count the writes queued so far.
      * @returns {number} the count; a read that began at another count may be out of date.
      */
-    changes: () => changes,
+    changes: () => state.changes,
     /**
      * Forget the rejections of a class on an image (Info > Rejected), or give them back.
      * @param {string} imageId - the image id.
      * @param {string} classId - the class.
      * @param {boolean} [restore] - true for the Undo.
-     * @returns {Promise<Object>} the outcome (see `forgetRun`).
+     * @returns {Promise<Object>} the outcome (see `forgetRejections`).
      */
-    forget: (imageId, classId, restore = false) => enqueue(() => forgetRun(imageId, classId, restore)),
+    forget: (imageId, classId, restore = false) => enqueueJob(state, () => forgetRejections(state, imageId, classId, restore)),
     /**
      * Answer the suggestion of an image (accept, correct with another class, or reject).
      * @param {string} imageId - the image id.
      * @param {"accept"|"correct"|"reject"} action - the answer.
      * @param {string|null} [classId] - the class chosen instead, for `correct`.
-     * @param {string|null} [run] - the run of the suggestion shown (see `answerRun`).
-     * @returns {Promise<Object>} the outcome (see `answerRun`).
+     * @param {string|null} [run] - the run of the suggestion shown (see `answerSuggestion`).
+     * @returns {Promise<Object>} the outcome (see `answerSuggestion`).
      */
-    answer: (imageId, action, classId = null, run = null) => enqueue(() => answerRun(imageId, action, classId, run)),
+    answer: (imageId, action, classId = null, run = null) => enqueueJob(state, () => answerSuggestion(state, imageId, action, classId, run)),
     /**
      * Keep a label the page learned another way (the list of images, a resolved conflict).
      * @param {string} imageId - the image id.
@@ -285,27 +316,18 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
      * Set the class of an image, or clear it with `null`.
      * @param {string} imageId - the image id.
      * @param {string|null} classId - the class id, or null to clear the label.
-     * @param {"human"|"corrected"|"confirmed"} [source] - the provenance (see `run`).
-     * @param {"click"|"key"|null} [how] - how the person picked it (see `run`).
-     * @returns {Promise<Object>} the outcome (see `run`).
+     * @param {"human"|"corrected"|"confirmed"} [source] - the provenance (see `writeLabel`).
+     * @param {"click"|"key"|null} [how] - how the person picked it (see `writeLabel`).
+     * @returns {Promise<Object>} the outcome (see `writeLabel`).
      */
-    write: (imageId, classId, source = "human", how = null) => enqueue(() => run(imageId, classId, true, source, how)),
+    write: (imageId, classId, source = "human", how = null) => enqueueJob(state, () => writeLabel(state, imageId, classId, true, source, how)),
     /**
      * Undo the last change made here (waits for the writes before it).
      * @returns {Promise<Object|null>} the outcome plus `imageId`, `classId` restored and `review` (an answer to a suggestion
      *   was taken back: the image is pending review again), or null when there is nothing to undo.
      */
     undo() {
-      return enqueue(async () => {
-        const last = undoStack.pop();
-        if (!last) {
-          return { status: "nothing" };
-        }
-        if (last.review) {
-          return { ...(await undoAnswer(last.imageId)), imageId: last.imageId, classId: null, review: true };
-        }
-        return { ...(await run(last.imageId, last.before, false)), imageId: last.imageId, classId: last.before };
-      }).then((outcome) => (outcome.status === "nothing" ? null : outcome));
+      return enqueueJob(state, () => undoLast(state)).then((outcome) => (outcome.status === "nothing" ? null : outcome));
     },
     canUndo: () => undoStack.length > 0,
   };

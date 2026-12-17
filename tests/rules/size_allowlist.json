@@ -1,27 +1,5 @@
 {
   "file": [],
-  "function": [
-    "web/static/js/components/label-session.js::createLabelSession"
-  ],
-  "nested": [
-    "web/static/js/components/label-session.js::createLabelSession>answerRun",
-    "web/static/js/components/label-session.js::createLabelSession>enqueue",
-    "web/static/js/components/label-session.js::createLabelSession>forgetRun",
-    "web/static/js/components/label-session.js::createLabelSession>load",
-    "web/static/js/components/label-session.js::createLabelSession>refused",
-    "web/static/js/components/label-session.js::createLabelSession>run",
-    "web/static/js/components/label-session.js::createLabelSession>undoAnswer",
-    "web/static/js/components/label-tools.js::createToolRail>paint",
-    "web/static/js/components/label-tools.js::createToolRail>update",
-    "web/static/js/components/task-dialogs.js::addFilesDialog>start",
-    "web/static/js/components/task-dialogs.js::openDeleteDialog>remove",
-    "web/static/js/components/task-dialogs.js::renameTaskDialog>save",
-    "web/static/js/components/type-switcher.js::createTypeSwitcher>onclick",
-    "web/static/js/components/upload-units.js::groupUnits>find",
-    "web/static/js/components/version-actions.js::confirmMakeCurrent><arrow>",
-    "web/static/js/components/version-actions.js::confirmMakeCurrent><arrow>>onClick",
-    "web/static/js/components/version-actions.js::confirmMakeCurrent><arrow>>onClose",
-    "web/static/js/components/version-actions.js::deleteVersionDialog>remove",
-    "web/static/js/components/version-actions.js::openModelExport>start"
-  ]
+  "function": [],
+  "nested": []
 }
