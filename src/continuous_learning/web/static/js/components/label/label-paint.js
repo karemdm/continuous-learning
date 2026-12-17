@@ -262,7 +262,7 @@ function answerButtons(s, guessed) {
 }
 
 /** The title of each empty state of the screen, by the key of its sentence. */
-const EMPTY_TITLES = { "ui.label.no_classes": "ui.label.no_classes_title", "ui.label.no_images": "ui.label.no_images_title" };
+const EMPTY_TITLES = { "ui.label.no_classes": "ui.label.no_classes_title", "ui.label.no_images": "ui.label.no_images_title", "ui.label.all_kept": "ui.label.all_kept_title" };
 
 /**
  * Show a sentence and a link instead of the screen (no classes yet, no images yet).

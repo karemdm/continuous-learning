@@ -30,7 +30,7 @@ import { createLabelInfo } from "../label-info.js";
 import { createGoalLine } from "../goal-status.js";
 import { createLabelProgress } from "../label-progress.js";
 import { createLabelQueue } from "../label-queue.js";
-import { formatScope, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
+import { formatScope, noWorkKey, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
 import { createLabelSession } from "../label-session.js";
 import { createSuggestionOutline, createSuggestions } from "../label-suggestion.js";
 import { labelTagSection, queueTagFilter } from "../label-tags.js";
@@ -132,7 +132,7 @@ export async function loadSummary(s) {
     return false;
   }
   if (s.summary.total_images === 0) {
-    showEmpty(s, "ui.label.no_images", "ui.label.go_data", sectionHref("data"));
+    showEmpty(s, noWorkKey(s.summary), "ui.label.go_data", sectionHref("data"));
     return false;
   }
   return true;

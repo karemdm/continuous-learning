@@ -110,6 +110,20 @@ def test_every_progress_counts_against_the_images_a_person_can_label():
     assert shown == [[14, 9], [2, 1, 1, {"c1": 1}]]
 
 
+@needs_node
+def test_a_project_whose_images_are_all_kept_to_measure_does_not_say_it_has_no_images():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        const project = await mod.readProjectSummary("/api/projects/p1/types/classification");
+        const task = await mod.readScopeSummary("p1", "classification", { task: 3, job: null });
+        return [project.kept, task.kept, mod.noWorkKey({ kept: 200 }), mod.noWorkKey({ kept: 0 }), mod.noWorkKey({})];
+        """,
+    )
+    assert shown == [6, 1, "ui.label.all_kept", "ui.label.no_images", "ui.label.no_images"]
+
+
 def test_the_other_screens_count_their_progress_against_the_images_a_person_can_label():
     # the Label header, Overview, Data, the task rows and the jobs: whole screens that do not run in Node
     for name in ("box-screen.js", "label-screen.js"):

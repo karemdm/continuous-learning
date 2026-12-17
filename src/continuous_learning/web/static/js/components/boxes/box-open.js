@@ -7,7 +7,7 @@ import { api, errorText } from "../../shell/api.js";
 import { sectionHref } from "../../shell/current-project.js";
 import { takeRequestedReview } from "../../shell/image-filter.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
-import { formatScope, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
+import { formatScope, noWorkKey, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
 import { readScope } from "../label/label-screen.js";
 import { askedFilter, segmentFilter } from "../review-scope.js";
 import { reviewOf, showEmpty } from "./box-data.js";
@@ -62,7 +62,7 @@ export async function openScope(s) {
     return false;
   }
   if (s.summary.total_images === 0) {
-    showEmpty(s, "ui.label.no_images", "ui.label.go_data", sectionHref("data"));
+    showEmpty(s, noWorkKey(s.summary), "ui.label.go_data", sectionHref("data"));
     return false;
   }
   return true;
