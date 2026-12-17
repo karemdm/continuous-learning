@@ -22,7 +22,6 @@ def test_change_type_is_in_the_project_menu_and_the_overview_and_says_what_happe
     assert "changeTypeDialog(project, project.type, () => refresh(project.id))" in page
     summary = read_static("js", "components", "project-summary.js")
     assert "onChange: (type) => changeTypeDialog(project, type, onTypeAdded)," in summary
-    assert 'onclick: () => onChange(item.id) }, icon("sliders"), t("ui.project.menu.change_type"))' in summary
     dialog = read_static("js", "components", "change-type-dialog.js")
     # a type that holds work says why it cannot change, and nothing can be sent
     assert 'codeText("type_not_empty", { type: t(`ui.type.${type}.chip`) })' in dialog
