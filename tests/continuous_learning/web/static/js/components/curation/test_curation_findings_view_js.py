@@ -1,4 +1,4 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 from continuous_learning.core.errors import texts
 
@@ -12,4 +12,3 @@ def test_with_the_clusters_hidden_the_empty_selection_never_mentions_a_cluster()
     for lang in ("pt", "en"):
         hidden = [texts(lang)[key] for key in keys[2:]]
         assert all("cluster" not in text.lower() for text in hidden), hidden
-    assert "m.onClusters?.();" in read_static("js", "components", "curation", "map-toolbar.js")

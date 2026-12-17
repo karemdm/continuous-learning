@@ -1,8 +1,9 @@
-import re
-
-from tests.continuous_learning.web.page_helpers import DOCS, needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import DOCS, needs_node, node_json
 
 from continuous_learning.core.errors import texts
+
+MODULE = ("components", "curation", "map-toolbar.js")
 
 
 @needs_node
@@ -11,7 +12,7 @@ def test_the_map_keys_pick_a_tool_zoom_fit_and_list_the_keys():
     code = """[
       "v", "B", "l", "h", " ", "0", "+", "=", "-", "?", "x",
     ].map((key) => keyAction({ key })).concat([keyAction({ key: "b", ctrlKey: true })])"""
-    found = node_json(("components", "curation", "map-toolbar.js"), "keyAction", code)
+    found = node_json(MODULE, "keyAction", code)
     assert found == [
         "tool:click",
         "tool:box",
@@ -28,46 +29,160 @@ def test_the_map_keys_pick_a_tool_zoom_fit_and_list_the_keys():
     ]
 
 
-def test_the_map_toolbar_has_three_groups_and_map_options_holds_the_layout():
-    # Clear selection leaves the toolbar for the x of the action bar
-    toolbar = read_static("js", "components", "curation", "map-toolbar.js").replace("\r\n", "\n")
-    assert "m.toolbar.replaceChildren(tools, view, group);" in toolbar
-    options = toolbar[toolbar.index("function paintOptions(") :]
-    options = options[: options.index("\n}\n")]
-    for key in ("ui.curation.map.layout", "ui.curation.map.recompute", "ui.curation.map.install"):
-        assert key in options
-    assert "ui.curation.map.clear" not in toolbar
-    map_js = read_static("js", "components", "curation", "curation-map.js")
-    assert (
-        "layoutLine" not in map_js and "mapKeyDown(m, event)" in map_js and "buildZoomControls(m)" in map_js
-    )
-    assert "ui.curation.map.clear" in read_static("js", "components", "curation", "curation-actions.js")
+SETUP = """
+const calls = [];
+const make = (over = {}) => {
+  const m = {
+    project: { id: "p1" },
+    toolbar: document.createElement("div"),
+    tool: "click",
+    colorBy: "class",
+    showClusters: mod.clustersShown("p1"),
+    focusCluster: 3,
+    data: { ready: true, method: "pca", fresh: false, umap: { installable: true }, clustering: null },
+    size: { width: 400, height: 300 },
+    view: { cx: 0, cy: 0, zoom: 1 },
+    hooks: { repaint: () => calls.push("repaint") },
+    onClusters: () => calls.push("clusters"),
+    ...over,
+  };
+  mod.buildToolbar(m, {
+    recompute: () => calls.push("recompute"),
+    install: () => calls.push("install"),
+    cluster: () => calls.push("cluster"),
+  });
+  m.zoomControls = mod.buildZoomControls(m);
+  return m;
+};
+const press = (m, key, extra = {}) => {
+  const event = { key, repeat: false, preventDefault: () => calls.push(`prevent:${key}`), ...extra };
+  mod.mapKeyDown(m, event);
+};
+"""
 
 
-def test_the_show_clusters_switch_hides_hulls_numbers_and_chips_and_is_kept_per_project():
-    toolbar = read_static("js", "components", "curation", "map-toolbar.js")
-    assert 'role: "switch"' in toolbar and "`curation_clusters.${projectId}`" in toolbar
-    assert (
-        'c: "clusters", C: "clusters"' in toolbar and '["C", t("ui.curation.map.show_clusters")]' in toolbar
+@needs_node
+def test_the_map_toolbar_has_three_groups_and_the_clear_selection_is_not_among_them():
+    found = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const m = make();
+        return {
+          groups: m.toolbar.children.map((group) => group.className),
+          tools: m.toolbar.querySelectorAll(".cur-tool").map((b) => b.getAttribute("data-tool")),
+          clear: m.toolbar.querySelectorAll(".cur-clear").length,
+        };
+        """,
     )
-    render = read_static("js", "components", "curation", "map-render.js").replace("\r\n", "\n")
-    assert "if (m.showClusters !== false) {\n    drawClusters(ctx, m, palette);" in render
-    map_js = read_static("js", "components", "curation", "curation-map.js")
-    assert "m.clusterList.hidden = !m.showClusters;" in map_js and "ui.curation.map.clusters_hidden" in map_js
+    assert found["groups"] == [
+        "cur-toolgroup cur-tools",
+        "cur-toolgroup cur-view",
+        "cur-toolgroup cur-mapgroup",
+    ]
+    assert found["tools"] == ["click", "box", "lasso", "pan"] and found["clear"] == 0
+
+
+@needs_node
+def test_map_options_hold_the_layout_and_recompute_and_install_and_run_what_is_chosen():
+    found = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const m = make();
+        const group = m.toolbar.querySelector(".cur-mapgroup");
+        const opener = group.querySelectorAll("button")[1];
+        opener.click();
+        await tick();
+        const panel = group.querySelector(".cur-options");
+        const lines = panel.querySelectorAll(".cur-options-line").map((p) => p.textContent);
+        const items = panel.querySelectorAll(".popover-item");
+        const names = items.map((item) => item.textContent);
+        items[0].click();
+        return { lines, names, calls, hasClustering: panel.querySelectorAll(".cur-clustering").length };
+        """,
+    )
+    assert found["lines"][0] == "ui.curation.map.layout"
+    assert found["names"] == ["ui.curation.map.recompute", "ui.curation.map.install"]
+    assert found["calls"] == ["recompute"] and found["hasClustering"] == 1
+
+
+@needs_node
+def test_the_show_clusters_switch_is_kept_per_project_and_tells_the_screen():
+    found = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const m = make();
+        const before = [mod.clustersShown("p1"), mod.clustersShown("p2")];
+        m.toolbar.querySelector(".cur-switch").click();
+        mod.syncToolbar(m);
+        const after = [mod.clustersShown("p1"), mod.clustersShown("p2")];
+        const checked = m.toolbar.querySelector(".cur-switch").getAttribute("aria-checked");
+        press(m, "C");
+        return { before, after, checked, now: m.showClusters, focus: m.focusCluster, calls };
+        """,
+    )
+    assert found["before"] == [True, True] and found["after"] == [False, True]
+    assert found["checked"] == "false" and found["now"] is True and found["focus"] is None
+    assert found["calls"] == ["repaint", "clusters", "prevent:C", "repaint", "clusters"]
+
+
+@needs_node
+def test_the_map_keys_change_the_tool_fit_the_view_and_hold_the_pan_while_space_is_down():
+    found = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const m = make();
+        press(m, "b");
+        const box = m.tool;
+        press(m, " ");
+        const held = [m.tool, m.heldTool];
+        mod.mapKeyUp(m, { key: " " });
+        const back = [m.tool, m.heldTool];
+        m.view = { cx: 5, cy: 5, zoom: 4 };
+        press(m, "0");
+        const fitted = m.view.zoom;
+        press(m, "+");
+        const zoomed = m.view.zoom > fitted;
+        press(m, "x");
+        return { box, held, back, fitted, zoomed, ignored: calls.filter((c) => c === "prevent:x").length };
+        """,
+    )
+    assert found["box"] == "box" and found["held"] == ["pan", "box"] and found["back"] == ["box", None]
+    assert found["fitted"] == 1 and found["zoomed"] is True and found["ignored"] == 0
+
+
+@needs_node
+def test_the_question_mark_opens_the_list_of_keys_with_one_row_per_shortcut():
+    found = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const m = make();
+        press(m, "?");
+        const wrapper = m.zoomControls.querySelector(".cur-keys");
+        return {
+          open: m.shortcuts.isOpen(),
+          keys: wrapper.querySelectorAll("kbd").map((k) => k.textContent),
+          buttons: m.zoomControls.querySelectorAll("button").length,
+        };
+        """,
+    )
+    assert found["open"] is True and len(found["keys"]) == 11 and found["keys"][-1] == "Esc"
 
 
 def test_the_docs_list_the_same_map_shortcuts_as_the_question_mark_of_the_map():
     # the shortcuts of UX.md and the pt guide match the "?" of the Curation map
-    toolbar = read_static("js", "components", "curation", "map-toolbar.js")
-    body = toolbar[toolbar.index("export function mapShortcuts()") :]
-    body = body[: body.index("];")]
-    rows = re.findall(r'\[(?:"([^"]+)"|t\("([^"]+)"\)), t\("([^"]+)"\)\]', body)
+    rows = node_json(MODULE, "mapShortcuts", "mapShortcuts()")
     assert len(rows) == 11
     for doc, lang in (("UX.md", "en"), ("GUIA.pt-BR.md", "pt")):
         words = texts(lang)
         text = (DOCS / doc).read_text(encoding="utf-8")
-        for key, key_text, action in rows:
-            assert f"| `{key or words[key_text]}` | {words[action]} |" in text, (doc, key or key_text)
+        for key, action in rows:
+            shown = words[key] if key.startswith("ui.") else key
+            assert f"| `{shown}` | {words[action]} |" in text, (doc, key)
     ux = (DOCS / "UX.md").read_text(encoding="utf-8")
     assert '*saved filters* ("filtros salvos"' in ux and '*gallery* ("galeria")' in ux
     assert '*Show clusters* ("Mostrar clusters"' in ux and "the tiles scroll sideways" not in ux

@@ -1,4 +1,5 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 
 @needs_node
@@ -22,12 +23,58 @@ def test_the_choice_keeps_k_only_for_k_means_and_ward_and_within_range():
     ]
 
 
-def test_the_map_options_hold_the_clustering_with_one_line_of_help_per_method():
-    code = read_static("js", "components", "curation", "map-clustering.js")
-    assert 'export const METHODS = ["auto", "kmeans", "hdbscan", "ward"];' in code
-    assert "help.textContent = methodTexts(select.value).help;" in code
-    assert "disabled: !methodAvailable(method, info.sklearn)" in code
-    toolbar = read_static("js", "components", "curation", "map-toolbar.js")
-    assert "data.ready ? clusteringPart(data.clustering, (choice) => {" in toolbar
-    curation_map = read_static("js", "components", "curation", "curation-map.js")
-    assert "cluster: (choice) => update(m, () => setClustering(m.project.id, choice))" in curation_map
+MODULE = ("components", "curation", "map-clustering.js")
+
+
+@needs_node
+def test_the_clustering_options_give_one_line_of_help_per_method_and_disable_what_needs_sklearn():
+    shown = dom_run(
+        MODULE,
+        """
+        const part = mod.clusteringPart(null, () => {});
+        const select = part.querySelector("select");
+        const help = part.querySelector(".cur-options-help");
+        const helpOf = [];
+        for (const method of mod.METHODS) {
+          select.value = method;
+          select.dispatchEvent(new Event("change"));
+          helpOf.push([help.textContent, part.querySelector(".cur-cluster-count").hidden]);
+        }
+        return {
+          options: select.querySelectorAll("option").map((o) => [o.getAttribute("value"), o.disabled]),
+          helpOf,
+          extra: part.querySelectorAll(".cur-options-help").length,
+        };
+        """,
+    )
+    assert shown["options"] == [["auto", False], ["kmeans", False], ["hdbscan", True], ["ward", True]]
+    expected = [f"ui.curation.map.cluster_help.{name}" for name in ("auto", "kmeans", "hdbscan", "ward")]
+    assert [help for help, _ in shown["helpOf"]] == expected
+    assert [hidden for _, hidden in shown["helpOf"]] == [True, False, True, False]
+    assert shown["extra"] == 2
+
+
+@needs_node
+def test_applying_hands_over_the_method_and_a_clamped_k_and_a_fallback_is_explained():
+    shown = dom_run(
+        MODULE,
+        """
+        const picked = [];
+        const info = { method: "auto", k: null, chosen: { method: "kmeans", k: 9 }, sklearn: true };
+        const part = mod.clusteringPart(info, (choice) => picked.push(choice));
+        const select = part.querySelector("select");
+        part.querySelector(".cur-cluster-k").value = "400";
+        part.querySelector("button").click();
+        select.value = "hdbscan";
+        part.querySelector("button").click();
+        return {
+          picked,
+          current: select.value,
+          notes: part.querySelectorAll(".cur-options-help").map((p) => p.textContent),
+        };
+        """,
+    )
+    assert shown["picked"] == [{"method": "kmeans", "k": 50}, {"method": "hdbscan", "k": None}]
+    assert shown["current"] == "hdbscan"
+    assert "ui.curation.map.cluster_fallback" in shown["notes"]
+    assert "ui.curation.map.cluster_extra" not in shown["notes"]

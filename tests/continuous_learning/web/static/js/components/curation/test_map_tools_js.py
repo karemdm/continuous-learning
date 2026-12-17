@@ -1,3 +1,4 @@
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import GEOMETRY, needs_node, node_json
 
 from continuous_learning.web.pages import STATIC_DIR
@@ -44,3 +45,34 @@ def test_a_click_off_the_points_picks_a_cluster_only_while_the_clusters_are_show
     )
     shown, hidden = node_json(("components", "curation", "map-tools.js"), "clickAt", code)
     assert shown == [[0, 1, 2], False, 0] and hidden == [[], False, -1]
+
+
+@needs_node
+def test_a_double_click_on_the_map_opens_the_picked_cluster_or_else_fits_the_view():
+    found = dom_run(
+        ("components", "curation", "map-tools.js"),
+        """
+        const make = (over) => {
+          const opened = [];
+          const canvas = document.createElement("canvas");
+          const m = {
+            data: null, tool: "click", focusCluster: 2, showClusters: true, view: { cx: 3, cy: 3, zoom: 5 },
+            hooks: { repaint: () => opened.push("repaint") },
+            onOpenGroup: (group) => opened.push(group),
+            ...over,
+          };
+          mod.wireTools(m, canvas, new AbortController().signal);
+          canvas.dispatchEvent(new Event("dblclick"));
+          return { opened, zoom: m.view.zoom };
+        };
+        return {
+          picked: make({}),
+          hidden: make({ showClusters: false }),
+          none: make({ focusCluster: null }),
+          other: make({ tool: "box" }),
+        };
+        """,
+    )
+    assert found["picked"] == {"opened": [{"kind": "cluster", "id": 2}], "zoom": 5}
+    for name in ("hidden", "none", "other"):
+        assert found[name]["opened"] == ["repaint"] and found[name]["zoom"] == 1, name
