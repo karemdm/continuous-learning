@@ -303,6 +303,8 @@
   "ui.help.screen.projects.do": "Abra um projeto ou crie um em Novo projeto. Para experimentar o app antes, use Projeto de exemplo.",
   "ui.help.screen.app_settings.what": "Configurações do app inteiro, iguais em todos os projetos: aparência, atalhos de teclado e os componentes e caches que o app guarda.",
   "ui.help.screen.app_settings.do": "Mude só o que precisar. As classes e os tipos de anotação de um projeto ficam nas Configurações desse projeto.",
+  "ui.help.screen.activity.what": "Todos os jobs de todos os projetos, do mais novo ao mais antigo, e o histórico das versões.",
+  "ui.help.screen.activity.do": "Acompanhe o que está rodando ou na fila, cancele um job ou abra um projeto para ver o resultado.",
   "ui.help.screen.overview.what": "Onde este projeto está: quantas imagens tem, quantas estão rotuladas e o próximo passo.",
   "ui.help.screen.overview.do": "Siga o próximo passo no topo: o botão principal dele abre a tela onde você faz isso.",
   "ui.help.screen.data.what": "As imagens do projeto: importe, veja, filtre e reserve algumas para medir o modelo.",

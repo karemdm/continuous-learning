@@ -41,15 +41,24 @@ const LOOP = [
 /**
  * Name the screen of a route for the help texts (`ui.help.screen.<screen>.what|do`).
  * @param {{kind: string, section: string|null}} route - the route (see `parseHash`).
- * @returns {string} "projects", "app_settings" or the section of the project ("overview", "data", "label",
+ * @returns {string} "projects", "activity", "app_settings" or the section of the project ("overview", "data", "label",
  *   "models", "evaluate" or "settings").
  */
 export function helpScreen(route) {
   if (route.kind === "settings") {
     return "app_settings";
   }
+  if (route.kind === "activity") {
+    return "activity";
+  }
   return route.kind === "project" ? route.section : "projects";
 }
+
+/** The screens whose name is not an `area.<screen>` text. */
+const SCREEN_TITLES = {
+  app_settings: () => t("ui.nav.app_settings"),
+  activity: () => t("ui.activity.label"),
+};
 
 /** The help on display: its dialog, the route it speaks of and whether the shortcuts open when it closes. */
 let shown = null;
@@ -61,7 +70,7 @@ let shown = null;
  */
 function buildBody(route) {
   const screen = helpScreen(route);
-  const title = screen === "app_settings" ? t("ui.nav.app_settings") : t(`area.${screen}`);
+  const title = SCREEN_TITLES[screen]?.() ?? t(`area.${screen}`);
   // the link changes the address, and a new address closes the dialog
   const next =
     route.kind === "project" && route.section !== "overview"
