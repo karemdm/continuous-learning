@@ -296,7 +296,7 @@ function folderBlock(kind, hasContent, busy, reload, paths) {
     el("div", { class: "storage-head" }, el("h4", { text: t(`ui.storage.kind.${kind}.title`) }), button),
     el("p", { class: "muted", text: t(`ui.storage.kind.${kind}.help`) }),
     pathLine(paths),
-    hasContent ? null : el("p", { class: "storage-empty", text: t("ui.storage.empty") }),
+    el("p", { class: hasContent ? "muted" : "storage-empty", text: t(hasContent ? "ui.storage.holds" : "ui.storage.empty") }),
   );
 }
 

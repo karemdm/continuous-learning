@@ -14,6 +14,8 @@
 const SECTIONS = ["overview", "data", "label", "models", "evaluate", "settings"];
 /** The pages under `#/settings/`, given as the `tab` of the settings route. */
 export const SETTINGS_PAGES = ["trash"];
+/** The tabs of the application settings, in order: `#/settings/<tab>` opens one of them (General is `#/settings`). */
+export const SETTINGS_TABS = ["general", "shortcuts", "templates", "components", "storage"];
 /** The tabs of Models, in order: the address `#/p/<id>/models/<tab>` opens one of them. */
 export const MODELS_TABS = ["train", "runs", "versions"];
 
@@ -102,7 +104,7 @@ export function withQueryKey(hash, key, value) {
  *   `kind` is "projects", "activity", "settings" (the settings of the application), "project" (a section of a project) or
  *   "not-found" (an address under `#/p/` that names no valid project); `scope` is the task and job of a Label
  *   address, or null; `tab` is the tab of a Models address (its old `?tab=` counts too) or the page under
- *   `#/settings/` (`trash`), else null; `query` is what
+ *   `#/settings/` (`trash`, or one of the settings tabs), else null; `query` is what
  *   follows the "?" of the address.
  */
 export function parseHash(hash) {
@@ -113,7 +115,7 @@ export function parseHash(hash) {
     return { kind: "activity", ...none };
   }
   if (parts[0] === "settings") {
-    return { kind: "settings", ...none, tab: SETTINGS_PAGES.includes(parts[1]) && parts.length === 2 ? parts[1] : null };
+    return { kind: "settings", ...none, tab: [...SETTINGS_PAGES, ...SETTINGS_TABS].includes(parts[1]) && parts.length === 2 ? parts[1] : null };
   }
   if (parts[0] !== "p") {
     return { kind: "projects", ...none };
@@ -165,7 +167,7 @@ export function legacyRedirect(hash, currentId) {
   if (first === "") {
     return null;  // no address yet: the list opens as it is
   }
-  if (first === "settings" && parts.length === 2 && SETTINGS_PAGES.includes(second)) {
+  if (first === "settings" && parts.length === 2 && [...SETTINGS_PAGES, ...SETTINGS_TABS].includes(second)) {
     return null;
   }
   if (first === "settings" || first === "projects" || first === "activity") {

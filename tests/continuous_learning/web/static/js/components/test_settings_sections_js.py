@@ -8,6 +8,8 @@ SECTIONS = ("general", "shortcuts", "templates", "components", "storage")
 
 # the settings page of the template: a vertical list of tabs and one panel per section
 PAGE = """
+globalThis.location = { hash: "" };
+globalThis.history = { replaceState: (_state, _title, url) => { location.hash = url; } };
 const page = () => {
   const root = document.createElement("div");
   const nav = document.createElement("div");
@@ -51,12 +53,17 @@ def test_the_sections_show_one_at_a_time_and_the_last_one_chosen_comes_back():
         first.querySelector('[data-settings-tab="storage"]').click();
         const clicked = shown(first);
         const kept = localStorage.getItem("cl.settings_section");
-        return { opening, clicked, kept, again: shown(page())[0] };
+        const address = location.hash;
+        location.hash = "#/settings/shortcuts";
+        const linked = shown(page())[0];
+        return { opening, clicked, kept, address, linked, again: shown(page())[0] };
         """,
     )
     assert result["opening"][0] == ["general"]
     assert result["clicked"] == [["storage"], [["false", -1]] * 4 + [["true", 0]]]
-    assert result["kept"] == "storage" and result["again"] == ["storage"]
+    assert result["kept"] == "storage" and result["again"] == ["shortcuts"]
+    assert result["address"] == "#/settings/storage"  # reload and a shared link open this tab
+    assert result["linked"] == ["shortcuts"]
 
 
 @needs_node

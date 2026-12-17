@@ -294,7 +294,7 @@ function componentsBlock(env, catalogue, { reload, signal }) {
     "div",
     { class: "storage-block", "data-storage-block": "components" },
     el("div", { class: "storage-head" }, el("h3", { text: t("ui.components.title") })),
-    el("p", { class: "muted", text: t("ui.components.help") }),
+    el("p", { class: "muted", text: t(env.kind === "managed" ? "ui.components.help" : "ui.components.help_fixed") }),
     items.length === 0 ? empty : el("div", {}, many ? search : null, list, none),
   );
 }

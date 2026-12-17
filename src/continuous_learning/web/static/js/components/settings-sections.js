@@ -5,6 +5,7 @@
  * @module components/settings-sections
  */
 
+import { parseHash } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 
 /** The key of the browser setting that keeps the section shown. */
@@ -58,6 +59,7 @@ function walk(page, event) {
 function choose(page, name) {
   writeSetting(SECTION_KEY, name);
   showSection(page, name);
+  window.history.replaceState(null, "", name === "general" ? "#/settings" : `#/settings/${name}`);  // reload and a shared link open this tab
 }
 
 /**
@@ -67,8 +69,9 @@ function choose(page, name) {
 export function showSettingsSections(page) {
   const tabs = [...page.querySelectorAll("[data-settings-tab]")];
   const names = tabs.map((tab) => tab.dataset.settingsTab);
-  const saved = readSetting(SECTION_KEY, names[0]);
-  showSection(page, names.includes(saved) ? saved : names[0]);
+  const asked = parseHash(window.location.hash).tab;  // `#/settings/storage`
+  const saved = names.includes(asked) ? asked : readSetting(SECTION_KEY, names[0]);
+  choose(page, names.includes(saved) ? saved : names[0]);
   for (const tab of tabs) {
     tab.addEventListener("click", () => choose(page, tab.dataset.settingsTab));
   }

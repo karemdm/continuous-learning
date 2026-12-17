@@ -49,10 +49,12 @@ def test_the_run_folders_left_by_jobs_have_a_block_to_clear():
         SETUP
         + """
         const runs = block("runs");
-        return [runs.querySelector("h4").textContent, runs.querySelector("[data-storage-path]").textContent, await clearBlock("runs")];
+        return [runs.querySelector("h4").textContent, runs.querySelector("[data-storage-path]").textContent, await clearBlock("runs"),
+          [block("runs").lastElementChild.textContent, block("thumbs").lastElementChild.textContent]];
         """,
     )
-    title, path, cleared = shown
+    title, path, cleared, says = shown
+    assert says == ["ui.storage.holds", "ui.storage.empty"]  # every cache row says what it holds
     assert title == "ui.storage.kind.runs.title" and path == "ui.storage.path"
     assert cleared == {
         "said": ["ui.storage.kind.runs.what", "ui.storage.confirm.rebuilt", ""],
