@@ -1,0 +1,1 @@
+- Learn and Learn again no longer use a family kept from Models > Train once its components are missing; they use the default family instead of failing.

@@ -25,16 +25,21 @@ def test_the_header_learn_sends_and_names_the_family_and_size_kept_from_train():
         const after = [panelOptions(panel), named()];
         const gone = panelOptions({ ...panel, families: families.slice(0, 1) });
         const train = panelOptions({ ...panel, getOptions: () => ({ family: "ano-musc" }) });
-        return [before, after, gone, train, readTrainChoice("p0001", "segmentation")];
+        const lacking = { status: "needs_extra", extra: "x", missing: ["m"] };
+        const removed = families.map((f) => (f.id === "ano-dinomaly" ? { ...f, ...lacking } : f));
+        const lost = [panelOptions({ ...panel, families: removed }),
+            learnModelName(removed, "anomaly", chosen)];
+        return [before, after, gone, train, readTrainChoice("p0001", "segmentation"), lost];
     })()"""
     names = "learnModelName, panelOptions, readTrainChoice, saveTrainChoice"
-    before, after, gone, train, other = node_json(("components", "train-choice.js"), names, expression)
+    before, after, gone, train, other, lost = node_json(("components", "train-choice.js"), names, expression)
     assert before == [{}, {"name": "AnomalyDINO · ViT-S/14", "chosen": False}]
     assert after == [
         {"family": "ano-dinomaly", "variant": "vitb14"},
         {"name": "Dinomaly · ViT-B/14", "chosen": True},
     ]
     assert gone == {} and train == {"family": "ano-musc"} and other is None
+    assert lost == [{}, {"name": "AnomalyDINO · ViT-S/14", "chosen": False}]
     panel = read_static("js", "components", "learn-panel.js")
     assert "getOptions = null" in panel and "s.getOptions()" not in panel and "modelNote(s)" in panel
     train_panel = read_static("js", "components", "train-panel.js")
