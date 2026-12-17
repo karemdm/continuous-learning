@@ -14,12 +14,13 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { askLearnAgain } from "./learn-again.js";
+import { createInstallBox } from "./install-extra.js";
 import { askConsent } from "./learn-consent.js";
 import { createVersionSwitch, paintFold } from "./learn-fold.js";
 import { registerLearnCommand } from "./learn-command.js";
 import { EMBED, againText, learnLabel, learnedText, missingText, phaseKey, resultLine } from "./learn-texts.js";
 import { openTrain, trainKey } from "./learn-train.js";
-import { modelNote, panelOptions } from "./train-choice.js";
+import { familyToInstall, modelNote, panelOptions } from "./train-choice.js";
 import { el } from "../shell/dom.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
@@ -230,7 +231,21 @@ function paintFailure(s) {
   const again = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.retry"), disabled: s.button.disabled, onclick: () => act(s) });
   const close = el("button", { type: "button", class: "btn btn-ghost btn-sm learn-failure-close", "aria-label": t("ui.close"), title: t("ui.close"), onclick: () => dismissFailure(s) }, icon("close"));
   const details = el("details", { class: "learn-failure-details" }, el("summary", { text: t("ui.learn.failure.details") }), el("p", { class: "mono", text: failureCode }));
-  failed.replaceChildren(close, el("p", {}, icon("warning"), el("span", { text: ` ${failure}` })), el("div", { class: "card-actions" }, again), failureCode ? details : null);
+  const missing = failureCode === "family_not_installed" ? familyToInstall(s) : null;
+  const install = missing ? createInstallBox({ family: missing, signal: s.signal, onInstalled: () => installed(s) }) : null;
+  const actions = el("div", { class: "card-actions" }, install ?? again);
+  failed.replaceChildren(close, el("p", {}, icon("warning"), el("span", { text: ` ${failure}` })), actions, failureCode ? details : null);
+}
+
+/**
+ * Learn once the family the failure offered to install is ready: the catalogue is read again first.
+ * @param {Object} s - the state of the panel.
+ * @returns {Promise<void>} resolves when the learning ended.
+ */
+async function installed(s) {
+  Object.assign(s, { learnable: null, failure: null, failureCode: "" });
+  await refresh(s);
+  await start(s, false);
 }
 
 /**

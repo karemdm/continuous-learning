@@ -277,6 +277,26 @@ def test_the_failure_of_a_learning_can_be_closed():
 
 
 @needs_node
+def test_a_learning_whose_family_is_not_installed_offers_install_in_place_of_retry():
+    """With no family of the type installed, the failure offers Install for the recommended family."""
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const lacking = { status: "needs_extra", extra: "x", missing: ["m"], can_install: true };
+        routes["/api/families"] = [200, { families: [{ id: "f1", functionality: "classification", recommended_for: ["cpu"], ...lacking }] }];
+        routes["/learn"] = [500, { code: "family_not_installed", params: { family: "f1" } }];
+        const { button, panel } = await panelOf();
+        button.click();
+        await settle();
+        const failure = panel.card.querySelector(".learn-failure .card-actions");
+        return [Boolean(failure.querySelector(".install-box")), failure.querySelectorAll("button").length];
+        """,
+    )
+    assert shown == [True, 1]
+
+
+@needs_node
 def test_a_learning_with_nothing_new_asks_and_learns_again_on_purpose():
     shown = dom_run(
         MODULE,
