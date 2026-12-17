@@ -8,7 +8,7 @@ needs the network. Its steps, written in the run log (kind ``memory``: the bank 
    (``Labels.support``): the images labelled **Normal** build the bank, the images labelled with a defect
    class are scored by it (they are never in the bank, so their scores are out of sample). It needs
    ``MIN_NORMAL_TO_LEARN`` (1) Normal image; ``MIN_NORMAL`` (5) for a threshold, below which nothing is
-   suggested (``learn_state`` says so with ``need_normal`` and ``need_normal_for_suggestions``).
+   suggested (``ml/anomaly/learn_state.py`` says so with ``need_normal`` and ``need_normal_for_suggestions``).
 2. **Learning** what Normal looks like: the worker ``fit`` keeps the patch tokens of the Normal images and
    scores each one leaving out its **whole physical part** (``leave_out_groups``), not only its
    near-duplicates: two views of one part look alike without being near-duplicates, so the bank of the other
@@ -38,8 +38,6 @@ above the threshold (bank hygiene: a defect labelled Normal widens the bank).
 """
 
 import shutil
-from collections import Counter
-from collections.abc import Mapping, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -51,11 +49,9 @@ from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import shown_level_counts, side_rejections
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import (
-    MIN_NORMAL,
     calibrate_levels,
 )
 from continuous_learning.ml.anomaly.choice import (
@@ -65,17 +61,19 @@ from continuous_learning.ml.anomaly.choice import (
     component_spec,
 )
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
+from continuous_learning.ml.anomaly.learn_state import learn_state, minimum_normal, normal_class
 from continuous_learning.ml.anomaly.parts import BY_PART, leave_out_groups, part_groups
 from continuous_learning.ml.anomaly.run import AnomalyRun, learn_card, learn_result
 from continuous_learning.ml.anomaly.scores import (
-    MAPS_FOLDER,
     OUT,
     WRITES_ORDER,
     bank_ids,
     defect_class_of,
     guess_of,
+    keep_maps,
+    kept_ids,
     kept_to_measure,
-    measure_anomaly,
+    measure_kept,
     nearest_defects,
     order_of,
     read_scores,
@@ -88,7 +86,7 @@ from continuous_learning.ml.anomaly.threshold_choice import (
     threshold_used,
 )
 from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.catalog.families import Families, Family
+from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import DownloadCancelled, ensure_weights, require_consent_all
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.groups import kept_apart, load_groups
@@ -103,13 +101,11 @@ from continuous_learning.ml.learning.learn import (
     READING,
     WRITING,
 )
-from continuous_learning.ml.learning.state import IMAGES_UNIT, LearnState
 from continuous_learning.ml.measure.coverage_read import measured_entries
 from continuous_learning.ml.measure.likely_target import anomaly_level
 from continuous_learning.ml.versions.lineage import version_lineage
 from continuous_learning.ml.versions.models import (
     check_ids,
-    list_cards,
     reserve_number,
     version_dir,
     write_card,
@@ -127,99 +123,9 @@ from continuous_learning.ml.versions.versions import (
     writes_suggestions,
 )
 from continuous_learning.ml.workers._common import BANK_FILE, NORMAL_VECTORS_FILE, VECTORS_FILE
-from continuous_learning.projects.project_models import ANOMALY, Project, require_type
+from continuous_learning.projects.project_models import ANOMALY
 
 RESUME_LEARN = "anomaly.learn"  # how ``submit_learn`` is named in the ``Resume`` of its job
-
-MIN_NORMAL_TO_LEARN = 1  # Normal images the bank needs
-
-
-NEED_NORMAL = "need_normal"  # reasons of ``learn_state``
-
-
-NEED_NORMAL_FOR_SUGGESTIONS = "need_normal_for_suggestions"
-
-
-def normal_class(project: Project, annotation_type: str = ANOMALY) -> str:
-    """Give the id of the reserved Normal class of the anomaly type.
-
-    Args:
-        project: the project.
-        annotation_type: the annotation type.
-
-    Returns:
-        The class id.
-
-    Raises:
-        StopIteration: never for a type made by the app (it always has Normal).
-    """
-    return next(item.id for item in project.classes_of(annotation_type) if item.reserved)
-
-
-def minimum_normal(family: Family) -> int:
-    """Give the Normal images a family needs to learn.
-
-    Args:
-        family: the family.
-
-    Returns:
-        ``needs.min_per_class`` of the manifest (0 for a family that works from its prompts alone, such as
-        ``ano-winclip``), ``MIN_NORMAL_TO_LEARN`` when it names none.
-    """
-    return max(0, int(family.needs.get("min_per_class", MIN_NORMAL_TO_LEARN)))
-
-
-def learn_state(
-    images: Images,
-    labels: Labels,
-    project_id: str,
-    annotation_type: str = ANOMALY,
-    minimum: int = MIN_NORMAL_TO_LEARN,
-) -> LearnState:
-    """Say whether the anomaly type can learn, can suggest, and how far it is from its last version.
-
-    Args:
-        images: the image store (it knows the project folder).
-        labels: the label store.
-        project_id: the project.
-        annotation_type: the annotation type.
-        minimum: the Normal images the chosen family needs (``minimum_normal``).
-
-    Returns:
-        The state: ``can_learn`` from ``minimum`` Normal images; ``reason`` ``need_normal`` before
-        it (``needed`` Normal images more), ``need_normal_for_suggestions`` while there are fewer than
-        ``MIN_NORMAL`` (no threshold, so no suggestion), else None. ``per_class`` counts images.
-
-    Raises:
-        ProjectNotFound: if the project does not exist.
-        TypeNotFound: if the project does not have the annotation type.
-    """
-    project = images.projects.get(project_id)
-    require_type(project, annotation_type)
-    support = labels.support(project_id, annotation_type=annotation_type)
-    counts = Counter(support.values())
-    per_class = {item.id: counts.get(item.id, 0) for item in project.classes_of(annotation_type)}
-    normal = per_class.get(normal_class(project, annotation_type), 0)
-    cards = list_cards(images.projects.path_of(project_id), annotation_type)
-    last = cards[-1] if cards else None
-    learned = 0 if last is None else int(last["support"]["n"])
-    reason, needed = None, None
-    if normal < minimum:
-        reason, needed = NEED_NORMAL, minimum - normal
-    elif normal < MIN_NORMAL and minimum > 0:
-        reason, needed = NEED_NORMAL_FOR_SUGGESTIONS, MIN_NORMAL - normal
-    return LearnState(
-        support=len(support),
-        per_class=per_class,
-        classes_ready=sum(1 for count in per_class.values() if count > 0),
-        can_learn=normal >= minimum,
-        latest=None if last is None else int(last["number"]),
-        new_since_last=0 if last is None else max(0, len(support) - learned),
-        unit=IMAGES_UNIT,
-        min_classes=minimum,
-        reason=reason,
-        needed=needed,
-    )
 
 
 def anomaly_run(annotation_type: str, choice: AnomalyChoice, support: int, origin: str) -> JsonObject:
@@ -589,70 +495,6 @@ def learn_steps(
     calibrate_and_measure(run)
     make_guesses(run)
     return write_version(run)
-
-
-def kept_ids(
-    entries: Mapping[str, LabelEntry | None], todo: Sequence[str], scores: Mapping[str, float]
-) -> list[str]:
-    """List the images kept to measure that the worker scored.
-
-    Args:
-        entries: the label index entry of every image.
-        todo: the images nobody labelled.
-        scores: the image scores of the version.
-
-    Returns:
-        Their ids, in the order of ``todo``.
-    """
-    return [image_id for image_id in todo if kept_to_measure(entries.get(image_id)) and image_id in scores]
-
-
-def measure_kept(
-    entries: Mapping[str, LabelEntry | None],
-    ids: Sequence[str],
-    scores: Mapping[str, float],
-    normal: str,
-    groups: Mapping[str, str],
-    threshold: float | None,
-) -> JsonObject:
-    """Measure a version on the images kept to measure (``measure_anomaly``).
-
-    Args:
-        entries: the label index entry of every image.
-        ids: the images kept to measure the worker scored (``kept_ids``).
-        scores: the image scores of the version.
-        normal: the id of the Normal class.
-        groups: the physical part of each image kept to measure (``part_groups``).
-        threshold: the threshold of the version.
-
-    Returns:
-        The measure, with ``without_score``: the images kept to measure the worker could not read.
-    """
-    abnormal = [getattr(entries.get(image_id), "reference", None) != normal for image_id in ids]
-    measured = measure_anomaly(
-        [scores[image_id] for image_id in ids],
-        abnormal,
-        [groups.get(image_id, image_id) for image_id in ids],
-        threshold,
-    )
-    measured["without_score"] = sum(1 for entry in entries.values() if kept_to_measure(entry)) - len(ids)
-    return measured
-
-
-def keep_maps(out: Path, target: Path, ids: Sequence[str]) -> None:
-    """Keep the score maps of the images a version suggested for, in its folder (never another image's).
-
-    Args:
-        out: the output folder of the worker.
-        target: the version folder.
-        ids: the images.
-    """
-    maps = target / MAPS_FOLDER
-    maps.mkdir(exist_ok=True)
-    for image_id in ids:
-        source = out / "anomaly" / f"{image_id}.npy"
-        if source.is_file():
-            shutil.copyfile(source, maps / source.name)
 
 
 def submit_learn(

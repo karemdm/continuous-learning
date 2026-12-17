@@ -32,7 +32,7 @@ from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPE
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import FLOOR_PER_SIDE
-from continuous_learning.ml.anomaly.learn import normal_class
+from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.core.groups import kept_apart

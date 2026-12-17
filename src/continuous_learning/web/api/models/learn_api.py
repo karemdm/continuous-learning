@@ -21,6 +21,7 @@ from continuous_learning.labeling.classes.constants import (
 )
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly import learn as anomaly_learn
+from continuous_learning.ml.anomaly import learn_state as anomaly_state
 from continuous_learning.ml.anomaly.choice import ANOMALY_FAMILY
 from continuous_learning.ml.catalog.families import families_to_reinstall
 from continuous_learning.ml.core.finetune_data import open_entries
@@ -202,14 +203,14 @@ def models(
         state = segment_learn_state(images, labels, project_id, annotation_type)
     elif annotation_type == ANOMALY:
         needed = (
-            anomaly_learn.minimum_normal(families.families[family]) if family in families.families else None
+            anomaly_state.minimum_normal(families.families[family]) if family in families.families else None
         )
-        state = anomaly_learn.learn_state(
+        state = anomaly_state.learn_state(
             images,
             labels,
             project_id,
             annotation_type,
-            anomaly_learn.MIN_NORMAL_TO_LEARN if needed is None else needed,
+            anomaly_state.MIN_NORMAL_TO_LEARN if needed is None else needed,
         )
     else:
         state = learn_state(images, labels, project_id, annotation_type)

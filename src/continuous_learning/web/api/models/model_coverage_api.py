@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.anomaly.learn import normal_class
+from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.core.groups import load_groups

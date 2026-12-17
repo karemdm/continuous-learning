@@ -52,6 +52,7 @@ from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly import choice as anomaly_choice
 from continuous_learning.ml.anomaly import learn as anomaly_learn
+from continuous_learning.ml.anomaly import learn_state as anomaly_state
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import is_cached, missing_weights
@@ -291,7 +292,7 @@ class AutoLearn:
             if annotation_type in SHAPE_TYPES
             else box_learn_state
             if objects
-            else anomaly_learn.learn_state
+            else anomaly_state.learn_state
             if anomaly
             else learn_state
         )

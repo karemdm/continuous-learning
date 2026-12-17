@@ -1,6 +1,7 @@
 """The scores of a bank: what the worker writes, the suggestions built from them and their measure."""
 
 import json
+import shutil
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -307,3 +308,67 @@ def order_of(
         [near.get(image_id, image_id) for image_id in ids],
         pool=pool_of(number),
     )
+
+
+def kept_ids(
+    entries: Mapping[str, LabelEntry | None], todo: Sequence[str], scores: Mapping[str, float]
+) -> list[str]:
+    """List the images kept to measure that the worker scored.
+
+    Args:
+        entries: the label index entry of every image.
+        todo: the images nobody labelled.
+        scores: the image scores of the version.
+
+    Returns:
+        Their ids, in the order of ``todo``.
+    """
+    return [image_id for image_id in todo if kept_to_measure(entries.get(image_id)) and image_id in scores]
+
+
+def measure_kept(
+    entries: Mapping[str, LabelEntry | None],
+    ids: Sequence[str],
+    scores: Mapping[str, float],
+    normal: str,
+    groups: Mapping[str, str],
+    threshold: float | None,
+) -> JsonObject:
+    """Measure a version on the images kept to measure (``measure_anomaly``).
+
+    Args:
+        entries: the label index entry of every image.
+        ids: the images kept to measure the worker scored (``kept_ids``).
+        scores: the image scores of the version.
+        normal: the id of the Normal class.
+        groups: the physical part of each image kept to measure (``part_groups``).
+        threshold: the threshold of the version.
+
+    Returns:
+        The measure, with ``without_score``: the images kept to measure the worker could not read.
+    """
+    abnormal = [getattr(entries.get(image_id), "reference", None) != normal for image_id in ids]
+    measured = measure_anomaly(
+        [scores[image_id] for image_id in ids],
+        abnormal,
+        [groups.get(image_id, image_id) for image_id in ids],
+        threshold,
+    )
+    measured["without_score"] = sum(1 for entry in entries.values() if kept_to_measure(entry)) - len(ids)
+    return measured
+
+
+def keep_maps(out: Path, target: Path, ids: Sequence[str]) -> None:
+    """Keep the score maps of the images a version suggested for, in its folder (never another image's).
+
+    Args:
+        out: the output folder of the worker.
+        target: the version folder.
+        ids: the images.
+    """
+    maps = target / MAPS_FOLDER
+    maps.mkdir(exist_ok=True)
+    for image_id in ids:
+        source = out / "anomaly" / f"{image_id}.npy"
+        if source.is_file():
+            shutil.copyfile(source, maps / source.name)
