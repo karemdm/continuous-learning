@@ -1,16 +1,14 @@
 /**
- * The activity button of the top bar: how many jobs of the queue are running or waiting, and a list of the jobs (what
- * and which step, which project, how far in that step) with the last finished, failed and cancelled ones under them,
- * each with its time, the error of a failed one and a link to what it made. Chips filter the list; the chip Versions
- * shows the history of the versions of the project open (`activity-versions.js`). Under the list, a link opens the
- * Activity page (`pages/activity.js`) with every job and pages. It asks
- * `GET /api/jobs` every few seconds while the page is visible; a failed request is ignored, the next one tries again.
+ * The activity button of the top bar: how many jobs of the queue are running or waiting, and, in a panel, only those
+ * jobs (what and which step, which project, how far in that step, with Cancel) and a link to the Activity page
+ * (`pages/activity.js`), where the history, the filters and the versions live. With nothing running the button opens
+ * that page directly. It asks `GET /api/jobs` every few seconds while the page is visible; a failed request is
+ * ignored, the next one tries again.
  * @module shell/activity
  */
 
 import { createPopover } from "../components/popover.js";
-import { drawVersionHistory } from "./activity-versions.js";
-import { api, codeText } from "./api.js";
+import { api, codeText, quietly } from "./api.js";
 import { el } from "./dom.js";
 import { formatDate } from "./format.js";
 import { t } from "./i18n.js";
@@ -31,8 +29,6 @@ const PAGES = { ml_train: "runs", learn_and_suggest: "runs", import_images: "dat
 
 /** @type {Array<Object>} the jobs, as the API gave them (newest first) */
 let jobs = [];
-/** @type {string} the chip chosen */
-let filter = "all";
 /** @type {Map<string, string>} the name of each project seen, so a row says the name and not the id */
 const names = new Map();
 
@@ -43,17 +39,6 @@ const names = new Map();
  */
 function activeJobs(all) {
   return all.filter((job) => ACTIVE.includes(job.state)).sort((a, b) => ACTIVE.indexOf(b.state) - ACTIVE.indexOf(a.state));
-}
-
-/**
- * Give the jobs the chosen chip keeps: the running and waiting ones first, then the finished ones, newest first.
- * @returns {Array<Object>} the jobs to list.
- */
-function shownJobs() {
-  const finished = jobs.filter((job) => !ACTIVE.includes(job.state));
-  const kept = [...activeJobs(jobs), ...finished];
-  const states = FILTERS[filter];
-  return states ? kept.filter((job) => states.includes(job.state)) : kept;
 }
 
 /**
@@ -155,59 +140,48 @@ export function rememberNames(projects) {
 }
 
 /**
- * Choose a chip of the filter and draw the list again.
- * @param {string} name - one of the keys of `FILTERS`.
+ * Build the row of a job that is running or waiting in the panel: the row of the page, the share done as a bar and
+ * Cancel.
+ * @param {Object} job - the job of the API.
+ * @returns {HTMLElement} the list item.
  */
-function pickFilter(name) {
-  filter = name;
-  drawActivity();
+export function liveRow(job) {
+  const row = jobRow(job);
+  const { done, total } = job.progress ?? {};
+  if (job.state === "running" && total > 0) {
+    row.querySelector(".activity-kind").append(el("progress", { class: "activity-bar", max: total, value: done ?? 0, "aria-label": jobName(job) }));
+  }
+  row.append(el("button", { type: "button", class: "btn btn-ghost btn-sm activity-cancel", text: t("ui.activity.cancel"), onclick: () => cancelJob(job) }));
+  return row;
 }
 
 /**
- * Write the chips of the filter, marking the chosen one. The chips are built once, so a refresh never takes the focus
- * away from the chip the person is on.
+ * Ask the queue to cancel a job and read it again.
+ * @param {{id: string}} job - the job of the API.
+ * @returns {Promise<void>} resolves when the queue was read again.
  */
-function drawFilters() {
-  const bar = document.getElementById("activity-filters");
-  if (bar.childElementCount === 0) {
-    bar.append(...Object.keys(FILTERS).map((name) => el("button", { type: "button", class: "chip", "data-activity-filter": name, onclick: () => pickFilter(name) })));
-  }
-  bar.setAttribute("aria-label", t("ui.activity.filter.label"));
-  for (const chip of bar.children) {
-    chip.textContent = t(FILTER_TEXTS[chip.dataset.activityFilter]);
-    chip.setAttribute("aria-pressed", String(chip.dataset.activityFilter === filter));
-  }
+async function cancelJob(job) {
+  await quietly(api(`/api/jobs/${encodeURIComponent(job.id)}/cancel`, { method: "POST", quiet: true }));
+  await refreshActivity();
 }
 
 /**
- * Draw the count on the button, the chips and the list in the panel. The chip Versions lists the history of the
- * versions of the project open instead of the jobs; it is read when the chip is chosen or the panel opens, not at
- * every refresh of the queue.
- * @param {boolean} [fresh=true] - false for a refresh of the queue.
+ * Draw the count on the button and the jobs running or waiting in the panel.
  */
-function drawActivity(fresh = true) {
-  const running = activeJobs(jobs).length;
+function drawActivity() {
+  const active = activeJobs(jobs);
   const button = document.getElementById("activity-button");
   const count = document.getElementById("activity-count");
-  button.dataset.state = running > 0 ? "busy" : "idle";
-  count.hidden = running === 0;
-  count.textContent = String(running);
-  button.setAttribute("title", t("ui.activity.running", { count: running }));
-  drawFilters();
+  button.dataset.state = active.length > 0 ? "busy" : "idle";
+  count.hidden = active.length === 0;
+  count.textContent = String(active.length);
+  button.setAttribute("title", t("ui.activity.running", { count: active.length }));
   const list = document.getElementById("activity-list");
-  list.dataset.showing = filter;
-  if (filter === "versions") {
-    if (fresh) {
-      drawVersionHistory(list);
-    }
+  if (active.length === 0) {
+    list.replaceChildren(el("li", { class: "menu-empty muted", text: t("ui.activity.none") }));
     return;
   }
-  const shown = shownJobs();
-  if (shown.length === 0) {
-    list.replaceChildren(el("li", { class: "menu-empty muted", text: t(filter === "all" ? "ui.activity.none" : "ui.activity.none_here") }));
-    return;
-  }
-  list.replaceChildren(...shown.slice(0, MAX_ROWS).map(jobRow));
+  list.replaceChildren(...active.slice(0, MAX_ROWS).map(liveRow));
 }
 
 /**
@@ -223,7 +197,7 @@ async function refreshActivity() {
   } catch (error) {
     return;
   }
-  drawActivity(false);
+  drawActivity();
 }
 
 /**
@@ -244,16 +218,28 @@ function tickActivity() {
 }
 
 /**
+ * With nothing running there is nothing to list: go to the Activity page, which has the history.
+ * @returns {boolean} true when the panel should open (a job is running or waiting).
+ */
+function openPageWhenIdle() {
+  const idle = activeJobs(jobs).length === 0;
+  if (idle) {
+    window.location.hash = "#/activity";
+  }
+  return !idle;
+}
+
+/**
  * Start the button: the panel and the polling while the page is visible.
  */
 export function initActivity() {
   const panel = document.getElementById("activity-panel");
-  panel.querySelector(".activity-list").before(el("div", { class: "activity-filters", id: "activity-filters", role: "group" }));
   const popover = createPopover({
     wrapper: document.getElementById("activity"),
     button: document.getElementById("activity-button"),
     panel,
     onOpen: openActivity,
+    canOpen: openPageWhenIdle,
   });
   window.addEventListener("hashchange", () => popover.close(false));  // a link of the panel was followed
   document.addEventListener("visibilitychange", tickActivity);

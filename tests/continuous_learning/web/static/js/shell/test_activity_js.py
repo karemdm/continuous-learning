@@ -25,14 +25,7 @@ const words = {
   "ui.activity.phase.download": "Downloading the weights", "ui.activity.waiting": "Waiting",
   "ui.activity.restarted": "Started again", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
   "ui.activity.state.done": "Done", "ui.activity.state.failed": "Failed", "ui.activity.state.cancelled": "Cancelled",
-  "ui.activity.filter.all": "All", "ui.activity.filter.active": "Active", "ui.activity.filter.done": "Done",
-  "ui.activity.filter.failed": "Failed", "ui.activity.filter.versions": "Versions", "ui.activity.filter.label": "Filter",
-  "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
-  "ui.activity.versions.made": "m{model} made", "ui.activity.versions.made_auto": "m{model} made alone",
-  "ui.activity.versions.current": "m{model} current", "ui.activity.versions.deleted": "m{model} deleted",
-  "ui.activity.versions.auto_on": "auto on", "ui.activity.versions.auto_off": "auto off",
-  "ui.activity.versions.none": "no history", "ui.activity.versions.no_project": "no project",
-  "ui.activity.versions.unreadable": "unreadable",
+  "ui.activity.cancel": "Cancel", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
   "error.disk_full": "Disk is full", "error.unknown": "Unexpected {code}",
 };
 let jobs = [];
@@ -43,12 +36,11 @@ globalThis.fetch = async (path) => {
   let data = words;
   if (url.startsWith("/api/jobs")) data = { jobs };
   else if (url === "/api/projects") data = { projects: [{ id: "p0001", name: "Cracks" }] };
-  else if (url.endsWith("/version-history")) {
-    data = { events: [{ event: "made", type: "classification", version: 1, at: "2026-12-01T10:00:00Z", auto: true }], notes: { 1: "first" } };
-  }
   return { ok: true, status: 200, headers: { get: () => null }, json: async () => data };
 };
 window.addEventListener = () => {};
+const where = { hash: "" };
+Object.defineProperty(window, "location", { value: where, configurable: true });
 Object.defineProperty(Element.prototype, "childElementCount", { get() { return this.children.length; } });
 await i18n.setLanguage("en", false);
 const make = (tag, id, parent = document.body) => {
@@ -76,7 +68,6 @@ const rows = () => list.children.map((row) => ({
   tail: row.querySelector(".activity-state")?.textContent,
   link: row.querySelector("a")?.getAttribute("href") ?? null,
 }));
-const chip = (name) => document.body.querySelector(`[data-activity-filter="${name}"]`);
 const job = (extra) => ({ id: "j1", kind: "ml_train", project: "p0001", state: "done", params: {}, progress: null, ...extra });
 """
 )
@@ -108,7 +99,7 @@ def test_a_job_that_started_again_after_a_restart_says_so():
         MODULE,
         SETUP
         + """
-        await start([job({ state: "running", resumed: 1 }), job({ id: "j2", state: "done", resumed: 1 })]);
+        await start([job({ state: "running", resumed: 1 }), job({ id: "j2", state: "queued" })]);
         return rows().map((row) => row.text);
         """,
     )
@@ -116,7 +107,7 @@ def test_a_job_that_started_again_after_a_restart_says_so():
 
 
 @needs_node
-def test_the_button_counts_the_running_and_waiting_jobs_and_running_ones_come_first():
+def test_the_button_counts_the_running_and_waiting_jobs_and_the_panel_lists_only_them_running_first():
     shown = dom_run(
         MODULE,
         SETUP
@@ -128,7 +119,7 @@ def test_the_button_counts_the_running_and_waiting_jobs_and_running_ones_come_fi
           busy: button.dataset.state, title: button.getAttribute("title") };
         """,
     )
-    assert shown["states"] == ["running", "queued", "done"]
+    assert shown["states"] == ["running", "queued"]
     assert (shown["count"], shown["hidden"], shown["busy"], shown["title"]) == (
         "2",
         False,
@@ -138,84 +129,56 @@ def test_the_button_counts_the_running_and_waiting_jobs_and_running_ones_come_fi
 
 
 @needs_node
-def test_finished_jobs_stay_with_filters_their_error_and_a_link_to_what_they_made():
+def test_a_running_job_shows_its_progress_and_cancel_asks_the_queue_and_reads_it_again():
     shown = dom_run(
         MODULE,
         SETUP
         + """
-        words["error.disk_full"] = "Disk is full";
         await start([
-          job({ id: "j1", state: "done", finished: "2026-12-01T10:00:00Z" }),
-          job({ id: "j2", kind: "import_images", state: "done" }),
-          job({ id: "j3", state: "failed", error_code: "disk_full", error_params: {} }),
-          job({ id: "j4", state: "cancelled", project: null }),
-          job({ id: "j5", state: "running" }),
+          job({ id: "j1", state: "running", progress: { done: 1, total: 4 } }),
+          job({ id: "j2", state: "queued" }),
+          job({ id: "j3", state: "failed" }),
         ]);
-        const all = rows();
-        const failedText = list.children[3].textContent;
-        chip("failed").click();
-        const failed = rows().map((row) => row.state);
-        chip("active").click();
-        const active = rows().map((row) => row.state);
-        chip("done").click();
-        const pressed = ["all", "active", "done", "failed"].map((name) => chip(name).getAttribute("aria-pressed"));
-        chip("failed").click();
+        const before = list.children.length;
+        const bar = list.children[0].querySelector("progress");
+        const cancels = list.querySelectorAll(".activity-cancel").map((node) => node.textContent);
+        const asked = [];
+        const fetched = globalThis.fetch;
+        globalThis.fetch = async (path, init) => {
+          if (init?.method === "POST") { asked.push(String(path)); jobs = [job({ id: "j2", state: "queued" })]; }
+          return fetched(path, init);
+        };
+        list.querySelector(".activity-cancel").click();
         await settle();
-        return { links: all.map((row) => row.link), failedText, failed, active, pressed, stable: rows().length };
+        return { rows: before, bar: [bar.getAttribute("value"), bar.getAttribute("max")], cancels, asked, after: rows().length };
         """,
     )
-    assert shown["links"] == [
-        None,
-        "#/p/p0001/models/runs?run=j1",
-        "#/p/p0001/data",
-        "#/p/p0001/models/runs?run=j3",
-        None,
-    ]
-    assert "Disk is full" in shown["failedText"]
-    assert shown["failed"] == ["failed", "cancelled"] and shown["active"] == ["running"]
-    assert shown["pressed"] == ["false", "false", "true", "false"]
+    assert shown["rows"] == 2 and shown["bar"] == ["1", "4"] and shown["cancels"] == ["Cancel", "Cancel"]
+    assert shown["asked"] == ["/api/jobs/j1/cancel"] and shown["after"] == 1
 
 
 @needs_node
-def test_an_empty_filter_says_so_and_a_failed_read_keeps_what_was_drawn():
+def test_with_nothing_running_the_button_opens_the_page_and_a_failed_read_keeps_what_was_drawn():
     shown = dom_run(
         MODULE,
         SETUP
         + """
+        panel.hidden = true;
         await start([job({ state: "done" })]);
-        chip("failed").click();
-        const none = list.textContent;
-        chip("all").click();
-        const kept = rows().length;
+        button.click();
+        const opened = [where.hash, panel.hidden];
+        jobs = [job({ state: "running" })];
+        document.dispatchEvent(new Event("visibilitychange"));
+        await settle();
+        button.click();
+        const withJob = [panel.hidden, rows().length];
         globalThis.fetch = async () => { throw new Error("offline"); };
         document.dispatchEvent(new Event("visibilitychange"));
         await settle();
-        return { none, kept, after: rows().length };
+        return { opened, withJob, after: rows().length };
         """,
     )
-    assert shown == {"none": "None here", "kept": 1, "after": 1}
-
-
-@needs_node
-def test_the_chip_versions_reads_the_history_only_when_chosen_or_opened_never_on_a_refresh():
-    shown = dom_run(
-        MODULE,
-        SETUP
-        + """
-        project.setCurrentProject({ id: "p0001", name: "Cracks" });
-        await start([]);
-        const reads = () => calls.filter((url) => url.endsWith("/version-history")).length;
-        const before = reads();
-        chip("versions").click();
-        await settle();
-        const chosen = reads();
-        document.dispatchEvent(new Event("visibilitychange"));
-        await settle();
-        return { before, chosen, afterRefresh: reads(), text: list.textContent, showing: list.dataset.showing };
-        """,
-    )
-    assert (shown["before"], shown["chosen"], shown["afterRefresh"]) == (0, 1, 1)
-    assert shown["showing"] == "versions" and "m1 made alone" in shown["text"] and "first" in shown["text"]
+    assert shown == {"opened": ["#/activity", True], "withJob": [False, 1], "after": 1}
 
 
 @needs_node
@@ -243,7 +206,7 @@ def test_every_state_and_filter_of_the_activity_has_a_text_in_both_languages():
         assert words["ui.activity.restarted"] and words["ui.models.run.restarted"]
         assert "version" not in words["ui.models.run.restarted_ended"]
         assert "versão" not in words["ui.models.run.restarted_ended"]
-        for name in ("all", "active", "done", "failed", "label"):
+        for name in ("all", "active", "done", "failed", "versions"):
             assert words[f"ui.activity.filter.{name}"]
         for state in ("done", "failed", "cancelled"):
             assert words[f"ui.activity.state.{state}"]
@@ -264,4 +227,4 @@ def test_the_runs_the_picker_the_dialogs_and_the_comparison_show_names_and_not_i
 
 def test_the_step_of_a_job_is_a_second_line_in_the_style_sheet():
     css = read_static("css", "shell.css")
-    assert ".activity-phase {" in css and ".activity-filters {" in css and ".activity-error {" in css
+    assert ".activity-phase {" in css and ".activity-bar {" in css and ".activity-error {" in css

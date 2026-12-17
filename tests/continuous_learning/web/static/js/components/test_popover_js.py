@@ -136,3 +136,20 @@ def test_a_press_or_the_focus_leaving_outside_closes_it_but_inside_does_not():
         "afterOutside": True,
         "afterFocusOut": True,
     }
+
+
+@needs_node
+def test_a_button_whose_guard_refuses_does_not_open_the_panel():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const [wrapper, button, panel] = ["div", "button", "div"].map((tag) => document.createElement(tag));
+        panel.hidden = true;
+        wrapper.append(button, panel);
+        const guarded = mod.createPopover({ wrapper, button, panel, canOpen: () => false });
+        button.click();
+        return { hidden: panel.hidden, open: guarded.isOpen() };
+        """,
+    )
+    assert shown == {"hidden": True, "open": False}
