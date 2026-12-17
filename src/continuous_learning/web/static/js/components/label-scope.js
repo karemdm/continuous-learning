@@ -192,6 +192,31 @@ export async function readScopeSummary(projectId, type, scope) {
 }
 
 /**
+ * Build one step button of the job strip.
+ * @param {{jobs: number[], place: number, onJob: Function}} strip - the jobs, the place of the open one and what to
+ *   call with a job number.
+ * @param {number} offset - -1 for the previous job, 1 for the next.
+ * @param {string} key - the key of the label.
+ * @param {string} iconName - the icon.
+ * @returns {HTMLElement} the button (disabled when there is no job on that side).
+ */
+function stepButton({ jobs, place, onJob }, offset, key, iconName) {
+  const target = jobs[place + offset];
+  return el(
+    "button",
+    {
+      type: "button",
+      class: "btn btn-secondary btn-icon",
+      "aria-label": t(key),
+      title: t(key),
+      disabled: target === undefined,
+      onclick: () => onJob(target),
+    },
+    icon(iconName),
+  );
+}
+
+/**
  * Build the strip of the header that names the job open on screen, with the buttons for the previous and the next
  * job (the Task and Job selects next to it change the scope).
  * @param {Object} options - what to show.
@@ -204,21 +229,8 @@ export async function readScopeSummary(projectId, type, scope) {
 export function createScopeStrip({ task, job, jobs, onJob }) {
   const place = jobs.indexOf(job);
   const text = t("ui.label.scope.job", { task: task.name, job, position: formatNumber(place + 1), total: formatNumber(jobs.length) });
-  const step = (offset, key, iconName) => {
-    const target = jobs[place + offset];
-    return el(
-      "button",
-      {
-        type: "button",
-        class: "btn btn-secondary btn-icon",
-        "aria-label": t(key),
-        title: t(key),
-        disabled: target === undefined,
-        onclick: () => onJob(target),
-      },
-      icon(iconName),
-    );
-  };
+  const strip = { jobs, place, onJob };
+  const step = (offset, key, iconName) => stepButton(strip, offset, key, iconName);
   return el(
     "div",
     { class: "label-scope", role: "group", "aria-label": t("ui.label.scope.label") },

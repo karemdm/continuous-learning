@@ -25,6 +25,28 @@ export function searchQuery(text) {
 }
 
 /**
+ * Apply the text now, when it differs from the one the grid shows.
+ * @param {{input: HTMLInputElement, applied: string, timer: number, onChange: Function}} box - the state of the box.
+ */
+function applySearch(box) {
+  window.clearTimeout(box.timer);
+  const next = box.input.value.trim();
+  if (next !== box.applied) {
+    box.applied = next;
+    box.onChange(next);
+  }
+}
+
+/**
+ * Write the texts of the box in the current language.
+ * @param {HTMLInputElement} input - the field.
+ */
+function paintSearch(input) {
+  input.setAttribute("aria-label", t("ui.data.search"));
+  input.setAttribute("placeholder", t("ui.data.search_placeholder"));
+}
+
+/**
  * Create the search box.
  * @param {Object} options - how it works.
  * @param {Function} options.onChange - called with the trimmed text when it changed and the person paused typing
@@ -34,8 +56,6 @@ export function searchQuery(text) {
  *   texts again after a language change).
  */
 export function createImageSearch({ onChange }) {
-  let applied = "";
-  let timer = 0;
   const input = el("input", {
     type: "search",
     class: "input image-search-input",
@@ -47,22 +67,11 @@ export function createImageSearch({ onChange }) {
     enterkeyhint: "search",
   });
   const element = el("div", { class: "field image-search" }, input);
-
-  /**
-   * Apply the text now, when it differs from the one the grid shows.
-   */
-  function apply() {
-    window.clearTimeout(timer);
-    const next = input.value.trim();
-    if (next !== applied) {
-      applied = next;
-      onChange(next);
-    }
-  }
-
+  const box = { input, applied: "", timer: 0, onChange };
+  const apply = () => applySearch(box);
   input.addEventListener("input", () => {
-    window.clearTimeout(timer);
-    timer = window.setTimeout(apply, SEARCH_DELAY_MS);
+    window.clearTimeout(box.timer);
+    box.timer = window.setTimeout(apply, SEARCH_DELAY_MS);
   });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
@@ -76,27 +85,19 @@ export function createImageSearch({ onChange }) {
     }
   });
   input.addEventListener("search", apply);  // the clear button of the browser
-
-  /**
-   * Write the texts in the current language.
-   */
-  function refresh() {
-    input.setAttribute("aria-label", t("ui.data.search"));
-    input.setAttribute("placeholder", t("ui.data.search_placeholder"));
-  }
-
+  const refresh = () => paintSearch(input);
   refresh();
   return {
     element,
-    text: () => applied,
+    text: () => box.applied,
     clear() {
       input.value = "";
       apply();
     },
     set(text) {
-      window.clearTimeout(timer);
+      window.clearTimeout(box.timer);
       input.value = text;
-      applied = text.trim();
+      box.applied = text.trim();
     },
     refresh,
   };

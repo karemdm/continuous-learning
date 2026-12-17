@@ -38,6 +38,33 @@ function fill(used, perClass, labeled, total) {
 }
 
 /**
+ * Draw the numbers.
+ * @param {Object} p - the block: the `summary` and `classes` shown, the `words` function and `hint` key, and the
+ *   `element`, `text`, `bar` and `legend` it draws into.
+ */
+function paintProgress(p) {
+  const { summary, classes, words, hint, element, text, bar, legend } = p;
+  const { total_images: total, labeled, per_class: perClass } = summary;
+  const done = total > 0 && labeled === total;
+  element.setAttribute("aria-label", t("ui.label.progress.title"));
+  const sentence = progressSentence(labeled, total);
+  text.title = words(hint);
+  text.replaceChildren(...[done ? el("span", { class: "progress-done" }, icon("check"), t("ui.label.progress.done")) : null, sentence].filter(Boolean));
+  bar.setAttribute("aria-label", t("ui.label.progress.title"));
+  bar.setAttribute("aria-valuemax", String(total));
+  bar.setAttribute("aria-valuenow", String(labeled));
+  bar.setAttribute("aria-valuetext", sentence);
+  const used = classes.filter((item) => (perClass[item.id] ?? 0) > 0);
+  bar.replaceChildren(fill(used, perClass, labeled, total), el("span", { class: "progress-rest", title: t("ui.label.progress.unlabeled", { count: summary.unlabeled }) }));
+  const top = [...used].sort((a, b) => perClass[b.id] - perClass[a.id]).slice(0, LEGEND_MAX);
+  legend.replaceChildren(
+    ...[...top.map((item) =>
+      el("li", { class: "progress-class", style: `--c: ${item.color}` }, classSwatch(item), el("span", { class: "progress-class-name", text: item.name }), el("strong", { text: formatNumber(perClass[item.id]) })),
+    ), used.length > top.length ? el("li", { class: "progress-more muted", text: t("ui.label.progress.more", { count: used.length - top.length }) }) : null].filter(Boolean),
+  );
+}
+
+/**
  * Create the progress block.
  * @param {Object} options - how it works.
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
@@ -47,37 +74,13 @@ function fill(used, perClass, labeled, total) {
  * @returns {Object} the block: `element`, `update(summary)`, `setClasses(classes)` and `refresh()`.
  */
 export function createLabelProgress({ classes: initial, legend: withLegend = true, words = t, hint = "ui.label.progress.hint" }) {
-  let classes = initial;
-  let summary = { total_images: 0, labeled: 0, unlabeled: 0, per_class: {} };
   const text = el("p", { class: "progress-text", "aria-live": "polite" });
   const bar = el("div", { class: "progress-bar", role: "progressbar", "aria-valuemin": "0" });
   const legend = el("ul", { class: "progress-legend" });
   const element = el("section", { class: "progress", "aria-label": t("ui.label.progress.title") }, text, bar, ...(withLegend ? [legend] : []));
 
-  /**
-   * Draw the numbers.
-   */
-  function paint() {
-    const { total_images: total, labeled, per_class: perClass } = summary;
-    const done = total > 0 && labeled === total;
-    element.setAttribute("aria-label", t("ui.label.progress.title"));
-    const sentence = progressSentence(labeled, total);
-    text.title = words(hint);
-    text.replaceChildren(...[done ? el("span", { class: "progress-done" }, icon("check"), t("ui.label.progress.done")) : null, sentence].filter(Boolean));
-    bar.setAttribute("aria-label", t("ui.label.progress.title"));
-    bar.setAttribute("aria-valuemax", String(total));
-    bar.setAttribute("aria-valuenow", String(labeled));
-    bar.setAttribute("aria-valuetext", sentence);
-    const used = classes.filter((item) => (perClass[item.id] ?? 0) > 0);
-    bar.replaceChildren(fill(used, perClass, labeled, total), el("span", { class: "progress-rest", title: t("ui.label.progress.unlabeled", { count: summary.unlabeled }) }));
-    const top = [...used].sort((a, b) => perClass[b.id] - perClass[a.id]).slice(0, LEGEND_MAX);
-    legend.replaceChildren(
-      ...[...top.map((item) =>
-        el("li", { class: "progress-class", style: `--c: ${item.color}` }, classSwatch(item), el("span", { class: "progress-class-name", text: item.name }), el("strong", { text: formatNumber(perClass[item.id]) })),
-      ), used.length > top.length ? el("li", { class: "progress-more muted", text: t("ui.label.progress.more", { count: used.length - top.length }) }) : null].filter(Boolean),
-    );
-  }
-
+  const block = { classes: initial, summary: { total_images: 0, labeled: 0, unlabeled: 0, per_class: {} }, words, hint, element, text, bar, legend };
+  const paint = () => paintProgress(block);
   paint();
   return {
     element,
@@ -86,7 +89,7 @@ export function createLabelProgress({ classes: initial, legend: withLegend = tru
      * @param {Object} next - the answer of `GET /api/projects/{id}/types/{type}/labels/summary`.
      */
     update(next) {
-      summary = next;
+      block.summary = next;
       paint();
     },
     /**
@@ -94,7 +97,7 @@ export function createLabelProgress({ classes: initial, legend: withLegend = tru
      * @param {Array<{id: string, name: string, color: string}>} next - the classes.
      */
     setClasses(next) {
-      classes = next;
+      block.classes = next;
       paint();
     },
     refresh: paint,

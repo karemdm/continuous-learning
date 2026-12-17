@@ -69,6 +69,16 @@ export function idsEmptyText(text) {
 }
 
 /**
+ * Write the texts of the chip.
+ * @param {{count: number, query: string, label: HTMLElement, clear: HTMLElement}} chip - the state and the two
+ *   elements that show it.
+ */
+function paintChip({ count, query, label, clear }) {
+  label.textContent = query === "" ? t("ui.data.ids.chip", { count }) : t("ui.text_search.chip", { count, query });
+  clear.textContent = t("ui.data.ids.clear");
+}
+
+/**
  * Create the chip.
  * @param {Object} options - how it works.
  * @param {Function} options.onClear - called when the person clears the filter.
@@ -77,30 +87,20 @@ export function idsEmptyText(text) {
  *   (write its texts again after a language change).
  */
 export function createIdsChip({ onClear }) {
-  let count = 0;
-  let query = "";
   const label = el("span", { class: "ids-chip-text" });
   const clear = el("button", { type: "button", class: "btn btn-ghost btn-sm ids-chip-clear" });
+  const chip = { count: 0, query: "", label, clear };
   const element = el("div", { class: "ids-chip", role: "group" }, el("span", { class: "chip" }, label), clear);
   element.hidden = true;
   clear.addEventListener("click", () => onClear());
-
-  /**
-   * Write the texts.
-   */
-  function refresh() {
-    label.textContent = query === "" ? t("ui.data.ids.chip", { count }) : t("ui.text_search.chip", { count, query });
-    clear.textContent = t("ui.data.ids.clear");
-  }
-
   return {
     element,
     set(ids, text = "") {
-      count = ids.length;
-      query = text;
-      element.hidden = count === 0;
-      refresh();
+      chip.count = ids.length;
+      chip.query = text;
+      element.hidden = chip.count === 0;
+      paintChip(chip);
     },
-    refresh,
+    refresh: () => paintChip(chip),
   };
 }

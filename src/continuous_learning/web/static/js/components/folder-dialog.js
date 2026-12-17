@@ -37,6 +37,53 @@ function closeThenOpen(close, open) {
 }
 
 /**
+ * Ask the server to import the folder.
+ * @param {Object} form - the dialog: `projectId`, `offerMasks`, the `input`, `error` and `masks` elements, the task
+ *   `fields`, the folder `warning` and `onStarted` (see `folderDialog`).
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the server refused the path.
+ */
+async function startImport({ projectId, offerMasks, input, error, masks, fields, warning, onStarted }) {
+  error.textContent = "";
+  input.removeAttribute("aria-invalid");
+  const path = input.value.trim();
+  if (path === "") {
+    error.textContent = t("ui.data.folder.empty");
+    input.setAttribute("aria-invalid", "true");
+    input.focus();
+    return false;
+  }
+  if (!fields.validate()) {
+    return false;
+  }
+  try {
+    const job = await api(`/api/projects/${projectId}/images/import-folder`, {
+      method: "POST",
+      body: { path, detect_masks: offerMasks && masks.checked, confirmed: warning.confirmed(path), ...fields.values() },
+      quiet: true,
+    });
+    fields.remember();
+    writeSetting(STORAGE_KEY, path);
+    if (offerMasks) {
+      writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
+    }
+    window.setTimeout(() => onStarted(job), 0);
+    return undefined;
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    if (fields.showError(failure, errorText(failure))) {
+      return false;
+    }
+    error.textContent = errorText(failure);
+    warning.note(failure, path);
+    input.setAttribute("aria-invalid", "true");
+    input.focus();
+    return false;
+  }
+}
+
+/**
  * Open the dialog.
  * @param {string} projectId - the project that receives the images.
  * @param {Array<{name: string}>} tasks - the tasks of the project (for the suggested name and the name check).
@@ -76,50 +123,8 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true, ope
   /** @type {{close: Function}} */
   let dialog = null;
 
-  /**
-   * Ask the server to import the folder.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the server refused the path.
-   */
-  async function start() {
-    error.textContent = "";
-    input.removeAttribute("aria-invalid");
-    const path = input.value.trim();
-    if (path === "") {
-      error.textContent = t("ui.data.folder.empty");
-      input.setAttribute("aria-invalid", "true");
-      input.focus();
-      return false;
-    }
-    if (!fields.validate()) {
-      return false;
-    }
-    try {
-      const job = await api(`/api/projects/${projectId}/images/import-folder`, {
-        method: "POST",
-        body: { path, detect_masks: offerMasks && masks.checked, confirmed: warning.confirmed(path), ...fields.values() },
-        quiet: true,
-      });
-      fields.remember();
-      writeSetting(STORAGE_KEY, path);
-      if (offerMasks) {
-        writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
-      }
-      window.setTimeout(() => onStarted(job), 0);
-      return undefined;
-    } catch (failure) {
-      if (!(failure instanceof ApiError)) {
-        throw failure;
-      }
-      if (fields.showError(failure, errorText(failure))) {
-        return false;
-      }
-      error.textContent = errorText(failure);
-      warning.note(failure, path);
-      input.setAttribute("aria-invalid", "true");
-      input.focus();
-      return false;
-    }
-  }
+  const form = { projectId, offerMasks, input, error, masks, fields, warning, onStarted };
+  const start = () => startImport(form);
 
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
