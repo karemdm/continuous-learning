@@ -1,18 +1,142 @@
-import json
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 
-from tests.continuous_learning.web.page_helpers import read_static
+MODULE = ("components", "data", "data-selection.js")
+DATA = STATIC_DIR.joinpath("js", "components", "data").as_uri()
 
-from continuous_learning.web.pages import STATIC_DIR
+PAGE = """
+const { createState } = await import("DATA_URL/data-state.js");
+const calls = [];
+const requests = [];
+globalThis.CSS = { escape: (v) => String(v) };
+globalThis.location = { hash: "#/p/p1/data" };
+globalThis.history = { replaceState: (_a, _b, hash) => { location.hash = hash; } };
+let jobs = [];
+globalThis.fetch = async (url, init = {}) => {
+  requests.push({ url: String(url), method: init.method ?? "GET" });
+  const data = String(url).startsWith("/api/jobs") ? { jobs } : {};
+  return { ok: true, status: 200, json: async () => data, headers: new Headers() };
+};
+const root = document.createElement("div");
+for (const id of ["data-report", "data-busy", "data-search-input", "filters-chips", "filters-toggle",
+  "filters-count",
+  "data-loading", "data-empty", "data-tabs", "data-library", "data-tasks", "data-curation", "data-actions",
+  "data-tab-tasks-count", "data-tab-images-count", "library-nomatch", "library-nomatch-text",
+  "library-nomatch-action", "library-count", "select-all", "selection-count", "selection-bar",
+    "selection-open",
+  "selection-clear", "selection-remove", "selection-export", "selection-export-text", "selection-label",
+  "selection-label-text", "selection-reserve", "selection-reserve-text", "selection-promote",
+  "selection-promote-text", "selection-remove-text", "data-project", "drop-project", "data-type-hint"]) {
+  const node = document.createElement(id === "filters-chips" ? "ul" : "div");
+  node.id = id;
+  root.append(node);
+}
+const log = (name) => (...args) => { calls.push([name, ...args]); };
+const project = { id: "p1", name: "Flowers", type: "classification", classes: [] };
+const s = createState({ root, project, signal: new AbortController().signal });
+s.info = { total: 4, loaded: 4, selected: 0, hasMore: false, loading: false, failed: false };
+s.grid = { setScope: log("grid.setScope"), reload: async (...a) => { calls.push(["grid.reload", ...a]); },
+  selectedImages: () => [], markNew: async (...a) => { calls.push(["grid.markNew", ...a]); },
+  setClasses: log("grid.setClasses") };
+s.filters = { set: log("filters.set"), announce: log("filters.announce"),
+  setClasses: log("filters.setClasses") };
+s.taskPanel = { setViewing: log("taskPanel.setViewing"),
+  reload: async () => { calls.push(["taskPanel.reload"]); } };
+s.scopeBar = { element: document.createElement("div"), set: log("scopeBar.set"), setTasks: () => false };
+s.reviewFilter = { setCounts: log("reviewFilter.setCounts"), set: log("reviewFilter.set"),
+  state: () => ({}) };
+s.referenceBar = { reload: log("referenceBar.reload"), setActive: log("referenceBar.setActive") };
+s.progress = { hide: log("progress.hide"), update: log("progress.update") };
+s.learn = { refresh: log("learn.refresh") };
+s.inLabel = document.createElement("span");
+const settle = async () => { for (let i = 0; i < 8; i++) { await tick(); } };
+const asked = (part) => requests.some((r) => r.url.includes(part));
+const toasts = document.createElement("div");
+toasts.id = "toasts";
+document.body.append(toasts);
+const trash = document.createElement("button");
+trash.id = "data-trash";
+root.append(trash);
+const sent = [];
+globalThis.fetch = async (url, init = {}) => {
+  const body = init.body ? JSON.parse(init.body) : null;
+  requests.push({ url: String(url), method: init.method ?? "GET", body });
+  sent.push({ url: String(url), method: init.method ?? "GET", body });
+  const data = String(url).includes("/images") ? { ids: body.ids, removed: body.ids } : {};
+  return { ok: true, status: 200, json: async () => data, headers: new Headers() };
+};
+Object.assign(s.grid, {
+  selectedIds: () => ["i1", "i2"], clearSelection: () => calls.push(["grid.clearSelection"]),
+  selectAll: () => calls.push(["grid.selectAll"]), removeIds: (ids) => calls.push(["grid.removeIds", ids]),
+  state: () => ({ loaded: 2, total: 2 }), activeIndex: () => 0, focusIndex: () => {},
+});
+s.project = { ...s.project, name: "Flowers" };
+mod.wireSelection(s);
+const dialog = () => document.querySelector("dialog");
+const button = (label) => dialog().querySelectorAll("button").find((b) => b.textContent === label);
+const click = (id) => root.querySelector(`#${id}`).click();
+""".replace("DATA_URL", DATA)
 
 
-def test_removing_images_from_the_project_refreshes_the_chips_and_says_what_each_choice_does():
-    # the chips (To label, To review, Labeled) kept the old count after "Move to trash"
-    selection = read_static("js", "components", "data", "data-selection.js")
-    removing = selection[
-        selection.index("async function removeImages") : selection.index("function confirmRemove")
-    ]
-    assert "s.grid.removeIds(answer.removed);" in removing and "readReview(s);" in removing
-    assert 't("ui.data.remove.mode_good_hint")' in selection
-    for language in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert texts["ui.data.remove.mode_trash_hint"] and texts["ui.data.remove.mode_good_hint"]
+@needs_node
+def test_select_all_shown_selects_and_clears_depending_on_what_is_selected():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.info = { ...s.info, loaded: 4, selected: 1 };
+        click("select-all");
+        s.info = { ...s.info, loaded: 4, selected: 4 };
+        click("select-all");
+        click("selection-clear");
+        return calls.filter((c) => c[0].startsWith("grid.") && c[0] !== "grid.reload").map((c) => c[0]);
+        """,
+    )
+    assert shown == ["grid.selectAll", "grid.clearSelection", "grid.clearSelection"]
+
+
+@needs_node
+def test_removing_images_moves_them_to_the_trash_and_refreshes_the_chips():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        click("selection-remove");
+        const confirmLabel = dialog().querySelector(".btn-danger").textContent;
+        const hints = dialog().textContent;
+        dialog().querySelector(".btn-danger").click();
+        await settle();
+        return { confirmLabel, hints: [hints.includes("ui.data.remove.mode_trash_hint"),
+          hints.includes("ui.data.remove.mode_good_hint")],
+                 sent: sent.map((r) => [r.method, r.url, r.body]),
+                   removed: calls.find((c) => c[0] === "grid.removeIds")[1],
+                 names: calls.map((c) => c[0]), summary: asked("/labels/summary"), marks: asked("/marks") };
+        """,
+    )
+    assert shown["confirmLabel"] == "ui.data.remove.confirm_trash"
+    assert shown["hints"] == [True, True]
+    assert shown["sent"][0] == ["POST", "/api/projects/p1/images/trash", {"ids": ["i1", "i2"]}]
+    assert shown["removed"] == ["i1", "i2"]
+    assert shown["summary"] is True
+    for step in ("taskPanel.reload", "referenceBar.reload", "learn.refresh"):
+        assert step in shown["names"]
+
+
+@needs_node
+def test_choosing_to_delete_for_good_changes_the_button_and_the_request():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        click("selection-remove");
+        const good = dialog().querySelector("#remove-mode-good");
+        good.checked = true;
+        dialog().querySelector(".form").dispatchEvent(new Event("change", { bubbles: true }));
+        const label = dialog().querySelector(".btn-danger").textContent;
+        dialog().querySelector(".btn-danger").click();
+        await settle();
+        return { label, sent: sent.map((r) => [r.method, r.url, r.body]) };
+        """,
+    )
+    assert shown["label"] == "ui.data.remove.confirm_good"
+    assert shown["sent"][0] == ["DELETE", "/api/projects/p1/images?purge=true", {"ids": ["i1", "i2"]}]

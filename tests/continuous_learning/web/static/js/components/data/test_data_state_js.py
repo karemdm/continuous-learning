@@ -1,4 +1,5 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_data_page
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 from continuous_learning.web.pages import STATIC_DIR
 
@@ -9,8 +10,45 @@ def test_the_tab_of_data_is_remembered_per_project():
     assert keys == ["data_tab_p0001", "data_tab_p0002"]
 
 
-def test_no_part_of_the_app_writes_the_tab_of_data_under_one_key_for_every_project():
-    assert "writeSetting(TAB_KEY" not in read_data_page() and "readSetting(TAB_KEY" not in read_data_page()
+@needs_node
+def test_a_project_opens_on_its_own_remembered_tab_and_another_project_starts_on_images():
+    shown = dom_run(
+        ("components", "data", "data-state.js"),
+        """
+        globalThis.location = { hash: "#/p/p0001/data" };
+        globalThis.history = { replaceState() {} };
+        localStorage.setItem("cl." + mod.tabKey("p0001"), "tasks");
+        const open = (id) => mod.createState({ root: document.createElement("div"),
+          project: { id, name: id, type: "classification", classes: [] },
+            signal: new AbortController().signal });
+        return [open("p0001").tab, open("p0002").tab];
+        """,
+    )
+    assert shown == ["tasks", "images"]
+
+
+@needs_node
+def test_a_link_with_notes_or_issues_presses_the_chip_once_and_the_grid_asks_for_them():
+    shown = dom_run(
+        ("components", "data", "data-state.js"),
+        """
+        globalThis.location = { hash: "#/p/p0001/data?notes=1&issues=1" };
+        globalThis.history = { replaceState: (_a, _b, hash) => { location.hash = hash; } };
+        const s = mod.createState({ root: document.createElement("div"),
+          project: { id: "p0001", name: "P", type: "detection", classes: [] },
+            signal: new AbortController().signal });
+        s.tags = { names: ["night"], mode: "any" };
+        return { marks: s.marks, hash: location.hash, query: mod.gridScope(s, { task: null, job: null }) };
+        """,
+    )
+    assert shown["marks"]["notes"] is True and shown["marks"]["issues"] is True
+    assert "notes=1" not in shown["hash"] and "issues=1" not in shown["hash"]
+    assert shown["query"] == {
+        "type": "detection",
+        "tag": ["night"],
+        "geometry_issues": "true",
+        "open_notes": "true",
+    }
 
 
 @needs_node

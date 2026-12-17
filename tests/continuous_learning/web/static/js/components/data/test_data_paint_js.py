@@ -1,30 +1,149 @@
 import json
 
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 
 from continuous_learning.core.errors import texts
-from continuous_learning.web.pages import STATIC_DIR
+
+MODULE = ("components", "data", "data-paint.js")
+DATA = STATIC_DIR.joinpath("js", "components", "data").as_uri()
+
+PAGE = """
+const { createState } = await import("DATA_URL/data-state.js");
+const calls = [];
+const requests = [];
+globalThis.CSS = { escape: (v) => String(v) };
+globalThis.location = { hash: "#/p/p1/data" };
+globalThis.history = { replaceState: (_a, _b, hash) => { location.hash = hash; } };
+let jobs = [];
+globalThis.fetch = async (url, init = {}) => {
+  requests.push({ url: String(url), method: init.method ?? "GET" });
+  const data = String(url).startsWith("/api/jobs") ? { jobs } : {};
+  return { ok: true, status: 200, json: async () => data, headers: new Headers() };
+};
+const root = document.createElement("div");
+for (const id of ["data-report", "data-busy", "data-search-input", "filters-chips", "filters-toggle",
+  "filters-count",
+  "data-loading", "data-empty", "data-tabs", "data-library", "data-tasks", "data-curation", "data-actions",
+  "data-tab-tasks-count", "data-tab-images-count", "library-nomatch", "library-nomatch-text",
+  "library-nomatch-action", "library-count", "select-all", "selection-count", "selection-bar",
+    "selection-open",
+  "selection-clear", "selection-remove", "selection-export", "selection-export-text", "selection-label",
+  "selection-label-text", "selection-reserve", "selection-reserve-text", "selection-promote",
+  "selection-promote-text", "selection-remove-text", "data-project", "drop-project", "data-type-hint"]) {
+  const node = document.createElement(id === "filters-chips" ? "ul" : "div");
+  node.id = id;
+  root.append(node);
+}
+const log = (name) => (...args) => { calls.push([name, ...args]); };
+const project = { id: "p1", name: "Flowers", type: "classification", classes: [] };
+const s = createState({ root, project, signal: new AbortController().signal });
+s.info = { total: 4, loaded: 4, selected: 0, hasMore: false, loading: false, failed: false };
+s.grid = { setScope: log("grid.setScope"), reload: async (...a) => { calls.push(["grid.reload", ...a]); },
+  selectedImages: () => [], markNew: async (...a) => { calls.push(["grid.markNew", ...a]); },
+  setClasses: log("grid.setClasses") };
+s.filters = { set: log("filters.set"), announce: log("filters.announce"),
+  setClasses: log("filters.setClasses") };
+s.taskPanel = { setViewing: log("taskPanel.setViewing"),
+  reload: async () => { calls.push(["taskPanel.reload"]); } };
+s.scopeBar = { element: document.createElement("div"), set: log("scopeBar.set"), setTasks: () => false };
+s.reviewFilter = { setCounts: log("reviewFilter.setCounts"), set: log("reviewFilter.set"),
+  state: () => ({}) };
+s.referenceBar = { reload: log("referenceBar.reload"), setActive: log("referenceBar.setActive") };
+s.progress = { hide: log("progress.hide"), update: log("progress.update") };
+s.learn = { refresh: log("learn.refresh") };
+s.inLabel = document.createElement("span");
+const settle = async () => { for (let i = 0; i < 8; i++) { await tick(); } };
+const asked = (part) => requests.some((r) => r.url.includes(part));
+const text = (id) => root.querySelector(`#${id}`).textContent;
+const hidden = (id) => root.querySelector(`#${id}`).hidden;
+"""
+PAGE = PAGE.replace("DATA_URL", DATA)
 
 
 @needs_node
 def test_select_all_shown_becomes_clear_selection_when_every_shown_image_is_selected():
-    # the button turned disabled and only the selection bar could clear the selection
-    expression = "[[5, 5], [5, 2], [0, 0]].map(([n, k])=> allShownSelected({info: {loaded: n, selected: k}}))"
-    module = ("components", "data", "data-paint.js")
-    assert node_json(module, "allShownSelected", expression) == [True, False, False]
-    paint = read_static("js", "components", "data", "data-paint.js")
-    assert '"ui.data.selection.clear_all" : "ui.data.selection.select_all"' in paint
-    assert "selectAll.disabled = loaded === 0;" in paint
-    selection = read_static("js", "components", "data", "data-selection.js")
-    assert "(allShownSelected(s) ? grid.clearSelection() : grid.selectAll())" in selection
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const out = [];
+        for (const [loaded, selected] of [[5, 5], [5, 2], [0, 0]]) {
+          s.info = { ...s.info, total: loaded, loaded, selected };
+          mod.paint(s);
+          const button = root.querySelector("#select-all");
+          out.push([mod.allShownSelected(s), button.textContent, button.disabled, hidden("selection-bar")]);
+        }
+        return out;
+        """,
+    )
+    assert shown == [
+        [True, "ui.data.selection.clear_all", False, False],
+        [False, "ui.data.selection.select_all", False, False],
+        [False, "ui.data.selection.select_all", True, True],
+    ]
     assert texts("en")["ui.data.selection.clear_all"] == "Clear selection ({count})"
     assert texts("pt")["ui.data.selection.clear_all"] == "Limpar seleção ({count})"
 
 
+@needs_node
 def test_the_data_header_says_how_many_images_are_kept_to_measure():
-    # the progress leaves the reference images out, so the header names them to make the numbers add up
-    paint = read_static("js", "components", "data", "data-paint.js")
-    assert "ui.data.count.references" in paint and "ui.labeled.report.reference_hint" in paint
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.settled = true;
+        s.tasksKnown = true;
+        s.projectImages = 10;
+        s.tasks = [{ id: 1, labeled: 2, references: 3 }];
+        mod.paint(s);
+        const withReferences = [text("data-project"), root.querySelector("#data-project").title];
+        s.tasks = [{ id: 1, labeled: 2, references: 0 }];
+        mod.paint(s);
+        return [withReferences, text("data-project"), root.querySelector("#data-project").title];
+        """,
+    )
+    kept, plain, plain_title = shown[0], shown[1], shown[2]
+    assert "ui.data.count.references" in kept[0] and kept[1] == "ui.labeled.report.reference_hint"
+    assert "ui.data.count.references" not in plain and plain_title == ""
     for language in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert "{number}" in texts["ui.data.count.references"]
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "{number}" in words["ui.data.count.references"]
+
+
+@needs_node
+def test_an_empty_list_says_why_and_offers_the_way_out_of_each_filter():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.settled = true;
+        s.info = { ...s.info, total: 0, loaded: 0, selected: 0 };
+        const out = {};
+        s.tags = { names: ["night"], mode: "any" };
+        mod.paint(s);
+        out.tags = [text("library-nomatch-text"), text("library-nomatch-action"), hidden("library-nomatch")];
+        s.tags = { names: [], mode: "any" };
+        s.marks = { flagged: true, checked: null, issues: false, notes: false };
+        mod.paint(s);
+        out.flags = [text("library-nomatch-text"), text("library-nomatch-action")];
+        s.marks = { flagged: false, checked: null, issues: true, notes: false };
+        mod.paint(s);
+        out.checks = text("library-nomatch-text");
+        s.marks = { flagged: false, checked: null, issues: false, notes: false };
+        s.nameText = "rose";
+        mod.paint(s);
+        out.search = [text("library-nomatch-text"), text("library-nomatch-action")];
+        s.nameText = "";
+        s.filter = { kind: "all", classIds: [] };
+        s.info = { ...s.info, total: 3, loaded: 3 };
+        mod.paint(s);
+        out.shown = hidden("library-nomatch");
+        return out;
+        """,
+    )
+    assert shown["tags"] == ["ui.tags.nomatch", "ui.tags.nomatch_clear", False]
+    assert shown["flags"] == ["ui.flags.nomatch", "ui.flags.nomatch_clear"]
+    assert shown["checks"] == "ui.checks.nomatch"
+    assert shown["search"] == ["ui.data.search_empty", "ui.data.search_clear"]
+    assert shown["shown"] is True

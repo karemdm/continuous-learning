@@ -1,8 +1,94 @@
 import re
 
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, node_json
 
 from continuous_learning.core.errors import texts
+
+MODULE = ("components", "data", "data-views.js")
+DATA = STATIC_DIR.joinpath("js", "components", "data").as_uri()
+
+PAGE = """
+const { createState } = await import("DATA_URL/data-state.js");
+const calls = [];
+const requests = [];
+globalThis.CSS = { escape: (v) => String(v) };
+globalThis.location = { hash: "#/p/p1/data" };
+globalThis.history = { replaceState: (_a, _b, hash) => { location.hash = hash; } };
+let jobs = [];
+globalThis.fetch = async (url, init = {}) => {
+  requests.push({ url: String(url), method: init.method ?? "GET" });
+  const data = String(url).startsWith("/api/jobs") ? { jobs } : {};
+  return { ok: true, status: 200, json: async () => data, headers: new Headers() };
+};
+const root = document.createElement("div");
+for (const id of ["data-report", "data-busy", "data-search-input", "filters-chips", "filters-toggle",
+  "filters-count",
+  "data-loading", "data-empty", "data-tabs", "data-library", "data-tasks", "data-curation", "data-actions",
+  "data-tab-tasks-count", "data-tab-images-count", "library-nomatch", "library-nomatch-text",
+  "library-nomatch-action", "library-count", "select-all", "selection-count", "selection-bar",
+    "selection-open",
+  "selection-clear", "selection-remove", "selection-export", "selection-export-text", "selection-label",
+  "selection-label-text", "selection-reserve", "selection-reserve-text", "selection-promote",
+  "selection-promote-text", "selection-remove-text", "data-project", "drop-project", "data-type-hint"]) {
+  const node = document.createElement(id === "filters-chips" ? "ul" : "div");
+  node.id = id;
+  root.append(node);
+}
+const log = (name) => (...args) => { calls.push([name, ...args]); };
+const project = { id: "p1", name: "Flowers", type: "classification", classes: [] };
+const s = createState({ root, project, signal: new AbortController().signal });
+s.info = { total: 4, loaded: 4, selected: 0, hasMore: false, loading: false, failed: false };
+s.grid = { setScope: log("grid.setScope"), reload: async (...a) => { calls.push(["grid.reload", ...a]); },
+  selectedImages: () => [], markNew: async (...a) => { calls.push(["grid.markNew", ...a]); },
+  setClasses: log("grid.setClasses") };
+s.filters = { set: log("filters.set"), announce: log("filters.announce"),
+  setClasses: log("filters.setClasses") };
+s.taskPanel = { setViewing: log("taskPanel.setViewing"),
+  reload: async () => { calls.push(["taskPanel.reload"]); } };
+s.scopeBar = { element: document.createElement("div"), set: log("scopeBar.set"), setTasks: () => false };
+s.reviewFilter = { setCounts: log("reviewFilter.setCounts"), set: log("reviewFilter.set"),
+  state: () => ({}) };
+s.referenceBar = { reload: log("referenceBar.reload"), setActive: log("referenceBar.setActive") };
+s.progress = { hide: log("progress.hide"), update: log("progress.update") };
+s.learn = { refresh: log("learn.refresh") };
+s.inLabel = document.createElement("span");
+const settle = async () => { for (let i = 0; i < 8; i++) { await tick(); } };
+const asked = (part) => requests.some((r) => r.url.includes(part));
+const toasts = document.createElement("div");
+toasts.id = "toasts";
+document.body.append(toasts);
+let saved = [{ id: "v1", name: "Night cats", filter: { kind: "class", class_ids: ["c1"], level: null,
+  include_reference: false, tags: ["night"], tag_mode: "any", search: "" } }];
+const sent = [];
+globalThis.fetch = async (url, init = {}) => {
+  const body = init.body ? JSON.parse(init.body) : null;
+  requests.push({ url: String(url), method: init.method ?? "GET", body });
+  const method = init.method ?? "GET";
+  let data = {};
+  if (String(url).endsWith("/views") && method === "GET") {
+    data = { views: saved };
+  } else if (method === "POST") {
+    sent.push(body);
+    saved.push({ id: "v2", name: body.name, filter: body.filter });
+    data = { id: "v2", name: body.name };
+  }
+  return { ok: true, status: 200, json: async () => data, headers: new Headers() };
+};
+const classes = [{ id: "c1", name: "cat" }, { id: "c2", name: "dog" }];
+s.classes = classes;
+s.project = { ...s.project, classes };
+s.tagFilter = { element: document.createElement("div"), set: (chosen) => calls.push(["tagFilter.set",
+  chosen]) };
+s.imageSearch = { set: (text) => calls.push(["imageSearch.set", text]) };
+s.search = { showName: () => calls.push(["search.showName"]) };
+root.append(s.tagFilter.element);
+mod.buildViews(s);
+await mod.restoreView(s);
+const button = () => root.querySelector(".data-views-button");
+const panel = () => root.querySelector(".data-views-panel");
+const dialog = () => document.querySelector("dialog");
+""".replace("DATA_URL", DATA)
 
 
 @needs_node
@@ -30,6 +116,109 @@ def test_a_view_keeps_the_filters_of_the_data_page_and_matches_them_again():
     ]
 
 
+@needs_node
+def test_the_views_button_opens_a_panel_that_explains_saved_filters_and_lists_them():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const label = [root.querySelector(".data-views-label").textContent, button().title];
+        button().click();
+        const help = panel().querySelector(".data-views-help").textContent;
+        const rows = panel().querySelectorAll(".data-views-name").map((n) => n.textContent);
+        const hint = panel().querySelector(".data-views-hint")?.textContent;
+        const save = panel().querySelector(".data-views-save").disabled;
+        s.filter = { kind: "class", classIds: ["c2"] };
+        button().click();
+        button().click();
+        return { label, help, rows, hint, save, enabled: panel().querySelector(".data-views-save").disabled,
+                 requested: asked("/api/projects/p1/views") };
+        """,
+    )
+    assert shown["label"] == ["ui.views.button", "ui.views.tooltip"]
+    assert shown["help"] == "ui.views.help" and shown["rows"] == ["Night cats"]
+    assert shown["hint"] == "ui.views.save_hint" and shown["save"] is True
+    assert shown["enabled"] is False and shown["requested"] is True
+
+
+@needs_node
+def test_choosing_a_view_puts_its_filters_on_the_page_and_changing_a_filter_leaves_it():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        button().click();
+        panel().querySelector(".data-views-apply").click();
+        const applied = { filter: s.filter, tags: s.tags, viewId: s.viewId, hash: location.hash,
+          label: root.querySelector(".data-views-label").textContent,
+            pressed: button().getAttribute("aria-pressed"),
+          names: calls.map((c) => c[0]) };
+        s.tags = { names: [], mode: "any" };
+        mod.paintViews(s);
+        return { applied, left: [s.viewId, location.hash.includes("view="),
+          button().getAttribute("aria-pressed")] };
+        """,
+    )
+    applied = shown["applied"]
+    assert applied["filter"] == {"kind": "class", "classIds": ["c1"]}
+    assert applied["tags"] == {"names": ["night"], "mode": "any"}
+    assert applied["viewId"] == "v1" and "view=v1" in applied["hash"]
+    assert applied["label"] == "ui.views.applied" and applied["pressed"] == "true"
+    assert "tagFilter.set" in applied["names"] and "filters.set" in applied["names"]
+    assert shown["left"] == [None, False, "false"]
+
+
+@needs_node
+def test_a_view_the_address_asks_for_is_applied_when_the_views_are_read_and_a_missing_one_says_so():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.viewWanted = "v1";
+        await mod.restoreView(s);
+        const found = [s.viewId, s.tags.names];
+        s.viewWanted = "v9";
+        await mod.restoreView(s);
+        return { found, toast: toasts.textContent };
+        """,
+    )
+    assert shown["found"] == ["v1", ["night"]]
+    assert "error.view_not_found" in shown["toast"]
+
+
+@needs_node
+def test_the_current_filters_are_saved_with_a_name_and_become_the_view_applied():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.filter = { kind: "class", classIds: ["c2"] };
+        s.nameText = "dog";
+        button().click();
+        panel().querySelector(".data-views-save").click();
+        dialog().querySelector("input").value = "Dogs";
+        dialog().querySelector(".btn-primary").click();
+        await settle();
+        return { sent, viewId: s.viewId, toast: toasts.textContent };
+        """,
+    )
+    assert shown["sent"] == [
+        {
+            "name": "Dogs",
+            "filter": {
+                "kind": "class",
+                "class_ids": ["c2"],
+                "level": None,
+                "include_reference": False,
+                "tags": [],
+                "tag_mode": "any",
+                "search": "dog",
+            },
+        }
+    ]
+    assert shown["viewId"] == "v2" and "ui.views.saved" in shown["toast"]
+
+
 def test_tags_and_saved_filters_explain_themselves_and_pt_says_filtros_salvos():
     # "Views" read as a screen in pt; neither control said what it does
     pt, en = texts("pt"), texts("en")
@@ -42,18 +231,3 @@ def test_tags_and_saved_filters_explain_themselves_and_pt_says_filtros_salvos():
     for lang in (pt, en):
         views = [key for key in lang if key.startswith(("ui.views.", "error.view_"))]
         assert not [key for key in views if re.search(r"\bviews?\b", lang[key], re.IGNORECASE)]
-    views = read_static("js", "components", "data", "data-views.js")
-    assert 's.viewsButton.title = t("ui.views.tooltip");' in views
-    assert "s.viewsPanel.replaceChildren(help, list," in views and 'text: t("ui.views.help")' in views
-    tag_filter = read_static("js", "components", "tag-filter.js")
-    assert '"data-i18n-title": "ui.tags.tooltip"' in tag_filter
-    assert "s.panel.replaceChildren(help, el(" in tag_filter and "s.panel.replaceChildren(\n    help," in (
-        tag_filter.replace("\r\n", "\n")
-    )
-    tags = read_static("js", "components", "data", "data-tags.js")
-    assert 'id: "selection-tags", title: t("ui.tags.tooltip"), "data-i18n-title": "ui.tags.tooltip"' in tags
-    assert 'text: t("ui.tags.no_selection")' in tags
-    regions = read_static("js", "components", "curation", "curation-regions.js")
-    assert 't("ui.curation.region.tag_hint")' in regions
-    css = read_static("css", "tags.css")
-    assert "#data-class-filters .data-views, #data-class-filters .tag-filter { position: static; }" in css
