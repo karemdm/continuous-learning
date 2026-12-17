@@ -148,7 +148,7 @@
   "error.no_suggestion": "This image has no suggestion to answer.",
   "error.suggestion_changed": "The suggestion changed to m{model}. Check it and try again.",
   "error.nothing_to_undo": "There is no review of this image to undo.",
-  "error.nothing_new": "Nothing new to learn: no label changed since m{model}, made with this family and these settings. Learning again would only copy it; ask to learn again on purpose to do it anyway.",
+  "error.nothing_new": "Nothing new to learn: no label changed since m{model}, made with this family and these settings. To suggest for images added since, use “Suggest again with this version” on the current version; to add a copy anyway, ask to learn again on purpose.",
   "error.family_not_trainable": "The family {family} does not train: choose a fine-tuning family.",
   "error.family_not_of_type": "{family} is not a family of {type}. The families of {type} are: {families}.",
   "error.family_not_memory": "The family {family} does not learn from examples: choose a memory family.",

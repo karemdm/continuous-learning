@@ -17,7 +17,7 @@ from continuous_learning.cli_api.jobs import job_failed, wait_for_job
 from continuous_learning.cli_api.transport import ApiError, Transport
 
 ANOMALY = "anomaly"
-LEARN_INSTEAD = "model_not_predictable"  # a version of the memory family: learn again instead
+LEARN_INSTEAD = "model_not_predictable"  # a version that cannot answer by itself: learn again
 
 
 def results_body(args: argparse.Namespace, task: int | None) -> dict[str, object]:

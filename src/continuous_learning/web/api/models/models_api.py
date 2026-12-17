@@ -396,7 +396,7 @@ def predict(
     components: ComponentsDep,
     devices: DevicesDep,
 ) -> JobOut:
-    """Run the current fine-tuned, detection or segmentation version on the images nobody labelled.
+    """Run the current version on the images nobody labelled (one of examples answers the ones it has not).
 
     Args:
         project_id: the project.
@@ -411,8 +411,8 @@ def predict(
 
     Returns:
         202 with the queued ``ml_predict`` job; 404 ``model_not_found``; 409 ``model_not_current`` (another
-        version is current), ``no_current_version`` (none is) or ``model_not_predictable`` (a version of the
-        memory family: learn again instead).
+        version is current), ``no_current_version`` (none is) or ``model_not_predictable`` (a version that
+        cannot answer by itself, such as one of anomaly: learn again instead).
     """
     if annotation_type in SHAPE_TYPES:
         return job_out(
