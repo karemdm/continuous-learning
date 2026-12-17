@@ -1,74 +1,176 @@
 import json
 
-from tests.continuous_learning.web.page_helpers import read_data_page, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 
 from continuous_learning.core.errors import texts
-from continuous_learning.web.pages import STATIC_DIR
+
+MODULE = ("pages", "evaluate.js")
+CURRENT = json.dumps(STATIC_DIR.joinpath("js", "shell", "current-project.js").as_uri())
+
+SETUP = (
+    "const CURRENT = "
+    + CURRENT
+    + """;
+process.on("unhandledRejection", () => {});
+globalThis.CSS = { escape: (text) => String(text) };
+const { setCurrentProject } = await import(CURRENT);
+Object.defineProperty(Element.prototype, "options", {
+  get() { return this.children.filter((child) => child.localName === "option"); },
+});
+const calls = [];
+const answers = {};
+globalThis.fetch = async (path) => {
+  calls.push(path);
+  const answer = answers[path] ?? { status: 200, body: {} };
+  return { ok: answer.status < 400, status: answer.status, headers: { get: () => null },
+    json: async () => answer.body };
+};
+window.location = { hash: "#/p/p1/evaluate" };
+const BASE = "/api/projects/p1/types/classification";
+const reply = (path, body, status = 200) => { answers[path] = { status, body }; };
+const FAMILY = { id: "memory", functionality: "classification", approach: "memory", label: "Memory",
+  variants: [{ id: "s", label: "Small" }], operations: {} };
+const card = (number, status = "none") => ({ number, family: "memory", variant: "s", measure: { status } });
+const serve = ({ models = [], suggesting = null, total = 0, labeled = 0 } = {}) => {
+  reply("/api/projects/p1", { id: "p1", name: "Demo" });
+  reply("/api/projects/p1/types", { types: [{ id: "classification", classes: [{ id: "c1", name: "cat",
+    color: "#f00" }] }] });
+  reply("/api/families", { families: [FAMILY] });
+  reply(BASE + "/models", { models, suggesting });
+  reply(BASE + "/models/current", { current: null });
+  reply(BASE + "/labels/summary", { per_class: {}, reference: { total, per_class: { c1: total } }, labeled });
+};
+const make = () => {
+  const root = document.createElement("div");
+  for (const name of ["evaluate-body", "evaluate-project", "evaluate-error-text", "evaluate-error",
+    "evaluate-loading"]) {
+    const node = document.createElement("div");
+    node.setAttribute("id", name);
+    root.append(node);
+  }
+  root.querySelector("#evaluate-error").hidden = true;
+  setCurrentProject({ id: "p1", name: "Demo" });
+  document.body.append(root);
+  return root;
+};
+const settle = async () => { for (let i = 0; i < 16; i += 1) await tick(); };
+const body = (root) => root.querySelector("#evaluate-body");
+const links = (root) => body(root).querySelectorAll("a").map((a) => [a.className, a.getAttribute("href")]);
+"""
+)
 
 
+def run(script: str) -> object:
+    return dom_run(MODULE, SETUP + script)
+
+
+@needs_node
 def test_evaluate_without_reference_images_is_one_empty_state_that_opens_the_import_in_data():
-    evaluate = read_static("js", "pages", "evaluate.js")
-    assert (
-        "if (!data.reference?.total) {" in evaluate and "drawNoReference(project, data.labeled)" in evaluate
-    )
-    assert '{ import: "labeled" }' in evaluate
-    # a project with labeled images also offers to keep some of them (the dialog of the Data line)
-    assert 'labeled > 0 ? el("a", { class: "btn btn-primary reserve-link"' in evaluate
-    library = read_data_page()
-    assert (
-        '["labeled", "folder"].find((kind) => takeFlag("import", kind))' in library
-        and "readQuery(window.location.hash)[key] === value" in library
-    )
-    assert "startImport(s, s.importAsked)" in library
+    found = run("""
+    serve({ models: [card(1)], total: 0, labeled: 0 });
+    const plain = make();
+    mod.showEvaluate(plain, () => {});
+    await settle();
+    serve({ models: [card(1)], total: 0, labeled: 5 });
+    const labeled = make();
+    mod.showEvaluate(labeled, () => {});
+    await settle();
+    return [body(plain).querySelectorAll("section").length, links(plain).map((l) => l[0]),
+      links(plain)[0][1], links(labeled).map((l) => l[0]), calls.filter((path) => path.includes("/measure"))];
+    """)
+    plain_sections, plain_classes, import_link, labeled_classes, _ = found
+    assert plain_sections == 1 and import_link == "#/p/p1/data?import=labeled"
+    assert plain_classes[0] == "btn btn-primary"  # the import is the one main button
+    # a project with labeled images offers to keep some of them first, as the main button
+    assert labeled_classes[:2] == ["btn btn-primary reserve-link", "btn btn-secondary"]
 
 
-def test_evaluate_without_a_version_says_so_and_links_to_models():
-    evaluate = read_static("js", "pages", "evaluate.js")
-    assert "if (cards.length === 0) {" in evaluate and "drawNoVersions(project)" in evaluate
-    assert evaluate.index("if (cards.length === 0) {") < evaluate.index("if (!data.reference?.total) {")
-    assert 'projectHref(project.id, "models")' in evaluate
-    for lang in ("pt", "en"):
-        texts = json.loads((STATIC_DIR.parent.parent / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
-        assert all(texts[f"ui.evaluate.none.{key}"] for key in ("title", "text", "go"))
-
-
-def test_the_likely_card_is_on_evaluate_and_its_choice_in_train_and_label_review():
-    page = read_static("js", "pages", "evaluate.js")
-    assert "objects ? null : createLikely(project, data.base)" in page and "showLikely(likely, card)" in page
-    card = read_static("js", "components", "evaluate-likely.js")
-    assert "/likely-level" in card and 'method: "PUT"' in card and 'method: "DELETE"' in card
-    assert "/current" not in card  # the card never makes a version current
-    assert "disabled: !reachable" in card and "drawShort" in card
-    chart = read_static("js", "components", "likely-chart.js")
-    assert 'class: "table-frame chart-table", hidden: true' in chart and 'role: "img"' in chart
-    train = read_static("js", "components", "train-panel.js")
-    assert "latestChoice(s.ctx.info().models)" in train and "s.likely.element" in train
-    init = read_static("js", "components", "label", "label-init.js")
-    assert "createLikelyNote(s.project.id, s.project.type, true)" in init
-    assert "showChosenLevel(s);" in read_static("js", "components", "label", "label-review.js")
-    css = read_static("css", "models.css")
-    assert ".likely-actions .btn { min-block-size: 44px; }" in css
-    for language in ("en", "pt"):
-        words = texts(language)
-        assert "{target}" in words["ui.likely.unreachable"] and "{model}" in words["ui.likely.use_help"]
-        assert "{right}" in words["ui.likely.chosen_short"]
-    assert texts("en")["ui.likely.use"] == "Use this level for the next round"
-    assert "not reachable with the images kept to measure" in texts("en")["ui.likely.unreachable"]
-
-
+@needs_node
 def test_the_empty_state_without_reference_images_puts_its_buttons_on_one_row_primary_first():
-    evaluate = read_static("js", "pages", "evaluate.js")
-    empty = evaluate[evaluate.index("function drawNoReference(") : evaluate.index("function drawNoVersions(")]
-    row = empty.index('{ class: "empty-actions" }')
-    assert row < empty.index("btn btn-primary reserve-link") < empty.index('{ import: "labeled" }')
-    assert empty.index('{ import: "labeled" }') < empty.index(
-        'class: "btn btn-link"'
-    )  # the link is under the row
+    found = run("""
+    serve({ models: [card(1)], total: 0, labeled: 5 });
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    const row = body(root).querySelector(".empty-actions");
+    const section = body(root).querySelector("section");
+    const outside = section.children.filter((node) => node.localName === "a").map((a) => a.className);
+    return [row.children.map((node) => node.className), outside];
+    """)
+    assert found == [["btn btn-primary reserve-link", "btn btn-secondary"], ["btn btn-link"]]
 
 
+@needs_node
+def test_evaluate_without_a_version_says_so_and_links_to_models_before_it_asks_for_reference_images():
+    found = run("""
+    serve({ models: [], total: 0 });
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    return [body(root).querySelector("h2").textContent, links(root)];
+    """)
+    assert found == [
+        "ui.evaluate.none.title",
+        [["btn btn-primary", "#/p/p1/models"]],
+    ]
+    for language in ("pt", "en"):
+        words = texts(language)
+        assert all(words[f"ui.evaluate.none.{key}"] for key in ("title", "text", "go"))
+
+
+@needs_node
+def test_evaluate_checks_the_families_before_it_calls_the_models_route_of_a_type():
+    found = run("""
+    serve({ models: [card(1)] });
+    reply("/api/families", { families: [] });
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    return [body(root).querySelector(".type-soon-state") !== null,
+      calls.filter((path) => path.includes("/models")),
+      root.querySelector("#evaluate-error").hidden, root.querySelector("#evaluate-loading").hidden];
+    """)
+    assert found == [True, [], True, True]
+
+
+@needs_node
 def test_the_next_step_takes_the_version_the_suggestions_come_from_as_in_use():
-    evaluate = read_static("js", "pages", "evaluate.js")
-    assert "const suggesting = info.suggesting ?? null;" in evaluate
-    assert "current: suggesting, measured, missed" in evaluate
-    assert "drawNext(project, card, data.suggesting, cards)" in evaluate
-    assert "cards.find((card) => card.number === data.suggesting)" in evaluate
+    found = run("""
+    serve({ models: [card(1), card(2)], suggesting: 2, total: 8 });
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    const picked = root.querySelector("#evaluate-model");
+    return [picked.value, picked.options.map((option) => option.textContent.startsWith("m")),
+      root.querySelector(".evaluate-next-host").textContent.includes("ui.evaluate.next.reserve")];
+    """)
+    assert found == ["2", [True, True], True]  # the version in use is the one shown first
+
+
+@needs_node
+def test_a_failure_to_read_the_models_is_shown_in_the_page_in_place_of_the_loading_shape():
+    found = run("""
+    serve({ models: [card(1)] });
+    reply(BASE + "/models", { code: "unknown", detail: "It broke" }, 500);
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    return [root.querySelector("#evaluate-error").hidden,
+      root.querySelector("#evaluate-error-text").textContent,
+      root.querySelector("#evaluate-loading").hidden];
+    """)
+    assert found == [False, "It broke", True]
+
+
+@needs_node
+def test_the_likely_card_is_on_evaluate_with_a_measured_reference_set_of_a_classification_type():
+    found = run("""
+    serve({ models: [card(1)], suggesting: 1, total: 8 });
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    return [body(root).querySelectorAll(".evaluate-likely").length,
+      body(root).querySelectorAll("section").length > 3];
+    """)
+    assert found == [1, True]

@@ -1,4 +1,5 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 QUERY = ("components", "shapes", "polygon-query.js")
 
@@ -17,5 +18,18 @@ def test_a_row_of_the_shapes_list_gives_the_size_and_its_tooltip_adds_the_points
     assert "ui.shapes.size.polygon" not in row and "ui.shapes.size.polygon" in tooltip
     assert "ui.shapes.size.polygon" not in masked  # a mask has no points
     assert "ui.shapes.size.pieces" not in masked and "ui.shapes.size.pieces" in pieces  # two regions apart
-    build = read_static("js", "components", "boxes", "box-build.js")
-    assert "detailOf: (box) => (s.editor.detailText ?? s.editor.sizeText)(box)," in build
+
+
+@needs_node
+def test_a_finger_has_a_larger_reach_than_the_mouse():
+    found = dom_run(
+        QUERY,
+        """
+        const reach = (matches) => {
+          window.matchMedia = () => ({ matches });
+          return mod.reach({});
+        };
+        return [reach(false), reach(true)];
+        """,
+    )
+    assert found[0] < found[1] and found[1] == 22  # half of the 44 px a finger needs

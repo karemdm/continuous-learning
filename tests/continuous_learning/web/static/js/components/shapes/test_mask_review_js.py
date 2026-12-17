@@ -1,17 +1,42 @@
-from tests.continuous_learning.web.page_helpers import read_box_screen, read_shapes_group, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("components", "shapes", "mask-review.js")
+
+SETUP = """
+const ctx = { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} };
+Element.prototype.getContext = () => ctx;
+const host = document.createElement("div");
+const review = mod.createMaskReview({
+  host, projectId: "p1", type: "segmentation", session: {},
+  classOf: (id) => ({ id, name: id, color: "#f00" }),
+  imageId: () => "img1", onChange() {}, onSaved() {}, onChanged() {}, announce() {},
+});
+"""
 
 
-def test_correct_on_a_suggested_mask_paints_and_erases_and_sends_the_pixels_with_the_answer():
-    review = read_shapes_group("review")
-    assert "createMaskFix({" in review and "fix.element" in review
-    assert 'action: "correct", png: pngOf(s, item)' in review and "fix.touched(item)" in review
-    # nothing left of the suggestion is not an answer; Esc gives the pixels back as the model made them
-    assert "ui.maskreview.fix.empty" in review and "fix.restore(item)" in review
-    pad = read_static("js", "components", "shapes", "mask-fix.js")
-    assert 'event.button === 2 || s.tool === "eraser"' in pad and "setPointerCapture" in pad
-    assert "stroke.erase ? 0 : 1" in pad and "remember(item.history, item.set)" in pad
-    screen = read_box_screen()
-    assert "s.shaped && editing ? [fixTools(s)] : []" in screen and "function fixKeys(s)" in screen
-    assert '"box.undo_stroke"' in screen and "ui.maskreview.keys.fix_undo" in screen
-    css = read_static("css", "overlays.css")
-    assert ".sg-paint { position: absolute; inset: 0;" in css and "touch-action: none" in css
+@needs_node
+def test_the_review_of_masks_has_the_face_of_the_review_of_boxes():
+    found = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const names = ["accept", "reject", "undo", "selected", "walk", "setEditing", "editing",
+          "setThreshold", "setLevels", "list", "setImage", "acceptRegion", "pickAt", "refresh"];
+        return [names.filter((name) => !(name in review)), Object.values(review).every(
+          (value) => typeof value === "function")];
+        """,
+    )
+    assert found == [[], True]
+
+
+@needs_node
+def test_the_review_draws_on_its_own_surface_inside_the_layer_and_starts_without_a_selection():
+    found = dom_run(
+        MODULE,
+        SETUP
+        + """
+        return [host.children.length, host.children[0].className, review.selected?.() ?? null];
+        """,
+    )
+    assert found == [1, "sg-surface", None]

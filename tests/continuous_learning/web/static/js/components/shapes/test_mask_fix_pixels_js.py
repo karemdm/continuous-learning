@@ -1,4 +1,4 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_shapes_group
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 
 @needs_node
@@ -66,5 +66,3 @@ def test_a_crumb_of_a_suggestion_is_not_an_object_but_pixels_the_person_painted_
         False,
         False,
     )  # painted, nothing (its own message) and nothing erased
-    review = read_shapes_group("review")
-    assert "onlyCrumb(item.set, item.original)" in review and "ui.maskreview.fix.crumb" in review

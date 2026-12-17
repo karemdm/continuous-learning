@@ -1,62 +1,204 @@
-from tests.continuous_learning.web.page_helpers import read_data_page, read_static
+import json
+
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
+
+MODULE = ("pages", "models.js")
+CURRENT = json.dumps(STATIC_DIR.joinpath("js", "shell", "current-project.js").as_uri())
+
+SETUP = (
+    "const CURRENT = "
+    + CURRENT
+    + """;
+process.on("unhandledRejection", (error) => console.error("REJECTED", String(error?.stack ?? error)));
+globalThis.CSS = { escape: (text) => String(text) };
+const { setCurrentProject } = await import(CURRENT);
+const addListener = document.addEventListener.bind(document);
+document.addEventListener = (type, fn, options) => {
+  addListener(type, fn);
+  options?.signal?.addEventListener("abort", () => document.removeEventListener(type, fn));
+};
+const calls = [];
+const answers = {};
+const holds = {};
+globalThis.fetch = async (path) => {
+  calls.push(path);
+  if (holds[path]) await holds[path];
+  const answer = answers[path] ?? { status: 200, body: {} };
+  return { ok: answer.status < 400, status: answer.status, headers: { get: () => null },
+    json: async () => answer.body };
+};
+Object.defineProperty(Element.prototype, "options", {
+  get() { return this.children.filter((child) => child.localName === "option"); },
+});
+const history = [];
+window.location = { hash: "#/p/p1/models" };
+window.history = {
+  state: null,
+  replaceState: (state, title, hash) => { history.push(["replace", hash]); window.location.hash = hash; },
+  pushState: (state, title, hash) => { history.push(["push", hash]); window.location.hash = hash; },
+};
+const BASE = "/api/projects/p1/types/classification";
+const reply = (path, body, status = 200) => { answers[path] = { status, body }; };
+const FAMILY = { id: "memory", functionality: "classification", approach: "memory", label: "Memory",
+  variants: [{ id: "s", label: "Small" }],
+  operations: {} };
+reply("/api/projects/p1", { id: "p1", name: "Demo" });
+reply("/api/projects/p1/types", { types: [{ id: "classification",
+  classes: [{ id: "c1", name: "cat", color: "#f00" }] }] });
+reply("/api/families", { families: [FAMILY] });
+reply("/api/devices", { auto: "cpu", ml_python: { ok: true }, devices: [] });
+reply(BASE + "/models", { models: [], current: null,
+  state: { per_class: { c1: 3 }, support: 3, unit: "images" } });
+reply(BASE + "/models/current", { current: null });
+reply(BASE + "/labels/summary", { per_class: {}, reference: { total: 0 }, status: { in_progress: 4 } });
+reply("/api/jobs?project=p1", { jobs: [] });
+const make = () => {
+  const root = document.createElement("div");
+  for (const name of ["models-body", "models-project", "models-error-text", "models-error"]) {
+    const node = document.createElement("div");
+    node.setAttribute("id", name);
+    root.append(node);
+  }
+  root.querySelector("#models-error").hidden = true;
+  setCurrentProject({ id: "p1", name: "Demo" });
+  document.body.append(root);
+  return root;
+};
+const settle = async () => { for (let i = 0; i < 16; i += 1) await tick(); };
+const body = (root) => root.querySelector("#models-body");
+const classes = (node) => node.descendants().map((child) => child.className);
+"""
+)
 
 
-def test_a_training_started_before_the_page_was_drawn_is_followed_again():
-    models = read_static("js", "pages", "models.js")
-    assert "findActiveJob(project.id" in models and "job.kind === TRAIN_JOB" in models
-    assert (
-        "train.adopt(job)" in models
-    )  # the card, the disabled button and the versions read again at its end
-    train = read_static("js", "components", "train-panel.js")
-    assert "adopt: (job)" in train and "await s.ctx.reload();" in train
-    poll = read_static("js", "shell", "poll.js")
-    assert "export async function findActiveJob" in poll and "FINISHED_STATES.includes(job.state)" in poll
+def run(body: str) -> object:
+    return dom_run(MODULE, SETUP + body)
 
 
-def test_the_train_panel_says_how_many_in_progress_images_are_left_out_and_links_to_them():
-    models = read_static("js", "pages", "models.js")
-    assert "summary?.status?.in_progress" in models and "inProgress: data.inProgress" in models
-    train = read_static("js", "components", "train-panel.js")
-    assert "ui.models.train.in_progress" in train and 'status: ["in_progress"]' in train
-    library = read_data_page()
-    assert '"labeled", "status"' in library  # Data opens with the state a link asked for
-
-
+@needs_node
 def test_models_is_drawn_at_once_with_a_skeleton_and_reads_the_project_and_its_types_together():
-    models = read_static("js", "pages", "models.js")
-    # the shape of the screen is on the page before any data arrives; the tabs replace it when they are ready
-    assert "startLoading(body," in models and "stopLoading();" in models
-    loading = read_static("js", "shell", "loading.js")
-    assert 'role: "status"' in loading and 'host.setAttribute("aria-busy", "true")' in loading
-    assert 'host.removeAttribute("aria-busy")' in loading
-    # the types need only the project id, so both requests go out at once (no chain of two round trips)
-    assert "loadTypes(projectId).catch(() => [])" in models and ".then(withTypes)" not in models
-    css = read_static("css", "models.css")
-    assert ".models-skeleton" in css and ".skeleton-layout" in css and "@keyframes skeleton-pulse" in css
-    assert "@media (prefers-reduced-motion: no-preference) {\n  .skeleton {" in css
+    found = run("""
+    let release = () => {};
+    holds["/api/projects/p1"] = new Promise((done) => { release = done; });
+    const root = make();
+    const stop = mod.showModels(root, () => {});
+    await tick();
+    const early = [classes(body(root)).includes("models-skeleton"),
+      body(root).firstElementChild.getAttribute("role"), calls.slice()];
+    release();
+    await settle();
+    stop();
+    return [early, root.querySelector("#models-project").textContent,
+      classes(body(root)).includes("models-skeleton")];
+    """)
+    early, name, skeleton = found
+    assert early[0] is True and early[1] == "status"
+    assert (
+        "/api/projects/p1" in early[2] and "/api/projects/p1/types" in early[2]
+    )  # no chain of two round trips
+    assert name == "Demo" and skeleton is False
 
 
-def test_a_click_on_a_models_tab_is_a_step_of_the_history_and_the_first_tab_replaces_the_address():
-    models = read_static("js", "pages", "models.js")
-    assert 'window.history[opening ? "replaceState" : "pushState"]' in models
-    assert "tabs = createTabs(project, panels, (name) => placeTab(project.id, name, opening));" in models
-    assert "parseHash(window.location.hash).tab" in models
-    assert "readQuery(window.location.hash).tab" not in models
-    train = read_static("js", "components", "train-panel.js")
-    assert 'modelsHref(projectId, "train", writeChoice(choice))' in train  # the family choice keeps the tab
-
-
-def test_models_and_evaluate_check_the_families_before_they_call_the_models_route_of_a_type():
-    for page in ("models.js", "evaluate.js"):
-        source = read_static("js", "pages", page)
-        check = source.index("learnsKind(families, project.type)")
-        load = source.index("(project, families);")
-        assert check < load, "the models route is read only after the family check"
-        assert 'api("/api/families"' in source and 'drawTypeSoon(shown.id, "' in source
-
-
+@needs_node
 def test_models_loading_has_the_shape_of_the_tab_that_opens():
-    script = read_static("js", "pages", "models.js")
-    assert "skeleton-row" in read_static("js", "shell", "loading.js")
-    assert 'TABS.includes(expected) && expected !== "train" ? "rows" : "train"' in script
-    assert ".skeleton-row { block-size: 2.5rem; }" in read_static("css", "models.css")
+    found = run("""
+    const shapes = [];
+    for (const hash of ["#/p/p1/models", "#/p/p1/models/runs", "#/p/p1/models/versions"]) {
+      window.location.hash = hash;
+      holds["/api/projects/p1"] = new Promise(() => {});
+      const root = make();
+      const stop = mod.showModels(root, () => {});
+      await tick();
+      const names = classes(body(root));
+      shapes.push(names.includes("skeleton-rows") ? "rows" : "train");
+      stop();
+    }
+    return shapes;
+    """)
+    assert found == ["train", "rows", "rows"]
+
+
+@needs_node
+def test_models_and_evaluate_check_the_families_before_they_call_the_models_route_of_a_type():
+    found = run("""
+    reply("/api/families", { families: [] });
+    const root = make();
+    mod.showModels(root, () => {});
+    await settle();
+    const soon = classes(body(root)).includes("empty type-soon-state");
+    return [soon, calls.filter((path) => path.includes("/models")),
+      root.querySelector("#models-error").hidden];
+    """)
+    assert found == [True, [], True]
+
+
+@needs_node
+def test_the_tabs_replace_the_skeleton_and_the_first_tab_replaces_the_address_but_a_click_adds_a_step():
+    found = run("""
+    const root = make();
+    mod.showModels(root, () => {});
+    await settle();
+    const tabs = body(root).querySelectorAll(".tab");
+    const first = [tabs.map((tab) => tab.getAttribute("aria-selected")), history.slice()];
+    tabs[1].click();
+    return [first, history.slice(), tabs.length, body(root).querySelector(".skeleton-layout") === null];
+    """)
+    first, after, count, gone = found
+    assert count == 3 and gone is True
+    assert first[0] == ["true", "false", "false"]
+    assert first[1] == [["replace", "#/p/p1/models/train"]]
+    assert after[-1] == ["push", "#/p/p1/models/runs"]
+
+
+@needs_node
+def test_a_tab_named_in_the_address_opens_first_and_an_old_tab_query_becomes_a_path():
+    found = run("""
+    window.location.hash = "#/p/p1/models?tab=versions";
+    const root = make();
+    mod.showModels(root, () => {});
+    await settle();
+    const tabs = body(root).querySelectorAll(".tab");
+    return [tabs.map((tab) => tab.getAttribute("aria-selected")), history.at(-1)];
+    """)
+    assert found == [["false", "false", "true"], ["replace", "#/p/p1/models/versions"]]
+
+
+@needs_node
+def test_the_train_panel_says_how_many_in_progress_images_are_left_out_and_links_to_them():
+    found = run("""
+    const out = [];
+    for (const left of [4, 0]) {
+      reply(BASE + "/labels/summary", { per_class: {}, reference: { total: 0 },
+        status: { in_progress: left } });
+      const root = make();
+      mod.showModels(root, () => {});
+      await settle();
+      const note = body(root).descendants().find((node) => node.localName === "p"
+        && node.textContent.includes("ui.models.train.in_progress"));
+      out.push([note?.hidden ?? "missing", note?.querySelector("button").textContent ?? null]);
+    }
+    return out;
+    """)
+    assert found == [[False, "ui.models.train.in_progress_show"], [True, "ui.models.train.in_progress_show"]]
+
+
+@needs_node
+def test_a_training_started_before_the_page_was_drawn_is_followed_again():
+    found = run("""
+    const start = (root) => body(root).querySelectorAll("button")
+      .find((button) => button.textContent === "ui.models.train.start");
+    const job = (type, state) => ({ jobs: [{ id: "j1", kind: "ml_train", state, params: { type } }] });
+    reply("/api/jobs/j1", { id: "j1", state: "running" });
+    const out = [];
+    for (const [type, state] of [["classification", "running"], ["detection", "running"],
+      ["classification", "done"]]) {
+      reply("/api/jobs?project=p1", job(type, state));
+      const root = make();
+      mod.showModels(root, () => {});
+      await settle();
+      out.push(start(root).disabled);
+    }
+    return out;
+    """)
+    assert found == [True, False, False]  # only a running training of this type keeps Train disabled
