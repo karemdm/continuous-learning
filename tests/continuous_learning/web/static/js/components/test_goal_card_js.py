@@ -27,6 +27,21 @@ const links = (host) => host.querySelectorAll(".goal-list .btn").map((link) => [
 
 
 @needs_node
+def test_the_anomaly_goal_counts_the_normal_images_only():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const host = document.createElement("section");
+        const both = [{ id: "n", name: "Normal", color: "#00ff00", reserved: true }, { id: "d", name: "Defect", color: "#ff0000" }];
+        mod.drawGoalCard(host, { project: { id: "p1", type: "anomaly" }, classes: both, counts: { n: 10, d: 0 }, goal: 10, pace: null, unlabeled: 0 });
+        return [host.querySelectorAll(".goal-list .goal-row").length, host.querySelectorAll(".goal-list .goal-name-text")[0].textContent];
+        """,
+    )
+    assert shown == [1, "Normal"]
+
+
+@needs_node
 def test_the_progress_card_says_what_it_counts_and_what_the_goal_sets():
     shown = dom_run(
         MODULE,
