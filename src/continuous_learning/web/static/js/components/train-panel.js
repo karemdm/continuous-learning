@@ -287,7 +287,11 @@ function paint(s) {
     s.problem.firstElementChild.textContent = codeText(devices.ml_python.error_code ?? "ml_python_unavailable", devices.ml_python.error_params ?? {});
   }
   s.consent.textContent = family && family.variants.length > 0 && family.licence?.weights !== "none" ? t("ui.models.train.consent", { licence: licenceName(family.licence?.weights), code: licenceName(family.licence?.code) }) : "";
-  const blocked = !s.usable || family === null || s.queued || s.feed.runs().some((item) => item.state === "running");
+  const going = s.queued || Boolean(s.learn.running) || s.feed.runs().some((item) => item.state === "running");
+  if (going && s.layout.classList.contains("is-brief")) {
+    showBrief(s, false);  // a job goes on: the page keeps the layout of every project, with the chooser
+  }
+  const blocked = !s.usable || family === null || going;
   memoryHost.hidden = fine(s);
   // a training run has its own "Learn again on its own" row: the card of the memory families (with its own row) stays out of the page
   if (fine(s) === memoryHost.contains(learn.card)) {
