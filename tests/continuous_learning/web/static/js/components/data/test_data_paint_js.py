@@ -113,7 +113,7 @@ def test_the_data_header_says_how_many_images_are_kept_to_measure():
 
 
 @needs_node
-def test_a_page_opened_with_a_filter_counts_the_images_of_the_project_from_its_tasks():
+def test_a_page_opened_with_a_filter_reads_the_project_from_its_tasks_and_counts_the_images_shown():
     shown = dom_run(
         MODULE,
         PAGE
@@ -124,10 +124,14 @@ def test_a_page_opened_with_a_filter_counts_the_images_of_the_project_from_its_t
         s.info.total = 3;
         s.tasks = [{ id: 1, images: 24, labeled: 9, references: 15 }];
         mod.paint(s);
-        return [s.projectImages, text("data-tab-images-count")];
+        const filtered = [s.projectImages, text("data-tab-images-count")];
+        s.filter = { kind: "all" };
+        s.info.total = 24;
+        mod.paint(s);
+        return [filtered, text("data-tab-images-count")];
         """,
     )
-    assert shown == [24, "24"]
+    assert shown == [[24, "3"], "24"]
 
 
 @needs_node

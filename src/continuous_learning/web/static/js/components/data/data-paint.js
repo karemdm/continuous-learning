@@ -107,7 +107,7 @@ export function paint(s) {
   }
   const importing = s.session !== null;  // the task and the labels are registered when the import ends: no lagging numbers
   q("#data-tab-tasks-count").textContent = importing ? "" : formatNumber(s.tasks.length);
-  q("#data-tab-images-count").textContent = importing ? "" : formatNumber(s.projectImages);
+  q("#data-tab-images-count").textContent = importing ? "" : formatNumber(narrowed && !loading ? total : s.projectImages);  // a filter counts what the grid shows
   q("#library-nomatch").hidden = !(total === 0 && narrowed && !loading);
   if (!q("#library-nomatch").hidden) {
     paintNoMatch(s);
@@ -117,7 +117,7 @@ export function paint(s) {
     s.filters?.announce(total);
   }
   paintSelection(s);
-  paintContext(s, importing);
+  paintContext(s, importing, narrowed && !loading ? total : null);
   q("#drop-project").textContent = t("ui.data.drop.project", { name: s.project.name });
   paintTypeHint(s);
   paintViews(s);
@@ -167,8 +167,9 @@ function paintSelection(s) {
  * Write the sentence under the title: the images, the tasks and how far the labelling is.
  * @param {Object} s - the state of the page.
  * @param {boolean} importing - true while an import runs (no number then).
+ * @param {number|null} shown - the images the filters leave in the list, or null when nothing narrows it.
  */
-function paintContext(s, importing) {
+function paintContext(s, importing, shown) {
   const labeledTotal = s.tasks.reduce((sum, task) => sum + task.labeled, 0);
   const references = s.tasks.reduce((sum, task) => sum + (task.references ?? 0), 0);
   const ready = !importing && s.settled && s.tasksKnown;
@@ -179,7 +180,9 @@ function paintContext(s, importing) {
     return;
   }
   const text = t("ui.data.context", {
-    images: t("ui.data.count.images", { count: s.projectImages, number: formatNumber(s.projectImages) }),
+    images: shown === null
+      ? t("ui.data.count.images", { count: s.projectImages, number: formatNumber(s.projectImages) })
+      : t("ui.data.count.images_shown", { count: s.projectImages, number: formatNumber(s.projectImages), shown: formatNumber(shown) }),
     tasks: t("ui.data.count.tasks", { count: s.tasks.length, number: formatNumber(s.tasks.length) }),
     progress: progressSentence(labeledTotal, labelableImages(s.projectImages, references)),
   });
