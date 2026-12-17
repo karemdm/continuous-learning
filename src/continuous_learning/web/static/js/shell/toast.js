@@ -17,6 +17,53 @@ const ANCHOR_GAP = 8;
 const ANSWER_ROW = ".label-current:has(.answer-buttons)";
 
 /**
+ * Close a toast and stop its timer.
+ * @param {{toast: HTMLElement, timer: number|null}} s - the state of the toast.
+ */
+function dismissToast(s) {
+  window.clearTimeout(s.timer);
+  s.toast.remove();
+}
+
+/**
+ * Start (or start again) the time a toast stays; it never closes by itself when the timeout is 0.
+ * @param {{timeout: number, remaining: number, startedAt: number, timer: number|null}} s - the state of the toast.
+ */
+function startToast(s) {
+  s.startedAt = Date.now();
+  if (s.timeout > 0) {
+    s.timer = window.setTimeout(dismissToast, s.remaining, s);
+  }
+}
+
+/**
+ * Stop the time of a toast while the pointer or the focus is on it, keeping at least a second for after.
+ * @param {{remaining: number, startedAt: number, timer: number|null}} s - the state of the toast.
+ */
+function pauseToast(s) {
+  window.clearTimeout(s.timer);
+  s.remaining = Math.max(1000, s.remaining - (Date.now() - s.startedAt));
+}
+
+/**
+ * Place the toasts above `target`, left aligned with it, and above the answers of a review when they are in view.
+ * @param {{target: HTMLElement, region: HTMLElement}} s - the part of the page and the region of the toasts.
+ */
+function placeToasts(s) {
+  const { target, region } = s;
+  const box = target.getBoundingClientRect();
+  region.style.setProperty("--toast-bottom", `${Math.round(window.innerHeight - box.top + ANCHOR_GAP)}px`);
+  region.style.setProperty("--toast-left", `${Math.round(Math.max(box.left, ANCHOR_GAP))}px`);
+  // the answers of a review in view (a phone keeps them above the bottom bar): the toasts stay above them
+  const answers = document.querySelector(ANSWER_ROW)?.getBoundingClientRect();
+  if (answers && answers.bottom > 0 && answers.top < window.innerHeight) {
+    region.style.setProperty("--toast-lift", `${Math.round(window.innerHeight - answers.top + ANCHOR_GAP)}px`);
+  } else {
+    region.style.removeProperty("--toast-lift");
+  }
+}
+
+/**
  * Show a toast.
  * @param {string} message - the (already translated) text.
  * @param {Object} [options] - how to show it.
@@ -47,23 +94,7 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
   text.append(message);
   toast.append(text);
 
-  let timer = null;
-  let remaining = timeout;
-  let startedAt = 0;
-  const dismiss = () => {
-    window.clearTimeout(timer);
-    toast.remove();
-  };
-  const start = () => {
-    startedAt = Date.now();
-    if (timeout > 0) {
-      timer = window.setTimeout(dismiss, remaining);
-    }
-  };
-  const pause = () => {
-    window.clearTimeout(timer);
-    remaining = Math.max(1000, remaining - (Date.now() - startedAt));
-  };
+  const s = { toast, timeout, remaining: timeout, startedAt: 0, timer: null };
 
   if (actionLabel && onAction) {
     const action = document.createElement("button");
@@ -73,7 +104,7 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
     action.textContent = actionLabel;
     action.addEventListener("click", () => {
       onAction();
-      dismiss();
+      dismissToast(s);
     });
     toast.append(action);
   }
@@ -82,13 +113,13 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
   close.className = "btn btn-icon btn-tertiary";
   close.setAttribute("aria-label", t("ui.toast.dismiss"));
   close.append(icon("close"));
-  close.addEventListener("click", dismiss);
+  close.addEventListener("click", () => dismissToast(s));
   toast.append(close);
 
-  toast.addEventListener("pointerenter", pause);
-  toast.addEventListener("pointerleave", start);
-  toast.addEventListener("focusin", pause);
-  toast.addEventListener("focusout", start);
+  toast.addEventListener("pointerenter", () => pauseToast(s));
+  toast.addEventListener("pointerleave", () => startToast(s));
+  toast.addEventListener("focusin", () => pauseToast(s));
+  toast.addEventListener("focusout", () => startToast(s));
 
   if (group) {
     toast.dataset.group = group;
@@ -98,7 +129,7 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
   while (region.children.length > MAX_VISIBLE) {
     region.firstElementChild.remove();
   }
-  start();
+  startToast(s);
   return toast;
 }
 
@@ -130,18 +161,7 @@ export function dismissToastGroups(groups) {
  */
 export function anchorToasts(target, signal) {
   const region = document.getElementById("toasts");
-  const place = () => {
-    const box = target.getBoundingClientRect();
-    region.style.setProperty("--toast-bottom", `${Math.round(window.innerHeight - box.top + ANCHOR_GAP)}px`);
-    region.style.setProperty("--toast-left", `${Math.round(Math.max(box.left, ANCHOR_GAP))}px`);
-    // the answers of a review in view (a phone keeps them above the bottom bar): the toasts stay above them
-    const answers = document.querySelector(ANSWER_ROW)?.getBoundingClientRect();
-    if (answers && answers.bottom > 0 && answers.top < window.innerHeight) {
-      region.style.setProperty("--toast-lift", `${Math.round(window.innerHeight - answers.top + ANCHOR_GAP)}px`);
-    } else {
-      region.style.removeProperty("--toast-lift");
-    }
-  };
+  const place = placeToasts.bind(null, { target, region });
   region.classList.add("toasts-anchored");
   place();
   window.addEventListener("resize", place);

@@ -217,6 +217,23 @@ async function refreshActivity() {
 }
 
 /**
+ * Draw the panel and read the queue, when the panel opens.
+ */
+function openActivity() {
+  drawActivity();
+  refreshActivity();
+}
+
+/**
+ * Read the queue when the page is visible; the poll of every few seconds.
+ */
+function tickActivity() {
+  if (document.visibilityState === "visible") {
+    refreshActivity();
+  }
+}
+
+/**
  * Start the button: the panel and the polling while the page is visible.
  */
 export function initActivity() {
@@ -226,20 +243,11 @@ export function initActivity() {
     wrapper: document.getElementById("activity"),
     button: document.getElementById("activity-button"),
     panel,
-    onOpen: () => {
-      drawActivity();
-      refreshActivity();
-    },
+    onOpen: openActivity,
   });
-  let timer = null;
-  const tick = () => {
-    if (document.visibilityState === "visible") {
-      refreshActivity();
-    }
-  };
-  document.addEventListener("visibilitychange", tick);
-  timer = window.setInterval(tick, EVERY_MS);
+  document.addEventListener("visibilitychange", tickActivity);
+  const timer = window.setInterval(tickActivity, EVERY_MS);
   window.addEventListener("pagehide", () => window.clearInterval(timer), { once: true });
-  tick();
+  tickActivity();
   drawActivity();
 }

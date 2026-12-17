@@ -165,18 +165,6 @@
     "web/static/js/pages/project.js::showProject>showSummary",
     "web/static/js/pages/project.js::showProject>showSummary>onAddClasses",
     "web/static/js/pages/project.js::showProject>showSummary>onTypeAdded",
-    "web/static/js/pages/projects.js::showProjects>refresh",
-    "web/static/js/shell/activity.js::initActivity>onOpen",
-    "web/static/js/shell/activity.js::initActivity>tick",
-    "web/static/js/shell/families.js::orderNetworks>rank",
-    "web/static/js/shell/folder-warning.js::createFolderWarning>note",
-    "web/static/js/shell/shortcuts-dialog.js::showShortcuts>redraw",
-    "web/static/js/shell/sidebar.js::initProjectSwitcher>onOpen",
-    "web/static/js/shell/sidebar.js::initSidebar>restart",
-    "web/static/js/shell/toast.js::anchorToasts>place",
-    "web/static/js/shell/toast.js::showToast>dismiss",
-    "web/static/js/shell/toast.js::showToast>pause",
-    "web/static/js/shell/toast.js::showToast>start",
-    "web/static/js/shell/upload.js::postFiles><arrow>"
+    "web/static/js/pages/projects.js::showProjects>refresh"
   ]
 }
