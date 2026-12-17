@@ -250,7 +250,7 @@ function setTally(s, next) {
 /**
  * Move the slider one step when the version gives scores.
  * @param {Object} s - the state of the bar.
- * @param {number} direction - 1 shows fewer suggestions, -1 more.
+ * @param {number} direction - -1 shows fewer suggestions (a higher cutoff), 1 more.
  */
 function step(s, direction) {
   if (s.scored) {
