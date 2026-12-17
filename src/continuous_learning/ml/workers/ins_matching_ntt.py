@@ -21,6 +21,7 @@ checks are those of detection. The same seed and inputs always give the same mas
 from typing import Any
 
 import _common
+import _det_guided
 import _embedding
 import _instances
 import _matching
@@ -140,7 +141,7 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
                 )
                 if pixels is None or not pixels.any():
                     continue
-                box = det_matching.relative_box(np.asarray(_sam_masks.mask_box(pixels)), height, width)
+                box = _det_guided.relative_box(np.asarray(_sam_masks.mask_box(pixels)), height, width)
             elif item.get("kind") == "box":
                 pixels, box = None, [float(value) for value in item["bbox"]]
             else:

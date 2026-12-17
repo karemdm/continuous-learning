@@ -33,11 +33,9 @@ processed twice: a new box only scores again.
 
 **predict** loads ``inputs.weights`` (the ``references.json``) and predicts ``inputs.predict``.
 
-**Guided regions.** The automatic masks of an image are found once and never change, so an object SAM did not
-cut there could never be suggested, by any version. Each predicted image (validation and targets) also gets
-the masks of SAM prompted at the patches that look most like the exemplars (``_matching.guided_points``; of
-the three masks of a prompt, the most alike). They depend on the exemplars of the run, so they are not cached;
-the SAM embedding of the image is computed again for them.
+**Guided regions.** Each predicted image (validation and targets) also gets the masks of SAM prompted where
+its patches look most like the exemplars (``_det_guided``); the SAM embedding of the image is computed again
+for them.
 
 Each region gives one box, its best class with a score from 0 to 1 (``_matching.class_scores``); the core
 applies the threshold and the suppression. Progress phases: ``masks`` (SAM), ``embeddings`` (DINOv2),
@@ -52,6 +50,7 @@ from pathlib import Path
 from typing import Any
 
 import _common
+import _det_guided
 import _dino_patches
 import _embedding
 import _matching
@@ -71,21 +70,6 @@ MAX_NEGATIVES = 4000  # negatives kept in the references (a seeded sample beyond
 MIN_SCORE = 0.01  # boxes below this score are not written
 SELF_CHECK_SIZE = (48, 64)
 AUTO = "auto"
-
-
-def relative_box(box: np.ndarray, height: int, width: int) -> list[float]:
-    """Turn a pixel box ``[x0, y0, x1, y1]`` into a relative ``x, y, w, h``.
-
-    Args:
-        box: the pixel box.
-        height: image height.
-        width: image width.
-
-    Returns:
-        Four numbers from 0 to 1.
-    """
-    x0, y0, x1, y1 = (float(value) for value in box)
-    return [x0 / width, y0 / height, (x1 - x0) / width, (y1 - y0) / height]
 
 
 class Family:
@@ -188,7 +172,7 @@ class Family:
         )
         shape = (int(grid.shape[0]), int(grid.shape[1]))
         vectors = [_matching.pool(grid, _matching.mask_weights(mask, shape)) for mask in masks["masks"]]
-        boxes = [relative_box(box, height, width) for box in masks["boxes"]]
+        boxes = [_det_guided.relative_box(box, height, width) for box in masks["boxes"]]
         result: dict[str, np.ndarray] = {
             "boxes": np.asarray(boxes, dtype=np.float32).reshape(-1, 4),
             # kept in half precision, as the cache keeps them, so a cached image scores the same
@@ -544,10 +528,7 @@ class Family:
             ``{boxes (G, 4) relative, vectors (G, D)}``; empty when nothing is prompted or the image cannot be
             read (``regions`` already warned about it).
         """
-        empty = {
-            "boxes": np.zeros((0, 4), dtype=np.float32),
-            "vectors": np.zeros((0, int(exemplars.shape[1])), dtype=np.float32),
-        }
+        empty: dict[str, np.ndarray] = _det_guided.empty_regions(int(exemplars.shape[1]))
         if exemplars.shape[0] == 0:
             return empty
         try:
@@ -555,42 +536,16 @@ class Family:
         except (OSError, ValueError, Image.DecompressionBombError):
             return empty
         self.load()
-        height, width = int(rgb.shape[0]), int(rgb.shape[1])
         grid = self.dino.patches(rgb)
         points = _matching.guided_points(grid, exemplars)
         if not points.shape[0]:
             return empty
         found = self.features(str(item["id"]), rgb, False)
-        shape = (int(grid.shape[0]), int(grid.shape[1]))
-        boxes: list[list[float]] = []
-        vectors: list[np.ndarray] = []
-        chosen: list[np.ndarray] = []
-        for row, col in points:
-            pixel = np.asarray(
-                [[(col + 0.5) / shape[1] * width, (row + 0.5) / shape[0] * height]], dtype=np.float32
-            )
-            masks, _ = self.sam.decode(found, (height, width), pixel, np.ones(1, np.int32), None, True)
-            kept = [mask for mask in masks if mask.any()]
-            if not kept:
-                continue
-            pooled = np.stack([_matching.pool(grid, _matching.mask_weights(mask, shape)) for mask in kept])
-            best = int(
-                np.argmax((pooled @ exemplars.T).max(axis=1))
-            )  # of the part and the whole, the most alike
-            box = np.asarray(_sam_masks.mask_box(kept[best]), dtype=np.float32)
-            boxes.append(relative_box(box, height, width))
-            vectors.append(pooled[best])
-            chosen.append(kept[best])
-        found_regions: dict[str, np.ndarray] = {
-            "boxes": np.asarray(boxes, dtype=np.float32).reshape(len(boxes), 4),
-            # half precision, as the cached automatic regions, so both kinds score alike
-            "vectors": np.asarray(vectors, dtype=np.float16)
-            .astype(np.float32)
-            .reshape(len(vectors), int(grid.shape[2])),
-        }
-        if self.keep_masks:
-            found_regions["masks"] = np.asarray(chosen, dtype=bool).reshape(len(chosen), height, width)
-        return found_regions
+        size = (int(rgb.shape[0]), int(rgb.shape[1]))
+        prompted: dict[str, np.ndarray] = _det_guided.prompted_regions(
+            self.sam, found, grid, points, exemplars, size, self.keep_masks
+        )
+        return prompted
 
     def with_guided(
         self, item: dict[str, Any], regions: dict[str, np.ndarray], exemplars: np.ndarray
@@ -605,16 +560,9 @@ class Family:
         Returns:
             ``{boxes, vectors}`` of both kinds.
         """
-        extra = self.guided(item, exemplars)
-        if not extra["boxes"].shape[0]:
-            return regions
-        dim = int(extra["vectors"].shape[1])
-        both = {
-            "boxes": np.concatenate([regions["boxes"].reshape(-1, 4), extra["boxes"]]),
-            "vectors": np.concatenate([regions["vectors"].reshape(-1, dim), extra["vectors"]]),
-        }
-        if self.keep_masks:
-            both["masks"] = np.concatenate([regions["masks"], extra["masks"]])
+        both: dict[str, np.ndarray] = _det_guided.joined(
+            regions, self.guided(item, exemplars), self.keep_masks
+        )
         return both
 
     def predict_file(
