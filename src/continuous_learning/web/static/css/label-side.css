@@ -245,5 +245,6 @@
 .thumb-outlines { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; }
 .thumb-outlines .outline { fill-opacity: 0.18; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .thumb-outlines .outline.is-mask { stroke-dasharray: 4 3; }
+.thumb-outlines .outline.is-suggested { fill-opacity: 0; stroke-dasharray: 5 3; }
 .hide-outlines .thumb-outlines, .hide-outlines .thumb-marks-boxes { display: none; }
 .outlines-toggle[aria-pressed="false"] { color: var(--muted); }

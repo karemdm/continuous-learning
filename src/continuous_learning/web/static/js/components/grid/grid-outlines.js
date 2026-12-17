@@ -1,5 +1,6 @@
 /**
  * The boxes, polygons and masks drawn on the thumbnails of a type of objects, in the colours of their classes, and
+ * the boxes a model suggested that wait for an answer (dashed: a guess, never a label), and
  * the switch of the grid toolbar that shows or hides them (with the object count of the corner mark). The switch is
  * remembered per project and starts on. The outlines of the tiles drawn together are read in one request
  * (`GET .../outlines?ids=`) and kept by image and object count, so scrolling back draws them without a request.
@@ -90,7 +91,7 @@ function toggle(o) {
  * @returns {string} the key.
  */
 function keyOf(image) {
-  return `${image.id}:${image.boxes ?? 0}:${image.masks ?? 0}`;
+  return `${image.id}:${image.boxes ?? 0}:${image.masks ?? 0}:${image.suggestion?.level ?? ""}`;
 }
 
 /**
@@ -100,7 +101,7 @@ function keyOf(image) {
  * @param {Object} image - its image.
  */
 function attach(o, cell, image) {
-  if (!isObjectType(o.type) || !image.boxes) {
+  if (!isObjectType(o.type) || (!image.boxes && !image.suggestion?.level)) {
     return;
   }
   const key = keyOf(image);
@@ -179,19 +180,22 @@ function draw(o, cell, image, items) {
 
 /**
  * Build the SVG of one outline in pixels of the image.
- * @param {{kind: string, bbox?: number[], points?: number[][]}} item - the outline, relative to the image.
+ * @param {{kind: string, bbox?: number[], points?: number[][], suggested?: boolean}} item - the outline, relative
+ *   to the image.
  * @param {number} width - the width of the image.
  * @param {number} height - the height of the image.
- * @returns {SVGElement|null} a polygon, or a rectangle (dashed for a mask); null for nothing to draw.
+ * @returns {SVGElement|null} a polygon, or a rectangle (dashed for a mask); a suggestion is marked apart; null for
+ *   nothing to draw.
  */
 function shapeOf(item, width, height) {
+  const kind = item.suggested ? "outline is-suggested" : "outline";
   if (item.points) {
     const points = item.points.map(([x, y]) => `${x * width},${y * height}`).join(" ");
-    return svg("polygon", { class: "outline", points });
+    return svg("polygon", { class: kind, points });
   }
   if (item.bbox) {
     const [x, y, w, h] = item.bbox;
-    return svg("rect", { class: item.kind === "mask" ? "outline is-mask" : "outline", x: x * width, y: y * height, width: w * width, height: h * height });
+    return svg("rect", { class: item.kind === "mask" ? `${kind} is-mask` : kind, x: x * width, y: y * height, width: w * width, height: h * height });
   }
   return null;
 }
