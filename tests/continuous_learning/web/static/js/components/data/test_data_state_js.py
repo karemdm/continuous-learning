@@ -78,10 +78,13 @@ def test_the_open_tab_is_written_in_the_address_and_images_leaves_it_out():
     assert hashes[1] == "#/p/p0001/data"
 
 
-def test_data_shows_images_then_curation_then_tasks():
+def test_data_shows_tasks_then_images_then_curation():
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     assert (
-        page.index('id="data-tab-images"')
+        page.index('id="data-tab-tasks"')
+        < page.index('id="data-tab-images"')
         < page.index('id="data-tab-curation"')
-        < page.index('id="data-tab-tasks"')
     )
+    assert (
+        'id="data-tab-images" aria-controls="data-library" aria-selected="true"' in page
+    )  # Images opens first

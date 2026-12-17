@@ -1,7 +1,8 @@
 /**
- * The Trash of the Data page: the images moved to the trash of the project, with what the person can do with them
- * (restore, delete for good, empty the trash). A trashed image keeps its labels and suggestions until it is deleted
- * for good. The server refuses every change while a job uses the project.
+ * The Trash of the Data page: the images moved to the trash of the project, with what the person can do with the
+ * ticked ones (restore, delete for good); "Select all" ticks every image, so deleting them all empties the trash. A
+ * trashed image keeps its labels and suggestions until it is deleted for good. The server refuses every change while
+ * a job uses the project.
  * @module components/data/data-trash
  */
 
@@ -22,13 +23,15 @@ export async function openTrash(s, onChanged) {
   view.list = el("ul", { class: "trash-grid", "data-trash-list": "" });
   view.summary = el("p", { class: "muted", role: "status" });
   view.failure = el("p", { class: "field-error", role: "alert" });
-  const body = el("div", { class: "form" }, el("p", { class: "muted", text: t("ui.data.trash.help") }), view.summary, view.list, view.failure);
+  view.all = el("input", { type: "checkbox", class: "trash-all-box" });
+  view.all.addEventListener("change", () => chooseAll(view, view.all.checked));
+  view.allRow = el("label", { class: "trash-all", hidden: true }, view.all, el("span", { text: t("ui.data.trash.select_all") }));
+  const body = el("div", { class: "form" }, el("p", { class: "muted", text: t("ui.data.trash.help") }), view.summary, view.allRow, view.list, view.failure);
   openDialog({
     title: t("ui.data.trash.title"),
     body,
     actions: [
-      { label: t("ui.data.trash.empty"), kind: "danger", onClick: () => change(view, "empty", {}, "ui.data.trash.emptied") },
-      { label: t("ui.data.trash.delete"), kind: "danger", onClick: () => change(view, "empty", { ids: [...view.chosen] }, "ui.data.trash.emptied", true) },
+      { label: t("ui.data.trash.delete"), kind: "danger", onClick: () => change(view, "empty", deleteBody(view), "ui.data.trash.emptied", true) },
       { label: t("ui.data.trash.restore"), kind: "primary", onClick: () => change(view, "restore", { ids: [...view.chosen] }, "ui.data.trash.restored", true) },
     ],
   });
@@ -57,19 +60,62 @@ async function read(view) {
 }
 
 /**
- * Draw the grid and the summary line.
+ * Tick every image of the trash shown, or none.
+ * @param {Object} view - the state of the dialog.
+ * @param {boolean} on - true to tick them all.
+ */
+function chooseAll(view, on) {
+  view.chosen = new Set(on ? view.items.map((item) => item.id) : []);
+  draw(view);
+}
+
+/**
+ * Tick or untick one image, and paint the count and "Select all" again.
+ * @param {Object} view - the state of the dialog.
+ * @param {string} id - the image.
+ * @param {boolean} on - true to tick it.
+ */
+function chooseOne(view, id, on) {
+  view.chosen[on ? "add" : "delete"](id);
+  paintChoice(view);
+}
+
+/**
+ * Give the body of "Delete selected for good": the ticked ids, or nothing (the whole trash) when every image is
+ * ticked, so the images the dialog does not list go too.
+ * @param {Object} view - the state of the dialog.
+ * @returns {{ids?: string[]}} the JSON body of `images/trash/empty`.
+ */
+export function deleteBody(view) {
+  const every = view.items.length > 0 && view.items.every((item) => view.chosen.has(item.id));
+  return every ? {} : { ids: [...view.chosen] };
+}
+
+/**
+ * Write the summary line (how many images, how many ticked) and the state of "Select all".
+ * @param {Object} view - the state of the dialog.
+ */
+function paintChoice(view) {
+  const count = view.total === 0 ? t("ui.data.trash.none") : t("ui.data.trash.count", { count: view.total });
+  const picked = view.chosen.size === 0 ? "" : ` ${t("ui.data.trash.selected", { count: view.chosen.size })}`;
+  view.summary.textContent = count + picked;
+  view.allRow.hidden = view.items.length === 0;
+  view.all.checked = view.items.length > 0 && view.chosen.size === view.items.length;
+  view.all.indeterminate = view.chosen.size > 0 && view.chosen.size < view.items.length;
+}
+
+/**
+ * Draw the grid, the summary line and "Select all".
  * @param {Object} view - the state of the dialog.
  */
 function draw(view) {
-  view.summary.textContent = view.total === 0 ? t("ui.data.trash.none") : t("ui.data.trash.count", { count: view.total });
   clear(view.list);
   for (const item of view.items) {
     const box = el("input", { type: "checkbox", checked: view.chosen.has(item.id), "aria-label": item.name });
-    box.addEventListener("change", () => {
-      view.chosen[box.checked ? "add" : "delete"](item.id);
-    });
+    box.addEventListener("change", () => chooseOne(view, item.id, box.checked));
     view.list.append(el("li", { class: "trash-item" }, el("label", {}, box, el("img", { src: `/api/images/${item.id}/thumb`, alt: "", loading: "lazy", decoding: "async" }), el("span", { class: "trash-name", text: item.name }))));
   }
+  paintChoice(view);
 }
 
 /**

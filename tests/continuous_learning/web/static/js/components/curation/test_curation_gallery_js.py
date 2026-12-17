@@ -102,9 +102,18 @@ def test_the_bracket_keys_step_between_groups_and_the_buttons_stop_at_either_end
         const afterBack = [g.group.id, g.previous.disabled, g.next.disabled];
         key(g, "]"); key(g, "]");
         await tick(); await tick();
-        return { prevented, afterBack, end: [g.group.id, g.previous.disabled, g.next.disabled], moves };
+        const arrows = [g.previous.hidden, g.next.hidden];
+        const stepped = moves.slice();
+        g.dialog.close();
+        const picked = mod.openGallery(s, hooks, null);
+        await tick();
+        const end = [g.group.id, g.previous.disabled, g.next.disabled];
+        return { prevented, afterBack, end, moves: stepped, arrows,
+          selection: [picked.previous.hidden, picked.next.hidden] };
         """,
     )
+    assert shown["arrows"] == [False, False]
+    assert shown["selection"] == [True, True]  # a drawn selection has no other group to step to
     assert shown["prevented"] == [True, False]
     assert shown["afterBack"] == [0, True, False]
     assert shown["end"] == [2, False, True]

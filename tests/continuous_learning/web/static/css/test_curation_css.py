@@ -36,3 +36,11 @@ def test_the_wide_curation_has_a_side_column_and_the_phone_never_scrolls_sideway
     curation = read_static("js", "components", "curation", "curation.js")
     assert 's.side = el("div", { class: "cur-side" }, s.map.clusters, s.regionsPanel.element);' in curation
     assert len(curation.splitlines()) <= 500
+
+
+def test_a_check_chip_has_no_share_line_and_a_duplicate_card_keeps_its_actions_compact():
+    # the 2 px share line read as a white line under the chip; a short card stretched its chips and buttons
+    css = read_static("css", "curation.css")
+    assert "  .cur-tile-bar { display: none; }" in css
+    assert ".cur-group { display: flex; flex-direction: column;" in css
+    assert "margin-block-start: auto; }" in css and ".cur-kept { position: absolute;" in css
