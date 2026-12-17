@@ -46,7 +46,7 @@ def test_the_answers_are_exported(client, pid, tmp_path):
 
 def test_refusals(client, pid, tmp_path):
     nothing = post(client, pid, tmp_path / "x")
-    assert nothing.status_code == 422 and nothing.json()["code"] == "nothing_to_export"
+    assert nothing.status_code == 422 and nothing.json()["code"] == "no_results_to_export"
     inside = post(client, pid, client.app.state.workspace.root / "export")
     assert inside.status_code == 422 and inside.json()["code"] == "export_folder_inside_workspace"
     missing = post(client, pid, tmp_path / "y", task=99)

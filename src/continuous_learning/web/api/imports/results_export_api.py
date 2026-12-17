@@ -72,7 +72,7 @@ def export_results(
 
     Returns:
         The queued ``export_dataset`` job (202, ``layout`` ``results``); its result has the folder and the
-        counts. 422 ``nothing_to_export`` (no chosen image has an answer), ``export_folder_inside_workspace``
+        counts. 422 ``no_results_to_export`` (no chosen image has an answer), ``export_folder_inside_workspace``
         or ``folder_not_found``; 409 ``export_folder_not_empty``; 404 ``type_not_found``, ``task_not_found``.
     """
     project = projects.get(project_id)

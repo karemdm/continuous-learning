@@ -34,6 +34,7 @@ from continuous_learning.core.errors_ml import (
     FamilyLicenceGate,
     FamilyNotFound,
     FamilyNotInstalled,
+    FamilyParamOutOfRange,
     FamilyParamsInvalid,
     FamilyRequiresGpu,
     MlPythonUnavailable,
@@ -418,18 +419,27 @@ def load_manifest(folder: Path) -> Family:
 VARIANT_LABEL = {"pt": "Tamanho", "en": "Size"}
 
 
-def params_invalid(family: Family, name: str) -> FamilyParamsInvalid:
+def params_invalid(
+    family: Family, name: str, value: Any = None
+) -> FamilyParamsInvalid | FamilyParamOutOfRange:
     """Build the error of a refused parameter, naming the family and the parameter as the interface does.
 
     Args:
         family: the family.
         name: the parameter key, or ``variant`` for the size.
+        value: the value refused, or None when it is not a value of the schema.
 
     Returns:
-        The error, with the ids and the names per language.
+        The error, with the ids and the names per language: ``FamilyParamOutOfRange`` with the bounds for a
+        number of a known parameter outside its range, else ``FamilyParamsInvalid``.
     """
     spec = family.params.get("properties", {}).get(name, {})
     label = VARIANT_LABEL if name == "variant" else spec.get("x-label") or name
+    if "minimum" in spec and "maximum" in spec and value is not None:
+        unbounded = {key: item for key, item in spec.items() if key not in ("minimum", "maximum")}
+        if value_fits(unbounded, value):  # the right kind of value, only outside the range
+            low, high = spec["minimum"], spec["maximum"]
+            return FamilyParamOutOfRange(family.id, name, family.name, label, low, high)
     return FamilyParamsInvalid(family.id, name, family.name, label)
 
 
@@ -446,11 +456,12 @@ def resolve_params(family: Family, values: dict[str, Any], kind: str) -> dict[st
 
     Raises:
         FamilyParamsInvalid: on an unknown parameter or a value the schema does not allow.
+        FamilyParamOutOfRange: on a number outside the range of its parameter.
     """
     properties: dict[str, dict[str, Any]] = family.params.get("properties", {})
     for name, value in values.items():
         if name not in properties or not value_fits(properties[name], value):
-            raise params_invalid(family, name)
+            raise params_invalid(family, name, value)
     resolved: dict[str, Any] = {}
     for name, spec in properties.items():
         default = spec.get("x-default-by-device", {}).get(kind, spec["default"])
