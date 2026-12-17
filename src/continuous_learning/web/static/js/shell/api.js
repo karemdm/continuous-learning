@@ -39,15 +39,26 @@ export function reasonText(reason) {
 }
 
 /**
- * Put the reason of an error in words.
+ * Pick the text of the language of the interface from a value given per language (`{pt, en}`).
+ * @param {*} value - a value of the params of an error.
+ * @returns {*} the text in the language of the interface (else in English), or the value as it is.
+ */
+export function inLanguage(value) {
+  return value !== null && typeof value === "object" && "en" in value ? (value[currentLanguage()] ?? value.en) : value;
+}
+
+/**
+ * Put the params of an error in words: the values given per language, and the reason.
  * @param {Object} params - the params of an error.
- * @returns {Object} the same params with `reason` translated when it has a text (`ui.reason.<name>`).
+ * @returns {Object} the same params with each value per language in the language of the interface, and `reason`
+ *   translated when it has a text (`ui.reason.<name>`).
  */
 function withReasonText(params) {
-  if (typeof params?.reason !== "string") {
-    return params;
+  const shown = Object.fromEntries(Object.entries(params ?? {}).map(([name, value]) => [name, inLanguage(value)]));
+  if (typeof shown.reason !== "string") {
+    return shown;
   }
-  return { ...params, reason: reasonText(params.reason) };
+  return { ...shown, reason: reasonText(shown.reason) };
 }
 
 /**

@@ -93,6 +93,7 @@ export function createTrainPanel(ctx) {
     compact: true,
     autoLearn: true,
     getOptions: () => learnOptions(s),
+    isReady: () => s.picker.valid(),
   });
   buildElements(s);
   s.feed.subscribe(() => paintRun(s));

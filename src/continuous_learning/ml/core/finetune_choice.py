@@ -7,10 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors_ml import (
-    FamilyNotTrainable,
-    FamilyParamsInvalid,
-)
+from continuous_learning.core.errors_ml import FamilyNotTrainable
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.threads import cpu_threads
 from continuous_learning.ml.catalog.component_types import Component, Variant
@@ -19,6 +16,7 @@ from continuous_learning.ml.catalog.families import (
     Families,
     Family,
     check_ready,
+    params_invalid,
     resolve_params,
     runnable_kinds,
 )
@@ -100,14 +98,14 @@ def choose(
     else:
         variant = next((item for item in family.variants if item["id"] == variant_id), {})
         if not variant:
-            raise FamilyParamsInvalid(family.id, "variant")
+            raise params_invalid(family, "variant")
     component, component_variant = components.find(str(variant.get("component_variant", "")))
     if component_variant is None:
-        raise FamilyParamsInvalid(family.id, "variant")
+        raise params_invalid(family, "variant")
     try:
         component.size_of(int(values.get("image_size", component.preprocessing["size"])))
     except ValueError as error:
-        raise FamilyParamsInvalid(family.id, "image_size") from error
+        raise params_invalid(family, "image_size") from error
     return Choice(family, variant, component, component_variant, resolved, values)
 
 

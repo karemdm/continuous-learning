@@ -1,6 +1,6 @@
 """Errors of workers, families, components, suggestions and models."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from continuous_learning.core.errors import AppError, Params
 
@@ -129,10 +129,24 @@ class FamilyLicenceGate(AppError):
 
 
 class FamilyParamsInvalid(AppError):
-    """A parameter given for a family is unknown or outside what its schema allows."""
+    """A parameter given for a family is unknown or outside what its schema allows.
 
-    def __init__(self, family: str, name: str) -> None:
-        super().__init__("family_params_invalid", {"family": family, "field": name})
+    Args:
+        family: the family id.
+        name: the parameter key.
+        family_name: the name of the family as the interface shows it (a text per language), or the id.
+        field_name: the label of the parameter as the interface shows it (a text per language), or the key.
+    """
+
+    def __init__(
+        self,
+        family: str,
+        name: str,
+        family_name: Mapping[str, str] | str = "",
+        field_name: Mapping[str, str] | str = "",
+    ) -> None:
+        names = {"family_name": family_name or family, "field_name": field_name or name}
+        super().__init__("family_params_invalid", {"family": family, "field": name, **names})
 
 
 class ComponentNotFound(AppError):

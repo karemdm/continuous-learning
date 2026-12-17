@@ -7,6 +7,7 @@ and the texts live in ``i18n/pt.json`` and ``i18n/en.json`` under ``error.<code>
 import json
 import logging
 import re
+from collections.abc import Mapping
 from functools import lru_cache, partial
 from importlib import resources
 from typing import Any
@@ -136,6 +137,21 @@ def _reason_text(texts: dict[str, str], reason: str) -> str:
     return ", ".join(dict.fromkeys(words))
 
 
+def _in_language(value: Any, lang: str) -> Any:
+    """Pick the text of one language from a value given per language (``{"pt": ..., "en": ...}``).
+
+    Args:
+        value: a value of the params.
+        lang: ``pt`` or ``en``.
+
+    Returns:
+        The text in ``lang`` (else in English) for a value per language; any other value as it is.
+    """
+    if isinstance(value, Mapping) and DEFAULT_LANGUAGE in value:
+        return value.get(lang) or value[DEFAULT_LANGUAGE]
+    return value
+
+
 def _count_of(value: Any) -> float | None:
     """Read a value of the params as a count.
 
@@ -192,7 +208,7 @@ def message(code: str, params: Params | None = None, lang: str = DEFAULT_LANGUAG
         The text; an unregistered code gives the generic text of the code ``unknown``.
     """
     texts = _texts(lang if lang in LANGUAGES else DEFAULT_LANGUAGE)
-    values = _SafeParams(params or {})
+    values = _SafeParams({name: _in_language(value, lang) for name, value in (params or {}).items()})
     if isinstance(values.get("reason"), str):
         values["reason"] = _reason_text(texts, values["reason"])
     template = texts.get(f"error.{code}")

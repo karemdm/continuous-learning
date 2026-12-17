@@ -414,6 +414,25 @@ def load_manifest(folder: Path) -> Family:
     return validate_manifest(data, folder)
 
 
+# How the interface names the choice of a variant (the size of the network).
+VARIANT_LABEL = {"pt": "Tamanho", "en": "Size"}
+
+
+def params_invalid(family: Family, name: str) -> FamilyParamsInvalid:
+    """Build the error of a refused parameter, naming the family and the parameter as the interface does.
+
+    Args:
+        family: the family.
+        name: the parameter key, or ``variant`` for the size.
+
+    Returns:
+        The error, with the ids and the names per language.
+    """
+    spec = family.params.get("properties", {}).get(name, {})
+    label = VARIANT_LABEL if name == "variant" else spec.get("x-label") or name
+    return FamilyParamsInvalid(family.id, name, family.name, label)
+
+
 def resolve_params(family: Family, values: dict[str, Any], kind: str) -> dict[str, Any]:
     """Fill the parameters of a job from the values given and the defaults for the device.
 
@@ -431,7 +450,7 @@ def resolve_params(family: Family, values: dict[str, Any], kind: str) -> dict[st
     properties: dict[str, dict[str, Any]] = family.params.get("properties", {})
     for name, value in values.items():
         if name not in properties or not value_fits(properties[name], value):
-            raise FamilyParamsInvalid(family.id, name)
+            raise params_invalid(family, name)
     resolved: dict[str, Any] = {}
     for name, spec in properties.items():
         default = spec.get("x-default-by-device", {}).get(kind, spec["default"])
