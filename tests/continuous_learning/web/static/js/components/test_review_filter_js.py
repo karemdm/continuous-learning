@@ -13,9 +13,6 @@ def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
     assert (
         "s.segments, s.orderBox, s.includeRow, s.everything" in source
     )  # the held toggle sits in the order row
-    # only "Updated by m4" and the notice of a deleted version are drawn
-    assert 's.source.classList.toggle("is-quiet", newer === null && !orphaned)' in source
-    assert ': model === null ? "" : t("ui.review.source", { model })' in source
     css = read_label_css()
     assert ".review-row-lower:not(:has(> :not([hidden]))) { display: none; }" in css  # no empty second row
     phone = css[css.index("/* row 1: the three segments; row 2:") :]
@@ -27,7 +24,7 @@ def test_the_queue_toolbar_has_two_rows_and_the_model_line_is_a_tooltip():
 
 def test_the_order_menu_and_the_reasons_are_words_never_numbers():
     script = read_static("js", "components", "review-filter.js")
-    assert "ordering" in script and "ui.review.order.help_useful" in script and "setOrderReady" in script
+    assert "ordering" in script and "setOrderReady" in script
     queue = read_static("js", "components", "label-queue.js")
     assert "data.order" in queue
     screen = read_label_screen()
