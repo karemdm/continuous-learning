@@ -23,13 +23,8 @@ from continuous_learning.ml.core import operation
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.learning import finetune
-from continuous_learning.ml.learning.auto_learn import (
-    MIN_BOX_SUPPORT,
-    AutoLearn,
-    AutoLearnSetting,
-    AutoMemory,
-    write_auto_learn,
-)
+from continuous_learning.ml.learning.auto_learn import MIN_BOX_SUPPORT, AutoLearn, AutoMemory
+from continuous_learning.ml.learning.auto_learn_setting import AutoLearnSetting, write_auto_learn
 from continuous_learning.ml.segmentation import predict, segment
 from continuous_learning.ml.segmentation import state as segment_state
 from continuous_learning.ml.segmentation.derived import (
