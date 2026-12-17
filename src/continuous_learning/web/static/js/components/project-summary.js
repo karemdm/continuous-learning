@@ -29,7 +29,7 @@ import { drawLabels, labelsRow, readLikelyBoxes } from "./labels-card.js";
 import { markRows } from "./mark-links.js";
 import { measureStatus } from "../shell/measure.js";
 import { createMenu } from "./menu.js";
-import { primaryOf } from "./run-list.js";
+import { primaryOf } from "./run-cells.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
 import { sectionHref } from "../shell/current-project.js";

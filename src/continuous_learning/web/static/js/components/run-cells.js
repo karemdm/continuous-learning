@@ -1,0 +1,133 @@
+/**
+ * The cells of a run in Models > Runs: its name (its number, which never changes), the examples it learned from,
+ * its reference measure (the primary number with its interval and n, or why there is none) and why it made no
+ * version, in words.
+ * @module components/run-cells
+ */
+
+import { codeText } from "../shell/api.js";
+import { el } from "../shell/dom.js";
+import { formatDecimal, formatNumber } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { measureN, measureStatus } from "../shell/measure.js";
+
+/**
+ * Tell whether a run has a reference measure with a value (the column shows only while some run has one).
+ * @param {Object} run - a run (`state`, `model`, `measure`).
+ * @returns {boolean} true when the measure of its version was made.
+ */
+export function isMeasured(run) {
+  return run.state === "done" && Boolean(run.model) && measureStatus(run.measure) === "measured" && Boolean(primaryOf(run.measure).estimate);
+}
+
+/**
+ * Give the name of a run: its number, which never changes.
+ * @param {Object} run - a run (`seq`).
+ * @returns {string} for example "Run 14".
+ */
+export function runName(run) {
+  if (run.state === "queued" && !run.seq) {
+    return t("ui.models.runs.queued_name", { place: run.place ?? 1 });
+  }
+  return t("ui.models.runs.name", { number: run.seq ?? "–" });
+}
+
+/** The name of each main metric of a measure, by the `primary` the server writes in it. */
+const PRIMARY_KEYS = { macro_f1: "ui.evaluate.macro", map50: "ui.evaluate.box.map", miou: "ui.evaluate.region.miou", auroc: "ui.models.compare.auroc" };
+
+/**
+ * Pick the primary number of a measure: the value its `primary` names (macro-F1, mAP50 of boxes or masks, mIoU or
+ * the image AUROC); a run with no measure yet is named by what its family answers with.
+ * @param {Object|null} measure - the measure of the version of a run.
+ * @param {Array<string>} [produces] - what the family of the run answers with (`region_probs`, `instance_masks`...).
+ * @returns {{estimate: Object|null, n: number, key: string}} the value with its interval, its n (images) and the key
+ *   of its name.
+ */
+export function primaryOf(measure, produces = []) {
+  const output = measure?.output ?? ["region_probs", "instance_masks"].find((name) => produces.includes(name));
+  const guessed = output === "region_probs" ? "miou" : output === "instance_masks" || produces.includes("boxes") ? "map50" : "macro_f1";
+  const primary = measure?.primary ?? guessed;
+  const key = primary === "map50" && output === "instance_masks" ? "ui.evaluate.mask.map" : (PRIMARY_KEYS[primary] ?? "ui.evaluate.macro");
+  return { estimate: measure?.[primary] ?? null, n: measureN(measure), key };
+}
+
+/**
+ * Pick the footnote that says what the measure column is: mIoU, mAP50, the image AUROC of the anomaly type or macro-F1.
+ * @param {Array<Object>} runs - the runs of the list.
+ * @returns {string} the key of the text.
+ */
+export function measureNoteKey(runs) {
+  const primaries = new Set(runs.map((run) => run.measure?.primary));
+  if (primaries.has("miou")) {
+    return "ui.models.runs.measure_note_miou";
+  }
+  if (primaries.has("map50")) {
+    return "ui.models.runs.measure_note_map";
+  }
+  return primaries.has("auroc") ? "ui.models.runs.measure_note_auroc" : "ui.models.runs.measure_note";
+}
+
+/**
+ * Make the cell of the reference measure: the value, or a muted dash that says why there is none in its tooltip.
+ * @param {Object} run - a run.
+ * @returns {HTMLElement} the `td`.
+ */
+export function measureTd(run) {
+  const text = measureCell(run);
+  if (text === t("ui.models.runs.not_measured")) {
+    return el("td", { class: "num muted", title: t("ui.models.runs.not_measured_why"), text: "–" });
+  }
+  return el("td", { class: "num", text });
+}
+
+/**
+ * Write the reference measure of a run for a cell: value, 95% interval and n, or why there is none.
+ * @param {Object} run - a run (`measure`, `state`).
+ * @returns {string} "0.82 (0.74–0.89) · n 240", "Not enough data", "Not measured" or "–" without a version.
+ */
+export function measureCell(run) {
+  if (run.state !== "done" || !run.model) {
+    return "–";
+  }
+  const status = measureStatus(run.measure);
+  if (status === "not_enough_data") {
+    return t("ui.models.runs.not_enough");
+  }
+  const primary = primaryOf(run.measure);
+  if (status !== "measured" || !primary.estimate) {
+    return t("ui.models.runs.not_measured");
+  }
+  const { value, low, high } = primary.estimate;
+  return t("ui.models.runs.measure_cell", { value: formatDecimal(value), low: formatDecimal(low), high: formatDecimal(high), n: formatNumber(primary.n) });
+}
+
+/**
+ * Write the examples a run learned from: images, and boxes for a type of boxes.
+ * @param {Object} run - a run (`support`).
+ * @returns {string} "320 images" or "320 images · 1,840 boxes", "–" when unknown.
+ */
+export function examplesCell(run) {
+  const support = run.support ?? {};
+  if (typeof support.images !== "number") {
+    return "–";
+  }
+  if (typeof support.boxes === "number") {
+    return t("ui.models.runs.images_boxes", { n: formatNumber(support.images), boxes: formatNumber(support.boxes) });
+  }
+  return t("ui.models.runs.images", { n: formatNumber(support.images) });
+}
+
+/**
+ * Say why a run did not make a version, in words.
+ * @param {Object} run - a run (`state`, `error`).
+ * @returns {string} the sentence, or "" for a run that is running or done.
+ */
+export function runReason(run) {
+  if (run.state === "cancelled") {
+    return t("ui.models.runs.cancelled_note");
+  }
+  if (run.state !== "failed") {
+    return "";
+  }
+  return run.error === "interrupted" ? t("ui.models.runs.interrupted") : t("ui.models.runs.failed", { reason: codeText(run.error ?? "unknown", {}) });
+}
