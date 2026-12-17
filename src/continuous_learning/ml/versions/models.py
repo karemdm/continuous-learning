@@ -7,7 +7,7 @@ On disk, inside the project folder::
     models/m<N>/measure.json      the newest measure of a version of boxes, made by "Measure again"
     models/m<N>/support.json      the ids of the images it learned from (``{"format_version", "ids"}``)
     models/m<N>/check.json        the ids of the images kept to measure when it was made (the same shape),
-                                  so that its data can be exported again (``data/export/version_set.py``)
+                                  so that its data can be exported again (``ml/versions/version_set.py``)
     models/m<N>/head.npz          the head of a memory version, to export it (``heads.head_arrays``)
     models/m<N>/weights/          the fine-tuned weights (family ``cls-finetune-timm``)
     models/retired.json           {"format_version": 1, "highest": 3, "types": {"classification": 3}}: the

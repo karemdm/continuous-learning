@@ -807,7 +807,7 @@ shared (`data/importing/labeled_import.py`).
   class its own folder, and the masks kept with an image go to `<part>/ground_truth/<class folder>/<stem>_mask.png`
   (`_mask2`... for more), which the import of class folders pairs with the image again (tested). A format a type
   is not written in answers 422 `training_set_format`; a type with no labelled image 422 `nothing_to_export`.
-- **Data of a version** (`data/export/version_set.py`, `POST /projects/{id}/types/{type}/models/{n}/export-data`,
+- **Data of a version** (`ml/versions/version_set.py`, `POST /projects/{id}/types/{type}/models/{n}/export-data`,
   body `folder`, `confirmed`, `format`, `output` as for a training set; job `export_dataset` with `params.layout:
   training_set` and `params.version`): a version keeps next to its card the ids of the images it learned from
   (`support.json`) and, from now on, of the images kept to measure when it was made (`check.json`, written by

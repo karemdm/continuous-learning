@@ -10,13 +10,6 @@ from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.split import TEST, TRAIN, VAL, SplitImage
-from continuous_learning.data.export.version_set import (
-    CHECK_FROM_NOW,
-    CHECK_FROM_VERSION,
-    plan_version_set,
-    submit_version_export,
-    version_parts,
-)
 from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_names import NEW
@@ -26,6 +19,13 @@ from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.versions.models import write_card
+from continuous_learning.ml.versions.version_set import (
+    CHECK_FROM_NOW,
+    CHECK_FROM_VERSION,
+    plan_version_set,
+    submit_version_export,
+    version_parts,
+)
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
@@ -140,6 +140,6 @@ def test_a_version_that_is_missing_or_kept_no_ids_is_refused(stack, kept):
 def test_a_type_without_a_training_set_is_refused(stack, kept, monkeypatch):
     pid, taught, _ = kept
     _, images, labels, _, _ = stack
-    monkeypatch.setattr("continuous_learning.data.export.version_set.TRAINING_TYPES", ())
+    monkeypatch.setattr("continuous_learning.ml.versions.version_set.TRAINING_TYPES", ())
     with pytest.raises(TypeNotAvailable):
         plan_version_set(images, labels, pid, CLASSIFICATION, 1)
