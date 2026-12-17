@@ -2,6 +2,8 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
+from continuous_learning.core.errors import texts
+
 MODULE = ("components", "project-types.js")
 
 
@@ -31,3 +33,23 @@ def test_settings_lists_the_types_with_change_type_and_offers_the_ones_that_can_
     assert offers == ["ui.type.detection.chip"]
     assert ["change", "classification"] in asked and ["add", "detection"] in asked
     assert disabled == [True, False] and columns == 5  # a double click does not add it twice
+
+
+@needs_node
+def test_settings_keeps_the_types_of_the_project_apart_from_the_types_it_can_add():
+    shown = dom_run(
+        MODULE,
+        """
+        const host = document.createElement("section");
+        const project = { type: "classification", typeList: [{ id: "classification", classes: [], labeled: 0 }] };
+        const draw = (catalogue) => {
+          mod.drawTypes(host, { project, images: 0, catalogue, onAdd() {}, onChange() {} });
+          return [host.querySelectorAll("h3").map((title) => title.textContent), host.querySelectorAll("ul.type-offers").length];
+        };
+        return [draw([{ id: "detection", available: true }]), draw([{ id: "classification", available: true }])];
+        """,
+    )
+    assert shown == [[["ui.project.types.own", "ui.project.types.can_add"], 1], [["ui.project.types.own"], 0]]
+    for language in ("en", "pt"):
+        words = texts(language)
+        assert words["ui.project.types.own"] != words["ui.project.types.can_add"]
