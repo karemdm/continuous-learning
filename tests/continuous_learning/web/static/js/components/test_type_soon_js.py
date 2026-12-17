@@ -1,17 +1,36 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
 
 from continuous_learning.web.pages import STATIC_DIR
 
 
+@needs_node
 def test_models_and_evaluate_of_a_type_without_models_show_a_calm_notice_with_links_not_an_error():
-    notice = read_static("js", "components", "type-soon.js")
-    assert 'TYPE_NOT_AVAILABLE = "type_not_available"' in notice
-    assert 'projectHref(projectId, "label")' in notice and 'projectHref(projectId, "data")' in notice
-    assert "notice-danger" not in notice and "go_projects" not in notice
-    assert 'class: "empty type-soon-state"' in notice and 'class: "btn btn-primary"' in notice
-    assert "t(TITLE[page])" in notice
+    shown = dom_run(
+        ("components", "type-soon.js"),
+        """
+        const draw = (page) => {
+          const state = mod.drawTypeSoon("p1", page);
+          return [state.className, state.querySelector("h2").textContent, [...state.querySelectorAll("a")].map((a) => [a.className, a.href, a.textContent])];
+        };
+        return { models: draw("models"), evaluate: draw("evaluate")[1], soon: [mod.isTypeSoon({ code: "type_not_available" }), mod.isTypeSoon({ code: "not_found" }), mod.isTypeSoon(null)] };
+        """,
+    )
+    kind, title, links = shown["models"]
+    assert kind == "empty type-soon-state" and "notice-danger" not in kind
+    assert title == "ui.type_soon.title.models" and shown["evaluate"] == "ui.type_soon.title.evaluate"
+    assert links == [
+        ["btn btn-primary", "#/p/p1/label", "ui.next.open_label"],
+        ["btn-link", "#/p/p1/data", "ui.type_soon.data"],
+    ]  # stays in the project: no link to the list of projects
+    assert shown["soon"] == [True, False, False]
+
+
+def test_the_pages_show_the_notice_and_its_words_say_what_already_works():
+    # the whole Models and Evaluate pages and the text files: no runtime equivalent in Node
     for page in ("models.js", "evaluate.js"):
         source = read_static("js", "pages", page)
         assert "if (isTypeSoon(error))" in source and 'drawTypeSoon(shown.id, "' in source

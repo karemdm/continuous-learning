@@ -1,8 +1,15 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 
+@needs_node
 def test_an_empty_review_offers_the_images_left_to_label_before_the_ones_kept_to_measure():
     """Include images kept to measure is the button only when no image waits to be labeled."""
-    words = read_static("js", "components", "review-empty.js")
-    held = words.index("ui.review.empty.held")
-    assert "(review?.to_label ?? 0) === 0" in words[held - 200 : held]
+    expression = (
+        "[{to_review: 0, held_back: 4, to_label: 0}, {to_review: 0, held_back: 4, to_label: 2}].map((review) =>"
+        " emptyList({kind: 'review', hasModel: true, level: null, includeHeld: false, review, waiting: 0}))"
+    )
+    held, to_label = node_json(("components", "review-empty.js"), "emptyList", expression)
+    assert held["label"] == "ui.review.empty.include" and held["next"] == {"includeReference": True}
+    assert to_label["label"] == "ui.review.empty.show_to_label"
+    assert to_label["next"] == {"segment": "to_label", "level": None}

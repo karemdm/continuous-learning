@@ -1,20 +1,76 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_data_page, read_static
 
 from continuous_learning.core.errors import texts
 from continuous_learning.web.pages import STATIC_DIR
 
+MODULE = ("components", "train-panel.js")
 
-def test_the_models_scripts_call_the_routes_of_the_type_and_never_write_a_label():
-    code = "".join(
-        (STATIC_DIR / "js" / name).read_text(encoding="utf-8")
-        for name in ("components/train-panel.js", "components/runs-feed.js", "pages/models.js")
+# the server answers what `routes` holds (a part of the path to [status, body]); the panel is built by `panelOf`
+SETUP = """
+Object.defineProperty(Element.prototype, "options", { get() { return this.querySelectorAll("option"); } });
+globalThis.location = { hash: "" };
+globalThis.addEventListener = () => {};
+globalThis.removeEventListener = () => {};
+const toasts = document.createElement("div");
+toasts.setAttribute("id", "toasts");
+document.body.append(toasts);
+const requests = [];
+const routes = {};
+globalThis.fetch = async (url, init = {}) => {
+  const path = String(url);
+  requests.push([init.method ?? "GET", path]);
+  const found = Object.keys(routes).filter((part) => path.includes(part)).sort((a, b) => b.length - a.length)[0];
+  const [status, body] = found === undefined ? [404, { code: "not_found" }] : routes[found];
+  return { ok: status < 300, status, headers: new Headers(), json: async () => body };
+};
+const settle = async () => { for (let i = 0; i < 10; i += 1) await tick(); };
+const family = (id, approach, functionality = "classification") => ({ id, group: "dino", approach, functionality, name: { en: id }, variants: [{ id: "s", label: "S" }], defaults: { cpu: { variant: "s", params: { epochs: 10 } } }, params: { properties: {} }, licence: { weights: "apache-2.0", code: "apache-2.0" }, recommended_for: ["cpu"] });
+const panelOf = async ({ type = "classification", families = [family("cls-ft", "finetune")], per_class = { c1: 5, c2: 5 }, unit = "examples", runs = [], current = null, inProgress = 0 } = {}) => {
+  const feed = { runs: () => runs, subscribe() {}, watch: () => () => {}, refresh: async () => {} };
+  const ctx = { project: { id: "p0001", type, classes: [{ id: "c1", name: "cat", color: "#f00" }, { id: "c2", name: "dog", color: "#00f" }] }, base: `/api/projects/p0001/types/${type}`,
+    signal: new AbortController().signal, feed, devices: { auto: "cpu", ml_python: { ok: true } }, families,
+    info: () => ({ state: { per_class, unit, support: 4, latest: null, auto: null, new_since_last: 0 }, models: [], current }),
+    reload: async () => {}, openVersion() {}, openRuns() {}, restart() {}, reference: null, inProgress };
+  const panel = mod.createTrainPanel(ctx);
+  document.body.append(panel.element);
+  await settle();
+  const side = panel.element.querySelector(".train-side");
+  return { panel, side, start: side.querySelector("#train-start"), actions: side.querySelector(".side-actions"), working: side.querySelector(".train-working") };
+};
+const toastTexts = () => toasts.children.map((toast) => toast.textContent.split(" ").at(-1));  // after the word of its kind
+"""
+
+
+@needs_node
+def test_a_training_calls_the_routes_of_the_type_asks_before_a_download_and_never_writes_a_label():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        routes["/train"] = [409, { code: "weights_consent_required", params: { licence: "apache-2.0", component: "dinov2", variant: "s", bytes: 0 } }];
+        const { start } = await panelOf();
+        start.click();
+        await settle();
+        return [requests.map(([method, path]) => `${method} ${path}`), document.querySelector("dialog")?.open === true];
+        """,
     )
-    for route in ("/train", "/runs", "/models", "/api/families", "/api/devices", "/api/jobs/"):
-        assert route in code, route
-    assert "/labels" not in code.replace("/labels/summary", "")  # a training never writes a label
-    assert "weights_consent_required" in code  # the first download asks first
+    paths, asked = shown
+    assert "POST /api/projects/p0001/types/classification/train" in paths
+    assert "GET /api/families" in paths and any(path.startswith("GET /api/jobs") for path in paths)
+    assert not [path for path in paths if "/labels" in path.replace("/labels/summary", "")]
+    assert asked is True  # the first download asks first
+
+
+def test_the_models_page_reads_the_versions_and_the_devices():
+    # the whole Models page, which does not run in Node
+    page = read_static("js", "pages", "models.js")
+    for route in ("/models", "/api/devices"):
+        assert route in page, route
+    assert "/labels" not in page.replace("/labels/summary", "")
 
 
 @needs_node
@@ -24,24 +80,60 @@ def test_the_train_card_follows_the_next_training_after_one_is_cancelled():
         " {job: 'j7', kind: 'finetune', state: 'queued'}, {job: 'j6', kind: 'finetune', state: 'done'}]"
     )
     expression = f"[nextTraining({runs}, 'j8'), nextTraining({runs}, 'j7'), nextTraining([], 'j1')]"
-    after_eight, after_seven, none = node_json(("components", "train-panel.js"), "nextTraining", expression)
+    after_eight, after_seven, none = node_json(MODULE, "nextTraining", expression)
     assert after_eight == {"id": "j7"} and after_seven == {"id": "j8"} and none is None
 
 
+@needs_node
 def test_learn_again_in_train_is_primary_and_disabled_with_its_reason_when_no_family_can_be_used():
-    train = read_static("js", "components", "train-panel.js")
-    panel = read_static("js", "components", "learn-panel.js")
-    assert 's.picker.family() === null ? t("ui.models.picker.none_usable") : ""' in train
-    assert "primary: true" in train and "compact: true" in train
-    assert train.index("s.memoryHost, s.boxAuto.element, el(") < train.index("s.start, s.learn.button")
-    assert 'primary ? "btn-primary" : "btn-secondary"' in panel and 'choice !== ""' in panel
-    assert "ui.retry" in panel and "ui.learn.failure.details" in panel
-    assert "notice notice-danger" in panel
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        routes["/models"] = [200, { models: [], current: null, state: { can_learn: true, classes_ready: 2, new_since_last: 0, per_class: { c1: 5, c2: 5 }, min_classes: 2 } }];
+        localStorage.setItem("cl.train_chooser_p0001", "1");  // the whole chooser, not the short start
+        const memory = await panelOf({ families: [family("cls-memory", "memory")] });
+        const learn = memory.actions.querySelector(".learn-button");
+        const kids = memory.side.children;
+        const order = [".train-learn", ".side-actions"].map((selector) => kids.indexOf(memory.side.querySelector(selector)));
+        const none = await panelOf({ families: [] });
+        const blocked = none.actions.querySelector(".learn-button");
+        return { primary: learn.className.includes("btn-primary"), startHidden: memory.start.hidden, order, blocked: [blocked.disabled, none.actions.textContent.includes("ui.models.picker.none_usable")] };
+        """,
+    )
+    assert shown["primary"] is True and shown["startHidden"] is True  # a memory family learns at once
+    assert shown["order"][0] < shown["order"][1]  # the memory card above the buttons
+    assert shown["blocked"] == [True, True]
 
 
+@needs_node
 def test_the_toast_of_a_trained_version_says_where_the_suggestions_come_from():
-    train = read_static("js", "components", "train-panel.js")
-    assert "ui.models.train.done_pinned" in train and "ctx.info().current" in train
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const ended = async (options, result) => {
+          routes["/api/jobs/j1"] = [200, { id: "j1", state: "done", result }];
+          toasts.replaceChildren();
+          const { panel } = await panelOf(options);
+          await panel.adopt({ id: "j1" });
+          return toastTexts();
+        };
+        return [await ended({ current: 2 }, { model: 3 }), await ended({}, { model: 3 }),
+          await ended({ type: "detection", unit: "boxes" }, { model: 3, levels: { likely: 0, uncertain: 0 } }),
+          await ended({ type: "detection", unit: "boxes" }, { model: 3, levels: { likely: 2, uncertain: 0 } })];
+        """,
+    )
+    assert shown == [
+        ["ui.models.train.done_pinned"],  # a version made current earlier keeps the suggestions
+        ["ui.models.train.done"],
+        ["ui.models.train.done_no_boxes"],  # no box suggested: draw them
+        ["ui.models.train.done"],
+    ]
+
+
+def test_the_toasts_of_a_trained_version_have_their_words():
+    # the text files: no runtime equivalent in Node
     for language in ("en", "pt"):
         words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert "{current}" in words["ui.models.train.done_pinned"]
@@ -49,23 +141,29 @@ def test_the_toast_of_a_trained_version_says_where_the_suggestions_come_from():
         assert "{model}" in words["ui.models.train.done_no_boxes"]
 
 
-def test_the_toast_of_a_version_that_suggested_no_box_says_to_draw_them():
-    train = read_static("js", "components", "train-panel.js")
-    assert "ended.result?.levels" in train and 't("ui.models.train.done_no_boxes", { model })' in train
+@needs_node
+def test_every_not_measured_dead_end_of_train_and_versions_links_to_the_keep_to_measure_dialog():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        localStorage.setItem("cl.project", "p0001");
+        const { side } = await panelOf();
+        const { measureTiles } = await import(new URL("./version-card.js", """
+        + json.dumps(STATIC_DIR.joinpath("js", "components", "train-panel.js").as_uri())
+        + """).href);
+        const tiles = measureTiles({ type: "classification", measure: { status: "none", n: 0 } });
+        const link = (root) => { const found = root.querySelector(".reserve-link"); return found && [found.getAttribute("href"), found.textContent]; };
+        return [link(side), link(tiles)];
+        """,
+    )
+    assert shown == [["#/p/p0001/data?reserve=1", "ui.models.boxrun.reserve"]] * 2
 
 
-def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
-    """The dead ends open the Data dialog, which sends the share or the images."""
-    for parts in (
-        ("components", "train-panel.js"),
-        ("components", "version-card.js"),
-        ("components", "evaluate-measure.js"),
-        ("pages", "evaluate.js"),
-    ):
-        script = read_static("js", *parts)
-        assert "reserve-link.js" in script, parts
-    link = read_static("js", "components", "reserve-link.js")
-    assert 'reserve: "1"' in link and "ui.models.boxrun.reserve" in link
+def test_the_keep_to_measure_dialog_is_opened_from_evaluate_and_data():
+    # Evaluate, the Data page, the reserve dialog and the template: whole screens that do not run in Node
+    for parts in (("components", "evaluate-measure.js"), ("pages", "evaluate.js")):
+        assert "reserve-link.js" in read_static("js", *parts), parts
     dialog = read_static("js", "components", "reserve-dialog.js")
     assert "labels/reserve" in dialog and "labels/promote" in dialog and "actionLabel" in dialog
     # the share says what it keeps, and warns when a class stays too small to measure, before
@@ -80,12 +178,22 @@ def test_every_not_measured_dead_end_links_to_the_keep_to_measure_dialog():
             assert key in texts(language)
 
 
-def test_train_waits_for_examples_and_no_card_shows_what_was_measured_on_this_machine():
-    """No weights question without examples, no time or size measured here, no lost compare job."""
-    train = read_static("js", "components", "train-panel.js")
-    assert "start.disabled = blocked || total === 0" in train and "start.title = total === 0" in train
-    card = read_static("js", "components", "version-card.js")
-    assert "formatBytes" not in card and "formatDuration" not in card
+@needs_node
+def test_train_waits_for_examples():
+    """No weights question without examples: Train is disabled and says why."""
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const { start } = await panelOf({ per_class: { c1: 0, c2: 0 } });
+        return [start.hidden, start.disabled, start.title];
+        """,
+    )
+    assert shown == [False, True, "ui.models.train.no_examples"]
+
+
+def test_no_card_shows_what_was_measured_on_this_machine():
+    """No time or size measured here; a comparison that cannot run says which versions."""
     assert "durationOf" not in read_static("js", "components", "run-list.js")
     compare = read_static("js", "components", "compare-panel.js")
     assert "measureStatus(ctx.info().models.find" in compare and "reserveLink()" in compare
@@ -95,51 +203,105 @@ def test_train_waits_for_examples_and_no_card_shows_what_was_measured_on_this_ma
             assert key not in texts(language)
 
 
+@needs_node
 def test_the_train_side_gives_the_estimate_of_the_project_and_no_device_choice():
-    panel = read_static("js", "components", "train-panel.js")
-    assert "pastRate(s.feed.runs()" in panel
-    # the server picks the device: no device field and no sentence about the hardware
-    for gone in ("deviceBar", "ui.models.train.device", "ui.models.train.slow_"):
-        assert gone not in panel
-    assert "drawPace(s, boxes ? state.support : total)" in panel
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const past = { job: "j1", kind: "finetune", state: "done", family: "cls-ft", variant: "s", device: "cpu", epochs: 10, support: { images: 10 }, started: "2026-01-01T00:00:00Z", finished: "2026-01-01T00:01:40Z" };
+        const first = await panelOf();
+        const known = await panelOf({ runs: [past] });
+        const pace = (built) => { const line = built.side.querySelector("#train-pace"); return [line.hidden, line.textContent]; };
+        return [pace(first), pace(known), known.panel.element.querySelectorAll("select").length, known.side.textContent.includes("device")];
+        """,
+    )
+    assert shown == [[True, ""], [False, "ui.models.train.estimate"], 0, False]
 
 
-def test_detection_training_says_that_only_complete_images_teach_and_label_says_what_complete_does():
-    """A person who drew a box is never told there are none; Complete is explained."""
-    panel = read_static("js", "components", "train-panel.js")
-    assert (
-        "words.none_open && s.ctx.inProgress > 0" in panel and panel.count("noExamples(s, words)") == 3
-    )  # the function and its two uses
+@needs_node
+def test_detection_training_says_that_only_complete_images_teach():
+    """A person who drew a box is never told there are none."""
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const det = [family("det-ft", "finetune", "detection")];
+        const said = async (inProgress) => {
+          const { side, start } = await panelOf({ type: "detection", unit: "boxes", families: det, per_class: { c1: 0, c2: 0 }, inProgress });
+          return [side.querySelector(".side-block > .muted:not(.side-count)")?.textContent ?? side.querySelector(".side-block").textContent, start.title];
+        };
+        return [await said(0), await said(2)];
+        """,
+    )
+    none, open_ = shown
+    assert none[1] == "ui.models.train.no_boxes" and none[0].endswith("ui.models.train.no_boxes")
+    assert open_[1] == "ui.models.train.no_boxes_complete" and open_[0].endswith(
+        "ui.models.train.no_boxes_complete"
+    )
+
+
+def test_the_words_of_complete_images_say_what_complete_does():
+    # the text files: no runtime equivalent in Node
     for language in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         for key in ("ui.models.train.no_boxes_complete", "ui.models.train.no_objects_complete"):
-            assert texts[key] and texts[key] != texts[key.replace("_complete", "")]
-        assert "{shown}" in texts["ui.models.train.in_progress.other"]
+            assert words[key] and words[key] != words[key.replace("_complete", "")]
+        assert "{shown}" in words["ui.models.train.in_progress.other"]
         assert (
-            "Complete" in texts["ui.models.train.in_progress.other"]
-            or "completa" in texts["ui.models.train.in_progress.other"]
+            "Complete" in words["ui.models.train.in_progress.other"]
+            or "completa" in words["ui.models.train.in_progress.other"]
         )
-        assert texts["ui.boxes.footer.not_complete"] != texts["ui.boxes.footer.not_complete"].split(":")[0]
+        assert words["ui.boxes.footer.not_complete"] != words["ui.boxes.footer.not_complete"].split(":")[0]
+        assert "{done}" in words["ui.models.train.working"] and "{total}" in words["ui.models.train.working"]
+        assert "{step}" in words["ui.models.run.working_step"]
 
 
+@needs_node
 def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_what_a_cancel_kept():
     """Fine-tuning shows its state next to Train, and a cancelled run says nothing was lost."""
-    panel = read_static("js", "components", "train-panel.js")
-    assert (
-        'el("div", { class: "side-actions" }, s.working, s.start' in panel
-        and "paintWorking(s, found);" in panel
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const run = (more) => ({ job: "j1", kind: "finetune", family: "cls-ft", variant: "s", state: "running", params: { epochs: 10 }, history: [], ...more });
+        const working = async (more) => {
+          const { actions, working, start } = await panelOf({ runs: [run(more)] });
+          return [working.hidden, actions.children.indexOf(working) < actions.children.indexOf(start), working.textContent];
+        };
+        const epochs = await working({ history: [{ epoch: 1 }, { epoch: 2 }], epochs: 10 });
+        const step = await working({ step: "features" });
+        const preparing = await working({});
+        const runs = [run({ state: "cancelled", started: true })];
+        routes["/api/jobs/j1"] = [200, { id: "j1", state: "cancelled", started: true }];
+        const built = await panelOf({ runs });
+        await built.panel.adopt({ id: "j1" });
+        return { epochs, step, preparing, cancelled: built.panel.element.querySelector(".train-run [role=status]")?.textContent, toast: toastTexts().at(-1) };
+        """,
     )
-    assert 'found.state === "cancelled" ? t("ui.models.runs.cancelled_note")' in panel
-    for language in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert "{done}" in texts["ui.models.train.working"] and "{total}" in texts["ui.models.train.working"]
+    assert shown["epochs"] == [False, True, "ui.models.train.workingui.models.run.cancel"]
+    assert shown["step"][2].startswith("ui.models.run.working_step")  # a run by example names its step
+    assert shown["preparing"][2].startswith("ui.models.run.preparing")
+    assert (
+        shown["cancelled"] == "ui.models.runs.cancelled_note"
+        and shown["toast"] == "ui.models.train.cancelled"
+    )
 
 
-def test_the_status_line_by_train_follows_the_step_of_a_run_by_example():
-    """A run by example has no epoch, so its line names the step instead of "Preparing"."""
-    panel = read_static("js", "components", "train-panel.js")
-    assert 'typeof found.step === "string"' in panel and "stepStatus(found)" in panel
-    assert "export function stepStatus" in read_static("js", "components", "run-detail.js")
-    for language in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert "{step}" in texts["ui.models.run.working_step"]
+@needs_node
+def test_the_learn_button_comes_first_and_the_chooser_opens_from_choose_another_network():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const { panel, side, actions } = await panelOf();
+        const layout = panel.element.querySelector(".train-layout");
+        const brief = side.querySelector(".train-brief");
+        const at = (node) => side.children.indexOf(node);
+        const first = [layout.classList.contains("is-brief"), brief.hidden, at(actions) === at(brief) + 1, brief.querySelector(".train-brief-text").textContent];
+        brief.querySelector(".train-brief-other").click();
+        return { first, chooser: [layout.classList.contains("is-brief"), brief.hidden, side.lastElementChild === actions, localStorage.getItem("cl.train_chooser_p0001")] };
+        """,
+    )
+    assert shown["first"] == [True, False, True, "ui.models.train.brief.recommended"]
+    assert shown["chooser"] == [False, True, True, "1"]

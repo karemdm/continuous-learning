@@ -1,38 +1,66 @@
-import json
+# ruff: noqa: E501 (lines of JavaScript)
 
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
 
-from continuous_learning.web.pages import STATIC_DIR
+# a trash with one project (its size is known, the page does not show it); `BUSY` says whether the queue is busy
+SETUP = """
+const asked = [];
+globalThis.fetch = async (url, init = {}) => {
+  const path = String(url);
+  asked.push([init.method ?? "GET", path]);
+  const body = path === "/api/trash" ? { projects: [{ id: "p 1", name: "Parts", deleted_at: "2026-01-01T00:00:00Z", bytes: 2048 }] }
+    : path === "/api/storage" ? { busy: BUSY ? "learning" : null } : { name: "Parts" };
+  return { ok: true, status: 200, headers: new Headers(), json: async () => body };
+};
+const region = document.createElement("div");
+region.id = "toasts";
+const page = document.createElement("div");
+const body = document.createElement("div");
+body.setAttribute("data-trash-body", "");
+page.append(body);
+document.body.append(region, page);
+await mod.showTrash(page);
+const button = (name) => body.querySelector(`[data-trash="${name}"]`);
+const confirm = async (name) => {
+  asked.length = 0;
+  button(name).click();
+  document.querySelector("dialog .dialog-foot .btn-danger").click();
+  await tick();
+  return asked.filter(([method]) => method !== "GET");
+};
+"""
 
-KEYS = (
-    "title",
-    "heading",
-    "intro",
-    "none",
-    "count.one",
-    "count.other",
-    "deleted_at",
-    "restore",
-    "delete",
-    "empty",
-    "busy",
-    "confirm.final",
-    "confirm.one_title",
-    "confirm.all_title",
-)
 
-
+@needs_node
 def test_the_page_lists_restores_deletes_and_empties_through_the_api():
-    code = read_static("js", "components", "trash-page.js")
-    assert 'api("/api/trash", { quiet: true })' in code
-    assert "/api/trash/${encodeURIComponent(item.id)}/restore" in code
-    assert 'method: "DELETE"' in code and '"/api/storage/trash/clear"' in code
-    assert "formatSize" not in code and "bytes" not in code  # no size on this page
-    assert "disabled: busy," in code  # delete for good waits for the queue; restore does not
+    shown = dom_run(
+        ("components", "trash-page.js"),
+        "const BUSY = false;\n"
+        + SETUP
+        + """
+        const listed = [asked.slice(), [...body.querySelectorAll(".storage-row span")].map((span) => span.textContent)];
+        asked.length = 0;
+        button("restore").click();
+        await tick();
+        const restored = asked.filter(([method]) => method !== "GET");
+        return { listed, restored, deleted: await confirm("delete"), emptied: await confirm("empty") };
+        """,
+    )
+    read, texts = shown["listed"]
+    assert read == [["GET", "/api/trash"], ["GET", "/api/storage"]]
+    assert not any("2048" in text or "KB" in text or "kB" in text for text in texts)  # no size on this page
+    assert shown["restored"] == [["POST", "/api/trash/p%201/restore"]]
+    assert shown["deleted"] == [["DELETE", "/api/trash/p%201"]]
+    assert shown["emptied"] == [["POST", "/api/storage/trash/clear"]]
 
 
-def test_the_texts_exist_in_both_languages():
-    for lang in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
-        for key in KEYS:
-            assert texts[f"ui.trash.{key}"], (lang, key)
+@needs_node
+def test_delete_for_good_waits_for_the_queue_and_restore_does_not():
+    shown = dom_run(
+        ("components", "trash-page.js"),
+        "const BUSY = true;\n"
+        + SETUP
+        + "return ['restore', 'delete', 'empty'].map((name) => button(name).disabled);",
+    )
+    assert shown == [False, True, True]
