@@ -1,12 +1,7 @@
 """Learn again on its own: the setting of a project type.
 
-An optional setting that makes a type learn again after every ``every`` new examples. It is a choice of the
-person, kept per project and annotation type, and it is off by default. File, inside the project folder::
-
-    models/auto_learn.json
-        {"format_version": 1, "types": {"classification": {"enabled": true, "every": 10}}}
-
-A type that has no entry is off and counts every ``DEFAULT_EVERY`` examples.
+An optional setting makes a type learn again after every ``every`` new examples; it is kept in
+``models/auto_learn.json`` (``auto_learn_setting.py``), off by default.
 
 ``AutoLearn.check`` runs after a label was written, and after the setting was saved as on, and
 queues a light ``learn_and_suggest`` with ``origin``
@@ -49,9 +44,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from continuous_learning.core.errors import UNKNOWN_CODE, AppError
-from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.scheduler import ACTIVE_STATES, FAILED, FINISHED_STATES, RUNNING, Job, Scheduler
-from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CLASSIFIER_TYPES, OBJECT_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
@@ -69,20 +63,16 @@ from continuous_learning.ml.embeddings.embed import EMBED, Extractor, choose_ext
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import HEAD_AUTO, LIKELY_MIN_SUPPORT
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
+from continuous_learning.ml.learning.auto_learn_setting import read_auto_learn
 from continuous_learning.ml.learning.learn import LEARN, submit_learn
 from continuous_learning.ml.learning.memory_family import MemoryFamily
 from continuous_learning.ml.learning.state import LearnState, learn_state
 from continuous_learning.ml.segmentation import segment
 from continuous_learning.ml.segmentation import state as segment_state
-from continuous_learning.ml.versions.models import models_dir, read_card
+from continuous_learning.ml.versions.models import read_card
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_of
 from continuous_learning.projects.project_models import ANOMALY, require_type
 
-FORMAT_VERSION = 1
-AUTO_FILE = "auto_learn.json"
-DEFAULT_EVERY = 20  # new examples between two automatic learnings
-MIN_EVERY = 5
-MAX_EVERY = 1000
 MIN_SUPPORT = LIKELY_MIN_SUPPORT  # examples a type needs before it learns on its own
 MIN_BOX_SUPPORT = 10  # Complete or No object images a type of boxes needs before it learns on its own
 # The types that learn again on their own: classes of whole images, boxes, polygons and masks, anomaly
@@ -101,99 +91,6 @@ NOT_EMBEDDED = "not_embedded"
 NO_WEIGHTS = "no_weights"
 ERROR = "error"
 READY = "ready"
-
-
-@dataclass(frozen=True)
-class AutoLearnSetting:
-    """The setting of one annotation type.
-
-    Attributes:
-        enabled: whether the type learns again on its own.
-        every: the new examples that start a learning, from ``MIN_EVERY`` to ``MAX_EVERY``.
-    """
-
-    enabled: bool = False
-    every: int = DEFAULT_EVERY
-
-
-def auto_learn_path(project_dir: Path) -> Path:
-    """Give the file of the settings.
-
-    Args:
-        project_dir: the project folder.
-
-    Returns:
-        ``<project>/models/auto_learn.json``.
-    """
-    return models_dir(project_dir) / AUTO_FILE
-
-
-def read_types(path: Path) -> JsonObject:
-    """Read the settings of every type of a file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        The ``types`` object, empty when the file does not exist.
-
-    Raises:
-        DamagedFile: if the file cannot be read or ``types`` is not an object.
-    """
-    if not path.is_file():
-        return {}
-    types = read_json(path, FORMAT_VERSION).get("types", {})
-    if not isinstance(types, dict):
-        raise DamagedFile(path)
-    return types
-
-
-def read_auto_learn(project_dir: Path, annotation_type: str) -> AutoLearnSetting:
-    """Give the setting of an annotation type.
-
-    Args:
-        project_dir: the project folder.
-        annotation_type: the annotation type.
-
-    Returns:
-        The stored setting, or the default (off, every ``DEFAULT_EVERY``) when none was made.
-
-    Raises:
-        DamagedFile: if the file cannot be read or holds a value out of range.
-    """
-    path = auto_learn_path(project_dir)
-    value = read_types(path).get(annotation_type)
-    if value is None:
-        return AutoLearnSetting()
-    enabled = value.get("enabled") if isinstance(value, dict) else None
-    every = value.get("every") if isinstance(value, dict) else None
-    if (
-        not isinstance(enabled, bool)
-        or not isinstance(every, int)
-        or isinstance(every, bool)
-        or not MIN_EVERY <= every <= MAX_EVERY
-    ):
-        raise DamagedFile(path)
-    return AutoLearnSetting(enabled, every)
-
-
-def write_auto_learn(project_dir: Path, annotation_type: str, setting: AutoLearnSetting) -> None:
-    """Save the setting of an annotation type (call it under the lock of the project).
-
-    Args:
-        project_dir: the project folder.
-        annotation_type: the annotation type.
-        setting: the setting; its ``every`` must be from ``MIN_EVERY`` to ``MAX_EVERY``.
-
-    Raises:
-        ValueError: if ``every`` is out of range.
-    """
-    if not MIN_EVERY <= setting.every <= MAX_EVERY:
-        raise ValueError(f"every must be from {MIN_EVERY} to {MAX_EVERY}")
-    path = auto_learn_path(project_dir)
-    types = dict(read_types(path))
-    types[annotation_type] = {"enabled": setting.enabled, "every": setting.every}
-    write_json(path, {"format_version": FORMAT_VERSION, "types": types})
 
 
 @dataclass(frozen=True)

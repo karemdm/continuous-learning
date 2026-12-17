@@ -10,7 +10,11 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
-from continuous_learning.ml.learning.auto_learn import AutoLearnSetting, read_auto_learn, write_auto_learn
+from continuous_learning.ml.learning.auto_learn_setting import (
+    AutoLearnSetting,
+    read_auto_learn,
+    write_auto_learn,
+)
 from continuous_learning.projects.project_models import Project
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.templates import Template, Templates, draft_of, project_classes
