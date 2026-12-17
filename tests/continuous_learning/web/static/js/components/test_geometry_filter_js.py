@@ -1,0 +1,143 @@
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("components", "geometry-filter.js")
+
+PAGE = """
+const requests = [];
+let reply = { status: 200, data: { image_count: 4 } };
+globalThis.fetch = async (url) => {
+  requests.push(String(url));
+  return { ok: reply.status === 200, status: reply.status, json: async () => reply.data, headers: new Headers() };
+};
+const calls = [];
+const makeState = (over = {}) => {
+  const upper = document.createElement("div");
+  upper.className = "review-row-upper";
+  const element = document.createElement("div");
+  element.append(upper);
+  return {
+    base: "/api/projects/p1/detection", filter: null, classIds: [], signal: new AbortController().signal,
+    reviewFilter: { element, set: (v) => calls.push(["review.set", v]) },
+    filters: { set: (v) => calls.push(["filters.set", v]) },
+    queue: { reload: (v) => calls.push(["queue.reload", v]) },
+    check: { screen: {
+      chooseReview: (_s, v) => calls.push(["chooseReview", v]),
+      refreshSummary: () => calls.push(["refreshSummary"]),
+    } },
+    upper,
+    ...over,
+  };
+};
+"""
+
+
+@needs_node
+def test_isIssues_is_true_only_for_the_issues_filter():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        return [mod.isIssues({ filter: { kind: "issues" } }), mod.isIssues({ filter: { kind: "class" } }),
+          mod.isIssues({ filter: null }), mod.isIssues({})];
+        """,
+    )
+    assert shown == [True, False, False, False]
+
+
+@needs_node
+def test_the_chip_is_added_to_the_upper_row_and_shows_the_count_once_read():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const s = makeState();
+        mod.buildIssuesFilter(s);
+        const before = s.issuesFilter.text.textContent;
+        await tick(); await tick();
+        const button = s.upper.querySelector("button");
+        return { before, after: s.issuesFilter.text.textContent, url: requests[0],
+          pressed: button.getAttribute("aria-pressed"), inRow: button !== null };
+        """,
+    )
+    assert shown["before"] == "ui.checks.filter" and shown["after"] == "ui.flags.filter_count"
+    assert shown["url"] == "/api/projects/p1/detection/geometry-issues"
+    assert shown["pressed"] == "false" and shown["inRow"] is True
+
+
+@needs_node
+def test_a_failed_count_read_keeps_the_chip_without_a_number():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        reply = { status: 500, data: { code: "boom" } };
+        const s = makeState();
+        mod.buildIssuesFilter(s);
+        await tick(); await tick();
+        return { text: s.issuesFilter.text.textContent, count: s.issuesFilter.count ?? null };
+        """,
+    )
+    assert shown == {"text": "ui.checks.filter", "count": None}
+
+
+@needs_node
+def test_pressing_the_chip_filters_the_queue_to_issues_and_pressing_again_goes_back_to_labeled():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const s = makeState({ filter: { kind: "class", classIds: ["a", "b"] } });
+        mod.buildIssuesFilter(s);
+        await tick(); await tick();
+        const button = s.upper.querySelector("button");
+        button.click();
+        const on = { filter: s.filter, pressed: button.getAttribute("aria-pressed"), classIds: s.classIds };
+        button.click();
+        return { on, calls };
+        """,
+    )
+    assert shown["on"] == {
+        "filter": {"kind": "issues", "classIds": ["a", "b"]},
+        "pressed": "true",
+        "classIds": ["a", "b"],
+    }
+    names = [name for name, *_ in shown["calls"]]
+    assert names == ["review.set", "filters.set", "queue.reload", "refreshSummary", "chooseReview"]
+    assert shown["calls"][0][1] == {"segment": None, "level": None}
+    assert shown["calls"][4][1] == {"segment": "labeled", "level": None}
+
+
+@needs_node
+def test_a_change_reads_the_count_again_once_after_a_short_delay():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const s = makeState();
+        mod.buildIssuesFilter(s);
+        await tick(); await tick();
+        reply = { status: 200, data: { image_count: 1 } };
+        mod.countLater(s); mod.countLater(s);
+        const immediate = requests.length;
+        await new Promise((done) => setTimeout(done, 1000));
+        return { immediate, total: requests.length, count: s.issuesFilter.count };
+        """,
+    )
+    assert shown == {"immediate": 1, "total": 2, "count": 1}
+
+
+@needs_node
+def test_painting_and_reading_do_nothing_when_the_chip_was_never_built():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const s = makeState();
+        mod.paintIssuesFilter(s);
+        mod.countLater(s);
+        return { built: s.issuesFilter ?? null, requests: requests.length };
+        """,
+    )
+    assert shown == {"built": None, "requests": 0}
