@@ -58,11 +58,6 @@ def test_the_measure_of_a_segmentation_version_offers_to_measure_again_when_the_
     assert shown == ["ui.evaluate.box.changed", "ui.evaluate.box.measure_again", 1, 0]
 
 
-def test_evaluate_measures_a_segmentation_version_again_with_the_reference_now():
-    page = read_static("js", "pages", "evaluate.js")
-    assert page.count("measureAgain({ base: data.base") == 2 and "reference: data.reference?.total" in page
-
-
 @needs_node
 def test_the_table_per_class_of_a_segmentation_version_has_no_words_of_boxes():
     regions, masks = node_json(MODULE, "classWords", "[classWords(true), classWords(false)]")

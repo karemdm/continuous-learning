@@ -11,7 +11,7 @@ PANEL_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "compare-panel.js
 
 JOBS = """
 const fast = globalThis.setTimeout;
-window.setTimeout = (fn) => fast(fn, 1);
+window.setTimeout = (fn, _ms, ...args) => fast(fn, 1, ...args);
 window.clearTimeout = clearTimeout;
 const region = document.createElement("div");
 region.setAttribute("id", "toasts");
