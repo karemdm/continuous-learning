@@ -1,0 +1,1 @@
+- The packages follow one layer order (core, projects, labeling, data, ml, archive, web, cli_api) and a rule test fails when a package imports a layer above it.
