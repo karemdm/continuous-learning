@@ -4,9 +4,11 @@ The suggestions of a segmentation model (``mask_review.py``) wait in the label o
 objects. A person answers one at a time, as for boxes (``box_review.py``):
 
 - ``accept`` adds the suggestion to the label as ``confirmed`` (``accepted_batch`` for the batch action,
-  "Accept Likely in this image"): a ``mask`` becomes one mask object, a ``region`` becomes one mask object per
-  connected part of its pixels. Each object keeps ``from``: model, run, level, class, score, the id and the
-  PNG of the suggestion, so Undo gives it back as it was;
+  "Accept Likely in this image"): a ``mask`` becomes one object, a ``region`` one object per connected part
+  of its pixels. Each object is a polygon traced from the pixels (``polygons_of``: default tolerance, holes
+  kept), so a person can edit it vertex by vertex; a part too large for a polygon stays a mask. Each object
+  keeps ``from``: model, run, level, class, score, the id and the PNG of the suggestion, so Undo gives it
+  back as it was;
 - ``correct`` adds it as ``corrected`` with another class of the type, with pixels the person edited first
   (``ReviewOp.mask``), or both; naming the suggested class with no edit is an ``accept``;
 - ``reject`` moves the suggestion to ``rejected_suggestions`` with ``rejected_at``: kept, never a label; the
@@ -53,12 +55,18 @@ from continuous_learning.labeling.review import (
     seen_origin,
     withdraw_rejection,
 )
-from continuous_learning.labeling.shapes.geometry import Mask
+from continuous_learning.labeling.shapes.geometry import (
+    MASK_TO_POLYGON_TOLERANCE,
+    POINTS_MAX,
+    Mask,
+    has_area,
+    mask_to_polygons,
+)
 from continuous_learning.labeling.shapes.mask_files import relative_path
 from continuous_learning.labeling.shapes.mask_parts import SPECK_SHARE, connected_parts
 from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_extent, mask_name
 from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KINDS
-from continuous_learning.labeling.shapes.shapes import MASK
+from continuous_learning.labeling.shapes.shapes import HOLES_MAX, MASK, POLYGON
 
 PARTS_MAX = 1000  # the most objects one region makes when it is accepted
 
@@ -181,15 +189,42 @@ def pieces_of(
     return pieces
 
 
+def polygons_of(pixels: Mask) -> list[JsonObject] | None:
+    """Trace the pixels of an answered suggestion into polygons a person can edit vertex by vertex.
+
+    Args:
+        pixels: ``(height, width)`` booleans with at least one pixel set.
+
+    Returns:
+        ``{points}`` (with ``holes`` when there are) per part, largest first, traced with the default
+        tolerance; a hole too small to keep its shape is left out. None when a part would not be a valid
+        polygon (too many vertices or holes, or no area): the answer then keeps a mask.
+    """
+    height, width = pixels.shape
+    found: list[JsonObject] = []
+    for polygon in mask_to_polygons(pixels, MASK_TO_POLYGON_TOLERANCE):
+        holes = [ring for ring in polygon.holes if len(ring) >= 3]
+        rings = (polygon.points, *holes)
+        if len(holes) > HOLES_MAX or any(len(ring) > POINTS_MAX for ring in rings):
+            return None
+        if len(polygon.points) < 3 or not has_area([(x * width, y * height) for x, y in polygon.points]):
+            return None
+        geometry: JsonObject = {"points": [list(point) for point in polygon.points]}
+        if holes:
+            geometry["holes"] = [[list(point) for point in ring] for ring in holes]
+        found.append(geometry)
+    return found or None
+
+
 def object_of(
     object_id: str, class_id: str, geometry: JsonObject, source: str, stamp: str, origin: JsonObject
 ) -> JsonObject:
-    """Build the stored mask object an answer adds.
+    """Build the stored polygon or mask object an answer adds.
 
     Args:
         object_id: the id of the object.
         class_id: its class.
-        geometry: ``{png, bbox, area}``.
+        geometry: ``{points, holes?}`` of a polygon or ``{png, bbox, area}`` of a mask.
         source: the provenance (``confirmed``, ``corrected`` or ``accepted_batch``).
         stamp: the time of the write.
         origin: the ``from`` of the object.
@@ -199,7 +234,7 @@ def object_of(
     """
     made: JsonObject = {
         "id": object_id,
-        "kind": MASK,
+        "kind": POLYGON if "points" in geometry else MASK,
         "class": class_id,
         **geometry,
         "source": source,
@@ -274,13 +309,15 @@ def review_mask(
     files: dict[str, bytes] = {}
     origin = origin_of(guess)
     for geometry, pixels in pieces_of(guess, op.mask, load):
-        object_id = next_id(taken)
-        taken.add(object_id)
-        if pixels is not None:
-            name = mask_name(object_id, pixels)
-            files[name] = encode_png(pixels)
-            geometry = {**geometry, "png": relative_path(image_id, name)}
-        objects.append(object_of(object_id, class_id, geometry, source, stamp, origin))
+        traced = polygons_of(load(guess) if pixels is None else pixels)
+        for each in traced or [geometry]:
+            object_id = next_id(taken)
+            taken.add(object_id)
+            if traced is None and pixels is not None:
+                name = mask_name(object_id, pixels)
+                files[name] = encode_png(pixels)
+                each = {**each, "png": relative_path(image_id, name)}
+            objects.append(object_of(object_id, class_id, each, source, stamp, origin))
     updated: JsonObject = {"by": source, "at": stamp, "via": op.action, "suggestion": op.suggestion_id}
     if unmarked["complete"] or unmarked["absent"]:
         updated[UNMARKED] = unmarked
@@ -359,7 +396,7 @@ def undo_one(block: AnswerBlock, via: str, unit: str) -> AnswerBlock:
     made = [
         item
         for item in block.objects
-        if item.get("kind") == MASK
+        if item.get("kind") in (MASK, POLYGON)
         and isinstance(item.get("from"), dict)
         and item["from"].get("suggestion") == unit
     ]

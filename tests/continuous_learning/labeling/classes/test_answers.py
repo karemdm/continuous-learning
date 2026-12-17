@@ -10,8 +10,9 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, CONFIRMED, CORRECTED, HUMAN
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.shapes.geometry import polygon_to_mask
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
-from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
+from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput, polygon_of
 from continuous_learning.projects.image_records import ImageRecord
 
 
@@ -316,12 +317,12 @@ def test_accepting_a_suggested_mask_adds_a_confirmed_object_with_its_origin(labe
     ops = [ReviewOp("s2", "accept")]
     saved = labels.review(pid, ids[0], shown.rev, ops, annotation_type=SEGMENTATION, run="j1")
     (made,) = saved.objects
-    assert (made["kind"], made["class"], made["source"]) == ("mask", "c002", CONFIRMED)
+    assert (made["kind"], made["class"], made["source"]) == ("polygon", "c002", CONFIRMED)
     assert made["from"]["suggestion"] == "s2" and made["from"]["level"] == "likely"
-    assert made["png"] == shown.suggestions[1]["png"]  # the file of the suggestion is the mask
+    assert made["from"]["png"] == shown.suggestions[1]["png"]  # kept for Undo
+    assert (polygon_to_mask(polygon_of(made), 40, 30) == block_mask(0, 0, 10, 10)).all()
     assert [item["id"] for item in saved.suggestions] == ["s1"]
     assert (saved.rev, saved.updated["via"]) == (1, "accept")
-    assert labels.mask_file(pid, ids[0], made["id"], annotation_type=SEGMENTATION).is_file()
 
 
 def test_correcting_a_mask_with_another_class_or_edited_pixels_is_corrected(labels, shapes_project):
@@ -337,8 +338,7 @@ def test_correcting_a_mask_with_another_class_or_edited_pixels_is_corrected(labe
     )
     (made,) = first.objects
     assert (made["class"], made["source"]) == ("c004", CORRECTED)
-    assert made["png"] != shown.suggestions[0]["png"]
-    assert (labels._mask_pixels(pid, ids[0], made, 40, 30) == edited).all()
+    assert (polygon_to_mask(polygon_of(made), 40, 30) == edited).all()
     second = labels.review(
         pid, ids[0], first.rev, [ReviewOp("s2", "correct", "c004")], annotation_type=SEGMENTATION
     )
@@ -387,7 +387,7 @@ def test_undo_of_an_edited_answer_gives_the_suggestion_back_as_the_model_made_it
         [ReviewOp("s1", "correct", mask=block_mask(0, 0, 8, 8))],
         annotation_type=SEGMENTATION,
     )
-    assert len(mask_files_of(labels, pid, ids[0])) == 3  # the original of s1 stays for Undo
+    assert len(mask_files_of(labels, pid, ids[0])) == 2  # the original of s1 stays for Undo
     undone = labels.undo_review(pid, ids[0], edited.rev, annotation_type=SEGMENTATION)
     assert undone.objects == ()
     assert [item["png"] for item in undone.suggestions] == [item["png"] for item in shown.suggestions]
@@ -396,17 +396,16 @@ def test_undo_of_an_edited_answer_gives_the_suggestion_back_as_the_model_made_it
     assert (pixels == block_mask(15, 15, 25, 35)).all()
 
 
-def test_a_region_is_accepted_as_one_mask_object_per_connected_part(labels, shapes_project):
+def test_a_region_is_accepted_as_one_polygon_per_connected_part(labels, shapes_project):
     pid, ids = shapes_project
     shown = suggest_for_review(labels, pid, ids[0], kind="region")
     saved = labels.review(
         pid, ids[0], shown.rev, [ReviewOp("s1", "accept")], batch=True, annotation_type=SEGMENTATION
     )
     assert [(item["kind"], item["class"], item["source"], item["via"]) for item in saved.objects] == [
-        ("mask", "c002", ACCEPTED_BATCH, "batch")
+        ("polygon", "c002", ACCEPTED_BATCH, "batch")
     ] * 2
-    assert saved.suggestions == () and len({item["png"] for item in saved.objects}) == 2
-    assert sum(item["area"] for item in saved.objects) == pytest.approx(shown.suggestions[0]["area"])
+    assert saved.suggestions == ()
     covered = labels.regions(pid, ids[0], annotation_type=SEGMENTATION)
     assert covered == {"c002": pytest.approx(shown.suggestions[0]["area"])}
     undone = labels.undo_review(pid, ids[0], saved.rev, annotation_type=SEGMENTATION)
@@ -435,7 +434,7 @@ def test_undo_needs_a_review_as_the_last_write(labels, shapes_project):
     pid, ids = shapes_project
     shown = suggest_for_review(labels, pid, ids[0])
     saved = labels.review(pid, ids[0], shown.rev, [ReviewOp("s2", "accept")], annotation_type=SEGMENTATION)
-    kept = [ShapeInput(item["id"], item["class"], MASK) for item in saved.objects]
+    kept = [ShapeInput(item["id"], item["class"], POLYGON, item["points"]) for item in saved.objects]
     drawn = labels.set_shapes(pid, ids[0], kept, saved.rev, annotation_type=SEGMENTATION, complete=True)
     with pytest.raises(NothingToUndo):
         labels.undo_review(pid, ids[0], drawn.rev, annotation_type=SEGMENTATION)

@@ -118,9 +118,8 @@ def test_accept_correct_reject_and_undo_through_the_route(client, tmp_path, make
     accepted = review(client, pid, image, 0, [{"id": "s2", "action": "accept"}], run="j1")
     assert accepted.status_code == 200
     (made,) = accepted.json()["objects"]
-    assert (made["kind"], made["source"], made["from"]["suggestion"]) == ("mask", "confirmed", "s2")
-    mask = client.get(f"/api/projects/{pid}{BASE}/labels/{image}/masks/{made['id']}.png")
-    assert mask.status_code == 200
+    assert (made["kind"], made["source"], made["from"]["suggestion"]) == ("polygon", "confirmed", "s2")
+    assert len(made["points"]) >= 3
     rev = accepted.json()["rev"]
     edited = base64.b64encode(encode_png(block(32, 32, 40, 40))).decode()
     corrected = review(client, pid, image, rev, [{"id": "s1", "action": "correct", "png": edited}])

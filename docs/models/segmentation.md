@@ -380,8 +380,10 @@ score of the object; a part of a region gets the mean probability under its own 
 **Review.** A person answers one suggestion at a time, as for boxes. *Accept* adds the suggestion to the label as
 `confirmed` (`accepted_batch` for "Accept Likely in this image", which answers several suggestions in one write);
 *Correct* adds it as `corrected` with another class, with pixels the person edited, or both; *Reject* keeps it in
-`rejected_suggestions` and never makes a label. A mask becomes one mask object; a region is answered as one unit
-and becomes one mask object per connected part (two pixels that share an edge are in the same part); when the person
+`rejected_suggestions` and never makes a label. A mask becomes one object; a region is answered as one unit
+and becomes one object per connected part (two pixels that share an edge are in the same part). Each object is a
+polygon traced from the pixels (tolerance 0.5 px, holes kept), so its vertices can be edited like those of a polygon a
+person drew; a part with too many vertices or holes for a polygon stays a mask. When the person
 edited the pixels, a tiny piece the eraser cut off a larger part (under a thousandth of the image) is dropped, not saved as an
 object; when only such pieces are left, nothing is left and the answer is refused (`shape_degenerate`). Every object
 keeps `from` (model, run, level, class, score, the suggestion and its PNG), so *Undo* gives the suggestion back as
@@ -430,7 +432,7 @@ project; it also says whether the version that suggested gives real scores (`pro
 .../suggestions/sample` draws a seeded sample of masks and regions (`masks`), class by class in turn, and `GET
 .../suggestions/bound` gives the error bound of a checked sample. `POST .../suggestions/accept-likely` queues the
 light job `mask_accept_likely`, which accepts every Likely mask and region of the scope as `accepted_batch` (a
-region becomes one mask object per connected part); they stay as reviewed and are never examples, so
+region becomes one polygon per connected part); they stay as reviewed and are never examples, so
 `use_as_example` is refused. One image is one write, and an image that cannot be written is skipped and listed with
 its reason. On the Label screen the button "Accept the likely..." of the bar opens the dialog: the counts, a sample
 of crops with the pixels tinted over the image to mark right or wrong, and the sentence on how rare the wrong ones

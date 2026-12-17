@@ -542,7 +542,7 @@ def test_a_correction_changes_the_class_or_the_pixels_and_follows_the_rules(labe
     assert labels.get(pid, ids[0], annotation_type=SEGMENTATION).rev == shown.rev  # nothing was written
 
 
-def test_a_region_with_one_part_keeps_the_file_of_the_suggestion(labels, shapes_project):
+def test_a_region_with_one_part_becomes_one_polygon_that_keeps_its_suggestion(labels, shapes_project):
     pid, ids = shapes_project
     labels.suggest_masks_many(
         pid,
@@ -552,7 +552,9 @@ def test_a_region_with_one_part_keeps_the_file_of_the_suggestion(labels, shapes_
     )
     shown = labels.get(pid, ids[0], annotation_type=SEGMENTATION)
     saved = labels.review(pid, ids[0], shown.rev, [ReviewOp("s1", "accept")], annotation_type=SEGMENTATION)
-    assert [item["png"] for item in saved.objects] == [shown.suggestions[0]["png"]]
+    assert [(item["kind"], item["from"]["png"]) for item in saved.objects] == [
+        ("polygon", shown.suggestions[0]["png"])
+    ]
 
 
 def test_an_answer_to_a_suggestion_of_an_older_run_is_refused_and_nothing_is_written(labels, shapes_project):

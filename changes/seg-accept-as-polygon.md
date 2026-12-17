@@ -1,0 +1,1 @@
+- Accepting or correcting a suggested mask or region now adds a polygon traced from its pixels (holes kept), so its vertices can be edited like those of a drawn polygon; Undo still gives the suggestion back.
