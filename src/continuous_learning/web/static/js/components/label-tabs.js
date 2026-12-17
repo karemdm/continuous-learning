@@ -27,7 +27,7 @@ function paintTabs({ tabs, buttons, list, current }) {
     button.setAttribute("aria-selected", String(chosen));
     button.tabIndex = chosen ? 0 : -1;
     const count = tab.count ? tab.count() : null;
-    button.replaceChildren(t(tab.label), ...(count ? [el("span", { class: "count", text: formatNumber(count) })] : []));
+    button.replaceChildren(typeof tab.label === "function" ? tab.label() : t(tab.label), ...(count ? [el("span", { class: "count", text: formatNumber(count) })] : []));
     tab.panel.hidden = !chosen;
   }
   list.setAttribute("aria-label", t("ui.label.panel"));
@@ -54,8 +54,9 @@ function showTab(bar, id, byPerson = false) {
 /**
  * Create the tabs.
  * @param {Object} options - how it works.
- * @param {Array<{id: string, label: string, panel: HTMLElement, count?: Function}>} options.tabs - the tabs: `label`
- *   is a text key; `count`, when given, gives the number shown after the name in a count badge (none for 0 or null).
+ * @param {Array<{id: string, label: string|Function, panel: HTMLElement, count?: Function}>} options.tabs - the tabs:
+ *   `label` is a text key, or a function that gives the name (in the words of the type); `count`, when given, gives
+ *   the number shown after the name in a count badge (none for 0 or null).
  * @param {string} options.initial - the id of the tab to show first.
  * @param {Function} [options.onChange] - called with the id when the person chooses a tab.
  * @returns {Object} the tabs: `element` (tab list and panels), `show(id)`, `current()` and `refresh()`.

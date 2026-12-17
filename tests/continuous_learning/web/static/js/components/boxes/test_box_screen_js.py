@@ -108,14 +108,6 @@ def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
     assert ".label-layout[data-empty] .label-rail" in css and ".threshold-count.is-skeleton" in css
 
 
-def test_the_more_actions_button_off_with_no_shape_says_why_in_its_tooltip():
-    """The More actions button of the bottom bar is off with no box or shape: its tooltip says why."""
-    for language in ("en", "pt"):
-        texts = words(language)
-        assert texts["ui.boxes.more_empty"].startswith(texts["ui.boxes.more"])
-        assert texts["ui.shapes.more_empty"].startswith(texts["ui.boxes.more"])
-
-
 def test_the_review_strip_names_what_accept_in_bulk_takes_and_hints_the_correct_keys():
     """Accept in batch says it takes the Likely boxes; Correct had no visible hint."""
     for language, likely in (("en", "Likely"), ("pt", "Prováveis")):

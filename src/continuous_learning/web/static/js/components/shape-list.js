@@ -1,17 +1,17 @@
 /**
  * The Shapes tab of the Label workspace: one 28 px row per box of the image on screen,
  * with the eye (hide or show the box; Shift+click shows only the class of the row), the class (swatch and full
- * name), where it came from and the "more" menu (duplicate, delete). The eye and the menu show on hover, on focus
+ * name), where it came from and the Duplicate and Delete buttons. The eye and the buttons show on hover, on focus
  * and on the selected row (always on a touch screen), so the list is not a column of buttons. Hovering a row
  * highlights its box on the image and the other way round; clicking a row selects the box. The arrow keys move
  * between rows, Enter selects the box and Delete deletes it. The class colour is only the swatch: rows are never
  * tinted. The footer says whether the image is marked complete and lists the classes marked "not here", each with a
  * remove button. The eye in the header of the tab hides or shows every shape at once (the H key does the same); that
- * state is forgotten when the next image comes.
+ * state is forgotten when the next image comes. The trash in the header deletes every box of the image, after asking.
  *
  * The boxes a model suggested and that wait for an answer follow the boxes of the person, one row each
  * with a dashed swatch and the level in words: the eye hides the suggestion on the image (it still waits), a click
- * selects it (the strip above the image then shows its answers), and Delete or the "more" menu rejects it. So a
+ * selects it (the strip above the image then shows its answers), and Delete or its Reject button rejects it. So a
  * suggestion covered by another box can always be reached.
  *
  * Under the rows, three check boxes (Occluded, Truncated, Difficult) belong to the selected box or polygon, and a row
@@ -20,15 +20,14 @@
  */
 
 import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { classSwatch } from "./class-chip.js";
-import { createMenu } from "./menu.js";
 import { createFlagBox, flagsText } from "./object-flags.js";
 import { levelText } from "./provenance-chip.js";
 
 const SOURCE_ICON = { human: "person", corrected: "edit" };
-const MENU_GAP = 4;
 const GUESS = "sg:";  // the key of the row of a suggestion, apart from the ids of the boxes
 
 /**
@@ -84,12 +83,14 @@ function ignoreHideAll() {}
  *   ids of the hidden boxes (a Set), the class shown alone (an id, or null) and the ids of the hidden suggestions.
  * @param {Function} [options.onHideAll] - called with true when the eye of the header hides every shape, with false
  *   when they are shown again.
+ * @param {Function} [options.onDeleteAll] - called when the button of the header deletes every box of the image (it
+ *   asks first); without it the header has no such button.
  * @returns {Object} the list: `element`, `update(boxes, selectedId, marks, guesses, guessId)`, `setHover(id, guess)`,
  *   `count()`, `total()`, `refresh()`, `allHidden()`, `setAllHidden(on)` and `resetView()` (every box shown again, for the next
  *   image).
  */
-export function createShapeList({ classOf, describe, sizeOf, detailOf = sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll = ignoreHideAll, words = t }) {
-  const s = createState({ classOf, describe, sizeOf, detailOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll, words });
+export function createShapeList({ classOf, describe, sizeOf, detailOf = sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll = ignoreHideAll, onDeleteAll = null, words = t }) {
+  const s = createState({ classOf, describe, sizeOf, detailOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll, onDeleteAll, words });
   s.list.addEventListener("keydown", (event) => onListKey(s, event));
   paint(s);
   return {
@@ -117,10 +118,11 @@ function createState(options) {
   s.footer = el("div", { class: "shape-footer" });
   s.title = el("h3", { class: "shape-list-title", "aria-live": "polite" });
   s.eyeAll = el("button", { type: "button", class: "btn btn-ghost btn-icon shape-eye-all", onclick: () => setAllHidden(s, !s.allHidden) });
+  s.deleteAll = s.onDeleteAll ? el("button", { type: "button", class: "btn btn-ghost btn-icon shape-delete-all", onclick: () => s.onDeleteAll() }, icon("trash")) : null;
   s.empty = el("p", { class: "muted shape-list-empty" });
   s.list = el("ul", { class: "shape-list", role: "listbox" });
   s.flags = createFlagBox({ words: s.words, onToggle: s.onFlag });
-  s.element = el("div", { class: "shape-panel" }, el("div", { class: "shape-head" }, s.title, s.eyeAll), s.empty, s.list, s.flags.element, s.footer);
+  s.element = el("div", { class: "shape-panel" }, el("div", { class: "shape-head" }, s.title, el("span", { class: "shape-head-actions" }, s.eyeAll, s.deleteAll)), s.empty, s.list, s.flags.element, s.footer);
   return s;
 }
 
@@ -136,6 +138,12 @@ function paintEyeAll(s) {
   eyeAll.title = label;
   eyeAll.disabled = s.boxes.length + s.guesses.length === 0 && !allHidden;
   eyeAll.replaceChildren(icon(allHidden ? "eye_off" : "eye"));
+  if (s.deleteAll) {
+    const label = s.words("ui.boxes.delete_all", { count: formatNumber(s.boxes.length) });
+    s.deleteAll.setAttribute("aria-label", label);
+    s.deleteAll.title = label;
+    s.deleteAll.disabled = s.boxes.length === 0;
+  }
 }
 
 /**
@@ -183,22 +191,6 @@ function toggleEye(s, box, alone, guess) {
 }
 
 /**
- * Open the menu of a row where the button is, outside the scrolling list so that no row clips it.
- * @param {HTMLElement} wrapper - the menu of the row.
- */
-function placeMenu(wrapper) {
-  const menuList = wrapper.querySelector(".menu-list");
-  const anchor = wrapper.getBoundingClientRect();
-  menuList.style.position = "fixed";
-  menuList.style.insetInlineStart = "auto";
-  menuList.style.insetInlineEnd = `${Math.round(window.innerWidth - anchor.right)}px`;
-  const room = window.innerHeight - anchor.bottom;
-  const above = room < menuList.offsetHeight + MENU_GAP && anchor.top > room;
-  menuList.style.insetBlockStart = above ? "auto" : `${Math.round(anchor.bottom + MENU_GAP)}px`;
-  menuList.style.insetBlockEnd = above ? `${Math.round(window.innerHeight - anchor.top + MENU_GAP)}px` : "auto";
-}
-
-/**
  * Press the eye of a row (it must not choose the row).
  * @param {Object} s - the state of the list.
  * @param {MouseEvent} event - the click.
@@ -211,27 +203,40 @@ function onEye(s, event, box, guess) {
 }
 
 /**
- * Open the menu of a row (it must not choose the row).
- * @param {MouseEvent} event - the click.
- * @param {HTMLElement} more - the menu of the row.
+ * Build one action button of a row: it acts on its row without choosing it.
+ * @param {string} name - the class name of the icon.
+ * @param {string} iconName - the icon.
+ * @param {string} label - the accessible name and tooltip.
+ * @param {string} tab - the tabindex ("0" on the row that takes the focus).
+ * @param {Function} onPress - called when it is pressed.
+ * @returns {HTMLButtonElement} the button.
  */
-function onMore(event, more) {
-  event.stopPropagation();
-  placeMenu(more);
+function rowButton(name, iconName, label, tab, onPress) {
+  return el("button", { type: "button", class: `btn btn-ghost btn-icon ${name}`, tabindex: tab, "aria-label": label, title: label, onclick: (event) => pressRow(event, onPress) }, icon(iconName));
 }
 
 /**
- * Build the eye and the "more" button of a row.
+ * Press an action button of a row (it must not choose the row).
+ * @param {MouseEvent} event - the click.
+ * @param {Function} onPress - what the button does.
+ */
+function pressRow(event, onPress) {
+  event.stopPropagation();
+  onPress();
+}
+
+/**
+ * Build the eye and the action buttons of a row: Reject for a suggestion, Duplicate and Delete for a box.
  * @param {Object} s - the state of the list.
  * @param {Object} box - the box.
  * @param {string} name - the class name.
  * @param {string} number - the place of the row ("#2"), so that rows of one class have different button names.
  * @param {string} tab - the tabindex of the buttons ("0" on the row that takes the focus).
- * @param {boolean} guess - true for a suggestion (its menu rejects it).
- * @returns {HTMLElement[]} the eye button and the menu.
+ * @param {boolean} guess - true for a suggestion.
+ * @returns {HTMLElement[]} the eye button and the group of the other buttons.
  */
 function actionsOf(s, box, name, number, tab, guess) {
-  const { words } = s;
+  const words = s.words;
   const off = s.hidden.has(rowKey(box.id, guess));
   const eye = el(
     "button",
@@ -246,20 +251,13 @@ function actionsOf(s, box, name, number, tab, guess) {
     },
     icon(off ? "eye_off" : "eye"),
   );
-  const more = createMenu({
-    label: words("ui.boxes.more_one", { name, number }),
-    items: guess
-      ? [{ label: t("ui.review.reject"), icon: "close", danger: true, onSelect: () => s.onDelete(box.id, true) }]
-      : [
-        { label: words("ui.boxes.duplicate"), icon: "copy", onSelect: () => s.onDuplicate(box.id) },
-        { label: words("ui.boxes.delete"), icon: "trash", danger: true, onSelect: () => s.onDelete(box.id, false) },
-      ],
-  });
-  more.classList.add("shape-more");
-  const button = more.querySelector("button");
-  button.tabIndex = Number(tab);
-  button.addEventListener("click", (event) => onMore(event, more));
-  return [eye, more];
+  const buttons = guess
+    ? [rowButton("shape-reject", "close", words("ui.boxes.reject_one", { name, number }), tab, () => s.onDelete(box.id, true))]
+    : [
+      rowButton("shape-copy", "copy", words("ui.boxes.duplicate_one", { name, number }), tab, () => s.onDuplicate(box.id)),
+      rowButton("shape-remove", "trash", words("ui.boxes.delete_one", { name, number }), tab, () => s.onDelete(box.id, false)),
+    ];
+  return [eye, el("span", { class: "shape-actions" }, ...buttons)];
 }
 
 /**
@@ -336,7 +334,7 @@ function paintRow(s, box, guess, selectedKey, index) {
   const tab = key === selectedKey || (selectedKey === null && index === 0) ? "0" : "-1";
   const number = words("ui.boxes.shapes.number", { number: index + 1 });
   const marks = guess ? "" : flagsText(box, words, true);
-  const [eye, more] = actionsOf(s, box, name, number, tab, guess);
+  const [eye, actions] = actionsOf(s, box, name, number, tab, guess);
   const source = guess
     ? el("span", { class: "shape-source shape-level muted", text: levelText(box.level), title: words("ui.boxes.shapes.suggested") })
     : el("span", { class: "shape-source muted", title: words(`ui.boxes.source.${box.source ?? "human"}`) }, icon(SOURCE_ICON[box.source ?? "human"] ?? "check"));
@@ -355,7 +353,7 @@ function paintRow(s, box, guess, selectedKey, index) {
     classSwatch(item ?? { color: "transparent" }),
     el("span", { class: "shape-name", title: `${name} ${number}, ${detailOf(box)}` }, name, el("span", { class: "shape-meta muted" }, guess ? sizeOf(box) : [number, sizeOf(box), marks].filter(Boolean).join(" · "))),
     source,
-    more,
+    actions,
   );
   row.classList.toggle("is-hovered", key === s.hoverId);
   row.classList.toggle("is-hidden", s.hidden.has(key));
@@ -374,7 +372,7 @@ function paintRow(s, box, guess, selectedKey, index) {
 function focusRow(s, rows, next) {
   rows.forEach((row, index) => {
     row.setAttribute("tabindex", index === next ? "0" : "-1");
-    for (const button of row.querySelectorAll(".shape-eye, .shape-more > button")) {
+    for (const button of row.querySelectorAll(".shape-eye, .shape-actions > button")) {
       button.tabIndex = index === next ? 0 : -1;
     }
   });

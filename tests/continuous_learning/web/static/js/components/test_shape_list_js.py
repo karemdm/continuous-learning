@@ -33,18 +33,18 @@ def test_the_rows_of_the_shapes_list_carry_a_number_and_a_size():
 
 @needs_node
 def test_the_buttons_of_a_shape_row_are_named_with_its_number():
-    """Two rows of one class had the same eye and "more" names."""
+    """Two rows of one class had the same eye and button names."""
     shown = dom_run(
         ("components", "shape-list.js"),
         LIST
         + """
         return rows.map((row) => [row.querySelector(".shape-eye").getAttribute("aria-label"),
-          row.querySelector(".shape-more button").getAttribute("aria-label"), row.querySelector(".shape-name").title]);
+          row.querySelector(".shape-remove").getAttribute("aria-label"), row.querySelector(".shape-name").title]);
         """,
     )
     assert shown[1] == [
         "ui.boxes.hide_one|pedestrian|ui.boxes.shapes.number|2",
-        "ui.boxes.more_one|pedestrian|ui.boxes.shapes.number|2",
+        "ui.boxes.delete_one|pedestrian|ui.boxes.shapes.number|2",
         "pedestrian ui.boxes.shapes.number|2, 30×40",
     ]
     assert shown[0][0] != shown[1][0] and shown[0][1] != shown[1][1]
@@ -57,5 +57,47 @@ def test_the_details_of_a_shape_row_wrap_and_every_language_names_the_number():
     assert ".shape-meta { display: inline-block;" in css
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        for key in ("hide_one", "more_one"):
+        for key in ("hide_one", "duplicate_one", "delete_one"):
             assert "{number}" in texts[f"ui.boxes.{key}"] and "{number}" in texts[f"ui.shapes.{key}"]
+
+
+@needs_node
+def test_a_row_shows_its_actions_as_buttons_and_the_head_deletes_every_box():
+    """The row menu held one or two actions, and Delete all sat alone in a menu of the bottom bar."""
+    shown = dom_run(
+        ("components", "shape-list.js"),
+        """
+        const words = (key, params = {}) => [key, ...Object.values(params)].join("|");
+        const calls = [];
+        const noop = () => {};
+        const list = mod.createShapeList({ classOf: (id) => ({ id, name: "cat", color: "#f00" }), describe: () => "a box", sizeOf: () => "1×1",
+          onSelect: () => calls.push("select"), onHover: noop, onDelete: (id, guess) => calls.push(`delete ${id} ${guess}`), onPresent: noop,
+          onDuplicate: (id) => calls.push(`duplicate ${id}`), onFlag: noop, onVisibility: noop, onDeleteAll: () => calls.push("all"), words });
+        list.update([{ id: "a", class_id: "c1", w: 1, h: 1 }], null, null, [{ id: "g", class_id: "c1", bbox: [0, 0, 1, 1], level: "likely" }]);
+        const [own, guess] = list.element.querySelectorAll(".shape-row");
+        const names = (row) => [...row.querySelectorAll(".shape-actions button")].map((button) => button.getAttribute("aria-label").split("|")[0]);
+        own.querySelector(".shape-copy").click();
+        own.querySelector(".shape-remove").click();
+        guess.querySelector(".shape-reject").click();
+        const all = list.element.querySelector(".shape-delete-all");
+        all.click();
+        const head = [all.getAttribute("aria-label"), all.disabled];
+        list.update([], null);
+        return { own: names(own), guess: names(guess), calls, head, empty: all.disabled };
+        """,
+    )
+    assert shown["own"] == ["ui.boxes.duplicate_one", "ui.boxes.delete_one"]
+    assert shown["guess"] == ["ui.boxes.reject_one"]
+    # a button never chooses its row
+    assert shown["calls"] == ["duplicate a", "delete a false", "delete g true", "all"]
+    assert shown["head"] == ["ui.boxes.delete_all|1", False]
+    assert shown["empty"] is True
+
+
+@needs_node
+def test_the_head_has_no_delete_all_button_without_its_handler():
+    shown = dom_run(
+        ("components", "shape-list.js"),
+        LIST + "return list.element.querySelector('.shape-delete-all') === null;",
+    )
+    assert shown is True

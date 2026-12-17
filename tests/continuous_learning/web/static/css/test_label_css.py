@@ -151,9 +151,9 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
     # the toasts of the screen stay above the bar, and they are one sentence with no "Done" word in front
     assert 'anchorToasts(s.q(".label-toolbar"), s.signal)' in box and "plain: true" in box
     assert "inset-block-end: var(--toast-bottom" in read_static("css", "app.css")
-    # "Delete all boxes (N)" lives in the "more" menu, written out; it asks first and a toast undoes it
+    # "Delete all boxes (N)" is in the head of the Shapes tab; it asks first and a toast undoes it
     assert (
-        'ui.boxes.delete_all", { count: 0 }' in box
+        "onDeleteAll: () => removeAllBoxes(s)" in box
         and "s.editor.deleteAll()" in box
         and "openDialog({" in box
     )
@@ -177,14 +177,13 @@ def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_qu
     css = read_label_css()
     # the Classes list sits under the search field (models.css makes a .picker a grid that stretches row one)
     assert ".label-classes .picker { display: flex; align-content: start; }" in css
-    # the eye and the "more" button show on hover, focus and the selected row; always on a touch screen
-    assert ".shape-eye, .shape-more { opacity: 0; }" in css
+    # the eye and the action buttons show on hover, focus and the selected row; always on a touch screen
+    assert ".shape-eye, .shape-actions { opacity: 0; }" in css
     assert ".shape-row:focus-within .shape-eye" in css and "@media (pointer: coarse)" in css
-    assert "grid-template-columns: 24px auto minmax(0, 1fr) 14px 24px;" in css
+    assert "grid-template-columns: 24px auto minmax(0, 1fr) 14px;" in css
     shapes = read_static("js", "components", "shape-list.js")
-    assert 'class: "btn btn-ghost btn-icon shape-eye"' in shapes and "createMenu" in shapes
+    assert 'class: "btn btn-ghost btn-icon shape-eye"' in shapes and "createMenu" not in shapes
     assert "toggleEye(s, box, event.shiftKey, guess)" in shapes and "onVisibility" in shapes
-    assert "shape-delete" not in shapes  # no permanent delete icon on every row
     screen = read_box_screen()
     assert "count: () => s.shapes.total()" in screen  # "Shapes 45" in the tab: boxes and suggestions
     assert "s.shapes.resetView()" in screen  # the next image shows every box
