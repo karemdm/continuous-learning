@@ -159,6 +159,8 @@ src/continuous_learning/ml/
   workers/_deimv2.py         the DEIMv2 network, over the RF-DETR engine: the downloaded model code, its loss and weights
   workers/_deimv2_code.py    checks the DEIMv2 code downloaded on demand (pinned commit, SHA-256 per file) and imports it
   workers/finetune.py        worker of the fine-tuning families (torch + timm; LoRA in plain torch): fit, predict, export, self_check
+  workers/_cls_views.py      its images: 8-bit pixels decoded once and the random training views (crop, mirrors, jitter)
+  workers/_lora.py           its LoRA in plain torch: low-rank updates of the attention layers, folded back after training
   workers/anomalydino.py     worker of ano-anomalydino (torch + timm): Normal patch bank (fit), score maps (predict), self_check
   workers/_anomaly.py        its scoring (NumPy): k-NN merge, top-1% aggregation, foreground mask and when to use it
   workers/dense_regions.py   worker of sem-memory-dense (torch + timm): DINOv2 patch grids, head, regions: fit, predict, self_check
