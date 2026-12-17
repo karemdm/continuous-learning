@@ -1,6 +1,6 @@
 /**
  * The menus and buttons of the Data page header: Import (files, folder, labeled dataset), "Add images" in the empty
- * state on a phone, Export, the "more" menu of a phone (Trash and Learn), and the export itself.
+ * state on a phone, Export and the export itself.
  * @module components/data/data-menus
  */
 
@@ -127,40 +127,8 @@ export function registerDataActions(s) {
 }
 
 /**
- * The "more" menu of a phone: Trash and Learn, whose buttons the header hides there. The Learn item copies the
- * label, the state and the tooltip of the Learn button each time the menu opens.
- * @param {Object} s - the state of the page.
- * @returns {HTMLElement} the menu.
- */
-function moreMenu(s) {
-  const learnButton = () => s.root.querySelector("#data-learn .learn-button");
-  const menu = createMenu({
-    label: t("ui.data.more"),
-    items: [
-      { label: t("ui.data.trash.open"), icon: "trash", onSelect: () => s.root.querySelector("#data-trash").click() },
-      { label: "", icon: "sparkle", onSelect: () => learnButton()?.click() },
-    ],
-  });
-  menu.addEventListener(
-    "click",
-    () => {
-      const source = learnButton();
-      const item = menu.querySelectorAll("[role='menuitem']")[1];
-      item.hidden = !source;
-      if (source) {
-        item.querySelector("span").textContent = source.querySelector(".learn-label").textContent;
-        item.disabled = source.disabled;
-        item.title = source.title;
-      }
-    },
-    true,  // before the menu opens
-  );
-  return menu;
-}
-
-/**
  * Build the menus again, in the current language: Import (files, folder, labeled dataset) in the page header,
- * "Add images" in the empty state on a phone, Export, and the "more" menu of a phone (Trash and Learn).
+ * "Add images" in the empty state on a phone, and Export.
  * @param {Object} s - the state of the page.
  */
 export function paintMenus(s) {
@@ -174,9 +142,6 @@ export function paintMenus(s) {
   }
   for (const holder of root.querySelectorAll("[data-export-menu]")) {
     holder.replaceChildren(createMenu({ label: t("ui.export.menu"), text: t("ui.export.menu"), iconName: "download", size: "md", items: exportItems(s) }));
-  }
-  for (const holder of root.querySelectorAll("[data-more-menu]")) {
-    holder.replaceChildren(moreMenu(s));
   }
   for (const button of root.querySelectorAll("[data-add-menu] .menu > button, [data-import-menu] .menu > button")) {
     button.disabled = s.session !== null;

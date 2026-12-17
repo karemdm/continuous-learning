@@ -586,7 +586,6 @@
   "ui.data.trash.moved.one": "{count} imagem movida para a lixeira.",
   "ui.data.trash.moved.other": "{count} imagens movidas para a lixeira.",
   "ui.data.trash.open": "Lixeira",
-  "ui.data.more": "Mais ações",
   "ui.data.trash.title": "Lixeira",
   "ui.data.trash.help": "As imagens movidas para a lixeira mantêm os rótulos e as sugestões. Restaurar as devolve em uma nova task; apagar de vez remove os rótulos e, quando nenhum outro projeto lista as imagens, os arquivos.",
   "ui.data.trash.none": "A lixeira está vazia.",
