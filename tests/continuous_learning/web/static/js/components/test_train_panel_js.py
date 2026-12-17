@@ -305,3 +305,18 @@ def test_the_learn_button_comes_first_and_the_chooser_opens_from_choose_another_
     )
     assert shown["first"] == [True, False, True, "ui.models.train.brief.recommended"]
     assert shown["chooser"] == [False, True, True, "1"]
+
+
+@needs_node
+def test_a_running_job_keeps_the_chooser_instead_of_the_short_start():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const running = [{ job: "j1", state: "running", kind: "finetune", family: "cls-ft", history: [] }];
+        const { panel } = await panelOf({ runs: running });
+        const layout = panel.element.querySelector(".train-layout");
+        return [layout.classList.contains("is-brief"), panel.element.querySelector(".train-brief").hidden];
+        """,
+    )
+    assert shown == [False, True]
