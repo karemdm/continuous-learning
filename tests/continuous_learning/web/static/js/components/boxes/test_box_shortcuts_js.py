@@ -155,3 +155,21 @@ def test_space_pans_while_it_is_down_and_gives_the_tool_back_and_h_hides_the_sha
     )
     assert shown["tools"] == ["pan", "box"]
     assert shown["hidden"] == [True]
+
+
+@needs_node
+def test_esc_with_nothing_to_cancel_leaves_full_screen_before_it_takes_the_select_tool():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        window.dispatchEvent = () => true;
+        const s = make({ editor: { cancel: () => false, selected: () => null } });
+        mod.registerKeys(s);
+        document.body.setAttribute("data-label-full", "");
+        const inFull = press("Escape", { key: "Escape" });
+        const left = !document.body.hasAttribute("data-label-full");
+        return { inFull, left };
+        """,
+    )
+    assert shown == {"inFull": True, "left": True}

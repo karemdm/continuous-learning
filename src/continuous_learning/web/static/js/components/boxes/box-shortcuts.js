@@ -8,7 +8,7 @@ import { isTypingTarget, registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
 import { keyIs, keyMatch, pageKey } from "../../shell/key-catalog.js";
 import { enterAction } from "../box-keys.js";
-import { toggleFull } from "../label-fullscreen.js";
+import { isFull, toggleFull } from "../label-fullscreen.js";
 import { confirmCheck, isChecking } from "../label-check.js";
 import { flagKey } from "../label-flags.js";
 import { noteKey } from "../label-notes.js";
@@ -154,7 +154,7 @@ function walkKey(s, event) {
 }
 
 /**
- * Esc: stop the correction, else a drag in progress, else deselect, else close Draw mode, else take the Select tool.
+ * Esc: stop the correction, else a drag in progress, else deselect, else close Draw mode, else leave full screen, else take the Select tool.
  * @param {Object} s - the state of the screen (`createState`).
  */
 function escapeKey(s) {
@@ -165,6 +165,8 @@ function escapeKey(s) {
       s.editor.select(null);
     } else if (s.draw.isOpen()) {
       s.draw.close();
+    } else if (isFull()) {
+      toggleFull();
     } else {
       setTool(s, "select");
     }
