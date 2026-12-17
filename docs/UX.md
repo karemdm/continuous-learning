@@ -140,7 +140,7 @@ when the one-key shortcuts are off), opens a dialog with one search box over the
 and the **projects**. A command is a shortcut or a keyless action of the registry (`shell/hotkeys.js`, one list for the
 `?` dialog, the palette and the handlers): Go to Overview, Data, Label, Models, Evaluate, Projects, Settings, App
 settings, Help, Keyboard shortcuts, and on Label **Copy previous** (`Shift + D`) and **Copy some** (`Shift + S`). The
-actions of the page are commands too: **Learn and suggest** (Data, Label, Models), and on Data the items of **Import**
+actions of the page are commands too: **Learn and suggest** (Data, Label, Models; the main learn button has this name in every type, and the notices that point to it use it too), and on Data the items of **Import**
 and **Export** (an import waits while another runs; a command that the page cannot do now says why, as its button
 does). Inside a project the palette also lists its **classes** (a class opens Data with that class) and, from two
 characters, **images by file name** (up to 8, read from the server after a short pause; one opens Data on that
