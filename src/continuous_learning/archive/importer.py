@@ -26,15 +26,15 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from continuous_learning.archive.contents import weight_files
+from continuous_learning.archive.manifest import PROJECT_PREFIX
+from continuous_learning.archive.media import IMAGES_PREFIX, MASKS_PREFIX, read_records
+from continuous_learning.archive.reader import ArchiveManifest, open_zip, verify
+from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
+from continuous_learning.archive.writer import Counter
 from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.scheduler import JOB_COUNTER
 from continuous_learning.core.storage import JsonObject, replace_file
-from continuous_learning.data.archive.contents import weight_files
-from continuous_learning.data.archive.manifest import PROJECT_PREFIX
-from continuous_learning.data.archive.media import IMAGES_PREFIX, MASKS_PREFIX, read_records
-from continuous_learning.data.archive.reader import ArchiveManifest, open_zip, verify
-from continuous_learning.data.archive.remap import JobRemap, job_ids, run_file_job
-from continuous_learning.data.archive.writer import Counter
 from continuous_learning.data.media.image_records import MASKS_FOLDER, STORE_FOLDER
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
 from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE

@@ -1007,7 +1007,7 @@ last in import order. The order is not recomputed per label: the next learning w
 
 ### 3.7 Project archive
 
-A whole project can be written into one `.zip` (`data/archive/`), to back it up, hand it to someone or move it
+A whole project can be written into one `.zip` (`archive/`), to back it up, hand it to someone or move it
 to another computer. The archive holds `manifest.json` (written last) and the files of the project folder under
 `project/`, at their place in it:
 
@@ -1019,7 +1019,7 @@ to another computer. The archive holds `manifest.json` (written last) and the fi
 - **Out**, counted by reason in `skipped`: caches (`cache/`, `tmp/`, `checkpoint/`, `labels.index.json`, all
   rebuilt by the app), embedding vectors (never exported), logs (`*.log`, `*.txt`), unfinished files
   (temporary files, `spec.json`, `cancel`, a version folder without a card) and unknown kinds of file.
-- **Images, by choice** (`data/archive/media.py`): the originals as `images/<image id><ext>` and the masks
+- **Images, by choice** (`archive/media.py`): the originals as `images/<image id><ext>` and the masks
   that came with them as `images/masks/<mask id><ext>`, copied from the image store a piece at a time and
   stored uncompressed. An original the store has lost is counted as `image_missing`. Without images,
   `content.images` is false and an import reports them as missing.
@@ -1031,7 +1031,7 @@ to another computer. The archive holds `manifest.json` (written last) and the fi
   `app_version`, `created`, `project` (id, name, description, types), `counts` (`images`, `classes`, `labels`,
   `references`, `tags`, `snapshots`, `versions`, `runs`), `content` (whether the images and the weights are in),
   `skipped`, `weights` and `files` (path, SHA-256 and size of every other file of the archive).
-- **No local path, no user name.** Every JSON value is cleaned on the way (`data/archive/scrub.py`): a value
+- **No local path, no user name.** Every JSON value is cleaned on the way (`archive/scrub.py`): a value
   that is a path keeps its last part (the `source` of an image becomes its file name), a path inside a text keeps
   its last part, the `group` of an image becomes `folder-1`, `folder-2`, ... (one name per folder in the whole
   archive, so the images of a folder still draw together; near-duplicate groups stay), and the name of the user

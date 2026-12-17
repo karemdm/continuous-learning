@@ -1,7 +1,7 @@
 import hashlib
 
 from continuous_learning import __version__
-from continuous_learning.data.archive.manifest import (
+from continuous_learning.archive.manifest import (
     ARCHIVE_FORMAT,
     ARCHIVE_FORMAT_VERSION,
     COUNT_KEYS,

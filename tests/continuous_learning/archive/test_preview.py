@@ -1,4 +1,4 @@
-from continuous_learning.data.archive.preview import archive_stem, family_name, free_target, weights_preview
+from continuous_learning.archive.preview import archive_stem, family_name, free_target, weights_preview
 from continuous_learning.ml.catalog.families import Families
 
 

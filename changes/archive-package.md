@@ -1,0 +1,1 @@
+- The archive of a whole project is its own package (`archive/`), above the data and the models it packs.

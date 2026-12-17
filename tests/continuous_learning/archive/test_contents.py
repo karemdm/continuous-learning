@@ -1,6 +1,6 @@
 import json
 
-from continuous_learning.data.archive.contents import (
+from continuous_learning.archive.contents import (
     CACHE,
     DATA,
     EMBEDDINGS,
