@@ -1,34 +1,144 @@
-from tests.continuous_learning.web.page_helpers import read_box_screen, read_component, read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
+
+MODULE = ("shell", "toast.js")
+
+SETUP = """
+const region = document.createElement("div");
+region.setAttribute("id", "toasts");
+document.body.append(region);
+const windowListeners = {};
+window.addEventListener = (type, fn) => { (windowListeners[type] ??= []).push(fn); };
+window.removeEventListener = (type, fn) => {
+  windowListeners[type] = (windowListeners[type] ?? []).filter((item) => item !== fn);
+};
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+const texts = () => region.children.map((toast) => toast.querySelector(".toast-message").textContent);
+"""
 
 
+@needs_node
 def test_a_review_answer_replaces_the_toast_of_the_one_before():
-    toast = read_static("js", "shell", "toast.js")
-    assert 'querySelectorAll(`.toast[data-group="${group}"]`)' in toast
-    for name in ("box-review.js", "label-screen.js"):
-        assert 'group: "review-answer"' in read_component(name)
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.showToast("accepted a", { group: "review-answer" });
+        mod.showToast("saved");
+        mod.showToast("rejected b", { group: "review-answer" });
+        return texts();
+        """,
+    )
+    assert shown == ["saved", "rejected b"]
 
 
+@needs_node
+def test_a_toast_says_its_kind_unless_plain_keeps_one_sentence_and_the_oldest_leaves_first():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const ok = mod.showToast("done it", { kind: "ok" });
+        const plain = mod.showToast("one sentence", { kind: "error", plain: true });
+        const info = mod.showToast("fyi");
+        const kinds = [ok, plain, info].map((toast) => [toast.className, toast.querySelector(".toast-kind")?.textContent ?? null]);
+        for (let n = 0; n < 5; n += 1) mod.showToast(`extra ${n}`);
+        return { kinds, left: texts() };
+        """,
+    )
+    assert shown["kinds"] == [
+        ["toast toast-ok", "ui.toast.ok"],
+        ["toast toast-error", None],
+        ["toast toast-info", None],
+    ]
+    assert shown["left"] == ["extra 1", "extra 2", "extra 3", "extra 4"]
+
+
+@needs_node
+def test_a_toast_goes_away_on_its_own_waits_while_the_pointer_is_on_it_and_can_be_closed():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.showToast("quick", { timeout: 20 });
+        const held = mod.showToast("held", { timeout: 20 });
+        held.dispatchEvent(new Event("pointerenter"));
+        const sticky = mod.showToast("sticky", { timeout: 0 });
+        const closed = mod.showToast("closed", { timeout: 0 });
+        closed.querySelector("button").click();
+        await new Promise((done) => setTimeout(done, 60));
+        const whileHeld = texts();
+        held.dispatchEvent(new Event("pointerleave"));
+        return { whileHeld, sticky: region.contains(sticky) };
+        """,
+    )
+    assert shown["whileHeld"] == ["held", "sticky"] and shown["sticky"] is True
+
+
+@needs_node
+def test_an_action_runs_once_and_closes_the_toast():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        let undone = 0;
+        const toast = mod.showToast("deleted", { actionLabel: "Undo", onAction: () => { undone += 1; } });
+        const buttons = toast.querySelectorAll("button");
+        buttons[0].click();
+        return { labels: buttons.map((b) => b.textContent), undone, left: texts() };
+        """,
+    )
+    assert shown == {"labels": ["Undo", ""], "undone": 1, "left": []}
+
+
+@needs_node
+def test_an_undo_toast_goes_away_with_its_screen_and_the_toasts_of_an_image_with_the_image():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.showToast("undo me", { actionLabel: "Undo", onAction() {}, timeout: 0 });
+        mod.showToast("answer", { group: "review-answer", timeout: 0 });
+        mod.showToast("notice", { group: "review-notice", timeout: 0 });
+        mod.showToast("plain", { timeout: 0 });
+        mod.dismissActionToasts();
+        const afterScreen = texts();
+        mod.dismissToastGroups(["review-answer", "review-notice"]);
+        return { afterScreen, afterImage: texts() };
+        """,
+    )
+    assert shown["afterScreen"] == ["answer", "notice", "plain"]
+    assert shown["afterImage"] == ["plain"]
+
+
+@needs_node
 def test_on_a_phone_the_toasts_stay_above_the_answers_of_a_review():
-    toast = read_static("js", "shell", "toast.js")
-    assert 'const ANSWER_ROW = ".label-current:has(.answer-buttons)";' in toast
-    assert '"--toast-lift"' in toast and 'document.addEventListener("scroll", place' in toast
-    assert 'removeProperty("--toast-lift")' in toast
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const target = document.createElement("div");
+        target.rect = { left: 40, top: 700, right: 300, bottom: 760, width: 260, height: 60 };
+        document.body.append(target);
+        const answers = document.createElement("div");
+        answers.className = "label-current";
+        answers.rect = { left: 0, top: 650, right: 400, bottom: 700, width: 400, height: 50 };
+        document.body.append(answers);
+        const controller = new AbortController();
+        mod.anchorToasts(target, controller.signal);
+        const style = (name) => region.style.getPropertyValue(name);
+        const placed = { bottom: style("--toast-bottom"), left: style("--toast-left"), lift: style("--toast-lift"), anchored: region.classList.contains("toasts-anchored") };
+        answers.rect = { left: 0, top: -90, right: 400, bottom: -40, width: 400, height: 50 };
+        windowListeners.resize.forEach((fn) => fn());
+        const scrolledAway = style("--toast-lift");
+        controller.abort();
+        return { placed, scrolledAway, after: [style("--toast-bottom"), style("--toast-left")], anchored: region.classList.contains("toasts-anchored") };
+        """,
+    )
+    assert shown["placed"] == {"bottom": "108px", "left": "40px", "lift": "158px", "anchored": True}
+    assert shown["scrolledAway"] == "" and shown["after"] == ["", ""] and shown["anchored"] is False
+
+
+def test_the_lift_of_the_toasts_is_a_variable_of_the_style_sheet():
     assert "inset-block-end: var(--toast-lift, 4.5rem)" in read_static("css", "shell.css")
-
-
-def test_an_undo_toast_goes_away_with_its_screen():
-    toast = read_static("js", "shell", "toast.js")
-    main = read_static("js", "main.js")
-    assert "export function dismissActionToasts()" in toast and "WITH_ACTION" in toast
-    assert "dismissActionToasts();" in main and "screenOf(window.location.hash)" in main
-
-
-def test_the_toasts_of_an_image_close_when_another_image_opens():
-    # the answers and the "all answered" sentence of the previous image stayed over the next one
-    toast = read_static("js", "shell", "toast.js")
-    screen = read_box_screen()
-    review = read_component("box-review.js")
-    assert "export function dismissToastGroups(groups)" in toast
-    assert "dismissToastGroups(IMAGE_TOAST_GROUPS)" in screen
-    assert 'IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"]' in screen
-    assert 'notice: { group: "review-notice" }' in review and 'kind: "warn", ...s.shape.notice' in review

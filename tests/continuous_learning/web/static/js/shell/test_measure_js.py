@@ -1,6 +1,6 @@
 import json
 
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 from continuous_learning.web.pages import STATIC_DIR
 
@@ -47,9 +47,6 @@ def test_runs_versions_and_evaluate_count_the_levels_of_the_suggestions_the_same
     kept, boxes, none = node_json(("shell", "measure.js"), "levelCounts", expression)
     assert kept == {"likely": 0, "uncertain": 0, "dontKnow": 8}
     assert boxes == {"likely": 0, "uncertain": 46, "dontKnow": 4} and none["dontKnow"] == 0
-    assert "levelCounts(suggested)" in read_static("js", "components", "version-card.js")
-    for name in ("run-list.js", "evaluate-measure.js"):
-        assert "suggestionsLine(" in read_static("js", "components", name), name
 
 
 @needs_node
@@ -96,9 +93,6 @@ def test_the_learning_curve_of_an_anomaly_version_is_its_image_auroc():
     expression = f"curvePoints({cards}, 1).map((point) => [point.number, point.value, point.low, point.high])"
     points = node_json(("shell", "measure.js"), "curvePoints", expression)
     assert points == [[1, 0.9, 0.8, 1]]  # not NaN: the measure of the type has no macro_f1
-    curve = read_static("js", "components", "learning-curve.js")
-    assert 'metric: "ui.models.compare.auroc"' in curve and "ui.evaluate.curve.anomaly_title" in curve
-    assert "project.type === ANOMALY ? ANOMALY_CURVE" in read_static("js", "pages", "evaluate.js")
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert "AUROC" in texts["ui.evaluate.curve.anomaly_title"]

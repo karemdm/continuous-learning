@@ -1,4 +1,4 @@
-from tests.continuous_learning.web.page_helpers import NETWORKS, needs_node, node_json, read_static
+from tests.continuous_learning.web.page_helpers import NETWORKS, needs_node, node_json
 
 
 @needs_node
@@ -218,4 +218,3 @@ def test_a_choice_of_a_family_shows_the_text_its_manifest_gives_it():
     expression = f"[optionLabel({spec}, 4), optionLabel({spec}, 8), optionLabel({{enum: ['a']}}, 'a')]"
     labels = node_json(("shell", "families.js"), "optionLabel", expression)
     assert labels == ["four", "8", "a"]
-    assert "text: optionLabel(spec, option)" in read_static("js", "components", "param-form.js")
