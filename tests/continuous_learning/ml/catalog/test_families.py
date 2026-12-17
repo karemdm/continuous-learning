@@ -257,7 +257,8 @@ def test_a_number_out_of_range_is_refused_with_the_range(value):
     with pytest.raises(FamilyParamOutOfRange) as caught:
         resolve_params(family, {"dim": value}, "cpu")
     assert caught.value.code == "family_param_out_of_range"
-    assert (caught.value.params["minimum"], caught.value.params["maximum"]) == (spec["minimum"], spec["maximum"])
+    bounds = caught.value.params["minimum"], caught.value.params["maximum"]
+    assert bounds == (spec["minimum"], spec["maximum"])
 
 
 def test_a_refused_parameter_names_the_family_and_the_parameter_as_the_interface_does():
