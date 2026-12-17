@@ -1,0 +1,1 @@
+- Label: one button per action. *Mark complete* is the button for an image with nothing to find, and the keyboard shortcuts open from Help or the ? key.

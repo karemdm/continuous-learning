@@ -20,7 +20,7 @@ globalThis.fetch = async (url) => {
   return { ok: true, status: 200, headers: new Headers(), json: async () => body };
 };
 const root = document.createElement("div");
-for (const id of ["label-loading", "label-error", "label-error-text", "label-keys", "label-error-link",
+for (const id of ["label-loading", "label-error", "label-error-text", "label-error-link",
   "label-empty", "label-empty-title", "label-empty-text", "label-empty-link"]) {
   const node = document.createElement("div");
   node.id = id;
@@ -109,14 +109,13 @@ def test_an_error_while_reading_the_numbers_shows_the_message_and_stops_the_scre
         answers.fail = true;
         const go = await mod.openScope(s);
         return { go, text: s.q("#label-error-text").textContent, errorHidden: s.q("#label-error").hidden,
-                 keysHidden: s.q("#label-keys").hidden, loading: s.q("#label-loading").hidden };
+                 loading: s.q("#label-loading").hidden };
         """,
     )
     assert shown == {
         "go": False,
         "text": "disk full",
         "errorHidden": False,
-        "keysHidden": True,
         "loading": True,
     }
 

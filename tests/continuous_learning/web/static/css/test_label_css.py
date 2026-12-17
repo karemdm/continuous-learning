@@ -29,7 +29,6 @@ def test_the_label_view_has_the_three_panels_the_progress_and_the_tools(client):
         'id="label-advance"',
         'id="label-undo"',
         'id="label-clear"',
-        'id="label-keys"',
     ):
         assert marker in page, marker
     # the three panels are landmarks with a name; the save state is announced
@@ -167,11 +166,11 @@ def test_the_strip_over_the_image_keeps_one_height_and_one_line():
         "@container (max-width: 900px) { .current-how { display: none; }" in css
         and ".current-how.current-first, .current-how.current-editing { display: inline; }" in css
     )
-    assert ".label-nothing { flex: none; white-space: nowrap;" in css
+    assert ".label-nothing" not in css  # Mark complete is the one button for an image with nothing to find
     box = read_box_screen()
-    # the how-to stops once the first box of the project is drawn; "Nothing to find here" shows its key
+    # the how-to stops once the first box of the project is drawn
     assert "hintKey: `box_hint_${project.id}`" in box and "writeSetting(s.hintKey" in box
-    assert 'el("kbd", { text: "Ctrl+Enter" })' in box
+    assert "label-nothing" not in box
 
 
 def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_quiet():

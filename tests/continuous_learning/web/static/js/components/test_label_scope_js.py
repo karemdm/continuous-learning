@@ -27,13 +27,13 @@ globalThis.fetch = async (url) => {
 
 @needs_node
 def test_a_label_address_with_no_such_task_or_job_links_back_to_the_label_of_the_project():
-    """The error keeps the project and hides the keyboard shortcuts button."""
+    """The error says what went wrong and keeps the project."""
     shown = dom_run(
         MODULE,
         """
         const page = (scoped) => {
           const root = document.createElement("div");
-          for (const [tag, id] of [["p", "label-error-text"], ["div", "label-error"], ["button", "label-keys"], ["a", "label-error-link"]]) {
+          for (const [tag, id] of [["p", "label-error-text"], ["div", "label-error"], ["a", "label-error-link"]]) {
             const node = document.createElement(tag);
             node.setAttribute("id", id);
             root.append(node);
@@ -41,15 +41,15 @@ def test_a_label_address_with_no_such_task_or_job_links_back_to_the_label_of_the
           root.querySelector("#label-error").hidden = true;
           mod.showLabelError(root, "No such job", "p1", scoped);
           const link = root.querySelector("#label-error-link");
-          return [root.querySelector("#label-error-text").textContent, root.querySelector("#label-error").hidden, root.querySelector("#label-keys").hidden, link.href, link.textContent];
+          return [root.querySelector("#label-error-text").textContent, root.querySelector("#label-error").hidden, link.href, link.textContent];
         };
         return [page(true), page(false)];
         """,
     )
     scoped, project = shown
-    assert scoped[:3] == ["No such job", False, True]
-    assert scoped[3].endswith("/p1/label") and scoped[4] == "ui.next.open_label"
-    assert project[3:] == ["", ""]  # the whole project: no link back to itself
+    assert scoped[:2] == ["No such job", False]
+    assert scoped[2].endswith("/p1/label") and scoped[3] == "ui.next.open_label"
+    assert project[2:] == ["", ""]  # the whole project: no link back to itself
 
 
 def test_both_label_screens_show_the_error_of_a_scope_that_does_not_exist():

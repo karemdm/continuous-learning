@@ -15,7 +15,7 @@ import { suggestionChip } from "../provenance-chip.js";
 import { answerSuggestion } from "./box-answers.js";
 import { copiedText, paintCopy } from "./box-copy.js";
 import { paintCopyPick } from "./box-copy-pick.js";
-import { toggleComplete, undoTarget } from "./box-marks.js";
+import { undoTarget } from "./box-marks.js";
 import { currentState, paintCurrent } from "./box-paint.js";
 
 const CHECK_NOTE = "check";  // `data-kind` of the line under the strip that explains a flagged box
@@ -112,12 +112,8 @@ export function paintStrip(s) {
   const known = state ? imageState(s, state) : null;
   const word = known ? el("span", { class: "box-state" }, icon(known.icon), el("span", { text: s.say(known.key) })) : null;
   if (state && count === 0 && !state.complete) {
-    holder.replaceChildren(
-      word,
-      el("span", { class: "current-state", text: s.say("ui.boxes.count", { count }) }),
-      ...[firstBoxHint(s, current, true)].filter(Boolean),
-      el("button", { type: "button", class: "btn btn-secondary btn-sm label-nothing", id: "label-nothing", title: s.say("ui.boxes.nothing_hint"), onclick: () => toggleComplete(s, true) }, el("span", { text: s.say("ui.boxes.nothing") }), el("kbd", { text: "Ctrl+Enter" })),
-    );
+    // an image with nothing to find is marked with Mark complete (Ctrl+Enter), the one button for it
+    holder.replaceChildren(...[word, el("span", { class: "current-state", text: s.say("ui.boxes.count", { count }) }), firstBoxHint(s, current, true)].filter(Boolean));
     return;
   }
   // the how-to is for the first boxes of a project; after the first drawn box it lives in the `?` dialog

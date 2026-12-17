@@ -19,7 +19,7 @@ import { framePixels } from "./box-editor-view.js";
 import { announce, currentState, paintCurrent, paintHelp, paintShapes } from "./box-paint.js";
 import { HELP_NOTE, isLabeled, SUMMARY_DELAY_MS, UNDO_GROUP } from "./box-state.js";
 
-/** The key of Mark complete, "Nothing to find here" and Ctrl+Enter in the guard of `in-flight.js`. */
+/** The key of Mark complete and Ctrl+Enter in the guard of `in-flight.js`. */
 const COMPLETE_KEY = "mark-complete";
 
 /**
@@ -46,9 +46,10 @@ export function changeMarks(s, change) {
 }
 
 /**
- * Mark the image on screen complete, or take the mark off (Ctrl+Enter, the button, "Nothing to find here").
+ * Mark the image on screen complete, or take the mark off (Ctrl+Enter or the button).
  * @param {Object} s - the state of the screen (`createState`).
- * @param {boolean} [empty=false] - true for "Nothing to find here" and its Ctrl+Enter shortcut; a toast offers Undo (always when the image was kept to measure).
+ * @param {boolean} [empty=false] - true for Ctrl+Enter; a toast offers Undo (always for an image with no boxes or kept to
+ *   measure).
  */
 export function toggleComplete(s, empty = false) {
   const state = currentState(s);
@@ -73,7 +74,7 @@ export function toggleComplete(s, empty = false) {
   announce(s, t(complete ? "ui.boxes.complete.done" : "ui.boxes.complete.undone"));
   if (complete) {
     showHelpOnce(s);
-    if (empty || wasHeld) {
+    if (empty || wasHeld || state.boxes.length === 0) {  // an image with nothing to find: Undo for a slip
       const imageId = s.queue.current().id;
       showToast(t(wasHeld ? "ui.boxes.complete.done_held" : "ui.boxes.complete.done"), { kind: "ok", plain: true, actionLabel: t("ui.label.undo"), onAction: () => undoOn(s, imageId), timeout: UNDO_TOAST_MS, group: UNDO_GROUP });
     }
