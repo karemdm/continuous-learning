@@ -1,16 +1,16 @@
 """Where the labels are kept: the label file of an image, its index and the checks every write makes."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
+from typing import Protocol
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import LabelConflict
 from continuous_learning.core.errors_projects import DamagedFile, WriteFailed
 from continuous_learning.core.storage import JsonObject, backup_of, read_json, utc_now, write_json
-from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import FORMAT_VERSION, HUMAN, IMPORT, LABELS_FOLDER
 from continuous_learning.labeling.classes.filters import cache_name, file_masks
 from continuous_learning.labeling.classes.label_index import (
@@ -27,14 +27,31 @@ from continuous_learning.labeling.classes.review import (
 )
 from continuous_learning.labeling.classes.summaries import is_image_id
 from continuous_learning.labeling.shapes.mask_files import prune, remove_image
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 from continuous_learning.projects.projects import Projects
+
+
+class StoredImages(Protocol):
+    """What the label store and the label views need of the image store: the images of a project."""
+
+    def load(self, project_id: str) -> Mapping[str, ImageRecord]:
+        """Give the images of a project by id."""
+        ...
+
+    def active(self, project_id: str) -> Mapping[str, ImageRecord]:
+        """Give the images of a project that are neither excluded nor in the trash, by id."""
+        ...
+
+    def excluded(self, project_id: str) -> Mapping[str, ImageRecord]:
+        """Give the images of a project that are excluded, by id."""
+        ...
 
 
 class LabelStore:
     """Where the labels are kept: the label file of an image, its index and the checks every write makes."""
 
-    def __init__(self, projects: Projects, images: Images) -> None:
+    def __init__(self, projects: Projects, images: StoredImages) -> None:
         self.projects = projects
         self.images = images
         self._indexes: dict[tuple[str, str], LabelIndex] = {}
