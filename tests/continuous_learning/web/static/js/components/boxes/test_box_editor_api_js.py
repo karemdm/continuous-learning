@@ -1,4 +1,4 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 
 @needs_node
@@ -10,5 +10,3 @@ def test_tab_leaves_the_image_after_the_last_box_and_before_the_first_one():
     )
     module = ("components", "boxes", "box-editor-api.js")
     assert node_json(module, "EDITOR_API", expression) == [False, True, True, False, False, False]
-    keys = read_static("js", "components", "boxes", "box-shortcuts.js")
-    assert 'event.code === "Tab" && canWalk(s, event)' in keys

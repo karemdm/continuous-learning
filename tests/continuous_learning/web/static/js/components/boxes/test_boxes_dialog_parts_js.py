@@ -1,19 +1,51 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
 
 from continuous_learning.core.errors import texts
 
+MODULE = ("components", "boxes", "boxes-dialog-parts.js")
 
-def test_the_dialogs_offer_pascal_voc_and_labelme_and_say_what_the_marks_and_unreadable_files_are():
-    parts = read_static("js", "components", "boxes", "boxes-dialog-parts.js")
-    assert 'FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"]' in parts
-    assert 'SHAPE_FORMATS = ["coco", "yolo", "cvat", "labelme", "masks"]' in parts
-    assert "flagMarks(data.flags)" in parts and "FILE_PER_IMAGE.has(data.format)" in parts
-    assert "flagMarks(labels.flags)" in read_static("js", "components", "labeled-report.js")
-    export = read_static("js", "components", "export-dialog.js")
-    assert 'BOX_FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"]' in export
-    assert 'labelme: "ui.export.format.labelme_help_shapes"' in export
+
+@needs_node
+def test_the_dialogs_offer_pascal_voc_and_labelme_and_name_the_texts_of_each():
+    shown = dom_run(
+        MODULE,
+        """
+        const keys = ["format", "path", "placeholder", "source_help", "empty", "nothing_why"];
+        return {
+          boxes: mod.FORMATS,
+          shapes: mod.SHAPE_FORMATS,
+          texts: ["voc", "labelme"].flatMap((format) => keys.map((key) => mod.textKey("boxes", `${key}.${format}`))),
+          shapeHelp: mod.textKey("shapes", "source_help.labelme"),
+        };
+        """,
+    )
+    assert shown["boxes"] == ["coco", "yolo", "cvat", "voc", "labelme"]
+    assert shown["shapes"] == ["coco", "yolo", "cvat", "labelme", "masks"]
+    assert shown["shapeHelp"] == "ui.shapeimport.source_help.labelme"
     for lang in ("en", "pt"):
         words = texts(lang)
-        for key in ("format", "path", "placeholder", "source_help", "empty", "nothing_why"):
-            assert words[f"ui.boximport.{key}.voc"] and words[f"ui.boximport.{key}.labelme"]
-        assert words["ui.shapeimport.source_help.labelme"] and words["ui.boximport.flagged"]
+        assert all(words.get(key) for key in shown["texts"]), lang
+        assert words[shown["shapeHelp"]] and words["ui.boximport.flagged"]
+
+
+@needs_node
+def test_the_flags_of_the_marks_are_counted_and_the_unreadable_files_are_named_for_the_format():
+    shown = dom_run(
+        MODULE,
+        """
+        const unreadable = (format) => mod.unreadableList({ format, unreadable_count: 1, unreadable: ["x"] })[0].textContent;
+        return {
+          marks: mod.flagMarks({ difficult: 2, occluded: 0, other: 5 }),
+          none: mod.flagMarks(undefined),
+          voc: unreadable("voc"),
+          labelme: unreadable("labelme"),
+          yolo: unreadable("yolo"),
+        };
+        """,
+    )
+    assert shown["marks"] == "ui.boximport.flag_mark.difficult"
+    assert shown["none"] == ""
+    assert shown["voc"] == shown["labelme"] == "ui.boximport.unreadable_files_note"
+    assert shown["yolo"] == "ui.boximport.unreadable_note"

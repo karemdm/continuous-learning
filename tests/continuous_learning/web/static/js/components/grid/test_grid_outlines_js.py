@@ -1,26 +1,107 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
+
+MODULE = ("components", "grid", "grid-outlines.js")
+
+SETUP = """
+const asked = [];
+const OUTLINES = {
+  i1: [{ class_id: "c1", bbox: [0.1, 0.2, 0.5, 0.25] }, { class_id: "c1", kind: "mask", bbox: [0, 0, 1, 1] },
+    { class_id: "c9", points: [[0, 0], [1, 0], [1, 1]] }],
+  i2: [],
+};
+globalThis.fetch = async (url) => {
+  asked.push(decodeURIComponent(url));
+  return { ok: true, status: 200, json: async () => ({ items: OUTLINES }), headers: new Headers() };
+};
+const grid = document.createElement("ul");
+document.body.append(grid);
+const make = (type = "detection", classes = [{ id: "c1", color: "#ff0000" }]) =>
+  mod.createOutlines({ projectId: "p1", type, classes, grid });
+const tile = (image) => {
+  const cell = document.createElement("li");
+  cell.setAttribute("data-id", image.id);
+  cell.append(document.createElement("img"));
+  cell.firstChild.className = "thumb-img";
+  grid.append(cell);
+  return cell;
+};
+const IMAGE = { id: "i1", boxes: 3, width: 200, height: 100 };
+"""
 
 
+@needs_node
 def test_outlines_are_read_in_batches_and_drawn_in_the_frame_of_the_picture():
-    outlines = read_static("js", "components", "grid", "grid-outlines.js")
-    assert "/outlines?ids=${encodeURIComponent(ids)}" in outlines
-    assert 'preserveAspectRatio: "xMidYMid meet"' in outlines
-    assert "viewBox: `0 0 ${width} ${height}`" in outlines
-    assert 'class: item.kind === "mask" ? "outline is-mask" : "outline"' in outlines
-    assert "if (!isObjectType(o.type) || !image.boxes)" in outlines
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const outlines = make();
+        const one = tile(IMAGE);
+        const two = tile({ id: "i2", boxes: 1, width: 200, height: 100 });
+        const none = tile({ id: "i3", boxes: 0, width: 200, height: 100 });
+        outlines.decorate(one, IMAGE);
+        outlines.decorate(two, { id: "i2", boxes: 1, width: 200, height: 100 });
+        outlines.decorate(none, { id: "i3", boxes: 0 });
+        await new Promise((done) => setTimeout(done, 20));
+        const layer = one.querySelector(".thumb-outlines");
+        const shapes = layer.children.map((n) => [n.localName, n.getAttribute("class"), n.getAttribute("stroke")]);
+        return {
+          asked, frame: [layer.getAttribute("viewBox"), layer.getAttribute("preserveAspectRatio")],
+          shapes, rect: layer.children[0].getAttribute("x") + "," + layer.children[0].getAttribute("width"),
+          empty: two.querySelector(".thumb-outlines"),
+        };
+        """,
+    )
+    assert len(shown["asked"]) == 1 and shown["asked"][0].endswith("/types/detection/outlines?ids=i1,i2")
+    assert shown["frame"] == ["0 0 200 100", "xMidYMid meet"]
+    assert shown["shapes"] == [
+        ["rect", "outline", "#ff0000"],
+        ["rect", "outline is-mask", "#ff0000"],
+        ["polygon", "outline", "currentColor"],
+    ]
+    assert shown["rect"] == "20,100"
+    assert shown["empty"] is None
 
 
+@needs_node
 def test_the_switch_is_remembered_per_project_and_starts_on():
-    outlines = read_static("js", "components", "grid", "grid-outlines.js")
-    assert "return `outlines_${projectId}`;" in outlines
-    assert 'readSetting(outlinesKey(projectId), "1") !== "0"' in outlines
-    assert "o.grid.classList.toggle(HIDDEN, !o.shown);" in outlines
-    css = read_static("css", "label-side.css")
-    assert ".hide-outlines .thumb-outlines, .hide-outlines .thumb-marks-boxes { display: none; }" in css
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const first = make();
+        const start = [grid.classList.contains("hide-outlines"), first.button.getAttribute("aria-pressed")];
+        first.button.click();
+        const off = [grid.classList.contains("hide-outlines"), localStorage.getItem("cl.outlines_p1")];
+        const again = make();
+        const kept = grid.classList.contains("hide-outlines");
+        again.button.click();
+        return { start, off, kept, on: [grid.classList.contains("hide-outlines"), localStorage.getItem("cl.outlines_p1")] };
+        """,
+    )
+    assert shown["start"] == [False, "true"]
+    assert shown["off"] == [True, "0"]
+    assert shown["kept"] is True
+    assert shown["on"] == [False, "1"]
+
+
+@needs_node
+def test_a_type_with_no_objects_has_no_switch_and_asks_for_nothing():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const outlines = make("classification");
+        outlines.decorate(tile(IMAGE), IMAGE);
+        await new Promise((done) => setTimeout(done, 20));
+        return [outlines.button, asked.length];
+        """,
+    )
+    assert shown == [None, 0]
 
 
 def test_the_data_page_puts_the_switch_before_the_size_control():
     build = read_static("js", "components", "data", "data-build.js")
     assert 'q("#thumb-size").before(s.outlines.button);' in build
-    assert "s.outlines?.decorate(cell, image);" in build and "decorateTile(s, cell, image)" in build
-    assert "s.outlines.refresh();" in read_static("js", "components", "data", "data-controls.js")

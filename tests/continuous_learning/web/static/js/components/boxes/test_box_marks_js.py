@@ -1,37 +1,123 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("components", "boxes", "box-marks.js")
+
+SETUP = """
+const quiet = () => new Proxy(function () {}, {
+  get: (target, key) => (key === Symbol.toPrimitive ? () => 0 : key === "then" ? undefined : quiet()),
+  apply: () => quiet(),
+});
+const soft = (part) => new Proxy(part, { get: (target, key) => (key in target ? target[key] : quiet()) });
+const toasts = document.createElement("div");
+toasts.id = "toasts";
+document.body.append(toasts);
+const calls = [];
+const STATE = { boxes: [{ id: "b1", class_id: "c1", bbox: [0, 0, 0.5, 0.5] }], absent: [], complete: false };
+const make = (over = {}) => new Proxy({
+  say: (key) => key,
+  hintKey: "hint",
+  counts: { to_label: 3, labeled: 1 },
+  copies: new Map([["i1", { name: "other.jpg", ids: new Set(["b1"]) }]]),
+  queue: soft({ current: () => ({ id: "i1" }), setBoxes: () => {}, indexOfId: () => 0, itemAt: () => ({ id: "i1", boxes: 1 }), update() {} }),
+  session: soft({
+    state: () => STATE,
+    seen: () => new Set(),
+    isStaged: () => true,
+    keep: () => calls.push("keep"),
+    change: () => calls.push("change"),
+    discard: () => { calls.push("discard"); return STATE; },
+    canUndo: () => true,
+    undo: () => { calls.push("undo"); return STATE; },
+  }),
+  review: soft({ selected: () => null, revealed: () => false, list: () => [], count: () => 0, tally: () => ({ total: 0 }), forgetUndo() {}, canUndo: () => false, active: () => false }),
+  editor: soft({
+    boxes: () => STATE.boxes,
+    selected: () => null,
+    setBoxes: () => calls.push("setBoxes"),
+    drawing: () => false,
+    deleteAll: () => { calls.push("deleteAll"); return true; },
+  }),
+  ...over,
+}, { get: (target, key) => (key in target ? target[key] : quiet()), set: (t, k, v) => (t[k] = v, true) });
+"""
 
 
-def test_every_edit_mark_and_undo_goes_through_the_copy_and_leaving_drops_it():
-    marks = read_static("js", "components", "boxes", "box-marks.js")
-    assert marks.count("keepCopy(s);") == 2  # editing a box and a mark on the image both keep the copy
-    assert "if (back && undoCopy(s)) {" in marks
-    nav = read_static("js", "components", "boxes", "box-nav.js")
-    assert "dropPendingCopies(s, image ? image.id : null);" in nav
+@needs_node
+def test_editing_a_box_and_a_mark_on_the_image_both_keep_the_copy_before_they_save():
+    calls = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.changed(make(), STATE.boxes, "move");
+        mod.changeMarks(make(), { complete: true });
+        return calls;
+        """,
+    )
+    assert calls == ["keep", "change", "keep", "change"]
+
+
+@needs_node
+def test_undo_takes_a_copy_that_was_not_kept_away_whole_and_writes_nothing():
+    calls = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.travel(make(), true);
+        return calls;
+        """,
+    )
+    assert calls == ["discard", "setBoxes"]
+
+
+@needs_node
+def test_leaving_an_image_drops_the_copies_nobody_kept_but_not_the_one_that_opens():
+    shown = dom_run(
+        ("components", "boxes", "box-copy.js"),
+        SETUP
+        + """
+        const dropped = [];
+        const s = make({
+          copies: new Map([["i1", {}], ["i2", {}], ["i3", {}]]),
+          session: { isStaged: (id) => id !== "i3", discard: (id) => dropped.push(id) },
+        });
+        mod.dropPendingCopies(s, "i2");
+        return [dropped, [...s.copies.keys()]];
+        """,
+    )
+    assert shown == [["i1"], ["i2", "i3"]]
 
 
 @needs_node
 def test_undo_while_a_polygon_is_drawn_removes_its_last_vertex():
     # the global undo took back the last saved polygon and dropped the vertices being placed
-    expression = (
-        "(() => { const done = [];"
-        " const s = { shaped: true, queue: { current: () => { done.push('saved'); } },"
-        " editor: { drawing: () => true, removeLastPoint: () => done.push('vertex') } };"
-        " travel(s, true); travel(s, false); return done; })()"
+    done = dom_run(
+        MODULE,
+        """
+        const done = [];
+        const s = { shaped: true, queue: { current: () => { done.push("saved"); } },
+          editor: { drawing: () => true, removeLastPoint: () => done.push("vertex") } };
+        mod.travel(s, true);
+        mod.travel(s, false);
+        return done;
+        """,
     )
-    found = node_json(("components", "boxes", "box-marks.js"), "travel", expression)
-    assert found == ["vertex"]
+    assert done == ["vertex"]
 
 
 @needs_node
 def test_a_move_or_resize_says_where_the_box_is_now_and_other_changes_keep_their_short_sentence():
-    expression = (
-        "(() => { const s = { editor: { selected: () => ({ id: 'b1' }) },"
-        " say: (key, p) => key + (p ? ' ' + [p.x, p.y, p.width, p.height].join(',') : '') };"
-        " const boxes = [{ id: 'b1', bbox: [0.5, 0.25, 0.25, 0.5] }, { id: 'b2', bbox: [0, 0, 1, 1] }];"
-        " const image = { width: 400, height: 200 };"
-        " return ['move', 'resize', 'delete'].map((kind) => doneText(s, boxes, kind, image)); })()"
+    found = dom_run(
+        MODULE,
+        """
+        const s = { editor: { selected: () => ({ id: "b1" }) },
+          say: (key, p) => key + (p ? " " + [p.x, p.y, p.width, p.height].join(",") : "") };
+        const boxes = [{ id: "b1", bbox: [0.5, 0.25, 0.25, 0.5] }, { id: "b2", bbox: [0, 0, 1, 1] }];
+        const image = { width: 400, height: 200 };
+        return ["move", "resize", "delete"].map((kind) => mod.doneText(s, boxes, kind, image));
+        """,
     )
-    found = node_json(("components", "boxes", "box-marks.js"), "doneText", expression)
     assert found == [
         "ui.boxes.done.move_at 200,50,100,100",
         "ui.boxes.done.resize_at 200,50,100,100",
@@ -39,10 +125,71 @@ def test_a_move_or_resize_says_where_the_box_is_now_and_other_changes_keep_their
     ]
 
 
+@needs_node
 def test_delete_all_asks_first_naming_the_count_and_offers_undo_after():
-    marks = read_static("js", "components", "boxes", "box-marks.js")
-    asked = marks[marks.index("export function removeAllBoxes") : marks.index("function deleteEveryBox")]
-    assert "openDialog({" in asked and "s.editor.deleteAll()" not in asked
-    assert 's.say("ui.boxes.delete_all.title", { count })' in asked and 'kind: "danger"' in asked
-    deleted = marks[marks.index("function deleteEveryBox") :]
-    assert "s.editor.deleteAll()" in deleted and 'actionLabel: t("ui.label.undo")' in deleted
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.removeAllBoxes(make());
+        const d = document.body.querySelector("dialog");
+        const asked = [d.querySelector(".dialog-title").textContent, calls.slice()];
+        d.querySelector(".dialog-foot .btn-danger").click();
+        const undo = toasts.querySelectorAll("button").map((b) => b.textContent.trim());
+        return [asked, calls, undo];
+        """,
+    )
+    asked, calls, undo = shown
+    assert asked == ["ui.boxes.delete_all.title", []]
+    assert calls == ["deleteAll"]
+    assert "ui.label.undo" in undo
+
+
+@needs_node
+def test_a_box_drawn_while_suggestions_wait_never_moves_the_labeled_count_but_a_class_count_follows():
+    """The header went from 5 to 6 of 12 labeled although the suggestion was still pending."""
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const run = (waiting) => {
+          const seen = [];
+          const s = make({
+            summary: { labeled: 5, unlabeled: 7, per_class: { c1: 2 } },
+            counts: { to_label: 7, labeled: 5 },
+            review: soft({ tally: () => ({ total: waiting ? 1 : 0 }) }),
+            picker: { setCounts: (counts) => seen.push(counts) },
+            progress: { update() {} },
+            reviewFilter: { setCounts() {} },
+          });
+          mod.recount(s, { boxes: [], complete: false, absent: [] }, { boxes: [{ class_id: "c1" }], complete: false, absent: [] });
+          return [s.summary.labeled, s.counts, seen];
+        };
+        return [run(false), run(true)];
+        """,
+    )
+    free, waiting = shown
+    assert free == [6, {"to_label": 6, "labeled": 6}, [{"c1": 3}]]
+    assert waiting == [5, {"to_label": 7, "labeled": 5}, [{"c1": 3}]]
+
+
+@needs_node
+def test_undo_goes_back_to_the_image_marked_complete_when_the_next_one_has_nothing_to_undo():
+    """After Ctrl+Enter the next image has an empty history: Ctrl+Z and Undo used to do nothing."""
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const history = (ids) => soft({ canUndo: (id) => ids.includes(id) });
+        const screen = (ids) => make({
+          markedId: "done",
+          session: history(ids),
+          queue: soft({ current: () => ({ id: "next" }) }),
+          review: soft({ canUndo: () => false }),
+        });
+        const marked = screen(["done"]);
+        const gone = screen([]);
+        return [mod.undoTarget(marked), mod.undoTarget(gone), gone.markedId];
+        """,
+    )
+    assert shown == ["done", None, None]

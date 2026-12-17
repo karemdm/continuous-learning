@@ -1,9 +1,89 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("components", "grid", "grid-keys.js")
+
+SETUP = """
+globalThis.getComputedStyle = () => ({ gridTemplateColumns: "100px 100px 100px 100px", rowGap: "0", overflowY: "auto" });
+const asked = [];
+globalThis.fetch = async (url) => {
+  asked.push(String(url));
+  const offset = Number(/offset=(\\d+)/.exec(url)[1]);
+  const items = Array.from({ length: 20 }, (_, at) => ({ id: `i${offset + at}`, name: `n${offset + at}` }));
+  return { ok: true, status: 200, json: async () => ({ items, total: 500 }), headers: new Headers() };
+};
+const scroller = document.createElement("div");
+scroller.scrollBy = () => {};
+const list = document.createElement("ul");
+scroller.append(list);
+document.body.append(scroller);
+const opened = [];
+const loaded = [0, 1, 2, 3, 4, 8, 9];
+const make = () => {
+  const images = new Array(500);
+  loaded.forEach((at) => { images[at] = { id: `i${at}`, name: `n${at}` }; });
+  return {
+    list, scroller, images, total: 500, drawn: { from: 0, to: 0 }, pages: new Map([[0, "done"]]),
+    selected: new Set(), anchor: 0, activeIndex: 0, changed: () => {}, onOpen: (index) => opened.push(index),
+    clickOpens: false, signal: { aborted: false }, generation: 0, scope: { type: "detection" },
+    classes: new Map(), filter: {}, projectId: "p1", newFrom: Infinity,
+  };
+};
+const cellAtIndex = (index) => {
+  const cell = document.createElement("li");
+  cell.className = "thumb";
+  cell.setAttribute("data-index", String(index));
+  return cell;
+};
+"""
 
 
-def test_the_keys_reach_positions_not_drawn_and_a_range_skips_the_pages_not_read():
-    keys = read_static("js", "components", "grid", "grid-keys.js")
-    assert 'key === "End" ? s.total - 1' in keys  # the end of the whole list, not of what was read
-    assert "await ensureImage(s, at);" in keys and "scrollToIndex(s, s.activeIndex);" in keys
-    assert "if (s.images[i]) {\n      s.selected.add(s.images[i].id);" in keys.replace("\r\n", "\n")
-    assert "export function selectEverything(s, ids = loadedImages(s).map((image) => image.id)) {" in keys
+@needs_node
+def test_the_end_key_reaches_the_last_position_of_the_whole_list_even_when_it_was_not_read():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const s = make();
+        const cell = cellAtIndex(0);
+        list.append(cell);
+        const event = { key: "End", shiftKey: false, target: cell, preventDefault() {} };
+        await mod.onGridKey(s, event);
+        return { active: s.activeIndex, asked, read: Boolean(s.images[499]) };
+        """,
+    )
+    assert shown["active"] == 499 and shown["read"] is True
+    assert any("offset=480" in url for url in shown["asked"])
+
+
+@needs_node
+def test_a_range_skips_the_positions_whose_page_was_not_read():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const s = make();
+        const cell = cellAtIndex(9);
+        list.append(cell);
+        await mod.onGridClick(s, { target: cell, detail: 1, shiftKey: true, ctrlKey: false, metaKey: false });
+        return [...s.selected].sort();
+        """,
+    )
+    assert shown == ["i0", "i1", "i2", "i3", "i4", "i8", "i9"]
+
+
+@needs_node
+def test_select_everything_takes_the_images_read_unless_a_list_of_ids_is_given():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const s = make();
+        mod.selectEverything(s);
+        const all = s.selected.size;
+        mod.selectEverything(s, ["i3", "i100"]);
+        return [all, [...s.selected]];
+        """,
+    )
+    assert shown == [7, ["i3", "i100"]]
