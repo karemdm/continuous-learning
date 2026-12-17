@@ -19,6 +19,20 @@ export function needsSwitcher(types) {
 }
 
 /**
+ * Choose a type, unless it is the one in use.
+ * @param {string} projectId - the project.
+ * @param {string} id - the type the person pressed.
+ * @param {string} current - the id of the type in use.
+ * @param {Function} onChange - called with the type id after the person chose another one.
+ */
+function pickType(projectId, id, current, onChange) {
+  if (id !== current) {
+    chooseType(projectId, id);
+    onChange(id);
+  }
+}
+
+/**
  * Build the switcher.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project (the choice is remembered for it in this browser).
@@ -37,12 +51,7 @@ export function createTypeSwitcher({ projectId, types, current, onChange }) {
         "data-type": item.id,
         "aria-pressed": String(item.id === current),
         text: t(`ui.type.${item.id}.chip`),
-        onclick: () => {
-          if (item.id !== current) {
-            chooseType(projectId, item.id);
-            onChange(item.id);
-          }
-        },
+        onclick: () => pickType(projectId, item.id, current, onChange),
       }),
     );
   }

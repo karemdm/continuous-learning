@@ -38,6 +38,37 @@ export const TOOLS = {
 };
 
 /**
+ * Write the name, caption and state of one button.
+ * @param {Map<string, Object>} state - the items by id.
+ * @param {Map<string, HTMLElement>} buttons - the buttons by id.
+ * @param {string} id - the item id.
+ */
+function paintButton(state, buttons, id) {
+  const item = state.get(id);
+  const button = buttons.get(id);
+  button.setAttribute("aria-pressed", String(item.pressed));
+  const name = item.reason ? `${t(item.label)}. ${item.reason}` : t(item.label);
+  button.setAttribute("aria-label", name);
+  button.setAttribute("aria-disabled", item.disabled ? "true" : "false");
+  button.classList.toggle("is-disabled", item.disabled);
+  button.title = name;
+  button.classList.toggle("is-marked", item.marked);
+  button.querySelector(".tool-caption").textContent = t(item.caption);
+}
+
+/**
+ * Change a field of an item and draw it.
+ * @param {Map<string, Object>} state - the items by id.
+ * @param {Map<string, HTMLElement>} buttons - the buttons by id.
+ * @param {string} id - the item id.
+ * @param {Object} change - the fields to set.
+ */
+function updateButton(state, buttons, id, change) {
+  Object.assign(state.get(id), change);
+  paintButton(state, buttons, id);
+}
+
+/**
  * Create the rail.
  * @param {Object} options - how it works.
  * @param {Array<{id: string, icon: string, label: string, caption: string, pressed?: boolean, onClick?: Function}>} options.items
@@ -51,23 +82,8 @@ export function createToolRail({ items }) {
   const state = new Map(items.map((item) => [item.id, { ...item, pressed: item.pressed ?? false, marked: false, disabled: false, reason: "" }]));
   const buttons = new Map();
   const element = el("div", { class: "tool-rail", role: "toolbar", "aria-orientation": "vertical" });
-
-  /**
-   * Write the name, caption and state of one button.
-   * @param {string} id - the item id.
-   */
-  function paint(id) {
-    const item = state.get(id);
-    const button = buttons.get(id);
-    button.setAttribute("aria-pressed", String(item.pressed));
-    const name = item.reason ? `${t(item.label)}. ${item.reason}` : t(item.label);
-    button.setAttribute("aria-label", name);
-    button.setAttribute("aria-disabled", item.disabled ? "true" : "false");
-    button.classList.toggle("is-disabled", item.disabled);
-    button.title = name;
-    button.classList.toggle("is-marked", item.marked);
-    button.querySelector(".tool-caption").textContent = t(item.caption);
-  }
+  const paint = (id) => paintButton(state, buttons, id);
+  const update = (id, change) => updateButton(state, buttons, id, change);
 
   for (const item of items) {
     const button = el(
@@ -80,16 +96,6 @@ export function createToolRail({ items }) {
     buttons.set(item.id, button);
     element.append(button);
     paint(item.id);
-  }
-
-  /**
-   * Change a field of an item and draw it.
-   * @param {string} id - the item id.
-   * @param {Object} change - the fields to set.
-   */
-  function update(id, change) {
-    Object.assign(state.get(id), change);
-    paint(id);
   }
 
   element.setAttribute("aria-label", t("ui.label.tools"));

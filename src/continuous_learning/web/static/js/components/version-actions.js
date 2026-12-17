@@ -32,6 +32,25 @@ function followJob(job, signal, onUpdate = () => undefined) {
 }
 
 /**
+ * Record that the person confirmed making a version current.
+ * @param {{answered: boolean, resolve: Function}} state - the question: whether it was answered, and how to answer it.
+ */
+function confirmCurrent(state) {
+  state.answered = true;
+  state.resolve(true);
+}
+
+/**
+ * Answer "no" when the dialog closed without a confirmation.
+ * @param {{answered: boolean, resolve: Function}} state - the question (see `confirmCurrent`).
+ */
+function closeCurrent(state) {
+  if (!state.answered) {
+    state.resolve(false);
+  }
+}
+
+/**
  * Ask whether a version becomes the current one, and say what that does.
  * @param {Object} options - what to show.
  * @param {number} options.number - the version.
@@ -41,19 +60,12 @@ function followJob(job, signal, onUpdate = () => undefined) {
  */
 export function confirmMakeCurrent({ number, current, answers }) {
   return new Promise((resolve) => {
-    let answered = false;
+    const state = { answered: false, resolve };
     openDialog({
       title: t("ui.models.current.title", { model: number }),
       body: el("div", { class: "form" }, el("p", { text: t("ui.models.current.body", { model: number }) }), el("ul", { class: "learn-consent-facts" }, el("li", { text: current === null ? t("ui.models.current.from_none") : t("ui.models.current.from", { model: current }) }), el("li", { text: answers ? t("ui.models.current.writes") : t("ui.models.current.writes_none") }), el("li", { text: t("ui.models.current.labels") }))),
-      actions: [{ label: t("ui.models.current.confirm", { model: number }), kind: "primary", onClick: () => {
-        answered = true;
-        resolve(true);
-      } }],
-      onClose: () => {
-        if (!answered) {
-          resolve(false);
-        }
-      },
+      actions: [{ label: t("ui.models.current.confirm", { model: number }), kind: "primary", onClick: () => confirmCurrent(state) }],
+      onClose: () => closeCurrent(state),
     });
   });
 }
@@ -89,6 +101,29 @@ export async function makeCurrent(ctx, number) {
 }
 
 /**
+ * Send the delete of a version.
+ * @param {{ctx: Object, number: number, error: HTMLElement}} state - the dialog: what the page knows (`base`,
+ *   `reload`), the version, and the paragraph for a refusal.
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
+ */
+async function sendDeleteVersion(state) {
+  const { ctx, number, error } = state;
+  error.textContent = "";
+  try {
+    await api(`${ctx.base}/models/${number}`, { method: "DELETE", quiet: true });
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    error.textContent = errorText(failure);
+    return false;
+  }
+  showToast(t("ui.models.delete.done", { model: number }), { kind: "ok" });
+  window.setTimeout(() => ctx.reload(), 0);
+  return undefined;
+}
+
+/**
  * Open the confirmation to delete a version. It reads what goes first, so the numbers are the real ones (with the
  * images that lose a pending suggestion of it: deleting removes them, never a label); the current
  * version and one that a job of the queue is using are refused up front, with the reason in words, and the button
@@ -116,27 +151,8 @@ export async function deleteVersionDialog(ctx, number) {
   const error = el("p", { class: "field-error", role: "alert", text: refusal });
   const body = el("div", { class: "form" }, el("p", { text: t("ui.models.delete.body", { model: number }) }), el("ul", { class: "impact-list" }, ...facts.map((text) => el("li", { text }))), el("p", { class: "muted", text: t("ui.models.delete.stays", { model: number }) }), error);
 
-  /**
-   * Send the delete.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
-   */
-  async function remove() {
-    error.textContent = "";
-    try {
-      await api(`${ctx.base}/models/${number}`, { method: "DELETE", quiet: true });
-    } catch (failure) {
-      if (!(failure instanceof ApiError)) {
-        throw failure;
-      }
-      error.textContent = errorText(failure);
-      return false;
-    }
-    showToast(t("ui.models.delete.done", { model: number }), { kind: "ok" });
-    window.setTimeout(() => ctx.reload(), 0);
-    return undefined;
-  }
-
-  const dialog = openDialog({ title: t("ui.models.delete.title", { model: number }), body, actions: [{ label: t("ui.models.delete.confirm", { model: number }), kind: "danger", onClick: remove }] });
+  const state = { ctx, number, error };
+  const dialog = openDialog({ title: t("ui.models.delete.title", { model: number }), body, actions: [{ label: t("ui.models.delete.confirm", { model: number }), kind: "danger", onClick: () => sendDeleteVersion(state) }] });
   if (refusal) {
     dialog.element.querySelector(".btn-danger").disabled = true;
   }
@@ -170,6 +186,58 @@ export async function predictCurrent(ctx, number, onUpdate) {
 }
 
 /**
+ * Ask the server to export; a refusal is written under the field and the dialog stays open.
+ * @param {{ctx: Object, number: number, folder: HTMLInputElement, error: HTMLElement, warning: Object, status: HTMLElement}} state
+ *   - the dialog: what the page knows (`base`, `signal`), the version, the folder field, the paragraph for a
+ *   refusal, the folder warning and the status line.
+ * @returns {Promise<boolean|undefined>} false keeps the dialog open.
+ */
+async function startExport(state) {
+  const { ctx, number, folder, error, warning, status } = state;
+  error.textContent = "";
+  folder.removeAttribute("aria-invalid");
+  const typed = folder.value.trim();
+  if (typed === "") {
+    error.textContent = t("ui.export.folder.empty");
+    folder.setAttribute("aria-invalid", "true");
+    folder.focus();
+    return false;
+  }
+  status.textContent = t("ui.models.export.checking");
+  folder.disabled = true;
+  let job;
+  try {
+    job = await api(`${ctx.base}/models/${number}/export`, { method: "POST", body: { folder: typed, confirmed: warning.confirmed(typed) }, quiet: true });
+  } catch (failure) {
+    folder.disabled = false;
+    status.textContent = "";
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    error.textContent = errorText(failure);
+    warning.note(failure, typed);
+    folder.setAttribute("aria-invalid", "true");
+    folder.focus();
+    return false;
+  }
+  writeSetting(FOLDER_KEY, typed);
+  status.textContent = t("ui.models.export.working", { model: number });
+  const ended = await finishExport(ctx, job, number);
+  if (ended === null) {
+    return undefined;
+  }
+  if (ended.state === "done") {
+    status.textContent = exportedText(number, ended);
+    status.closest("dialog")?.querySelector(".dialog-foot .btn-primary")?.remove();
+  } else {
+    folder.disabled = false;
+    status.textContent = "";
+    error.textContent = ended.state === "failed" ? codeText(ended.error_code ?? "unknown", ended.error_params ?? {}) : t("ui.models.export.cancelled");
+  }
+  return false;
+}
+
+/**
  * Open the dialog that exports a version to ONNX.
  * @param {Object} ctx - what the page knows (`base`, `signal`).
  * @param {number} number - the version.
@@ -181,61 +249,14 @@ export function openModelExport(ctx, number) {
   const status = el("p", { class: "muted", id: "model-export-status", role: "status", "aria-live": "polite" });
   const body = el("div", { class: "form" }, el("p", { text: t("ui.models.export.intro", { model: number }) }), el("div", { class: "field" }, el("label", { class: "field-label", for: "model-export-folder", text: t("ui.export.folder.label") }), folder, error), el("p", { class: "muted", id: "model-export-help", text: t("ui.models.export.help") }), status);
 
-  /**
-   * Ask the server to export; a refusal is written under the field and the dialog stays open.
-   * @returns {Promise<boolean|undefined>} false keeps the dialog open.
-   */
-  async function start() {
-    error.textContent = "";
-    folder.removeAttribute("aria-invalid");
-    const typed = folder.value.trim();
-    if (typed === "") {
-      error.textContent = t("ui.export.folder.empty");
-      folder.setAttribute("aria-invalid", "true");
-      folder.focus();
-      return false;
-    }
-    status.textContent = t("ui.models.export.checking");
-    folder.disabled = true;
-    let job;
-    try {
-      job = await api(`${ctx.base}/models/${number}/export`, { method: "POST", body: { folder: typed, confirmed: warning.confirmed(typed) }, quiet: true });
-    } catch (failure) {
-      folder.disabled = false;
-      status.textContent = "";
-      if (!(failure instanceof ApiError)) {
-        throw failure;
-      }
-      error.textContent = errorText(failure);
-      warning.note(failure, typed);
-      folder.setAttribute("aria-invalid", "true");
-      folder.focus();
-      return false;
-    }
-    writeSetting(FOLDER_KEY, typed);
-    status.textContent = t("ui.models.export.working", { model: number });
-    const ended = await finishExport(ctx, job, number);
-    if (ended === null) {
-      return undefined;
-    }
-    if (ended.state === "done") {
-      status.textContent = exportedText(number, ended);
-      status.closest("dialog")?.querySelector(".dialog-foot .btn-primary")?.remove();
-    } else {
-      folder.disabled = false;
-      status.textContent = "";
-      error.textContent = ended.state === "failed" ? codeText(ended.error_code ?? "unknown", ended.error_params ?? {}) : t("ui.models.export.cancelled");
-    }
-    return false;
-  }
-
+  const state = { ctx, number, folder, error, warning, status };
   folder.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
       document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
     }
   });
-  openDialog({ title: t("ui.models.export.title", { model: number }), body, initialFocus: "#model-export-folder", actions: [{ label: t("ui.models.export.start"), kind: "primary", onClick: start }] });
+  openDialog({ title: t("ui.models.export.title", { model: number }), body, initialFocus: "#model-export-folder", actions: [{ label: t("ui.models.export.start"), kind: "primary", onClick: () => startExport(state) }] });
 }
 
 /**
