@@ -9,7 +9,7 @@ import { el } from "../../shell/dom.js";
 import { createFolderWarning } from "../../shell/folder-warning.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
-import { FOLDER_FORMATS, KINDS, requestPreview, textKey } from "./boxes-dialog-parts.js";
+import { FOLDER_FORMATS, KINDS, readFirstPreview, textKey } from "./boxes-dialog-parts.js";
 import { createPathPicker } from "../path-picker.js";
 import { openPreview } from "./boxes-dialog-preview.js";
 
@@ -157,11 +157,11 @@ async function preview(s) {
   const next = { ...s.state, path: typed, imagesFolder: s.images.value.trim(), stripPrefix: false, confirmed: s.warning.confirmed(typed) };
   s.status.textContent = t("ui.labeled.reading");
   try {
-    const data = await requestPreview(s.project.id, next);
+    const read = await readFirstPreview(s.project.id, next);
     writeSetting(`${s.kind}_${next.format}`, typed);
     writeSetting(s.formatKey, next.format);
     writeSetting(s.imagesKey, next.imagesFolder);
-    window.setTimeout(() => openPreview(s.project, next, data, s.onStarted, s.tasks), 0);
+    window.setTimeout(() => openPreview(s.project, read.state, read.data, s.onStarted, s.tasks), 0);
     return undefined;
   } catch (failure) {
     s.status.textContent = "";

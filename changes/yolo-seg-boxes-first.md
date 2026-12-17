@@ -1,0 +1,1 @@
+- A YOLO folder that has only polygons is first read with the polygons turned into their boxes in Import images with boxes, so its images are not marked No object.
