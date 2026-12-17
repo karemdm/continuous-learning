@@ -81,7 +81,7 @@ def test_the_project_page_picks_the_next_step_from_classes_images_and_labels():
         SUMMARY
         + """
         const steps = [await mount({ classes: 0 }), await mount({ images: 0 }), await mount({ images: 10, labeled: 0 })];
-        steps[2].tasks.querySelectorAll("button").find((node) => node.textContent === "ui.tasks.open").click();
+        steps[2].tasks.querySelectorAll("button").find((node) => node.textContent === "ui.tasks.show").click();
         return { steps: steps.map((step) => [step.button, step.href, step.actions]), metrics: steps[2].metrics,
           soon: steps.some((step) => step.all.includes("ui.type.soon")), task: [filters.takeRequestedTask("p1"), location.hash] };
         """,
@@ -304,7 +304,7 @@ def test_each_task_row_has_open_and_label_side_by_side_with_no_menu():
     )
     assert shown == [
         [
-            ["ui.tasks.open", "ui.tasks.open_named"],
+            ["ui.tasks.show", "ui.tasks.show_named"],
             ["ui.project.tasks.label", "ui.project.tasks.label_named"],
         ],
         True,

@@ -551,8 +551,6 @@
 .notes-chip { gap: 2px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .notes-chip .icon { flex: none; inline-size: var(--icon-xs); block-size: var(--icon-xs); }
 .job-note { padding-inline-start: var(--space-8) !important; }
-.job-done { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ok); font-weight: var(--weight-medium); }
-.job-done .icon { inline-size: 1em; block-size: 1em; }
 .tasks-table .cell-progress .mini-bar { inline-size: 7rem; }
 .tasks-table .progress-text { min-inline-size: 7rem; margin-inline-start: var(--space-2); text-align: start; }
 /* the state of a job, set by the person: a small menu in the column of the date, which a job does not have */

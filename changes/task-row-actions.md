@@ -1,0 +1,1 @@
+- Data > Tasks and Overview offer the same actions on a task row (Show images, Label); a fully labeled job shows its count instead of Done next to its state.

@@ -51,7 +51,9 @@ def test_the_tasks_panel_lists_tasks_with_their_jobs_and_labels_a_job():
         + """
         const task = list.element.querySelector(".task-row");
         rows()[1].querySelector('[data-key="label-4-2"]').click();
-        return { read: asked.map(([, path]) => path), task: task.textContent, jobs: rows().map((row) => row.dataset.job), hash: location.hash };
+        const hashOfJob = location.hash;
+        task.querySelectorAll("button").find((b) => b.textContent.includes("ui.project.tasks.label")).click();
+        return { whole: location.hash, hashOfJob, read: asked.map(([, path]) => path), task: task.textContent, jobs: rows().map((row) => row.dataset.job) };
         """,
     )
     assert shown["read"] == [
@@ -60,7 +62,8 @@ def test_the_tasks_panel_lists_tasks_with_their_jobs_and_labels_a_job():
     ]
     assert "ui.tasks.incomplete" in shown["task"]
     assert shown["jobs"] == ["1", "2"]
-    assert shown["hash"] == "#/p/p0001/label/4/2"
+    assert shown["hashOfJob"] == "#/p/p0001/label/4/2"
+    assert shown["whole"] == "#/p/p0001/label/4"  # the task row labels the whole task, as in Overview
 
 
 @needs_node
