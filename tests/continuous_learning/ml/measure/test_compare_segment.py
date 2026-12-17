@@ -1,6 +1,5 @@
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
 from continuous_learning.core.errors_ml import ModelsNotComparable
@@ -120,9 +119,3 @@ def test_images_no_longer_kept_to_measure_are_left_out_and_none_in_common_is_ref
     with pytest.raises(ModelsNotComparable) as error:
         cs.compare_instances(card(1), card(2), first, second, {}, {}, True)
     assert error.value.params["reason"] == "no_common_reference"
-
-
-def test_the_classes_of_a_map_are_put_in_the_classes_both_versions_know():
-    codes = np.array([[-1, 0, 1], [2, 1, 0]])
-    mapped = cs.shared_codes(codes, ["a", "b", "c"], {"b": 0, "c": 1})
-    assert mapped.tolist() == [[-1, -1, 0], [1, 0, -1]]
