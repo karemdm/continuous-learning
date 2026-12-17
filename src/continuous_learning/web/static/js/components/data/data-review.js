@@ -6,7 +6,8 @@
 
 import { sectionHref } from "../../shell/current-project.js";
 import { ALL, keepClassesInRoute, keepSegmentInRoute, requestReview, routeWithClasses, withClassIds } from "../../shell/image-filter.js";
-import { typePath } from "../../shell/types.js";
+import { api } from "../../shell/api.js";
+import { BOX_TYPES, typePath } from "../../shell/types.js";
 import { routeWithIds } from "../ids-chip.js";
 import { marksChosen } from "../image-flags.js";
 import { startReserveShare } from "../reserve-dialog.js";
@@ -34,6 +35,23 @@ export async function readReview(s) {
   if (data) {  // else the numbers on screen stay
     s.review = data.suggestions ? { ...data.suggestions, status: data.status ?? null } : null;
     s.reviewFilter.setCounts(s.review, s.currentModel);
+  }
+  if (s.filter.kind === "review" && BOX_TYPES.has(s.project.type)) {
+    readLikely(s);
+  }
+}
+
+/**
+ * Read whether the version that suggests could say a box is Likely, so the review filter can say why none is.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the filter has it (it keeps what it had when it cannot be read).
+ */
+async function readLikely(s) {
+  try {
+    const out = await api(`${typePath(s.project.id, s.project.type)}/suggestions/summary`, { quiet: true });
+    s.reviewFilter.setLikely(out.likely ?? null);
+  } catch (error) {
+    /* the note stays as it was */
   }
 }
 

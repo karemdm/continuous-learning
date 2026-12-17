@@ -31,7 +31,7 @@ const BOX_LEVELS = ["likely", "uncertain"];
  * @param {?{status: string, more_images: ?number, images_left: ?number}} likely - the calibration of the version that suggests.
  * @returns {string} the text.
  */
-function noLikelyText(likely) {
+export function noLikelyText(likely) {
   if (!likely || likely.status === "calibrated") {
     return t("ui.boxreview.accept_all.none");
   }

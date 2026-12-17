@@ -1,0 +1,1 @@
+- Detection: with fewer checked boxes than Likely needs, the level calibration says too few (not unreachable), and Data > Suggestions to review says why no box is Likely and how the level is set.
