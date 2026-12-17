@@ -225,7 +225,7 @@ function build(n) {
   n.otherBox = el("section", { class: "note-others" }, n.otherTitle, n.otherList);
   n.element = el("section", { class: "label-notes", "aria-labelledby": "label-notes-title" }, n.title, n.list, n.empty, n.form, n.failure, n.doneBox, n.otherBox);
   n.buttonText = el("span");
-  n.buttonCount = el("span", { class: "tab-count note-count" });
+  n.buttonCount = el("span", { class: "count note-count" });
   n.button = el("button", { type: "button", class: "btn btn-ghost btn-sm label-note-button", id: "label-note-button", hidden: true }, icon("note"), n.buttonText, n.buttonCount);
 }
 

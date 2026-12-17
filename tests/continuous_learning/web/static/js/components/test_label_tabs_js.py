@@ -69,7 +69,7 @@ def test_clicking_a_tab_shows_it_focuses_it_and_tells_the_page_while_show_by_cod
 
 
 @needs_node
-def test_a_count_is_written_after_the_name_and_refresh_reads_it_again():
+def test_a_count_is_a_badge_after_the_name_none_at_zero_and_refresh_reads_it_again():
     shown = dom_run(
         MODULE,
         PAGE
@@ -78,11 +78,14 @@ def test_a_count_is_written_after_the_name_and_refresh_reads_it_again():
         const first = buttons.map((b) => b.textContent);
         infoCount = 9;
         view.refresh();
-        return { first, info: buttons[1].querySelector(".tab-count").textContent, noCount: buttons[2].querySelector(".tab-count") };
+        const nine = buttons[1].querySelector(".count").textContent;
+        infoCount = 0;
+        view.refresh();
+        return { first, info: nine, zero: buttons[1].querySelector(".count"), noCount: buttons[2].querySelector(".count") };
         """,
     )
-    assert shown["first"] == ["ui.tabs.classes", "ui.tabs.info 3", "ui.tabs.shapes"]
-    assert shown["info"] == "9" and shown["noCount"] is None
+    assert shown["first"] == ["ui.tabs.classes", "ui.tabs.info3", "ui.tabs.shapes"]
+    assert shown["info"] == "9" and shown["zero"] is None and shown["noCount"] is None
 
 
 @needs_node
