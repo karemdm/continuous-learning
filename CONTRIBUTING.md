@@ -21,7 +21,7 @@
   test enforces it. The rule test does not check JavaScript, and there are no JavaScript tests.
 - **No nested `def` or `class`.**
 - **Small files and functions**: a rule test fails above 1000 lines for a Python or JavaScript module, 800 for a
-  CSS file and 120 per function, with 100 per function as the reference. Split at a natural seam, never just to hit a number.
+  CSS file and 100 per function. Split at a natural seam, never just to hit a number.
 - **Imports at the top** of the file.
 - **Google-style docstrings** with `Args:` and `Returns:` (and `Raises:` where it applies).
 - **Typing everywhere**, checked with strict `mypy`.
