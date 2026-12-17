@@ -1,15 +1,99 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("components", "archive-dialogs.js")
+
+SERVER = """
+const requests = [];
+let refuse = null;
+const versions = [{ version: 2, name: "", family: "yolo", licences: ["AGPL-3.0"], research_only: true }];
+globalThis.fetch = async (url, init = {}) => {
+  const path = String(url);
+  requests.push({ path, method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null });
+  if (refuse && init.method === "POST") {
+    const code = refuse;
+    refuse = null;
+    return { ok: false, status: 400, json: async () => ({ code }), headers: new Headers() };
+  }
+  const data = path.endsWith("/archive/weights") ? { versions } : { id: "j1", entries: [], drives: [], path: "" };
+  return { ok: true, status: 200, json: async () => data, headers: new Headers() };
+};
+const press = async () => { document.querySelector("dialog .dialog-foot .btn-primary").click(); await tick(); await tick(); };
+"""
 
 
-def test_the_export_dialog_leaves_images_and_weights_off_and_lists_the_licences_of_the_weights():
-    dialogs = read_static("js", "components", "archive-dialogs.js")
-    assert (
-        "checked" not in dialogs.split("function checkField", 1)[1].split("}", 1)[0]
-    )  # both boxes start off
-    assert "body = { folder, images: s.images.input.checked, weights: s.weights.input.checked" in dialogs
-    assert (
-        "/archive/weights`" in dialogs and "licenceItem" in dialogs and "ui.archive.research_only" in dialogs
+@needs_node
+def test_the_export_dialog_leaves_images_and_weights_off_and_lists_the_licences_once_the_box_is_ticked():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        mod.openArchiveExportDialog({ id: "p1", name: "Cats" }, () => {});
+        await tick();
+        const images = document.querySelector("#archive-images");
+        const weights = document.querySelector("#archive-weights");
+        const box = document.querySelector(".archive-licences-box");
+        const before = { images: images.checked, weights: weights.checked, hidden: box.hidden };
+        weights.checked = true;
+        weights.dispatchEvent(new Event("change"));
+        const items = box.querySelectorAll("li").map((item) => item.textContent);
+        return { before, hidden: box.hidden, items, asked: requests.map((r) => r.path) };
+        """,
     )
-    assert "list.hidden = !weights.input.checked" in dialogs  # the licences show once the box is ticked
-    assert 'mode: "folder"' in dialogs and 'mode: "zip"' in dialogs  # the picker of the imports
-    assert "s.warning.confirmed(folder)" in dialogs  # the same warning about a system folder
+    assert shown["before"] == {"images": False, "weights": False, "hidden": True}
+    assert shown["hidden"] is False
+    assert shown["items"] == ["ui.archive.licence_lineui.archive.research_only"]
+    assert shown["asked"] == ["/api/projects/p1/archive/weights"]
+
+
+@needs_node
+def test_the_export_sends_the_boxes_and_repeats_the_warning_about_a_system_folder_as_confirmed():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        let started = null;
+        mod.openArchiveExportDialog({ id: "p1", name: "Cats" }, (job) => { started = job; });
+        await tick();
+        document.querySelector("#archive-folder").value = "C:/Windows";
+        document.querySelector("#archive-images").checked = true;
+        refuse = "folder_is_system";
+        await press();
+        const open = document.querySelector("dialog").open;
+        await press();
+        await new Promise((done) => setTimeout(done, 5));
+        return { open, posts: requests.filter((r) => r.method === "POST").map((r) => [r.path, r.body]),
+          started, stored: localStorage.getItem("cl.archive_folder") };
+        """,
+    )
+    assert shown["open"] is True
+    body = {"folder": "C:/Windows", "images": True, "weights": False}
+    assert shown["posts"] == [
+        ["/api/projects/p1/archive", {**body, "confirmed": False}],
+        ["/api/projects/p1/archive", {**body, "confirmed": True}],
+    ]
+    assert shown["started"] == {"id": "j1", "entries": [], "drives": [], "path": ""}
+    assert shown["stored"] == "C:/Windows"
+
+
+@needs_node
+def test_the_pickers_choose_a_folder_to_export_and_a_zip_file_to_import():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        mod.openArchiveExportDialog({ id: "p1", name: "Cats" }, () => {});
+        document.querySelector("#archive-folder-picker-browse").click();
+        await tick();
+        mod.openArchiveImportDialog(() => {});
+        document.querySelector("#archive-file").value = "C:/a/b.zip";
+        document.querySelector("#archive-file-picker-browse").click();
+        await tick();
+        await press();
+        return requests.map((r) => [r.path, r.body]);
+        """,
+    )
+    browses = [path for path, _ in shown if path.startswith("/api/browse")]
+    assert "files=" not in browses[0] and "files=zip" in browses[1]
+    assert ["/api/archives/import", {"path": "C:/a/b.zip"}] in shown
