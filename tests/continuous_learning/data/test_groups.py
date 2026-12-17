@@ -80,6 +80,12 @@ def test_an_image_kept_to_measure_in_the_group_of_an_example_is_near_it():
     assert near_examples(["r1", "r3"], ["e1"], {}) == set()  # no groups yet: nothing is near
 
 
+def test_an_example_kept_to_measure_after_the_version_is_near_itself_even_without_groups():
+    # kept to measure after the learn: the version was shown these very images
+    assert near_examples(["e1", "r1"], ["e1"], {}) == {"e1"}
+    assert near_examples(["e1", "r1"], ["e1"], {"r1": "r1"}) == {"e1"}
+
+
 def test_kept_apart_leaves_out_only_the_images_kept_to_measure_and_counts_them():
     entries = {
         "e1": LabelEntry("e1", 1, "a", "human"),

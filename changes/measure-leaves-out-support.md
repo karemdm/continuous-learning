@@ -1,0 +1,1 @@
+- Measuring a version again leaves out the images it learned from, also when the project has no near-duplicate groups, and counts them as nearly the same as an example.
