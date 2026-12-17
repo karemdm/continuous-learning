@@ -193,11 +193,8 @@ function stateSelect(s, task, job) {
  */
 function jobRow(s, task, job) {
   const work = Math.max(0, job.images - (job.references ?? 0));  // the images a person can label (as in Overview)
-  const done = work > 0 && job.labeled === work;
   const viewingThis = s.viewing.task === task.id && s.viewing.job === job.n;
-  const text = done
-    ? el("span", { class: "job-done" }, icon("check"), t("ui.tasks.done"))
-    : t("ui.tasks.job.count", { labeled: formatNumber(job.labeled), total: formatNumber(work) });
+  const text = t("ui.tasks.job.count", { labeled: formatNumber(job.labeled), total: formatNumber(work) });
   return el(
     "tr",
     { class: `job-row${viewingThis ? " is-viewing" : ""}`, "data-job": String(job.n) },
@@ -327,6 +324,7 @@ function taskRow(s, task) {
       "td",
       { class: "col-actions" },
       el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.show"), onclick: () => s.onShow(task, null) }),
+      el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.project.tasks.label_named", { name: task.name }), onclick: () => labelJob(task.id, null) }, icon("tag"), t("ui.project.tasks.label")),
       menu,
     ),
   );

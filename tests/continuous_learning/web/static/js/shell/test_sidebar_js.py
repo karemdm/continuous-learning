@@ -11,9 +11,9 @@ def test_a_button_with_visible_words_is_named_with_them(client):
     assert 't("ui.nav.switch_project_named", { name: state.name })' in sidebar
     assert "data-i18n-aria-label" not in client.get("/").text.split('id="project-switcher"')[1].split(">")[0]
     summary = read_static("js", "components", "project-summary.js")
-    assert '"aria-label": t("ui.tasks.open_named", { name: task.name })' in summary
+    assert '"aria-label": t("ui.tasks.show_named", { name: task.name })' in summary
     en = json.loads((STATIC_DIR.parents[1] / "i18n" / "en.json").read_text(encoding="utf-8"))
-    assert en["ui.tasks.open_named"].startswith(en["ui.tasks.open"])
+    assert en["ui.tasks.show_named"].replace(" of {name}", "") == en["ui.tasks.show"]
     assert en["ui.nav.switch_project_named"].startswith("{name}")
 
 
