@@ -113,24 +113,29 @@ The code under `src/continuous_learning/` is organised by functionality:
 
 | Package | What it holds |
 |---|---|
-| `core/` | `config`, `errors` (and `errors_<area>`), `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue) |
-| `projects/` | `projects`, `classes`, `annotation_types`, `tasks`, `segmentation_merge` |
-| `data/` | `examples`; `media/` (`images`, `thumbnails`, `masks`, the image store and ingest); `formats/` (one module per format, which reads and writes it: `coco`, `cvat`, `yolo`, `voc`, `labelme`, `masks`; `box_scan` and `shape_scan` hold what a reader found, `boxes` and `shapes` the export of each type); `export/` (`dataset_export`, `plan`, `files`, `manifest`, `split`, `split_preview`, `training_set`, `training_boxes`, `training_masks`, `training_manifest`, `version_set`); `archive/` (`manifest`, `contents`, `scrub`, `media`, `writer`, `reader`, `remap`, `importer`, `jobs`: a whole project as one archive) |
-| `data/importing/` | `jobs` (the `import_images` job), `reference_split`, and one folder per task: `classification/` (`labeled_*`), `detection/` (`box_*`), `segmentation/` (`shape_*`, `mask_import`) |
+| `core/` | `config`, `errors` (and `errors_<area>`), `storage` (atomic JSON), `workspace`, `system_folders`, `scheduler` (the job queue), `download` (the streamed, guarded download) |
+| `projects/` | `projects`, `classes`, `annotation_types`, `tasks`, `image_records` (what `images.json` holds), `segmentation_merge` |
 | `labeling/` | `labels`, `review`; `classes/` (the label index, queries, suggestions and review of classes); `boxes/` (`boxes`, `review`, `batch`, `accept`, `status`, `answers`, `labels`); `shapes/` (`shapes`, `geometry`, `answers`, `labels`, `pixels`, `imports`, and the masks: `mask_files`, `mask_parts`, `mask_answer`, `mask_review`); `checks/` (the geometry checks: `issues`, `box_checks`, `shape_checks`, `scan`) |
-| `ml/` | `core/` (worker runner and protocol, split, groups, the shared training run, caches); `catalog/` (families, components, weights); `envs/` (device probe and ML environments); `embeddings/` (embeddings, heads, `ranking`); `learning/` (`learn`, `run`, `state`, `auto_learn*`); `detection/` (`detect`, `choice`, `state`, `card`, `measure`, `predict`, `finetune*`, `box_*`); `segmentation/` (`segment`, `state`, `card`, `measure`, `predict`, `derived`, `sam*`, `mask_*`, `region_*`); `anomaly/` (`anomaly`, `learn`, `run`, `choice`, `scores`, `order`, `parts`); `measure/` (`measure`, `boxes`, `masks`, `regions`, `compare*`); `versions/` (`models`, `versions`, `promote`, `errors`, `model_export`, `export_description`); `workers/` (the only code that imports torch) |
+| `data/` | `examples`, `groups` (near-duplicate groups); `media/` (`images`, `thumbnails`, `masks`, `image_trash`, the image store and ingest); `formats/` (one module per format, which reads and writes it: `coco`, `cvat`, `yolo`, `voc`, `labelme`, `masks`; `box_scan` and `shape_scan` hold what a reader found, `boxes` and `shapes` the export of each type); `export/` (`dataset_export`, `plan`, `files`, `manifest`, `split`, `split_preview`, `training_set`, `training_boxes`, `training_masks`, `training_manifest`) |
+| `data/importing/` | `jobs` (the `import_images` job), `reference_split`, and one folder per task: `classification/` (`labeled_*`), `detection/` (`box_*`), `segmentation/` (`shape_*`, `mask_import`) |
+| `ml/` | `core/` (worker runner and protocol, split, the shared training run, caches); `catalog/` (families, components, weights); `envs/` (device probe and ML environments); `embeddings/` (embeddings, heads, `ranking`); `learning/` (`learn`, `run`, `state`, `auto_learn*`); `detection/` (`detect`, `choice`, `state`, `card`, `measure`, `predict`, `finetune*`, `box_*`); `segmentation/` (`segment`, `state`, `card`, `measure`, `predict`, `derived`, `sam*`, `mask_*`, `region_*`); `anomaly/` (`anomaly`, `learn`, `run`, `choice`, `scores`, `order`, `parts`); `measure/` (`measure`, `boxes`, `masks`, `regions`, `compare*`); `versions/` (`models`, `versions`, `promote`, `errors`, `model_export`, `export_description`, `version_set`); `workers/` (the only code that imports torch) |
+| `archive/` | `manifest`, `contents`, `scrub`, `media`, `writer`, `reader`, `remap`, `importer`, `jobs`: a whole project, its images, labels and model versions, as one archive |
 | `web/` | `app`, `pages`, `guard`, `errors`, `api/` (one folder per area: `images`, `imports`, `labels`, `models`, `projects`, `system`), `templates/`, `static/` |
-| `i18n/` | the pt and en texts |
 | `cli_api/` | the commands that call the API from the terminal (7.1): `transport`, `runner`, `jobs` and one module per command |
+| `i18n/` | the pt and en texts |
 | top level | `cli.py`, `paths.py` and `__main__.py` |
 
 A module inside a package does not repeat the name of the package (`ml/anomaly/learn.py`, not
 `ml/anomaly/anomaly_learn.py`); a prefix stays where it names something narrower than the package
 (`data/formats/box_scan.py`, `labeling/shapes/mask_review.py`).
 
-Dependencies point down the list: `web` uses the domain packages, the domain packages use `core`, and `core`
-uses nothing else of the application. Each package has one subject, and `tests/continuous_learning/` repeats
-the same folders.
+The packages are layers, from the bottom: `core` (with `paths.py`), `projects`, `labeling`, `data`, `ml`,
+`archive`, `web`, `cli_api`, then the entry points `cli.py` and `__main__.py`. A module imports its own package
+and the layers below it, never one above (`tests/rules/test_layers.py`), so the packages have no import cycle;
+`core` uses nothing else of the application. Where a lower layer works with a store of a higher one (the tasks
+and the label store with the image store, the annotation types with the label store), it names the methods it
+uses in a small protocol and receives the store when the application starts. Each package has one subject, and
+`tests/continuous_learning/` repeats the same folders.
 
 ---
 
