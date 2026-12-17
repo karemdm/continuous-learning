@@ -97,6 +97,7 @@ def test_an_environment_the_app_does_not_manage_has_no_buttons_and_explains_why_
       buttons: env.querySelectorAll("[data-env]").length, python: env.querySelectorAll("dd")[1].textContent,
       notes: [...env.querySelectorAll("p.muted")].map((p) => p.textContent),
         remove: page.querySelectorAll('[data-component="remove"]').length,
+      help: page.querySelector('[data-storage-block="components"] p.muted').textContent,
     };
     """
     )
@@ -106,6 +107,7 @@ def test_an_environment_the_app_does_not_manage_has_no_buttons_and_explains_why_
         "python": "ui.components.env.unknown",
         "notes": ["ui.components.env.help", "ui.components.env.note.system"],
         "remove": 0,
+        "help": "ui.components.help_fixed",  # no Remove sentence where nothing can be removed
     }
 
 
