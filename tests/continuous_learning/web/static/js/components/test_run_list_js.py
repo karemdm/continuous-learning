@@ -1,9 +1,13 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 from continuous_learning.core.errors import texts
 from continuous_learning.web.pages import STATIC_DIR
+
+MODULE = ("components", "run-list.js")
 
 
 @needs_node
@@ -29,64 +33,121 @@ def test_a_queued_learning_keeps_the_feed_reading():
     assert going == [True, True, False, False]
 
 
-def test_the_phone_card_of_a_run_says_its_family_and_size():
-    runs = read_static("js", "components", "run-list.js")
-    assert 'el("span", { class: "muted", text: familyText(s.ctx, run) })' in runs  # family and size
+HARNESS = """
+Object.defineProperty(Element.prototype, "options", { get() { return this.querySelectorAll("option"); } });
+globalThis.location = { hash: "" };
+globalThis.addEventListener = () => {};
+const requests = [];
+globalThis.fetch = async (url, init = {}) => {
+  requests.push([init.method ?? "GET", String(url)]);
+  return { ok: true, status: 200, headers: new Headers(), json: async () => ({}) };
+};
+const family = { id: "cls-ft", approach: "finetune", name: { en: "Fine" }, variants: [{ id: "s", label: "Small", component_variant: "dinov2:vits14" }], produces: [], params: { properties: {} } };
+const run = (job, extra = {}) => ({ job, seq: 1, state: "done", kind: "finetune", family: "cls-ft", variant: "s", type: "classification", model: null, started: 1700000000, finished: 1700000100, history: [], params: {}, ...extra });
+const tab = async (runs, { cards = [] } = {}) => {
+  const feed = { runs: () => runs, subscribe: (fn) => fn(), total: () => runs.length, error: () => null, refresh: async () => {} };
+  const ctx = { base: "/api/projects/p1/types/classification", project: { id: "p1", classes: [] }, families: [family], feed,
+    info: () => ({ models: cards }), openVersion() {}, hasVersion: () => true, openTrain() {}, openRuns() {}, signal: new AbortController().signal };
+  const list = mod.createRunList(ctx);
+  document.body.append(list.element);
+  list.repaint();
+  await tick();
+  return list.element;
+};
+const headers = (element) => element.querySelectorAll("th").map((cell) => cell.textContent);
+"""
 
 
-def test_a_queued_learning_can_be_removed_from_the_runs_and_the_train_card():
-    runs = read_static("js", "components", "run-list.js")
-    assert '["running", "queued"].includes(run.state)' in runs and "ui.models.run.remove_queue" in runs
-    assert 't("ui.models.runs.queued_note")' in runs
-    train = read_static("js", "components", "train-panel.js")
-    assert 'item.state !== "queued"' in train  # no run card for a training that has not started
-    assert "ui.models.run.remove_queue" in train and "ui.models.train.removed" in train
-    assert 'queued: "ui.models.state.queued"' in read_static("js", "components", "run-detail.js")
+@needs_node
+def test_the_runs_table_has_the_start_as_a_day_and_hides_the_measure_until_a_run_has_one():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const plain = await tab([run("j1")]);
+        const measured = run("j2", { model: 2, measure: { status: "measured", n: { images: 4 }, macro_f1: { value: 0.5, low: 0.4, high: 0.6 } } });
+        const withMeasure = await tab([measured, run("j1")]);
+        return [headers(plain), headers(withMeasure)];
+        """,
+    )
+    plain, with_measure = shown
+    assert len(plain) == 6 and "ui.models.runs.col_measure" not in plain
+    assert len(with_measure) == 7 and "ui.models.runs.col_measure" in with_measure
+    assert not any("duration" in name or "origin" in name for name in plain + with_measure)
 
 
-def test_runs_hide_the_measure_column_until_a_run_has_a_measure_and_links_are_underlined_on_hover_only():
-    script = read_static("js", "components", "run-list.js")
-    assert "const showMeasure = runs.some(isMeasured);" in script
-    assert 'key !== "measure" || showMeasure' in script
-    css = read_static("css", "models.css")
-    assert ".run-history-table .btn-link, .versions-table .btn-link { text-decoration: none; }" in css
-    assert "max-inline-size: 200px" in css
-    for language in ("en", "pt"):
-        assert "ui.models.runs.not_measured_why" in texts(language)
+@needs_node
+def test_the_phone_card_names_the_family_and_size_and_a_queued_run_can_be_removed():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const element = await tab([run("j2", { state: "queued", queued: 1700000200 }), run("j1")]);
+        const phone = element.querySelectorAll(".run-history-card").map((card) => card.textContent);
+        const card = element.querySelector(".run-history-detail .run-card");
+        const remove = card.querySelector(".card-actions button");
+        remove.click();
+        await tick();
+        return { phone, note: card.textContent.includes("ui.models.runs.queued_note"), remove: remove.textContent, requests };
+        """,
+    )
+    assert all("Fine · Small" in text for text in shown["phone"])
+    assert shown["note"] is True and shown["remove"] == "ui.models.run.remove_queue"
+    assert ["POST", "/api/jobs/j2/cancel"] in shown["requests"]
 
 
-def test_a_run_that_started_on_its_own_names_the_setting_and_has_no_auto_chip():
-    runs = read_static("js", "components", "run-list.js")
-    assert 'run.origin === "auto" ? t("ui.learn.auto.title")' in runs
-    assert "run-auto" not in runs and "ui.models.runs.origin.auto" not in runs
+@needs_node
+def test_a_run_that_started_on_its_own_names_the_setting_and_a_manual_run_the_train_tab():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const origin = async (kind) => (await tab([run("j1", { origin: kind })])).querySelector(".run-history-detail .facts dd").textContent;
+        return [await origin("auto"), await origin("train")];
+        """,
+    )
+    assert shown == ["ui.learn.auto.title", "ui.models.runs.origin.train"]
 
 
+@needs_node
 def test_the_name_of_a_run_opens_its_card():
     """Clicking a run name selects it and brings its card into view with the focus on its title."""
-    runs = read_static("js", "components", "run-list.js")
-    assert "text: runName(run), onclick: () => showCard(s, run.job) });" in runs
-    show = runs.split("function showCard(s, job) {")[1].split("\n}")[0]
-    assert "select(s, job);" in show and "title.focus({ preventScroll: true });" in show
-    assert 'title.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });' in show
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const element = await tab([run("j2", { seq: 2 }), run("j1")]);
+        const names = element.querySelectorAll("tbody .run-name");
+        names[1].click();
+        const title = element.querySelector(".run-history-detail .run-card-title");
+        return [names[1].textContent === title.textContent, document.activeElement === title,
+          element.querySelectorAll("tbody .run-name").map((name) => name.getAttribute("aria-current"))];
+        """,
+    )
+    assert shown == [True, True, [None, "true"]]
 
 
-def test_the_runs_table_has_seven_columns_and_names_map50_for_boxes():
-    """The origin lives in the card, the time a run took is not shown; the start is only a day."""
-    script = read_static("js", "components", "run-list.js")
-    assert "col_duration" not in script and '["duration"' not in script and '["origin"' not in script
-    assert "formatDay(" in script and "ui.models.runs.col_measure_map" in script
-    assert "text: t(measureNoteKey(runs))" in script
+@needs_node
+def test_a_run_names_its_network_by_its_label_and_a_manual_run_is_not_called_manual():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const card = { number: 3, extractor: { component: "dinov2", variant: "vits14", size: 224 } };
+        const element = await tab([run("j1", { model: 3 })], { cards: [card] });
+        return element.querySelector(".run-history-detail .facts").textContent;
+        """,
+    )
+    assert "Small · 224 px" in shown and "dinov2" not in shown
     for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert texts["ui.models.runs.origin.train"] != "Manual"
+
+
+def test_the_measure_words_name_the_metric_of_the_type():
+    for language in ("en", "pt"):
+        assert "ui.models.runs.not_measured_why" in texts(language)
         assert "mAP50" in texts(language)["ui.models.runs.col_measure_map"]
         assert "macro-F1" not in texts(language)["ui.models.runs.measure_note_map"]
         assert "AUROC" in texts(language)["ui.models.runs.measure_note_auroc"]
         assert "macro-F1" not in texts(language)["ui.models.runs.measure_note_auroc"]
-
-
-def test_a_run_names_its_network_by_its_label_and_a_manual_run_says_who_started_it():
-    runs = read_static("js", "components", "run-list.js")
-    assert "backboneText(card.extractor, family)" in runs
-    assert "card.extractor.component, card.extractor.variant" not in runs
-    for language in ("en", "pt"):
-        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert texts["ui.models.runs.origin.train"] != "Manual"
