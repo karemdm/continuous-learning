@@ -1,8 +1,59 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+import json
+
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
+
+from continuous_learning.core.errors import texts
+
+I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
+WORDS = json.dumps(
+    {key: text for key, text in texts("en").items() if key.startswith("ui.boxreview.threshold.")}
+)
 
 
-def test_the_errors_toggle_has_a_name_and_a_count_in_the_plural():
-    # an unlabeled eye icon, and "1 of 1 boxes"
-    layer = read_static("js", "components", "box-error-layer.js")
-    assert 'icon("warning")' in layer and 'button.title = words("ui.labelerrors.hint"' in layer
-    assert "count: tally.total" in read_static("js", "components", "box-threshold.js")
+@needs_node
+def test_the_errors_toggle_has_a_warning_icon_and_a_name():
+    # an unlabeled eye icon
+    shown = dom_run(
+        ("components", "box-error-layer.js"),
+        """
+        const host = document.createElement("div");
+        const layer = mod.createErrorLayer({ host, base: "/api/projects/p1", imageId: () => null, onChange() {},
+          words: (key, params) => `${key}:${params.model}` });
+        const hidden = layer.button.hidden;
+        layer.setModel(3);
+        const path = layer.button.querySelector("svg path").getAttribute("d");
+        return { hidden, shown: !layer.button.hidden, title: layer.button.title, label: layer.button.getAttribute("aria-label"), path };
+        """,
+    )
+    assert shown["hidden"] is True and shown["shown"] is True
+    assert shown["title"] == shown["label"] == "ui.labelerrors.hint:3"
+    assert shown["path"].startswith("M12 4l9 16H3z")  # the warning sign
+
+
+@needs_node
+def test_the_count_of_the_threshold_bar_takes_the_plural_of_its_total():
+    # "1 of 1 boxes"
+    shown = dom_run(
+        ("components", "box-threshold.js"),
+        "globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ("
+        + WORDS
+        + ") });\nawait (await import("
+        + I18N_URL
+        + """)).setLanguage("en", false);
+        const bar = mod.createBoxThreshold({ projectId: "p1", onChange() {}, onAcceptAll() {}, onBatch() {} });
+        bar.setSteps([0.5]);
+        const count = bar.element.querySelector(".threshold-count");
+        bar.setTally({ shown: 1, total: 1, acceptable: 1 });
+        const one = count.textContent;
+        bar.setTally({ shown: 1, total: 2, acceptable: 1 });
+        return [one, count.textContent];
+        """,
+    )
+    english = texts("en")
+    assert shown == [
+        english["ui.boxreview.threshold.count.one"].replace("{shown}", "1").replace("{total}", "1"),
+        english["ui.boxreview.threshold.count.other"].replace("{shown}", "1").replace("{total}", "2"),
+    ]
+    assert shown[0] != shown[1]

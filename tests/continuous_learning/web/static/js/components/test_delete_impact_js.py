@@ -1,10 +1,56 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+IMPACT = """
+let busy = "import";
+globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ images: 3, labels: 0, references: 0, suggestions: 0, busy }), headers: new Headers() });
+const dialog = () => document.querySelectorAll("dialog").at(-1);
+"""
 
 
-def test_a_delete_is_refused_up_front_with_the_reason_in_words_while_a_job_uses_the_project():
-    impact = read_static("js", "components", "delete-impact.js")
-    assert "export function busyText(impact)" in impact and "reasonText(impact.busy)" in impact
-    tasks = read_static("js", "components", "task-dialogs.js")
-    assert "text: busyText(impact)" in tasks and 'querySelector(".btn-danger").disabled = true' in tasks
-    project = read_static("js", "components", "project-dialogs.js")
-    assert "Boolean(impact.busy) || !matches()" in project
+@needs_node
+def test_a_busy_project_has_its_reason_in_words_and_an_idle_one_none():
+    shown = dom_run(
+        ("components", "delete-impact.js"),
+        "return [mod.busyText({ busy: 'import' }), mod.busyText({ busy: null })];",
+    )
+    assert shown == ["ui.delete.busy", ""]
+
+
+@needs_node
+def test_a_task_delete_is_refused_up_front_with_the_reason_while_a_job_uses_the_project():
+    shown = dom_run(
+        ("components", "task-dialogs.js"),
+        IMPACT
+        + """
+        await mod.deleteTaskDialog({ projectId: "p1", task: { id: "t1", name: "Task" }, onDeleted() {} });
+        const refused = [dialog().querySelector(".form > .field-error").textContent, dialog().querySelector(".btn-danger").disabled];
+        busy = null;
+        await mod.deleteTaskDialog({ projectId: "p1", task: { id: "t1", name: "Task" }, onDeleted() {} });
+        return [refused, [dialog().querySelector(".form > .field-error").textContent, dialog().querySelector(".btn-danger").disabled]];
+        """,
+    )
+    assert shown == [["ui.delete.busy", True], ["", False]]
+
+
+@needs_node
+def test_a_project_delete_stays_off_while_a_job_uses_it_even_with_the_name_typed():
+    shown = dom_run(
+        ("components", "project-dialogs.js"),
+        IMPACT
+        + """
+        const typeName = (value) => {
+          const field = document.querySelector("#delete-project-name");
+          field.value = value;
+          field.dispatchEvent(new Event("input"));
+          return dialog().querySelector(".btn-danger").disabled;
+        };
+        await mod.deleteProjectDialog({ id: "p1", name: "Cats" }, () => {});
+        const refused = typeName("Cats");
+        busy = null;
+        await mod.deleteProjectDialog({ id: "p1", name: "Cats" }, () => {});
+        return [refused, typeName("Dogs"), typeName("Cats")];
+        """,
+    )
+    assert shown == [True, True, False]

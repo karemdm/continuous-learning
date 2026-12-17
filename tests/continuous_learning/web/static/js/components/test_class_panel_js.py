@@ -1,18 +1,80 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
-from tests.continuous_learning.web.page_helpers import COMPONENTS, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
 
 from continuous_learning.web.pages import STATIC_DIR
 
+MODULE = ("components", "class-panel.js")
 
+PANEL = """
+globalThis.getComputedStyle = (node) => node.style;
+["#e6194b", "#3cb44b", "#4363d8"].forEach((color, n) => document.documentElement.style.setProperty(`--class-${n + 1}`, color));
+const requests = [];
+globalThis.fetch = async (url, init = {}) => {
+  requests.push([init.method ?? "GET", String(url), init.body ? JSON.parse(init.body) : null]);
+  const data = String(url).endsWith("/summary") ? { per_class: { c1: 2 }, total_images: 2 } : { id: "c1", name: "cat", color: "#ff0000", description: "x" };
+  return { ok: true, status: 200, json: async () => data, headers: new Headers() };
+};
+const mount = (type) => {
+  const root = document.createElement("div");
+  document.body.append(root);
+  mod.mountClassPanel(root, { id: "p1", type, classes: [{ id: "c1", name: "cat", color: "#ff0000" }] });
+  return root;
+};
+const closeDialog = () => document.querySelectorAll("dialog").at(-1).querySelector(".dialog-head .btn").click();
+"""
+
+
+@needs_node
 def test_both_places_that_choose_a_class_colour_use_the_one_dialog():
-    panel = (COMPONENTS / "class-panel.js").read_text(encoding="utf-8")
-    assert panel.count("chooseColor(") == 2  # the new-class form and Settings > classes
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const root = mount("classification");
+        const opened = [];
+        root.querySelector(".class-color-pick").click();
+        opened.push(document.querySelectorAll("dialog").at(-1).querySelector(".color-dialog") !== null);
+        closeDialog();
+        await tick();
+        root.querySelector(".class-list .class-color").click();
+        opened.push(document.querySelectorAll("dialog").at(-1).querySelector(".color-dialog") !== null);
+        return opened;
+        """,
+    )
+    assert shown == [True, True]  # the new-class form and Settings > classes
 
 
+@needs_node
+def test_a_class_of_the_panel_is_described_through_its_own_address():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const root = mount("detection");
+        root.querySelector('.class-list [aria-label="ui.class.describe"]').click();
+        document.querySelector("#class-description").value = "a pet";
+        document.querySelectorAll("dialog").at(-1).querySelector(".dialog-foot .btn-primary").click();
+        await tick();
+        await tick();
+        return requests.filter(([method]) => method === "PATCH");
+        """,
+    )
+    assert shown == [["PATCH", "/api/projects/p1/types/detection/classes/c1", {"description": "a pet"}]]
+
+
+@needs_node
 def test_the_classes_of_boxes_have_their_own_intro():
-    panel = read_static("js", "components", "class-panel.js")
-    assert 'BOX_TYPES.has(type) ? "ui.project.classes.intro_boxes"' in panel
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        return ["detection", "classification"].map((type) => mount(type).querySelector(".prose").textContent);
+        """,
+    )
+    assert shown == ["ui.project.classes.intro_boxes", "ui.project.classes.intro"]
     for language in ("en", "pt"):
         words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert "normal" not in words["ui.project.classes.intro_boxes"]

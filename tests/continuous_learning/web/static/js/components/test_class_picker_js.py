@@ -1,55 +1,157 @@
-import re
+# ruff: noqa: E501 (lines of JavaScript)
+import json
 
-from tests.continuous_learning.web.page_helpers import read_label_css, read_label_screen, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import (
+    STATIC_DIR,
+    needs_node,
+    read_label_css,
+    read_label_screen,
+)
 
-from continuous_learning.web.pages import STATIC_DIR
+MODULE = ("components", "class-picker.js")
+DIALOG_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "class-dialog.js").as_uri())
+
+PICKER = """
+const classes = (count) => Array.from({ length: count }, (_, n) => ({ id: `c${n}`, name: `class ${n}`, color: "#ff0000" }));
+const key = (input, name) => input.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: name }));
+const type = (picker, text) => {
+  const input = picker.element.querySelector(".picker-input");
+  input.value = text;
+  input.dispatchEvent(new Event("input"));
+  return input;
+};
+"""
 
 
-def test_the_class_picker_goes_compact_above_thirty_classes_in_script_and_stylesheet():
-    script = (STATIC_DIR / "js" / "components" / "class-picker.js").read_text(encoding="utf-8")
-    threshold = re.search(r"COMPACT_ABOVE = (\d+)", script)
-    assert threshold is not None and int(threshold.group(1)) == 30
-    assert "dataset.compact = String(classes.length > COMPACT_ABOVE)" in script
-    css = read_label_css()
-    assert '.picker[data-compact="true"]' in css
+@needs_node
+def test_the_class_picker_goes_compact_above_thirty_classes():
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const compact = (count) => mod.createClassPicker({ classes: classes(count), onPick() {} }).element.dataset.compact;
+        return [mod.COMPACT_ABOVE, compact(30), compact(31)];
+        """,
+    )
+    assert shown == [30, "false", "true"]
+    assert '.picker[data-compact="true"]' in read_label_css()
 
 
-def test_a_search_with_no_result_offers_to_create_the_class_on_the_label_screen_only():
-    picker = read_static("js", "components", "class-picker.js")
-    assert "onCreate" in picker and "ui.picker.create" in picker
+@needs_node
+def test_a_search_with_no_result_offers_to_create_the_class_only_where_creating_is_allowed():
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const made = mod.createClassPicker({ classes: classes(3), onPick() {}, onCreate: async () => {} });
+        type(made, "dog");
+        const offered = made.element.querySelector(".picker-create")?.textContent ?? null;
+        const only = mod.createClassPicker({ classes: classes(3), onPick() {} });
+        type(only, "dog");
+        // the dialogs of the Data screen only choose
+        const dialogs = await import("""
+        + DIALOG_URL
+        + """);
+        dialogs.openClassDialog({ projectId: "p1", title: "Pick", classes: classes(3), onPick() {} });
+        type({ element: document.querySelector("dialog") }, "dog");
+        return [offered, only.element.querySelector(".picker-create"), document.querySelector("dialog .picker-create")];
+        """,
+    )
+    assert shown == ["ui.picker.create", None, None]
+
+
+def test_the_label_screen_creates_a_class_from_the_picker():
     screen = read_label_screen()
     assert "onCreate: (...args) => createClass(s, ...args)" in screen and "${s.base}/classes" in screen
-    # the dialogs of the Data screen only choose
-    assert "onCreate" not in read_static("js", "components", "class-dialog.js")
 
 
+@needs_node
 def test_the_first_enter_on_create_only_highlights_it_and_the_second_creates():
-    picker = read_static("js", "components", "class-picker.js")
-    enter = picker[picker.index("function onEnter(s)") : picker.index("function onKey(s, event)")]
-    assert "if (s.armed)" in enter and "create(s);" in enter and "s.armed = true;" in enter
-    # armed first, created on the next press
-    assert enter.index("s.armed = true;") > enter.index("if (s.armed)")
-    assert picker.count("armed = false;") >= 3  # typing, clearing and creating all disarm it
-    assert "ui.picker.create_armed" in picker  # announced to a screen reader through the status line
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const made = [];
+        const picker = mod.createClassPicker({ classes: classes(3), onPick() {}, onCreate: async (name) => { made.push(name); } });
+        const status = picker.element.querySelector("[role=status]");
+        const armed = () => picker.element.querySelector(".picker-create").classList.contains("is-armed");
+        const input = type(picker, "dog");
+        key(input, "Enter");
+        const first = [armed(), status.textContent, made.length];
+        type(picker, "dogs");  // typing disarms it
+        const typed = armed();
+        key(input, "Enter");
+        key(input, "Escape");  // clearing disarms it
+        type(picker, "dogs");
+        const cleared = armed();
+        key(input, "Enter");
+        key(input, "Enter");
+        await tick();
+        return { first, typed, cleared, made, after: picker.hasQuery() };
+        """,
+    )
+    # armed first, announced to a screen reader through the status line, created on the next press
+    assert shown["first"] == [True, "ui.picker.create_armed", 0]
+    assert shown["typed"] is False and shown["cleared"] is False
+    assert shown["made"] == ["dogs"] and shown["after"] is False
 
 
-def test_the_class_list_reserves_the_key_slot_of_every_row_and_hides_the_keys_on_touch():
-    picker = read_static("js", "components", "class-picker.js")
-    assert "picker-key-slot" in picker
+@needs_node
+def test_the_class_list_reserves_the_key_slot_of_every_row():
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const picker = mod.createClassPicker({ classes: classes(11), onPick() {} });
+        return picker.element.querySelectorAll(".picker-key").map((node) => [node.className, node.textContent]);
+        """,
+    )
+    assert shown[0] == ["picker-key", "1"] and shown[8] == ["picker-key", "9"]
+    assert shown[9:] == [["picker-key picker-key-slot", ""], ["picker-key picker-key-slot", ""]]
+
+
+def test_the_empty_key_slots_and_the_keys_on_touch_are_hidden_by_the_style_sheet():
     css = read_label_css()
     assert ".picker-key-slot { visibility: hidden; }" in css
     assert "@media (pointer: coarse) { .picker-key { display: none; } }" in css
     assert "min-block-size: 44px" in css[css.index("the key badge: one slot") :]
 
 
+@needs_node
 def test_the_list_of_classes_has_a_name_that_follows_the_language():
-    picker = read_static("js", "components", "class-picker.js")
-    render = picker[picker.index('input.setAttribute("placeholder"') :]
-    assert 's.list.setAttribute("aria-label", t("ui.picker.list"))' in render
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const picker = mod.createClassPicker({ classes: classes(3), onPick() {} });
+        const list = picker.element.querySelector(".picker-list");
+        list.removeAttribute("aria-label");
+        picker.refresh();
+        return list.getAttribute("aria-label");
+        """,
+    )
+    assert shown == "ui.picker.list"
 
 
+@needs_node
 def test_a_class_with_a_description_shows_it_in_its_tooltip():
-    picker = read_static("js", "components", "class-picker.js")
-    assert "return item.description ? `${item.name}: ${item.description}` : item.name;" in picker
-    assert picker.count("title: classTitle(item)") == 2  # the list and the recent classes
-    assert picker.count('"aria-description": item.description || null') == 2
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const list = classes(10);
+        list[0].description = "a small pet";
+        const picker = mod.createClassPicker({ classes: list, recent: ["c0", "c1"], onPick() {} });
+        const read = (node) => [node.title, node.getAttribute("aria-description")];
+        return {
+          option: picker.element.querySelectorAll(".picker-option").slice(0, 2).map(read),
+          recent: picker.element.querySelectorAll(".picker-recent-item").map(read),
+          plain: mod.classTitle({ name: "dog" }),
+        };
+        """,
+    )
+    described = ["class 0: a small pet", "a small pet"]
+    assert shown["option"] == [described, ["class 1", None]]
+    assert shown["recent"] == [described, ["class 1", None]]  # the list and the recent classes
+    assert shown["plain"] == "dog"

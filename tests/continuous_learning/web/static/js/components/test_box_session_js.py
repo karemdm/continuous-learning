@@ -1,12 +1,75 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, node_run, read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.page_helpers import needs_node, node_json, node_run
+
+MODULE = ("components", "box-session.js")
+
+SERVER = """
+const requests = [];
+const events = [];
+let conflict = false;
+globalThis.fetch = async (url, init = {}) => {
+  const body = JSON.parse(init.body);
+  requests.push([init.method, String(url), body]);
+  if (conflict) {
+    const params = { current: { rev: 9, objects: [] } };
+    return { ok: false, status: 409, json: async () => ({ code: "label_conflict", params }), headers: new Headers() };
+  }
+  return { ok: true, status: 200, json: async () => ({ rev: body.rev + 1, objects: [] }), headers: new Headers() };
+};
+const session = mod.createBoxSession({
+  projectId: "p", type: "detection", delay: 1e9, onSave: () => undefined,
+  onSaved: (imageId, saved) => events.push(["saved", imageId, saved.rev]),
+  onConflict: (imageId, theirs) => events.push(["conflict", imageId, theirs.rev]),
+});
+"""
 
 
-def test_the_box_session_saves_the_whole_image_with_its_revision():
-    session = read_static("js", "components", "box-session.js")
-    assert '`${s.base}/labels/${imageId}/${s.shapes ? "shapes" : "boxes"}`' in session
-    assert 'method: "PUT"' in session
-    assert "rev: saved.rev" in session and 'error.code === "label_conflict"' in session
-    assert "const DIGITS = 1e6;" in session  # the server rounds to 1e-6: the screen keeps the same values
+@needs_node
+def test_the_box_session_saves_the_whole_image_with_its_revision_and_hands_a_conflict_over():
+    shown = node_run(
+        MODULE,
+        SERVER
+        + """
+        const box = { id: "o1", kind: "box", class: "c1", bbox: [0.1, 0.1, 0.2, 0.2] };
+        session.adopt("i1", { rev: 4, complete: false, absent: [], objects: [box] });
+        const base = session.state("i1");
+        // the server rounds to 1e-6: the screen keeps the same values
+        session.change("i1", { ...base, boxes: [{ ...base.boxes[0], bbox: [0.12345678, 0.1, 0.2, 0.2] }] });
+        const onScreen = session.state("i1").boxes[0].bbox[0];
+        await session.flush();
+        conflict = true;
+        session.change("i1", { ...session.state("i1"), complete: true });
+        await session.flush();
+        return { onScreen, requests, events };
+        """,
+    )
+    assert shown["onScreen"] == 0.123457
+    first, second = shown["requests"]
+    assert first[:2] == ["PUT", "/api/projects/p/types/detection/labels/i1/boxes"]
+    assert first[2]["rev"] == 4 and first[2]["boxes"][0]["bbox"] == [0.123457, 0.1, 0.2, 0.2]
+    assert second[2]["rev"] == 5 and second[2]["complete"] is True
+    assert ["conflict", "i1", 9] in shown["events"]
+
+
+@needs_node
+def test_a_segmentation_session_writes_its_shapes_to_their_own_address():
+    shown = node_run(
+        MODULE,
+        SERVER.replace('type: "detection",', 'type: "segmentation", shapes: true,')
+        + """
+        session.adopt("i1", { rev: 1, complete: false, absent: [], objects: [] });
+        session.change("i1", { ...session.state("i1"), complete: true });
+        await session.flush();
+        return requests.map(([method, url, body]) => [method, url, Object.keys(body)]);
+        """,
+    )
+    assert shown == [
+        [
+            "PUT",
+            "/api/projects/p/types/segmentation/labels/i1/shapes",
+            ["rev", "complete", "absent", "shapes"],
+        ]
+    ]
 
 
 @needs_node
@@ -25,7 +88,7 @@ def test_a_segmentation_session_reads_and_writes_polygons_and_keeps_masks_untouc
         " rounded({boxes: [{kind: 'polygon', points: [[0.1234567, 0.5]],"
         " holes: [[[0.3333333, 0.1]]]}]}).boxes[0].points[0][0]]"
     )
-    shown = node_json(("components", "box-session.js"), "stateFrom, shapeBody, rounded", expression)
+    shown = node_json(MODULE, "stateFrom, shapeBody, rounded", expression)
     assert shown[0] == [
         ["o1", "polygon", "c1", [0.1, 0.2, 0.3, 0.4]],
         ["o2", "mask", "c2", [0.5, 0.1, 0.2, 0.3]],
@@ -46,8 +109,6 @@ def test_a_segmentation_session_reads_and_writes_polygons_and_keeps_masks_untouc
         {"id": "o2", "class_id": "c2", "kind": "mask", "source": "human"},  # no pixels: the stored mask stays
     ]
     assert shown[3] == 0.123457
-    session = read_static("js", "components", "box-session.js")
-    assert '`${s.base}/labels/${imageId}/${s.shapes ? "shapes" : "boxes"}`' in session
 
 
 @needs_node
@@ -78,7 +139,7 @@ def test_a_staged_copy_is_never_written_and_one_undo_takes_all_of_it_back():
     session.stage("i1", copy);
     return out;
     """
-    shown = node_run(("components", "box-session.js"), script)
+    shown = node_run(MODULE, script)
     assert shown == {
         "staged": True,
         "again": False,
@@ -92,8 +153,20 @@ def test_a_staged_copy_is_never_written_and_one_undo_takes_all_of_it_back():
     }
 
 
+@needs_node
 def test_the_write_of_the_session_skips_an_image_whose_copy_waits():
-    session = read_static("js", "components", "box-session.js")
-    assert "if (item.held) {\n    return;" in session.replace("\r\n", "\n")
-    assert "item.held = false;" in session
-    assert "stage: (imageId, next) => stage(s, imageId, next)" in session
+    shown = node_run(
+        MODULE,
+        SERVER
+        + """
+        session.adopt("i1", { rev: 1, complete: false, absent: [], objects: [] });
+        session.change("i1", { ...session.state("i1"), complete: true });
+        session.stage("i1", { ...session.state("i1"), absent: ["c1"] });
+        await session.flush();
+        const whileHeld = requests.length;
+        session.keep("i1");
+        await session.flush();
+        return { whileHeld, sent: requests.map((item) => item[2].absent) };
+        """,
+    )
+    assert shown == {"whileHeld": 0, "sent": [["c1"]]}
