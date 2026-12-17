@@ -28,6 +28,34 @@ export function clampWidth(value) {
 }
 
 /**
+ * Give the width to the layout and write it on the handle.
+ * @param {{width: number, handle: HTMLElement, layout: HTMLElement}} bar - the width and the two elements.
+ */
+function applyWidth({ width, handle, layout }) {
+  layout.style.setProperty("--side-w", `${width}px`);
+  handle.setAttribute("aria-valuenow", String(width));
+}
+
+/**
+ * Write the texts of the handle.
+ * @param {HTMLElement} handle - the separator element.
+ */
+function paintHandle(handle) {
+  handle.setAttribute("aria-label", t("ui.label.resize"));
+}
+
+/**
+ * Set a new width and keep it.
+ * @param {{width: number, handle: HTMLElement, layout: HTMLElement}} bar - the width and the two elements.
+ * @param {number} next - the wanted width in pixels.
+ */
+function changeWidth(bar, next) {
+  bar.width = clampWidth(next);
+  applyWidth(bar);
+  writeSetting(KEY, String(bar.width));
+}
+
+/**
  * Make an element the splitter of the workspace.
  * @param {Object} options - what it controls.
  * @param {HTMLElement} options.handle - the separator element (it gets its role, its label and its values).
@@ -36,32 +64,8 @@ export function clampWidth(value) {
  * @returns {{refresh: Function}} `refresh()` writes the label again after a language change.
  */
 export function mountSplitter({ handle, layout, signal }) {
-  let width = clampWidth(Number(readSetting(KEY, String(SIDE_WIDTH.default))));
-
-  /**
-   * Give the width to the layout and write it on the handle.
-   */
-  function apply() {
-    layout.style.setProperty("--side-w", `${width}px`);
-    handle.setAttribute("aria-valuenow", String(width));
-  }
-
-  /**
-   * Write the texts of the handle.
-   */
-  function refresh() {
-    handle.setAttribute("aria-label", t("ui.label.resize"));
-  }
-
-  /**
-   * Set a new width and keep it.
-   * @param {number} next - the wanted width in pixels.
-   */
-  function change(next) {
-    width = clampWidth(next);
-    apply();
-    writeSetting(KEY, String(width));
-  }
+  const bar = { width: clampWidth(Number(readSetting(KEY, String(SIDE_WIDTH.default)))), handle, layout };
+  const change = (next) => changeWidth(bar, next);
 
   handle.setAttribute("role", "separator");
   handle.setAttribute("aria-orientation", "vertical");
@@ -91,7 +95,7 @@ export function mountSplitter({ handle, layout, signal }) {
   handle.addEventListener(
     "keydown",
     (event) => {
-      const next = { ArrowLeft: width + STEP, ArrowRight: width - STEP, Home: SIDE_WIDTH.min, End: SIDE_WIDTH.max }[event.key];
+      const next = { ArrowLeft: bar.width + STEP, ArrowRight: bar.width - STEP, Home: SIDE_WIDTH.min, End: SIDE_WIDTH.max }[event.key];
       if (next !== undefined) {
         event.preventDefault();
         change(next);
@@ -100,7 +104,7 @@ export function mountSplitter({ handle, layout, signal }) {
     { signal },
   );
   handle.addEventListener("dblclick", () => change(SIDE_WIDTH.default), { signal });
-  apply();
-  refresh();
-  return { refresh };
+  applyWidth(bar);
+  paintHandle(handle);
+  return { refresh: () => paintHandle(handle) };
 }

@@ -177,6 +177,24 @@ function drawClasses(measure, classes) {
 }
 
 /**
+ * Draw the overlay of a loaded picture of codes into a canvas.
+ * @param {HTMLCanvasElement} canvas - the canvas over the image.
+ * @param {HTMLImageElement} picture - the loaded PNG of codes.
+ */
+function drawCodes(canvas, picture) {
+  const probe = document.createElement("canvas");
+  probe.width = picture.naturalWidth;
+  probe.height = picture.naturalHeight;
+  const context = probe.getContext("2d", { willReadFrequently: true });
+  context.drawImage(picture, 0, 0);
+  const codes = context.getImageData(0, 0, probe.width, probe.height).data;
+  const colours = { suggest: colourOf("--suggest-on-canvas"), reference: colourOf("--reference-on-canvas"), companion: colourOf("--handle-ring") };
+  canvas.width = probe.width;
+  canvas.height = probe.height;
+  canvas.getContext("2d").putImageData(new ImageData(overlayPixels(codes, probe.width, probe.height, colours), probe.width, probe.height), 0, 0);
+}
+
+/**
  * Load the overlay of an image into a canvas.
  * @param {HTMLCanvasElement} canvas - the canvas over the image.
  * @param {string} url - the route of the overlay PNG.
@@ -185,19 +203,7 @@ function drawClasses(measure, classes) {
 function paintOverlay(canvas, url) {
   return new Promise((resolve, reject) => {
     const picture = new Image();
-    picture.onload = () => {
-      const probe = document.createElement("canvas");
-      probe.width = picture.naturalWidth;
-      probe.height = picture.naturalHeight;
-      const context = probe.getContext("2d", { willReadFrequently: true });
-      context.drawImage(picture, 0, 0);
-      const codes = context.getImageData(0, 0, probe.width, probe.height).data;
-      const colours = { suggest: colourOf("--suggest-on-canvas"), reference: colourOf("--reference-on-canvas"), companion: colourOf("--handle-ring") };
-      canvas.width = probe.width;
-      canvas.height = probe.height;
-      canvas.getContext("2d").putImageData(new ImageData(overlayPixels(codes, probe.width, probe.height, colours), probe.width, probe.height), 0, 0);
-      resolve();
-    };
+    picture.onload = () => resolve(drawCodes(canvas, picture));
     picture.onerror = () => reject(new Error("no overlay"));
     picture.src = url;
   });
@@ -233,6 +239,47 @@ function drawViewer({ base, number, view, regions }) {
 }
 
 /**
+ * Make one thumbnail of the worst images: picking it marks it and shows its viewer.
+ * @param {{base: string, number: number, regions: boolean, viewer: HTMLElement}} ctx - the version and the host of the viewer.
+ * @param {Object} view - the view of the image (`image_id`, `iou`, ...).
+ * @param {HTMLElement[]} buttons - the thumbnails of the row (filled while they are made).
+ * @returns {HTMLElement} the button.
+ */
+function worstThumb({ base, number, regions, viewer }, view, buttons) {
+  const button = el("button", { type: "button", class: "errors-thumb", onclick: () => pickThumb(buttons, button, viewer, { base, number, view, regions }) }, el("img", { src: `/api/images/${view.image_id}/thumb`, alt: "", loading: "lazy", decoding: "async" }), el("span", { class: "errors-thumb-counts", text: t("ui.evaluate.mask.iou_of", { value: view.iou === null ? "–" : formatDecimal(view.iou) }) }));
+  return button;
+}
+
+/**
+ * Mark the thumbnail picked and show the viewer of its image.
+ * @param {HTMLElement[]} buttons - the thumbnails of the row.
+ * @param {HTMLElement} button - the one picked.
+ * @param {HTMLElement} viewer - where the viewer goes.
+ * @param {Object} options - what `drawViewer` takes.
+ */
+function pickThumb(buttons, button, viewer, options) {
+  buttons.forEach((other) => other.removeAttribute("aria-current"));
+  button.setAttribute("aria-current", "true");
+  viewer.replaceChildren(drawViewer(options));
+}
+
+/**
+ * Fill the row of the worst images with the page that arrived.
+ * @param {{base: string, number: number, regions: boolean, viewer: HTMLElement}} ctx - the version and the host of the viewer.
+ * @param {HTMLElement} list - the row.
+ * @param {HTMLElement} section - the section (it shows a sentence when there are none).
+ * @param {{images: Object[]}} page - the worst images.
+ */
+function fillWorst(ctx, list, section, page) {
+  const buttons = [];
+  page.images.forEach((view) => buttons.push(worstThumb(ctx, view, buttons)));
+  list.replaceChildren(...buttons.map((button) => el("li", {}, button)));
+  if (buttons.length === 0) {
+    section.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.mask.no_images") }));
+  }
+}
+
+/**
  * Draw the worst images: a row of thumbnails with their IoU, and the viewer of the one picked.
  * @param {Object} options - what to show.
  * @param {string} options.base - the type path of the API.
@@ -244,20 +291,8 @@ function drawWorst({ base, number, regions }) {
   const list = el("ul", { class: "mask-worst", "aria-label": t("ui.evaluate.mask.worst") });
   const viewer = el("div", { class: "mask-viewer-host" });
   const section = el("section", { class: "mask-worst-section", "aria-labelledby": `mask-worst-${number}` }, el("h3", { id: `mask-worst-${number}`, text: t("ui.evaluate.mask.worst") }), el("p", { class: "muted", text: t("ui.evaluate.mask.worst_help") }), list, viewer);
-  api(`${base}/models/${number}/measure/images?limit=${PAGE}`, { quiet: true }).then((page) => {
-    const buttons = page.images.map((view) => {
-      const button = el("button", { type: "button", class: "errors-thumb", onclick: () => {
-        buttons.forEach((other) => other.removeAttribute("aria-current"));
-        button.setAttribute("aria-current", "true");
-        viewer.replaceChildren(drawViewer({ base, number, view, regions }));
-      } }, el("img", { src: `/api/images/${view.image_id}/thumb`, alt: "", loading: "lazy", decoding: "async" }), el("span", { class: "errors-thumb-counts", text: t("ui.evaluate.mask.iou_of", { value: view.iou === null ? "–" : formatDecimal(view.iou) }) }));
-      return button;
-    });
-    list.replaceChildren(...buttons.map((button) => el("li", {}, button)));
-    if (buttons.length === 0) {
-      section.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.mask.no_images") }));
-    }
-  }).catch((error) => {
+  const ctx = { base, number, regions, viewer };
+  api(`${base}/models/${number}/measure/images?limit=${PAGE}`, { quiet: true }).then((page) => fillWorst(ctx, list, section, page)).catch((error) => {
     section.replaceChildren(el("p", { class: "muted", text: errorText(error) }));
   });
   return section;

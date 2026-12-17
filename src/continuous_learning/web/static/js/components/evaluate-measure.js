@@ -83,10 +83,7 @@ function drawConfusion(confusion, classes, view, redraw) {
   }
   const rows = confusionRows(confusion);
   const modes = [["counts", t("ui.evaluate.matrix.counts")], ["rows", t("ui.evaluate.matrix.rows")]];
-  const toggle = el("div", { class: "segmented", role: "group", "aria-label": t("ui.evaluate.matrix.mode") }, ...modes.map(([mode, label]) => el("button", { type: "button", "aria-pressed": String(view.mode === mode), text: label, onclick: () => {
-    view.mode = mode;
-    redraw();
-  } })));
+  const toggle = el("div", { class: "segmented", role: "group", "aria-label": t("ui.evaluate.matrix.mode") }, ...modes.map(([mode, label]) => modeButton(view, redraw, mode, label)));
   const head = el("tr", {}, el("th", { scope: "col", class: "matrix-corner" }, el("span", { class: "sr-only", text: t("ui.evaluate.matrix.corner") })), ...confusion.classes.map((id) => el("th", { scope: "col", class: "matrix-head" }, el("span", { class: "class-chip" }, classSwatch(classOf(classes, id)), el("span", { class: "class-chip-name", text: classOf(classes, id).name })))), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }));
   const body = rows.map((row) => el("tr", {}, el("th", { scope: "row" }, el("span", { class: "class-chip" }, classSwatch(classOf(classes, row.truth)), el("span", { class: "class-chip-name", text: classOf(classes, row.truth).name }))), ...row.cells.map((cell) => el("td", { class: `matrix-cell ${cell.right ? "matrix-right" : "matrix-wrong"}`, style: `--share: ${(cell.count === 0 ? 0 : view.mode === "rows" ? cell.share : Math.max(cell.share, 0.05)).toFixed(2)}`, "aria-label": t("ui.evaluate.matrix.cell", { truth: classOf(classes, row.truth).name, answer: classOf(classes, cell.answer).name, n: formatNumber(cell.count), percent: formatPercent(cell.share) }) }, cellText(cell, view.mode))), el("td", { class: "num", text: formatNumber(row.total) })));
   return el("div", { class: "eval-matrix" }, toggle, el("div", { class: "table-frame" }, el("table", { class: "table matrix" }, el("caption", { class: "sr-only", text: t("ui.evaluate.matrix.caption") }), el("thead", {}, head), el("tbody", {}, ...body))), el("p", { class: "muted", text: t("ui.evaluate.matrix.help") }));

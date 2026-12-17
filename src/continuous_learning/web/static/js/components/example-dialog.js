@@ -48,6 +48,107 @@ function showCancelling(text, bar, dialog) {
 }
 
 /**
+ * Ask the server to cancel the download.
+ * @param {{jobId: string}} d - the state of the download (see `followDownload`).
+ */
+function cancelDownload(d) {
+  quietly(api(`/api/jobs/${d.jobId}/cancel`, { method: "POST", quiet: true }));
+}
+
+/**
+ * Handle the press of Cancel: ask for the cancel, say so, and keep the button disabled until the job has ended.
+ * @param {Object} d - the state of the download (see `followDownload`).
+ * @returns {Promise<boolean>} resolves false once the job has ended.
+ */
+function pressCancel(d) {
+  cancelDownload(d);
+  d.cancelling = true;
+  showCancelling(d.text, d.bar, d.dialog);
+  return new Promise((done) => {
+    d.ended = () => done(false);
+  });
+}
+
+/**
+ * Handle the closing of the dialog: unless the job ended, cancel it and give up.
+ * @param {Object} d - the state of the download (see `followDownload`).
+ */
+function closeDownload(d) {
+  if (!d.finished) {
+    cancelDownload(d);
+    d.controller.abort();
+    d.resolve(false);
+  }
+}
+
+/**
+ * Show the progress of a running job.
+ * @param {Object} d - the state of the download (see `followDownload`).
+ * @param {{state: string, progress: {done: number, total: number}}} job - the job as polled.
+ */
+function showProgress(d, job) {
+  const { done, total } = job.progress;
+  if (job.state === "running" && total > 0 && !d.cancelling) {
+    d.bar.value = Math.round((done / total) * 100);
+    d.text.textContent = t("ui.example.progress.text", { name: d.name, percent: formatPercent(done / total) });
+  }
+}
+
+/**
+ * Close the dialog and settle the download when the job ended.
+ * @param {Object} d - the state of the download (see `followDownload`).
+ * @param {Object|null} job - the final job, or null when the polling was aborted.
+ */
+function finishDownload(d, job) {
+  d.finished = true;
+  d.ended();
+  d.dialog.close();
+  if (job === null) {
+    d.resolve(false);
+    return;
+  }
+  if (job.state === "failed") {
+    showToast(errorText(new ApiError(0, job.error_code ?? "unknown", job.error_params ?? {}, "")), { kind: "error" });
+  } else if (job.state === "cancelled" || job.result?.cancelled) {
+    showToast(t("ui.example.progress.cancelled"));
+  }
+  d.resolve(job.state === "done" && !job.result?.cancelled);
+}
+
+/**
+ * Close the dialog and give up when the polling failed.
+ * @param {Object} d - the state of the download (see `followDownload`).
+ */
+function failDownload(d) {
+  d.finished = true;
+  d.dialog.close();
+  d.resolve(false);
+}
+
+/**
+ * Open the progress dialog and follow the job until it ends.
+ * @param {Object} example - the example.
+ * @param {string} jobId - the download job.
+ * @param {Function} resolve - settles the promise of `followDownload`.
+ */
+function openProgress(example, jobId, resolve) {
+  const text = el("p", { role: "status", id: "example-progress-text", text: t("ui.example.progress.queued") });
+  const bar = el("progress", { class: "import-bar", max: "100", "aria-labelledby": "example-progress-text" });
+  // `ended` resolves the Cancel button once the job has ended, so the button stays disabled until then
+  const d = { jobId, resolve, text, bar, controller: new AbortController(), name: localizedText(example.name), finished: false, cancelling: false, ended: () => undefined, dialog: null };
+  d.dialog = openDialog({
+    title: t("ui.example.progress.title"),
+    body: el("div", { class: "form", "data-example-progress": "" }, text, bar),
+    actions: [{ label: t("ui.example.progress.cancel"), kind: "secondary", onClick: () => pressCancel(d) }],
+    closeButton: false,
+    onClose: () => closeDownload(d),
+  });
+  pollJob(jobId, (job) => showProgress(d, job), d.controller.signal)
+    .then((job) => finishDownload(d, job))
+    .catch(() => failDownload(d));
+}
+
+/**
  * Show the progress of the download and let the person cancel it.
  * @param {Object} example - the example.
  * @param {string} jobId - the download job.
@@ -55,59 +156,7 @@ function showCancelling(text, bar, dialog) {
  *   shown as a toast).
  */
 function followDownload(example, jobId) {
-  return new Promise((resolve) => {
-    const controller = new AbortController();
-    const name = localizedText(example.name);
-    const text = el("p", { role: "status", id: "example-progress-text", text: t("ui.example.progress.queued") });
-    const bar = el("progress", { class: "import-bar", max: "100", "aria-labelledby": "example-progress-text" });
-    let finished = false;
-    let cancelling = false;
-    let ended = () => undefined;  // set below: resolves when the job has ended, so the Cancel button stays disabled
-    const cancel = () => quietly(api(`/api/jobs/${jobId}/cancel`, { method: "POST", quiet: true }));
-    const dialog = openDialog({
-      title: t("ui.example.progress.title"),
-      body: el("div", { class: "form", "data-example-progress": "" }, text, bar),
-      actions: [{ label: t("ui.example.progress.cancel"), kind: "secondary", onClick: () => { cancel(); cancelling = true; showCancelling(text, bar, dialog); return new Promise((done) => { ended = () => done(false); }); } }],
-      closeButton: false,
-      onClose: () => {
-        if (!finished) {
-          cancel();
-          controller.abort();
-          resolve(false);
-        }
-      },
-    });
-    pollJob(
-      jobId,
-      (job) => {
-        const { done, total } = job.progress;
-        if (job.state === "running" && total > 0 && !cancelling) {
-          bar.value = Math.round((done / total) * 100);
-          text.textContent = t("ui.example.progress.text", { name, percent: formatPercent(done / total) });
-        }
-      },
-      controller.signal,
-    )
-      .then((job) => {
-        finished = true;
-        ended();
-        dialog.close();
-        if (job === null) {
-          return resolve(false);
-        }
-        if (job.state === "failed") {
-          showToast(errorText(new ApiError(0, job.error_code ?? "unknown", job.error_params ?? {}, "")), { kind: "error" });
-        } else if (job.state === "cancelled" || job.result?.cancelled) {
-          showToast(t("ui.example.progress.cancelled"));
-        }
-        return resolve(job.state === "done" && !job.result?.cancelled);
-      })
-      .catch(() => {
-        finished = true;
-        dialog.close();
-        resolve(false);
-      });
-  });
+  return new Promise((resolve) => openProgress(example, jobId, resolve));
 }
 
 /**
@@ -163,6 +212,17 @@ function exampleCard(example, choose) {
 }
 
 /**
+ * Close the dialog of the examples and start the one picked.
+ * @param {{dialog: {close: Function}}} host - holds the open dialog.
+ * @param {Object} example - the example picked.
+ * @param {Function} [onCreated] - called with the new project before the page changes.
+ */
+function choose(host, example, onCreated) {
+  host.dialog.close();
+  start(example, onCreated);
+}
+
+/**
  * Open the dialog of the example projects.
  * @param {Function} [onCreated] - called with the new project before the page changes.
  * @returns {Promise<void>} resolves when the dialog is open (or the error is shown).
@@ -175,12 +235,9 @@ export async function openExampleDialog(onCreated) {
     report(failure);
     return;
   }
-  const choose = (example) => {
-    dialog.close();
-    start(example, onCreated);
-  };
-  const cards = listing.examples.map((example) => exampleCard(example, choose));
-  const dialog = openDialog({
+  const host = { dialog: null };
+  const cards = listing.examples.map((example) => exampleCard(example, (picked) => choose(host, picked, onCreated)));
+  host.dialog = openDialog({
     title: t("ui.example.title"),
     body: el("div", { class: "form" }, el("p", { class: "muted", text: t("ui.example.intro") }), ...(cards.length ? cards : [el("p", { text: t("ui.example.empty") })])),
   });
