@@ -154,6 +154,67 @@ def regions_result(
     return result
 
 
+def _pair_matrices(
+    reading: Reading,
+    numbers: tuple[int, int],
+    known: tuple[list[str], list[str]],
+    shared: list[str],
+    entries: Mapping[str, LabelEntry | None],
+    groups: Mapping[str, str],
+) -> tuple[list[MaskIndex], list[np.ndarray], list[np.ndarray]]:
+    """Read the class maps of both versions and the reference of every image both can be compared on.
+
+    Args:
+        reading: where the reference is read from (with the choice to leave the difficult objects out).
+        numbers: the numbers of version A and version B.
+        known: the classes of version A and of version B, in the order of their cards.
+        shared: the classes both versions know.
+        entries: image id to label index entry.
+        groups: image id to near-duplicate group.
+
+    Returns:
+        The index of the compared images and the confusion matrix of each of them for A and for B.
+    """
+    labels, project_dir, project_id = reading.labels, reading.project_dir, reading.project_id
+    annotation_type, records, leave_out = (
+        reading.annotation_type,
+        reading.records,
+        reading.leave_out_difficult,
+    )
+    first, second = numbers
+    names_a, names_b = known
+    position = {name: index for index, name in enumerate(shared)}
+    size = len(shared) + 1
+    loader = Loader(reading, REGIONS)
+    index: list[MaskIndex] = []
+    matrices_a: list[np.ndarray] = []
+    matrices_b: list[np.ndarray] = []
+    for image_id in eligible(entries):
+        map_a, map_b = read_map(project_dir, first, image_id), read_map(project_dir, second, image_id)
+        record = records.get(image_id)
+        found = labels.get(project_id, image_id, annotation_type=annotation_type).reference
+        if map_a is None or map_b is None or record is None or found is None:
+            continue
+        shape = (record.height, record.width)
+        if map_a.shape != shape or map_b.shape != shape:
+            continue
+        objects = loader.reference(image_id)
+        truth = reference_from_objects(objects, shared, shape)
+        ignore = difficult_pixels(objects, shape) if leave_out else None
+        for maps, names, matrices in ((map_a, names_a, matrices_a), (map_b, names_b, matrices_b)):
+            predicted = shared_codes(maps, names, position)
+            matrices.append(confusion(ImageRegions(image_id, truth, predicted, ignore), size, found.complete))
+        index.append(
+            MaskIndex(
+                image_id,
+                [MaskLabel(item.label, item.difficult) for item in objects],
+                groups.get(image_id),
+                found.complete,
+            )
+        )
+    return index, matrices_a, matrices_b
+
+
 def compare_regions(
     labels: Labels,
     records: Mapping[str, ImageRecord],
@@ -200,40 +261,15 @@ def compare_regions(
     shared = [name for name in names_a if name in names_b]
     if not shared:
         raise ModelsNotComparable(first, second, "no_common_classes")
-    position = {name: index for index, name in enumerate(shared)}
     size = len(shared) + 1
     project_dir = labels.projects.path_of(project_id)
     leave_out = read_leave_out_difficult(project_dir, annotation_type)
     reading = Reading(
         labels, project_dir, project_id, annotation_type, records, project_dir, [], {}, 0.0, leave_out
     )
-    loader = Loader(reading, REGIONS)
-    index: list[MaskIndex] = []
-    matrices_a: list[np.ndarray] = []
-    matrices_b: list[np.ndarray] = []
-    for image_id in eligible(entries):
-        map_a, map_b = read_map(project_dir, first, image_id), read_map(project_dir, second, image_id)
-        record = records.get(image_id)
-        found = labels.get(project_id, image_id, annotation_type=annotation_type).reference
-        if map_a is None or map_b is None or record is None or found is None:
-            continue
-        shape = (record.height, record.width)
-        if map_a.shape != shape or map_b.shape != shape:
-            continue
-        objects = loader.reference(image_id)
-        truth = reference_from_objects(objects, shared, shape)
-        ignore = difficult_pixels(objects, shape) if leave_out else None
-        for maps, names, matrices in ((map_a, names_a, matrices_a), (map_b, names_b, matrices_b)):
-            predicted = shared_codes(maps, names, position)
-            matrices.append(confusion(ImageRegions(image_id, truth, predicted, ignore), size, found.complete))
-        index.append(
-            MaskIndex(
-                image_id,
-                [MaskLabel(item.label, item.difficult) for item in objects],
-                groups.get(image_id),
-                found.complete,
-            )
-        )
+    index, matrices_a, matrices_b = _pair_matrices(
+        reading, (first, second), (names_a, names_b), shared, entries, groups
+    )
     counts_a, counts_b = np.stack(matrices_a) if index else None, np.stack(matrices_b) if index else None
     if counts_a is None or counts_b is None or not counts_a.sum(axis=(0, 2))[:-1].any():
         raise ModelsNotComparable(first, second, "no_common_reference")

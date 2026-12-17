@@ -318,6 +318,38 @@ def image_view(image_id: str, counts: NDArray[np.int64], classes: Sequence[str])
     return {"image_id": image_id, "iou": None if np.isnan(mean) else number(mean), "classes": shown}
 
 
+def _class_rows(
+    used: Sequence[MaskIndex], classes: Sequence[str], counts: NDArray[np.int64]
+) -> tuple[list[JsonObject], NDArray[np.int64]]:
+    """The row of each class (images that show it, pixels, whether it reaches the floor) and its pixels.
+
+    Args:
+        used: the images evaluated.
+        classes: the classes of the model, in order.
+        counts: the confusion matrix of each image (the last row and column are the background).
+
+    Returns:
+        One row per class (``class``, ``images``, ``pixels``, ``enough``) and the reference pixels of each
+        class.
+    """
+    present = np.zeros(len(classes), dtype=np.int64)
+    for item in used:
+        for label in {entry.label for entry in item.references if not entry.difficult}:
+            if label in classes:
+                present[list(classes).index(label)] += 1
+    pixels = counts.sum(axis=(0, 2))[:-1] if len(counts) else np.zeros(len(classes), dtype=np.int64)
+    rows: list[JsonObject] = [
+        {
+            "class": name,
+            "images": int(present[position]),
+            "pixels": int(pixels[position]),
+            "enough": int(present[position]) >= FLOOR_PER_CLASS,
+        }
+        for position, name in enumerate(classes)
+    ]
+    return rows, pixels
+
+
 def measure_regions(
     index: Sequence[MaskIndex],
     load: Callable[[str], ImageRegions],
@@ -363,21 +395,7 @@ def measure_regions(
     size = len(classes) + 1
     matrices = list(stream(used, load, size))
     counts = np.stack(matrices) if matrices else np.zeros((0, size, size), dtype=np.int64)
-    present = np.zeros(len(classes), dtype=np.int64)
-    for item in used:
-        for label in {entry.label for entry in item.references if not entry.difficult}:
-            if label in classes:
-                present[list(classes).index(label)] += 1
-    pixels = counts.sum(axis=(0, 2))[:-1] if len(counts) else np.zeros(len(classes), dtype=np.int64)
-    rows: list[JsonObject] = [
-        {
-            "class": name,
-            "images": int(present[position]),
-            "pixels": int(pixels[position]),
-            "enough": int(present[position]) >= FLOOR_PER_CLASS,
-        }
-        for position, name in enumerate(classes)
-    ]
+    rows, pixels = _class_rows(used, classes, counts)
     result: JsonObject = {
         "source": source,
         "primary": MIOU,

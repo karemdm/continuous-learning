@@ -41,6 +41,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.detection.box_matching import (
     IGNORED,
     MAX_DETECTIONS,
+    ApSummary,
     ClassMatches,
     ImageBoxes,
     interpolated_ap,
@@ -519,6 +520,49 @@ def precision_recall_curve(
     return {"recall": [round(float(x), 4) for x in grid], "precision": [round(x, 4) for x in values]}
 
 
+def measure_classes(
+    rows: list[JsonObject],
+    by_label: dict[str, ClassMatches],
+    summary: ApSummary,
+    weights: np.ndarray,
+    used: Sequence[Grouped],
+    mask: np.ndarray,
+    score_threshold: float,
+) -> tuple[list[np.ndarray], np.ndarray, np.ndarray, np.ndarray]:
+    """Fill the AP, recall and precision of each class at or above the floor, in place in ``rows``.
+
+    Args:
+        rows: one row per class of the reference (``class``, ``enough`` ...).
+        by_label: the matches of each class, by label.
+        summary: the point estimates of the whole evaluation (``summarize``).
+        weights: the bootstrap weights of the images.
+        used: the images evaluated.
+        mask: 1 for a complete image, 0 otherwise.
+        score_threshold: the score from which a prediction counts for recall and precision.
+
+    Returns:
+        The resampled APs of each measured class, and the true positives, false positives and reference
+        boxes of each image, summed over the measured classes.
+    """
+    class_aps: list[np.ndarray] = []
+    tp_all = np.zeros(len(used))
+    fp_all = np.zeros(len(used))
+    ref_all = np.zeros(len(used))
+    for position, row in enumerate(rows):
+        if not row["enough"]:
+            continue
+        match = by_label[str(row["class"])]
+        class_ap = resampled_ap(match, weights)
+        class_aps.append(class_ap)
+        tp, fp = counts_at(match, score_threshold)
+        tp_all, fp_all, ref_all = tp_all + tp, fp_all + fp, ref_all + match.references
+        units = groups_in(used, match.references > 0)
+        row["ap50"] = steady_estimate(class_ap[:, 0], summary.classes[position].ap50, units)
+        row["ap50_95"] = steady_estimate(class_ap.mean(axis=1), summary.classes[position].ap50_95, units)
+        row["recall"], row["precision"] = recall_precision(tp, fp, match.references, mask, weights, used)
+    return class_aps, tp_all, fp_all, ref_all
+
+
 def measure_boxes(
     images: Sequence[ImageBoxes],
     source: str = REFERENCE,
@@ -597,22 +641,9 @@ def measure_boxes(
     )
     by_label = {match.label: match for match in matches}
     mask = complete.astype(np.float64)
-    class_aps: list[np.ndarray] = []
-    tp_all = np.zeros(len(used))
-    fp_all = np.zeros(len(used))
-    ref_all = np.zeros(len(used))
-    for position, row in enumerate(rows):
-        if not row["enough"]:
-            continue
-        match = by_label[str(row["class"])]
-        class_ap = resampled_ap(match, weights)
-        class_aps.append(class_ap)
-        tp, fp = counts_at(match, score_threshold)
-        tp_all, fp_all, ref_all = tp_all + tp, fp_all + fp, ref_all + match.references
-        units = groups_in(used, match.references > 0)
-        row["ap50"] = steady_estimate(class_ap[:, 0], summary.classes[position].ap50, units)
-        row["ap50_95"] = steady_estimate(class_ap.mean(axis=1), summary.classes[position].ap50_95, units)
-        row["recall"], row["precision"] = recall_precision(tp, fp, match.references, mask, weights, used)
+    class_aps, tp_all, fp_all, ref_all = measure_classes(
+        rows, by_label, summary, weights, used, mask, score_threshold
+    )
     if any(not row["enough"] for row in rows):
         result["status"] = NOT_ENOUGH_DATA
         return BoxMeasure(result, image_matches(used, matches, score_threshold))
