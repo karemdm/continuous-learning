@@ -1,21 +1,78 @@
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("shell", "i18n.js")
+
+SETUP = """
+const words = {
+  "ui.count.one": "{count} image", "ui.count.other": "{count} images",
+  "ui.mixed": "{n} {n:image|images} of {total} {total:file|files}",
+};
+globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => words });
+"""
 
 
+@needs_node
 def test_zero_takes_the_plural_form_of_a_count_in_both_languages():
     # pt-BR puts 0 with one, so the task line read "0 imagem · 0 task"
-    script = read_static("js", "shell", "i18n.js")
-    assert 'count === 0 ? "other" : plurals.select(count)' in script
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const shown = {};
+        for (const code of ["en", "pt"]) {
+          await mod.setLanguage(code, false);
+          shown[code] = [0, 1, 2].map((count) => mod.t("ui.count", { count }));
+        }
+        return shown;
+        """,
+    )
+    assert shown["en"] == ["0 images", "1 image", "2 images"]
+    assert shown["pt"] == ["0 images", "1 image", "2 images"]
 
 
+@needs_node
 def test_a_text_chooses_its_words_inline_by_a_count():
-    # "{n} {n:image|images}" reads "1 image"; zero takes the plural, as in the plural keys
-    script = read_static("js", "shell", "i18n.js")
-    assert "choosePlurals(texts[textKey] ?? key, params)" in script
-    assert 'count !== 0 && plurals.select(count) === "one" ? one : other' in script
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await mod.setLanguage("pt", false);
+        return [[0, 1], [1, 5], [2, 1]].map(([n, total]) => mod.t("ui.mixed", { n, total }));
+        """,
+    )
+    assert shown == [
+        "0 images of 1 file",
+        "1 image of 5 files",
+        "2 images of 1 file",
+    ]
 
 
+@needs_node
 def test_a_count_already_written_with_separators_still_picks_the_plural_key():
     # a count passed as "20" or "1,234" must read the .one or .other text, never show the bare key
-    script = read_static("js", "shell", "i18n.js")
-    assert '"count" in params ? countOf(params.count) : Number.NaN' in script
-    assert "Number.isNaN(count) ? key : pluralKey(key, count)" in script
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await mod.setLanguage("en", false);
+        return ["1", "20", "1,234", "1.234"].map((count) => mod.t("ui.count", { count }));
+        """,
+    )
+    assert shown == ["1 image", "20 images", "1,234 images", "1.234 images"]
+
+
+@needs_node
+def test_a_missing_text_shows_its_key_and_a_number_follows_the_language():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        words["ui.score"] = "score {value}";
+        await mod.setLanguage("pt", false);
+        const pt = mod.t("ui.score", { value: 0.78 });
+        await mod.setLanguage("en", false);
+        return [mod.t("ui.absent"), pt, mod.t("ui.score", { value: 0.78 }), mod.hasText("ui.score")];
+        """,
+    )
+    assert shown == ["ui.absent", "score 0,78", "score 0.78", True]

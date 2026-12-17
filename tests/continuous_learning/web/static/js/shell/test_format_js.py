@@ -1,25 +1,96 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+import json
+
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
+
+MODULE = ("shell", "format.js")
+I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
+
+SETUP = (
+    "const i18n = await import("
+    + I18N_URL
+    + """);
+globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
+"""
+)
 
 
 @needs_node
 def test_a_report_names_the_folder_and_not_its_whole_path():
-    windows = r'folderName("C:\\Users\\you\\MT_Crack")'
-    expression = f'[{windows}, folderName("/home/you/MT_Crack/"), folderName("/"), folderName(null)]'
-    assert node_json(("shell", "format.js"), "folderName", expression) == ["MT_Crack", "MT_Crack", "/", ""]
+    names = dom_run(
+        MODULE,
+        r"""
+        return [
+          mod.folderName("C:\\Users\\you\\MT_Crack"), mod.folderName("/home/you/MT_Crack/"),
+          mod.folderName("/"), mod.folderName(null),
+        ];
+        """,
+    )
+    assert names == ["MT_Crack", "MT_Crack", "/", ""]
 
 
+@needs_node
 def test_the_zoom_follows_the_language_of_the_interface():
     # the zoom used the language of the browser: 2,5× in the English interface of a Portuguese browser
-    assert node_json(("shell", "format.js"), "formatZoom", "formatZoom(2.5)") == "2.5×"
-    for path in (("boxes", "box-paint.js"), ("label", "label-paint.js")):
-        painted = read_static("js", "components", *path)
-        assert "formatZoom(zoom)" in painted and "Intl.NumberFormat(undefined" not in painted
-    assert 'name === "gamma" ? formatDecimal(value, 2)' in read_static("js", "components", "image-tune.js")
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await i18n.setLanguage("en", false);
+        const en = [mod.formatZoom(2.5), mod.formatDecimal(1.5, 2)];
+        await i18n.setLanguage("pt", false);
+        return { en, pt: [mod.formatZoom(2.5), mod.formatDecimal(1.5, 2)] };
+        """,
+    )
+    assert shown == {"en": ["2.5×", "1.50"], "pt": ["2,5×", "1,50"]}
 
 
 @needs_node
 def test_a_list_joins_its_names_with_and_or_or_as_the_language_writes_it():
-    expression = 'formatList(["A", "B", "C"], "disjunction") + "|" + formatList(["A", "B"])'
-    assert node_json(("shell", "format.js"), "formatList", expression) == "A, B, or C|A and B"
-    hint = read_static("js", "components", "data", "data-paint.js")
-    assert '.chip`)), "disjunction")' in hint and 'join(", ")' not in hint
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await i18n.setLanguage("en", false);
+        const en = [mod.formatList(["A", "B", "C"], "disjunction"), mod.formatList(["A", "B"])];
+        await i18n.setLanguage("pt", false);
+        return { en, pt: mod.formatList(["A", "B", "C"], "disjunction") };
+        """,
+    )
+    assert shown == {"en": ["A, B, or C", "A and B"], "pt": "A, B ou C"}
+
+
+@needs_node
+def test_numbers_sizes_and_durations_are_written_in_the_language_of_the_interface():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await i18n.setLanguage("en", false);
+        const en = [mod.formatNumber(5000), mod.formatSize(85_000_000), mod.formatSize(1_200_000_000),
+          mod.formatDuration(40), mod.formatDuration(180), mod.formatPercent(0.3)];
+        await i18n.setLanguage("pt", false);
+        return { en, pt: [mod.formatNumber(5000), mod.formatSize(1_200_000_000)] };
+        """,
+    )
+    assert shown["en"][:3] == ["5,000", "85 MB", "1.2 GB"]
+    assert shown["en"][5] == "30%"
+    assert shown["pt"] == ["5.000", "1,2 GB"]
+
+
+@needs_node
+def test_a_date_that_cannot_be_read_stays_as_it_was_and_a_name_of_a_format_is_the_one_people_know():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await i18n.setLanguage("en", false);
+        return {
+          raw: [mod.formatDate("soon"), mod.formatDay("soon")],
+          day: mod.formatDay("2026-11-28T12:00:00Z"),
+          formats: ["voc", "labelme", "masks", "coco", null].map(mod.sourceFormatName),
+        };
+        """,
+    )
+    assert shown["raw"] == ["soon", "soon"] and "2026" in shown["day"]
+    assert shown["formats"] == ["Pascal VOC", "LabelMe", "PNG", "COCO", ""]

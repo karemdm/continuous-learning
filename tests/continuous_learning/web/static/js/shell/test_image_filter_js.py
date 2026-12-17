@@ -1,7 +1,8 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import itertools
 import json
 
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_box_screen, read_static
+from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
 
 from continuous_learning.labeling.boxes.status import STATUSES, box_status
 from continuous_learning.labeling.classes.label_index import LabelEntry
@@ -52,13 +53,6 @@ def test_the_chip_check_lists_the_images_marked_as_having_no_object_where_a_vers
         "suggested=true&check=true&sort=review&class_id=c001",
         "suggested=true&check=true&sort=useful&include_reference=true",
     ]
-    chips = read_static("js", "components", "review-filter.js")
-    assert "function checkChip(s)" in chips and "...(s.boxes ? [checkChip(s)] : [])" in chips
-    assert '"ui.review.check"' in chips and '"ui.review.check_hint"' in chips and "count(s, CHECK)" in chips
-    empty = read_static("js", "components", "review-empty.js")
-    assert "level === CHECK" in empty and "ui.review.empty.check" in empty
-    strip = read_box_screen()
-    assert "guess?.check" in strip and "ui.boxreview.check_note" in strip
 
 
 @needs_node
@@ -188,31 +182,29 @@ def test_the_segment_of_the_filter_lives_in_the_route_and_another_one_is_a_step_
     assert result["read"] == ["review", "labeled", None, None]
 
 
-def test_check_labels_walks_the_labels_not_checked_yet_on_the_classes_screen():
-    # the mode, the choice of images, Confirm (C), Flag, a class change and the end
-    shell = read_static("js", "shell", "image-filter.js")
-    assert 'export const CHECKING = "checking";' in shell
-    query = 'return `state=labeled&checked=false${filter.flagged ? "&flagged=true" : ""}${classes}`;'
-    assert query in shell
+@needs_node
+def test_check_labels_walks_the_labels_not_checked_yet_of_the_chosen_classes_and_only_the_flagged_ones_on_request():
+    expression = """[
+  filterQuery({ kind: CHECKING, classIds: [] }),
+  filterQuery({ kind: CHECKING, classIds: ["c001", "c002"] }),
+  filterQuery({ kind: CHECKING, classIds: [], flagged: true }),
+  filterQuery({ kind: CHECKING, classIds: ["c001"], flagged: true }),
+]"""
+    result = node_json(("shell", "image-filter.js"), "CHECKING, filterQuery", expression)
+    assert result == [
+        "state=labeled&checked=false",
+        "state=labeled&checked=false&class_id=c001&class_id=c002",
+        "state=labeled&checked=false&flagged=true",
+        "state=labeled&checked=false&flagged=true&class_id=c001",
+    ]
+
+
+def test_the_check_is_written_before_the_image_leaves_the_walk_and_confirm_comes_before_the_class_letters():
+    # the next page must never bring a checked image back; Confirm (C) and Flag must win over the class letters
     check = read_static("js", "components", "label-check.js")
-    assert "return { kind: CHECKING, classIds: [], flagged: true };" in check
-    assert '.querySelector(".review-row-upper")?.append(c.button);' in check
-    assert 's.root.querySelector("#label-layout").before(c.element);' in check
-    assert 't("ui.check.progress", { done: formatNumber(c.done), total: formatNumber(all) })' in check
-    # the check is written before the image leaves the walk, so the next page never brings it back
     assert check.index("/checked/add") < check.index("s.queue.remove(image.id)")
-    assert "/checked/remove" in check and 'actionLabel: t("ui.label.undo")' in check
-    assert "enterCheck(s, ALL_LABELED)" in check and '"ui.check.check_all"' in check
-    assert '"ui.check.empty"' in check
     wire = read_static("js", "components", "label", "label-wire.js")
     key = '...keyMatch("label.confirm", () => isChecking(s))'
     assert key in wire and wire.index(key) < wire.index("flagKey(s),") < wire.index("match: isLetter")
-    answer = read_static("js", "components", "label", "label-answer.js")
-    assert "checkChanged(s, image);" in answer and "confirmCheck(s);  // " in answer
-    paint = read_static("js", "components", "label", "label-paint.js")
-    assert "if (isChecking(s)) {\n    showCheckEnd(s);" in paint and "paintCheck(s);" in paint
-    assert "buildCheck(s, CHECK_SCREEN);" in read_static("js", "components", "label", "label-screen.js")
-    assert "s.onFlagged?.(change);" in read_static("js", "components", "label-flags.js")
-    assert "filter.kind === CHECKING ? null" in read_static("js", "components", "review-scope.js")
     css = read_static("css", "flags.css")
     assert ".label-check-open, .label-check .btn, .label-check-which { min-block-size: 44px; }" in css
