@@ -139,6 +139,8 @@ def test_select_all_ticks_every_image_and_deleting_them_all_empties_the_whole_tr
         const one = dialog().querySelector("[role=status]").textContent;
         button("ui.data.trash.delete").click();
         await settle();
+        button("ui.trash.delete").click();
+        await settle();
         const forGood = { post: posts()[0],
           names: rows().map((r) => r.querySelector(".trash-name").textContent) };
         const all = dialog().querySelector(".trash-all-box");
@@ -146,6 +148,8 @@ def test_select_all_ticks_every_image_and_deleting_them_all_empties_the_whole_tr
         all.dispatchEvent(new Event("change", { bubbles: true }));
         const ticked = rows().map((r) => r.querySelector("input").hasAttribute("checked"));
         button("ui.data.trash.delete").click();
+        await settle();
+        button("ui.trash.delete").click();
         await settle();
         return { one, forGood, ticked, empty: posts()[1], rows: rows().length, changed: changed.length,
           hidden: dialog().querySelector(".trash-all").hidden };
@@ -178,3 +182,33 @@ def test_a_refused_change_is_written_in_the_dialog_and_leaves_the_page_alone():
     assert shown["error"] != ""
     assert shown["changed"] == 0 and shown["rows"] == 3 and shown["open"] is True
     assert shown["toast"] == ""
+
+
+@needs_node
+def test_deleting_for_good_asks_first_with_the_count_and_cancel_brings_the_trash_back_with_its_ticks():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        await mod.openTrash(s, () => changed.push(1));
+        tick_box(0);
+        tick_box(1);
+        button("ui.data.trash.delete").click();
+        await settle();
+        const ask = { title: dialog().querySelector(".dialog-title").textContent,
+          text: dialog().querySelector(".dialog-body").textContent,
+          focus: document.activeElement.textContent,
+          danger: dialog().querySelector(".btn-danger").textContent, posts: posts().length };
+        button("ui.close").click();
+        await settle();
+        return { ask, back: dialog().querySelector(".dialog-title").textContent,
+          summary: dialog().querySelector("[role=status]").textContent, posts: posts().length };
+        """,
+    )
+    assert shown["ask"]["title"] == "ui.data.trash.confirm.title"
+    assert "ui.data.trash.confirm.what" in shown["ask"]["text"]
+    assert "ui.trash.confirm.final" in shown["ask"]["text"]
+    assert shown["ask"]["focus"] == "ui.close" and shown["ask"]["danger"] == "ui.trash.delete"
+    assert shown["ask"]["posts"] == 0 and shown["posts"] == 0
+    assert shown["back"] == "ui.data.trash.title"
+    assert shown["summary"] == "ui.data.trash.count ui.data.trash.selected"
