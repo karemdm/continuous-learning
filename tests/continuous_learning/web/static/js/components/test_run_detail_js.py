@@ -1,9 +1,13 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 import re
 
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 from continuous_learning.web.pages import STATIC_DIR
+
+MODULE = ("components", "run-detail.js")
 
 
 @needs_node
@@ -26,27 +30,57 @@ def test_a_detection_run_names_its_steps_and_where_it_stopped():
     assert (box, epochs, reserve, measured) == (True, False, True, False)
 
 
+DRAW = """
+const run = (extra = {}) => ({ state: "done", type: "classification", family: "f", variant: "s", history: [], params: { epochs: 3 }, model: 3, started: 1700000000, ...extra });
+const draw = (found, options = {}) => mod.drawRunDetail(found, { family: undefined, now: 1700000100000, view: { open: false }, stopping: false, onCancel: null, ...options });
+const count = (card, selector) => card.querySelectorAll(selector).length;
+"""
+
+
+@needs_node
 def test_a_run_log_names_a_deleted_version_instead_of_linking_it():
-    detail = read_static("js", "components", "run-detail.js")
-    assert "onOpenModel && hasModel(run.model)" in detail and "ui.models.run.version_deleted" in detail
-    assert "hasVersion: (number) => info.models.some" in read_static("js", "pages", "models.js")
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + """
+        const opened = [];
+        const options = (exists) => ({ onOpenModel: (number) => opened.push(number), hasModel: () => exists });
+        const shapes = [{}, { type: "detection", step: "finding" }];
+        const cards = shapes.map((extra) => [draw(run(extra), options(true)), draw(run(extra), options(false))]);
+        cards.forEach(([linked]) => linked.querySelector(".facts button").click());
+        return { opened, buttons: cards.map(([linked, gone]) => [count(linked, ".facts button"), count(gone, ".facts button"), gone.querySelector(".facts").textContent.includes("ui.models.run.version_deleted")]) };
+        """,
+    )
+    assert shown["opened"] == [3, 3]
+    assert shown["buttons"] == [[1, 0, True], [1, 0, True]]
 
 
+@needs_node
 def test_a_detection_run_card_never_draws_the_epoch_and_loss_tiles():
     """A run of the type detection has the card of steps even before its first step."""
-    assert 'run.type === "detection" || typeof run.step === "string"' in read_static(
-        "js", "components", "run-detail.js"
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + """
+        const cards = [run({ type: "detection", state: "running" }), run({ step: "reading", state: "running" }), run({ state: "running" })];
+        return cards.map((found) => [count(draw(found), ".box-steps"), count(draw(found), ".metrics")]);
+        """,
     )
+    assert shown == [[1, 0], [1, 0], [0, 1]]
 
 
+@needs_node
 def test_a_fine_tuning_calls_its_split_the_checking_examples_and_says_they_are_not_the_measure():
     """One word for the examples set aside while it trains, never "validation"."""
-    detail = read_static("js", "components", "run-detail.js")
-    assert "...splitNote(run.split)" in detail and "ui.models.run.split_why" in detail
-    assert 'family?.approach === "finetune" ? splitNote(run.split)' in read_static(
-        "js", "components", "run-list.js"
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + """
+        const split = { train: 8, validation: 2 };
+        return [count(draw(run({ split })), ".run-split-note"), count(draw(run()), ".run-split-note")];
+        """,
     )
-    assert "splitNote(card.split)" in read_static("js", "components", "version-card.js")
+    assert shown == [1, 0]
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         for key, text in texts.items():
@@ -71,13 +105,23 @@ def test_a_segmentation_run_says_what_it_learned_and_measured_by_its_output():
     assert empty["reserve"] is True and "maskrun" in empty["learned"]
 
 
-def test_a_version_and_a_run_show_the_warnings_kept_and_the_batch_used():
-    """The cards say the warnings of a version in words, and the parameters the batch used."""
-    detail = read_static("js", "components", "run-detail.js")
-    assert "const used = run.params_used ?? {};" in detail and '"ui.models.param.used"' in detail
-    assert detail.count("...warningNotes(run.warned)") == 2  # the run cards of Train
-    assert "...warningNotes(card.warned)" in read_static("js", "components", "version-card.js")
-    assert "...warningNotes(run.warned)" in read_static("js", "components", "run-list.js")
+@needs_node
+def test_a_run_card_shows_the_warnings_kept_and_the_batch_used_in_both_shapes():
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + """
+        const warned = [{ code: "batch_reduced", params: { batch_size: 2, asked: 4 }, count: 1 }];
+        const extra = { warned, params: { batch_size: 4 }, params_used: { batch_size: 2 } };
+        return [run(extra), run({ ...extra, type: "detection", step: "finding" })].map((found) => {
+          const card = draw(found);
+          const rows = card.querySelectorAll(".run-params dd").map((cell) => cell.textContent);
+          return [count(card, ".run-warning"), rows];
+        });
+        """,
+    )
+    assert [count for count, _ in shown] == [1, 1]
+    assert all(rows[0].startswith("ui.models.param.used") for _, rows in shown)
 
 
 @needs_node
