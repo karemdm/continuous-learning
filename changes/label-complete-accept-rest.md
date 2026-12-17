@@ -1,0 +1,1 @@
+- Label: Mark complete on an image whose only open suggestions are Likely ones asks once and can accept them and mark the image in one click; Uncertain or hidden suggestions still have to be answered first. A selected suggestion shows one frame (its dashed line with handles) instead of a second ring.

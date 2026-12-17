@@ -7,7 +7,7 @@ import { t } from "../../shell/i18n.js";
 import { cycleIndex } from "../boxes/box-geometry.js";
 import { clickTarget } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
-import { acceptable, acceptAll, answer, following, open, refresh, select, undo } from "../review/review-answers.js";
+import { acceptable, acceptAll, answer, following, open, refresh, select, settled, undo } from "../review/review-answers.js";
 import { classIdOf, reachable, scored, shown, waiting } from "./review-derived.js";
 import { describe, paintHover, render } from "./review-draw.js";
 import { heldAt } from "./review-pointer.js";
@@ -106,6 +106,7 @@ export function reviewAnswerApi(s) {
   return {
     acceptable: () => acceptable(s).length,
     acceptAll: (...args) => acceptAll(s, ...args),
+    settled: (id) => settled(s, id),
     count: () => waiting(s).length,
     selected: () => s.items.find((entry) => entry.id === s.selectedId && !entry.pending) ?? null,
     index: () => waiting(s).findIndex((entry) => entry.id === s.selectedId),

@@ -6,7 +6,7 @@
 import { clampBox, cycleIndex, resizeBox } from "./box-geometry.js";
 import { boxesUnder, clickTarget } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
-import { acceptAll, acceptable, answer, following, open, refresh, select, undo } from "../review/review-answers.js";
+import { acceptAll, acceptable, answer, following, open, refresh, select, settled, undo } from "../review/review-answers.js";
 import { setBox } from "./box-review-drag.js";
 import { boxOf, classIdOf, minH, minW, onScreen, reachable, shown, waiting } from "./box-review-state.js";
 import { describe, paintHover, render } from "./box-review-view.js";
@@ -432,6 +432,7 @@ export const REVIEW_API = {
   tally,
   acceptable: acceptableCount,
   acceptAll,
+  settled,
   count: waitingCount,
   selected: selectedItem,
   index: selectedIndex,

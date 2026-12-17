@@ -60,7 +60,7 @@ function bind(s, table) {
  * @param {Function} [options.onHover] - called with the id of the hovered suggestion, or null.
  * @returns {Object} the review: `open`, `prefetch`, `clear`, `setImage`, `setZoom`, `setPeek`, `setThreshold`, `setLevels`, `tally`,
  *   `count`, `selected`, `index`, `active`, `editing`, `setEditing`, `walk`, `select`, `accept`, `reject`,
- *   `rejectOne`, `acceptable`, `acceptAll`, `setClass`, `nudge`, `resizeBy`, `look`, `list`, `setHidden`, `setHover`, `describeOne`,
+ *   `rejectOne`, `acceptable`, `acceptAll`, `settled`, `setClass`, `nudge`, `resizeBy`, `look`, `list`, `setHidden`, `setHover`, `describeOne`,
  *   `redraw`, `undo`, `canUndo`, `forgetUndo` and `refresh`.
  */
 export function createBoxReview({ host, projectId, type, session, classOf, imageId, onChange, onSaved, onChanged, announce, onPick = noop, onHover = noop }) {

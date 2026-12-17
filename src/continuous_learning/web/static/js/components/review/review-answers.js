@@ -250,6 +250,16 @@ function chain(s, id, task) {
 }
 
 /**
+ * Wait until the answers already sent for an image reached the server (or came back refused).
+ * @param {Object} s - the state of the review.
+ * @param {string} id - the image.
+ * @returns {Promise<void>} resolves when the last answer of the image is settled.
+ */
+export function settled(s, id) {
+  return s.chains.get(id) ?? Promise.resolve();
+}
+
+/**
  * Answer the selected suggestion: Accept (as it is on screen, so a changed one is `corrected`) or Reject.
  * @param {Object} s - the state of the review.
  * @param {boolean} reject - true for Reject.

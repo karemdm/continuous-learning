@@ -193,3 +193,42 @@ def test_undo_goes_back_to_the_image_marked_complete_when_the_next_one_has_nothi
         """,
     )
     assert shown == ["done", None, None]
+
+
+@needs_node
+def test_mark_complete_with_only_likely_suggestions_left_asks_then_accepts_them_and_marks_the_image():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const run = (likely, total) => {
+          const accepted = [];
+          let open = total;
+          const s = make({
+            autoAdvance: false,
+            review: soft({
+              selected: () => null, list: () => [], count: () => 0, active: () => false, canUndo: () => false,
+              tally: () => ({ shown: open, total: open }),
+              acceptable: () => Math.min(likely, open),
+              acceptAll: () => { accepted.push(open); const n = open; open = 0; return n; },
+              settled: async () => {},
+            }),
+          });
+          mod.toggleComplete(s);
+          return { s, accepted };
+        };
+        const mixed = run(1, 2);
+        const toast = toasts.querySelectorAll(".toast-message").map((n) => n.textContent.trim());
+        const noDialog = document.body.querySelector("dialog") === null;
+        const likely = run(2, 2);
+        const d = document.body.querySelector("dialog");
+        const asked = [d.querySelector(".dialog-title").textContent, calls.slice()];
+        d.querySelector(".dialog-foot .btn-primary").click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return [toast, noDialog, mixed.accepted, asked, likely.accepted, calls];
+        """,
+    )
+    toast, no_dialog, mixed, asked, accepted, calls = shown
+    assert toast == ["ui.boxes.complete.pending.shown"] and no_dialog and mixed == []
+    assert asked == ["ui.boxes.complete.rest.title", []]
+    assert accepted == [2] and "change" in calls

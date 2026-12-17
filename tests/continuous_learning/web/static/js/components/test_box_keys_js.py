@@ -31,14 +31,18 @@ def test_mark_complete_waits_while_a_suggestion_of_the_image_has_no_answer():
     """Complete left the suggestion pending, so the image was complete and still in To review."""
     expression = (
         "[completeBlocker(true, {shown: 1, total: 1}), completeBlocker(true, {shown: 0, total: 2}),"
-        " completeBlocker(true, {shown: 0, total: 0}), completeBlocker(false, {shown: 1, total: 1})]"
+        " completeBlocker(true, {shown: 0, total: 0}), completeBlocker(false, {shown: 1, total: 1}),"
+        " completeBlocker(true, {shown: 2, total: 2, acceptable: 2}),"
+        " completeBlocker(true, {shown: 2, total: 2, acceptable: 1})]"
     )
     shown = node_json(("components", "box-keys.js"), "completeBlocker", expression)
-    assert shown == ["shown", "hidden", None, None]
+    assert shown == ["shown", "hidden", None, None, "likely", "shown"]
     screen = read_box_screen()
-    assert "completeBlocker(complete, s.review.tally())" in screen
+    assert "completeBlocker(complete, tally)" in screen
     for language in ("en", "pt"):
         words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         for blocker in ("shown", "hidden"):
             for form in ("one", "other"):
                 assert "{count}" in words[f"ui.boxes.complete.pending.{blocker}.{form}"]
+        for part in ("title", "body"):
+            assert "{count}" in words[f"ui.boxes.complete.rest.{part}.other"]
