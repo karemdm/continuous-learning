@@ -1,25 +1,63 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
 
 from continuous_learning.core.errors import texts
 
+MODULE = ("components", "export-dialog.js")
 
+SETUP = """
+const asked = [];
+let answer = null;
+const waiting = [];
+globalThis.fetch = (url, init) => {
+  asked.push([init?.method ?? "GET", String(url), init?.body ? JSON.parse(init.body) : null]);
+  const reply = { ok: true, status: 200, headers: new Headers(), json: async () => answer ?? { id: "job1" } };
+  return String(url).endsWith("/labels/summary") ? new Promise((done) => waiting.push(() => done(reply))) : Promise.resolve(reply);
+};
+const open = (type, extra = {}) => mod.openExportDialog({ project: { id: "p1", name: "P", type }, onStarted() {}, ...extra });
+const dialog = () => document.querySelector("dialog");
+"""
+
+
+@needs_node
 def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_state():
-    dialog = read_static("js", "components", "export-dialog.js")
-    assert "hidden: !counts?.status" in dialog and "ui.export.states" in dialog
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const returned = open("detection");
+        const states = dialog().querySelector(".export-states");
+        const before = { hidden: states.hidden, asked: asked.map(([, url]) => url) };
+        answer = { total_images: 9, labeled: 6, status: { in_progress: 1, complete: 4, no_object: 1 } };
+        waiting.forEach((done) => done());
+        await tick();
+        return { returned: returned === undefined, before, after: [states.hidden, states.textContent] };
+        """,
+    )
+    # the dialog opens at once and the counts arrive after it
+    assert shown["returned"] is True
+    assert shown["before"] == {"hidden": True, "asked": ["/api/projects/p1/types/detection/labels/summary"]}
+    assert shown["after"] == [False, "ui.export.states"]
     for lang in ("en", "pt"):
         text = texts(lang)["ui.export.states"]
         assert "{progress}" in text and "{complete}" in text and "{none}" in text
 
 
+@needs_node
 def test_the_export_dialog_opens_at_once_and_speaks_plainly():
     """The counts arrive after the dialog opened; no ImageFolder, no unrelated example path."""
-    dialog = read_static("js", "components", "export-dialog.js")
-    assert (
-        "export function openExportDialog(" in dialog
-        and "export async function openExportDialog(" not in dialog
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        open("classification");
+        const hint = dialog().querySelector('label[for="export-scope-selected"] .export-hint').textContent;
+        const lines = dialog().querySelectorAll("p.muted").map((line) => line.textContent);
+        return { open: dialog() !== null, hint, plain: lines.includes("ui.export.never_plain") };
+        """,
     )
-    assert dialog.index("const dialog = openDialog(") < dialog.index("/labels/summary")
-    assert 't("ui.export.selected_none")' in dialog and 't("ui.export.never_plain")' in dialog
+    assert shown == {"open": True, "hint": "ui.export.selected_none", "plain": True}
     for lang in ("en", "pt"):
         words = texts(lang)
         for key in ("ui.export.menu.folders", "ui.export.layout.folders", "ui.export.menu.csv"):
@@ -31,12 +69,38 @@ def test_the_export_dialog_opens_at_once_and_speaks_plainly():
         )
 
 
+@needs_node
 def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_its_formats():
-    dialog = read_static("js", "components", "export-dialog.js")
-    assert 'instance: ["coco", "yolo", "cvat", "labelme", "masks"]' in dialog
-    assert 'semantic: ["masks", "mask_classes"]' in dialog
-    assert "export function startOutput(" in dialog and "output: chosen.output" in dialog
-    assert "button.hidden = s.shapes && !OUTPUT_FORMATS[chosen.output]" in dialog
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        open("segmentation", { layout: "coco" });
+        const offered = () => dialog().querySelectorAll(".segmented button").filter((button) => !button.hidden).map((button) => button.dataset.format);
+        const instance = offered();
+        const semantic = dialog().querySelector("#export-output-semantic");
+        semantic.checked = true;
+        semantic.dispatchEvent(new Event("change"));
+        const after = offered();
+        dialog().querySelector("#export-folder").value = "C:/out";
+        dialog().querySelector(".dialog-foot .btn-primary").click();
+        await tick();
+        const sent = asked.find(([method]) => method === "POST")[2];
+        return {
+          formats: mod.OUTPUT_FORMATS, instance, after, sent: [sent.output, sent.format],
+          start: [mod.startOutput("coco", "semantic"), mod.startOutput("mask_classes", "instance"), mod.startOutput("masks", "semantic")],
+        };
+        """,
+    )
+    assert shown["formats"] == {
+        "instance": ["coco", "yolo", "cvat", "labelme", "masks"],
+        "semantic": ["masks", "mask_classes"],
+    }
+    assert shown["instance"] == ["coco", "yolo", "cvat", "labelme", "masks"]
+    assert shown["after"] == ["masks", "mask_classes"]
+    # a format that does not write the output gives way to the first that does
+    assert shown["sent"] == ["semantic", "masks"]
+    assert shown["start"] == ["instance", "semantic", "semantic"]
     for lang in ("en", "pt"):
         words = texts(lang)
         for key in ("title", "instance", "instance_hint", "semantic", "semantic_hint"):

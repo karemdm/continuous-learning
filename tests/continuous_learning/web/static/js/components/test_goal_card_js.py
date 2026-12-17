@@ -1,13 +1,42 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
 
 from continuous_learning.web.pages import STATIC_DIR
 
+MODULE = ("components", "goal-card.js")
+PROJECT_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "current-project.js").as_uri())
 
+SETUP = (
+    """
+const projects = await import("""
+    + PROJECT_URL
+    + """);
+projects.setCurrentProject({ id: "p1", name: "P" });
+const classes = [{ id: "a", name: "A", color: "#ff0000" }, { id: "b", name: "B", color: "#00ff00" }];
+const draw = (unlabeled) => {
+  const host = document.createElement("section");
+  mod.drawGoalCard(host, { project: { id: "p1", type: "classification" }, classes, counts: { a: 5, b: 2 }, goal: 5, pace: null, unlabeled });
+  return host;
+};
+const links = (host) => host.querySelectorAll(".goal-list .btn").map((link) => [link.localName, link.textContent, link.getAttribute("href")]);
+"""
+)
+
+
+@needs_node
 def test_the_progress_card_says_what_it_counts_and_what_the_goal_sets():
-    code = read_static("js", "components", "goal-card.js")
-    assert 'el("p", { class: "muted goal-hint", text: t("ui.goal.hint") })' in code
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const host = draw(3);
+        return [host.querySelector(".goal-hint").textContent, host.querySelector(".goal-project .goal-count").textContent];
+        """,
+    )
+    assert shown == ["ui.goal.hint", "ui.goal.of"]
     for language, words in (
         ("en", ("once for each class", "never changes learning")),
         ("pt", ("uma vez para cada classe", "nunca muda o aprendizado")),
@@ -18,14 +47,29 @@ def test_the_progress_card_says_what_it_counts_and_what_the_goal_sets():
         assert all(word in hint for word in words)
 
 
+@needs_node
 def test_the_progress_card_is_the_one_table_of_the_classes_and_links_to_data_when_nothing_is_left_to_label():
-    code = read_static("js", "components", "goal-card.js")
-    assert 'href: sectionHref("settings") }, t("ui.project.manage_classes"))' in code
-    assert (
-        "if (unlabeled === 0) {" in code
-        and 'href: sectionHref("data")' in code
-        and 't("ui.data.add")' in code
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const host = draw(3);
+        const manage = host.querySelector(".section-head a");
+        return {
+          manage: [manage.textContent, manage.getAttribute("href")],
+          rows: host.querySelectorAll(".goal-row .goal-name-text").map((name) => name.textContent),
+          some: links(host), none: links(draw(0)),
+        };
+        """,
     )
+    assert shown["manage"] == ["ui.project.manage_classes", "#/p/p1/settings"]
+    assert shown["rows"] == ["A", "B"]
+    # only the class under the goal has a link: to Label while images are left, to Data when none is
+    assert shown["some"] == [["button", "ui.goal.label_class", None]]
+    assert shown["none"] == [["a", "ui.data.add", "#/p/p1/data"]]
+
+
+def test_the_project_summary_counts_the_images_left_to_label_for_the_card():
     summary = read_static("js", "components", "project-summary.js")
     assert "const unlabeled = Math.max(0, labelableImages(images, references) - numbers.labeled);" in summary
     assert "if (progress && project.classes.length > 0) {" in summary and "classes.hidden = true;" in summary

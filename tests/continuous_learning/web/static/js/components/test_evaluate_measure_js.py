@@ -1,34 +1,47 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
 
 from continuous_learning.web.pages import STATIC_DIR
 
+MODULE = ("components", "evaluate-measure.js")
 
+
+@needs_node
 def test_an_anomaly_measure_with_not_enough_data_has_no_class_list_and_says_both_counts():
-    code = (STATIC_DIR / "js" / "components" / "evaluate-measure.js").read_text(encoding="utf-8")
-    anomaly = code.index("Array.isArray(measure.classes)")
-    assert anomaly < code.index(
-        "measure.classes.filter"
-    )  # the anomaly measure is answered before the class list
-    assert "ui.models.versions.not_enough_anomaly" in code[anomaly : code.index("measure.classes.filter")]
-
-
-def test_an_anomaly_measure_is_drawn_before_any_score_of_a_classification_is_read():
-    code = (STATIC_DIR / "js" / "components" / "evaluate-measure.js").read_text(encoding="utf-8")
-    auroc = code.index("if (measure.auroc)")
-    assert auroc < code.index(
-        'tile(t("ui.evaluate.macro"), "macro_f1")'
-    )  # macro-F1 is not in an anomaly measure
-    assert (
-        "drawAnomalyMeasure(card, [intervalHow(measure), similarNote(measure)])" in code[auroc : auroc + 400]
+    shown = dom_run(
+        MODULE,
+        """
+        const drawn = mod.drawMeasure({ measure: { status: "not_enough_data", normal: 3, abnormal: 1, floor: 10 } }, [], { mode: "count" }, () => {});
+        return [drawn.querySelector("[role=status]").textContent, drawn.querySelectorAll("table").length];
+        """,
     )
+    assert shown == ["ui.models.versions.not_enough_anomaly", 0]
+
+
+@needs_node
+def test_an_anomaly_measure_is_drawn_before_any_score_of_a_classification_is_read():
+    shown = dom_run(
+        MODULE,
+        """
+        const share = { hits: 6, n: 12, value: 0.5, low: 0.2, high: 0.8 };
+        const measure = { status: "measured", n: 30, auroc: { value: 0.9, low: 0.8, high: 0.95 }, at_threshold: { defects_found: share, normal_flagged: share } };
+        const drawn = mod.drawMeasure({ measure }, [], { mode: "count" }, () => {});  // no macro_f1 in an anomaly measure
+        return [drawn.querySelectorAll(".metric-label").map((label) => label.textContent), drawn.querySelector("details.anomaly-rank") !== null];
+        """,
+    )
+    assert shown == [
+        ["ui.evaluate.anomaly.found", "ui.evaluate.anomaly.flagged", "ui.models.compare.auroc"],
+        True,
+    ]
 
 
 @needs_node
 def test_an_anomaly_version_that_misses_most_defects_says_so_before_making_it_current():
     steps = node_json(
-        ("components", "evaluate-measure.js"),
+        MODULE,
         "evaluateNext",
         "[evaluateNext({status: 'measured', shown: 2, current: 1, measured: 1, missed: true}),"
         " evaluateNext({status: 'none', shown: 2, current: 1, measured: 0, missed: true}),"
@@ -52,9 +65,7 @@ def test_evaluate_says_how_many_likely_answers_are_right_and_suggests_one_next_s
         " ['unscored', 1, 1, 1], ['measured', 1, 1, 1], ['measured', 2, 2, 2]]"
         ".map(([status, shown, current, measured]) => evaluateNext({status, shown, current, measured}))]"
     )
-    perfect, almost, few, verdicts, ranged, steps = node_json(
-        ("components", "evaluate-measure.js"), "evaluateNext, likelyText", expression
-    )
+    perfect, almost, few, verdicts, ranged, steps = node_json(MODULE, "evaluateNext, likelyText", expression)
     assert perfect["params"] == {"n": "58", "share": "97%", "right": "58", "accuracy": "100%", "dont": "2"}
     assert (almost["params"]["right"], almost["params"]["accuracy"]) == (
         "199",
@@ -86,15 +97,22 @@ def test_evaluate_says_how_many_likely_answers_are_right_and_suggests_one_next_s
             and "{right}" in texts["ui.evaluate.measure.likely_few"]
         )
         assert not texts["ui.evaluate.curve.axis"].startswith("x:")
+
+
+def test_evaluate_ends_with_the_next_step():
     evaluate = read_static("js", "pages", "evaluate.js")
     assert "nextHost" in evaluate and "drawNext(project, card, data.suggesting, cards)" in evaluate
 
 
+@needs_node
 def test_the_bar_of_a_class_kept_to_measure_fills_to_the_floor_and_warns_below_it():
-    code = read_static("js", "components", "evaluate-measure.js")
-    assert "export function floorBar(count, floor, name)" in code
-    assert "max: String(floor), value: String(Math.min(count, floor))" in code
-    assert '" is-below"' in code and "floorBar(count, floor, item.name)" in code
-    assert (
-        "Math.max(...Object.values(reference.per_class)" not in code
-    )  # no scale relative to the largest class
+    shown = dom_run(
+        MODULE,
+        """
+        const classes = [{ id: "a", name: "A", color: "#ff0000" }, { id: "b", name: "B", color: "#00ff00" }];
+        const drawn = mod.drawReferenceSet({ total: 260, per_class: { a: 250, b: 10 }, paired: 0 }, classes, 20);
+        return drawn.querySelectorAll("progress").map((bar) => [bar.className, bar.getAttribute("max"), bar.getAttribute("value"), bar.getAttribute("aria-label")]);
+        """,
+    )
+    # the scale is the floor, never the largest class
+    assert shown == [["mini-bar", "20", "20", "A"], ["mini-bar is-below", "20", "10", "B"]]

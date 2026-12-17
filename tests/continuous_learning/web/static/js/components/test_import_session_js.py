@@ -1,12 +1,68 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+import json
+
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
+
+MODULE = ("components", "import-session.js")
+
+UPLOAD = """
+const sent = [];
+const asked = [];
+globalThis.XMLHttpRequest = class {
+  constructor() { this.listeners = {}; this.upload = { addEventListener: () => {} }; }
+  open() {}
+  setRequestHeader() {}
+  addEventListener(name, listener) { this.listeners[name] = listener; }
+  abort() {}
+  send(form) {
+    const fields = {};
+    for (const [name, value] of form.entries()) {
+      if (name !== "files" && name !== "paths") fields[name] = value;
+    }
+    sent.push(fields);
+    this.status = 200;
+    this.responseText = JSON.stringify({ id: "j" + sent.length });
+    this.listeners.load();
+  }
+};
+globalThis.fetch = async (url, init = {}) => {
+  asked.push([init.method ?? "GET", url, init.body ? JSON.parse(init.body) : null]);
+  const number = Number(String(url).split("/j").pop());
+  const job = { id: "j" + number, state: number === 2 ? SECOND_STATE : "done", params: { source: "upload" },
+    progress: { done: 1, total: 1 },
+    result: { counts: { added: 1 }, task: { id: 4, name: "A", images: 1, open: true } } };
+  return { ok: true, status: 200, headers: new Headers(), json: async () => job };
+};
+const files = Array.from({ length: 201 }, (_, i) => new File(["x"], "f" + i + ".jpg"));
+const upload = mod.uploadFiles("p1", files,
+  { onChange: () => {}, signal: new AbortController().signal, taskName: "A", jobSize: 20 });
+await upload.finished;
+return { sent, closed: asked.filter(([method]) => method === "PATCH") };
+"""
 
 
-def test_uploads_follow_the_open_task_close_protocol():
-    session = read_static("js", "components", "import-session.js")
-    assert "batchFields({ taskId, last: index === batches.length - 1" in session
-    assert "body: { open: false }" in session  # a cancelled or failed upload closes the task it opened
-    upload = read_static("js", "shell", "upload.js")
-    assert "value !== null && value !== undefined" in upload
+def run_upload(second_state):
+    """Upload 201 files (two batches) whose second import job ends in `second_state`."""
+    return dom_run(MODULE, f"const SECOND_STATE = {json.dumps(second_state)};\n" + UPLOAD)
+
+
+@needs_node
+def test_uploads_open_the_task_with_the_first_batch_and_close_it_with_the_last():
+    result = run_upload("done")
+    first, last = result["sent"]
+    assert first == {"detect_masks": "true", "task_name": "A", "job_size": "20", "open": "true"}
+    assert last == {
+        "detect_masks": "true",
+        "task": "4",
+    }  # empty fields are not sent; no `open` closes the task
+    assert result["closed"] == []
+
+
+@needs_node
+def test_a_failed_upload_closes_the_task_it_opened():
+    result = run_upload("failed")
+    assert len(result["sent"]) == 2
+    assert result["closed"] == [["PATCH", "/api/projects/p1/tasks/4", {"open": False}]]
 
 
 @needs_node
