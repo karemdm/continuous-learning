@@ -112,6 +112,19 @@ def test_an_environment_the_app_does_not_manage_has_no_buttons_and_explains_why_
 
 
 @needs_node
+def test_an_environment_that_runs_with_the_app_gives_its_own_reason_for_no_remove_buttons():
+    script = (
+        SETUP
+        + """
+    ml = { kind: "server", python: "", extras: [{ id: "ml", families: [] }] };
+    const { page } = await load();
+    return page.querySelector('[data-storage-block="components"] p.muted').textContent;
+    """
+    )
+    assert dom_run(MODULE, script) == "ui.components.help_server"
+
+
+@needs_node
 def test_each_component_row_names_the_families_that_use_it_and_unknown_extras_show_their_id():
     script = (
         SETUP

@@ -1656,6 +1656,7 @@
   "ui.components.title": "Componentes instalados",
   "ui.components.help": "Componentes adicionais que as famílias precisam. Remova os que você não usa.",
   "ui.components.help_fixed": "Componentes adicionais que as famílias precisam. Este ambiente não é gerenciado pelo app, então eles não podem ser removidos aqui.",
+  "ui.components.help_server": "Componentes adicionais que as famílias precisam. Este ambiente roda com o app, então eles não podem ser removidos aqui.",
   "ui.components.empty": "Nenhum componente adicional está instalado.",
   "ui.components.search": "Buscar componentes ou famílias",
   "ui.components.no_match": "Nenhum componente encontrado.",

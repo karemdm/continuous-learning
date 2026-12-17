@@ -19,6 +19,13 @@ const REBUILD = "rebuild";
 const DELETE = "delete";
 const ENV_JOBS = ["ml_env_rebuild", "ml_env_delete", "ml_env_create"];
 const ACTIVE = ["queued", "running"];
+/** The help of the installed components by the kind of environment: why the rows can or cannot be removed. */
+const HELP_KEYS = {
+  managed: "ui.components.help",
+  server: "ui.components.help_server",
+  external: "ui.components.help_fixed",
+};
+
 /** Names of the extras for a person; an extra that is not here shows under its own id. */
 const KNOWN_EXTRAS = ["ml", "sam", "mobilesam", "samhq", "onnx", "dfine", "deimv2", "owl", "seggpt", "rfdetr", "segtrain", "segformer", "maskrcnn", "openclip"];
 /** Families shown in a line before "and N more" (the rest is in the details). */
@@ -294,7 +301,7 @@ function componentsBlock(env, catalogue, { reload, signal }) {
     "div",
     { class: "storage-block", "data-storage-block": "components" },
     el("div", { class: "storage-head" }, el("h3", { text: t("ui.components.title") })),
-    el("p", { class: "muted", text: t(env.kind === "managed" ? "ui.components.help" : "ui.components.help_fixed") }),
+    el("p", { class: "muted", text: t(HELP_KEYS[env.kind] ?? HELP_KEYS.external) }),
     items.length === 0 ? empty : el("div", {}, many ? search : null, list, none),
   );
 }
