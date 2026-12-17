@@ -8,6 +8,7 @@ from continuous_learning.labeling.review import AnswerBlock
 from continuous_learning.labeling.shapes.mask_answer import (
     PARTS_MAX,
     pieces_of,
+    polygons_of,
     review_many_masks,
     review_mask,
     undo_masks,
@@ -50,11 +51,12 @@ def answer(current, op, batch=False, load=read):
     return review_mask(current, op, batch, STAMP, "img", load)
 
 
-def test_a_mask_nobody_edited_keeps_the_file_of_the_suggestion_and_writes_none():
+def test_an_accepted_mask_becomes_a_polygon_of_its_pixels_and_writes_no_file():
     result = answer(block(suggestion(1)), ReviewOp("s1", "accept"))
     (made,) = result.block.objects
-    assert made["png"] == "masks/img/s1-abc.png" and result.files == {}
-    assert made["from"]["png"] == made["png"] and made["id"] == "o1"
+    assert made["kind"] == "polygon" and "png" not in made and result.files == {}
+    assert sorted(map(tuple, made["points"])) == [(0.0, 0.0), (0.0, 0.5), (0.5, 0.0), (0.5, 0.5)]
+    assert made["from"]["png"] == "masks/img/s1-abc.png" and made["id"] == "o1"
     assert result.updated == {"by": "confirmed", "at": STAMP, "via": "accept", "suggestion": "s1"}
 
 
@@ -64,13 +66,31 @@ def test_the_ids_of_new_objects_follow_the_ones_the_label_has():
     assert [item["id"] for item in result.block.objects][-1] == "o5"
 
 
-def test_an_edited_mask_writes_a_new_file_and_keeps_the_original_in_from():
+def test_an_edited_mask_becomes_a_polygon_of_the_edit_and_keeps_the_original_in_from():
     edited = pixels(2, 2, 5, 9)
     result = answer(block(suggestion(1)), ReviewOp("s1", "correct", mask=edited))
     (made,) = result.block.objects
+    assert made["kind"] == "polygon" and made["from"]["png"] == "masks/img/s1-abc.png"
+    assert made["source"] == "corrected"
+    assert min(x for x, _ in made["points"]) == pytest.approx(2 / 12, abs=1e-6)
+
+
+def test_a_part_too_complex_for_a_polygon_stays_a_mask_with_its_own_file():
+    sieve = np.ones((150, 150), dtype=bool)
+    for top in range(2, 148, 4):
+        for left in range(2, 148, 4):
+            sieve[top : top + 2, left : left + 2] = False  # over 500 holes
+    assert polygons_of(sieve) is None
+    result = answer(block(suggestion(1)), ReviewOp("s1", "correct", mask=sieve), load=lambda item: sieve)
+    (made,) = result.block.objects
     (name,) = result.files
-    assert made["png"] == f"masks/img/{name}" and made["from"]["png"] == "masks/img/s1-abc.png"
-    assert made["source"] == "corrected" and made["bbox"][0] == pytest.approx(2 / 12, abs=1e-6)
+    assert made["kind"] == "mask" and made["png"] == f"masks/img/{name}"
+
+
+def test_a_traced_polygon_keeps_its_hole():
+    ring = wide(10, 10, 50, 50) & ~wide(20, 20, 30, 30)
+    (made,) = polygons_of(ring)
+    assert len(made["holes"]) == 1 and len(made["points"]) == 4
 
 
 def test_a_region_with_two_parts_makes_two_objects_and_the_batch_marks_them():
@@ -79,8 +99,8 @@ def test_a_region_with_two_parts_makes_two_objects_and_the_batch_marks_them():
         block(suggestion(1, "region")), ReviewOp("s1", "accept"), batch=True, load=lambda item: mask
     )
     assert [item["id"] for item in result.block.objects] == ["o1", "o2"]
-    assert {item["via"] for item in result.block.objects} == {"batch"}
-    assert len(result.files) == 2 and result.block.suggestions == ()
+    assert {(item["kind"], item["via"]) for item in result.block.objects} == {("polygon", "batch")}
+    assert result.files == {} and result.block.suggestions == ()
 
 
 def wide(top, left, bottom, right):
