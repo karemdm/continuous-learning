@@ -51,6 +51,7 @@ from typing import Any
 
 import _common
 import _det_guided
+import _det_references
 import _dino_patches
 import _embedding
 import _matching
@@ -435,32 +436,7 @@ class Family:
             bank: the references (their class ids).
             support: the support images, scored leaving each one out.
         """
-        self.out_dir.mkdir(parents=True, exist_ok=True)
-        with (self.out_dir / SUPPORT_FILE).open("w", encoding="utf-8") as out:
-            for item in support:
-                out.write(json.dumps({"image_id": item.image_id, "boxes": self.box_lines(bank, item)}) + "\n")
-
-    @staticmethod
-    def box_lines(bank: _matching.Bank, item: _matching.SupportImage) -> list[dict[str, Any]]:
-        """Give the boxes of one scored support image in the format of ``boxes.jsonl``.
-
-        Args:
-            bank: the references (their class ids).
-            item: the support image, scored without itself.
-
-        Returns:
-            ``[{bbox, class, score}]`` of the regions with a class, a score of at least ``MIN_SCORE`` and a
-            width.
-        """
-        return [
-            {
-                "bbox": [round(float(value), 6) for value in item.boxes[row]],
-                "class": bank.classes[int(item.labels[row])],
-                "score": round(float(item.scores[row]), 6),
-            }
-            for row in range(len(item.labels))
-            if item.labels[row] >= 0 and item.scores[row] >= MIN_SCORE and item.boxes[row][2] > 0
-        ]
+        _det_references.write_support(self.out_dir / SUPPORT_FILE, bank, support, MIN_SCORE)
 
     def write_references(self, bank: _matching.Bank, tuned: dict[str, float]) -> None:
         """Write the artefact: ``references.json`` (readable) and ``references.npz`` (the vectors).
@@ -469,23 +445,7 @@ class Family:
             bank: the exemplars and negatives.
             tuned: the tuned threshold and NMS IoU.
         """
-        target = self.out_dir / REFERENCES_JSON
-        target.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(
-            target.with_suffix(".npz"),
-            vectors=bank.vectors,
-            labels=bank.labels,
-            negatives=bank.negatives,
-        )
-        counts = {name: int((bank.labels == number).sum()) for number, name in enumerate(bank.classes)}
-        description = {
-            "classes": bank.classes,
-            "exemplars": counts,
-            "negatives": int(bank.negatives.shape[0]),
-            "tuned": tuned,
-            **self.settings(),
-        }
-        target.write_text(json.dumps(description, indent=2), encoding="utf-8")
+        _det_references.write_references(self.out_dir / REFERENCES_JSON, bank, tuned, self.settings())
 
     def settings(self) -> dict[str, int]:
         """Give the settings the references record besides the tuned values.
@@ -506,14 +466,7 @@ class Family:
         """
         started = time.monotonic()
         weights = Path(str(self.inputs["weights"]))  # either file of the artefact names it
-        description = json.loads(weights.with_suffix(".json").read_text(encoding="utf-8"))
-        with np.load(weights.with_suffix(".npz"), allow_pickle=False) as stored:
-            bank = _matching.Bank(
-                [str(name) for name in description["classes"]],
-                stored["vectors"].astype(np.float32),
-                stored["labels"].astype(np.int64),
-                negatives=stored["negatives"].astype(np.float32),
-            )
+        bank = _det_references.read_bank(weights)
         result = self.predict_file(bank, list(self.inputs.get("predict") or []), BOXES_FILE, session)
         return {**result, "cache_hits": self.hits, "predict_seconds": round(time.monotonic() - started, 3)}
 
