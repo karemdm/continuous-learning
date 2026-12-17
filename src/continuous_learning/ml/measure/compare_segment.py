@@ -271,6 +271,38 @@ def instances_result(
     return result
 
 
+def _agreeing_images(
+    entries: Mapping[str, LabelEntry | None],
+    kept_a: KeptMatches,
+    kept_b: KeptMatches,
+    shared: frozenset[str],
+) -> tuple[list[str], list[str]]:
+    """The images both versions were measured on, and those whose reference agrees on the shared classes.
+
+    Args:
+        entries: image id to label index entry.
+        kept_a: the kept matches of version A.
+        kept_b: the kept matches of version B.
+        shared: the classes both versions know.
+
+    Returns:
+        The common images, and among them the ones whose reference counts the same objects of each shared
+        class for both versions.
+    """
+    common = [
+        image_id
+        for image_id in eligible(entries)
+        if image_id in kept_a.references and image_id in kept_b.references
+    ]
+    used = [
+        image_id
+        for image_id in common
+        if {k: v for k, v in kept_a.references[image_id].items() if k in shared}
+        == {k: v for k, v in kept_b.references[image_id].items() if k in shared}
+    ]
+    return common, used
+
+
 def compare_instances(
     card_a: JsonObject,
     card_b: JsonObject,
@@ -313,17 +345,7 @@ def compare_instances(
     shared = classes_a & classes_b
     if not shared:
         raise ModelsNotComparable(first, second, "no_common_classes")
-    common = [
-        image_id
-        for image_id in eligible(entries)
-        if image_id in kept_a.references and image_id in kept_b.references
-    ]
-    used = [
-        image_id
-        for image_id in common
-        if {k: v for k, v in kept_a.references[image_id].items() if k in shared}
-        == {k: v for k, v in kept_b.references[image_id].items() if k in shared}
-    ]
+    common, used = _agreeing_images(entries, kept_a, kept_b, shared)
     position = {image_id: index for index, image_id in enumerate(used)}
     sizes: Counter[str] = Counter()
     for image_id in used:
@@ -355,10 +377,7 @@ def compare_instances(
     result["left_out"] = sum(kept_a.left_out.get(image_id, 0) for image_id in used)
     extra_a, extra_b = (
         {"threshold": number(threshold_a), "recall": number(recall_a)},
-        {
-            "threshold": number(threshold_b),
-            "recall": number(recall_b),
-        },
+        {"threshold": number(threshold_b), "recall": number(recall_b)},
     )
     if any(not row["enough"] for row in rows):
         return {
