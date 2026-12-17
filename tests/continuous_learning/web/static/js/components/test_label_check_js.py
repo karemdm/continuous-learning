@@ -1,18 +1,135 @@
-from tests.continuous_learning.web.page_helpers import read_static
+# ruff: noqa: E501 (lines of JavaScript)
+import json
+
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
 
 from continuous_learning.web.pages import STATIC_DIR
 
+MODULE = ("components", "label-check.js")
+JS = STATIC_DIR / "js"
+URLS = {
+    name: json.dumps(JS.joinpath(*path).as_uri())
+    for name, path in {
+        "links": ("components", "mark-links.js"),
+        "scope": ("components", "review-scope.js"),
+        "filter": ("shell", "image-filter.js"),
+        "project": ("shell", "current-project.js"),
+    }.items()
+}
 
-def test_check_labels_is_one_module_that_every_label_screen_uses():
-    # the screen of boxes, polygons and masks walks the labels with the
-    # same module
-    check = read_static("js", "components", "label-check.js")
-    assert "export function buildCheck(s, screen)" in check
-    assert (
-        "await s.check.screen.settle?.(s, image);" in check
-    )  # a change on its way is saved before the check
-    assert check.index("settle?.(s, image)") < check.index("await markChecked(s, image, true)")
-    assert "openNear(s, removed.index, s.check.screen.showImage)" in check
+# a screen in "Check labels" over three labeled images: the queue, the review filter and what the screen does
+SCREEN = """
+globalThis.location = { hash: "" };
+globalThis.history = { replaceState() {} };
+const toasts = document.createElement("div");
+toasts.setAttribute("id", "toasts");
+document.body.append(toasts);
+const log = [];
+globalThis.fetch = async (url, init = {}) => {
+  const path = String(url);
+  if (init.method === "POST") log.push(`${path.split("/").slice(-2).join("/")} ${JSON.parse(init.body).ids}`);
+  const body = path.endsWith("/marks") ? { not_checked: 2, flagged: 0 } : {};
+  return { ok: true, status: 200, json: async () => body, headers: new Headers() };
+};
+const settle = async () => { for (let i = 0; i < 10; i += 1) await tick(); };
+const items = ["a", "b", "c"].map((id) => ({ id, checked_at: null }));
+let at = 0;
+const queue = {
+  itemAt: (i) => items[i] ?? null, loadMore: async () => {}, current: () => items[at] ?? null,
+  select: (i) => { at = i; log.push(`show ${items[i].id}`); }, indexOfId: (id) => items.findIndex((item) => item.id === id),
+  remove: (id) => { const index = queue.indexOfId(id); items.splice(index, 1); return { index, wasCurrent: index === at }; },
+  restore: (image, index) => { items.splice(index, 0, image); return index; },
+  state: () => ({ total: items.length }), reload() {}, move(step) { at += step; },
+};
+const screen = {
+  showImage: (s, index) => log.push(`show ${index}`), showEmpty: (s, text, action) => log.push(`empty ${text} ${action.label}`),
+  chooseReview() {}, refreshSummary() {}, labeled: () => true, settle: async (s, image) => { await tick(); log.push(`settled ${image.id}`); },
+  name: (s, image) => image.id, help: () => "help", hint: () => "hint",
+};
+const root = document.createElement("div");
+const layout = document.createElement("div");
+layout.setAttribute("id", "label-layout");
+root.append(layout);
+const upper = document.createElement("div");
+upper.className = "review-row-upper";
+const review = document.createElement("div");
+review.append(upper);
+const s = { root, queue, classes: [], project: { id: "p1", type: "detection" }, base: "/api/projects/p1/types/detection", signal: new AbortController().signal,
+  filter: { kind: "labeled", classIds: [] }, reviewFilter: { element: review, set() {} }, filters: { set() {} }, canvas: { element: document.createElement("div") } };
+mod.buildCheck(s, screen);
+"""
+
+
+@needs_node
+def test_check_labels_saves_a_change_on_its_way_then_checks_and_opens_the_next_image():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        mod.enterCheck(s, "all");
+        const button = upper.querySelector(".label-check-open").getAttribute("aria-pressed");
+        await mod.confirmCheck(s);
+        await settle();
+        const after = [...log];
+        const checked = items.map((item) => item.id);
+        const undo = [...toasts.querySelectorAll("button")].find((b) => b.textContent === "ui.label.undo");
+        undo.click();
+        await settle();
+        return { button, after, checked, back: items.map((item) => item.id), undone: log.slice(after.length), bar: root.querySelector(".label-check").hidden };
+        """,
+    )
+    assert shown["button"] == "true" and shown["bar"] is False
+    # a change on its way is saved before the check; the next image takes the place of the checked one
+    assert shown["after"] == ["settled a", "checked/add a", "show b"]
+    assert shown["checked"] == ["b", "c"]
+    assert shown["undone"] == ["checked/remove a", "show a"] and shown["back"] == ["a", "b", "c"]
+
+
+@needs_node
+def test_the_end_of_the_walk_offers_the_labels_still_waiting_elsewhere():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        mod.enterCheck(s, "flagged");
+        await settle();
+        mod.showCheckEnd(s);
+        const flagged = log.at(-1);
+        mod.enterCheck(s, "all");
+        await settle();
+        mod.showCheckEnd(s);
+        return [flagged, log.at(-1)];
+        """,
+    )
+    assert shown == ["empty ui.check.empty ui.check.check_all", "empty ui.check.empty ui.check.leave"]
+
+
+@needs_node
+def test_overview_starts_the_walk_and_label_opens_on_it():
+    shown = dom_run(
+        ("components", "labels-card.js"),
+        f"""
+        globalThis.location = {{ hash: "" }};
+        const links = await import({URLS["links"]});
+        const scope = await import({URLS["scope"]});
+        const filter = await import({URLS["filter"]});
+        const project = await import({URLS["project"]});
+        project.setCurrentProject({{ id: "p1", name: "P" }});
+        const row = (kind, name, count, link) => ({{ name, link }});
+        const rows = links.markRows({{ not_checked: 4, flagged: 0 }}, {{ id: "p1", type: "detection" }}, row);
+        [rows[0].link].flat().find((item) => item.text === "ui.check.open").onClick();
+        const asked = filter.takeRequestedReview("p1");
+        return {{ hash: location.hash, asked, filter: scope.askedFilter({{ classIds: ["c1"] }}, asked) }};
+        """,
+    )
+    assert shown["hash"].endswith("/label")
+    assert shown["asked"] == {"segment": None, "level": None, "includeReference": False, "check": "all"}
+    assert shown["filter"] == {"kind": "checking", "classIds": [], "flagged": False}
+
+
+def test_the_screen_of_boxes_polygons_and_masks_walks_the_labels_with_the_same_module():
+    # the wiring inside the whole screen of boxes, which does not run in Node
     assert not (STATIC_DIR / "js" / "components" / "label" / "label-check.js").exists()
     assert "return openNear(s, index, showImage);" in read_static("js", "components", "label", "label-nav.js")
     screen = read_static("js", "components", "boxes", "box-screen.js")
@@ -32,14 +149,4 @@ def test_check_labels_is_one_module_that_every_label_screen_uses():
     marks = read_static("js", "components", "boxes", "box-marks.js")
     assert marks.count("uncheck(s, image.id);") == 3 and "if (uncheck(s, imageId) &&" in marks
     assert marks.index("uncheck(s, image.id);\n  s.session.change(") > 0
-    # Overview starts the walk and Label opens on it
-    links = read_static("js", "components", "mark-links.js")
-    asked = '{ segment: null, level: null, includeReference: false, check: "all" }'
-    assert f"requestReview(projectId, {asked});" in links
-    assert '{ text: t("ui.check.open"), onClick: () => openCheck(project.id) },' in links
-    assert "return checkFilter(asked.check, []);" in read_static("js", "components", "review-scope.js")
-    card = read_static("js", "components", "labels-card.js")
-    # a type of boxes: the row of the Likely boxes waiting, then the rows of the marks
-    assert "host.hidden = !review && boxes.length === 0 && marks.length === 0;" in card
-    assert "...[links].flat().map(" in card
     assert "export function drawLabels(" not in read_static("js", "components", "project-summary.js")

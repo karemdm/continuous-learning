@@ -1,3 +1,5 @@
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import (
     needs_node,
     node_json,
@@ -8,13 +10,50 @@ from tests.continuous_learning.web.page_helpers import (
 
 from continuous_learning.web.pages import STATIC_DIR
 
+MODULE = ("components", "label-scope.js")
 
+# the server: the labels summary of the project and one page of a task of three images, one kept to measure
+SERVER = """
+const asked = [];
+globalThis.fetch = async (url) => {
+  const path = decodeURIComponent(String(url));
+  asked.push(path);
+  const body = path.includes("/labels/summary") ? { total_images: 20, labeled: 5, unlabeled: 15, per_class: { c1: 5 }, reference: { total: 6 } }
+    : { total: 3, items: [{ id: "a", label: { class_id: "c1" } }, { id: "b", label: null }, { id: "c", label: null, reference: { seen: false } }] };
+  return { ok: true, status: 200, json: async () => body, headers: new Headers() };
+};
+"""
+
+
+@needs_node
 def test_a_label_address_with_no_such_task_or_job_links_back_to_the_label_of_the_project():
     """The error keeps the project and hides the keyboard shortcuts button."""
-    scope = read_static("js", "components", "label-scope.js")
-    assert "export function showLabelError(root, message, projectId, scoped)" in scope
-    assert 'link.href = projectHref(projectId, "label");' in scope
-    assert 'root.querySelector("#label-keys").hidden = true;' in scope
+    shown = dom_run(
+        MODULE,
+        """
+        const page = (scoped) => {
+          const root = document.createElement("div");
+          for (const [tag, id] of [["p", "label-error-text"], ["div", "label-error"], ["button", "label-keys"], ["a", "label-error-link"]]) {
+            const node = document.createElement(tag);
+            node.setAttribute("id", id);
+            root.append(node);
+          }
+          root.querySelector("#label-error").hidden = true;
+          mod.showLabelError(root, "No such job", "p1", scoped);
+          const link = root.querySelector("#label-error-link");
+          return [root.querySelector("#label-error-text").textContent, root.querySelector("#label-error").hidden, root.querySelector("#label-keys").hidden, link.href, link.textContent];
+        };
+        return [page(true), page(false)];
+        """,
+    )
+    scoped, project = shown
+    assert scoped[:3] == ["No such job", False, True]
+    assert scoped[3].endswith("/p1/label") and scoped[4] == "ui.next.open_label"
+    assert project[3:] == ["", ""]  # the whole project: no link back to itself
+
+
+def test_both_label_screens_show_the_error_of_a_scope_that_does_not_exist():
+    # the wiring of the whole screens and the page: no runtime equivalent in Node
     for name in ("label-screen.js", "box-open.js"):
         screen = read_component(name)
         assert "s.project.id, s.scope !== null);" in screen and "showLabelError" in screen, name
@@ -56,11 +95,23 @@ def test_an_image_with_objects_or_marked_complete_counts_as_labeled_in_the_scope
     assert seen == [True, True, True, False, False]
 
 
+@needs_node
 def test_every_progress_counts_against_the_images_a_person_can_label():
-    # the Label header, Overview, Data, the task rows and the jobs leave out the images kept to measure
-    scope = read_static("js", "components", "label-scope.js")
-    assert "export async function readProjectSummary(base)" in scope
-    assert "labelableImages(summary.total_images, summary.reference?.total ?? 0)" in scope
+    # the images kept to measure are not work: the project and a task leave them out
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        const project = await mod.readProjectSummary("/api/projects/p1/types/classification");
+        const task = await mod.readScopeSummary("p1", "classification", { task: 3, job: null });
+        return [[project.total_images, project.unlabeled], [task.total_images, task.labeled, task.unlabeled, task.per_class]];
+        """,
+    )
+    assert shown == [[14, 9], [2, 1, 1, {"c1": 1}]]
+
+
+def test_the_other_screens_count_their_progress_against_the_images_a_person_can_label():
+    # the Label header, Overview, Data, the task rows and the jobs: whole screens that do not run in Node
     for name in ("box-screen.js", "label-screen.js"):
         assert "readProjectSummary(" in read_component(name)
     for name in ("task-list.js", "project-summary.js"):
@@ -69,16 +120,32 @@ def test_every_progress_counts_against_the_images_a_person_can_label():
     assert "progressBar(counts.labeled, work)" in read_static("js", "components", "project-summary.js")
 
 
+@needs_node
 def test_a_label_screen_asks_for_the_summary_once_while_it_opens():
     """The numbers of the scope and the review buckets come from one `labels/summary`."""
-    scope = read_static("js", "components", "label-scope.js")
-    opening = scope.split("export async function readOpening(base, project, scope, classIds, includeHeld)")[1]
-    opening = opening.split("\n}\n")[0]
-    assert opening.count("/labels/summary") == 1 and "summaryQuery(null, classIds, includeHeld)" in opening
-    assert "readLabelSummary(base, scope, classIds, includeHeld)" in opening  # a task or a job: its own scope
-    assert "export function summaryQuery(scope, classIds, includeHeld)" in read_static(
-        "js", "components", "review-scope.js"
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        const base = "/api/projects/p1/types/classification";
+        const project = { id: "p1", type: "classification" };
+        const whole = await mod.readOpening(base, project, null, ["c1"], true);
+        const first = asked.splice(0);
+        const job = await mod.readOpening(base, project, { task: 3, job: 2 }, ["c1"], false);
+        return { first, whole: [whole.summary.total_images, whole.review.total_images], job: asked.filter((path) => path.includes("/labels/summary")), jobTotal: job.summary.total_images };
+        """,
     )
+    assert shown["first"] == [
+        "/api/projects/p1/types/classification/labels/summary?class_id=c1&include_reference=true"
+    ]
+    assert shown["whole"] == [14, 20]  # the scope counts the work; the review keeps the answer as it came
+    # a task or a job: its own scope
+    assert shown["job"] == ["/api/projects/p1/types/classification/labels/summary?task=3&job=2&class_id=c1"]
+    assert shown["jobTotal"] == 2
+
+
+def test_both_label_screens_open_with_one_reading_of_the_summary():
+    # the opening of the whole screens, which do not run in Node
     boxes = read_component("box-open.js")
     open_scope = boxes.split("export async function openScope(s)")[1].split("export function initReview(s)")[
         0

@@ -1,20 +1,64 @@
-from tests.continuous_learning.web.page_helpers import read_label_css, read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_label_css
+
+MODULE = ("components", "label-canvas.js")
+
+CANVAS = """
+globalThis.Image = class { addEventListener() {} };
+const zooms = [];
+const canvas = mod.createLabelCanvas({ onZoom: (zoom) => zooms.push(zoom), onSwipe() {} });
+const frame = canvas.element.querySelector(".canvas-frame");
+const panel = (width, height) => { canvas.element.rect = { left: 0, top: 0, right: width, bottom: height, width, height, x: 0, y: 0 }; };
+const wait = async () => { for (let i = 0; i < 5; i += 1) await tick(); };
+"""
 
 
-def test_the_canvas_has_the_five_layers_in_order_and_the_filter_is_view_only():
-    script = read_static("js", "components", "label-canvas.js")
-    assert 'LAYERS = ["image", "labels", "suggestions", "errors", "heatmap", "handles"]' in script
-    assert 'setAttribute("type", "gamma")' in script and "setTune" in script
+@needs_node
+def test_the_canvas_has_its_layers_in_order_and_the_filter_is_view_only():
+    shown = dom_run(
+        MODULE,
+        CANVAS
+        + """
+        const layers = frame.children.map((layer) => layer.dataset.layer);
+        canvas.setTune({ brightness: 120, contrast: 80, gamma: 2 });
+        const picture = canvas.element.querySelector(".canvas-img");
+        const exponents = canvas.element.querySelectorAll("feFuncR, feFuncG, feFuncB").map((func) => [func.getAttribute("type"), func.getAttribute("exponent")]);
+        const tuned = picture.style.filter;
+        const others = frame.children.slice(1).map((layer) => layer.style.filter ?? "");
+        canvas.setTune(null);
+        return { layers, exponents, tuned, others, plain: picture.style.filter, inImage: picture.parentNode === canvas.layer("image") };
+        """,
+    )
+    assert shown["layers"] == ["image", "labels", "suggestions", "errors", "heatmap", "handles"]
+    assert shown["exponents"] == [["gamma", "0.5"]] * 3
+    assert shown["tuned"].startswith("url(#canvas-gamma-") and shown["tuned"].endswith(
+        "brightness(1.2) contrast(0.8)"
+    )
+    assert shown["others"] == [""] * 5 and shown["plain"] == "" and shown["inImage"] is True
     css = read_label_css()
     assert ".canvas-layer { position: absolute; inset: 0; pointer-events: none; }" in css
 
 
+@needs_node
 def test_the_canvas_fits_the_image_again_when_the_strips_around_it_settle():
-    script = read_static("js", "components", "label-canvas.js")
-    # the frame remembers the panel size it was placed for and checks it on the next animation frame: the
-    # resize observer stays silent when the panel goes back to its size after a passing redraw
-    assert "placedFor = `${box.width}x${box.height}`;" in script
-    assert "s.settling = requestAnimationFrame(() => settled(s));" in script
-    assert "if (`${box.width}x${box.height}` !== s.placedFor) {" in script
-    assert "  s.onZoom(s.zoom);\n  settle(s);\n}" in script
-    assert "new ResizeObserver(() => apply(s)).observe(element);" in script
+    # the panel is measured while the strips around it are redrawn; the resize observer stays silent when it goes
+    # back to its size, so the frame checks the size on the next animation frame
+    shown = dom_run(
+        MODULE,
+        CANVAS
+        + """
+        panel(400, 100);
+        canvas.show({ thumb: "t.jpg", src: "a.jpg", alt: "a", width: 200, height: 200 });
+        const passing = frame.style.blockSize;
+        panel(400, 300);
+        await wait();
+        const settled = [frame.style.blockSize, frame.style.insetInlineStart];
+        const calls = zooms.length;
+        await wait();
+        return { passing, settled, again: zooms.length > 1, steady: zooms.length === calls };
+        """,
+    )
+    assert shown["passing"] == "100px"
+    assert shown["settled"] == ["300px", "50px"] and shown["again"] is True
+    assert shown["steady"] is True  # no redraw while the size holds
