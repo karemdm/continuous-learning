@@ -5,13 +5,12 @@
 
 import { OFFSET_PX } from "./brush-config.js";
 import { brushTarget, onGrid, valuesOfMasks } from "./brush-ring.js";
+import { fillHoles, fillInside } from "./mask-fill.js";
 import { channels } from "./mask-layer.js";
 import {
   bitsExtent,
   bitsFrom,
   combine,
-  fillHoles,
-  fillInside,
   joinBoxes,
   ringOffset,
   smoothPoint,

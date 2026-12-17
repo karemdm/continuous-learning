@@ -250,9 +250,8 @@ RUN_ROWS = """[
 
 
 MASK_NAMES = (
-    "workSize, bitsFrom, unpack, stampSegment, fullResolution, fillHoles, fillInside, combine, bitsHas,"
-    " bitsExtent, maskChanged, stepSize, clampSize, sizeOfSlider, sliderOfSize, presetSize, smoothPoint,"
-    " ringOffset"
+    "workSize, bitsFrom, unpack, stampSegment, fullResolution, combine, bitsHas, bitsExtent, maskChanged,"
+    " stepSize, clampSize, sizeOfSlider, sliderOfSize, presetSize, smoothPoint, ringOffset"
 )
 
 
