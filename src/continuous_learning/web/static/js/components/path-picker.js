@@ -3,8 +3,8 @@
  *
  * A web page cannot read a real path, so the picker asks the server (`GET /api/browse`) to list one folder at a
  * time: it starts at the folder typed in the field (else the home folder), has an up button, a home button and,
- * on Windows, a list of drives. In folder mode "Use this folder" fills the field; in a file mode (CSV, JSON, XML)
- * a click on a file fills it. Typing a path still works: the field is the same input as before and the picker
+ * on Windows, a list of drives. In folder mode the field follows the folder being browsed, so it always shows what
+ * will be imported, and "Use this folder" closes the list; in a file mode (CSV, JSON, XML) a click on a file fills it. Typing a path still works: the field is the same input as before and the picker
  * only writes into it.
  * @module components/path-picker
  */
@@ -144,6 +144,20 @@ function render(s) {
   s.use.hidden = s.mode !== "folder" || data.path === "";
   s.note.textContent = data.truncated ? t("ui.browse.truncated") : (data.entries.length === 0 ? t(s.mode === "folder" ? "ui.browse.empty_folders" : "ui.browse.empty_files") : "");
   s.list.replaceChildren(...data.entries.map((entry) => entryRow(s, entry)));
+  follow(s, data.path);
+}
+
+/**
+ * In folder mode, write the folder being browsed into the field (the list stays open); the drive list writes nothing.
+ * @param {Object} s - the state of the picker.
+ * @param {string} path - the folder shown.
+ */
+function follow(s, path) {
+  if (s.mode !== "folder" || path === "" || s.input.value === path) {
+    return;
+  }
+  s.input.value = path;
+  s.input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 /**
