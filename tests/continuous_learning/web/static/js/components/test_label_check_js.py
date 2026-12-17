@@ -39,7 +39,7 @@ def test_check_labels_is_one_module_that_every_label_screen_uses():
     assert '{ text: t("ui.check.open"), onClick: () => openCheck(project.id) },' in links
     assert "return checkFilter(asked.check, []);" in read_static("js", "components", "review-scope.js")
     card = read_static("js", "components", "labels-card.js")
-    # a type of boxes: only the rows of the marks
-    assert "host.hidden = !review && marks.length === 0;" in card
+    # a type of boxes: the row of the Likely boxes waiting, then the rows of the marks
+    assert "host.hidden = !review && boxes.length === 0 && marks.length === 0;" in card
     assert "...[links].flat().map(" in card
     assert "export function drawLabels(" not in read_static("js", "components", "project-summary.js")
