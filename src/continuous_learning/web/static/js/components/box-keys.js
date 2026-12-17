@@ -27,13 +27,18 @@ export function enterAction({ suggestion, boxSelected, tool }) {
 /**
  * Tell why the image cannot be marked complete yet: suggestions of it wait for an answer.
  * @param {boolean} marking - true when the image would become complete (taking the mark off is always allowed).
- * @param {{shown: number, total: number}} tally - the suggestions of the image that wait, shown by the slider and all.
- * @returns {"shown"|"hidden"|null} some are on screen, all of them are hidden by the slider or the levels, or nothing
- *   stops the mark.
+ * @param {{shown: number, total: number, acceptable?: number}} tally - the suggestions of the image that wait, shown
+ *   by the slider and all, and the Likely ones on screen that "Accept Likely" would answer.
+ * @returns {"likely"|"shown"|"hidden"|null} every one that waits is a Likely one on screen (one click can accept them
+ *   and mark the image), some are on screen, all of them are hidden by the slider or the levels, or nothing stops
+ *   the mark.
  */
 export function completeBlocker(marking, tally) {
   if (!marking || tally.total === 0) {
     return null;
+  }
+  if (tally.acceptable === tally.total) {
+    return "likely";
   }
   return tally.shown > 0 ? "shown" : "hidden";
 }

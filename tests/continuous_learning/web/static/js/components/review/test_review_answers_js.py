@@ -293,3 +293,19 @@ return { urls: requests.map((r) => r.url), body: requests[0].body, said,
     assert shown["undoable"] == []
     assert shown["items"] == 3
     assert shown["forgot"] == ["img1"]
+
+
+@needs_node
+def test_settled_waits_for_the_answers_sent_for_the_image():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+mod.acceptAll(s);
+const before = requests.length;
+await mod.settled(s, "img1");
+return [before, requests.length, await mod.settled(s, "other") ?? null];
+""",
+    )
+
+    assert shown == [0, 1, None]

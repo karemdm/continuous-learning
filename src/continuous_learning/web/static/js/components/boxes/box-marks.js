@@ -56,10 +56,15 @@ export function toggleComplete(s, empty = false) {
     return;
   }
   const complete = !state.complete;
-  const blocker = completeBlocker(complete, s.review.tally());
+  const tally = { ...s.review.tally(), acceptable: s.review.acceptable() };
+  const blocker = completeBlocker(complete, tally);
+  if (blocker === "likely") {
+    askAcceptRest(s, tally.total);
+    return;
+  }
   if (blocker !== null) {
     // a suggestion nobody answered contradicts "nothing else here": answer it first (it stays in To review otherwise)
-    showToast(s.say(`ui.boxes.complete.pending.${blocker}`, { count: s.review.tally().total }), { kind: "error", plain: true, group: "complete-pending" });
+    showToast(s.say(`ui.boxes.complete.pending.${blocker}`, { count: tally.total }), { kind: "error", plain: true, group: "complete-pending" });
     return;
   }
   const held = s.queue.current()?.reference;
@@ -77,6 +82,40 @@ export function toggleComplete(s, empty = false) {
       s.markedId = s.queue.current().id;
       s.queue.move(1);
     }
+  }
+}
+
+/**
+ * Ask before marking complete an image whose suggestions still wait, when every one of them is a Likely one on
+ * screen: one button accepts them and marks the image; Close goes back to answer them one by one.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {number} count - how many suggestions wait.
+ */
+function askAcceptRest(s, count) {
+  const imageId = s.queue.current().id;
+  openDialog({
+    title: s.say("ui.boxes.complete.rest.title", { count }),
+    body: s.say("ui.boxes.complete.rest.body", { count }),
+    actions: [
+      { label: s.say("ui.boxes.complete.rest.confirm", { count }), kind: "primary", onClick: () => acceptRest(s, imageId) },
+    ],
+  });
+}
+
+/**
+ * Accept the Likely suggestions of the image, then mark it complete once the server took them (a refused answer
+ * puts the suggestion back, and the image stays as it was).
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} imageId - the image the dialog was opened on.
+ * @returns {Promise<void>} resolves when the image is marked, or left as it was.
+ */
+async function acceptRest(s, imageId) {
+  if (s.queue.current()?.id !== imageId || s.review.acceptAll() === 0) {
+    return;
+  }
+  await s.review.settled(imageId);
+  if (s.queue.current()?.id === imageId && s.review.tally().total === 0 && !currentState(s)?.complete) {
+    toggleComplete(s);
   }
 }
 

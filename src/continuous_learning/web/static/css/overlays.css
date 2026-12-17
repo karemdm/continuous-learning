@@ -215,15 +215,9 @@
 .sg-box.is-dont_know .sg-dash { stroke-dasharray: calc(var(--k) * 1) calc(var(--k) * 4); stroke-linecap: round; }
 .sg-box:hover .sg-dash, .sg-box.is-hovered .sg-dash, .sg-box.is-selected .sg-dash { stroke-width: calc(var(--k) * 3); }
 .sg-box.is-apart { opacity: var(--overlay-dim); }
+/* the selected suggestion keeps its dashed line, a little thicker, with a light tint and its handles: no extra
+   ring, as a selected box of a person (the dashes still say it is a guess) */
 .sg-box.is-selected { z-index: 2; background: color-mix(in srgb, var(--suggest-on-canvas) 10%, transparent); }
-.sg-box.is-selected::after {
-  content: "";
-  position: absolute;
-  inset: calc(var(--k) * -7.5);
-  border: calc(var(--k) * 1) solid var(--handle-ring);
-  box-shadow: 0 0 0 calc(var(--k) * 2) var(--selected-on-canvas), 0 0 0 calc(var(--k) * 3) var(--handle-fill);
-  pointer-events: none;
-}
 .sg-box > .box-handle { pointer-events: auto; }
 .sg-box:not(.is-selected) > .box-handle { display: none; }
 .sg-tag {
@@ -238,7 +232,6 @@
   pointer-events: none;
 }
 .sg-box:not(.is-selected) > .sg-tag { z-index: 3; }  /* the tag of a box inside the selected one stays above the selected box (z-index 2) */
-.sg-box.is-selected > .sg-tag { margin-block-end: calc(var(--k) * 13); }  /* above the ring */
 .sg-tick { display: none; position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--c); outline: 1px solid var(--handle-fill); transform: scale(calc(1 / var(--zoom, 1))); transform-origin: 0 0; }
 .sg-surface.is-dense .sg-box:not(.is-selected):not(:hover) > .sg-tag { display: none; }
 .sg-surface.is-dense .sg-box:not(.is-selected):not(:hover) > .sg-tick { display: block; }
