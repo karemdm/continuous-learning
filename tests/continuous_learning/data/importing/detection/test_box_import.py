@@ -164,6 +164,15 @@ def test_boxes_of_an_unlisted_image_are_in_the_preview_and_the_report(stack, pid
     assert labels["refused_items"] == [{"image": "", "reason": "box_image_unlisted"}] * 2
 
 
+def test_a_yolo_folder_with_no_names_file_brings_its_boxes_under_classes_named_by_number(stack, pid, yolo):
+    (yolo / "classes.txt").unlink()
+    scan = scan_boxes(yolo, "yolo")
+    assert scan.names == []
+    result = run(stack, pid, scan, [ClassChoice("0", NEW), ClassChoice("1", NEW)], purpose="teach_all")
+    assert sorted(item.name for item in stack[0].get(pid).classes_of(DETECTION)) == ["0", "1"]
+    assert len(boxes_of(stack, pid, "a").objects) == 2 and result.result["labels"]["taught"] > 0
+
+
 def test_a_bad_request_creates_nothing(stack, pid, yolo):
     scan = scan_boxes(yolo, "yolo")
     _, images, labels, classes, scheduler = stack
