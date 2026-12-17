@@ -1,9 +1,51 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 import re
 
-from tests.continuous_learning.web.page_helpers import CATALOG_FILE
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import CATALOG_FILE, needs_node
 
 from continuous_learning.web.pages import STATIC_DIR
+
+MODULE = ("components", "boxes", "box-shortcuts.js")
+HOTKEYS_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri())
+
+SETUP = (
+    """
+const quiet = () => new Proxy(function () {}, {
+  get: (target, key) => (key === Symbol.toPrimitive ? () => 0 : key === "then" ? undefined : quiet()),
+  apply: () => quiet(),
+});
+const hotkeys = await import("""
+    + HOTKEYS_URL
+    + """);
+const done = [];
+const edge = { value: false };
+const make = (over = {}) => new Proxy({
+  shaped: false,
+  say: (key) => key,
+  signal: new AbortController().signal,
+  canvas: { element: document.createElement("div") },
+  review: { count: () => 0, active: () => false, editing: () => false },
+  editor: {
+    atEdge: () => edge.value,
+    walk: (step) => { done.push(["walk", step]); return null; },
+    selected: () => ({ id: "b1" }),
+    nudge: (dx, dy) => done.push(["nudge", dx, dy]),
+    describe: () => "",
+  },
+  draw: { isOpen: () => false },
+  ...over,
+}, { get: (target, key) => (key in target ? target[key] : quiet()) });
+const press = (code, extra = {}) => {
+  const event = { code, key: "", target: document.body, shiftKey: false, ctrlKey: false, metaKey: false,
+    altKey: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...extra };
+  document.listeners.keydown.forEach((fn) => fn(event));
+  return event.defaultPrevented;
+};
+hotkeys.initHotkeys();
+"""
+)
 
 
 def test_the_handlers_take_their_keys_from_the_catalog_and_every_key_is_used_and_named():
@@ -26,3 +68,90 @@ def test_the_handlers_take_their_keys_from_the_catalog_and_every_key_is_used_and
     for name in ("boxes/box-shortcuts.js", "label/label-wire.js"):
         body = (STATIC_DIR / "js" / "components" / name).read_text(encoding="utf-8")
         assert not re.search(r'event\.code === "Key', body), name
+
+
+@needs_node
+def test_tab_walks_the_boxes_until_the_edge_and_then_leaves_the_image_to_the_page():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.registerKeys(make());
+        const inside = press("Tab");
+        const backwards = press("Tab", { shiftKey: true });
+        edge.value = true;
+        const atEdge = press("Tab");
+        return { done, inside, backwards, atEdge };
+        """,
+    )
+    assert shown["done"] == [["walk", 1], ["walk", -1]]
+    assert shown["inside"] is True and shown["backwards"] is True
+    assert shown["atEdge"] is False  # the key keeps its normal job: the focus moves on
+
+
+@needs_node
+def test_the_arrows_nudge_the_selected_box_by_one_pixel_and_ten_with_shift():
+    done = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.registerKeys(make());
+        press("ArrowRight");
+        press("ArrowUp", { shiftKey: true });
+        return done;
+        """,
+    )
+    assert done == [["nudge", 1, 0], ["nudge", 0, -10]]
+
+
+@needs_node
+def test_e_toggles_the_error_layer_only_outside_review_and_not_in_a_segmentation_type():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const toggled = [];
+        const parts = (over) => make({
+          errorLayer: { button: { hidden: false }, toggle: () => toggled.push("errors") },
+          ...over,
+        });
+        const hold = (s, extra = {}) => mod.keydownHeld(s, { code: "KeyE", key: "e", repeat: false,
+          target: document.body, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...extra });
+        hold(parts({}));
+        hold(parts({ review: { active: () => true } }));
+        hold(parts({ shaped: true }));
+        hold(parts({ errorLayer: { button: { hidden: true }, toggle: () => toggled.push("hidden") } }));
+        return toggled;
+        """,
+    )
+    assert shown == ["errors"]
+
+
+@needs_node
+def test_space_pans_while_it_is_down_and_gives_the_tool_back_and_h_hides_the_shapes():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const tools = [];
+        const hidden = [];
+        const s = make({
+          toolBeforeSpace: null,
+          hideKey: null,
+          editor: { tool: () => "box", setTool: (tool) => tools.push(tool) },
+          shapes: { allHidden: () => false, setAllHidden: (on) => hidden.push(on) },
+          rail: { element: document.createElement("div"), setPressed() {} },
+          project: { type: "detection" },
+          draw: { isOpen: () => false, setTool() {} },
+        });
+        const key = (code, extra = {}) => ({ code, key: "", repeat: false, target: document.body, shiftKey: false, ctrlKey: false,
+          metaKey: false, altKey: false, preventDefault() {}, ...extra });
+        mod.keydownHeld(s, key("Space"));
+        mod.keyupHeld(s, key("Space"));
+        mod.keydownHeld(s, key("KeyH"));
+        mod.keyupHeld(s, key("KeyH"));
+        return { tools, hidden };
+        """,
+    )
+    assert shown["tools"] == ["pan", "box"]
+    assert shown["hidden"] == [True]

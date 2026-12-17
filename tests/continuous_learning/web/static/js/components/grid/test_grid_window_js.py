@@ -1,10 +1,36 @@
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
+
+MODULE = ("components", "grid", "grid-window.js")
+
+SETUP = """
+globalThis.getComputedStyle = () => ({ gridTemplateColumns: "100px 100px 100px 100px", rowGap: "0", overflowY: "auto" });
+const asked = [];
+globalThis.fetch = async (url) => {
+  asked.push(decodeURIComponent(url));
+  const items = Array.from({ length: 120 }, (_, at) => ({ id: `i${at}`, name: `n${at}`, width: 10, height: 10 }));
+  return { ok: true, status: 200, json: async () => ({ items, total: 1000 }), headers: new Headers() };
+};
+const scroller = document.createElement("div");
+scroller.scrollBy = () => {};
+const list = document.createElement("ul");
+scroller.append(list);
+document.body.append(scroller);
+const decorated = [];
+const s = {
+  list, scroller, images: [], total: 0, drawn: { from: 0, to: 0 }, pages: new Map(), selected: new Set(),
+  changed: () => {}, signal: { aborted: false }, generation: 0, classes: new Map(), newFrom: Infinity,
+  filter: {}, projectId: "p1", scope: { type: "detection", tag: ["a", "b"], reference: "only" },
+  decorate: (cell, image) => decorated.push(image.id), activeIndex: 0,
+};
+"""
 
 
 @needs_node
 def test_only_the_rows_on_screen_and_a_few_around_them_are_drawn():
     ranges = node_json(
-        ("components", "grid", "grid-window.js"),
+        MODULE,
         "visibleRange",
         "[-10000, 300, -1000000].map((top) => visibleRange({ top, viewTop: 0, viewBottom: 800,"
         " rowHeight: 100, columns: 8, total: 20000 }))",
@@ -16,10 +42,37 @@ def test_only_the_rows_on_screen_and_a_few_around_them_are_drawn():
     assert all(item["to"] - item["from"] <= 14 * 8 for item in ranges)
 
 
+@needs_node
 def test_the_grid_asks_for_pages_with_the_scope_as_repeated_keys_and_decorates_its_tiles():
-    window = read_static("js", "components", "grid", "grid-window.js")
-    assert "[value].flat().map((one) => [key, one])" in window
-    assert "s.decorate?.(cell, image);" in window
-    assert "offset=${page * PAGE_SIZE}&limit=${PAGE_SIZE}" in window
-    # the empty rows above and below are padding of the list, so the scroll bar is the one of the whole list
-    assert "s.list.style.paddingBlock = `${range.firstRow * size.rowHeight}px" in window
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await mod.loadPage(s, 0);
+        const query = new URLSearchParams(asked[0].split("?")[1]);
+        return { asked: asked.length, tags: query.getAll("tag"), reference: query.get("reference"),
+          window: [query.get("offset"), query.get("limit")], total: s.total, decorated: decorated.length };
+        """,
+    )
+    assert shown["asked"] == 1 and shown["total"] == 1000
+    assert shown["tags"] == ["a", "b"] and shown["reference"] == "only"
+    assert shown["window"] == ["0", "120"]
+    assert shown["decorated"] > 0
+
+
+@needs_node
+def test_the_empty_rows_above_and_below_are_padding_so_the_scroll_bar_is_the_one_of_the_whole_list():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await mod.loadPage(s, 0);
+        const one = s.list.style.paddingBlock;
+        s.drawn = { from: 0, to: 0 };
+        mod.draw(s);
+        return [one, s.list.style.paddingBlock, s.list.children.length < s.total];
+        """,
+    )
+    assert shown[2] is True
+    # the rows not drawn below (250 rows of 100 px) are padding, so the bar spans the whole list
+    assert shown[0].split(" ")[1] != "0px"
