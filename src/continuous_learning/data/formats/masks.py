@@ -19,7 +19,8 @@ Two more layouts are read (the ones the export writes, ``data.shape_formats``):
 
 - **Instance ids.** When the folder has an ``instances.json`` (``{"masks/a.png": [{"id": 1, "class":
   "Cell"}]}``, the path from the folder), the mask files it lists hold the id of an object in each pixel:
-  every id is one region named by its class, and the file is trusted without the content check that tells a
+  every id is one object named by its class, its parts kept together (an object split by a later one
+  over it stays one object), and the file is trusted without the content check that tells a
   mask from a photo (a mask with many ids is not a few-valued mask).
 - **One binary mask per class.** A file ``masks/<class>/<image>.png`` (or ``masks/<image>_<class>.png``) next
   to the image in ``images/`` (the folders of ``data.masks``) is the region of that class: the union of its
@@ -42,6 +43,7 @@ from PIL import Image
 from continuous_learning.core.errors_labels import ShapeInvalid
 from continuous_learning.data.formats.box_scan import image_size
 from continuous_learning.data.formats.shape_scan import (
+    INSTANCE,
     MASKS,
     SHAPE_INVALID,
     VALUES,
@@ -219,7 +221,7 @@ def instance_shapes(path: Path, counts: dict[int, int], classes: dict[int, str])
         The shapes, smallest id first; the order of the ids is the order objects overlap in.
     """
     return [
-        RawShape(classes[value], VALUES, (path, (value,)), (float(value),))
+        RawShape(classes[value], INSTANCE, (path, (value,)), (float(value),))
         for value in sorted(counts)
         if value and value in classes
     ]

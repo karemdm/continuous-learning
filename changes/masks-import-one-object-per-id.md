@@ -1,0 +1,1 @@
+- A masks export with instance ids imports back as the same objects: an object cut in parts by a later one over it stays one object.

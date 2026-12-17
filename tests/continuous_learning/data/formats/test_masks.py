@@ -98,9 +98,9 @@ def test_the_instance_table_gives_each_id_its_class(tmp_path):
     assert read_instances(tmp_path) == {"masks/a.png": {1: "Cell", 2: "Cell"}}
     path = write_ids(tmp_path / "a.png", [1, 2, 3])
     shapes = instance_shapes(path, mask_counts(path), {1: "Cell", 2: "Cell"})
-    assert [(shape.name, shape.data[1], shape.order) for shape in shapes] == [
-        ("Cell", (1,), (1.0,)),
-        ("Cell", (2,), (2.0,)),
+    assert [(shape.name, shape.kind, shape.data[1], shape.order) for shape in shapes] == [
+        ("Cell", "instance", (1,), (1.0,)),
+        ("Cell", "instance", (2,), (2.0,)),
     ]  # id 3 has no class, 0 is the background
 
 
