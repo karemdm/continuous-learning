@@ -1,0 +1,1 @@
+- Label tells when every image of the project is kept to measure, instead of saying the project has no images, and the "Keep all to measure" option says how to get images to label.

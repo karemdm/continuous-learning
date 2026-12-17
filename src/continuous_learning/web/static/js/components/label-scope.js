@@ -118,7 +118,17 @@ export async function readProjectSummary(base) {
  */
 function projectNumbers(summary) {
   const work = labelableImages(summary.total_images, summary.reference?.total ?? 0);
-  return { ...summary, total_images: work, unlabeled: Math.max(0, work - summary.labeled) };
+  return { ...summary, total_images: work, unlabeled: Math.max(0, work - summary.labeled), kept: summary.reference?.total ?? 0 };
+}
+
+/**
+ * Tell which sentence the Label screen shows when there is nothing to label: a project whose images are all kept to
+ * measure has images, so it must not say that it has none.
+ * @param {{kept?: number}} summary - the numbers of the screen (`readOpening`).
+ * @returns {string} the key of the sentence.
+ */
+export function noWorkKey(summary) {
+  return (summary.kept ?? 0) > 0 ? "ui.label.all_kept" : "ui.label.no_images";
 }
 
 /**
@@ -184,10 +194,10 @@ export async function readScopeSummary(projectId, type, scope) {
     labeled = wanted.reduce((sum, job) => sum + job.labeled, 0);
     references = wanted.reduce((sum, job) => sum + (job.references ?? 0), 0);
     const work = labelableImages(total, references);
-    return { total_images: work, labeled, unlabeled: work - labeled, per_class: {} };
+    return { total_images: work, labeled, unlabeled: work - labeled, per_class: {}, kept: references };
   }
   const work = labelableImages(total, references);
-  return { total_images: work, labeled, unlabeled: work - labeled, per_class: perClass };
+  return { total_images: work, labeled, unlabeled: work - labeled, per_class: perClass, kept: references };
 }
 
 /**
