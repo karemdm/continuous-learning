@@ -13,7 +13,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
-import { typePath } from "../shell/types.js";
+import { ANOMALY, typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
 import { daysLeftText, paceText, readPace } from "./goal-status.js";
 
@@ -162,7 +162,9 @@ async function saveGoal(host, data, value) {
  * @param {number} [data.unlabeled] - the images nobody labeled yet: at zero a class under the goal links to Data.
  */
 export function drawGoalCard(host, data) {
-  const { project, classes, counts, goal, pace, unlabeled } = data;
+  const { project, counts, goal, pace, unlabeled } = data;
+  // the anomaly type learns from Normal images only: the defect images have no goal
+  const classes = project.type === ANOMALY ? data.classes.filter((item) => item.reserved) : data.classes;
   host.hidden = classes.length === 0;
   if (host.hidden) {
     host.replaceChildren();
