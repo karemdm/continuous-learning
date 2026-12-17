@@ -289,3 +289,23 @@ def test_after_a_learning_the_overview_says_how_good_the_newest_version_is():
         measured = words["ui.next.result.measured"]
         assert all(f"{{{name}}}" in measured for name in ("model", "metric", "value", "low", "high", "n"))
         assert "{model}" in words["ui.next.result.not_enough"] and words["ui.next.result.evaluate"]
+
+
+@needs_node
+def test_each_task_row_has_open_and_label_side_by_side_with_no_menu():
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const { tasks } = await mount();
+        const actions = tasks.querySelector(".task-actions");
+        return [[...actions.querySelectorAll("button")].map((b) => [b.textContent, b.getAttribute("aria-label")]), actions.querySelector(".menu") === null];
+        """,
+    )
+    assert shown == [
+        [
+            ["ui.tasks.open", "ui.tasks.open_named"],
+            ["ui.project.tasks.label", "ui.project.tasks.label_named"],
+        ],
+        True,
+    ]
