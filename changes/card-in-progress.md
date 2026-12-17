@@ -1,0 +1,1 @@
+- No "damaged_file" warning in the log while a version is being written: a version whose card is not there yet is left out of the list quietly.

@@ -506,6 +506,8 @@ def write_measure(project_dir: Path, number: int, measure: JsonObject, measured_
 def list_cards(project_dir: Path, annotation_type: str | None = None) -> list[JsonObject]:
     """Read the cards of a project, oldest first; a damaged card is left out.
 
+    A version still being written (its folder is there, its card not yet) is left out quietly.
+
     Args:
         project_dir: the project folder.
         annotation_type: when given, only the models of this annotation type.
@@ -515,6 +517,8 @@ def list_cards(project_dir: Path, annotation_type: str | None = None) -> list[Js
     """
     cards: list[JsonObject] = []
     for number in numbers(project_dir):
+        if not card_path(project_dir, number).is_file():
+            continue
         try:
             card = read_card(project_dir, number)
         except DamagedFile:

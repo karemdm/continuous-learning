@@ -70,6 +70,14 @@ def test_a_damaged_card_is_left_out_of_the_list(tmp_path):
         read_card(tmp_path, 2)
 
 
+def test_a_version_still_being_written_is_left_out_of_the_list_with_no_warning(tmp_path, caplog):
+    write_card(tmp_path, 1, {"type": "classification"})
+    reserve_number(tmp_path, "j0001")  # its folder is there, its card not yet
+    with caplog.at_level("WARNING"):
+        assert [card["number"] for card in list_cards(tmp_path)] == [1]
+    assert "damaged_file" not in caplog.text
+
+
 def test_the_list_can_be_limited_to_one_type(tmp_path):
     write_card(tmp_path, 1, {"type": "classification"})
     write_card(tmp_path, 2, {"type": "detection"})
