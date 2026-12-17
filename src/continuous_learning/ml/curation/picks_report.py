@@ -7,9 +7,9 @@ computed by a model, and the answer works before the first learning.
 """
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.curation.picks import farthest_first
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.projects.project_models import require_type

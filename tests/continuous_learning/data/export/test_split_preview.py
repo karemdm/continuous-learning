@@ -7,6 +7,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.split import TEST, SplitOptions, split_images
 from continuous_learning.data.export.split_preview import classes_of, collect_images, preview_split
+from continuous_learning.data.groups import save_groups
 from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_names import NEW
@@ -16,7 +17,6 @@ from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LabelEntry
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.core.groups import save_groups
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 

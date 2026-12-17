@@ -27,6 +27,7 @@ import numpy as np
 
 from continuous_learning.core.errors_ml import GroupsNotAvailable
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.groups import kept_apart
 from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.label_index import LabelEntry
@@ -35,7 +36,6 @@ from continuous_learning.ml.anomaly.anomaly import FLOOR_PER_SIDE
 from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
 from continuous_learning.ml.core.finetune_data import open_entries
-from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.detection.box_matching import ClassMatches, ImageBoxes, match_dataset
 from continuous_learning.ml.detection.measured_boxes import read_measured_boxes
 from continuous_learning.ml.embeddings.unknown_report import folder_name

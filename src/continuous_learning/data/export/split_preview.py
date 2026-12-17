@@ -20,10 +20,10 @@ from continuous_learning.data.export.split import (
     part_counts,
     split_images,
 )
+from continuous_learning.data.groups import load_groups
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LabelEntry
 from continuous_learning.labeling.classes.summaries import is_settled
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.projects.project_models import require_type
 
 

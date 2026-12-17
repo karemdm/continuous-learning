@@ -25,6 +25,7 @@ from continuous_learning.core.phases import announce
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.data.groups import kept_apart, load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
@@ -36,7 +37,6 @@ from continuous_learning.ml.catalog.families import (
     runnable_kinds,
 )
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
-from continuous_learning.ml.core.groups import kept_apart, load_groups
 from continuous_learning.ml.core.operation import operation_spec, run_operation
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.core.train_run import MEASURE

@@ -16,7 +16,7 @@ The draw is:
   image with no object is drawn apart: ``per_class`` of them teach.
 - **Spread over groups**: inside a class the draw takes one image of each group in turn, so examples do not
   all come from one group. The group of an image is its **near-duplicate group by embedding** when the
-  project has one for it (``ml/core/groups.py``, written by the embed job), else its import folder
+  project has one for it (``data/groups.py``, written by the embed job), else its import folder
   (``group_of``). Folders are a poor group when a dataset's folders are its classes; embedding groups keep
   near-copies of one picture together whatever folder they sit in.
 - **Reproducible and independent of the order**: an image is ranked by a hash of the seed and its id, so the

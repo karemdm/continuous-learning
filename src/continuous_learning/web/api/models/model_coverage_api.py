@@ -8,12 +8,12 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
 from continuous_learning.ml.core.finetune_data import open_entries
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.measure.coverage_read import version_coverage
 from continuous_learning.ml.measure.likely_choice import choice_row, clear_choice, make_choice, write_choice
 from continuous_learning.ml.versions.models import version_card

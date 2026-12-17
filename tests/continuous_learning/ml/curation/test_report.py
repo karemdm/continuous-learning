@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from continuous_learning.ml.core.groups import save_groups
+from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation.report import build_report
 
 

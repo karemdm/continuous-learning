@@ -5,8 +5,8 @@ import pytest
 from tests.continuous_learning.ml.segmentation.test_segment import SEGMENTATION, WAIT, SegmentKit
 
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.core.finetune_data import open_entries
-from continuous_learning.ml.core.groups import save_groups
 from continuous_learning.ml.segmentation.measure import (
     Reading,
     agreement_codes,

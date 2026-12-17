@@ -28,11 +28,11 @@ import numpy as np
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import CoverageNotAvailable
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
+from continuous_learning.data.groups import kept_apart
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.anomaly import FLOOR_PER_SIDE
 from continuous_learning.ml.anomaly.compare_anomaly import read_reference_scores
 from continuous_learning.ml.anomaly.scores import share
-from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.measure.compare import examples_of
 from continuous_learning.ml.measure.coverage_read import measured_entries
 from continuous_learning.ml.measure.crossfit import CROSS_FITTED, FOLDS, split

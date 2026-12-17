@@ -8,11 +8,11 @@ import numpy as np
 
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.groups import kept_apart
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import TOP_KEPT
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.core.groups import kept_apart
 from continuous_learning.ml.core.split import Split
 from continuous_learning.ml.embeddings.heads import (
     LIKELY,

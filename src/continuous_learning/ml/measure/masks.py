@@ -8,7 +8,7 @@ IoU is the one of the pixels (``ml/segmentation/mask_matching.py``):
   one score threshold, all masks together and per class, each with its interval; precision counts only the
   images whose reference lists every object (``complete``). **Mask mAP50-95** (the AP averaged over the IoU
   thresholds 0.50 to 0.95, as COCO) is given next to it, for information.
-- The interval is a seeded **group bootstrap** of the near-duplicate groups (``ml/core/groups.py``): the same
+- The interval is a seeded **group bootstrap** of the near-duplicate groups (``data/groups.py``): the same
   predictions give the same interval. ``n`` (images and instances) goes with every number; the reference masks
   flagged difficult are left out of it when the caller marked them (``left_out`` says how many).
 - The floor is ``FLOOR_PER_CLASS`` reference masks per class: with fewer in any class the measure says

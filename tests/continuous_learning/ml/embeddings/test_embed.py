@@ -15,10 +15,10 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.protocol import Message
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits

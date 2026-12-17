@@ -6,10 +6,10 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.data.groups import DEFAULT_THRESHOLD, MAX_THRESHOLD, MIN_THRESHOLD, load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.weights import is_cached
-from continuous_learning.ml.core.groups import DEFAULT_THRESHOLD, MAX_THRESHOLD, MIN_THRESHOLD, load_groups
 from continuous_learning.ml.embeddings.embed import DEFAULT_COMPONENT, choose_extractor, submit_embed
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.envs.devices import AUTO, resolve_device

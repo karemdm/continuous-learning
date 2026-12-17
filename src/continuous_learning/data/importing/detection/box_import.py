@@ -54,6 +54,7 @@ from functools import partial
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats.box_scan import UNLISTED_IMAGE, BoxScan
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.importing.classification.labeled_names import normalize_name
 from continuous_learning.data.importing.classification.labeled_plan import (
     ClassChoice,
@@ -93,7 +94,6 @@ from continuous_learning.labeling.classes.constants import IMPORT, KEPT, REPLACE
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.project_models import DETECTION
 from continuous_learning.projects.tasks import ImportTarget

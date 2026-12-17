@@ -9,6 +9,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_ml import CoverageNotAvailable
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import FLOOR_PER_SIDE
@@ -23,7 +24,6 @@ from continuous_learning.ml.anomaly.threshold_choice import (
     write_choice,
 )
 from continuous_learning.ml.core.finetune_data import open_entries
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep

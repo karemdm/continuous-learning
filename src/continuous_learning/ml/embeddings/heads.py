@@ -23,7 +23,7 @@ automatic choice lost accuracy against plain ridge at 5 examples per class), and
 head everywhere. The ridge ``lambda`` is still chosen by leave-one-out when every class has two examples;
 below that ``DEFAULT_LAMBDA`` is used.
 
-Every leave-one-out leaves out the whole near-duplicate group of the example (``ml/core/groups.py``), not
+Every leave-one-out leaves out the whole near-duplicate group of the example (``data/groups.py``), not
 only the example: a video frame or a burst shot left out alone still has its copies among the others, so the
 head would look better on the support than on new scenes. A class with fewer than ``MIN_PER_CLASS`` groups
 has no leave-one-out, as a class with a single example.

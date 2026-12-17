@@ -48,12 +48,12 @@ from continuous_learning.core.job_entry import Run
 from continuous_learning.core.phases import MEASURE, WRITE, announce
 from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import shown_level_counts
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import (

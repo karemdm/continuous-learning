@@ -2,8 +2,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.ml.core.groups import (
+from continuous_learning.data.groups import (
     GROUPS_FILE,
     Groups,
     kept_apart,
@@ -12,6 +11,7 @@ from continuous_learning.ml.core.groups import (
     near_examples,
     save_groups,
 )
+from continuous_learning.labeling.classes.label_index import LabelEntry
 
 
 def rows(*angles):

@@ -11,13 +11,13 @@ from continuous_learning.core.phases import announce
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families, check_ready, runnable_kinds
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
-from continuous_learning.ml.core.groups import load_groups
 from continuous_learning.ml.core.operation import operation_spec, run_operation
 from continuous_learning.ml.core.patch_cache import enforce_ceiling, patch_cache_folder
 from continuous_learning.ml.core.run_folder import run_dir

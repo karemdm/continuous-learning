@@ -1,7 +1,7 @@
 """Leaks: a group of near-duplicate images that holds an image taught and an image kept to measure.
 
 The measure is the number the app sells; a copy of a taught image among the images kept to measure grades the
-model on what it was shown (the leakage rule of ``ml/core/groups.py``). A leak is only a finding: moving an
+model on what it was shown (the leakage rule of ``data/groups.py``). A leak is only a finding: moving an
 image from one role to the other, or excluding one, is always the person's explicit action.
 """
 

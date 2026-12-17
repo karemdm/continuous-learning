@@ -16,7 +16,7 @@ from pathlib import Path, PurePath
 
 import numpy as np
 
-from continuous_learning.ml.core.groups import DEFAULT_THRESHOLD, near_duplicate_groups
+from continuous_learning.data.groups import DEFAULT_THRESHOLD, near_duplicate_groups
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EXTRACTOR_FILE, EmbeddingStore
 
 TEST_SHARE = 0.3  # the share of the groups kept as the reference of an evaluation

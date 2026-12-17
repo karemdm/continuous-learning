@@ -1,7 +1,7 @@
 """Split the examples of a fine-tuning into training and validation, by class and by near-duplicate group.
 
 The validation decides the best epoch and calibrates the levels, so it must not see copies of the training
-images: a near-duplicate group (``ml/core/groups.py``; an image without a group is its own group) goes whole
+images: a near-duplicate group (``data/groups.py``; an image without a group is its own group) goes whole
 to one side. The split is stratified: every class with two groups or more sends about ``share`` of its images
 to the validation (at least one group) and keeps at least one image for training; a class with a single group
 stays in training. A group whose images have several classes counts for its most frequent class (ties: the

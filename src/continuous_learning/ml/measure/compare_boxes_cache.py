@@ -23,10 +23,10 @@ from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
 from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.data.groups import GROUPS_FILE, kept_apart
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.core.finetune_data import open_entries
-from continuous_learning.ml.core.groups import GROUPS_FILE, kept_apart
 from continuous_learning.ml.detection.box_matching import ImageBoxes, reference_from
 from continuous_learning.ml.detection.measured_boxes import MEASURED_FILE, read_measured_boxes
 from continuous_learning.ml.measure.compare import examples_of
