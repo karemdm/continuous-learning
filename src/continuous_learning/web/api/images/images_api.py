@@ -13,9 +13,9 @@ from fastapi.responses import FileResponse, Response
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.data.media.display import displayable_png, needs_conversion
-from continuous_learning.data.media.image_records import IMAGE_EXCLUDED
 from continuous_learning.data.media.masks import region_overlay
 from continuous_learning.data.media.thumbnails import THUMB_SIZE, content_type_of
+from continuous_learning.projects.image_records import IMAGE_EXCLUDED
 from continuous_learning.projects.project_models import ANOMALY, DEFECT_COLOR
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
 from continuous_learning.web.api.images.images_mark_filter import MarkFilterDep

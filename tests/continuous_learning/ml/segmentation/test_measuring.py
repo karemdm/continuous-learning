@@ -15,7 +15,6 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
@@ -31,6 +30,7 @@ from continuous_learning.ml.segmentation.measure import read_views
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.ml.versions.versions import read_answers
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
 WAIT = 60

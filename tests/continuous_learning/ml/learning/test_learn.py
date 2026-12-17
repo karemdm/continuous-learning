@@ -14,7 +14,6 @@ from continuous_learning.core.errors_ml import (
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.groups import save_groups
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CONFIRMED
 from continuous_learning.labeling.classes.review import review_counts
@@ -36,6 +35,7 @@ from continuous_learning.ml.measure.measure import MEASURED, NOT_ENOUGH_DATA
 from continuous_learning.ml.versions.models import HEAD_FILE, card_path, list_cards, read_check, version_dir
 from continuous_learning.ml.versions.versions import list_runs, read_answers, read_order, write_current
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
 WAIT = 60

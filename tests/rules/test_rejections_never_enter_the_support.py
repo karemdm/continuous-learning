@@ -8,13 +8,13 @@ import pytest
 
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
 
 IDS = [f"{number:016x}" for number in range(4)]

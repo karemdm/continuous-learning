@@ -14,11 +14,11 @@ from continuous_learning.data.importing.segmentation.mask_import import (
     submit_label_masks,
     values_found,
 )
-from continuous_learning.data.media.image_records import ImageRecord, MaskRef
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import ImageRecord, MaskRef
 from continuous_learning.projects.projects import Projects
 
 WAIT = 20

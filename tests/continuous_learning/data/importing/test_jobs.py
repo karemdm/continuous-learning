@@ -10,8 +10,8 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing import jobs
 from continuous_learning.data.media import image_ingest as images_module
 from continuous_learning.data.media.image_collect import check_folder
-from continuous_learning.data.media.image_records import Added, Duplicate, ImportReport, Refusal
 from continuous_learning.data.media.images import Images
+from continuous_learning.projects.image_records import Added, Duplicate, ImportReport, Refusal
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 

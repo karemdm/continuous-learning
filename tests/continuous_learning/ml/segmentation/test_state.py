@@ -10,7 +10,6 @@ from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
@@ -28,6 +27,7 @@ from continuous_learning.ml.segmentation.mask_predictions import REGIONS_FOLDER
 from continuous_learning.ml.segmentation.region_baseline import position_prior, write_prior
 from continuous_learning.ml.versions.versions import read_order
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
 WAIT = 60

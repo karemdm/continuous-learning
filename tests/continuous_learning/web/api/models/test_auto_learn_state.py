@@ -3,9 +3,9 @@ import time
 import numpy as np
 import pytest
 
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.ml.embeddings.embed import choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.projects.image_records import Candidate
 
 WAIT = 60
 TYPE = "types/classification"

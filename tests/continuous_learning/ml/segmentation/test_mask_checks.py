@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.core.finetune_data import open_entries
@@ -12,6 +11,7 @@ from continuous_learning.ml.segmentation.mask_checks import check_marked
 from continuous_learning.ml.segmentation.mask_predictions import REGIONS_FOLDER
 from continuous_learning.ml.segmentation.state import Reading
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
 SEGMENTATION = "segmentation"

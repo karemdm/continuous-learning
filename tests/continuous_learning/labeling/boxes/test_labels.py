@@ -13,12 +13,12 @@ from continuous_learning.core.errors_labels import (
 )
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable, TypeNotFound
 from continuous_learning.core.storage import write_json
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
     HUMAN,
 )
+from continuous_learning.projects.image_records import ImageRecord
 
 
 def image_id(number):

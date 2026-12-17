@@ -5,12 +5,12 @@ import pytest
 
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_pixels import mask_name
 from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects import segmentation_merge
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import SEGMENTATION
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.segmentation_merge import (

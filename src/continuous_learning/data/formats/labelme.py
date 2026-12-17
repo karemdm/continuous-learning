@@ -59,8 +59,8 @@ from continuous_learning.data.formats.shape_scan import (
 )
 from continuous_learning.data.formats.shapes import ShapeImage, outlines
 from continuous_learning.data.formats.voc import find_image, image_index, source_files
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.boxes.boxes import FLAGS
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import ProjectClass
 
 VERSION = "5.5.0"

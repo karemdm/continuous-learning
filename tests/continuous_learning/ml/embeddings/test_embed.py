@@ -16,7 +16,6 @@ from continuous_learning.core.errors_ml import (
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.groups import load_groups
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.protocol import Message
@@ -32,6 +31,7 @@ from continuous_learning.ml.embeddings.embed import (
 )
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.envs.devices import DeviceProbe, best_device
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
 WAIT = 60

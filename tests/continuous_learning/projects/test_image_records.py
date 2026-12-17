@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from continuous_learning.data.media.image_records import ID_LENGTH, ID_PATTERN, ImageRecord, ImportReport
+from continuous_learning.projects.image_records import ID_LENGTH, ID_PATTERN, ImageRecord, ImportReport
 
 
 def test_an_image_id_is_the_first_sixteen_hex_digits_of_the_hash():

@@ -28,7 +28,6 @@ import numpy as np
 from continuous_learning.core.errors_ml import GroupsNotAvailable
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import kept_apart
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
@@ -74,6 +73,7 @@ from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, RESAMPLES, S
 from continuous_learning.ml.segmentation.measure import INSTANCES, KeptMatches, Loader, Reading, read_matches
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.ml.versions.versions import read_answers
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION
 
 IOU = 0.5

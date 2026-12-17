@@ -1,7 +1,7 @@
 from tests.continuous_learning.web.api.models.test_models_api import TRIANGLE, poll
 
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
+from continuous_learning.projects.image_records import Candidate
 
 BASE = "/types/segmentation"
 

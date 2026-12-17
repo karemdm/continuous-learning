@@ -39,7 +39,6 @@ from continuous_learning.data.importing.reference_split import (
     default_seed,
     group_of,
 )
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME, SET
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
@@ -49,6 +48,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask, mask_to_polygons, rasterize
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 from continuous_learning.projects.classes import find
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import require_type
 
 BACKGROUND = "background"  # stratum of an image where no mapped value shows

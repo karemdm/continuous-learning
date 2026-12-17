@@ -3,8 +3,8 @@ import json
 import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.image_trash_file import TRASH_FILE, Trashed, read_trash, write_trash
+from continuous_learning.projects.image_records import ImageRecord
 
 
 def entry(key):

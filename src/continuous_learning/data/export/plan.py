@@ -17,7 +17,6 @@ from continuous_learning.data.export.held_back import (
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import shapes as shape_formats
 from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
-from continuous_learning.data.media.image_records import EXTENSIONS, ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.boxes.boxes import flags_of
@@ -31,6 +30,7 @@ from continuous_learning.labeling.classes.label_index import BOX_REFERENCE
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
+from continuous_learning.projects.image_records import EXTENSIONS, ImageRecord
 from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
 from continuous_learning.projects.tasks import Tasks
 

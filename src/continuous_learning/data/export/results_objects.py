@@ -10,9 +10,9 @@ from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats.shapes import ShapeItem, outlines
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN
 from continuous_learning.labeling.shapes.mask_files import resolve
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import ProjectClass
 
 BOX = "box"

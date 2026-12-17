@@ -7,7 +7,6 @@ import pytest
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import write_json
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN, ROLE_UNLABELED
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, FULL_ROW, SEPARATOR
@@ -24,6 +23,7 @@ from continuous_learning.labeling.classes.summaries import (
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
+from continuous_learning.projects.image_records import ImageRecord
 
 CLASSIFICATION, DETECTION, SEGMENTATION = "classification", "detection", "segmentation"
 TYPES = (CLASSIFICATION, DETECTION, SEGMENTATION)

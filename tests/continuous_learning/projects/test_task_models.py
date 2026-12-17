@@ -15,10 +15,10 @@ from continuous_learning.core.errors_jobs import (
 from continuous_learning.core.errors_projects import InvalidName
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_models import (
     Task,

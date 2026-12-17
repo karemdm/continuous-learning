@@ -21,10 +21,10 @@ from continuous_learning.data.importing.detection.box_plan import (
     scan_boxes,
 )
 from continuous_learning.data.importing.reference_split import plan_sets
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
 WAIT = 20

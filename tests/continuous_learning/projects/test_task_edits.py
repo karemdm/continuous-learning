@@ -6,8 +6,8 @@ from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_jobs import JobSizeInvalid, TaskJobNotFound, TaskNameTaken, TaskNotFound
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_edits import TaskEdits, without_images
 from continuous_learning.projects.task_models import Task

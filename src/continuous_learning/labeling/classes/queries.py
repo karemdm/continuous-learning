@@ -6,7 +6,6 @@ from itertools import islice
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.labels import BoxLabels
 from continuous_learning.labeling.boxes.status import has_status
 from continuous_learning.labeling.classes.constants import (
@@ -47,6 +46,7 @@ from continuous_learning.labeling.classes.summaries import (
     reference_summary,
     role_of,
 )
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 
 

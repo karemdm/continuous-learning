@@ -11,12 +11,12 @@ from dataclasses import dataclass
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import load_groups
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.curation.duplicates import duplicate_groups
 from continuous_learning.ml.curation.findings import read_findings
 from continuous_learning.ml.curation.leaks import find_leaks
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.tasks import Tasks
 
 TAUGHT = "taught"

@@ -5,10 +5,10 @@ import pytest
 from continuous_learning.core.errors_ml import SuggestionChanged
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable
 from continuous_learning.core.storage import write_json
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.projects.image_records import ImageRecord
 
 
 def image_id(number):

@@ -52,7 +52,7 @@ from continuous_learning.data.formats.shape_scan import (
     relative_ring,
 )
 from continuous_learning.data.formats.shapes import ShapeImage, ShapeItem, outlines
-from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
+from continuous_learning.projects.image_records import EXTENSIONS, Candidate
 from continuous_learning.projects.project_models import ProjectClass
 
 NAMES_FILES: tuple[str, ...] = ("classes.txt", "obj.names", "data.yaml", "dataset.yaml", "data.yml")

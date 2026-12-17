@@ -10,12 +10,12 @@ import pytest
 
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput, dataset_item
 from continuous_learning.labeling.classes.constants import REVIEWED_SOURCES
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
 
 IMAGES = [f"{number:016x}" for number in range(1, 6)]

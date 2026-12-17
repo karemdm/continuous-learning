@@ -63,9 +63,9 @@ from continuous_learning.data.formats.shape_scan import (
     relative_ring,
 )
 from continuous_learning.data.formats.shapes import ShapeImage, shape_mask
-from continuous_learning.data.media.image_records import EXTENSIONS, Candidate
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.shapes import MASK
+from continuous_learning.projects.image_records import EXTENSIONS, Candidate
 from continuous_learning.projects.project_models import ProjectClass
 
 FILE_MAX = 1024 * 1024 * 1024

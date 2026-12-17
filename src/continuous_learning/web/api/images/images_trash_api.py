@@ -8,7 +8,7 @@ Every route that changes the trash is refused with 409 ``project_busy`` while a 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
-from continuous_learning.data.media.image_records import IMAGE_TRASHED
+from continuous_learning.projects.image_records import IMAGE_TRASHED
 from continuous_learning.web.api.deps import ImageTrashDep
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX, ImageIds
 from continuous_learning.web.api.projects.projects_api import Strict

@@ -28,10 +28,10 @@ from continuous_learning.data.importing.classification.labeled_plan import (
     resolve_choices,
 )
 from continuous_learning.data.media.image_collect import check_folder
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 

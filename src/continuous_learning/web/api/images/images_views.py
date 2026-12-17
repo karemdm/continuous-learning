@@ -4,12 +4,12 @@ from collections.abc import Iterable, Mapping
 from typing import cast
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.data.media.image_records import IMAGE_ACTIVE, ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import has_suggestion, shows_suggestion
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.embeddings.ranking import LOOKS_NEW, UNSURE, VARIETY
 from continuous_learning.ml.versions.versions import read_order, suggesting_version
+from continuous_learning.projects.image_records import IMAGE_ACTIVE, ImageRecord
 from continuous_learning.projects.project_models import default_type
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.web.api.images.images_schemas import (

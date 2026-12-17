@@ -34,7 +34,7 @@ from continuous_learning.data.export.upright import upright_bytes
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import coco, cvat, labelme, masks, voc, yolo
 from continuous_learning.data.formats import shapes as shape_formats
-from continuous_learning.data.media.image_records import CHUNK
+from continuous_learning.projects.image_records import CHUNK
 
 
 @dataclass

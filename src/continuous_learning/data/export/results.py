@@ -35,12 +35,12 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.export.files import Written, roll_back, write_error, write_text
 from continuous_learning.data.export.plan import BUSY_REASON, EXPORT_DATASET
 from continuous_learning.data.export.results_objects import coco_results, object_cells, objects_of
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.labeling.classes.review import DONT_KNOW, LIKELY, UNCERTAIN
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import ANOMALY, Project, ProjectClass, require_type
 from continuous_learning.projects.tasks import Tasks
 

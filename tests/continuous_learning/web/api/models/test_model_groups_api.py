@@ -1,12 +1,12 @@
 """Tests of model_groups_api."""
 
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
 from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.detection.measured_boxes import write_measured_boxes
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_answers
+from continuous_learning.projects.image_records import Candidate
 
 TYPE = "/types/classification"
 BOXES = "/types/detection"

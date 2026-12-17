@@ -29,13 +29,13 @@ from continuous_learning.data.importing.classification.labeled_plan import Class
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
 from continuous_learning.data.importing.detection.box_plan import scan_boxes
 from continuous_learning.data.media.image_collect import check_folder, hash_file
-from continuous_learning.data.media.image_records import Candidate, ImageRecord
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.boxes.boxes import BoxInput, flags_of
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import Candidate, ImageRecord
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 

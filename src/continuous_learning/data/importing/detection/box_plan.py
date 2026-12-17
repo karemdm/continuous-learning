@@ -40,8 +40,8 @@ from continuous_learning.data.importing.reference_split import (
     name_sets,
 )
 from continuous_learning.data.media.image_collect import check_folder
-from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import DETECTION, ProjectClass
 
 BOX_VALUES = 4  # numbers of a box: x, y, width, height

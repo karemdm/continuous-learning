@@ -45,7 +45,6 @@ from PIL import Image
 from continuous_learning.core.errors_ml import NoMeasureOverlay
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.groups import kept_apart
-from continuous_learning.data.media.image_records import ImageRecord
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import shape_dataset_item
@@ -74,6 +73,7 @@ from continuous_learning.ml.segmentation.mask_predictions import (
 )
 from continuous_learning.ml.versions.models import version_dir
 from continuous_learning.projects.evaluate_options import read_leave_out_difficult
+from continuous_learning.projects.image_records import ImageRecord
 
 FORMAT_VERSION = 1
 VIEWS_FILE = "measure_views.json"
