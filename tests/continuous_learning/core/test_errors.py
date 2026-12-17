@@ -168,3 +168,11 @@ def test_an_error_on_screen_names_no_internal_detail(lang):
         assert not any(
             word in text for word in ("worker", "JSON", "42", "CONTINUOUS_LEARNING_HOME", "protoc")
         )
+
+
+def test_a_value_given_per_language_is_written_in_the_language_of_the_message():
+    params = {"family": "ano-dinomaly", "field": "steps", "family_name": {"pt": "Dinomaly", "en": "Dinomaly"}}
+    params["field_name"] = {"pt": "Passos de treino", "en": "Training steps"}
+    assert "Training steps" in message("family_params_invalid", params, "en")
+    pt = message("family_params_invalid", params, "pt")
+    assert "Passos de treino" in pt and "ano-dinomaly" not in pt

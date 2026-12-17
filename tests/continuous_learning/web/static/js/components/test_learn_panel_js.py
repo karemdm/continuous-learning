@@ -336,3 +336,19 @@ def test_the_learn_button_of_the_anomaly_type_counts_its_normal_images():
     first, again = shown
     assert "7" in first and "2" not in first
     assert "1" in again and "2" in again  # one Normal image, for version m2
+
+
+@needs_node
+def test_the_learn_button_sends_nothing_while_a_value_of_the_choice_is_wrong():
+    posts = dom_run(
+        MODULE,
+        PANEL
+        + """
+        let checked = 0;
+        const { button } = await panelOf({ isReady: () => { checked += 1; return false; } });
+        button.click();
+        await settle();
+        return [checked, requests.filter((r) => r.method === "POST").length];
+        """,
+    )
+    assert posts == [1, 0]

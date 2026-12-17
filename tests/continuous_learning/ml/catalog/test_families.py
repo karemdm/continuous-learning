@@ -23,6 +23,7 @@ from continuous_learning.ml.catalog.families import (
     check_ready,
     families_to_reinstall,
     load_manifest,
+    params_invalid,
     resolve_params,
     validate_manifest,
 )
@@ -246,6 +247,19 @@ def test_resolve_params_fills_defaults_per_device():
 def test_resolve_params_refuses_bad_values(values):
     with pytest.raises(FamilyParamsInvalid):
         resolve_params(load_manifest(FAKE), values, "cpu")
+
+
+def test_a_refused_parameter_names_the_family_and_the_parameter_as_the_interface_does():
+    label = {"pt": "Passos", "en": "Steps"}
+    family = validate_manifest(changed(**{"params__properties__dim__x-label": label}), FAKE)
+    assert params_invalid(family, "dim").params == {
+        "family": family.id,
+        "field": "dim",
+        "family_name": family.name,
+        "field_name": label,
+    }
+    assert params_invalid(family, "variant").params["field_name"] == {"pt": "Tamanho", "en": "Size"}
+    assert params_invalid(family, "nope").params["field_name"] == "nope"
 
 
 def test_enum_parameters():

@@ -138,6 +138,7 @@ return {
   reported, bug, quiet: quiet ?? null,
   reason: mod.reasonText("import, ml_train"), code: mod.codeText("corrupted_image"),
   text: mod.errorText(busy),
+  named: [mod.inLanguage({ pt: "Tamanho", en: "Size" }), mod.inLanguage("steps"), mod.inLanguage(null)],
 };
 """,
     )
@@ -147,4 +148,5 @@ return {
     assert seen["quiet"] is None
     assert seen["reason"] == "import, ml_train"
     assert seen["text"] == "busy"
+    assert seen["named"] == ["Size", "steps", None]
     assert seen["code"] == "error.unknown"

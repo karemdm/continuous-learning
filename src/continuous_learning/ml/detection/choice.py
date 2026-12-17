@@ -5,10 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors_ml import (
-    FamilyNotTrainable,
-    FamilyParamsInvalid,
-)
+from continuous_learning.core.errors_ml import FamilyNotTrainable
 from continuous_learning.core.phases import download_progress
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.component_types import Component, Variant
@@ -17,6 +14,7 @@ from continuous_learning.ml.catalog.families import (
     Families,
     Family,
     check_ready,
+    params_invalid,
     resolve_params,
     runnable_kinds,
 )
@@ -185,7 +183,7 @@ def choose(
     else:
         variant = next((item for item in family.variants if item["id"] == variant_id), {})
         if not variant:
-            raise FamilyParamsInvalid(family.id, "variant")
+            raise params_invalid(family, "variant")
     parts = variant_parts(components or Components(), variant) if family.components else ()
     return DetectChoice(family, variant, resolved, values, parts)
 

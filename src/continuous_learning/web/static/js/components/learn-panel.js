@@ -60,6 +60,8 @@ function modelsQuery(type, options) {
  *   head...) chosen in Models; Label and Data give none and send the family and size kept from Train (`train-choice.js`).
  * @param {Function} [options.getBlock] - gives the reason the choice made on the screen cannot learn (for example no
  *   usable family in Models), or "" when it can; a reason disables the button and is written beside it.
+ * @param {Function} [options.isReady] - tells whether the choice made on the screen can be sent (false: a value of
+ *   it is wrong, and the screen shows what); the button then sends nothing.
  * @param {boolean} [options.primary] - draw the button as the primary action (Models > Train, where it is the only one).
  * @param {boolean} [options.compact] - say in one summary what the last version learned from and what learning again
  *   does, instead of the measure line (Models, where Versions and Evaluate hold the measure).
@@ -78,8 +80,8 @@ function modelsQuery(type, options) {
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = null, getBlock = () => "", primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true }) {
-  const s = createState({ projectId, type, signal, onLearned, onState, getOptions, getBlock, compact, fold, onOpenVersion, toTrain, openFold });
+export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true }) {
+  const s = createState({ projectId, type, signal, onLearned, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold });
   buildElements(s, primary, autoLearn);
   registerLearnCommand(s.button, s.reason, () => act(s), signal);
   paint(s);
@@ -340,10 +342,13 @@ async function stop(s) {
 }
 
 /**
- * Do what the button says: open Train for a type of objects, else ask for a learning.
+ * Do what the button says: open Train for a type of objects, else ask for a learning (none while a value is wrong).
  * @param {Object} s - the state of the panel.
  */
 function act(s) {
+  if (!s.toTrain && !s.isReady()) {
+    return;
+  }
   if (!s.toTrain) {
     start(s, false);
     return;
