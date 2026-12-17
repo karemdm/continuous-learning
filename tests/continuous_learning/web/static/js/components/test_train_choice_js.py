@@ -29,10 +29,19 @@ def test_the_header_learn_sends_and_names_the_family_and_size_kept_from_train():
         const removed = families.map((f) => (f.id === "ano-dinomaly" ? { ...f, ...lacking } : f));
         const lost = [panelOptions({ ...panel, families: removed }),
             learnModelName(removed, "anomaly", chosen)];
-        return [before, after, gone, train, readTrainChoice("p0001", "segmentation"), lost];
+        const none = families.map((f) => ({ ...f, ...lacking }));
+        const install = [panelOptions({ ...panel, families: none }),
+            familyToInstall({ ...panel, families: none })?.id];
+        saveTrainChoice("p0001", "anomaly", { family: "ano-anomalydino" });
+        const bare = families.map((f) => (f.id === "ano-anomalydino" ? { ...f, ...lacking } : f));
+        const other = [panelOptions({ ...panel, families: bare }),
+            familyToInstall({ ...panel, families: bare }),
+            learnModelName(bare, "anomaly", readTrainChoice("p0001", "anomaly"))];
+        return [before, after, gone, train, readTrainChoice("p0001", "segmentation"), lost, install, other];
     })()"""
-    names = "learnModelName, panelOptions, readTrainChoice, saveTrainChoice"
-    before, after, gone, train, other, lost = node_json(("components", "train-choice.js"), names, expression)
+    names = "familyToInstall, learnModelName, panelOptions, readTrainChoice, saveTrainChoice"
+    module = ("components", "train-choice.js")
+    before, after, gone, train, other, lost, install, fallback = node_json(module, names, expression)
     assert before == [{}, {"name": "AnomalyDINO · ViT-S/14", "chosen": False}]
     assert after == [
         {"family": "ano-dinomaly", "variant": "vitb14"},
@@ -40,6 +49,8 @@ def test_the_header_learn_sends_and_names_the_family_and_size_kept_from_train():
     ]
     assert gone == {} and train == {"family": "ano-musc"} and other is None
     assert lost == [{}, {"name": "AnomalyDINO · ViT-S/14", "chosen": False}]
+    assert install == [{}, "ano-anomalydino"]
+    assert fallback == [{"family": "ano-dinomaly"}, None, {"name": "Dinomaly · ViT-S/14", "chosen": False}]
     panel = read_static("js", "components", "learn-panel.js")
     assert "getOptions = null" in panel and "s.getOptions()" not in panel and "modelNote(s)" in panel
     train_panel = read_static("js", "components", "train-panel.js")

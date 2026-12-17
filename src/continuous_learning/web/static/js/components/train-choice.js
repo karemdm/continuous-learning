@@ -64,8 +64,33 @@ function usableChoice(families, type, choice) {
 }
 
 /**
+ * Pick the family the Learn button of Data and Label learns with: the one kept from Train while it can be used, else
+ * the recommended family of the type while it is installed, else another family of the type that can be used, else
+ * the recommended family (which then offers Install).
+ * @param {Array<Object>} families - the family catalogue.
+ * @param {string} type - the annotation type.
+ * @param {{family: string}|null} choice - what `readTrainChoice` gives.
+ * @returns {{family: Object, chosen: boolean, usable: boolean}|null} the family, whether it was chosen in Train and
+ *   whether it can learn now; null when the catalogue recommends no family for the type.
+ */
+export function learnFamily(families, type, choice) {
+  const chosen = usableChoice(families, type, choice);
+  if (chosen) {
+    return { family: chosen, chosen: true, usable: true };
+  }
+  const list = offered(families, type);
+  const recommended = list.find((item) => (item.recommended_for ?? []).length > 0);
+  if (!recommended) {
+    return null;
+  }
+  const ready = [recommended, ...list].find((item) => !unavailableReason(item, null));
+  return { family: ready ?? recommended, chosen: false, usable: Boolean(ready) };
+}
+
+/**
  * Give the fields a Learn button sends: what its page gives (Train), else the family and the size kept from Train
- * while the catalogue still offers that family, else nothing (the server takes its default family).
+ * while that family can be used, else an installed family of the type when the recommended one is not installed,
+ * else nothing (the server takes its default family).
  * @param {{getOptions: Function|null, projectId: string, type: string, families: Array<Object>}} s - the state of the
  *   learn panel.
  * @returns {Object} the body fields of `POST .../learn` (and the `family` the learn state is read for).
@@ -74,8 +99,28 @@ export function panelOptions(s) {
   if (s.getOptions) {
     return s.getOptions();
   }
-  const choice = LEARN_TYPES.has(s.type) ? readTrainChoice(s.projectId, s.type) : null;
-  return usableChoice(s.families, s.type, choice) ? choice : {};
+  if (!LEARN_TYPES.has(s.type)) {
+    return {};
+  }
+  const choice = readTrainChoice(s.projectId, s.type);
+  const picked = learnFamily(s.families, s.type, choice);
+  if (picked?.chosen) {
+    return choice;
+  }
+  const fallback = picked?.usable && !(picked.family.recommended_for ?? []).length;
+  return fallback ? { family: picked.family.id } : {};
+}
+
+/**
+ * Give the family to install before the Learn button of Data and Label can learn: the recommended family of the
+ * type when no family of the type is installed.
+ * @param {{projectId: string, type: string, families: Array<Object>}} s - the state of the learn panel.
+ * @returns {Object|null} the family (`needs_extra`, with `can_install`), or null when one can learn or none can be
+ *   installed.
+ */
+export function familyToInstall(s) {
+  const picked = LEARN_TYPES.has(s.type) ? learnFamily(s.families, s.type, readTrainChoice(s.projectId, s.type)) : null;
+  return picked && !picked.usable && picked.family.status === "needs_extra" ? picked.family : null;
 }
 
 /**
@@ -89,7 +134,7 @@ function steadyVariant(family) {
 }
 
 /**
- * Name the model the Learn button uses: the choice kept from Train, else the recommended family of the type.
+ * Name the model the Learn button uses: the family `learnFamily` picks, with its size.
  * @param {Array<Object>} families - the family catalogue (`GET /api/families`).
  * @param {string} type - the annotation type (its functionality).
  * @param {{family: string, variant?: string}|null} choice - what `readTrainChoice` gives.
@@ -97,14 +142,12 @@ function steadyVariant(family) {
  *   when the catalogue names no model for the type.
  */
 export function learnModelName(families, type, choice) {
-  const list = offered(families, type);
-  const chosen = usableChoice(families, type, choice);
-  const family = chosen ?? list.find((item) => (item.recommended_for ?? []).length > 0);
-  if (!family) {
+  const picked = learnFamily(families, type, choice);
+  if (!picked) {
     return null;
   }
-  const size = variantLabel(families, family.id, chosen ? choice?.variant : steadyVariant(family));
-  return { name: [localized(family.name), size].filter(Boolean).join(" · "), chosen: Boolean(chosen) };
+  const size = variantLabel(families, picked.family.id, picked.chosen ? choice?.variant : steadyVariant(picked.family));
+  return { name: [localized(picked.family.name), size].filter(Boolean).join(" · "), chosen: picked.chosen };
 }
 
 /**
