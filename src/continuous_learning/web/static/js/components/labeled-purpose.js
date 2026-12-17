@@ -173,8 +173,9 @@ function paintPurpose(c) {
   }
   numberLabel.textContent = t(anomaly ? "ui.labeled.purpose.per_class_normal" : "ui.labeled.purpose.per_class");
   numberField.hidden = purpose !== "teach_some";
-  note.textContent = purpose === "teach_all" ? t("ui.labeled.purpose.teach_all.warning") : t("ui.labeled.purpose.hidden_note");
   const split = splitCounts(c.totals, purpose, c.perClass, c.limit, c.teachKeys, c.sets);
+  const keepsNone = purpose === "teach_some" && split.reference === 0 && split.taught > 0;  // the number picked leaves nothing to measure
+  note.textContent = purpose === "teach_all" ? t("ui.labeled.purpose.teach_all.warning") : keepsNone ? t("ui.labeled.purpose.keep_none") : t("ui.labeled.purpose.hidden_note");
   total.textContent = t("ui.labeled.purpose.total", {
     taught: t("ui.labeled.purpose.teach_count", { count: split.taught }),
     reference: t("ui.labeled.purpose.keep_count", { count: split.reference }),

@@ -79,5 +79,5 @@ export function newClassesText(created) {
     return "";
   }
   const names = created.slice(0, NEW_NAMES_SHOWN).join(", ") + (created.length > NEW_NAMES_SHOWN ? "…" : "");
-  return ` ${t("ui.labeled.summary_new", { count: created.length, names })}`;
+  return ` ${t("ui.labeled.summary_new", { count: created.length, names }).replace("….", "…")}`;  // one stop, not two
 }
