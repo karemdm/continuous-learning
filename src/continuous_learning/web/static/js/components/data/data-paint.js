@@ -16,7 +16,7 @@ import { emptyList } from "../review-empty.js";
 import { wordsFor } from "../shape-words.js";
 import { paintActiveFilters } from "./data-chips.js";
 import { clearMarks } from "./data-flags.js";
-import { applyReview, focusLearn, showAllClasses } from "./data-review.js";
+import { applyReview, openLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
 import { FILTER_SEGMENTS, PHONE, routeWithTab } from "./data-state.js";
 import { clearTags } from "./data-tags.js";
@@ -140,11 +140,11 @@ export function allShownSelected(s) {
 function paintSelection(s) {
   const q = s.q;
   const { loaded, selected } = s.info;
-  const selectAll = q("#select-all");  // with every shown image selected, the same button clears the selection
-  const key = allShownSelected(s) ? "ui.data.selection.clear_all" : "ui.data.selection.select_all";
-  selectAll.textContent = t(key, { count: formatNumber(loaded) });
+  const selectAll = q("#select-all");  // with every shown image selected it hides: the selection bar clears
+  selectAll.textContent = t("ui.data.selection.select_all", { count: formatNumber(loaded) });
   selectAll.title = t("ui.data.select_hint");
   selectAll.disabled = loaded === 0;
+  selectAll.hidden = allShownSelected(s);
   q("#selection-count").textContent = selected > 0 ? t("ui.data.selection.count", { count: selected }) : "";
   q("#selection-bar").hidden = selected === 0;
   q("#selection-open").hidden = selected !== 1;
@@ -220,7 +220,7 @@ function clearSearch(s) {
  */
 function followEmpty(s, empty) {
   if (empty.next === null) {
-    focusLearn(s);
+    openLearn(s);
     return;
   }
   if (empty.next.classes) {

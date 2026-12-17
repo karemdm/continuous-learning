@@ -5,7 +5,7 @@
  * environment yet, the same consent also covers making that environment first (`ml_env_create`). When the job ends
  * the caller draws the page again, so the family can be chosen without restarting.
  *
- * An installed family whose extra the application installed has a "more" menu with Remove: the confirmation says
+ * An installed family whose extra the application installed has a Remove button: the confirmation says
  * which families stop working and which versions of which projects use them (labels, versions and images are kept),
  * and asks for an extra check box when the current version of a type uses the extra.
  * @module components/install-extra
@@ -18,8 +18,8 @@ import { licenceName, localized } from "../shell/families.js";
 import { formatList } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
+import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
-import { createMenu } from "./menu.js";
 
 const INSTALL_JOB = "ml_install_extra";
 const CREATE_JOB = "ml_env_create";
@@ -367,19 +367,25 @@ export function createRemover({ extra, name, families, status, onRemoved, signal
 }
 
 /**
- * Make the "more" menu of an installed family whose extra can be removed, with the line that follows the removal.
+ * Make the Remove button of an installed family whose extra can be removed, with the line that follows the removal.
  * @param {Object} options - how it works.
  * @param {Object} options.family - a family of the catalogue with `can_remove`.
  * @param {Array<Object>} options.families - the catalogue.
  * @param {Function} options.onRemoved - called with no argument when the removal ended.
  * @param {AbortSignal} [options.signal] - stops following the job when the page is left.
- * @returns {HTMLElement} the menu and its status line.
+ * @returns {HTMLElement} the button and its status line.
  */
-export function createRemoveMenu({ family, families, onRemoved, signal = new AbortController().signal }) {
+export function createRemoveButton({ family, families, onRemoved, signal = new AbortController().signal }) {
   const status = el("span", { class: "install-status", role: "status" });
   const name = localized(family.name);
   const remover = createRemover({ extra: family.extra, name, families, status, onRemoved, signal });
-  const menu = createMenu({ label: t("ui.models.remove.menu", { name }), items: [{ label: t("ui.models.remove.button"), icon: "trash", danger: true, onSelect: remover.remove }] });
+  const label = t("ui.models.remove.named", { name });
+  const button = el(
+    "button",
+    { type: "button", class: "btn btn-ghost btn-sm remove-extra", "aria-label": label, title: label, onclick: () => remover.remove() },
+    icon("trash"),
+    el("span", { text: t("ui.models.remove.button") }),
+  );
   remover.resume();
-  return el("span", { class: "remove-box" }, menu, status);
+  return el("span", { class: "remove-box" }, button, status);
 }

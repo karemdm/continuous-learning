@@ -82,7 +82,11 @@ def test_deleting_a_task_or_a_job_sends_the_confirmed_count_and_renaming_sends_t
         asked.length = 0;
         const task = await confirm(await pick(list.element.querySelector(".task-row"), "ui.tasks.menu.delete"));
         asked.length = 0;
-        const dialog = await pick(rows()[0], "ui.jobs.menu.delete");
+        const button = rows()[0].querySelector(".job-delete");  // one action: a button, not a menu
+        const named = button.getAttribute("aria-label");
+        button.click();
+        await tick(); await tick();
+        const dialog = document.querySelector("dialog");
         const impact = asked.map(([, path]) => path).filter((path) => path.includes("/impact"));
         const job = await confirm(dialog);
         const rename = await pick(list.element.querySelector(".task-row"), "ui.tasks.menu.rename");
@@ -90,12 +94,13 @@ def test_deleting_a_task_or_a_job_sends_the_confirmed_count_and_renaming_sends_t
         asked.length = 0;
         rename.querySelector(".dialog-foot .btn-primary").click();
         await tick();
-        return { task, impact, job, renamed: sent() };
+        return { task, named, impact, job, renamed: sent() };
         """,
     )
     said, deleted = shown["task"]
     assert "ui.tasks.delete.body" in said
     assert deleted == [["DELETE", "/api/projects/p0001/tasks/4?confirm=5", None]]
+    assert shown["named"] == "ui.jobs.delete_named"
     assert shown["impact"] == ["/api/projects/p0001/tasks/4/impact?job=1"]
     said, deleted = shown["job"]
     assert "ui.jobs.delete.renumber" in said

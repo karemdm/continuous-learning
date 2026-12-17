@@ -256,7 +256,7 @@ def test_closing_the_removal_dialog_removes_nothing_and_another_answer_is_writte
 
 
 @needs_node
-def test_the_remove_menu_has_a_named_button_and_follows_a_removal_already_running():
+def test_the_remove_button_is_named_and_follows_a_removal_already_running():
     shown = dom_run(
         MODULE,
         _remove_page("")
@@ -265,14 +265,14 @@ def test_the_remove_menu_has_a_named_button_and_follows_a_removal_already_runnin
           ? { status: 200, data: { jobs: [{ id: "r1", kind: "ml_uninstall_extra", params: { extra: "extra-a" }, state: "running" }] } }
           : { status: 200, data: { id: "r1", state: "done" } });
         let gone = 0;
-        const box = mod.createRemoveMenu({ family: family({ can_remove: true }), families: [family()], onRemoved: () => { gone += 1; } });
+        const box = mod.createRemoveButton({ family: family({ can_remove: true }), families: [family()], onRemoved: () => { gone += 1; } });
         await settle();
-        return { label: box.querySelector("[aria-haspopup]").getAttribute("aria-label"), item: box.querySelector(".menu-item-danger").textContent,
+        return { label: box.querySelector(".remove-extra").getAttribute("aria-label"), item: box.querySelector(".remove-extra span").textContent,
           gone, status: box.querySelector(".install-status").textContent };
         """,
     )
     assert shown == {
-        "label": "ui.models.remove.menu",
+        "label": "ui.models.remove.named",
         "item": "ui.models.remove.button",
         "gone": 1,
         "status": "",

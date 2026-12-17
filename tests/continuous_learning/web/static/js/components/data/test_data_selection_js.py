@@ -80,20 +80,18 @@ const click = (id) => root.querySelector(`#${id}`).click();
 
 
 @needs_node
-def test_select_all_shown_selects_and_clears_depending_on_what_is_selected():
+def test_select_all_shown_only_selects_and_the_selection_bar_clears():
     shown = dom_run(
         MODULE,
         PAGE
         + """
         s.info = { ...s.info, loaded: 4, selected: 1 };
         click("select-all");
-        s.info = { ...s.info, loaded: 4, selected: 4 };
-        click("select-all");
         click("selection-clear");
         return calls.filter((c) => c[0].startsWith("grid.") && c[0] !== "grid.reload").map((c) => c[0]);
         """,
     )
-    assert shown == ["grid.selectAll", "grid.clearSelection", "grid.clearSelection"]
+    assert shown == ["grid.selectAll", "grid.clearSelection"]
 
 
 @needs_node

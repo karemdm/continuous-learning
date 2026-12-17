@@ -3,8 +3,6 @@ import json
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 
-from continuous_learning.core.errors import texts
-
 MODULE = ("components", "data", "data-paint.js")
 DATA = STATIC_DIR.joinpath("js", "components", "data").as_uri()
 
@@ -63,7 +61,7 @@ PAGE = PAGE.replace("DATA_URL", DATA)
 
 
 @needs_node
-def test_select_all_shown_becomes_clear_selection_when_every_shown_image_is_selected():
+def test_select_all_shown_hides_when_every_shown_image_is_selected():
     shown = dom_run(
         MODULE,
         PAGE
@@ -73,18 +71,16 @@ def test_select_all_shown_becomes_clear_selection_when_every_shown_image_is_sele
           s.info = { ...s.info, total: loaded, loaded, selected };
           mod.paint(s);
           const button = root.querySelector("#select-all");
-          out.push([mod.allShownSelected(s), button.textContent, button.disabled, hidden("selection-bar")]);
+          out.push([mod.allShownSelected(s), button.hidden, button.disabled, hidden("selection-bar")]);
         }
         return out;
         """,
     )
     assert shown == [
-        [True, "ui.data.selection.clear_all", False, False],
-        [False, "ui.data.selection.select_all", False, False],
-        [False, "ui.data.selection.select_all", True, True],
+        [True, True, False, False],  # the selection bar has Clear selection
+        [False, False, False, False],
+        [False, False, True, True],
     ]
-    assert texts("en")["ui.data.selection.clear_all"] == "Clear selection ({count})"
-    assert texts("pt")["ui.data.selection.clear_all"] == "Limpar seleção ({count})"
 
 
 @needs_node

@@ -7,9 +7,10 @@
 import { sectionHref } from "../../shell/current-project.js";
 import { ALL, keepClassesInRoute, keepSegmentInRoute, requestReview, routeWithClasses, withClassIds } from "../../shell/image-filter.js";
 import { api } from "../../shell/api.js";
-import { BOX_TYPES, typePath } from "../../shell/types.js";
+import { BOX_TYPES, isObjectType, typePath } from "../../shell/types.js";
 import { routeWithIds } from "../ids-chip.js";
 import { marksChosen } from "../image-flags.js";
+import { openTrain } from "../learn-train.js";
 import { startReserveShare } from "../reserve-dialog.js";
 import { readLabelSummary } from "../review-scope.js";
 import { NO_TAGS } from "../tag-filter.js";
@@ -18,10 +19,15 @@ import { paint } from "./data-paint.js";
 import { FILTER_SEGMENTS, gridScope } from "./data-state.js";
 
 /**
- * Put the focus on the button of the Learn panel.
+ * Go to learning: Models > Train for boxes, polygons and masks (Data does not show their Learn button), else the
+ * focus on the Learn button of the page.
  * @param {Object} s - the state of the page.
  */
-export function focusLearn(s) {
+export function openLearn(s) {
+  if (isObjectType(s.project.type)) {
+    openTrain(s.project.id);
+    return;
+  }
   s.learn.button.querySelector("button")?.focus();
 }
 
