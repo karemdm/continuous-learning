@@ -64,3 +64,11 @@ def test_the_empty_state_without_reference_images_puts_its_buttons_on_one_row_pr
     assert empty.index('{ import: "labeled" }') < empty.index(
         'class: "btn btn-link"'
     )  # the link is under the row
+
+
+def test_the_next_step_takes_the_version_the_suggestions_come_from_as_in_use():
+    evaluate = read_static("js", "pages", "evaluate.js")
+    assert "const suggesting = info.suggesting ?? null;" in evaluate
+    assert "current: suggesting, measured, missed" in evaluate
+    assert "drawNext(project, card, data.suggesting, cards)" in evaluate
+    assert "cards.find((card) => card.number === data.suggesting)" in evaluate

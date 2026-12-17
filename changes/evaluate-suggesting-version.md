@@ -1,0 +1,1 @@
+- Evaluate no longer says a version is not the current one while the suggestions come from it.
