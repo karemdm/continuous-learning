@@ -1,6 +1,6 @@
 """The most useful order never depends on the images kept to measure, and never gives them a reason.
 
-The order a learning keeps (``learn.useful_order``) leaves the images kept to measure out before ranking: they
+The order a learning keeps (``useful_order``) leaves the images kept to measure out before ranking: they
 are neither candidates nor examples. So whatever their embeddings, levels and margins are, the order of every
 other image is the same, and the list puts them last in import order without a reason, so their place says
 nothing about their suggestion. The order of the anomaly type (``anomaly_learn.order_of``) follows the same
@@ -15,7 +15,7 @@ from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.anomaly import Levels, Threshold
 from continuous_learning.ml.anomaly.scores import kept_to_measure, order_of
 from continuous_learning.ml.embeddings.head_fit import fit
-from continuous_learning.ml.learning.learn import useful_order
+from continuous_learning.ml.learning.learn_answers import useful_order
 from continuous_learning.web.api.images.images_views import reason_out
 
 DIM = 16
