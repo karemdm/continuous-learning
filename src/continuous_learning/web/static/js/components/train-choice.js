@@ -138,8 +138,9 @@ function steadyVariant(family) {
  * @param {Array<Object>} families - the family catalogue (`GET /api/families`).
  * @param {string} type - the annotation type (its functionality).
  * @param {{family: string, variant?: string}|null} choice - what `readTrainChoice` gives.
- * @returns {{name: string, chosen: boolean}|null} the name ("Family · size") and whether it was chosen in Train, or null
- *   when the catalogue names no model for the type.
+ * @returns {{name: string, chosen: boolean, recommended: boolean}|null} the name ("Family · size"), whether it was
+ *   chosen in Train and whether it is the recommended family (not an installed one used in its place), or null when
+ *   the catalogue names no model for the type.
  */
 export function learnModelName(families, type, choice) {
   const picked = learnFamily(families, type, choice);
@@ -147,11 +148,13 @@ export function learnModelName(families, type, choice) {
     return null;
   }
   const size = variantLabel(families, picked.family.id, picked.chosen ? choice?.variant : steadyVariant(picked.family));
-  return { name: [localized(picked.family.name), size].filter(Boolean).join(" · "), chosen: picked.chosen };
+  const recommended = (picked.family.recommended_for ?? []).length > 0;
+  return { name: [localized(picked.family.name), size].filter(Boolean).join(" · "), chosen: picked.chosen, recommended };
 }
 
 /**
- * Write the sentence the Learn button of Data and Label adds to its tooltip: the model it learns with.
+ * Write the sentence the Learn button of Data and Label adds to its tooltip: the model it learns with, called
+ * recommended only when it is.
  * @param {{getOptions: Function|null, projectId: string, type: string, families: Array<Object>}} s - the state of the
  *   learn panel.
  * @returns {string} the sentence, or "" on Train (its picker shows the model) and when no model can be named.
@@ -164,7 +167,10 @@ export function modelNote(s) {
   if (!model) {
     return "";
   }
-  return model.chosen ? t("ui.learn.model_chosen", { name: model.name }) : t("ui.learn.model_recommended", { name: model.name });
+  if (model.chosen) {
+    return t("ui.learn.model_chosen", { name: model.name });
+  }
+  return t(model.recommended ? "ui.learn.model_recommended" : "ui.learn.model_installed", { name: model.name });
 }
 
 /**
