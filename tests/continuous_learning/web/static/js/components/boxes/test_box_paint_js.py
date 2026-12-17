@@ -206,14 +206,11 @@ BUTTONS = """
 const span = (cls = "") => node("span", cls ? { class: cls } : {});
 const clear = node("button", { id: "label-clear" }, span());
 root.append(clear);
-const item = node("button", { class: "menu-item" }, span());
-const menu = node("div", {}, node("button"), node("div", { class: "menu-list" }, item));
 const complete = node("button", { class: "btn btn-primary" }, span("label-full"), span("label-short"));
 const withButtons = (boxes, state) => make({
   redo: node("button", {}, span()),
   fillButton: node("button", {}, span()),
   fill: 40,
-  moreMenu: menu,
   completeButton: complete,
   editor: { boxes: () => boxes },
   session: { state: () => state },
@@ -222,7 +219,7 @@ const withButtons = (boxes, state) => make({
 
 
 @needs_node
-def test_the_buttons_say_why_delete_all_is_off_when_the_image_has_no_box():
+def test_the_buttons_of_the_bar_carry_their_names_and_hints():
     shown = dom_run(
         MODULE,
         SETUP
@@ -230,20 +227,13 @@ def test_the_buttons_say_why_delete_all_is_off_when_the_image_has_no_box():
         + """
         const s = withButtons([], { complete: false });
         mod.paintButtons(s);
-        const more = menu.querySelector("button");
         return {
-          off: more.disabled,
-          title: more.title,
-          all: menu.querySelector(".menu-item span").textContent,
           fill: [s.fillButton.querySelector("span").textContent, s.fillButton.title],
           clear: [clear.title, clear.getAttribute("aria-label")],
           redo: s.redo.title,
         };
         """,
     )
-    assert shown["off"] is True
-    assert shown["title"] == "ui.boxes.more_empty"
-    assert shown["all"].startswith("ui.boxes.delete_all")
     assert shown["fill"][1] == "ui.boxes.fill_hint"
     assert shown["clear"] == ["ui.boxes.delete_hint", "ui.boxes.delete"]
     assert shown["redo"] == "ui.boxes.redo"
@@ -265,14 +255,12 @@ def test_the_complete_button_follows_whether_the_image_is_marked_complete():
         ];
         mod.paintButtons(withButtons([{ id: "b1" }], { complete: false }));
         const open = read();
-        const more = menu.querySelector("button").disabled;
         mod.paintButtons(withButtons([{ id: "b1" }], { complete: true }));
         const done = read();
         mod.paintButtons(withButtons([], null));
-        return { open, more, done, unknown: complete.disabled };
+        return { open, done, unknown: complete.disabled };
         """,
     )
     assert shown["open"] == [False, "false", True, False, "ui.boxes.complete.mark"]
-    assert shown["more"] is False
     assert shown["done"] == [False, "true", False, True, "ui.boxes.complete.undo"]
     assert shown["unknown"] is True

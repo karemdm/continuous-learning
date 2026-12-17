@@ -38,7 +38,6 @@ export function paintCopyPick(s) {
   const view = copyView(s);
   const offered = !view.hidden && view.reason === null;
   s.copyPick.hidden = !offered;
-  s.moreMenu?.classList.toggle("is-spare", offered);  // on a phone the empty menu gives its place to this button
   if (offered) {
     const hint = s.say("ui.boxes.copy.pick.hint", { name: view.source.name });
     s.copyPick.querySelector("span").textContent = s.say("ui.boxes.copy.pick.label");

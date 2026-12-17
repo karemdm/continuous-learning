@@ -34,7 +34,6 @@ import { createToolRail, TOOLS } from "../label-tools.js";
 import { createLearnPanel } from "../learn-panel.js";
 import { createMaskReview } from "../shapes/mask-review.js";
 import { createMaskThreshold } from "../shapes/mask-threshold.js";
-import { createMenu } from "../menu.js";
 import { createPolygonEditor } from "../shapes/polygon-editor.js";
 import { createReviewFilter } from "../review-filter.js";
 import { clearOrphans } from "../review-orphans.js";
@@ -285,6 +284,7 @@ export function buildPanels(s) {
     onFlag: (id, name, on) => s.editor.setFlag(id, name, on),
     onVisibility: (hidden, isolated, guesses) => rowsVisibility(s, hidden, isolated, guesses),
     onHideAll: (on) => hideAll(s, on),
+    onDeleteAll: () => removeAllBoxes(s),
   });
   s.draw.save.addEventListener("click", () => s.retryLast?.());  // the sign of a failed save retries it
   s.auto = s.q("#label-advance");
@@ -296,7 +296,7 @@ export function buildPanels(s) {
   s.tabs = createLabelTabs({
     tabs: [
       { id: "classes", label: "ui.label.classes", panel: s.q("#label-panel-classes") },
-      { id: "shapes", label: "ui.boxes.shapes.tab", panel: s.shapes.element, count: () => s.shapes.total() },
+      { id: "shapes", label: () => s.say("ui.boxes.shapes.tab"), panel: s.shapes.element, count: () => s.shapes.total() },
       { id: "info", label: "ui.label.tab.info", panel: s.info.element },
       notesTab(s),
     ],
@@ -345,14 +345,6 @@ export function buildBar(s) {
   s.q("#label-fit").after(s.fillButton);
   s.fillButton.after(s.errorLayer.button);
   s.q(".label-toolbar").after(s.errorLayer.summary);
-  // "Delete box" removes the selected box; removing every box of the image is a different blast radius, so it
-  // lives in the "more" menu, written out with its count and undoable from a toast
-  s.moreMenu = createMenu({
-    label: s.say("ui.boxes.more"),
-    items: [{ label: s.say("ui.boxes.delete_all", { count: 0 }), icon: "trash", danger: true, onSelect: () => removeAllBoxes(s) }],
-  });
-  s.moreMenu.classList.add("label-more");
-  s.q("#label-clear").after(s.moreMenu);
   s.completeButton = el(
     "button",
     { type: "button", class: "btn btn-secondary label-complete", id: "label-complete", "aria-pressed": "false" },
@@ -360,7 +352,7 @@ export function buildBar(s) {
     el("span", { class: "label-full" }),
     el("span", { class: "label-short" }),
   );
-  s.moreMenu.after(s.completeButton);
+  s.q("#label-clear").after(s.completeButton);  // deleting every box is in the head of the Shapes tab
   anchorToasts(s.q(".label-toolbar"), s.signal);
   s.q(".label-toolbar").after(s.threshold.element);
   s.wide.addEventListener("change", () => placeActions(s));
