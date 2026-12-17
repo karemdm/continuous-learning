@@ -179,6 +179,28 @@ async function cancelJob(jobId) {
 }
 
 /**
+ * Give the progress card the state of a job followed by `trackJob`.
+ * @param {Object} s - the state of the tracking: `{detail, onChange, cancelling, last}`.
+ * @param {Object} current - the job as the API gave it.
+ */
+function emitTracked(s, current) {
+  s.onChange({ ...s.detail, ...stateFromJob(current), cancelling: s.cancelling });
+}
+
+/**
+ * Ask the job followed by `trackJob` to stop, showing "cancelling" meanwhile.
+ * @param {Object} s - the state of the tracking.
+ * @returns {Promise<void>} resolves when the request was answered.
+ */
+async function cancelTracked(s) {
+  s.cancelling = true;
+  emitTracked(s, s.last);
+  if (!FINISHED_STATES.includes(s.last.state)) {
+    await cancelJob(s.last.id);
+  }
+}
+
+/**
  * Follow a job that is already queued or running (a folder, or one found again after a reload).
  * @param {Object} job - the job as the API gave it.
  * @param {Object} hooks - `onChange(state)` is called with the progress state; `signal` stops the following.
@@ -187,29 +209,20 @@ async function cancelJob(jobId) {
  */
 export function trackJob(job, { onChange, signal }) {
   const detail = { source: job.params?.source ?? "folder", format: job.params?.format ?? null, path: job.params?.path ?? null, files: job.params?.files ?? 0 };
-  let cancelling = false;
-  let last = job;
-  const emit = (current) => onChange({ ...detail, ...stateFromJob(current), cancelling });
-  emit(job);
+  const s = { detail, onChange, cancelling: false, last: job };
+  emitTracked(s, job);
   const finished = (async () => {
     const ended = await pollJob(
       job.id,
       (current) => {
-        last = current;
-        emit(current);
+        s.last = current;
+        emitTracked(s, current);
       },
       signal,
     );
     return ended ? reportFromJob(ended) : null;
   })();
-  const cancel = async () => {
-    cancelling = true;
-    emit(last);
-    if (!FINISHED_STATES.includes(last.state)) {
-      await cancelJob(job.id);
-    }
-  };
-  return { finished, cancel };
+  return { finished, cancel: () => cancelTracked(s) };
 }
 
 /**
@@ -246,6 +259,101 @@ async function closeTask(projectId, taskId) {
 }
 
 /**
+ * Give the progress card the state of an upload.
+ * @param {Object} s - the state of the upload: `{detail, onChange, cancelling, last, ...}`.
+ * @param {Object} state - what changed in the progress state.
+ */
+function emitUpload(s, state) {
+  s.last = { ...s.detail, ...state };
+  s.onChange({ ...s.last, cancelling: s.cancelling });
+}
+
+/**
+ * Send the batches one after the other, each one followed until its job ends.
+ * @param {Object} s - the state of the upload (see `uploadFiles`): `{projectId, signal, sender, total, runningJob, ...}`.
+ * @param {File[][]} batches - the batches in order.
+ * @param {Object} fields - `{detectMasks, taskName, jobSize}`.
+ * @returns {Promise<Object|null>} the report of all the batches (null when the signal stopped it).
+ */
+async function sendBatches(s, batches, { detectMasks, taskName, jobSize }) {
+  const { projectId, total } = s;
+  const reports = [];
+  let taskId = null;
+  let doneFiles = 0;
+  let sentBytes = 0;
+  for (const [index, batch] of batches.entries()) {
+    if (s.cancelling) {
+      break;
+    }
+    const batchBytes = batch.reduce((sum, file) => sum + file.size, 0);
+    const batchNumber = index + 1;
+    emitUpload(s, { stage: "sending", done: doneFiles, total, eta: null, bytesSent: sentBytes, batch: batchNumber });
+    let job;
+    try {
+      job = await postFiles(`/api/projects/${projectId}/images/upload`, batch, {
+        signal: s.sender.signal,
+        paths: batch.map(pathOf),
+        fields: { detect_masks: detectMasks, ...batchFields({ taskId, last: index === batches.length - 1, taskName, jobSize }) },
+        onProgress: (loaded, size) =>
+          emitUpload(s, {
+            stage: "sending",
+            done: doneFiles,
+            total,
+            eta: null,
+            bytesSent: sentBytes + batchBytes * (loaded / (size || 1)),
+            batch: batchNumber,
+          }),
+      });
+    } catch (error) {
+      if (error.code !== "aborted") {
+        reports.push(failedReport(error));
+      }
+      break;
+    }
+    s.runningJob = job.id;
+    const ended = await pollJob(
+      job.id,
+      (current) => {
+        const state = stateFromJob(current);
+        emitUpload(s, { ...state, done: doneFiles + state.done, total, bytesSent: sentBytes + batchBytes, batch: batchNumber });
+      },
+      s.signal,
+    );
+    s.runningJob = null;
+    if (!ended) {
+      return null;
+    }
+    reports.push(reportFromJob(ended));
+    taskId = reports.at(-1).task?.id ?? taskId;
+    doneFiles += batch.length;
+    sentBytes += batchBytes;
+    if (ended.state !== "done") {
+      break;
+    }
+  }
+  const merged = mergeReports(reports, s.cancelling);
+  if (taskId !== null && merged.state !== "done") {
+    await closeTask(projectId, taskId);  // stopped between two batches: the task keeps what arrived
+  }
+  const failed = reports.find((report) => report.errorText);
+  return failed ? { ...merged, errorText: failed.errorText } : merged;
+}
+
+/**
+ * Stop sending and cancel the batch that is running.
+ * @param {Object} s - the state of the upload.
+ * @returns {Promise<void>} resolves when the request was answered.
+ */
+async function cancelUpload(s) {
+  s.cancelling = true;
+  s.onChange({ ...s.last, cancelling: true });
+  s.sender.abort();
+  if (s.runningJob) {
+    await cancelJob(s.runningJob);
+  }
+}
+
+/**
  * Send files to a project in batches and import them.
  * @param {string} projectId - the project id.
  * @param {File[]} files - the files.
@@ -260,88 +368,16 @@ export function uploadFiles(projectId, files, { onChange, signal, detectMasks = 
   const batches = splitBatches(files);
   const total = files.length;
   const bytesTotal = files.reduce((sum, file) => sum + file.size, 0);
-  const sender = new AbortController();
   const detail = { source: "upload", files: total, bytesTotal, path: null, batchCount: batches.length };
-  let cancelling = false;
-  let runningJob = null;
-  let last = { ...detail, stage: "sending", done: 0, total, eta: null, bytesSent: 0, batch: 1 };
-  const emit = (state) => {
-    last = { ...detail, ...state };
-    onChange({ ...last, cancelling });
+  const s = {
+    projectId, onChange, signal, total, detail,
+    sender: new AbortController(),
+    cancelling: false,
+    runningJob: null,
+    last: { ...detail, stage: "sending", done: 0, total, eta: null, bytesSent: 0, batch: 1 },
   };
-
-  const finished = (async () => {
-    const reports = [];
-    let taskId = null;
-    let doneFiles = 0;
-    let sentBytes = 0;
-    for (const [index, batch] of batches.entries()) {
-      if (cancelling) {
-        break;
-      }
-      const batchBytes = batch.reduce((sum, file) => sum + file.size, 0);
-      const batchNumber = index + 1;
-      emit({ stage: "sending", done: doneFiles, total, eta: null, bytesSent: sentBytes, batch: batchNumber });
-      let job;
-      try {
-        job = await postFiles(`/api/projects/${projectId}/images/upload`, batch, {
-          signal: sender.signal,
-          paths: batch.map(pathOf),
-          fields: { detect_masks: detectMasks, ...batchFields({ taskId, last: index === batches.length - 1, taskName, jobSize }) },
-          onProgress: (loaded, size) =>
-            emit({
-              stage: "sending",
-              done: doneFiles,
-              total,
-              eta: null,
-              bytesSent: sentBytes + batchBytes * (loaded / (size || 1)),
-              batch: batchNumber,
-            }),
-        });
-      } catch (error) {
-        if (error.code !== "aborted") {
-          reports.push(failedReport(error));
-        }
-        break;
-      }
-      runningJob = job.id;
-      const ended = await pollJob(
-        job.id,
-        (current) => {
-          const state = stateFromJob(current);
-          emit({ ...state, done: doneFiles + state.done, total, bytesSent: sentBytes + batchBytes, batch: batchNumber });
-        },
-        signal,
-      );
-      runningJob = null;
-      if (!ended) {
-        return null;
-      }
-      reports.push(reportFromJob(ended));
-      taskId = reports.at(-1).task?.id ?? taskId;
-      doneFiles += batch.length;
-      sentBytes += batchBytes;
-      if (ended.state !== "done") {
-        break;
-      }
-    }
-    const merged = mergeReports(reports, cancelling);
-    if (taskId !== null && merged.state !== "done") {
-      await closeTask(projectId, taskId);  // stopped between two batches: the task keeps what arrived
-    }
-    const failed = reports.find((report) => report.errorText);
-    return failed ? { ...merged, errorText: failed.errorText } : merged;
-  })();
-
-  const cancel = async () => {
-    cancelling = true;
-    onChange({ ...last, cancelling });
-    sender.abort();
-    if (runningJob) {
-      await cancelJob(runningJob);
-    }
-  };
-  return { finished, cancel };
+  const finished = sendBatches(s, batches, { detectMasks, taskName, jobSize });
+  return { finished, cancel: () => cancelUpload(s) };
 }
 
 /**

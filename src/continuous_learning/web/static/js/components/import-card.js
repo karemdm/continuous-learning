@@ -78,6 +78,39 @@ function progressOf(state) {
 }
 
 /**
+ * Write the last state on the card.
+ * @param {Object} s - the card: `{state, lastTitle, title, source, cancel, bar, line, batch, eta, note, live}`.
+ */
+function paintCard(s) {
+  const { state, title, source, cancel, bar, line, batch, eta, note, live } = s;
+  if (state === null) {
+    return;
+  }
+  const text = titleOf(state);
+  title.textContent = text;
+  source.textContent = sourceOf(state);
+  const { fraction, line: numbers } = progressOf(state);
+  if (fraction === null) {
+    bar.removeAttribute("value");
+  } else {
+    bar.value = Math.round(fraction * 100);
+  }
+  bar.setAttribute("aria-labelledby", "import-title");
+  line.textContent = numbers;
+  batch.hidden = !(state.batchCount > 1);
+  batch.textContent = batch.hidden ? "" : t("ui.data.import.batch", { current: state.batch, total: state.batchCount });
+  const etaOk = Number.isFinite(state.eta) && state.eta > 0 && state.stage === "importing" && !state.cancelling;
+  eta.textContent = etaOk ? t("ui.data.import.eta", { time: formatDuration(state.eta) }) : "";
+  cancel.disabled = Boolean(state.cancelling);
+  cancel.lastElementChild.textContent = state.cancelling ? t("ui.data.import.cancelling") : t("ui.data.import.cancel");
+  note.textContent = t("ui.data.import.cancel_note");
+  if (text !== s.lastTitle) {
+    live.textContent = text;
+    s.lastTitle = text;
+  }
+}
+
+/**
  * Build the progress card.
  * @param {Object} options - what the buttons do.
  * @param {Function} options.onCancel - called when Cancel is pressed.
@@ -85,7 +118,6 @@ function progressOf(state) {
  *   state, `refresh()` writes the last state again (after a language change).
  */
 export function createImportCard({ onCancel }) {
-  let state = null;
   const title = el("h2", { class: "import-title" });
   const source = el("p", { class: "muted import-source" });
   const cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: onCancel }, icon("stop"), el("span"));
@@ -111,53 +143,27 @@ export function createImportCard({ onCancel }) {
     live,
   );
   title.id = "import-title";
-  let lastTitle = "";
+  const s = { state: null, lastTitle: "", title, source, cancel, bar, line, batch, eta, note, live };
 
-  const refresh = () => {
-    if (state === null) {
-      return;
-    }
-    const text = titleOf(state);
-    title.textContent = text;
-    source.textContent = sourceOf(state);
-    const { fraction, line: numbers } = progressOf(state);
-    if (fraction === null) {
-      bar.removeAttribute("value");
-    } else {
-      bar.value = Math.round(fraction * 100);
-    }
-    bar.setAttribute("aria-labelledby", "import-title");
-    line.textContent = numbers;
-    batch.hidden = !(state.batchCount > 1);
-    batch.textContent = batch.hidden ? "" : t("ui.data.import.batch", { current: state.batch, total: state.batchCount });
-    const etaOk = Number.isFinite(state.eta) && state.eta > 0 && state.stage === "importing" && !state.cancelling;
-    eta.textContent = etaOk ? t("ui.data.import.eta", { time: formatDuration(state.eta) }) : "";
-    cancel.disabled = Boolean(state.cancelling);
-    cancel.lastElementChild.textContent = state.cancelling ? t("ui.data.import.cancelling") : t("ui.data.import.cancel");
-    note.textContent = t("ui.data.import.cancel_note");
-    if (text !== lastTitle) {
-      live.textContent = text;
-      lastTitle = text;
-    }
-  };
+  const refresh = () => paintCard(s);
 
   return {
     element,
     update(next) {
       const wasHidden = element.hidden;
-      state = next;
+      s.state = next;
       element.hidden = false;
       if (wasHidden) {
-        lastTitle = "";
+        s.lastTitle = "";
       }
       refresh();
     },
     refresh,
     hide() {
       element.hidden = true;
-      state = null;
+      s.state = null;
       live.textContent = "";  // a hidden card keeps no text, so a language change cannot leave an old one behind
-      lastTitle = "";
+      s.lastTitle = "";
     },
   };
 }

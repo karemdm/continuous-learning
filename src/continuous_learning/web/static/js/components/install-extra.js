@@ -36,37 +36,63 @@ function needsEnv(envs) {
 }
 
 /**
+ * Open the consent dialog of an installation.
+ * @param {Object} family - a family of the catalogue (`needs_extra`).
+ * @param {boolean} makeEnv - the application makes its own ML environment first; the consent says so.
+ * @param {Function} resolve - called with true when the person agreed, false when the dialog closed without it.
+ */
+function openInstallDialog(family, makeEnv, resolve) {
+  const s = { answered: false };
+  openDialog({
+    title: t("ui.models.install.title", { name: localized(family.name) }),
+    body: el(
+      "div",
+      { class: "form" },
+      el("p", { text: t("ui.models.install.body") }),
+      el(
+        "ul",
+        { class: "learn-consent-facts" },
+        makeEnv ? el("li", { text: t("ui.models.install.env") }) : null,
+        el("li", { text: t("ui.models.install.licence", { licence: licenceName(family.licence?.code) }) }),
+        el("li", { text: t("ui.models.install.job") }),
+      ),
+      el("details", { class: "muted" }, el("summary", { text: t("ui.models.install.details") }), el("p", { text: t("ui.models.install.details_body", { missing: formatList(family.missing), extra: family.extra }) })),
+    ),
+    actions: [{ label: t("ui.models.install.accept"), kind: "primary", onClick: () => agreeInstall(s, resolve) }],
+    onClose: () => closeAsking(s, resolve, false),
+  });
+}
+
+/**
+ * Record that the person agreed to the installation.
+ * @param {{answered: boolean}} s - the state of the dialog.
+ * @param {Function} resolve - the answer of the dialog.
+ */
+function agreeInstall(s, resolve) {
+  s.answered = true;
+  resolve(true);
+}
+
+/**
+ * Give the answer of a dialog that closed without one.
+ * @param {{answered: boolean}} s - the state of the dialog.
+ * @param {Function} resolve - the answer of the dialog.
+ * @param {*} none - the answer meaning "no".
+ */
+function closeAsking(s, resolve, none) {
+  if (!s.answered) {
+    resolve(none);
+  }
+}
+
+/**
  * Ask whether the additional components may be installed (the package names stay in the details).
  * @param {Object} family - a family of the catalogue (`needs_extra`).
  * @param {boolean} [makeEnv=false] - the application makes its own ML environment first; the consent says so.
  * @returns {Promise<boolean>} true when the person agreed.
  */
 function askInstall(family, makeEnv = false) {
-  return new Promise((resolve) => {
-    let answered = false;
-    openDialog({
-      title: t("ui.models.install.title", { name: localized(family.name) }),
-      body: el(
-        "div",
-        { class: "form" },
-        el("p", { text: t("ui.models.install.body") }),
-        el(
-          "ul",
-          { class: "learn-consent-facts" },
-          makeEnv ? el("li", { text: t("ui.models.install.env") }) : null,
-          el("li", { text: t("ui.models.install.licence", { licence: licenceName(family.licence?.code) }) }),
-          el("li", { text: t("ui.models.install.job") }),
-        ),
-        el("details", { class: "muted" }, el("summary", { text: t("ui.models.install.details") }), el("p", { text: t("ui.models.install.details_body", { missing: formatList(family.missing), extra: family.extra }) })),
-      ),
-      actions: [{ label: t("ui.models.install.accept"), kind: "primary", onClick: () => { answered = true; resolve(true); } }],
-      onClose: () => {
-        if (!answered) {
-          resolve(false);
-        }
-      },
-    });
-  });
+  return new Promise((resolve) => openInstallDialog(family, makeEnv, resolve));
 }
 
 /**
@@ -86,6 +112,89 @@ function installProgress(job) {
 }
 
 /**
+ * The note that points to the install guide, for a family the application cannot install.
+ * @returns {HTMLElement} the note.
+ */
+function manualNote() {
+  return el("span", { class: "install-manual muted", text: t("ui.models.install.manual") });
+}
+
+/**
+ * Follow a job until it ends, then draw the page again or say why it failed.
+ * @param {Object} s - the state of the box: `{family, onInstalled, signal, button, status, box}`.
+ * @param {string} id - the job id.
+ * @param {Function} [then] - called instead of the end of the installation when the job is done (after making the environment).
+ */
+async function followInstall(s, id, then = null) {
+  const { button, status, signal } = s;
+  button.disabled = true;
+  const job = await pollJob(id, (update) => { status.textContent = installProgress(update); }, signal).catch(() => null);
+  if (job === null || signal.aborted) {
+    return;
+  }
+  if (job.state === "done" && then) {
+    await then();
+    return;
+  }
+  if (job.state === "done") {
+    status.textContent = t("ui.models.install.done");
+    s.onInstalled();
+    return;
+  }
+  button.disabled = false;
+  status.textContent = job.state === "failed" ? codeText(job.error_code ?? "unknown", job.error_params ?? {}) : t("ui.models.install.cancelled");
+}
+
+/**
+ * Say why a request was refused; show the command when the application cannot install.
+ * @param {Object} s - the state of the box.
+ * @param {Object} error - the error of the request.
+ */
+function refusedInstall(s, error) {
+  s.button.disabled = false;
+  s.status.textContent = codeText(error.code ?? "unknown", error.params ?? {});
+  if (["extra_install_unavailable", "ml_env_external"].includes(error.code)) {
+    s.box.replaceChildren(manualNote(), s.status);
+  }
+}
+
+/**
+ * Queue the installation of the extra and follow it.
+ * @param {Object} s - the state of the box.
+ */
+async function install(s) {
+  try {
+    const job = await api("/api/ml/install", { method: "POST", body: { family: s.family.id, consent: true }, quiet: true });
+    await followInstall(s, job.id);
+  } catch (error) {
+    refusedInstall(s, error);
+  }
+}
+
+/**
+ * Ask for consent after a click on Install, then make the environment when it is needed and install.
+ * @param {Object} s - the state of the box.
+ */
+async function onInstallClick(s) {
+  const envs = await api("/api/envs", { quiet: true }).catch(() => null);
+  const makeEnv = needsEnv(envs);
+  if (!(await askInstall(s.family, makeEnv))) {
+    return;
+  }
+  s.button.disabled = true;
+  if (!makeEnv) {
+    await install(s);
+    return;
+  }
+  try {
+    const job = await api("/api/envs/ml/create", { method: "POST", body: { consent: true }, quiet: true });
+    await followInstall(s, job.id, () => install(s));
+  } catch (error) {
+    refusedInstall(s, error);
+  }
+}
+
+/**
  * Make the install box of a family.
  * @param {Object} options - how it works.
  * @param {Object} options.family - a family of the catalogue with `status` `needs_extra`.
@@ -94,82 +203,71 @@ function installProgress(job) {
  * @returns {HTMLElement} the box (a button, or a note pointing to the install guide when the application cannot install).
  */
 export function createInstallBox({ family, onInstalled, signal = new AbortController().signal }) {
-  const manual = () => el("span", { class: "install-manual muted", text: t("ui.models.install.manual") });
   const status = el("span", { class: "install-status", role: "status" });
   const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.install.button") });
-  const box = el("span", { class: "install-box" }, family.can_install ? button : manual(), status);
-
-  /**
-   * Follow a job until it ends, then draw the page again or say why it failed.
-   * @param {string} id - the job id.
-   * @param {Function} [then] - called instead of the end of the installation when the job is done (after making the environment).
-   */
-  async function follow(id, then = null) {
-    button.disabled = true;
-    const job = await pollJob(id, (update) => { status.textContent = installProgress(update); }, signal).catch(() => null);
-    if (job === null || signal.aborted) {
-      return;
-    }
-    if (job.state === "done" && then) {
-      await then();
-      return;
-    }
-    if (job.state === "done") {
-      status.textContent = t("ui.models.install.done");
-      onInstalled();
-      return;
-    }
-    button.disabled = false;
-    status.textContent = job.state === "failed" ? codeText(job.error_code ?? "unknown", job.error_params ?? {}) : t("ui.models.install.cancelled");
-  }
-
-  /**
-   * Say why a request was refused; show the command when the application cannot install.
-   * @param {Object} error - the error of the request.
-   */
-  function refused(error) {
-    button.disabled = false;
-    status.textContent = codeText(error.code ?? "unknown", error.params ?? {});
-    if (["extra_install_unavailable", "ml_env_external"].includes(error.code)) {
-      box.replaceChildren(manual(), status);
-    }
-  }
-
-  /** Queue the installation of the extra and follow it. */
-  async function install() {
-    try {
-      const job = await api("/api/ml/install", { method: "POST", body: { family: family.id, consent: true }, quiet: true });
-      await follow(job.id);
-    } catch (error) {
-      refused(error);
-    }
-  }
-
-  button.addEventListener("click", async () => {
-    const envs = await api("/api/envs", { quiet: true }).catch(() => null);
-    const makeEnv = needsEnv(envs);
-    if (!(await askInstall(family, makeEnv))) {
-      return;
-    }
-    button.disabled = true;
-    if (!makeEnv) {
-      await install();
-      return;
-    }
-    try {
-      const job = await api("/api/envs/ml/create", { method: "POST", body: { consent: true }, quiet: true });
-      await follow(job.id, install);
-    } catch (error) {
-      refused(error);
-    }
-  });
+  const box = el("span", { class: "install-box" }, family.can_install ? button : manualNote(), status);
+  const s = { family, onInstalled, signal, button, status, box };
+  button.addEventListener("click", () => onInstallClick(s));
   if (family.can_install) {
     api("/api/jobs", { quiet: true })
       .then((answer) => answer.jobs.find((job) => job.kind === INSTALL_JOB && job.params.extra === family.extra && ["queued", "running"].includes(job.state)))
-      .then((job) => (job && !signal.aborted ? follow(job.id) : undefined))
+      .then((job) => (job && !signal.aborted ? followInstall(s, job.id) : undefined))
       .catch(() => undefined);
   }
   return box;
+}
+
+/**
+ * Take the answer of the Remove button: the current versions must be accepted first when there are any.
+ * @param {Object} s - the state of the dialog: `{answered, current, help}`.
+ * @param {Function} resolve - the answer of the dialog.
+ * @returns {boolean} true when the dialog may close.
+ */
+function agreeRemove(s, resolve) {
+  if (s.current && !s.current.checked) {
+    s.help.textContent = t("ui.models.remove.current_needed");
+    s.current.focus();
+    return false;
+  }
+  s.answered = true;
+  resolve({ force: s.current !== null });
+  return true;
+}
+
+/**
+ * Open the confirmation dialog of a removal.
+ * @param {string} name - what the person sees.
+ * @param {string} extra - the extra.
+ * @param {Array<Object>} families - the catalogue.
+ * @param {Object} impact - the versions that use the extra.
+ * @param {Function} resolve - called with the answer, or null when the dialog closed without one.
+ */
+function openRemoveDialog(name, extra, families, impact, resolve) {
+  const users = families.filter((item) => item.extra === extra).map((item) => localized(item.name));
+  const current = impact.current > 0 ? el("input", { type: "checkbox", id: "remove-current", "aria-describedby": "remove-current-help" }) : null;
+  const help = el("p", { class: "muted", id: "remove-current-help", role: "status" });
+  const s = { answered: false, current, help };
+  openDialog({
+    title: t("ui.models.remove.title", { name }),
+    body: el(
+      "div",
+      { class: "form" },
+      el("p", { text: t("ui.models.remove.body") }),
+      el(
+        "ul",
+        { class: "learn-consent-facts" },
+        el("li", { text: t("ui.models.remove.families", { names: formatList(users) }) }),
+        impact.versions > 0 ? el("li", { text: t("ui.models.remove.versions", { count: impact.versions, projects: formatList(impact.projects) }) }) : null,
+        el("li", { text: t("ui.models.remove.kept") }),
+        el("li", { text: t("ui.models.remove.again") }),
+      ),
+      el("details", { class: "muted" }, el("summary", { text: t("ui.models.remove.details") }), el("p", { text: t("ui.models.remove.details_body", { extra }) })),
+      current ? el("label", { class: "check", for: "remove-current" }, current, el("span", { text: t("ui.models.remove.current", { count: impact.current }) })) : null,
+      current ? help : null,
+    ),
+    actions: [{ label: t("ui.models.remove.accept"), kind: "danger", onClick: () => agreeRemove(s, resolve) }],
+    onClose: () => closeAsking(s, resolve, null),
+  });
 }
 
 /**
@@ -181,50 +279,74 @@ export function createInstallBox({ family, onInstalled, signal = new AbortContro
  * @returns {Promise<{force: boolean}|null>} the answer (`force` when the current versions were accepted too), or null.
  */
 function askRemove(name, extra, families, impact) {
-  return new Promise((resolve) => {
-    let answered = false;
-    const users = families.filter((item) => item.extra === extra).map((item) => localized(item.name));
-    const current = impact.current > 0 ? el("input", { type: "checkbox", id: "remove-current", "aria-describedby": "remove-current-help" }) : null;
-    const help = el("p", { class: "muted", id: "remove-current-help", role: "status" });
-    openDialog({
-      title: t("ui.models.remove.title", { name }),
-      body: el(
-        "div",
-        { class: "form" },
-        el("p", { text: t("ui.models.remove.body") }),
-        el(
-          "ul",
-          { class: "learn-consent-facts" },
-          el("li", { text: t("ui.models.remove.families", { names: formatList(users) }) }),
-          impact.versions > 0 ? el("li", { text: t("ui.models.remove.versions", { count: impact.versions, projects: formatList(impact.projects) }) }) : null,
-          el("li", { text: t("ui.models.remove.kept") }),
-          el("li", { text: t("ui.models.remove.again") }),
-        ),
-        el("details", { class: "muted" }, el("summary", { text: t("ui.models.remove.details") }), el("p", { text: t("ui.models.remove.details_body", { extra }) })),
-        current ? el("label", { class: "check", for: "remove-current" }, current, el("span", { text: t("ui.models.remove.current", { count: impact.current }) })) : null,
-        current ? help : null,
-      ),
-      actions: [{
-        label: t("ui.models.remove.accept"),
-        kind: "danger",
-        onClick: () => {
-          if (current && !current.checked) {
-            help.textContent = t("ui.models.remove.current_needed");
-            current.focus();
-            return false;
-          }
-          answered = true;
-          resolve({ force: current !== null });
-          return true;
-        },
-      }],
-      onClose: () => {
-        if (!answered) {
-          resolve(null);
-        }
-      },
-    });
-  });
+  return new Promise((resolve) => openRemoveDialog(name, extra, families, impact, resolve));
+}
+
+/**
+ * Ask the server to remove an extra.
+ * @param {Object} s - the state of the remover: `{extra, name, families, status, onRemoved, signal}`.
+ * @param {boolean} consent - the person agreed.
+ * @param {boolean} force - the current versions were accepted too.
+ * @returns {Promise<Object>} the job, or the error that says what must be agreed first.
+ */
+function sendUninstall(s, consent, force) {
+  return api("/api/ml/uninstall", { method: "POST", body: { extra: s.extra, consent, force }, quiet: true });
+}
+
+/**
+ * Follow the removal until it ends.
+ * @param {Object} s - the state of the remover.
+ * @param {string} id - the job id.
+ */
+async function followRemoval(s, id) {
+  const { status } = s;
+  status.textContent = t("ui.models.remove.running");
+  const job = await pollJob(id, (update) => { status.textContent = update.state === "queued" ? t("ui.models.install.queued") : t("ui.models.remove.running"); }, s.signal).catch(() => null);
+  if (job === null || s.signal.aborted) {
+    return;
+  }
+  if (job.state === "done") {
+    status.textContent = "";
+    showToast(t("ui.models.remove.done", { name: s.name }), { kind: "success" });
+    s.onRemoved();
+    return;
+  }
+  status.textContent = job.state === "failed" ? codeText(job.error_code ?? "unknown", job.error_params ?? {}) : t("ui.models.remove.cancelled");
+}
+
+/**
+ * Read what stops working (the answer without consent), ask, then queue the removal.
+ * @param {Object} s - the state of the remover.
+ */
+async function removeExtra(s) {
+  const { status } = s;
+  status.textContent = "";
+  const impact = await sendUninstall(s, false, false).then(() => null, (error) => error);
+  if (impact?.code !== "uninstall_consent_required") {
+    status.textContent = codeText(impact?.code ?? "unknown", impact?.params ?? {});
+    return;
+  }
+  const answer = await askRemove(s.name, s.extra, s.families, impact.params);
+  if (!answer) {
+    return;
+  }
+  try {
+    const job = await sendUninstall(s, true, answer.force);
+    await followRemoval(s, job.id);
+  } catch (error) {
+    status.textContent = codeText(error.code ?? "unknown", error.params ?? {});
+  }
+}
+
+/**
+ * Follow a removal of this extra that was already queued or running when the page opened.
+ * @param {Object} s - the state of the remover.
+ */
+function resumeRemoval(s) {
+  api("/api/jobs", { quiet: true })
+    .then((answer) => answer.jobs.find((job) => job.kind === REMOVE_JOB && job.params.extra === s.extra && ["queued", "running"].includes(job.state)))
+    .then((job) => (job && !s.signal.aborted ? followRemoval(s, job.id) : undefined))
+    .catch(() => undefined);
 }
 
 /**
@@ -240,55 +362,8 @@ function askRemove(name, extra, families, impact) {
  * @returns {{remove: Function, resume: Function}} `remove` asks and queues; `resume` follows a removal already running.
  */
 export function createRemover({ extra, name, families, status, onRemoved, signal = new AbortController().signal }) {
-  const send = (consent, force) => api("/api/ml/uninstall", { method: "POST", body: { extra, consent, force }, quiet: true });
-
-  /**
-   * Follow the removal until it ends.
-   * @param {string} id - the job id.
-   */
-  async function follow(id) {
-    status.textContent = t("ui.models.remove.running");
-    const job = await pollJob(id, (update) => { status.textContent = update.state === "queued" ? t("ui.models.install.queued") : t("ui.models.remove.running"); }, signal).catch(() => null);
-    if (job === null || signal.aborted) {
-      return;
-    }
-    if (job.state === "done") {
-      status.textContent = "";
-      showToast(t("ui.models.remove.done", { name }), { kind: "success" });
-      onRemoved();
-      return;
-    }
-    status.textContent = job.state === "failed" ? codeText(job.error_code ?? "unknown", job.error_params ?? {}) : t("ui.models.remove.cancelled");
-  }
-
-  /** Read what stops working (the answer without consent), ask, then queue the removal. */
-  async function remove() {
-    status.textContent = "";
-    const impact = await send(false, false).then(() => null, (error) => error);
-    if (impact?.code !== "uninstall_consent_required") {
-      status.textContent = codeText(impact?.code ?? "unknown", impact?.params ?? {});
-      return;
-    }
-    const answer = await askRemove(name, extra, families, impact.params);
-    if (!answer) {
-      return;
-    }
-    try {
-      const job = await send(true, answer.force);
-      await follow(job.id);
-    } catch (error) {
-      status.textContent = codeText(error.code ?? "unknown", error.params ?? {});
-    }
-  }
-
-  /** Follow a removal of this extra that was already queued or running when the page opened. */
-  function resume() {
-    api("/api/jobs", { quiet: true })
-      .then((answer) => answer.jobs.find((job) => job.kind === REMOVE_JOB && job.params.extra === extra && ["queued", "running"].includes(job.state)))
-      .then((job) => (job && !signal.aborted ? follow(job.id) : undefined))
-      .catch(() => undefined);
-  }
-  return { remove, resume };
+  const s = { extra, name, families, status, onRemoved, signal };
+  return { remove: () => removeExtra(s), resume: () => resumeRemoval(s) };
 }
 
 /**
