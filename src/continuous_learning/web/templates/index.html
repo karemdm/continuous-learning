@@ -230,6 +230,8 @@
       <span class="add-menu" data-add-menu></span>
     </div>
     <p class="muted" data-i18n="ui.data.empty.formats">{{ t["ui.data.empty.formats"] }}</p>
+    {#- shown only while the trash of the project holds images, so they can still be restored or deleted for good -#}
+    <button type="button" class="btn btn-ghost" id="data-empty-trash" data-i18n="ui.data.trash.open" hidden>{{ t["ui.data.trash.open"] }}</button>
   </section>
 
   <section class="library" id="data-library" role="tabpanel" aria-labelledby="data-tab-images" hidden>

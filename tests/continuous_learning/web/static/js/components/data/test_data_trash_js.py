@@ -212,3 +212,22 @@ def test_deleting_for_good_asks_first_with_the_count_and_cancel_brings_the_trash
     assert shown["ask"]["posts"] == 0 and shown["posts"] == 0
     assert shown["back"] == "ui.data.trash.title"
     assert shown["summary"] == "ui.data.trash.count ui.data.trash.selected"
+
+
+@needs_node
+def test_the_empty_state_shows_its_trash_opener_only_while_the_trash_holds_images():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const opener = document.createElement("opener");
+        opener.hidden = true;
+        const page = { project: { id: "p1" }, q: () => opener };
+        await mod.paintEmptyTrash(page);
+        const withImages = opener.hidden;
+        trash = [];
+        await mod.paintEmptyTrash(page);
+        return { withImages, empty: opener.hidden, url: requests[0].url };
+        """,
+    )
+    assert shown == {"withImages": False, "empty": True, "url": "/api/projects/p1/images/trash?limit=1"}

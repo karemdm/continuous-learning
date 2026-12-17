@@ -206,5 +206,6 @@ export function wireSelection(s) {
   q("#selection-open").addEventListener("click", () => openSelected(s));
   q("#selection-remove").addEventListener("click", () => confirmRemove(s));
   q("#data-trash").addEventListener("click", () => openTrash(s, () => afterRestore(s)));
+  q("#data-empty-trash").addEventListener("click", () => openTrash(s, () => afterRestore(s)));
   q("#selection-export").addEventListener("click", () => openExport(s, undefined, grid.selectedIds()));
 }
