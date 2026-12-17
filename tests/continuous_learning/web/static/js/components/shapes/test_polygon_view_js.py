@@ -73,7 +73,7 @@ def test_draw_shapes_paints_one_group_per_visible_shape_in_the_class_colour():
           paths: paths(found.a),
           d: found.a.querySelector(".poly-line").getAttribute("d"),
           fill: found.a.querySelector(".poly-fill").getAttribute("fill-rule"),
-          colours: [found.a.getAttribute("style"), found.b.getAttribute("style")],
+          colours: [found.a.style.cssText, found.b.style.cssText],
         };
         """,
     )
@@ -102,7 +102,7 @@ def test_a_selected_polygon_gets_a_ring_and_its_holes_a_hatch_while_others_stay_
         const found = groups(s);
         const hole = found.a.querySelector(".poly-hole");
         return { before, selected: klass(found.a), other: klass(found.b), paths: paths(found.a),
-          hole: hole.getAttribute("style"), outer: found.a.querySelector(".poly-fill").getAttribute("d"),
+          hole: hole.style.cssText, outer: found.a.querySelector(".poly-fill").getAttribute("d"),
           otherPaths: paths(found.b).length, pattern: s.hatch.getAttribute("id"),
             hatch: s.hatch.getAttribute("width") };
         """,
