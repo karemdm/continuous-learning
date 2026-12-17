@@ -11,7 +11,7 @@ import { showToast } from "../../shell/toast.js";
 import { openBoxBatch } from "../box-batch.js";
 import { readCheckCounts } from "../label-check.js";
 import { readProjectSummary, readScopeSummary } from "../label-scope.js";
-import { askConsent } from "../learn-panel.js";
+import { askConsent } from "../learn-consent.js";
 import { readLabelSummary, showSegment } from "../review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
 import { chooseClass } from "./box-nav.js";

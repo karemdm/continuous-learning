@@ -12,7 +12,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { measureStatus } from "../shell/measure.js";
-import { headName } from "./learn-panel.js";
+import { headName } from "./learn-texts.js";
 import { confirmMakeCurrent, makeCurrent } from "./version-actions.js";
 import { referenceCell, versionName } from "./version-card.js";
 

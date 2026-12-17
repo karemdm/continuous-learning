@@ -16,7 +16,7 @@ def test_only_a_non_commercial_licence_adds_its_terms_a_link_and_a_box_that_must
 
 
 def test_the_consent_dialog_keeps_itself_open_until_the_licence_is_accepted():
-    panel = read_static("js", "components", "learn-panel.js")
+    panel = read_static("js", "components", "learn-consent.js")
     assert "const licence = licenceAcceptance(params);" in panel and "...licence.nodes," in panel
     assert "answered = licence.accepted();" in panel and "return answered ? resolve(true) : false;" in panel
 

@@ -10,7 +10,7 @@ import { el } from "../../shell/dom.js";
 import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
-import { askConsent } from "../learn-panel.js";
+import { askConsent } from "../learn-consent.js";
 import { waitForJob } from "./curation-jobs.js";
 
 /**
