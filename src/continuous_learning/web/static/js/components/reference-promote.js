@@ -41,6 +41,33 @@ export function canPromote(image) {
 }
 
 /**
+ * Send the images.
+ * @param {Object} state - what to send and where to show the answer.
+ * @param {{id: string, type: string}} state.project - the project and the annotation type worked on.
+ * @param {string[]} state.ids - the images to promote.
+ * @param {Object} state.texts - the text keys of the dialog and of the toast.
+ * @param {HTMLElement} state.failure - the line that shows the refusal.
+ * @param {Function} state.onDone - called with the ids that were promoted.
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
+ */
+async function promote({ project, ids, texts, failure, onDone }) {
+  failure.textContent = "";
+  try {
+    const answer = await api(`${typePath(project.id, project.type)}/labels/promote`, { method: "POST", body: { image_ids: ids }, quiet: true });
+    const done = { count: answer.updated.length, images: formatNumber(answer.updated.length), boxes: formatNumber(answer.boxes) };
+    showToast(t(texts.done, done), { kind: "ok" });
+    onDone(answer.updated);
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    failure.textContent = errorText(error);
+    return false;
+  }
+}
+
+/**
  * Ask for the confirmation and promote the references of the selected images.
  * @param {Object} options - what to promote.
  * @param {{id: string, type: string}} options.project - the project and the annotation type worked on.
@@ -63,30 +90,9 @@ export function startPromote({ project, images, onDone }) {
     failure,
   );
 
-  /**
-   * Send the images.
-   * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
-   */
-  async function promote() {
-    failure.textContent = "";
-    try {
-      const answer = await api(`${typePath(project.id, project.type)}/labels/promote`, { method: "POST", body: { image_ids: ids }, quiet: true });
-      const done = { count: answer.updated.length, images: formatNumber(answer.updated.length), boxes: formatNumber(answer.boxes) };
-      showToast(t(texts.done, done), { kind: "ok" });
-      onDone(answer.updated);
-      return undefined;
-    } catch (error) {
-      if (!(error instanceof ApiError)) {
-        throw error;
-      }
-      failure.textContent = errorText(error);
-      return false;
-    }
-  }
-
   openDialog({
     title: t(texts.title, { count: ids.length }),
     body,
-    actions: [{ label: t("ui.reference.promote.confirm"), kind: "primary", onClick: promote }],
+    actions: [{ label: t("ui.reference.promote.confirm"), kind: "primary", onClick: () => promote({ project, ids, texts, failure, onDone }) }],
   });
 }

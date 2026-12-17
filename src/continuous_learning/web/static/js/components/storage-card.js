@@ -50,6 +50,30 @@ function pathLine(paths) {
 }
 
 /**
+ * Call the clear route of a confirmed dialog.
+ * @param {Object} options - what to send and where to show a refusal.
+ * @param {string} options.path - the clear route.
+ * @param {Object} [options.body] - the JSON body of the request.
+ * @param {HTMLElement} options.error - the line that shows the refusal.
+ * @param {Function} options.done - called after a successful clear.
+ * @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal.
+ */
+async function runClear({ path, body, error, done }) {
+  try {
+    await api(path, { method: "POST", body: body ?? {}, quiet: true });
+    showToast(t("ui.storage.done"), { kind: "ok" });
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    error.textContent = errorText(failure);
+    return false;
+  }
+  done();
+  return undefined;
+}
+
+/**
  * Ask before clearing, then call the server.
  * @param {Object} options - what to confirm.
  * @param {string} options.title - the dialog title.
@@ -69,22 +93,7 @@ function confirmClear({ title, what, label, path, body, note, done }) {
     el("p", { class: "muted", text: note ?? t("ui.storage.confirm.rebuilt") }),
     error,
   );
-  /** @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal. */
-  async function run() {
-    try {
-      await api(path, { method: "POST", body: body ?? {}, quiet: true });
-      showToast(t("ui.storage.done"), { kind: "ok" });
-    } catch (failure) {
-      if (!(failure instanceof ApiError)) {
-        throw failure;
-      }
-      error.textContent = errorText(failure);
-      return false;
-    }
-    done();
-    return undefined;
-  }
-  openDialog({ title, body: content, actions: [{ label, kind: "danger", onClick: run }] });
+  openDialog({ title, body: content, actions: [{ label, kind: "danger", onClick: () => runClear({ path, body, error, done }) }] });
 }
 
 /**
@@ -328,63 +337,74 @@ function trashBlock(hasContent, busy, reload, paths) {
 }
 
 /**
+ * Read everything and draw it again.
+ * @param {Object} state - the card: `body`, `componentsBody`, `aborter` and `reload` (this function, for the blocks).
+ * @returns {Promise<void>} resolves when drawn.
+ */
+async function loadStorage(state) {
+  const { body, componentsBody, reload } = state;
+  state.aborter.abort();
+  state.aborter = new AbortController();
+  let report;
+  let storage;
+  let settings;
+  try {
+    [report, storage, settings] = await Promise.all([api("/api/cache", { quiet: true }), api("/api/storage", { quiet: true }), api("/api/storage/settings", { quiet: true })]);
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    clear(body);
+    body.append(el("p", { class: "field-error", role: "alert", text: errorText(failure) }));
+    return;
+  }
+  const busy = Boolean(report.busy);
+  const sections = await componentSections({ reload, signal: state.aborter.signal });
+  clear(body);
+  if (busy) {
+    body.append(el("p", { class: "notice-note", role: "status", text: t("ui.storage.busy", { reason: reasonText(report.busy) }) }));
+  }
+  if (componentsBody === null) {
+    body.append(...sections);
+  } else {
+    componentsBody.replaceChildren(...sections);
+  }
+  body.append(
+    el("h3", { class: "storage-section", text: t("ui.storage.caches.title") }),
+    el("p", { class: "muted", text: t("ui.storage.caches.help") }),
+    weightsBlock(report.weights, busy, reload, storage.paths.weights),
+    autoClearRow(settings.clear_weights_after_learning),
+    ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, reload, storage.paths[kind])),
+    embeddingsBlock(report.embeddings, busy, reload, storage.paths.embeddings),
+    folderBlock("thumbs", storage.caches.thumbs, busy, reload, storage.paths.thumbs),
+    folderBlock("runs", storage.caches.runs, busy, reload, storage.paths.runs),
+    trashBlock(storage.caches.trash, busy, reload, storage.paths.trash),
+  );
+}
+
+/**
+ * Draw again in the new language; stop listening once the card left the page.
+ * @param {Object} state - the card (see `loadStorage`), with `card` and `redraw` (this function as a listener) too.
+ */
+function redrawStorage(state) {
+  if (state.card.isConnected) {
+    state.reload();
+  } else {
+    state.aborter.abort();
+    document.removeEventListener("cl:language", state.redraw);
+  }
+}
+
+/**
  * Fill the card: the components, then the caches. The components go in a card of their own when one is given.
  * @param {HTMLElement} card - the card element of the Settings page.
  * @param {HTMLElement|null} [componentsBody] - where the components are drawn (null: in the card, above the caches).
  * @returns {Promise<void>} resolves when drawn.
  */
 export async function showStorage(card, componentsBody = null) {
-  const body = card.querySelector("[data-storage-body]");
-  let aborter = new AbortController();
-  /** Read everything and draw it again. */
-  async function load() {
-    aborter.abort();
-    aborter = new AbortController();
-    let report;
-    let storage;
-    let settings;
-    try {
-      [report, storage, settings] = await Promise.all([api("/api/cache", { quiet: true }), api("/api/storage", { quiet: true }), api("/api/storage/settings", { quiet: true })]);
-    } catch (failure) {
-      if (!(failure instanceof ApiError)) {
-        throw failure;
-      }
-      clear(body);
-      body.append(el("p", { class: "field-error", role: "alert", text: errorText(failure) }));
-      return;
-    }
-    const busy = Boolean(report.busy);
-    const sections = await componentSections({ reload: load, signal: aborter.signal });
-    clear(body);
-    if (busy) {
-      body.append(el("p", { class: "notice-note", role: "status", text: t("ui.storage.busy", { reason: reasonText(report.busy) }) }));
-    }
-    if (componentsBody === null) {
-      body.append(...sections);
-    } else {
-      componentsBody.replaceChildren(...sections);
-    }
-    body.append(
-      el("h3", { class: "storage-section", text: t("ui.storage.caches.title") }),
-      el("p", { class: "muted", text: t("ui.storage.caches.help") }),
-      weightsBlock(report.weights, busy, load, storage.paths.weights),
-      autoClearRow(settings.clear_weights_after_learning),
-      ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, load, storage.paths[kind])),
-      embeddingsBlock(report.embeddings, busy, load, storage.paths.embeddings),
-      folderBlock("thumbs", storage.caches.thumbs, busy, load, storage.paths.thumbs),
-      folderBlock("runs", storage.caches.runs, busy, load, storage.paths.runs),
-      trashBlock(storage.caches.trash, busy, load, storage.paths.trash),
-    );
-  }
-  /** Draw again in the new language; stop listening once the card left the page. */
-  function redraw() {
-    if (card.isConnected) {
-      load();
-    } else {
-      aborter.abort();
-      document.removeEventListener("cl:language", redraw);
-    }
-  }
-  document.addEventListener("cl:language", redraw);
-  await load();
+  const state = { card, componentsBody, body: card.querySelector("[data-storage-body]"), aborter: new AbortController() };
+  state.reload = () => loadStorage(state);
+  state.redraw = () => redrawStorage(state);
+  document.addEventListener("cl:language", state.redraw);
+  await state.reload();
 }

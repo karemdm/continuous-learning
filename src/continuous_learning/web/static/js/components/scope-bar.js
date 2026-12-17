@@ -32,6 +32,54 @@ export function scopeQuery(scope) {
 }
 
 /**
+ * Draw the selects for the current scope.
+ * @param {Object} bar - the state of the bar: its elements (`element`, `taskField`, `jobField`, `taskSelect`,
+ *   `jobSelect`) and what it shows (`tasks`, `jobs`, `current`).
+ */
+function paintBar(bar) {
+  bar.element.setAttribute("aria-label", t("ui.scope.label"));
+  bar.taskField.querySelector("label").textContent = t("ui.scope.task");
+  bar.jobField.querySelector("label").textContent = t("ui.scope.job");
+  bar.taskSelect.replaceChildren(
+    el("option", { value: "", text: t("ui.scope.all_tasks") }),
+    ...bar.tasks.map((task) => el("option", { value: String(task.id), text: `${task.name} (${formatNumber(task.images)})` })),
+  );
+  bar.taskSelect.value = bar.current.task === null ? "" : String(bar.current.task);
+  bar.jobField.hidden = bar.current.task === null;
+  bar.jobSelect.replaceChildren(
+    el("option", { value: "", text: t("ui.scope.all_jobs") }),
+    ...bar.jobs.map((job) => el("option", { value: String(job.n), text: t("ui.scope.job_option", { n: job.n, first: formatNumber(job.first), last: formatNumber(job.last) }) })),
+  );
+  bar.jobSelect.value = bar.current.job === null ? "" : String(bar.current.job);
+}
+
+/**
+ * Read the jobs of the task in the scope (none for the whole project).
+ * @param {Object} bar - the state of the bar (see `paintBar`), with `projectId`, `type` and `serial` too.
+ * @returns {Promise<void>} resolves when the job select has them.
+ */
+async function loadJobs(bar) {
+  bar.serial += 1;
+  const mine = bar.serial;
+  bar.jobs = [];
+  if (bar.current.task !== null) {
+    try {
+      const answer = await api(`/api/projects/${bar.projectId}/tasks/${bar.current.task}/jobs?type=${encodeURIComponent(bar.type)}`, { quiet: true });
+      if (mine === bar.serial) {
+        bar.jobs = answer.jobs;
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError)) {
+        throw error;
+      }
+    }
+  }
+  if (mine === bar.serial) {
+    paintBar(bar);
+  }
+}
+
+/**
  * Create the selects.
  * @param {Object} options - how they work.
  * @param {string} options.projectId - the project (its jobs are read for the job select).
@@ -40,74 +88,24 @@ export function scopeQuery(scope) {
  * @returns {Object} the bar: `element`, `setTasks(tasks)`, `set(scope)` (no `onChange`), `scope()` and `refresh()`.
  */
 export function createScopeBar({ projectId, type, onChange }) {
-  /** @type {Array<{id: number, name: string, images: number}>} */
-  let tasks = [];
-  let jobs = [];
-  /** @type {Scope} */
-  let current = WHOLE;
-  let serial = 0;
   const taskSelect = el("select", { class: "input select", id: "scope-task" });
   const jobSelect = el("select", { class: "input select", id: "scope-job" });
   const taskField = el("div", { class: "field scope-field" }, el("label", { class: "field-label", for: "scope-task" }), taskSelect);
   const jobField = el("div", { class: "field scope-field", hidden: true }, el("label", { class: "field-label", for: "scope-job" }), jobSelect);
   const element = el("div", { class: "scope-bar", role: "group" }, taskField, jobField);
-
-  /**
-   * Draw the selects for the current scope.
-   */
-  function paint() {
-    element.setAttribute("aria-label", t("ui.scope.label"));
-    taskField.querySelector("label").textContent = t("ui.scope.task");
-    jobField.querySelector("label").textContent = t("ui.scope.job");
-    taskSelect.replaceChildren(
-      el("option", { value: "", text: t("ui.scope.all_tasks") }),
-      ...tasks.map((task) => el("option", { value: String(task.id), text: `${task.name} (${formatNumber(task.images)})` })),
-    );
-    taskSelect.value = current.task === null ? "" : String(current.task);
-    jobField.hidden = current.task === null;
-    jobSelect.replaceChildren(
-      el("option", { value: "", text: t("ui.scope.all_jobs") }),
-      ...jobs.map((job) => el("option", { value: String(job.n), text: t("ui.scope.job_option", { n: job.n, first: formatNumber(job.first), last: formatNumber(job.last) }) })),
-    );
-    jobSelect.value = current.job === null ? "" : String(current.job);
-  }
-
-  /**
-   * Read the jobs of the task in the scope (none for the whole project).
-   * @returns {Promise<void>} resolves when the job select has them.
-   */
-  async function loadJobs() {
-    serial += 1;
-    const mine = serial;
-    jobs = [];
-    if (current.task !== null) {
-      try {
-        const answer = await api(`/api/projects/${projectId}/tasks/${current.task}/jobs?type=${encodeURIComponent(type)}`, { quiet: true });
-        if (mine === serial) {
-          jobs = answer.jobs;
-        }
-      } catch (error) {
-        if (!(error instanceof ApiError)) {
-          throw error;
-        }
-      }
-    }
-    if (mine === serial) {
-      paint();
-    }
-  }
+  const bar = { projectId, type, element, taskField, jobField, taskSelect, jobSelect, tasks: [], jobs: [], current: WHOLE, serial: 0 };
 
   taskSelect.addEventListener("change", () => {
-    current = { task: taskSelect.value === "" ? null : Number(taskSelect.value), job: null };
-    paint();
-    loadJobs();
-    onChange(current);
+    bar.current = { task: taskSelect.value === "" ? null : Number(taskSelect.value), job: null };
+    paintBar(bar);
+    loadJobs(bar);
+    onChange(bar.current);
   });
   jobSelect.addEventListener("change", () => {
-    current = { task: current.task, job: jobSelect.value === "" ? null : Number(jobSelect.value) };
-    onChange(current);
+    bar.current = { task: bar.current.task, job: jobSelect.value === "" ? null : Number(jobSelect.value) };
+    onChange(bar.current);
   });
-  paint();
+  paintBar(bar);
   return {
     element,
     /**
@@ -116,13 +114,13 @@ export function createScopeBar({ projectId, type, onChange }) {
      * @returns {boolean} true when the scope had to be cleared because its task is gone (the page reloads the grid).
      */
     setTasks(next) {
-      tasks = next;
-      const gone = current.task !== null && !tasks.some((task) => task.id === current.task);
+      bar.tasks = next;
+      const gone = bar.current.task !== null && !next.some((task) => task.id === bar.current.task);
       if (gone) {
-        current = WHOLE;
-        jobs = [];
+        bar.current = WHOLE;
+        bar.jobs = [];
       }
-      paint();
+      paintBar(bar);
       return gone;
     },
     /**
@@ -131,11 +129,11 @@ export function createScopeBar({ projectId, type, onChange }) {
      * @returns {Promise<void>} resolves when the job select has the jobs of the task.
      */
     set(next) {
-      current = next;
-      paint();
-      return loadJobs();
+      bar.current = next;
+      paintBar(bar);
+      return loadJobs(bar);
     },
-    scope: () => current,
-    refresh: paint,
+    scope: () => bar.current,
+    refresh: () => paintBar(bar),
   };
 }

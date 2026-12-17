@@ -145,6 +145,32 @@ async function showShare(host, project, percent) {
 }
 
 /**
+ * Send the request of the form when the person confirms.
+ * @param {Object} options - what to send and where to show a refusal.
+ * @param {Function} options.request - gives the body of the request, or null when the form is wrong.
+ * @param {{id: string, type: string}} options.project - the project and the annotation type.
+ * @param {Function} options.onDone - see `send`.
+ * @param {HTMLElement} options.failure - the line that shows the refusal.
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the form is wrong or the API refused.
+ */
+async function confirmReserve({ request, project, onDone, failure }) {
+  failure.textContent = "";
+  const body = request();
+  if (body === null) {
+    return false;  // the field says what is wrong
+  }
+  try {
+    return (await send(project, body, onDone)) ? undefined : false;
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    failure.textContent = errorText(error);
+    return false;
+  }
+}
+
+/**
  * Open the dialog with the body and a confirm button that sends the request.
  * @param {Object} options - what to show.
  * @param {string} options.title - the title.
@@ -164,22 +190,7 @@ function openReserve({ title, nodes, request, project, onDone }) {
       {
         label: t("ui.reference.reserve.confirm"),
         kind: "primary",
-        onClick: async () => {
-          failure.textContent = "";
-          const body = request();
-          if (body === null) {
-            return false;  // the field says what is wrong
-          }
-          try {
-            return (await send(project, body, onDone)) ? undefined : false;
-          } catch (error) {
-            if (!(error instanceof ApiError)) {
-              throw error;
-            }
-            failure.textContent = errorText(error);
-            return false;
-          }
-        },
+        onClick: () => confirmReserve({ request, project, onDone, failure }),
       },
     ],
   });

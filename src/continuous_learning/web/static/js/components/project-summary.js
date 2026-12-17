@@ -216,6 +216,16 @@ function drawMetrics(host, counts) {
 }
 
 /**
+ * Open the Data page on a task.
+ * @param {string} projectId - the project.
+ * @param {string} taskId - the task to show.
+ */
+function showTask(projectId, taskId) {
+  requestTask(projectId, taskId);
+  window.location.hash = sectionHref("data");
+}
+
+/**
  * Build the row of a task in the summary.
  * @param {Object} task - the task as the API gave it.
  * @param {string} projectId - the project.
@@ -223,10 +233,6 @@ function drawMetrics(host, counts) {
  */
 function taskRow(task, projectId) {
   const work = labelableImages(task.images, task.references ?? 0);
-  const show = () => {
-    requestTask(projectId, task.id);
-    window.location.hash = sectionHref("data");
-  };
   return el(
     "tr",
     {},
@@ -245,7 +251,7 @@ function taskRow(task, projectId) {
       el(
         "div",
         { class: "task-actions" },
-        el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.open_named", { name: task.name }), text: t("ui.tasks.open"), onclick: show }),
+        el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.open_named", { name: task.name }), text: t("ui.tasks.open"), onclick: () => showTask(projectId, task.id) }),
         createMenu({
           label: t("ui.tasks.more_named", { name: task.name }),
           items: [{ label: t("ui.project.tasks.label"), icon: "tag", onSelect: () => labelJob(task.id, null) }],
