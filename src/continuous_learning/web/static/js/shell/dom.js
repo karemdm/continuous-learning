@@ -52,14 +52,18 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 /**
  * Build an SVG element.
  * @param {string} name - the tag, for example "line".
- * @param {Object<string, string|number>} [attributes] - its attributes (written as strings).
+ * @param {Object<string, string|number>} [attributes] - its attributes (written as strings; `style` goes through the CSSOM).
  * @param {string} [text] - its text, for a `text` element.
  * @returns {SVGElement} the element.
  */
 export function svg(name, attributes = {}, text = "") {
   const node = document.createElementNS(SVG_NAMESPACE, name);
   for (const [key, value] of Object.entries(attributes)) {
-    node.setAttribute(key, String(value));
+    if (key === "style") {
+      node.style.cssText = String(value);  // through the CSSOM: the Content-Security-Policy refuses a style attribute
+    } else {
+      node.setAttribute(key, String(value));
+    }
   }
   node.textContent = text;
   return node;

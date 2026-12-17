@@ -76,13 +76,23 @@ const node = mod.el("div", {}, mod.el("i"), "text", mod.el("i"));
 mod.clear(node);
 const line = mod.svg("line", { x1: 0, y2: 5 });
 const label = mod.svg("text", {}, "hi");
+const styled = mod.svg("g", { style: "--c: #f00" });
 return {
+  styled: styled.style.cssText, styledAttr: styled.getAttribute("style"),
   left: node.childNodes.length, x1: line.getAttribute("x1"), y2: line.getAttribute("y2"),
   empty: line.textContent, label: label.textContent,
 };
 """,
     )
-    assert seen == {"left": 0, "x1": "0", "y2": "5", "empty": "", "label": "hi"}
+    assert seen == {
+        "styled": "--c: #f00",
+        "styledAttr": None,
+        "left": 0,
+        "x1": "0",
+        "y2": "5",
+        "empty": "",
+        "label": "hi",
+    }
 
 
 @needs_node
