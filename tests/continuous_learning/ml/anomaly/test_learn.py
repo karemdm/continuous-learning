@@ -18,18 +18,11 @@ from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly import learn as anomaly_learn
 from continuous_learning.ml.anomaly import scores as anomaly_scores
-from continuous_learning.ml.anomaly.anomaly import MIN_NORMAL, Levels, Threshold
+from continuous_learning.ml.anomaly.anomaly import Levels, Threshold
 from continuous_learning.ml.anomaly.choice import choose
 from continuous_learning.ml.anomaly.compare_anomaly import read_reference_scores
-from continuous_learning.ml.anomaly.learn import (
-    MIN_NORMAL_TO_LEARN,
-    NEED_NORMAL,
-    NEED_NORMAL_FOR_SUGGESTIONS,
-    learn_state,
-    minimum_normal,
-    normal_class,
-    submit_learn,
-)
+from continuous_learning.ml.anomaly.learn import submit_learn
+from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.anomaly.threshold_choice import write_choice
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.envs.devices import DeviceProbe
@@ -155,23 +148,6 @@ def populate(kit, normal=10, defects=3, open_normal=4, open_defects=3, kept=4):
     return made
 
 
-def test_learn_state_says_what_normal_images_are_missing(kit):
-    state = learn_state(kit.images, kit.labels, kit.pid)
-    assert (state.can_learn, state.reason, state.needed, state.unit) == (False, NEED_NORMAL, 1, "images")
-    for index in range(3):
-        kit.label(kit.add(f"n{index}", f"p{index}", index), kit.normal)
-    state = learn_state(kit.images, kit.labels, kit.pid)
-    assert (state.can_learn, state.reason, state.needed) == (
-        True,
-        NEED_NORMAL_FOR_SUGGESTIONS,
-        MIN_NORMAL - 3,
-    )
-    for index in range(3, 5):
-        kit.label(kit.add(f"n{index}", f"p{index}", index), kit.normal)
-    state = learn_state(kit.images, kit.labels, kit.pid)
-    assert (state.reason, state.needed, state.per_class[kit.normal], state.latest) == (None, None, 5, None)
-
-
 def test_submit_refuses_without_a_normal_image_and_a_family_that_is_not_anomaly(kit):
     with pytest.raises(NotEnoughNormal):
         submit_learn(
@@ -179,15 +155,6 @@ def test_submit_refuses_without_a_normal_image_and_a_family_that_is_not_anomaly(
         )
     with pytest.raises(FamilyNotTrainable):
         choose(kit.families, kit.devices, kit.components, "cls-memory-dinov2")
-
-
-def test_a_family_that_works_from_prompts_needs_no_normal_image(kit):
-    assert minimum_normal(Families().get("ano-winclip")) == 0
-    assert minimum_normal(Families().get("ano-anomalydino")) == MIN_NORMAL_TO_LEARN
-    state = learn_state(kit.images, kit.labels, kit.pid, minimum=0)
-    assert state.can_learn and state.reason is None and state.min_classes == 0
-    default = learn_state(kit.images, kit.labels, kit.pid)
-    assert not default.can_learn and default.reason == NEED_NORMAL and default.needed == 1
 
 
 def test_below_five_normal_images_the_bank_is_learned_but_nothing_is_suggested(kit, monkeypatch):

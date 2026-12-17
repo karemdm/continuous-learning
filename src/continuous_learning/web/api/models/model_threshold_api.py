@@ -12,7 +12,7 @@ from continuous_learning.core.errors_ml import CoverageNotAvailable
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import FLOOR_PER_SIDE
-from continuous_learning.ml.anomaly.learn import normal_class
+from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.anomaly.threshold_choice import (
     at,
     clear_choice,

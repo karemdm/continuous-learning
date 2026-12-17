@@ -17,10 +17,8 @@ from continuous_learning.data.media.image_records import Candidate
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.compare_anomaly import read_reference_scores
-from continuous_learning.ml.anomaly.learn import (
-    normal_class,
-    submit_learn,
-)
+from continuous_learning.ml.anomaly.learn import submit_learn
+from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.anomaly.parts import (
     BY_IMAGE,
     BY_NEAR_DUPLICATE,

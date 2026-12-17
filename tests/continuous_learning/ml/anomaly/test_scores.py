@@ -3,6 +3,7 @@
 import sys
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -15,12 +16,16 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import Levels, Threshold
-from continuous_learning.ml.anomaly.learn import normal_class, submit_learn
+from continuous_learning.ml.anomaly.learn import submit_learn
+from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.anomaly.scores import (
     bank_ids,
     defect_class_of,
     guess_of,
+    keep_maps,
+    kept_ids,
     measure_anomaly,
+    measure_kept,
     share,
 )
 from continuous_learning.ml.catalog.families import Families
@@ -200,3 +205,30 @@ def test_a_rejection_never_enters_the_bank(kit):
     assert second["support"] == first["support"] and second["bank"] == first["bank"]
     banked = bank_ids(version_dir(kit.project_dir, second["number"]))
     assert sorted(banked) == sorted(made["normal"])  # only the images a person labelled Normal
+
+
+def kept_entry(reference):
+    return SimpleNamespace(in_evaluation=True, reference=reference)
+
+
+def test_kept_ids_lists_the_scored_images_kept_to_measure_in_the_order_to_do():
+    entries = {"a": kept_entry("n"), "b": None, "c": kept_entry("d"), "d": kept_entry("n")}
+    assert kept_ids(entries, ["d", "b", "c", "a"], {"a": 0.1, "b": 0.2, "d": 0.3}) == ["d", "a"]
+
+
+def test_measure_kept_counts_the_images_kept_to_measure_the_worker_could_not_read():
+    entries = {f"n{i}": kept_entry("normal") for i in range(4)} | {f"d{i}": kept_entry("x") for i in range(4)}
+    scores = {f"n{i}": 0.1 * i for i in range(4)} | {f"d{i}": 0.9 for i in range(3)}
+    ids = kept_ids(entries, list(entries), scores)
+    measured = measure_kept(entries, ids, scores, "normal", {}, 0.5)
+    assert measured["without_score"] == 1
+
+
+def test_keep_maps_copies_only_the_maps_of_the_images_given(tmp_path):
+    out, target = tmp_path / "out", tmp_path / "version"
+    (out / "anomaly").mkdir(parents=True)
+    target.mkdir()
+    for image_id in ("a", "b"):
+        (out / "anomaly" / f"{image_id}.npy").write_bytes(b"x")
+    keep_maps(out, target, ["a", "missing"])
+    assert sorted(path.name for path in (target / "maps").iterdir()) == ["a.npy"]
