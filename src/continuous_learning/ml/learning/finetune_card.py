@@ -14,6 +14,32 @@ from continuous_learning.ml.embeddings.heads import LEVELS, finite_or_none
 from continuous_learning.ml.versions.card_warnings import warning_fields
 
 
+def _component_of(choice: Choice) -> JsonObject:
+    """The component of a card: its id, variant and model, and the weights it starts from.
+
+    Args:
+        choice: the family, variant, device and parameters.
+
+    Returns:
+        ``{id, variant, model, weights, licence_verified}``; ``weights`` is None when the variant has none.
+    """
+    weights_info = choice.component_variant.weights
+    return {
+        "id": choice.component.id,
+        "variant": choice.component_variant.id,
+        "model": choice.component_variant.model,
+        "weights": None
+        if weights_info is None
+        else {
+            "repo": weights_info.repo,
+            "revision": weights_info.revision,
+            "sha256": weights_info.sha256,
+            "licence": weights_info.licence,
+        },
+        "licence_verified": bool(choice.component.licence.get("verified")),
+    }
+
+
 def train_card(
     *,
     annotation_type: str,
@@ -63,7 +89,6 @@ def train_card(
         The card (``version_card`` reads it back).
     """
     family = choice.family
-    weights_info = choice.component_variant.weights
     card: JsonObject = {
         "type": annotation_type,
         "family": family.id,
@@ -72,20 +97,7 @@ def train_card(
         "created": utc_now(),
         "job": job_id,
         "variant": choice.variant["id"],
-        "component": {
-            "id": choice.component.id,
-            "variant": choice.component_variant.id,
-            "model": choice.component_variant.model,
-            "weights": None
-            if weights_info is None
-            else {
-                "repo": weights_info.repo,
-                "revision": weights_info.revision,
-                "sha256": weights_info.sha256,
-                "licence": weights_info.licence,
-            },
-            "licence_verified": bool(choice.component.licence.get("verified")),
-        },
+        "component": _component_of(choice),
         "params": choice.params,
         "classes": classes,
         "support": {
