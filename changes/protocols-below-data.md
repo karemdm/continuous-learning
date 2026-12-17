@@ -1,0 +1,1 @@
+- The tasks, the label store and the annotation types name only what they need of the image and label stores, so the projects and the labels no longer import the packages above them.

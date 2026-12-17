@@ -16,9 +16,9 @@ only while the type holds no work, that is no label, reference, suggestion or mo
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
+from typing import Protocol
 
 from continuous_learning.core.errors_projects import ProjectBusy, TypeHasLabels, TypeNotEmpty
-from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.project_models import (
     AVAILABLE_TYPES,
     DEFECT_NAME,
@@ -86,6 +86,22 @@ def catalogue() -> list[TypeKind]:
     return [TypeKind(annotation_type, annotation_type in AVAILABLE_TYPES) for annotation_type in KNOWN_TYPES]
 
 
+class TypeLabels(Protocol):
+    """What the annotation types need of the label store: count the labels of a type and empty them."""
+
+    def count_labeled(self, project_id: str, annotation_type: str) -> int:
+        """Give how many images of a project have a label of an annotation type."""
+        ...
+
+    def type_in_use(self, project_id: str, annotation_type: str) -> bool:
+        """Tell whether an annotation type of a project holds a label, a reference or a suggestion."""
+        ...
+
+    def clear_type(self, project_id: str, annotation_type: str) -> int:
+        """Empty the labels of an annotation type in every label file and give how many files changed."""
+        ...
+
+
 class AnnotationTypes:
     """The annotation types of the projects of a workspace.
 
@@ -96,7 +112,7 @@ class AnnotationTypes:
     """
 
     def __init__(
-        self, projects: Projects, labels: Labels, versions: Callable[[str, str], int] = no_versions
+        self, projects: Projects, labels: TypeLabels, versions: Callable[[str, str], int] = no_versions
     ) -> None:
         self.projects = projects
         self.labels = labels

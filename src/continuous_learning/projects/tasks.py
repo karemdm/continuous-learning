@@ -31,11 +31,12 @@ Rules:
 - A job has a state the person marks (``new``, ``in_progress``, ``done``; see ``task_edits.py``).
 """
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
+from typing import Protocol
 
 from continuous_learning.core.errors_jobs import (
     JobNotEmptyConfirm,
@@ -46,7 +47,6 @@ from continuous_learning.core.errors_jobs import (
 )
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
-from continuous_learning.data.media.images import Images
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_models import (
     FORMAT_VERSION,
@@ -84,6 +84,18 @@ class ImportTarget:
     keep_open: bool = False
 
 
+class TaskImages(Protocol):
+    """What the tasks need of the image store: the images of a project, and their removal."""
+
+    def load(self, project_id: str) -> Collection[str]:
+        """Give the ids of the images of a project."""
+        ...
+
+    def remove(self, project_id: str, image_ids: Iterable[str], *, free: bool = False) -> list[str]:
+        """Remove images from a project and give the ids removed."""
+        ...
+
+
 class Tasks:
     """The tasks of the projects of a workspace: create, list, rename, delete and the jobs they give.
 
@@ -92,7 +104,7 @@ class Tasks:
         images: the image store (the truth about which images a project has).
     """
 
-    def __init__(self, projects: Projects, images: Images) -> None:
+    def __init__(self, projects: Projects, images: TaskImages) -> None:
         self.projects = projects
         self.images = images
         self._cache: dict[str, tuple[Stamp, TaskState]] = {}
