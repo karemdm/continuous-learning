@@ -1,0 +1,1 @@
+- Images kept to measure are counted with the labeled ones in one sentence on every screen (Projects, Overview, Settings), for example "60 labeled: 30 teach, 30 only measure".

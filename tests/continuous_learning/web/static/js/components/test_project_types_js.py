@@ -36,6 +36,20 @@ def test_settings_lists_the_types_with_change_type_and_offers_the_ones_that_can_
 
 
 @needs_node
+def test_settings_counts_the_images_kept_to_measure_as_labeled():
+    shown = dom_run(
+        MODULE,
+        """
+        const host = document.createElement("section");
+        const project = { type: "classification", typeList: [{ id: "classification", classes: [{}], labeled: 30 }] };
+        mod.drawTypes(host, { project, images: 30, references: 30, catalogue: [], onAdd: () => {}, onChange: () => {} });
+        return host.querySelectorAll("tbody td")[1].textContent;
+        """,
+    )
+    assert shown == "60 · 100%"
+
+
+@needs_node
 def test_settings_keeps_the_types_of_the_project_apart_from_the_types_it_can_add():
     shown = dom_run(
         MODULE,

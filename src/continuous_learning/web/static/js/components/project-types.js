@@ -49,32 +49,46 @@ async function addOnce(button, action) {
 }
 
 /**
+ * Build the row of one annotation type: its classes, the images labeled in it and Change type.
+ * @param {Object} item - the type of the project, with its `classes` and `labeled`.
+ * @param {Object} counts - `images`, the images a person can label, and `kept`, the images kept to measure that
+ *   carry a label of this type too.
+ * @param {Function} onChange - called with a type id to open Change type for it.
+ * @returns {HTMLElement} the `<tr>`.
+ */
+function typeRow(item, { images, kept }, onChange) {
+  const labeled = item.labeled + kept;
+  const name = t(`ui.type.${item.id}.chip`);
+  return el(
+    "tr",
+    {},
+    el("th", { scope: "row", text: name }),
+    el("td", { class: "num", text: formatNumber(item.classes.length) }),
+    el("td", { class: "num", text: `${formatNumber(labeled)} · ${formatPercent(progressFraction(labeled, images + kept))}` }),
+    el("td", {}, progressBar(labeled, images + kept, name)),
+    el(
+      "td",
+      { class: "col-actions" },
+      el("button", { type: "button", class: "btn btn-ghost btn-sm type-change", "aria-label": t("ui.project.change_type.named", { type: name }), onclick: () => onChange(item.id) }, icon("sliders"), t("ui.project.menu.change_type")),
+    ),
+  );
+}
+
+/**
  * Draw the annotation types of the project and the ones that can be added.
  * @param {HTMLElement} host - the element to fill.
  * @param {Object} data - what the section needs.
  * @param {Object} data.project - the project with its `typeList` and `type`.
  * @param {number} data.images - the images of the project a person can label (not those kept to measure).
+ * @param {number} data.references - the images kept to measure: they carry a label too, in the type worked on.
  * @param {Array<{id: string, available: boolean}>} data.catalogue - every type the application knows.
  * @param {Function} data.onAdd - called with a type id to add it to the project.
  * @param {Function} data.onChange - called with a type id to open Change type for it.
  */
-export function drawTypes(host, { project, images, catalogue, onAdd, onChange }) {  // `images`: the images a person can label
+export function drawTypes(host, { project, images, references = 0, catalogue, onAdd, onChange }) {
+  const counts = { images };  // `images`: the images a person can label
   const own = new Set(project.typeList.map((item) => item.id));
-  const rows = project.typeList.map((item) => {
-    return el(
-      "tr",
-      {},
-      el("th", { scope: "row", text: t(`ui.type.${item.id}.chip`) }),
-      el("td", { class: "num", text: formatNumber(item.classes.length) }),
-      el("td", { class: "num", text: `${formatNumber(item.labeled)} · ${formatPercent(progressFraction(item.labeled, images))}` }),
-      el("td", {}, progressBar(item.labeled, images, t(`ui.type.${item.id}.chip`))),
-      el(
-        "td",
-        { class: "col-actions" },
-        el("button", { type: "button", class: "btn btn-ghost btn-sm type-change", "aria-label": t("ui.project.change_type.named", { type: t(`ui.type.${item.id}.chip`) }), onclick: () => onChange(item.id) }, icon("sliders"), t("ui.project.menu.change_type")),
-      ),
-    );
-  });
+  const rows = project.typeList.map((item) => typeRow(item, { ...counts, kept: item.id === project.type ? references : 0 }, onChange));
   const addable = catalogue.filter((item) => item.available && !own.has(item.id));
   const offers = addable.map((item) =>
     el(

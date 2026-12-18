@@ -10,7 +10,7 @@ import { el } from "../shell/dom.js";
 import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { labelableImages, progressFraction } from "../shell/progress.js";
+import { labeledSummary, progressFraction } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
 import { classSwatch } from "./class-chip.js";
 import { createMenu } from "./menu.js";
@@ -29,13 +29,13 @@ function labeledCount(project) {
 }
 
 /**
- * Give the share of a project that is labeled, as every screen counts it: the labeled images out of the images a
- * person can label, which leave out the ones kept to measure the model.
+ * Give the share of a project that is labeled, for a project with no image kept to measure (with some, the
+ * sentence of `labeledSummary` says it).
  * @param {Object} project - the project, with `images` and `references` (images kept to measure).
  * @returns {number} a fraction from 0 to 1.
  */
 function labeledShare(project) {
-  return progressFraction(labeledCount(project), labelableImages(project.images ?? 0, project.references ?? 0));
+  return progressFraction(labeledCount(project), project.images ?? 0);
 }
 
 /**
@@ -48,12 +48,25 @@ function labeledText(project) {
     return "–";
   }
   const labeled = labeledCount(project);
-  const references = project.references ?? 0;
-  if (references > 0 && project.images > 0) {  // the share is of the images that can be labeled: say so
-    const labelable = labelableImages(project.images, references);
-    return `${t("ui.projects.labeled_of", { labeled: formatNumber(labeled), total: formatNumber(labelable) })} · ${t("ui.data.count.references", { number: formatNumber(references) })}`;
+  const summary = project.images > 0 ? labeledSummary(project.images, labeled, project.references ?? 0) : null;
+  if (summary !== null) {
+    return summary;
   }
   return `${formatNumber(labeled)} · ${formatPercent(labeledShare(project))}`;
+}
+
+/**
+ * Tell the images of a project and how many are labeled, for a tile.
+ * @param {Object} project - the project, with `images` (null when the count could not be read).
+ * @returns {string} for example "60 images · 100% labeled", or "60 images · 60 labeled: 30 teach, 30 only measure".
+ */
+function tileMeta(project) {
+  const images = project.images === null ? "–" : formatNumber(project.images);
+  const summary = project.images > 0 ? labeledSummary(project.images, labeledCount(project), project.references ?? 0) : null;
+  if (summary !== null) {
+    return t("ui.projects.tile_meta_split", { count: project.images, images, summary });
+  }
+  return t("ui.projects.tile_meta", { count: project.images ?? 0, images, percent: formatPercent(labeledShare(project)) });
 }
 
 /**
@@ -148,7 +161,7 @@ export function projectRow(project, actions) {
     { class: "project-row-summary" },
     `${project.typeList.map((type) => t(`ui.type.${type.id}.chip`)).join(", ")} · ${t("ui.project.classes.count", { count })}`,
     el("br"),
-    `${t("ui.projects.tile_meta", { count: project.images ?? 0, images: project.images === null ? "–" : formatNumber(project.images), percent: formatPercent(labeledShare(project)) })} · ${formatDate(project.updated)}`,
+    `${tileMeta(project)} · ${formatDate(project.updated)}`,
   );
   return el(
     "tr",
@@ -195,7 +208,7 @@ export function projectCard(project, actions) {
     el(
       "p",
       { class: "muted project-dates" },
-      `${t("ui.projects.tile_meta", { count: project.images ?? 0, images: project.images === null ? "–" : formatNumber(project.images), percent: formatPercent(labeledShare(project)) })}`,
+      `${tileMeta(project)}`,
       el("br"),
       t("ui.project.updated", { date: formatDate(project.updated) }),
     ),
