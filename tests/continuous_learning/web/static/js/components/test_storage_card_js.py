@@ -12,6 +12,7 @@ const answers = {
   "/api/cache": { busy: null, weights: { files: [{ network: "RF-DETR", used: true, revision: "abcdef0123456789", versions: [{ project_name: "Parts", type: "detection", number: 2 }] }] }, embeddings: { vectors: 0, projects: [] } },
   "/api/storage": { caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, files: { runs: 3 }, paths: Object.fromEntries(["weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
   "/api/storage/settings": { clear_weights_after_learning: false },
+  "/api/trash": { projects: [{ id: "a", name: "Old" }, { id: "b", name: "Older" }] },
 };
 globalThis.fetch = async (url, init = {}) => {
   const path = String(url);
@@ -49,13 +50,15 @@ def test_the_run_folders_left_by_jobs_have_a_block_to_clear():
         SETUP
         + """
         const runs = block("runs");
-        return [runs.querySelector("h4").textContent, runs.querySelector("[data-storage-path]").textContent, await clearBlock("runs"),
-          [block("runs").lastElementChild.textContent, block("thumbs").lastElementChild.textContent]];
+        const copy = runs.querySelector("[data-storage-path]");
+        return [runs.querySelector("h4").textContent, [copy.textContent, copy.title], await clearBlock("runs"),
+          ["runs", "thumbs"].map((kind) => block(kind).children.at(-2).textContent)];
         """,
     )
     title, path, cleared, says = shown
     assert says == ["ui.storage.holds", "ui.storage.empty"]  # every cache row says what it holds
-    assert title == "ui.storage.kind.runs.title" and path == "ui.storage.path"
+    assert title == "ui.storage.kind.runs.title"
+    assert path == ["ui.storage.copy_path", "C:/cl/runs"]  # the folder sits behind Copy path, not on the page
     assert cleared == {
         "said": ["ui.storage.kind.runs.what", "ui.storage.confirm.rebuilt", ""],
         "posted": [["POST", "/api/storage/runs/clear"]],
@@ -68,11 +71,13 @@ def test_the_trash_block_empties_the_trash_and_links_to_its_page():
         MODULE,
         SETUP
         + """
-        return [block("trash").querySelector('[data-storage="open-trash"]').getAttribute("href"), await clearBlock("trash")];
+        const trash = block("trash");
+        return [trash.querySelector('[data-storage="open-trash"]').getAttribute("href"), trash.querySelector(".storage-total").textContent,
+          await clearBlock("trash")];
         """,
     )
-    link, cleared = shown
-    assert link == "#/settings/trash"
+    link, count, cleared = shown
+    assert link == "#/settings/trash" and count == "ui.trash.count.other"  # how many projects, not a folder
     assert cleared["said"][1] == "ui.trash.confirm.final"  # not "the app makes it again"
     assert cleared["posted"] == [["POST", "/api/storage/trash/clear"]]
 

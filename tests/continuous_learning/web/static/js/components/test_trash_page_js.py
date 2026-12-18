@@ -16,9 +16,13 @@ globalThis.fetch = async (url, init = {}) => {
 const region = document.createElement("div");
 region.id = "toasts";
 const page = document.createElement("div");
+page.className = "view-page";
+const badge = document.createElement("span");
+badge.setAttribute("data-trash-count", "");
+badge.hidden = true;
 const body = document.createElement("div");
 body.setAttribute("data-trash-body", "");
-page.append(body);
+page.append(badge, body);
 document.body.append(region, page);
 await mod.showTrash(page);
 const button = (name) => body.querySelector(`[data-trash="${name}"]`);
@@ -44,12 +48,14 @@ def test_the_page_lists_restores_deletes_and_empties_through_the_api():
         button("restore").click();
         await tick();
         const restored = asked.filter(([method]) => method !== "GET");
-        return { listed, restored, deleted: await confirm("delete"), emptied: await confirm("empty") };
+        const tab = [badge.textContent, badge.hidden];
+        return { listed, tab, restored, deleted: await confirm("delete"), emptied: await confirm("empty") };
         """,
     )
     read, texts = shown["listed"]
     assert read == [["GET", "/api/trash"], ["GET", "/api/storage"]]
     assert not any("2048" in text or "KB" in text or "kB" in text for text in texts)  # no size on this page
+    assert shown["tab"] == ["1", False]  # the Trash tab says how many projects it holds
     assert shown["restored"] == [["POST", "/api/trash/p%201/restore"]]
     assert shown["deleted"] == [["DELETE", "/api/trash/p%201"]]
     assert shown["emptied"] == [["POST", "/api/storage/trash/clear"]]

@@ -1,15 +1,15 @@
 /**
- * The Trash page of the application settings (`#/settings/trash`): the deleted projects with their name and the date
+ * The Trash tab of the application settings (`#/settings/trash`): the deleted projects with their name and the date
  * they were deleted, each with Restore and Delete for good, and Empty the trash. Deleting for good (one or all) also
  * deletes the image files no project lists any more, asks first and is refused by the server while a job runs;
- * restoring needs no job to stop. Nothing here shows a size.
+ * restoring needs no job to stop. The tab shows how many projects the trash holds. Nothing here shows a size.
  * @module components/trash-page
  */
 
 import { ApiError, api, errorText, reasonText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { clear, el } from "../shell/dom.js";
-import { formatDate } from "../shell/format.js";
+import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 
@@ -140,12 +140,27 @@ function emptyButton(count, busy, reload) {
 }
 
 /**
- * Fill the Trash page.
+ * Draw the trash again in the new language; stop listening once it left the page.
+ * @param {{body: HTMLElement, redraw: Function}} state - the body of the card and this function as a listener.
+ */
+function redrawTrash(state) {
+  if (state.body.isConnected) {
+    drawTrash(state.body);
+  } else {
+    document.removeEventListener("cl:language", state.redraw);
+  }
+}
+
+/**
+ * Fill the Trash tab of the Settings page and follow the language.
  * @param {HTMLElement} page - the page.
  * @returns {Promise<void>} resolves when drawn.
  */
 export async function showTrash(page) {
-  await drawTrash(page.querySelector("[data-trash-body]"));
+  const state = { body: page.querySelector("[data-trash-body]") };
+  state.redraw = () => redrawTrash(state);
+  document.addEventListener("cl:language", state.redraw);
+  await drawTrash(state.body);
 }
 
 /**
@@ -172,6 +187,11 @@ async function drawTrash(body) {
   clear(body);
   if (busy) {
     body.append(el("p", { class: "notice-note", role: "status", text: t("ui.trash.busy", { reason: reasonText(storage.busy) }) }));
+  }
+  const badge = body.closest(".view-page")?.querySelector("[data-trash-count]");
+  if (badge) {
+    badge.textContent = formatNumber(count);
+    badge.hidden = count === 0;
   }
   const summary = count === 0 ? t("ui.trash.none") : t(count === 1 ? "ui.trash.count.one" : "ui.trash.count.other", { count });
   body.append(

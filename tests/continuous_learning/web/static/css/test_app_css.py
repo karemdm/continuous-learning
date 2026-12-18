@@ -40,7 +40,7 @@ def test_settings_cards_wrap_long_text_instead_of_scrolling_sideways():
     assert ".storage-row { grid-template-columns: minmax(0, 1fr); }" in css, (
         "1fr alone lets a long name widen the phone"
     )
-    wrapped = re.search(r"([^{}]*\.storage-path[^{}]*)\{[^}]*overflow-wrap: anywhere", css)
+    wrapped = re.search(r"([^{}]*\.storage-block p[^{}]*)\{[^}]*overflow-wrap: anywhere", css)
     assert wrapped and ".cards code" in wrapped.group(1) and ".storage-row details p" in wrapped.group(1)
     assert re.search(r"\.env-facts dd \{[^}]*overflow-wrap: anywhere", css)
 

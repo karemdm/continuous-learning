@@ -79,14 +79,15 @@ def test_the_report_says_which_caches_hold_something_and_how_many_files(home):
     assert first["files"]["trash"] == 0 and all(
         first["files"][kind] > 0 for kind in ("pip", "hub", "thumbs", "runs")
     )
+    long = home.resolve()  # the long form of the home, never the short NAME~1 of Windows
     assert first["paths"] == {
-        "pip": [str(home / "cache" / "pip")],
-        "hub": [str(home / "cache" / "hf"), str(home / "cache" / "torch")],
-        "embeddings": [str(home / "cache" / "embeddings")],
-        "thumbs": [str(home / "cache" / "thumbs")],
-        "runs": [str(home / "runs")],
-        "weights": [str(home / "cache" / "weights")],
-        "trash": [str(home / "trash")],
+        "pip": [str(long / "cache" / "pip")],
+        "hub": [str(long / "cache" / "hf"), str(long / "cache" / "torch")],
+        "embeddings": [str(long / "cache" / "embeddings")],
+        "thumbs": [str(long / "cache" / "thumbs")],
+        "runs": [str(long / "runs")],
+        "weights": [str(long / "cache" / "weights")],
+        "trash": [str(long / "trash")],
     }
     caches.clear(IDLE, home, IMAGES, FAMILIES, "pip")
     after = caches.report(IDLE, home, IMAGES, FAMILIES)

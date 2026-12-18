@@ -1,6 +1,6 @@
 /**
- * The sections of the application Settings page (General, Shortcuts, Templates, Components, Storage): a side list of
- * tabs, a row of tabs on a phone, that shows one short page at a time. The section chosen is kept in the browser, so
+ * The sections of the application Settings page (General, Shortcuts, Templates, Components, Storage, Trash): a side
+ * list of tabs, a row of tabs on a phone, that shows one short page at a time. The section chosen is kept in the browser, so
  * the page opens where the person left it; the arrow keys, Home and End move between the tabs.
  * @module components/settings-sections
  */
@@ -24,6 +24,9 @@ function showSection(page, name) {
     const chosen = tab.dataset.settingsTab === name;
     tab.setAttribute("aria-selected", String(chosen));
     tab.tabIndex = chosen ? 0 : -1;
+    if (chosen) {
+      tab.scrollIntoView?.({ block: "nearest", inline: "nearest" });  // the row of tabs of a phone scrolls to it
+    }
   }
   for (const panel of page.querySelectorAll("[data-settings-panel]")) {
     panel.hidden = panel.dataset.settingsPanel !== name;

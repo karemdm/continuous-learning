@@ -112,6 +112,7 @@ function bindSettings(page) {
   showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"));
   showSettingsSections(page);
   showLearningPace(page.querySelector("#pace-card"));
+  showTrash(page);
 }
 
 /**
@@ -190,8 +191,7 @@ async function renderRoute(moveFocus) {
   drawChrome();
   drawTypeSwitcher(route.kind === "project" ? route.projectId : null, () => renderRoute(false));
 
-  const settingsView = route.tab === "trash" ? "view-trash" : "view-settings";
-  const id = { projects: "view-projects", activity: "view-activity", settings: settingsView, "not-found": "view-notfound", offline: "view-offline" }[route.kind] ?? SECTION_VIEWS[route.section];
+  const id = { projects: "view-projects", activity: "view-activity", settings: "view-settings", "not-found": "view-notfound", offline: "view-offline" }[route.kind] ?? SECTION_VIEWS[route.section];
   const page = document.createElement("div");
   page.className = "view-page";
   page.append(document.getElementById(id).content.cloneNode(true));
@@ -223,8 +223,6 @@ async function renderRoute(moveFocus) {
     leavePage = showActivityPage(page);
   } else if (id === "view-settings") {
     bindSettings(page);
-  } else if (id === "view-trash") {
-    showTrash(page);
   }
   syncControls();
   if (moveFocus) {
@@ -305,6 +303,7 @@ function registerShortcuts() {
     ["project.import", () => t("ui.data.import"), () => goTo("data"), inProject],
     ["project.learn", () => t("ui.learn.button"), () => goTo("models"), inProject],
     ["go.app_settings", () => t("ui.hotkeys.goto", { area: t("ui.nav.app_settings") }), () => { window.location.hash = "#/settings"; }],
+    ["go.trash", () => t("ui.hotkeys.goto", { area: t("ui.trash.title") }), () => { window.location.hash = "#/settings/trash"; }],
     ["help.open", () => t("ui.help.title"), showHelp],
   ];
   for (const [id, description, handler, when = null] of keyless) {
@@ -335,8 +334,7 @@ async function boot() {
     syncControls();
     drawChrome();
     // these pages are drawn by scripts from the data, so they are drawn again (Models keeps its tab and its run); Data and Label follow the language themselves
-    const trash = route.kind === "settings" && route.tab === "trash";
-    if (trash || ["projects", "activity", "not-found", "offline"].includes(route.kind) || (route.kind === "project" && ["overview", "settings", "models", "evaluate"].includes(route.section))) {
+    if (["projects", "activity", "not-found", "offline"].includes(route.kind) || (route.kind === "project" && ["overview", "settings", "models", "evaluate"].includes(route.section))) {
       renderRoute(false);
     }
   });

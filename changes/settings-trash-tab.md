@@ -1,0 +1,1 @@
+- App settings has a Trash tab with the number of deleted projects, the command palette opens it, and the toast after a delete links to it; Storage keeps each folder behind a Copy path button, in its long form, and says how many projects the trash holds.

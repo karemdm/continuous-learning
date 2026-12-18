@@ -40,6 +40,9 @@ def test_app_settings_is_split_into_sections_in_the_page(client):
         assert f'data-settings-tab="{name}"' in view and f'data-settings-panel="{name}"' in view, name
     # the components have a card of their own; the storage card keeps the caches
     assert "data-components-body" in view and "data-storage-body" in view
+    # the trash of deleted projects is a tab too, with its count, and has no page of its own
+    assert 'data-settings-tab="trash"' in view and "data-trash-count" in view and "data-trash-body" in view
+    assert '<template id="view-trash">' not in page
 
 
 @needs_node

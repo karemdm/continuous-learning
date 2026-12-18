@@ -162,10 +162,12 @@ def folder_paths(root: Path) -> dict[str, list[str]]:
 
     Returns:
         The absolute paths by ``weights``, ``pip``, ``hub``, ``embeddings``, ``thumbs``, ``runs`` and
-        ``trash`` (``hub`` has two); the folders need not exist.
+        ``trash`` (``hub`` has two), in their long form (never the short ``NAME~1`` of Windows); the folders
+        need not exist.
     """
-    paths = {kind: [str(root / relative) for relative in relatives] for kind, relatives in FOLDERS.items()}
-    paths[WEIGHTS] = [str(root / WEIGHTS_FOLDER)]
+    home = root.resolve()
+    paths = {kind: [str(home / relative) for relative in relatives] for kind, relatives in FOLDERS.items()}
+    paths[WEIGHTS] = [str(home / WEIGHTS_FOLDER)]
     return paths
 
 
