@@ -1,7 +1,7 @@
 /**
  * The "Likely level" card of Evaluate (classification and anomaly): how many images kept to measure the version
  * answers as Likely at each level and how many of those are right, from the answers it kept (no model runs). The
- * chart has the interval as a band and a marker for the level now, with a table of the same numbers. "I want 95%
+ * chart has the interval as a band and a marker for the level now, with a table of the same numbers. "I want 90%
  * right" gives the level that surely reaches it (the low end of its interval does) or says it is not reachable with
  * the images kept to measure. "Use this level for the next round" keeps that level as a target share right with the
  * version, shown in Train and Label review: the next version sorts its suggestions with the level that reaches it, or
@@ -22,7 +22,7 @@ import { choiceText, coverText, percentDown, rightText, targetPercent, usedText 
 import { reserveLink } from "./reserve-link.js";
 
 /** The share asked for at first, and the range the field takes, in percent. */
-export const TARGET_DEFAULT = 95;
+export const TARGET_DEFAULT = 90;  // the share the automatic Likely level aims at (`LIKELY_PRECISION`)
 const TARGET_MIN = 50;
 const TARGET_MAX = 99.9;
 

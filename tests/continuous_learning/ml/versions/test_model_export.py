@@ -433,7 +433,7 @@ def test_a_fine_tuned_version_of_regions_is_queued_with_the_spec_of_its_worker(
     weights = version_dir(project_dir, 1) / "weights" / "model.json"
     assert spec["inputs"] == {"classes": ["c1", "c2"], "weights": str(weights)}
     assert spec["params"]["resolution"] == 320 and spec["params"]["tile_size"] == 0
-    assert done.result["output"]["shape"] == ["N", 3, 320, 320] and done.result["card"]["number"] == 1
+    assert done.result["outputs"][0]["shape"] == ["N", 3, 320, 320] and done.result["card"]["number"] == 1
 
 
 def test_a_matching_version_of_regions_or_of_objects_is_still_refused(train_kit, tmp_path):
@@ -501,7 +501,7 @@ def test_the_region_export_runs_the_worker_and_describes_the_planes(train_kit, t
     assert seen["spec"]["inputs"]["weights"].endswith("head.npz")
     assert seen["spec"]["inputs"]["classes"] == ["c1", "c2"]
     assert described["input"]["shape"] == ["N", 3, 320, 320]
-    assert described["output"]["name"] == "probs" and described["output"]["shape"][:2] == ["N", 2]
+    assert described["outputs"][0]["name"] == "probs" and described["outputs"][0]["shape"][:2] == ["N", 2]
     assert [item["name"] for item in described["classes"]] == ["Rust", "c2"]
     assert "bicubic" in described["preprocessing"]["resize"]
     assert described["check"] == {"status": "skipped", "reason": "why", "max_difference": None}
@@ -529,8 +529,13 @@ def test_the_export_of_a_fine_tuned_version_of_regions_describes_the_planes_with
     )
     assert seen_exports[0]["spec"]["inputs"]["weights"].endswith("model.json")
     assert described["input"]["shape"] == ["N", 3, 320, 320]
-    assert described["output"]["name"] == "probs" and described["output"]["shape"] == ["N", 3, 320, 320]
-    assert "plane 0 is the background" in described["output"]["meaning"]
+    assert described["outputs"][0]["name"] == "probs" and described["outputs"][0]["shape"] == [
+        "N",
+        3,
+        320,
+        320,
+    ]
+    assert "plane 0 is the background" in described["outputs"][0]["meaning"]
     assert [item["name"] for item in described["classes"]] == ["Rust", "c2"]
     assert described["preprocessing"]["resize"] == "the whole image to size x size (squash), bilinear"
     assert described["preprocessing"]["mean"] == RESNET["mean"] and described["tiles"] is None

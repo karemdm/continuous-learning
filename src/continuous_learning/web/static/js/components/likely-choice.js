@@ -78,6 +78,9 @@ export function choiceText(model, choice, type, short = false) {
   return t(key, words) + target;
 }
 
+/** The sentence of a version that has no Likely level of its own, by the status of its calibration. */
+const NO_LEVEL = { too_few_examples: "ui.likely.none_few", unreachable: "ui.likely.none_unreachable" };
+
 /** The sentence of a version that kept its own level, by the reason the target was not used. */
 const OWN_REASONS = { unreachable: "ui.likely.used_unreachable", not_enough_data: "ui.likely.used_short" };
 
@@ -89,14 +92,20 @@ const OWN_REASONS = { unreachable: "ui.likely.used_unreachable", not_enough_data
  * @param {number} model - the version.
  * @param {Object|null|undefined} used - `likely_level` of its card.
  * @param {string} type - the annotation type (the anomaly type answers Likely abnormal).
+ * @param {{status?: string, min_support?: number, examples?: number}|null} [own] - how the version calibrated its own
+ *   level (`head.likely` of a memory version, with the examples it learned from): a version with no level says why.
  * @returns {string} the sentence, or "" for a version made before the level was kept.
  */
-export function usedText(model, used, type) {
+export function usedText(model, used, type, own = null) {
   if (!used) {
     return "";
   }
   if (used.target === null || used.target === undefined) {
-    return t("ui.likely.used_own", { model });
+    const none = own && used.level === null ? NO_LEVEL[own.status] : undefined;
+    if (none === NO_LEVEL.too_few_examples && !own.min_support) {
+      return t("ui.likely.none_few_plain", { model, n: own.examples ?? 0 });  // a version made before the minimum was kept
+    }
+    return none ? t(none, { model, min: own.min_support, n: own.examples ?? 0 }) : t("ui.likely.used_own", { model });
   }
   const words = { model, from: used.from_model, target: targetPercent(used.target) };
   const apart = used.cross_fitted;

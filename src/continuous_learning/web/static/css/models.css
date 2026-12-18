@@ -193,13 +193,11 @@
 .versions-line { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1rem; overflow-wrap: anywhere; }
 @media (min-width: 768px) {
   .versions-table tbody td { block-size: 40px; padding-block: 0; white-space: nowrap; max-inline-size: 12rem; overflow: hidden; text-overflow: ellipsis; }  /* narrow enough that the "Current" column stays inside the frame at 1280 px */
-  .versions-table tbody td:first-child, .versions-table tbody td.row-menu { max-inline-size: none; overflow: visible; }
+  .versions-table tbody td:first-child { max-inline-size: none; overflow: visible; }
   .versions-table tbody td:first-child > .btn + .btn { margin-inline-start: var(--space-2); }
 }
-/* the frame clips its content: the menu of the last row opens upward so it is not cut off */
-.versions-table tbody tr:last-child .menu-list { inset-block-start: auto; inset-block-end: calc(100% + var(--space-1)); }
 
-/* phone: a version is a card, one fill. Line 1: "m7" and the family (it wraps) with the menu at the right; line 2: the
+/* phone: a version is a card, one fill. Line 1: "m7" and the family (it wraps); line 2: the
    run and the date; line 3: two labelled values (examples, measure); the "current" badge last. The frame does not
    scroll and the headers stay for screen readers only. The label of a value is its column title (data-label). */
 @media (max-width: 767px) {
@@ -209,7 +207,7 @@
   .versions-table tbody tr {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "ver fam fam menu" "run date date date" "ex ex ex ex" "ref ref ref ref" "make make make make";
+    grid-template-areas: "ver fam fam fam" "run date date date" "ex ex ex ex" "ref ref ref ref" "make make make make";
     align-items: center;
     padding: var(--space-1) var(--space-1) var(--space-2) var(--space-2);
     border: 1px solid var(--border-strong);
@@ -231,8 +229,6 @@
   .versions-table tbody td[data-label]::before { content: attr(data-label) ": "; color: var(--text-2); font-weight: var(--weight-medium); }
   .versions-table tbody td:nth-child(6) { grid-area: make; }
   .versions-table tbody td:nth-child(6):empty { display: none; }
-  .versions-table tbody td:nth-child(7) { grid-area: menu; justify-self: end; }
-  .versions-table .menu .btn { min-inline-size: var(--hit-min); min-block-size: var(--hit-min); }
 }
 .compare-section { scroll-margin-block-start: var(--space-4); }
 .compare-section.is-pinned { min-block-size: 100dvh; }

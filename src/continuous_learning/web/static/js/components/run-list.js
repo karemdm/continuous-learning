@@ -13,7 +13,7 @@
 import { headName } from "./learn-texts.js";
 import { api } from "../shell/api.js";
 import { el, reducedMotion } from "../shell/dom.js";
-import { bestEpoch, localized } from "../shell/families.js";
+import { bestEpoch, findVariant, localized, nameWithSize } from "../shell/families.js";
 import { formatDate, formatDay, formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -22,6 +22,7 @@ import { examplesCell, isMeasured, measureCell, measureNoteKey, measureTd, prima
 import { drawCurves, metricOf } from "./run-chart.js";
 import { boxSteps, isBoxRun, paramRows, restartedNote, splitNote, stateBadge, tile, warningNotes } from "./run-detail.js";
 import { examplesList } from "./example-chips.js";
+import { clearDeletedButton, versionGone } from "./run-clear.js";
 
 /** How many runs a page reads. */
 const PAGE = 50;
@@ -87,7 +88,7 @@ function skeleton() {
  */
 function familyText(ctx, run) {
   const family = ctx.families.find((item) => item.id === run.family);
-  return `${localized(family?.name) || run.family} · ${family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant ?? ""}`;
+  return nameWithSize(localized(family?.name) || run.family, findVariant(family, run.variant)?.label ?? run.variant ?? "");
 }
 
 /**
@@ -396,8 +397,18 @@ function paint(s) {
   s.cards.replaceChildren(...runs.map((run) => phoneCard(s, run)));
   const total = feed.total?.() ?? runs.length;
   const showing = el("p", { class: "muted", text: t("ui.models.runs.showing", { shown: formatNumber(runs.length), total: formatNumber(total) }) });
-  s.paging.replaceChildren(...[showing, showMeasure ? el("p", { class: "muted", text: t(measureNoteKey(runs)) }) : null, runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: () => more(s) }) : null].filter(Boolean));
+  s.paging.replaceChildren(...[showing, showMeasure ? el("p", { class: "muted", text: t(measureNoteKey(runs)) }) : null, runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: () => more(s) }) : null, clearDeletedButton(s.ctx.base, runs, () => cleared(s))].filter(Boolean));
   s.detail.replaceChildren(drawCard(s, current));
+}
+
+/**
+ * Read the runs again after the runs of deleted versions were removed.
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<void>} resolves when the list was read again.
+ */
+async function cleared(s) {
+  s.older = s.older.filter((run) => !versionGone(run));
+  await s.feed.refresh();
 }
 
 /**

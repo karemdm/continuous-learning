@@ -113,6 +113,7 @@ def test_a_small_support_has_no_likely_and_says_why():
     scores = margin_scores(np.linspace(1.0, 0.5, 20), [True] * 20)
     threshold, found = h.margin_calibration(scores, np.zeros(20, dtype=int))
     assert threshold == float("inf") and found["status"] == h.LIKELY_TOO_FEW
+    assert found["min_support"] == h.LIKELY_MIN_SUPPORT
 
 
 def test_level_of_follows_distance_first_then_margin():

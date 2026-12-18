@@ -191,7 +191,7 @@ def test_a_version_is_deleted_from_its_card_after_reading_what_goes():
         const removed = [];
         const card = drawVersionCard({ number: 2, family: "f", type: "detection", approach: "finetune", created: "2026-01-01" },
           { families: [], classes: [], isCurrent: false, canCompare: true, view: { open: false }, actions: { remove: (number) => removed.push(number), makeCurrent() {}, compare() {} }, predicting: null });
-        [...card.querySelectorAll(".run-head .menu-item")].find((item) => item.textContent.includes(english["ui.models.delete.button"])).click();
+        [...card.querySelectorAll(".card-actions button")].find((item) => item.textContent.includes(english["ui.models.delete.button"])).click();
         return { refused: [refused.disabled, why], sent: sent().map(([method, path]) => `${method} ${path}`), removed };
         """,
     )

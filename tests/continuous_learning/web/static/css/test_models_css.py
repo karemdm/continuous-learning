@@ -15,13 +15,13 @@ def test_a_phone_turns_each_version_into_a_labelled_card_and_the_desktop_table_s
     assert desktop_rule in desktop
     start = css.index("/* phone: a version is a card")
     block = css[start : css.index("\n}\n", start)]
-    # no horizontal scroll on a phone; line 1 version, family, menu; line 2 run and date; two labelled values
+    # no horizontal scroll on a phone; line 1 version and family; line 2 run and date; two labelled values
     assert phone_media in block and "overflow: visible" in block
     assert (
-        '"ver fam fam menu" "run date date date" "ex ex ex ex" "ref ref ref ref" "make make make make"'
+        '"ver fam fam fam" "run date date date" "ex ex ex ex" "ref ref ref ref" "make make make make"'
         in block
     )
-    assert "grid-area: menu" in block and "grid-area: make" in block
+    assert "grid-area: menu" not in block and "grid-area: make" in block
     # the selected card is one fill with a 2 px brand rule, and no cell paints its own background over it
     assert (
         'tr[aria-selected="true"] { background: var(--brand-soft); box-shadow: inset 2px 0 0 var(--brand); }'
@@ -31,8 +31,8 @@ def test_a_phone_turns_each_version_into_a_labelled_card_and_the_desktop_table_s
     assert "td:nth-child(6):empty { display: none; }" in block  # no empty block in the card
     assert "content: attr(data-label)" in block
     versions = read_static("js", "components", "version-list.js")
-    # the menu cell that the phone rule places on the first line, and the labels of the two values
-    assert 'el("td", { class: "row-menu" }' in versions
+    # no menu cell: the actions of a version are on its card; the labels of the two values
+    assert "row-menu" not in versions and "createMenu" not in versions
     assert '"data-label": t("ui.models.versions.card_measure")' in versions
 
 

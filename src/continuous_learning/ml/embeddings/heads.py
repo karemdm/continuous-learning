@@ -533,10 +533,12 @@ def margin_calibration(scores: np.ndarray, y: np.ndarray) -> tuple[float, dict[s
     Returns:
         The margin chosen by ``likely_cutoff`` on the answers ordered by margin (infinity when there is none
         or the support has fewer than ``LIKELY_MIN_SUPPORT`` examples), and what the
-        calibration found (``status``, ``loo_answers``, ``loo_precision``).
+        calibration found (``status``, ``loo_answers``, ``loo_precision``; ``min_support`` too when the
+        support is too small, so the card can say how many examples a Likely level needs).
     """
     if len(y) < LIKELY_MIN_SUPPORT:
-        return float("inf"), {"status": LIKELY_TOO_FEW, "loo_answers": 0, "loo_precision": None}
+        too_few = {"status": LIKELY_TOO_FEW, "loo_answers": 0, "loo_precision": None}
+        return float("inf"), {**too_few, "min_support": LIKELY_MIN_SUPPORT}
     top, margin = top_and_margin(scores)
     order = np.argsort(-margin, kind="stable")
     sorted_margin = margin[order]

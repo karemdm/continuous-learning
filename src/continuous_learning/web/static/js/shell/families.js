@@ -65,6 +65,29 @@ export function variantLabel(families, family, variant) {
 }
 
 /**
+ * Find a variant of a family by its id, or by the variant of the backbone it names (`component_variant`
+ * `convnext:tiny`): a run or a card of a memory family whose variants name a backbone keeps the backbone's id.
+ * @param {Object|undefined} family - the family of the catalogue.
+ * @param {string} id - the variant recorded.
+ * @returns {Object|undefined} the variant, or undefined when the catalogue does not have it.
+ */
+export function findVariant(family, id) {
+  const variants = family?.variants ?? [];
+  return variants.find((item) => item.id === id) ?? variants.find((item) => String(item.component_variant ?? "").split(":")[1] === id);
+}
+
+/**
+ * Join the name of a family and the label of its size, the size once: "DINOv2 memory · ViT-S/14", but only
+ * "DINOv2 ViT-B/14 fine-tuning" when the name already says the size.
+ * @param {string} name - the name of the family.
+ * @param {string} label - the label of the size, or "".
+ * @returns {string} the name with its size.
+ */
+export function nameWithSize(name, label) {
+  return !label || name.includes(label) ? name : `${name} · ${label}`;
+}
+
+/**
  * Give the families of the catalogue the screens may offer: the test ones (`fake-*`) are marked `test` when the
  * server runs with `CONTINUOUS_LEARNING_TEST_FAMILIES` (`test_families`), so `offered` keeps them; otherwise they
  * stay as they are and `offered` leaves them out.

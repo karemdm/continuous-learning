@@ -108,6 +108,10 @@ def test_deleting_the_newest_version_takes_its_suggestions_and_leaves_the_labels
     after = client.get(f"{base}/labels/summary").json()
     assert after["suggestions"]["to_review"] == 0 and after["suggestions"]["model"] is None
     assert after["per_class"] == before["per_class"] and after["labeled"] == before["labeled"]
+    runs = client.get(f"{base}/runs").json()["runs"]
+    assert [(run["model"], run["model_exists"]) for run in runs] == [(2, False), (1, True)]
+    assert client.delete(f"{base}/runs/deleted").json() == {"removed": 1}
+    assert [run["model"] for run in client.get(f"{base}/runs").json()["runs"]] == [1]
 
 
 BOXES = "/types/detection"

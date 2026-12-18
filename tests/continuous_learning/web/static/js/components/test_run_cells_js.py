@@ -48,12 +48,18 @@ def test_a_run_with_no_measure_has_a_muted_dash_that_says_why_in_its_tooltip():
         """
         const cell = (run) => { const td = mod.measureTd(run); return [td.className, td.getAttribute("title"), td.textContent]; };
         const measured = { state: "done", model: 2, measure: { status: "measured", primary: "macro_f1", n: 9, macro_f1: { value: 0.8, low: 0.7, high: 0.9 } } };
-        return [cell({ state: "done", model: 2, measure: null }), cell(measured), mod.isMeasured(measured), mod.isMeasured({ state: "done", model: 2 })];
+        const gone = { ...measured, model_exists: false };
+        return [cell({ state: "done", model: 2, measure: null }), cell(measured), cell(gone), mod.isMeasured(measured), mod.isMeasured({ state: "done", model: 2 })];
         """,
     )
     assert shown[0] == ["num muted", "ui.models.runs.not_measured_why", "–"]
     assert shown[1] == ["num", None, "ui.models.runs.measure_cell"]
-    assert shown[2:] == [True, False]
+    assert shown[2] == [
+        "num muted",
+        "ui.models.runs.measure_gone_why",
+        "–",
+    ]  # its measure went with the version
+    assert shown[3:] == [True, False]
 
 
 @needs_node

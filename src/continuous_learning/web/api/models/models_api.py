@@ -31,6 +31,7 @@ from continuous_learning.ml.versions.model_export import submit_model_export
 from continuous_learning.ml.versions.models import list_cards, version_card
 from continuous_learning.ml.versions.promote import make_current
 from continuous_learning.ml.versions.versions import (
+    clear_deleted_runs,
     list_runs,
     read_current,
     rebuild_runs,
@@ -217,6 +218,24 @@ def runs(
         total=len(found) + len(queued),
         next=following,
     )
+
+
+@router.delete(TYPE_PATH + "/runs/deleted")
+def clear_runs(project_id: str, annotation_type: CheckedTypeDep, images: ImagesDep) -> dict[str, int]:
+    """Remove the runs whose version was deleted since (their measure and suggestions went with it).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        images: the image store.
+
+    Returns:
+        ``removed``: how many runs left the list.
+    """
+    project_dir = images.projects.path_of(project_id)
+    with images.projects.lock(project_id):
+        numbers = {int(card["number"]) for card in list_cards(project_dir, annotation_type)}
+        return {"removed": clear_deleted_runs(project_dir, annotation_type, numbers)}
 
 
 @router.get(TYPE_PATH + "/runs/{job}")

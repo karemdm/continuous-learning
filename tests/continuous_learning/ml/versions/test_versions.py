@@ -8,6 +8,7 @@ from continuous_learning.ml.versions.models import reserve_number, retire_number
 from continuous_learning.ml.versions.versions import (
     RunLog,
     best_of,
+    clear_deleted_runs,
     current_path,
     list_runs,
     next_seq,
@@ -135,6 +136,16 @@ def test_a_run_log_numbers_the_runs_of_a_type_and_never_reuses_a_number(tmp_path
     assert list_runs(tmp_path, "detection")[0]["seq"] == 1
     kept = RunLog(tmp_path, "j4", {"type": "classification", "seq": 9})
     assert kept.run["seq"] == 9 and next_seq(tmp_path, "classification") == 3  # j4 not written yet
+
+
+def test_clearing_the_runs_of_deleted_versions_keeps_the_others_and_the_runs_without_a_version(tmp_path):
+    RunLog(tmp_path, "j1", {"type": "classification"}).write(state="done", model=1)
+    RunLog(tmp_path, "j2", {"type": "classification"}).write(state="done", model=2)
+    RunLog(tmp_path, "j3", {"type": "classification"}).write(state="failed")
+    RunLog(tmp_path, "j4", {"type": "detection"}).write(state="done", model=3)
+    assert clear_deleted_runs(tmp_path, "classification", {2}) == 1
+    assert [run["job"] for run in list_runs(tmp_path, "classification")] == ["j3", "j2"]
+    assert [run["job"] for run in list_runs(tmp_path, "detection")] == ["j4"]
 
 
 def test_old_versions_get_a_rebuilt_run_and_old_logs_a_number(tmp_path):

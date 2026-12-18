@@ -41,7 +41,7 @@ def test_compare_is_offered_for_segmentation_versions_too():
 
 
 @needs_node
-def test_versions_have_one_make_current_per_card_and_delete_in_a_menu_next_to_the_title():
+def test_versions_have_one_make_current_and_one_visible_delete_on_the_card_and_no_menu():
     shown = dom_run(
         MODULE,
         SETUP
@@ -51,12 +51,12 @@ def test_versions_have_one_make_current_per_card_and_delete_in_a_menu_next_to_th
         const named = (root, text) => [...root.querySelectorAll("button")].filter((button) => button.textContent.includes(text)).map((button) => button.getAttribute("role") ?? button.className);
         const card = tab.querySelector(".run-card");
         return { rows: named(tab.querySelector(".versions-table"), "ui.models.versions.make_current"), card: named(card, "ui.models.versions.make_current"),
-          remove: named(card, "ui.models.delete.button"), menuInHead: card.querySelector(".run-head .menu") !== null, line: tab.querySelector(".versions-line").hidden };
+          remove: named(tab, "ui.models.delete.button"), menus: tab.querySelectorAll(".menu").length, line: tab.querySelector(".versions-line").hidden };
         """,
     )
-    assert shown["rows"] == ["menuitem"]  # the table offers it in the menu of the row that is not current
+    assert shown["rows"] == []  # a row opens its card, where the actions are: none is offered twice
     assert shown["card"] == ["btn btn-primary"]
-    assert shown["remove"] == ["menuitem"] and shown["menuInHead"] is True
+    assert shown["remove"] == ["btn btn-secondary btn-danger-outline"] and shown["menus"] == 0
     assert shown["line"] is False
 
 
