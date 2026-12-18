@@ -79,27 +79,34 @@ def test_an_empty_trash_says_there_is_nothing_in_it():
 
 
 @needs_node
-def test_restoring_or_deleting_without_a_choice_asks_to_tick_images_and_sends_nothing():
+def test_restore_and_delete_are_off_until_an_image_is_ticked_and_hidden_while_the_trash_is_empty():
     shown = dom_run(
         MODULE,
         PAGE
         + """
+        const both = ["ui.data.trash.restore", "ui.data.trash.delete"];
+        const state = () => both.map((label) => [button(label).disabled, button(label).hidden]);
         await mod.openTrash(s, () => changed.push(1));
-        button("ui.data.trash.restore").click();
         await settle();
-        const restore = failure();
-        button("ui.data.trash.delete").click();
+        const none = state();
+        tick_box(1);
         await settle();
-        return { restore, delete: failure(), posts: posts().length, changed: changed.length,
-          open: dialog().open };
+        const one = state();
+        tick_box(1, false);
+        await settle();
+        const again = state();
+        trash = [];
+        document.querySelector("dialog").remove();
+        await mod.openTrash(s, () => {});
+        await settle();
+        return { none, one, again, empty: state() };
         """,
     )
     assert shown == {
-        "restore": "ui.data.trash.choose",
-        "delete": "ui.data.trash.choose",
-        "posts": 0,
-        "changed": 0,
-        "open": True,
+        "none": [[True, False], [True, False]],
+        "one": [[False, False], [False, False]],
+        "again": [[True, False], [True, False]],
+        "empty": [[True, True], [True, True]],
     }
 
 
