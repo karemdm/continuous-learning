@@ -192,7 +192,6 @@ def test_train_waits_for_examples():
     assert shown == [False, True, "ui.models.train.no_examples"]
 
 
-
 @needs_node
 def test_a_derived_family_says_what_it_makes_and_promises_no_charts():
     shown = dom_run(
