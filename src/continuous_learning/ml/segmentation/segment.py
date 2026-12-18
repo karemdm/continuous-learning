@@ -433,7 +433,7 @@ def run_train(
         calibrate_levels(run)
         measure_version(run)
     except AppError as error:
-        run.log.write(state="failed", finished=utc_now(), error=error.code)
+        run.log.write(state="failed", finished=utc_now(), error=error.code, error_params=error.public_params)
         raise
     return write_version(run)
 

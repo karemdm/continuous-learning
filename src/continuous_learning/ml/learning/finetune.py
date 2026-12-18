@@ -212,7 +212,7 @@ def fit_worker(run: ClassifyRun) -> bool:
     try:
         run.outcome = run_worker(run.python, run.spec, run.folder, run.context, run.limits, run.log)
     except AppError as error:
-        run.log.write(state="failed", finished=utc_now(), error=error.code)
+        run.log.write(state="failed", finished=utc_now(), error=error.code, error_params=error.public_params)
         raise
     run.result = run.outcome.result
     if run.outcome.cancelled or not run.result.get("trained"):

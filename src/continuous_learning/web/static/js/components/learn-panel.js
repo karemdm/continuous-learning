@@ -96,6 +96,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onState =
     busy: () => s.running !== null,
     start: () => act(s),
     latest: () => shownModel(s),
+    showFailure: (text, code) => showFailure(s, text, code),
   };
 }
 
@@ -248,6 +249,21 @@ async function installed(s) {
   Object.assign(s, { learnable: null, failure: null, failureCode: "" });
   await refresh(s);
   await start(s, false);
+}
+
+/**
+ * Show the failure of a learning this panel did not follow (it failed while the person was on another page), with
+ * Try again, unless a learning runs or another failure is shown.
+ * @param {Object} s - the state of the panel.
+ * @param {string} text - the sentence of the failure.
+ * @param {string} code - the error code, for See details.
+ */
+function showFailure(s, text, code) {
+  if (s.running !== null || s.failure !== null) {
+    return;
+  }
+  Object.assign(s, { failure: text, failureCode: code });
+  paint(s);
 }
 
 /**

@@ -67,7 +67,8 @@ def test_a_segmentation_run_with_no_measure_yet_is_named_by_what_its_family_answ
     expression = (
         "[primaryOf(null, ['region_probs']).key, primaryOf(null, ['instance_masks']).key,"
         " primaryOf(null, ['image_scores']).key, primaryOf(null).key,"
-        " primaryOf(null, ['region_probs']).estimate, primaryOf(null, ['boxes']).key]"
+        " primaryOf(null, ['region_probs']).estimate, primaryOf(null, ['boxes']).key,"
+        " primaryOf(null, ['anomaly_maps']).key]"
     )
     keys = node_json(MODULE, "primaryOf", expression)
     assert keys == [
@@ -77,6 +78,7 @@ def test_a_segmentation_run_with_no_measure_yet_is_named_by_what_its_family_answ
         "ui.evaluate.macro",
         None,
         "ui.evaluate.box.map",
+        "ui.models.compare.auroc",  # an anomaly run never shows macro-F1
     ]
 
 

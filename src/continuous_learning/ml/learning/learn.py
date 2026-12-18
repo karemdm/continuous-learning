@@ -198,7 +198,7 @@ def run_learn(
             images, labels, project_id, annotation_type, extractor, head, family, context, log
         )
     except AppError as error:
-        log.write(state=FAILED, finished=utc_now(), error=error.code)
+        log.write(state=FAILED, finished=utc_now(), error=error.code, error_params=error.public_params)
         raise
     if result["cancelled"]:
         log.write(state=CANCELLED, finished=utc_now())

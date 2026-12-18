@@ -138,10 +138,11 @@ def test_a_file_that_is_not_the_pinned_one_is_deleted(tmp_path, component_kit, h
 
 def test_a_network_failure_keeps_nothing(tmp_path, component_kit, hub):
     component, variant = catalogue(tmp_path, component_kit)
-    with pytest.raises(WeightsDownloadFailed):
+    with pytest.raises(WeightsDownloadFailed) as raised:
         ensure_weights(
             tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, hub + "/missing"
         )
+    assert raised.value.params["component"] == model_name(component, variant)  # the name, not the id
     assert list((tmp_path / "ws" / "cache" / "weights").iterdir()) == []
 
 
