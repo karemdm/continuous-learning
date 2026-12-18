@@ -12,8 +12,9 @@ import { icon } from "../../shell/icons.js";
 import { keepClassesInRoute, withClassIds } from "../../shell/image-filter.js";
 import { ANOMALY } from "../../shell/types.js";
 import { paintGoto } from "../label-goto.js";
+import { queueTitle } from "../label-queue.js";
 import { historyLines } from "../label-history.js";
-import { createScopeStrip } from "../label-scope.js";
+import { canFinishJob, createScopeStrip, finishJob } from "../label-scope.js";
 import { DONT_KNOW, personChip, rejectedNote, suggestionChip } from "../provenance-chip.js";
 import { emptyList } from "../review-empty.js";
 import { accept, reject } from "./label-answer.js";
@@ -74,6 +75,7 @@ export function paintQueue(s) {
   q(s, "#label-next").disabled = index < 0 || index >= total - 1;
   paintGoto((selector) => q(s, selector), index, total);
   q(s, "#label-queue-count").textContent = t("ui.data.count", { count: total });
+  q(s, "#label-queue-title").textContent = t(queueTitle(s.filter));
   s.reviewFilter.setOrderReady(s.queue.state().orderReady);
   if (!s.queue.state().loading) {
     s.filters.announce(total);
@@ -284,15 +286,16 @@ export function showEmpty(s, textKey, linkKey, href) {
  * Show the empty state of the list where the image was (one sentence and the one button that helps), or hide it.
  * @param {Object} s - the state of the editor.
  * @param {string|null} text - the sentence, or null to hide the empty state.
- * @param {{label: string, onClick: Function}} [action] - the button.
+ * @param {{label: string, onClick: Function}|null} [action] - the button, or null for none.
  */
 export function showEmptyState(s, text, action) {
   q(s, "#label-empty-state").hidden = text === null;
   if (text !== null) {
     q(s, "#label-empty-state-text").textContent = text;
     const button = q(s, "#label-empty-state-action");
-    button.textContent = action.label;
-    button.onclick = action.onClick;
+    button.hidden = !action;
+    button.textContent = action?.label ?? "";
+    button.onclick = action?.onClick ?? null;
   }
 }
 
@@ -414,7 +417,7 @@ export function paintScope(s) {
   const holder = q(s, "#label-scope");
   holder.hidden = false;
   s.scopeBar.refresh();
-  const strip = s.scope?.job != null && s.scopeInfo !== null ? createScopeStrip({ task: s.scopeInfo.task, job: s.scope.job, jobs: s.scopeInfo.jobs, onJob: (...args) => goToJob(s, ...args) }) : null;
+  const strip = s.scope?.job != null && s.scopeInfo !== null ? createScopeStrip({ task: s.scopeInfo.task, job: s.scope.job, jobs: s.scopeInfo.jobs, state: s.scopeInfo.states[s.scope.job] ?? "new", canFinish: canFinishJob(s), onJob: (...args) => goToJob(s, ...args), onFinish: () => finishJob(s, paintScope) }) : null;
   holder.replaceChildren(s.scopeBar.element, ...(strip ? [strip] : []));
 }
 

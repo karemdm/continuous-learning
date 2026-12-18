@@ -13,6 +13,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ISSUES } from "../shell/image-filter.js";
+import { scopeQuery } from "./scope-bar.js";
 
 /** How long after a save the count is read again (quick changes read it once). */
 const COUNT_DELAY_MS = 800;
@@ -55,13 +56,14 @@ export function paintIssuesFilter(s) {
 }
 
 /**
- * Read how many images have a geometry issue not ignored, now.
+ * Read how many images of the task or job on screen have a geometry issue not ignored, now.
  * @param {Object} s - the state of the screen.
  * @returns {Promise<void>} resolves when the count is drawn (a failed read keeps the chip without it).
  */
 export async function readIssueCount(s) {
   try {
-    s.issuesFilter.count = (await api(`${s.base}/geometry-issues`, { quiet: true })).image_count;
+    const query = new URLSearchParams(s.scope ? scopeQuery(s.scope) : {}).toString();
+    s.issuesFilter.count = (await api(`${s.base}/geometry-issues${query ? `?${query}` : ""}`, { quiet: true })).image_count;
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;

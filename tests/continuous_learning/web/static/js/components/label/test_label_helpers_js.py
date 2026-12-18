@@ -28,7 +28,7 @@ def test_the_scope_is_read_and_a_job_that_does_not_exist_is_refused():
         const asked = [];
         globalThis.fetch = async (url) => {
           asked.push(url);
-          const body = url.includes("/jobs") ? { jobs: [{ n: 1 }, { n: 2 }] } : { id: 7 };
+          const body = url.includes("/jobs") ? { jobs: [{ n: 1, state: "done" }, { n: 2 }] } : { id: 7 };
           return { status: 200, ok: true, headers: { get: () => null }, json: async () => body };
         };
         const ok = await mod.readScope("p", "detection", { task: 7, job: 2 });
@@ -37,6 +37,7 @@ def test_the_scope_is_read_and_a_job_that_does_not_exist_is_refused():
         return { ok, whole, refused, first: asked[0] };
         """,
     )
-    assert found["ok"] == {"task": {"id": 7}, "jobs": [1, 2]} and found["whole"]["jobs"] == [1, 2]
+    assert found["ok"] == {"task": {"id": 7}, "jobs": [1, 2], "states": {"1": "done", "2": "new"}}
+    assert found["whole"]["jobs"] == [1, 2]
     assert found["refused"] == "task_job_not_found"
     assert found["first"] == "/api/projects/p/tasks/7?type=detection"

@@ -51,7 +51,9 @@
 .label-scope-host .scope-bar { flex-wrap: nowrap; gap: var(--space-2); }
 .label-scope-host .scope-field .input { min-block-size: var(--control-md); max-inline-size: 11rem; font-size: var(--text-base); }
 .label-scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.label-scope-text { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.label-scope-state { white-space: nowrap; }
+.label-scope-state.is-done { border-color: var(--ok); background: var(--ok-soft); }
+.label-scope-finish[hidden] { display: none; }
 @media (max-width: 1099px) { .label-head:has(.label-scope-host:not([hidden])) { flex-wrap: wrap; } .label-head:has(.label-scope-host:not([hidden])) .label-progress { flex-basis: 18rem; } }
 /* the strip wraps to a second row (at any width) before the progress text meets the job picker or the Learn button:
    the progress keeps room for its sentence on one line instead of shrinking under it; the room is the one of
@@ -283,7 +285,7 @@
 .label-picker-host[inert] { opacity: 0.5; }  /* no class can be given while the list is empty */
 /* an empty list: icon, one sentence and one button where the image was (spec 2.3) */
 .label-empty-state { flex: 1; min-inline-size: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-sm); background: var(--surface-2); text-align: center; }
-.label-empty-state[hidden] { display: none; }
+.label-empty-state[hidden], .label-empty-state .btn[hidden] { display: none; }
 .label-empty-state p { margin: 0; max-inline-size: 28rem; color: var(--text-2); }
 @media (pointer: coarse), (max-width: 767px) {
   .label-empty-state .btn { min-block-size: var(--hit-min); }  /* the one button of an empty list or of the end of "Check labels" */

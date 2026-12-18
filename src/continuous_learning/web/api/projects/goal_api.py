@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, StrictInt
 
-from continuous_learning.labeling.classes.pace import pace_of, window_start
+from continuous_learning.labeling.classes.pace import pace_of, read_time, window_start
 from continuous_learning.projects.goals import MAX_PER_CLASS, MIN_PER_CLASS, read_goal, write_goal
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep, LabelsDep
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
@@ -82,11 +82,13 @@ def get_pace(project_id: str, annotation_type: CheckedTypeDep, labels: LabelsDep
         labels: the label store.
 
     Returns:
-        The labels of the last 7 days and the images per day (None below 20 labels). Nothing about the person
-        is recorded. 404 ``project_not_found`` or ``type_not_found``.
+        The labels of the last 7 days (or of the age of a younger project) and the images per day
+        (None below 20 labels or 2 days of history). Nothing about the person is recorded. 404
+        ``project_not_found`` or ``type_not_found``.
     """
     now = datetime.now(UTC)
     since_ns = int(window_start(now).timestamp() * 1_000_000_000)
     times = labels.recent_label_times(project_id, since_ns, annotation_type=annotation_type)
     labeled = labels.summary(project_id, annotation_type=annotation_type).labeled
-    return PaceOut(**vars(pace_of(times, labeled, now)))
+    since = read_time(labels.projects.get(project_id).created)
+    return PaceOut(**vars(pace_of(times, labeled, now, since)))

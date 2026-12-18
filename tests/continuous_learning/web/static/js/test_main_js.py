@@ -39,7 +39,7 @@ def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_prog
     )
     scope = read_static("js", "components", "label-scope.js")
     assert (
-        "ui.label.scope.job" in scope
+        "ui.label.scope.finish" in scope
         and "ui.label.scope.previous" in scope
         and "ui.label.scope.next" in scope
     )

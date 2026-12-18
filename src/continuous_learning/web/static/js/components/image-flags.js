@@ -73,10 +73,12 @@ export async function sendFlag(projectId, change, failure, onSaved) {
  * @param {string} projectId - the project id.
  * @param {string} type - the annotation type.
  * @param {string[]} [classIds=[]] - count only the images of these classes (the class filter on screen).
+ * @param {Object<string, string>} [scope={}] - count only the images of a task or a job (`scopeQuery`).
  * @returns {Promise<{flagged: number, labeled: number, checked: number, not_checked: number}>} the counts.
  */
-export async function readMarks(projectId, type, classIds = []) {
-  const query = classIds.map((id) => `class_id=${encodeURIComponent(id)}`).join("&");
+export async function readMarks(projectId, type, classIds = [], scope = {}) {
+  const parts = [...Object.entries(scope), ...classIds.map((id) => ["class_id", id])];
+  const query = parts.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join("&");
   return api(`/api/projects/${projectId}/types/${type}/marks${query ? `?${query}` : ""}`, { quiet: true });
 }
 

@@ -108,3 +108,17 @@ def test_the_counts_follow_the_class_filter_like_the_list_of_images(client, pid,
     assert client.get(url + "?class_id=nope").json()["labeled"] == 0
     many = "&".join(f"class_id=c{number:03d}" for number in range(60))
     assert client.get(url + "?" + many).status_code == 422
+
+
+def test_the_counts_follow_the_task_and_job_on_screen(client, pid, ids):
+    for image_id in ids:
+        assert label(client, pid, image_id).status_code == 200
+    base = f"/api/projects/{pid}"
+    task = client.post(f"{base}/tasks/from-images", json={"image_ids": ids, "job_size": 2}).json()["id"]
+    client.post(f"{base}/flags/add", json={"ids": ids})
+    url = f"{base}/types/classification/marks"
+    assert client.get(f"{url}?task={task}").json()["labeled"] == 3
+    second = client.get(f"{url}?task={task}&job=2").json()
+    assert second["labeled"] == 1 and second["flagged"] == 1 and second["not_checked"] == 1
+    assert client.get(f"{url}?job=2").status_code == 422
+    assert client.get(f"{url}?task=99").status_code == 404

@@ -23,12 +23,21 @@ export const UNDO_GROUP = "box-undo";
 export const HELP_NOTE = "help";  // `data-kind` of the note that says once per project what complete images are for
 
 /**
- * Tell whether an image counts as labeled in a type of boxes: it has a box, the complete mark or a class marked
- * absent (the rule of the server).
- * @param {{boxes: Object[], complete: boolean, absent: string[]}} state - the state of the image.
+ * Tell whether an image counts as labeled in a type of boxes: it is marked complete (the rule of the server); an
+ * image with shapes or a class marked absent and no complete mark is in progress, still work to do.
+ * @param {{complete: boolean}} state - the state of the image.
  * @returns {boolean} true when it is labeled.
  */
 export function isLabeled(state) {
+  return Boolean(state.complete);
+}
+
+/**
+ * Tell whether an image holds any work: a shape, the complete mark or a class marked absent.
+ * @param {{boxes: Object[], complete: boolean, absent: string[]}} state - the state of the image.
+ * @returns {boolean} true when it is labeled or in progress.
+ */
+export function isStarted(state) {
   return state.boxes.length > 0 || state.complete || state.absent.length > 0;
 }
 

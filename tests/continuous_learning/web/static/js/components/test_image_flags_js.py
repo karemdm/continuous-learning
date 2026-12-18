@@ -46,10 +46,12 @@ def test_the_counts_of_the_marks_ask_for_the_classes_on_screen_only_when_there_a
         };
         await mod.readMarks("p1", "detection");
         await mod.readMarks("p1", "detection", ["c001", "c 2"]);
+        await mod.readMarks("p1", "detection", [], { task: "2", job: "1" });
         return urls;
         """,
     )
     assert urls == [
         "/api/projects/p1/types/detection/marks",
         "/api/projects/p1/types/detection/marks?class_id=c001&class_id=c%202",
+        "/api/projects/p1/types/detection/marks?task=2&job=1",
     ]

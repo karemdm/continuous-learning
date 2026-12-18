@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.labeling.checks.issues import Limits
-from continuous_learning.web.api.deps import CheckSettingsDep, GeometryIgnoresDep, LabelsDep
+from continuous_learning.web.api.deps import CheckSettingsDep, GeometryIgnoresDep, LabelsDep, TasksDep
 from continuous_learning.web.api.labels.geometry_view import ShownIssue, shown_issues
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
@@ -108,11 +108,14 @@ def list_geometry_issues(
     labels: LabelsDep,
     ignores: GeometryIgnoresDep,
     settings: CheckSettingsDep,
+    tasks: TasksDep,
     min_area: Annotated[float | None, Query(ge=0, le=1)] = None,
     duplicate_iou: Annotated[float | None, Query(ge=0, le=1)] = None,
     island_pixels: Annotated[int | None, Query(ge=1, le=PIXELS_MAX)] = None,
     island_count: Annotated[int | None, Query(ge=1, le=100_000)] = None,
     include_ignored: bool = False,
+    task: Annotated[int | None, Query(ge=1)] = None,
+    job: Annotated[int | None, Query(ge=1)] = None,
 ) -> GeometryIssuesOut:
     """List the geometry issues of the labelled images of an annotation type.
 
@@ -122,16 +125,24 @@ def list_geometry_issues(
         labels: the label store.
         ignores: the ignored issues.
         settings: the thresholds saved in the project Settings (the ones a query leaves out).
+        tasks: the task store (``task`` and ``job`` take their images).
         min_area: the share of the image (0 to 1) under which a box, polygon or mask is tiny.
         duplicate_iou: the IoU above which two boxes of one class are duplicates.
         island_pixels: a part of a mask with fewer pixels is a tiny island.
         island_count: how many tiny islands flag a mask.
         include_ignored: True to list the ignored issues too (each carries ``ignored``).
+        task: only the images of this task (404 ``task_not_found``).
+        job: only the images of this job of the task, from 1 (404 ``task_job_not_found``); it needs ``task``.
 
     Returns:
         The images with issues, in import order, with the thresholds used and the counts; 404
         ``project_not_found`` or ``type_not_found``; 422 for a threshold out of range.
+
+    Raises:
+        InvalidRequest: if ``job`` is given without ``task``.
     """
+    if job is not None and task is None:
+        raise InvalidRequest("job")
     asked = {
         "min_area": min_area,
         "duplicate_iou": duplicate_iou,
@@ -140,9 +151,11 @@ def list_geometry_issues(
     }
     limits = chosen_limits(settings.limits(project_id), asked)
     found = shown_issues(labels, ignores, (project_id, annotation_type), limits, include_ignored)
+    only = None if task is None else set(tasks.image_ids(project_id, task, job))
     images = [
         ImageIssuesOut(image_id=image_id, issues=[issues_out(item) for item in items])
         for image_id, items in found.items()
+        if only is None or image_id in only
     ]
     return GeometryIssuesOut(
         limits=LimitsOut(**asdict(limits)),

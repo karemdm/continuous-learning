@@ -31,7 +31,8 @@ export function isAcceptKey(event) {
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type (the jobs come with the labeled count of it).
  * @param {{task: number, job: number|null}} scope - what the address names.
- * @returns {Promise<{task: Object, jobs: number[]}>} the task and the job numbers of it.
+ * @returns {Promise<{task: Object, jobs: number[], states: Object<number, string>}>} the task, the job numbers of it
+ *   and the state of each job (`new`, `in_progress` or `done`).
  * @throws {ApiError} when the task does not exist, or the job is not one of its jobs (`task_job_not_found`).
  */
 export async function readScope(projectId, type, scope) {
@@ -41,5 +42,5 @@ export async function readScope(projectId, type, scope) {
   if (scope.job !== null && !listing.jobs.some((job) => job.n === scope.job)) {
     throw new ApiError(404, "task_job_not_found", { job: scope.job, jobs: listing.jobs.length }, "");
   }
-  return { task, jobs: listing.jobs.map((job) => job.n) };
+  return { task, jobs: listing.jobs.map((job) => job.n), states: Object.fromEntries(listing.jobs.map((job) => [job.n, job.state ?? "new"])) };
 }

@@ -84,12 +84,12 @@ def test_the_label_scope_is_kept_per_project_as_text_and_read_back():
 
 
 @needs_node
-def test_an_image_with_objects_or_marked_complete_counts_as_labeled_in_the_scope_progress():
+def test_an_image_marked_complete_counts_as_labeled_in_the_scope_progress_and_one_in_progress_does_not():
     expression = (
         "[hasLabel({label: {class_id: 'c1'}, boxes: 0, complete: false}),"
         " hasLabel({label: null, boxes: 3, complete: true}),"
         " hasLabel({label: null, boxes: 0, complete: true}),"
-        " hasLabel({label: null, boxes: 0, complete: false}), hasLabel({label: null})]"
+        " hasLabel({label: null, boxes: 3, complete: false}), hasLabel({label: null})]"
     )
     seen = node_json(("components", "label-scope.js"), "hasLabel", expression)
     assert seen == [True, True, True, False, False]
@@ -184,3 +184,53 @@ def test_both_label_screens_open_with_one_reading_of_the_summary():
     assert mount.index("initReview(s);") < mount.index(
         "await loadSummary(s)"
     )  # the classes of the route first
+
+
+@needs_node
+def test_the_job_strip_shows_the_state_and_offers_to_finish_only_a_labeled_job_not_done():
+    shown = dom_run(
+        MODULE,
+        """
+        const make = (state, unlabeled) => ({ scope: { task: 1, job: 2 }, scopeInfo: { states: { 2: state } },
+          summary: { total_images: 10, unlabeled } });
+        const strip = mod.createScopeStrip({ task: { name: "Task 1" }, job: 2, jobs: [1, 2, 3], state: "in_progress",
+          canFinish: true, onJob() {}, onFinish() {} });
+        return {
+          state: strip.querySelector(".label-scope-state").textContent,
+          finish: !strip.querySelector(".label-scope-finish").hidden,
+          text: strip.querySelector(".label-scope-text") === null,
+          can: [make("in_progress", 0), make("new", 0), make("done", 0), make("in_progress", 1)].map(mod.canFinishJob),
+          whole: mod.canFinishJob({ scope: { task: 1, job: null }, scopeInfo: { states: {} }, summary: { total_images: 3, unlabeled: 0 } }),
+        };
+        """,
+    )
+    assert shown == {
+        "state": "ui.jobs.state.in_progress",
+        "finish": True,
+        "text": True,
+        "can": [True, True, False, False],
+        "whole": False,
+    }
+
+
+@needs_node
+def test_finishing_a_job_saves_the_done_state_and_draws_the_strip_again():
+    shown = dom_run(
+        MODULE,
+        """
+        const asked = [];
+        globalThis.fetch = async (url, init) => {
+          asked.push([String(url), init.method, init.body]);
+          return { ok: true, status: 200, headers: new Headers(), json: async () => ({ task: 1, n: 2, state: "done" }) };
+        };
+        const toasts = document.createElement("div");
+        toasts.setAttribute("id", "toasts");
+        document.body.append(toasts);
+        const s = { project: { id: "p1" }, scope: { task: 1, job: 2 }, scopeInfo: { states: { 2: "in_progress" } } };
+        let painted = 0;
+        await mod.finishJob(s, () => { painted += 1; });
+        return { asked, state: s.scopeInfo.states[2], painted, toast: toasts.textContent.includes("ui.label.scope.finished") };
+        """,
+    )
+    assert shown["asked"] == [["/api/projects/p1/tasks/1/jobs/2", "PATCH", '{"state":"done"}']]
+    assert shown["state"] == "done" and shown["painted"] == 1 and shown["toast"] is True
