@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
