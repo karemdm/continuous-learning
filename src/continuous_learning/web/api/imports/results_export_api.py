@@ -24,6 +24,7 @@ from continuous_learning.web.api.deps import (
 )
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.typed_path import TypedPath
 
 router = APIRouter(prefix="/api")
 
@@ -34,7 +35,7 @@ TAG_MAX = 200
 class ResultsBody(Strict):
     """Body of ``POST /api/projects/{id}/export/results``."""
 
-    folder: str = Field(min_length=1)
+    folder: TypedPath
     scope: Literal["all", "selected"] = "all"
     ids: list[str] = Field(default_factory=list, max_length=IDS_MAX)
     type: str | None = None

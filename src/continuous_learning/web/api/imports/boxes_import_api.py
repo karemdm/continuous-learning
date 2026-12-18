@@ -50,6 +50,7 @@ from continuous_learning.web.api.imports.labeled_import_api import (
 )
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.typed_path import OptionalTypedPath, TypedPath
 
 router = APIRouter(prefix="/api")
 
@@ -120,9 +121,9 @@ class BoxPreviewOut(BaseModel):
 class BoxTarget(Strict):
     """Which source to read and how: the file or folder, its format and the folder of the images."""
 
-    path: str = Field(min_length=1)
+    path: TypedPath
     format: Literal["coco", "yolo", "cvat", "voc", "labelme"] | None = None
-    images_folder: str | None = None
+    images_folder: OptionalTypedPath = None
     strip_prefix: bool = False
     confirmed: bool = False
     type: str = DETECTION

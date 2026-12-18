@@ -39,6 +39,7 @@ from continuous_learning.web.api.deps import (
 )
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.typed_path import TypedPath
 
 router = APIRouter(prefix="/api")
 
@@ -113,7 +114,7 @@ class FolderPreviewOut(PreviewOut):
 class FolderTarget(Strict):
     """Which folder to read and how: the level of the class folder, masks and the prefix."""
 
-    path: str = Field(min_length=1)
+    path: TypedPath
     anchor: Literal["root", "file"] | None = None
     level: int | None = Field(default=None, ge=1, le=MAX_LEVEL)
     detect_masks: bool = True
@@ -344,7 +345,7 @@ class CsvPreviewOut(PreviewOut):
 class CsvTarget(Strict):
     """Which CSV to read: the columns (none takes the usual names) and the delimiter (none detects it)."""
 
-    path: str = Field(min_length=1)
+    path: TypedPath
     file_column: str | None = None
     class_column: str | None = None
     delimiter: Literal[",", ";", "\t"] | None = None

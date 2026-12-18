@@ -1,0 +1,1 @@
+- A folder or file path pasted with quotes around it (Windows Explorer "Copy as path") is accepted in every dialog that takes a path: the quotes and the spaces at the ends are removed before the path is checked.

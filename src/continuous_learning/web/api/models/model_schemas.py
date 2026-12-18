@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from continuous_learning.ml.envs.devices import AUTO
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut
+from continuous_learning.web.api.typed_path import TypedPath
 
 
 class TrainIn(Strict):
@@ -35,7 +36,7 @@ class PredictIn(Strict):
 class ModelExportIn(Strict):
     """Body of ``POST .../models/{n}/export``: a folder (new or empty, out of the workspace)."""
 
-    folder: str = Field(min_length=1)
+    folder: TypedPath
     confirmed: bool = False
 
 
