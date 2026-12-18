@@ -37,7 +37,7 @@ import { buildCheck } from "../label-check.js";
 import { chooseReview, refreshSummary } from "./box-data.js";
 import { setTool, showEmptyState, showImage } from "./box-nav.js";
 import { initReview, openScope } from "./box-open.js";
-import { createState, isLabeled } from "./box-state.js";
+import { createState, isStarted } from "./box-state.js";
 import { buildBar, buildEditor, buildHeader, buildPanels, buildRail, buildReview, buildScope, buildStage, finishMount, paintLanguage, wireButtons } from "./box-build.js";
 import { registerHeld, registerKeys } from "./box-shortcuts.js";
 
@@ -50,7 +50,7 @@ import { registerHeld, registerKeys } from "./box-shortcuts.js";
  */
 function labeledNow(s, image) {
   const state = s.session.state(image.id);
-  return state ? isLabeled(state) : (image.boxes ?? 0) > 0 || Boolean(image.complete);
+  return state ? isStarted(state) : (image.boxes ?? 0) > 0 || Boolean(image.complete);
 }
 
 /**

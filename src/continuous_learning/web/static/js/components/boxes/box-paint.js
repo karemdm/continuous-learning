@@ -13,7 +13,8 @@ import { paintIssuesFilter } from "../geometry-filter.js";
 import { paintGeometry } from "../geometry-strip.js";
 import { paintCheck } from "../label-check.js";
 import { paintGoto } from "../label-goto.js";
-import { createScopeStrip } from "../label-scope.js";
+import { queueTitle } from "../label-queue.js";
+import { canFinishJob, createScopeStrip, finishJob } from "../label-scope.js";
 import { saved } from "./box-marks.js";
 import { paintStrip } from "./box-strip.js";
 
@@ -126,6 +127,7 @@ export function paintQueue(s) {
   s.q("#label-next").disabled = index < 0 || index >= total - 1;
   paintGoto(s.q, index, total);
   s.q("#label-queue-count").textContent = t("ui.data.count", { count: total });
+  s.q("#label-queue-title").textContent = t(queueTitle(s.filter));
   s.reviewFilter.setOrderReady(s.queue.state().orderReady);
 }
 
@@ -218,7 +220,7 @@ export function paintScope(s) {
   const holder = s.q("#label-scope");
   holder.hidden = false;
   s.scopeBar.refresh();
-  const strip = s.scope?.job != null && s.scopeInfo !== null ? createScopeStrip({ task: s.scopeInfo.task, job: s.scope.job, jobs: s.scopeInfo.jobs, onJob: (job) => goTo(sectionHref("label", s.scope.task, job)) }) : null;
+  const strip = s.scope?.job != null && s.scopeInfo !== null ? createScopeStrip({ task: s.scopeInfo.task, job: s.scope.job, jobs: s.scopeInfo.jobs, state: s.scopeInfo.states[s.scope.job] ?? "new", canFinish: canFinishJob(s), onJob: (job) => goTo(sectionHref("label", s.scope.task, job)), onFinish: () => finishJob(s, paintScope) }) : null;
   holder.replaceChildren(s.scopeBar.element, ...(strip ? [strip] : []));
 }
 

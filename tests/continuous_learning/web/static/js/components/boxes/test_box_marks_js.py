@@ -146,13 +146,13 @@ def test_delete_all_asks_first_naming_the_count_and_offers_undo_after():
 
 
 @needs_node
-def test_a_box_drawn_while_suggestions_wait_never_moves_the_labeled_count_but_a_class_count_follows():
-    """The header went from 5 to 6 of 12 labeled although the suggestion was still pending."""
+def test_only_the_complete_mark_moves_the_labeled_count_and_never_while_suggestions_wait():
+    """The header went from 5 to 6 of 12 labeled after a first box, or while a suggestion was still pending."""
     shown = dom_run(
         MODULE,
         SETUP
         + """
-        const run = (waiting) => {
+        const run = (waiting, complete) => {
           const seen = [];
           const s = make({
             summary: { labeled: 5, unlabeled: 7, per_class: { c1: 2 } },
@@ -162,14 +162,15 @@ def test_a_box_drawn_while_suggestions_wait_never_moves_the_labeled_count_but_a_
             progress: { update() {} },
             reviewFilter: { setCounts() {} },
           });
-          mod.recount(s, { boxes: [], complete: false, absent: [] }, { boxes: [{ class_id: "c1" }], complete: false, absent: [] });
+          mod.recount(s, { boxes: [], complete: false, absent: [] }, { boxes: [{ class_id: "c1" }], complete, absent: [] });
           return [s.summary.labeled, s.counts, seen];
         };
-        return [run(false), run(true)];
+        return [run(false, false), run(false, true), run(true, true)];
         """,
     )
-    free, waiting = shown
-    assert free == [6, {"to_label": 6, "labeled": 6}, [{"c1": 3}]]
+    drawn, marked, waiting = shown
+    assert drawn == [5, {"to_label": 7, "labeled": 5}, [{"c1": 3}]]
+    assert marked == [6, {"to_label": 6, "labeled": 6}, [{"c1": 3}]]
     assert waiting == [5, {"to_label": 7, "labeled": 5}, [{"c1": 3}]]
 
 

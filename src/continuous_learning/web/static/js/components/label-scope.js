@@ -9,13 +9,13 @@
  * @module components/label-scope
  */
 
-import { api } from "../shell/api.js";
+import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelableImages } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
+import { showToast } from "../shell/toast.js";
 import { readLabelSummary, summaryQuery } from "./review-scope.js";
 import { scopeQuery } from "./scope-bar.js";
 
@@ -91,13 +91,13 @@ export async function scopeExists(projectId, type, scope, tasks) {
 }
 
 /**
- * Tell whether an image of the list has a label in the annotation type: a class (classification) or at least one
- * object or the mark that it has none (boxes and regions), as the server counts the labeled ones.
+ * Tell whether an image of the list has a label in the annotation type: a class (classification) or the complete
+ * mark (boxes and regions), as the server counts the labeled ones; objects without the mark are in progress.
  * @param {{label: ?Object, boxes: ?number, complete: ?boolean}} image - the item of the images list.
  * @returns {boolean} true when the image is labeled.
  */
 export function hasLabel(image) {
-  return Boolean(image.label) || (image.boxes ?? 0) > 0 || Boolean(image.complete);
+  return Boolean(image.label) || Boolean(image.complete);
 }
 
 /**
@@ -226,25 +226,72 @@ function stepButton({ jobs, place, onJob }, offset, key, iconName) {
 }
 
 /**
- * Build the strip of the header that names the job open on screen, with the buttons for the previous and the next
- * job (the Task and Job selects next to it change the scope).
+ * Tell whether the job open on screen can be marked completed: it is not yet, and every image of it is labeled.
+ * @param {Object} s - the state of the screen (`scope`, `scopeInfo` and `summary`).
+ * @returns {boolean} true when "Mark job completed" is offered.
+ */
+export function canFinishJob(s) {
+  if (s.scope?.job == null || !s.scopeInfo) {
+    return false;
+  }
+  const done = s.scopeInfo.states?.[s.scope.job] === "done";
+  return !done && (s.summary?.total_images ?? 0) > 0 && s.summary.unlabeled === 0;
+}
+
+/**
+ * Show "Mark job completed" when the counts allow it (after each read of the counts of the screen).
+ * @param {Object} s - the state of the screen (`root`).
+ */
+export function syncJobFinish(s) {
+  const button = s.root?.querySelector(".label-scope-finish");
+  if (button) {
+    button.hidden = !canFinishJob(s);
+  }
+}
+
+/**
+ * Mark the job open on screen completed, as Data > Tasks does, and draw the strip again.
+ * @param {Object} s - the state of the screen (`project`, `scope`, `scopeInfo`).
+ * @param {Function} repaint - draws the strip again, `(s)`.
+ * @returns {Promise<void>} resolves when saved (a failure is said in a toast and nothing changes).
+ */
+export async function finishJob(s, repaint) {
+  const { task, job } = s.scope;
+  try {
+    const answer = await api(`/api/projects/${s.project.id}/tasks/${task}/jobs/${job}`, { method: "PATCH", body: { state: "done" }, quiet: true });
+    s.scopeInfo.states[job] = answer.state;
+    repaint(s);
+    showToast(t("ui.label.scope.finished", { job }), { kind: "success" });
+  } catch (error) {
+    showToast(errorText(error), { kind: "error" });
+  }
+}
+
+/**
+ * Build the strip of the header for the job open on screen (the Task and Job selects next to it name it): the
+ * buttons for the previous and the next job, the state of the job and, once every image of it is labeled, "Mark
+ * job completed".
  * @param {Object} options - what to show.
  * @param {{name: string}} options.task - the task.
  * @param {number} options.job - the job number.
  * @param {number[]} options.jobs - the job numbers of the task, in order.
+ * @param {string} options.state - the state of the job (`new`, `in_progress` or `done`).
+ * @param {boolean} options.canFinish - true to offer "Mark job completed".
  * @param {Function} options.onJob - called with a job number when the person goes to the previous or the next job.
- * @returns {HTMLElement} the strip (a group with the two buttons and the text).
+ * @param {Function} options.onFinish - called when the person marks the job completed.
+ * @returns {HTMLElement} the strip (a group with the two buttons, the state and the finish button).
  */
-export function createScopeStrip({ task, job, jobs, onJob }) {
+export function createScopeStrip({ task, job, jobs, state, canFinish, onJob, onFinish }) {
   const place = jobs.indexOf(job);
-  const text = t("ui.label.scope.job", { task: task.name, job, position: formatNumber(place + 1), total: formatNumber(jobs.length) });
   const strip = { jobs, place, onJob };
   const step = (offset, key, iconName) => stepButton(strip, offset, key, iconName);
+  const named = t("ui.jobs.state.named", { task: task.name, job });
   return el(
     "div",
     { class: "label-scope", role: "group", "aria-label": t("ui.label.scope.label") },
     step(-1, "ui.label.scope.previous", "back"),
-    el("strong", { class: "label-scope-text", title: text, text }),
+    el("span", { class: `chip label-scope-state is-${state}`, title: named, "aria-label": `${named}: ${t(`ui.jobs.state.${state}`)}`, text: t(`ui.jobs.state.${state}`) }),
     step(1, "ui.label.scope.next", "open"),
+    el("button", { type: "button", class: "btn btn-secondary btn-sm label-scope-finish", hidden: !canFinish, onclick: onFinish }, icon("check"), el("span", { text: t("ui.label.scope.finish") })),
   );
 }

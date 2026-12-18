@@ -185,3 +185,17 @@ def test_one_image_lists_its_issues_with_the_ignored_ones_marked(client, pid, id
     ]
     assert client.get(f"{url}/{ids[1]}").json() == {"image_id": ids[1], "issues": []}
     assert client.get(f"{url}/i9999").status_code == 404
+
+
+def test_the_issues_follow_the_task_and_job_asked_for(client, pid, ids):
+    twins = [{"class_id": "c002", "bbox": [0.1, 0.1, 0.4, 0.4]}] * 2
+    put_boxes(client, pid, ids[0], twins)
+    put_boxes(client, pid, ids[2], twins)
+    base = f"/api/projects/{pid}"
+    task = client.post(f"{base}/tasks/from-images", json={"image_ids": ids, "job_size": 2}).json()["id"]
+    assert issues(client, pid)["image_count"] == 2
+    assert issues(client, pid, task=task)["image_count"] == 2
+    second = issues(client, pid, task=task, job=2)
+    assert second["image_count"] == 1 and second["images"][0]["image_id"] == ids[2]
+    url = f"{base}/types/detection/geometry-issues"
+    assert client.get(url, params={"job": 1}).status_code == 422

@@ -72,7 +72,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   .label-scope-host .scope-field { flex: 1 1 0; min-inline-size: 0; }
   .label-scope-host .scope-field .input { inline-size: 100%; max-inline-size: none; }
   .label-scope-host .label-scope { inline-size: 100%; flex-wrap: nowrap; }
-  .label-scope-host .label-scope-text { flex: 1; min-inline-size: 0; }
+  .label-scope-host .label-scope-finish { margin-inline-start: auto; }
   .label-progress .progress { padding-block: 0; border: 0; background: none; padding-inline: 0; }
   .label-progress .progress { flex-wrap: wrap; }  /* the sentence and the bar go on two lines when the sentence is long */
   .label-progress .progress-text { flex: 1 1 100%; font-size: var(--text-base); white-space: normal; }

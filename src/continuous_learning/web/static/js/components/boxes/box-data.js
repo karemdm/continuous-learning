@@ -10,7 +10,7 @@ import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { openBoxBatch } from "../box-batch.js";
 import { readCheckCounts } from "../label-check.js";
-import { readProjectSummary, readScopeSummary } from "../label-scope.js";
+import { readProjectSummary, readScopeSummary, syncJobFinish } from "../label-scope.js";
 import { askConsent } from "../learn-consent.js";
 import { readLabelSummary, showSegment } from "../review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
@@ -95,6 +95,7 @@ export async function refreshSummary(s) {
   try {
     s.summary = await readSummary(s);
     s.progress.update(s.summary);
+    syncJobFinish(s);  // "Mark job completed" once every image of the job is labeled
     s.goal?.refresh();
     s.picker.setCounts(s.summary.per_class);
     s.counts = (await readReview(s)) ?? s.counts;

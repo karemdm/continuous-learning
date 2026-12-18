@@ -8,7 +8,7 @@ import { api } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { readCheckCounts } from "../label-check.js";
-import { readProjectSummary, readScopeSummary } from "../label-scope.js";
+import { readProjectSummary, readScopeSummary, syncJobFinish } from "../label-scope.js";
 import { readLabelSummary, showSegment } from "../review-scope.js";
 import { SUMMARY_DELAY_MS } from "./label-config.js";
 import { loadSuggestion } from "./label-nav.js";
@@ -114,6 +114,7 @@ export async function refreshSummary(s) {
   try {
     s.summary = await readSummary(s);
     s.progress.update(s.summary);
+    syncJobFinish(s);  // "Mark job completed" once every image of the job is labeled
     s.goal?.refresh();
     s.picker.setCounts(s.summary.per_class);
     if (s.endNote) {

@@ -46,6 +46,6 @@ def test_the_goal_never_touches_a_label(client, pid):
 def test_the_pace_is_given_only_from_twenty_labels_and_never_changes_a_label(client, pid, tmp_path):
     pace = client.get(url(pid).replace("/goal", "/pace"))
     assert pace.status_code == 200
-    assert pace.json() == {"enough": False, "window_days": 7, "recent": 0, "per_day": None}
+    assert pace.json() == {"enough": False, "window_days": 0, "recent": 0, "per_day": None}  # made today
     assert client.get(url("p9999").replace("/goal", "/pace")).status_code == 404
     assert client.get(url(pid, "detection").replace("/goal", "/pace")).status_code == 404

@@ -43,7 +43,7 @@ const queue = {
   state: () => ({ total: items.length }), reload() {}, move(step) { at += step; },
 };
 const screen = {
-  showImage: (s, index) => log.push(`show ${index}`), showEmpty: (s, text, action) => log.push(`empty ${text} ${action.label}`),
+  showImage: (s, index) => log.push(`show ${index}`), showEmpty: (s, text, action) => log.push(`empty ${text} ${action?.label ?? "none"}`),
   chooseReview() {}, refreshSummary() {}, labeled: () => true, settle: async (s, image) => { await tick(); log.push(`settled ${image.id}`); },
   name: (s, image) => image.id, help: () => "help", hint: () => "hint",
 };
@@ -87,7 +87,7 @@ def test_check_labels_saves_a_change_on_its_way_then_checks_and_opens_the_next_i
 
 
 @needs_node
-def test_the_end_of_the_walk_offers_the_labels_still_waiting_elsewhere():
+def test_the_end_of_the_walk_offers_the_labels_still_waiting_elsewhere_and_leaves_stop_to_the_bar():
     shown = dom_run(
         MODULE,
         SCREEN
@@ -102,7 +102,7 @@ def test_the_end_of_the_walk_offers_the_labels_still_waiting_elsewhere():
         return [flagged, log.at(-1)];
         """,
     )
-    assert shown == ["empty ui.check.empty ui.check.check_all", "empty ui.check.empty ui.check.leave"]
+    assert shown == ["empty ui.check.empty ui.check.check_all", "empty ui.check.empty none"]
 
 
 @needs_node

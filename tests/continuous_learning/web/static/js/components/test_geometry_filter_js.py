@@ -141,3 +141,19 @@ def test_painting_and_reading_do_nothing_when_the_chip_was_never_built():
         """,
     )
     assert shown == {"built": None, "requests": 0}
+
+
+@needs_node
+def test_the_count_asks_for_the_task_and_job_on_screen():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const s = makeState();
+        s.scope = { task: 2, job: 3 };
+        mod.buildIssuesFilter(s);
+        await tick(); await tick();
+        return requests[0];
+        """,
+    )
+    assert shown == "/api/projects/p1/detection/geometry-issues?task=2&job=3"

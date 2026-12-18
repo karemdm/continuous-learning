@@ -5,20 +5,17 @@ MODULE = ("components", "boxes", "box-state.js")
 
 
 @needs_node
-def test_an_image_is_labeled_with_a_box_the_complete_mark_or_an_absent_class():
+def test_an_image_is_labeled_only_once_complete_and_started_with_a_box_or_an_absent_class():
     shown = dom_run(
         MODULE,
         """
         const base = { boxes: [], complete: false, absent: [] };
-        return [
-          mod.isLabeled(base),
-          mod.isLabeled({ ...base, boxes: [{ id: "a" }] }),
-          mod.isLabeled({ ...base, complete: true }),
-          mod.isLabeled({ ...base, absent: ["c1"] }),
-        ];
+        const cases = [base, { ...base, boxes: [{ id: "a" }] }, { ...base, complete: true },
+          { ...base, absent: ["c1"] }];
+        return [cases.map((state) => mod.isLabeled(state)), cases.map((state) => mod.isStarted(state))];
         """,
     )
-    assert shown == [False, True, True, True]
+    assert shown == [[False, False, True, False], [False, True, True, True]]
 
 
 @needs_node

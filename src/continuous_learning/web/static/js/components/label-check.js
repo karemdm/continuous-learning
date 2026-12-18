@@ -22,6 +22,7 @@ import { CHECKING, keepClassesInRoute } from "../shell/image-filter.js";
 import { showToast } from "../shell/toast.js";
 import { readMarks } from "./image-flags.js";
 import { openFlag } from "./label-flags.js";
+import { scopeQuery } from "./scope-bar.js";
 
 /** The choice of the images to walk: every labeled image. */
 const ALL_LABELED = "all";
@@ -152,13 +153,13 @@ export function buildCheck(s, screen) {
 }
 
 /**
- * Read again how many labels wait for a check (the count on the "Check labels" button).
+ * Read again how many labels of the task or job on screen wait for a check (the count on the "Check labels" button).
  * @param {Object} s - the state of the screen.
  * @returns {Promise<void>} resolves when the count is drawn (a failed read keeps the button without it).
  */
 export async function readCheckCounts(s) {
   try {
-    s.check.counts = await readMarks(s.project.id, s.project.type);
+    s.check.counts = await readMarks(s.project.id, s.project.type, [], s.scope ? scopeQuery(s.scope) : {});
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
@@ -398,9 +399,10 @@ export function showCheckEnd(s) {
   c.ended = true;
   const text = c.done > 0 ? t("ui.check.end", { count: c.done, number: formatNumber(c.done) }) : t("ui.check.empty");
   const others = whichOf(s.filter) !== ALL_LABELED ? (c.counts?.not_checked ?? 0) : 0;
+  // Stop checking stays on the bar only: the empty state offers the other labels, or no button
   const action = others > 0
     ? { label: t("ui.check.check_all", { number: formatNumber(others) }), onClick: () => enterCheck(s, ALL_LABELED) }
-    : { label: t("ui.check.leave"), onClick: () => leaveCheck(s) };
+    : null;
   c.screen.showEmpty(s, text, action);
   paintCheck(s);
 }

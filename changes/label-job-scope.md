@@ -1,0 +1,1 @@
+- Label: the counters move only when an image is marked complete, the pace waits for two days of history, Check labels and Drawing issues count the task and job on screen, the list heading names the mode, and the job strip shows the job state with "Mark job completed".

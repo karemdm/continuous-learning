@@ -199,8 +199,8 @@ export function visible(s) {
  * Show the empty state of the list in place of the stage (a title, one sentence, the one button that helps and a
  * link), or hide it; the rail, the bar and the toolbar of an image are hidden with it.
  * @param {Object} s - the state of the screen (`createState`).
- * @param {{title: string, text: string, action: {label: string, onClick: Function}, link: {label: string, href: string}|null}|null} content - what to
- *   say, or null to hide the empty state.
+ * @param {{title: string, text: string, action: {label: string, onClick: Function}|null, link: {label: string, href: string}|null}|null} content - what to
+ *   say (with no button when `action` is null), or null to hide the empty state.
  */
 export function showEmptyState(s, content) {
   s.q("#label-layout").toggleAttribute("data-empty", content !== null);
@@ -212,8 +212,9 @@ export function showEmptyState(s, content) {
   s.q("#label-empty-state-title").textContent = content.title;
   s.q("#label-empty-state-text").textContent = content.text;
   const button = s.q("#label-empty-state-action");
-  button.textContent = content.action.label;
-  button.onclick = content.action.onClick;
+  button.hidden = content.action === null;
+  button.textContent = content.action?.label ?? "";
+  button.onclick = content.action?.onClick ?? null;
   const link = s.q("#label-empty-state-link");
   link.hidden = content.link === null;
   if (content.link !== null) {

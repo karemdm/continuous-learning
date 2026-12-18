@@ -19,7 +19,7 @@
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
-import { ALL, filterQuery } from "../shell/image-filter.js";
+import { ALL, CHECKING, filterQuery, ISSUES } from "../shell/image-filter.js";
 import { buildBox, indexOfId, paintAll, patchImage, putBack, renumber, rowOffset, setBoxes, setClasses } from "./queue-box.js";
 
 const PAGE_SIZE = 200;
@@ -112,6 +112,24 @@ function listState(s) {
  */
 function notify(s) {
   s.onChange(listState(s));
+}
+
+/** The heading of the list for each kind of filter; the others are the images to label. */
+const QUEUE_TITLES = {
+  review: "ui.label.queue.title_review",
+  labeled: "ui.label.queue.title_labeled",
+  status: "ui.label.queue.title_status",
+  [CHECKING]: "ui.label.queue.title_check",
+  [ISSUES]: "ui.label.queue.title_issues",
+};
+
+/**
+ * Give the heading of the list for the filter on screen.
+ * @param {{kind?: string}|null} filter - the filter of the queue.
+ * @returns {string} the text key of the heading.
+ */
+export function queueTitle(filter) {
+  return QUEUE_TITLES[filter?.kind] ?? "ui.label.queue.title";
 }
 
 /**
