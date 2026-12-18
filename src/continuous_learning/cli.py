@@ -22,7 +22,7 @@ from continuous_learning.cli_api import (
     versions_cmd,
 )
 from continuous_learning.cli_api.runner import port_option
-from continuous_learning.core.config import load_settings
+from continuous_learning.core.config import DEFAULT_HOST, load_settings
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.logs import LEVELS, setup_logging
 from continuous_learning.core.storage import JsonObject
@@ -42,6 +42,8 @@ from continuous_learning.web.app import create_app
 
 OPEN_DELAY = 1.0  # seconds to let the server start before the browser is opened
 MAX_BENCH_IMAGES = 100_000
+ALL_INTERFACES = "0.0.0.0"  # only inside a container, whose port the host maps to its own loopback
+BIND_HOSTS: tuple[str, ...] = (DEFAULT_HOST, ALL_INTERFACES)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -56,9 +58,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"continuous-learning {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="command")
-    serve = commands.add_parser("serve", help="run the local web server (127.0.0.1 only)")
+    serve = commands.add_parser("serve", help="run the local web server (127.0.0.1 by default)")
     serve.add_argument(
         "--port", type=port_option, default=None, help="port to listen on (default: 8095 or the settings)"
+    )
+    serve.add_argument(
+        "--host",
+        choices=BIND_HOSTS,
+        default=DEFAULT_HOST,
+        help=f"address to listen on (default: {DEFAULT_HOST}; {ALL_INTERFACES} only inside a container)",
     )
     serve.add_argument("--open", dest="open_browser", action="store_true", help="open the browser when ready")
     serve.add_argument(
@@ -115,16 +123,20 @@ def count_argument(value: str) -> int:
     return int(value)
 
 
-def serve(port: int | None, open_browser: bool, log_level: str | None = None) -> int:
-    """Run the web server on the loopback address until it is stopped.
+def serve(
+    port: int | None, open_browser: bool, log_level: str | None = None, bind: str = DEFAULT_HOST
+) -> int:
+    """Run the web server until it is stopped.
 
     The log goes to ``<workspace>/logs/app.log`` and to the console (``core/logs.py``); uvicorn writes its
-    lines through it.
+    lines through it. Whatever address it listens on, the guard of ``web/guard.py`` still accepts only the
+    ``Host`` names ``127.0.0.1`` and ``localhost``: inside a container, the host maps its loopback port to it.
 
     Args:
         port: the port to listen on; None uses ``CONTINUOUS_LEARNING_PORT`` or the default.
         open_browser: whether to open the browser once the server had a moment to start.
         log_level: the lowest level logged; None uses ``CONTINUOUS_LEARNING_LOG_LEVEL`` or ``info``.
+        bind: the address to listen on, the loopback address unless the server runs in a container.
 
     Returns:
         The exit code: 0 after a normal stop, 1 if the settings are invalid or the workspace is in use.
@@ -151,7 +163,7 @@ def serve(port: int | None, open_browser: bool, log_level: str | None = None) ->
         opener.start()
     uvicorn.run(
         create_app(settings, warm_probe=True),
-        host=settings.host,
+        host=bind,
         port=settings.port,
         log_level=settings.log_level,
         log_config=None,
@@ -276,7 +288,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "serve":
-        return serve(args.port, args.open_browser, args.log_level)
+        return serve(args.port, args.open_browser, args.log_level, args.host)
     if args.command == "bench":
         return bench(args)
     if args.command == "projects":

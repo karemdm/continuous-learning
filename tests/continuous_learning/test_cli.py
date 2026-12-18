@@ -115,10 +115,18 @@ def test_serve_rejects_an_invalid_port(served, capsys, port):
     assert served == []
 
 
-def test_there_is_no_option_to_listen_on_the_network(served, capsys):
+def test_serve_host_option_listens_on_all_interfaces_for_a_container(served):
+    assert main(["serve", "--host", "0.0.0.0"]) == 0
+    assert served[-1]["host"] == "0.0.0.0"
+    assert served[-1]["app"].state.settings.host == "127.0.0.1"  # the guard still accepts only loopback names
+
+
+@pytest.mark.parametrize("host", ["192.168.0.10", "::", "localhost"])
+def test_serve_host_option_accepts_only_loopback_or_all_interfaces(served, capsys, host):
     with pytest.raises(SystemExit) as exit_info:
-        main(["serve", "--host", "0.0.0.0"])
+        main(["serve", "--host", host])
     assert exit_info.value.code == 2
+    assert "--host" in capsys.readouterr().err
     assert served == []
 
 

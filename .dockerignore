@@ -1,0 +1,12 @@
+# only what the image builds from: the package, its metadata and the tested versions
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!NOTICE
+!THIRD_PARTY_NOTICES.md
+!MANIFEST.in
+!constraints.txt
+!src/
+**/__pycache__
+**/*.py[cod]

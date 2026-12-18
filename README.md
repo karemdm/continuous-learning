@@ -117,10 +117,30 @@ continuous-learning serve --open
 Without activating it, call the program inside the environment: `.venv\Scripts\continuous-learning serve --open`
 on Windows, `.venv/bin/continuous-learning serve --open` on Linux and macOS.
 
-`serve` listens on `127.0.0.1` only (port 8095 by default; `--port` or `CONTINUOUS_LEARNING_PORT` changes it) and
-keeps its data in `~/.continuous-learning` (or the folder in `CONTINUOUS_LEARNING_HOME`). Only one instance can
-open a workspace at a time. `--open` opens the browser on **Projects**. The interface is in Portuguese or English
-(`CONTINUOUS_LEARNING_LANGUAGE`, or the language button in the top bar).
+`serve` listens on `127.0.0.1` only, unless `--host 0.0.0.0` is given inside a container (port 8095 by default;
+`--port` or `CONTINUOUS_LEARNING_PORT` changes it) and keeps its data in `~/.continuous-learning` (or the folder in
+`CONTINUOUS_LEARNING_HOME`). Only one instance can open a workspace at a time. `--open` opens the browser on
+**Projects**. The interface is in Portuguese or English (`CONTINUOUS_LEARNING_LANGUAGE`, or the language button in
+the top bar).
+
+### Run with Docker
+
+From a checkout, with Docker and Docker Compose:
+
+```
+docker compose up -d                      # starts the published image (or builds it from the checkout)
+```
+
+Then open http://127.0.0.1:8095. The data (projects, images, versions, weights and the environment of the models
+the app installs) lives in the Docker volume `data`, mounted at `/data` in the container, so it survives a new
+image. To update:
+
+```
+docker compose pull && docker compose up -d
+```
+
+`docker compose up -d --build` builds the image from the checkout instead. `CL_PORT=8100 docker compose up -d`
+uses another port. The port is published on `127.0.0.1` of the host only.
 
 ### From the terminal
 

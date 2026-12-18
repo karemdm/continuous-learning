@@ -1,4 +1,4 @@
 # setuptools-scm puts every tracked file in the sdist; these are only for the repository.
 prune changes
 prune .github
-exclude .pre-commit-config.yaml .editorconfig .gitignore
+exclude .pre-commit-config.yaml .editorconfig .gitignore .dockerignore Dockerfile compose.yaml
