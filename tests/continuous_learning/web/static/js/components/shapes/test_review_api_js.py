@@ -208,10 +208,11 @@ const s = make([it("a", undefined, { score: 0.9 }), it("b", undefined, { score: 
 s.items[3].score = undefined;
 const api = view(s);
 return [api.scores(), api.tally(), api.scored(), view(make([],
-  { found: { provides_scores: false } })).scored()];
+  { found: { provides_scores: false } })).scored(), api.model(),
+  view(make([], { found: { model: 1 } })).model()];
 """,
     )
-    assert found == [[0, 0.3, 0.9], {"shown": 1, "total": 3}, True, False]
+    assert found == [[0, 0.3, 0.9], {"shown": 1, "total": 3}, True, False, None, 1]
 
 
 @needs_node

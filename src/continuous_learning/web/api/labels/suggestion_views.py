@@ -19,8 +19,8 @@ from continuous_learning.ml.learning.likely import likely_calibration
 from continuous_learning.web.api.deps import LabelsDep, TasksDep
 from continuous_learning.web.api.labels.mask_suggestions import (
     live_masks,
-    provides_scores_of,
     rejected_count,
+    version_gives_scores,
 )
 from continuous_learning.web.api.labels.suggestion_schemas import (
     BoxLikelyOut,
@@ -187,10 +187,11 @@ def mask_suggestion_out(
     """
     shown = live_masks(record, include_reference)
     first = next((item for item in record.suggestions if item.get("id") == shown[0].id), {}) if shown else {}
+    model = first.get("model") if isinstance(first.get("model"), int) else None
     return SuggestionOut(
         image_id=record.image_id,
         has_suggestion=bool(shown),
-        model=first.get("model"),
+        model=model,
         class_id=None,
         level=first.get("level"),
         top=[],
@@ -199,7 +200,7 @@ def mask_suggestion_out(
         run=first.get("run"),
         masks=shown,
         rejected_masks=rejected_count(record),
-        provides_scores=provides_scores_of(project_dir, record) if shown else None,
+        provides_scores=version_gives_scores(project_dir, model) if shown else None,
     )
 
 

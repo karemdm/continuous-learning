@@ -267,3 +267,39 @@ def test_the_complete_button_follows_whether_the_image_is_marked_complete():
     assert shown["open"] == [False, "false", True, False, "ui.boxes.complete.mark"]
     assert shown["done"] == [False, "true", False, True, "ui.boxes.complete.undo"]
     assert shown["unknown"] is True
+
+
+@needs_node
+def test_the_mask_bar_follows_the_version_of_the_suggestions_on_screen():
+    found = dom_run(
+        MODULE,
+        SETUP
+        + """
+const said = [];
+const bar = {
+  setScored: (on) => said.push(["scored", on]),
+  setSource: (model) => said.push(["source", model]),
+  setScores: () => {}, value: () => 0, setTally: () => {},
+};
+const review = (model, scored) => ({
+  model: () => model, scored: () => scored, scores: () => [], tally: () => ({ shown: 1, total: 1 }),
+  acceptable: () => 0, setThreshold: () => {},
+});
+const paint = (model, scored) => mod.paintThreshold(make({
+  shaped: true, scopeScored: true, loadedModel: 2, appliedThreshold: 0, threshold: bar,
+  review: review(model, scored), queue: { current: () => ({ id: "i1" }), update: () => {} },
+}));
+paint(1, false);
+paint(2, true);
+paint(null, false);
+return said;
+""",
+    )
+    assert found == [
+        ["scored", False],
+        ["source", 1],
+        ["scored", True],
+        ["source", None],
+        ["scored", True],
+        ["source", None],
+    ]

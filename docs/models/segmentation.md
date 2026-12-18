@@ -404,7 +404,7 @@ rejected a check of the same version, are not flagged again. The card counts the
 whose prediction contradicts their mark (`checked`: `images`, `found`); a version that is not current, and an image
 skipped by the rules above, count in `found` without being flagged.
 
-On the Label screen the suggestions of the image are drawn as a translucent fill in the colour of the class inside a dashed box (long dash Likely, short dash Uncertain), with a tag that names the class and the level in words. Enter or A accepts, E then a digit corrects the class, X rejects, Tab walks them, Ctrl+Z undoes, and "Accept Likely in this image" (Shift+A) asks once. The level toggles and the slider of the bar show only for a version with `provides_scores: true`; for hard masks the bar says that every suggestion is Uncertain.
+On the Label screen the suggestions of the image are drawn as a translucent fill in the colour of the class inside a dashed box (long dash Likely, short dash Uncertain), with a tag that names the class and the level in words. Enter or A accepts, E then a digit corrects the class, X rejects, Tab walks them, Ctrl+Z undoes, and "Accept Likely in this image" (Shift+A) asks once. The level toggles and the slider of the bar show only for a version that gives scores (a version of objects, or of regions with `provides_scores: true`); for hard masks the bar says that every suggestion is Uncertain. When the suggestions of the image come from another version than the one named in the header (an image partly reviewed before a newer version), the bar names their version, and the slider and the note follow it.
 
 In *Correct* (E) the person can also fix the pixels of the selected suggestion. The strip shows Brush and Eraser, the size of the brush in pixels of the image and Restore. A drag paints (or erases) on the suggestion, also outside its dashed box, the right mouse button erases, R picks the brush, Shift+E the eraser, [ and ] change the size, and Ctrl+Z takes strokes back one by one (up to 30 per suggestion). The pixels are painted on a grid of at most 1024 pixels on the long side, so a large image shows the quiet note "Painting at reduced detail; saved at full size". Enter or Accept sends the pixels as `png` with a `correct`, and the object is saved as `corrected` (with `class_id` too when another class was picked); Restore, and Esc, give the pixels back as the model made them. A suggestion with no pixel left, or only a crumb of it (under a thousandth of the image), cannot be accepted: paint some, restore it or reject it. Undo gives the suggestion back as the model made it.
 
@@ -422,7 +422,7 @@ images nobody labelled with that version, replacing the ones of the version befo
 no longer predict becomes current without a job.
 
 The review uses the generic suggestion routes: `GET .../suggestions/{image id}` gives `masks` (id, kind, class, box,
-area, score and level, never pixels), `rejected_masks` and `provides_scores` of the version that wrote them;
+area, score and level, never pixels), `rejected_masks` and `provides_scores` of the version that wrote them (always true for a version of objects);
 `GET .../suggestions/{image id}/masks/{suggestion id}.png` gives the pixels of one suggestion (an image kept to
 measure that nobody has seen gives none); `POST .../review` answers one or several suggestions in one write (`ops`
 with `accept`, `correct` or `reject`; `png`, a base64 PNG of the size of the image, carries edited pixels in a

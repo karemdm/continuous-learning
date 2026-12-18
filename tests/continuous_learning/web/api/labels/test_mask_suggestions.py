@@ -1,4 +1,5 @@
 import base64
+import json
 
 import numpy as np
 from tests.continuous_learning.web.api.models.test_segment_measure_api import (
@@ -54,13 +55,34 @@ def test_the_suggestions_of_an_image_are_listed_in_review_order_without_pixels(c
     assert shown["provides_scores"] is True and shown["rejected_masks"] == 0
 
 
-def test_a_version_of_hard_masks_says_it_gives_no_scores(client, tmp_path, make_image):
+def hard_regions(tmp_path, pid):
+    path = tmp_path / "ws" / "projects" / pid / "models" / "m1" / "card.json"
+    card = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(
+        json.dumps({**card, "output": "region_probs", "provides_scores": False}), encoding="utf-8"
+    )
+
+
+def test_a_version_of_objects_gives_scores_and_one_of_hard_regions_none(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
     train(client, pid, "fake-instance")
     suggest(client, pid, ids[24])
+    assert client.get(paths(pid, ids[24])).json()["provides_scores"] is True  # every mask kept its score
+    hard_regions(tmp_path, pid)
     assert client.get(paths(pid, ids[24])).json()["provides_scores"] is False
     suggest(client, pid, ids[23], model=9)  # a card that cannot be read says nothing
     assert client.get(paths(pid, ids[23]) + "?include_reference=true").json()["provides_scores"] is None
+
+
+def test_the_scores_follow_the_version_of_the_suggestions_on_screen(client, tmp_path, make_image):
+    pid, ids = masks_with_reference(client, tmp_path, make_image)
+    train(client, pid, "fake-instance")
+    hard_regions(tmp_path, pid)
+    train(client, pid, "fake-semantic")  # m2 gives scores
+    suggest(client, pid, ids[24], model=1)  # an image partly reviewed still holds the suggestions of m1
+    shown = client.get(paths(pid, ids[24])).json()
+    assert (shown["model"], shown["provides_scores"]) == (1, False)
+    assert client.get(scope(pid, "summary")).json()["provides_scores"] is True
 
 
 def test_the_pixels_of_a_suggestion_are_served_as_a_png_of_the_image(client, tmp_path, make_image):
@@ -216,11 +238,12 @@ def test_the_summary_sample_and_bound_of_a_scope_of_masks(client, tmp_path, make
     assert client.get(f"{flat}/summary").status_code == 422
 
 
-def test_a_version_of_hard_masks_has_no_scores_in_the_summary(client, tmp_path, make_image):
+def test_a_version_of_hard_regions_has_no_scores_in_the_summary(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
     assert client.get(scope(pid, "summary")).json()["provides_scores"] is None  # no version yet
     train(client, pid, "fake-instance")
     suggest(client, pid, ids[24])
+    hard_regions(tmp_path, pid)
     assert client.get(scope(pid, "summary")).json()["provides_scores"] is False
 
 

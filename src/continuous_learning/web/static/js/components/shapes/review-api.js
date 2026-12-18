@@ -74,6 +74,11 @@ export function reviewViewApi(s) {
     },
     scored: (...args) => scored(s, ...args),
     /**
+     * Give the version that wrote the suggestions of the image on screen.
+     * @returns {number|null} the version, or null when the image has none.
+     */
+    model: () => (Number.isInteger(s.found?.model) ? s.found.model : null),
+    /**
      * Give the scores of the suggestions of the image on screen, from the lowest, for the steps of the slider.
      * @returns {number[]} the scores.
      */
