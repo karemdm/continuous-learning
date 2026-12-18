@@ -32,6 +32,9 @@ class ProgressOut(BaseModel):
 class JobOut(BaseModel):
     """A job. ``error_code`` and ``error_params`` are translated by the interface (``error.<code>``).
 
+    A value of ``error_params`` given per language (``{"pt": ..., "en": ...}``, the name of a component) is
+    shown in the language of the reader.
+
     ``device`` is the device a heavy job runs on (its lane), null for a light job. ``resumed`` counts the
     times the job went back to the queue because the app ended abruptly while it ran (it then went on from
     where it stopped). ``ahead`` (only in ``GET /api/jobs/{id}``) counts the jobs a queued job waits for in
@@ -51,7 +54,7 @@ class JobOut(BaseModel):
     params: dict[str, str | int]
     result: dict[str, Any] | None
     error_code: str | None
-    error_params: dict[str, str | int]
+    error_params: dict[str, str | int | dict[str, str]]
     device: str | None
     resumed: int = 0
     ahead: int = 0

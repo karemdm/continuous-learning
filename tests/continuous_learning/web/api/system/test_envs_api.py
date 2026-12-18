@@ -50,7 +50,7 @@ def fake_venv(folder):
     return python
 
 
-def follow_ok(command, context, steps, timeout=0):
+def follow_ok(command, context, steps, timeout=0, phase=None):
     return PipRun(0, False, False, "C:/secret", 1)
 
 

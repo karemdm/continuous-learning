@@ -60,7 +60,7 @@ class Context:
     def __init__(self):
         self.steps = []
 
-    def progress(self, done, total, unit="items"):
+    def progress(self, done, total, unit="items", phase=None):
         self.steps.append((done, total, unit))
 
     def cancelled(self):

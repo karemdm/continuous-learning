@@ -12,17 +12,23 @@ FINISHED = ("done", "failed", "cancelled")
 STATE_WORDS = {"queued": "waiting", "done": "done", "failed": "failed", "cancelled": "cancelled"}
 
 
-def kind_name(kind: str) -> str:
+def kind_name(kind: str, params: dict[str, Any] | None = None) -> str:
     """Name a kind of job as the activity of the app does.
 
     Args:
         kind: the kind of the job, for example ``import_images``.
+        params: the params of the job; ``extra`` names the component an installation or a removal is about.
 
     Returns:
-        The name of the activity, for example ``Importing images``; the kind in words when the app has
-        no name.
+        The name of the activity, for example ``Importing images`` or ``Install of SAM 2.1``; the kind in
+        words when the app has no name.
     """
-    return texts("en").get(f"ui.activity.kind.{kind}") or kind.replace("_", " ").capitalize()
+    english = texts("en")
+    text = english.get(f"ui.activity.kind.{kind}")
+    if not text:
+        return kind.replace("_", " ").capitalize()
+    extra = str((params or {}).get("extra", ""))
+    return text.replace("{name}", english.get(f"ui.components.name.{extra}", extra))
 
 
 # The units a reader cannot tell from the step, so the line names them.
@@ -40,7 +46,7 @@ def progress_line(job: dict[str, Any]) -> str:
         when the job counts: ``Importing images: 12 of 16`` (``Learning: 3 of 40 batches`` when the unit is
         not told by the step).
     """
-    name = kind_name(job["kind"])
+    name = kind_name(job["kind"], job.get("params"))
     if job["state"] in STATE_WORDS:
         return f"{name}: {STATE_WORDS[job['state']]}"
     progress = job["progress"]
@@ -177,7 +183,8 @@ def job_text(job: object) -> str:
         there is one.
     """
     assert isinstance(job, dict)
-    line = f"{kind_name(job['kind'])}: {STATE_WORDS.get(job['state'], job['state'])} (job {job['id']})"
+    name = kind_name(job["kind"], job.get("params"))
+    line = f"{name}: {STATE_WORDS.get(job['state'], job['state'])} (job {job['id']})"
     summary = RESULT_COUNTS.get(job["kind"])
     if summary and job["state"] == "done" and job.get("result"):
         line = f"{line}: {', '.join(summary(job['result']))}"

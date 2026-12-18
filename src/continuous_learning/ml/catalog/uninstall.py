@@ -129,7 +129,7 @@ def uninstall_packages(python: Path, folder: Path, names: Sequence[str], context
     command = [str(python), *PIP_UNINSTALL, *names]
     for attempt in range(1, ATTEMPTS + 1):
         stop_env_processes(folder)
-        ran = follow_pip(command, context, 1, UNINSTALL_TIMEOUT)
+        ran = follow_pip(command, context, 1, UNINSTALL_TIMEOUT, phase=None)
         if ran.cancelled:
             return True
         if ran.code == 0 and not ran.timed_out:

@@ -86,3 +86,13 @@ def test_a_failed_job_stops_the_chain_and_counts_as_failed(monkeypatch):
     assert "device_unavailable" not in job_text(last)
     assert not job_failed({"state": "done"})
     assert not job_failed(None)
+
+
+def test_a_component_job_is_named_after_its_component_whatever_its_state():
+    running = {
+        **job("j1", "running", kind="ml_install_extra", phase="pip_download"),
+        "params": {"extra": "sam"},
+    }
+    assert progress_line(running) == "Install of SAM 2.1: Downloading"
+    removed = {**job("j2", "done", kind="ml_uninstall_extra"), "params": {"extra": "custom"}}
+    assert progress_line(removed) == "Removal of custom: done"

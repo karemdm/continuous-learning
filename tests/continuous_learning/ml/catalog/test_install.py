@@ -13,6 +13,7 @@ from continuous_learning.core.errors_install import (
     InstallConsentRequired,
     MlEnvBusy,
     MlEnvExternal,
+    component_names,
 )
 from continuous_learning.core.errors_ml import MlPythonUnavailable
 from continuous_learning.core.scheduler import Scheduler
@@ -70,10 +71,12 @@ class Context:
 
     def __init__(self, cancel_after=None):
         self.steps = []
+        self.phases = []
         self.cancel_after = cancel_after
 
-    def progress(self, done, total, unit="items"):
+    def progress(self, done, total, unit="items", phase=None):
         self.steps.append((done, total, unit))
+        self.phases.append(phase)
 
     def cancelled(self):
         return self.cancel_after is not None and len(self.steps) > self.cancel_after
@@ -162,7 +165,8 @@ def test_the_install_runs_pip_with_the_ml_python_and_asks_the_probe_again(pip, m
     assert command[:4] == ["ml-python", "-m", "pip", "install"] and command[-2:] == ["torch>=2.8", "x"]
     assert options["stderr"] == subprocess.STDOUT and "--no-input" in command
     assert devices.refreshed == 1
-    assert context.steps[0] == (0, 3, "steps") and context.steps[-1][0] == context.steps[-1][1]
+    assert context.steps[0] == (0, 0, "steps") and context.phases[0] == "pip_download"
+    assert context.steps[-1] == (3, 3, "steps")  # a share only once it is done
     assert all(unit == "steps" for _, _, unit in context.steps)
     assert availability(matching, devices.get()).status == "installed"
 
@@ -172,7 +176,7 @@ def test_a_failed_pip_is_an_error_without_its_text(pip, matching):
     with pytest.raises(ExtraInstallFailed) as caught:
         run_install(Path("ml-python"), Probes(), matching, ["x"], Context())
     error = caught.value
-    assert error.code == "extra_install_failed" and error.public_params == {"extra": "sam"}
+    assert error.code == "extra_install_failed" and error.public_params["extra"] == "sam"
     assert private_keys(error.code, error.params) == ["reason"]
     assert "pip exited" not in message(error.code, error.public_params, "en")
 
@@ -209,6 +213,15 @@ def test_a_cancel_stops_a_silent_pip_and_asks_the_probe_again(pip, matching):
     result = run_install(Path("ml-python"), devices, matching, ["x"], Context(cancel_after=0))
     assert result == {"extra": "sam", "cancelled": True, "installed": False}
     assert pip.killed is True and devices.refreshed == 1
+
+
+def test_the_progress_names_the_step_and_never_a_share_while_pip_runs(pip, matching):
+    pip.hang = True
+    pip.lines = ["Collecting torch\n", "Collecting x\n", "Installing collected packages: torch, x\n"]
+    context = Context(cancel_after=1)
+    run_install(Path("ml-python"), Probes(), matching, ["torch", "x"], context)
+    assert context.phases == ["pip_download", "pip_install"]
+    assert all(total == 0 for _, total, _ in context.steps)
 
 
 def test_a_pip_that_runs_too_long_is_stopped_and_fails(pip, matching, monkeypatch):
@@ -248,8 +261,8 @@ def test_a_failure_text_names_only_the_general_cause_and_no_command():
             "extra_install_git_missing",
             "extra_install_timeout",
         ):
-            text = message(code, {"extra": "sam"}, lang)
-            assert "pip" not in text and "sam" in text
+            text = message(code, {"extra": "sam", "component": component_names("sam")}, lang)
+            assert "pip" not in text and "SAM 2.1" in text and "extra" not in text
     assert "git" in message("extra_install_git_missing", {"extra": "sam"}, "en")
 
 
@@ -270,7 +283,7 @@ def test_a_failed_pip_without_git_has_its_own_code(pip, matching):
     with pytest.raises(ExtraInstallFailed) as caught:
         run_install(Path("ml-python"), Probes(), matching, ["x"], Context())
     assert caught.value.code == "extra_install_git_missing"
-    assert caught.value.public_params == {"extra": "sam"}
+    assert caught.value.public_params["extra"] == "sam"
 
 
 def test_the_sam_extra_installs_what_its_family_imports():
@@ -308,7 +321,7 @@ def test_a_failed_job_reports_a_code_without_paths(queue, pip, matching):
     assert (done.state, done.error_code, done.error_params) == (
         "failed",
         "extra_install_failed",
-        {"extra": "sam"},
+        {"extra": "sam", "component": component_names("sam")},
     )
 
 

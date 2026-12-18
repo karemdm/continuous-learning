@@ -25,6 +25,8 @@ import { showToast } from "../shell/toast.js";
 const INSTALL_JOB = "ml_install_extra";
 const CREATE_JOB = "ml_env_create";
 const REMOVE_JOB = "ml_uninstall_extra";
+/** The step of an installation while pip collects and downloads. */
+const DOWNLOAD_PHASE = "pip_download";
 /** Families named in the consent of a component before "and N more". */
 const SHOWN_FAMILIES = 3;
 /** The components whose removal also stops the embeddings and the search by content of Curation. */
@@ -135,7 +137,8 @@ function askInstall(family, makeEnv = false, component = null) {
 /**
  * Say how far an installation job is.
  * @param {Object} job - the job as the API gives it.
- * @returns {string} "Waiting for the other jobs..." while queued, else "Installing..." with the percent when known.
+ * @returns {string} "Waiting for the other jobs..." while queued, else the step: "Downloading..." while pip collects,
+ *   "Installing..." otherwise. No percent: pip does not say how much of the download is left.
  */
 function installProgress(job) {
   if (job.state === "queued") {
@@ -144,8 +147,7 @@ function installProgress(job) {
   if (job.kind === CREATE_JOB) {
     return t("ui.models.install.preparing");
   }
-  const { done = 0, total = 0 } = job.progress ?? {};
-  return total > 0 ? t("ui.models.install.running_percent", { percent: Math.round((100 * done) / total) }) : t("ui.models.install.running");
+  return job.progress?.phase === DOWNLOAD_PHASE ? t("ui.models.install.downloading") : t("ui.models.install.running");
 }
 
 /**
