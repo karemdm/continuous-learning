@@ -113,6 +113,22 @@ function classRow({ item, count, missing }, goal, unlabeled) {
 }
 
 /**
+ * Build the row of a defect of the anomaly type: its labeled images, without a goal (learning uses Normal images).
+ * @param {Object} item - the defect class.
+ * @param {number} count - its labeled images.
+ * @returns {HTMLElement} the list item.
+ */
+function defectRow(item, count) {
+  return el(
+    "li",
+    { class: "goal-row goal-defect" },
+    el("span", { class: "goal-name" }, classSwatch(item), el("span", { class: "goal-name-text", text: item.name })),
+    el("span", { class: "goal-count num", text: t("ui.goal.labeled", { count: formatNumber(count), n: count }) }),
+    el("span", { class: "goal-note muted", text: t("ui.goal.no_goal") }),
+  );
+}
+
+/**
  * Build the form that changes the goal.
  * @param {number} goal - the goal now.
  * @param {Function} onSave - called with the new number.
@@ -180,8 +196,9 @@ async function saveGoal(host, data, value) {
  */
 export function drawGoalCard(host, data) {
   const { project, counts, goal, pace, unlabeled } = data;
-  // the anomaly type learns from Normal images only: the defect images have no goal
+  // the anomaly type learns from Normal images only: the defects show their labeled images without a goal
   const classes = project.type === ANOMALY ? data.classes.filter((item) => item.reserved) : data.classes;
+  const defects = project.type === ANOMALY ? data.classes.filter((item) => !item.reserved) : [];
   host.hidden = classes.length === 0;
   if (host.hidden) {
     host.replaceChildren();
@@ -203,7 +220,7 @@ export function drawGoalCard(host, data) {
         el("span", { class: "goal-note" }, ...projectNote(progress.missing, unlabeled)),
       ),
       ...paceLines(pace, progress.missing),
-      el("ul", { class: "goal-list", "aria-label": t("ui.goal.title") }, ...progress.rows.map((row) => classRow(row, goal, unlabeled))),
+      el("ul", { class: "goal-list", "aria-label": t("ui.goal.title") }, ...progress.rows.map((row) => classRow(row, goal, unlabeled)), ...defects.map((item) => defectRow(item, counts[item.id] ?? 0))),
     ),
   );
 }

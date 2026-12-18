@@ -61,3 +61,11 @@ def test_the_name_error_of_the_add_class_form_wraps_inside_its_column():
         and "white-space: nowrap" in projects.split(".class-add {")[1].split("}")[0]
     )
     assert ".class-add .field-error { white-space: normal;" in projects
+
+
+def test_the_progress_hint_uses_the_card_width_and_a_defect_note_spans_the_bar_column():
+    css = read_static("css", "projects.css")
+    hint = re.search(r"\.goal-hint \{([^}]*)\}", css)
+    assert hint is not None and "max-inline-size" not in hint.group(1)
+    assert ".goal-defect .goal-note { grid-column: 3 / -1; }" in css  # under the bar column
+    assert ".goal-note, .goal-defect .goal-note { grid-column: 1 / -1;" in css  # its own line on a phone

@@ -1,0 +1,1 @@
+- Overview Progress: the hint uses the full card width, anomaly defects list their labeled images (without a goal), and the pace says it averages over calendar days.
