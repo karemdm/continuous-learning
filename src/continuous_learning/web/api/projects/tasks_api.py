@@ -118,7 +118,8 @@ class ImpactOut(BaseModel):
     ``images`` and, over every annotation type, the ``labels`` (a class or objects), ``references`` (kept to
     measure) and ``suggestions`` of those images. ``busy`` says why the project cannot lose images now (the
     kinds of its running jobs, ``import``, ``export``, joined by a comma) or is None, so the interface can
-    refuse before asking for a confirmation.
+    refuse before asking for a confirmation. ``kept`` counts the images whose files stay because another
+    project or a trash lists them (only for the whole project).
     """
 
     images: int
@@ -126,6 +127,7 @@ class ImpactOut(BaseModel):
     references: int
     suggestions: int
     busy: str | None = None
+    kept: int = 0
 
 
 def impact_out(project_id: str, image_ids: Collection[str], labels: Labels, projects: Projects) -> ImpactOut:
@@ -353,6 +355,8 @@ def delete_task(
 def project_impact(project_id: str, images: ImagesDep, labels: LabelsDep, projects: ProjectsDep) -> ImpactOut:
     """Count what deleting the whole project would take (images, labels, references and suggestions).
 
+    The images whose files another project or a trash lists are counted apart (``kept``): their files stay.
+
     Args:
         project_id: the project id.
         images: the image store.
@@ -362,7 +366,9 @@ def project_impact(project_id: str, images: ImagesDep, labels: LabelsDep, projec
     Returns:
         The counts; 404 ``project_not_found``.
     """
-    return impact_out(project_id, list(images.load(project_id)), labels, projects)
+    ids = list(images.load(project_id))
+    found = impact_out(project_id, ids, labels, projects)
+    return found.model_copy(update={"kept": images.kept_by_others(project_id, ids)})
 
 
 @router.get("/projects/{project_id}/tasks/{task_id}/impact")

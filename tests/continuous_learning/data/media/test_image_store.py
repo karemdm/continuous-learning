@@ -492,6 +492,17 @@ def test_free_keeps_the_files_a_project_in_the_trash_lists(store, projects, pid,
     assert store.original_path(image_id, ".png").is_file()
 
 
+def test_the_images_another_project_lists_are_counted_as_kept(store, projects, pid, src, make_image):
+    make_image(src / "a.png")
+    import_files(store, pid, src)
+    make_image(src / "b.png", seed=1)
+    other = projects.create("Other").id
+    import_files(store, other, src)
+    ids = list(store.load(other))
+    assert store.kept_by_others(other, ids) == 1
+    assert store.kept_by_others(pid, list(store.load(pid))) == 1
+
+
 def test_free_deletes_nothing_when_an_index_cannot_be_read(store, projects, pid, src, make_image):
     other = projects.create("Other").id
     make_image(src / "a.png")

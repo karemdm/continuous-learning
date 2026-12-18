@@ -36,13 +36,28 @@ export function busyText(impact) {
 }
 
 /**
+ * Choose the text of a line: the images whose files other projects keep say that those files stay.
+ * @param {string} field - the count of the line.
+ * @param {string} key - its usual text.
+ * @param {{images: number, kept: (number|undefined)}} impact - the counts.
+ * @returns {string} the key of the text.
+ */
+function imageKey(field, key, impact) {
+  if (field !== "images" || !(impact.kept > 0)) {
+    return key;
+  }
+  return impact.kept >= impact.images ? "ui.delete.impact.images_all_kept" : "ui.delete.impact.images_some_kept";
+}
+
+/**
  * Write the counts as a list: the images always, the other lines only when there is something to say.
- * @param {{images: number, labels: number, references: number, suggestions: number}} impact - the counts.
+ * @param {{images: number, labels: number, references: number, suggestions: number, kept: (number|undefined)}} impact -
+ *   the counts (`kept`: images whose files other projects keep).
  * @returns {HTMLElement} the `<ul>`.
  */
 export function impactList(impact) {
   const items = LINES.filter(([field]) => field === "images" || impact[field] > 0).map(([field, key]) =>
-    el("li", { "data-impact": field, text: t(key, { count: impact[field], n: formatNumber(impact[field]) }) }),
+    el("li", { "data-impact": field, text: t(imageKey(field, key, impact), { count: impact[field], n: formatNumber(impact[field]), kept: formatNumber(impact.kept ?? 0) }) }),
   );
   return el("ul", { class: "impact-list" }, ...items);
 }

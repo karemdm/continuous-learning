@@ -407,9 +407,23 @@ def test_the_impact_counts_the_images_labels_references_and_suggestions_that_wou
     client.put(f"{base}/labels/{first[0]['id']}", json={"class_id": "c001", "rev": 0})
     client.put(f"{base}/labels/{first[1]['id']}", json={"class_id": "c001", "rev": 0})
     task = client.get(f"/api/projects/{two}/tasks/1/impact")
-    assert task.json() == {"images": 5, "labels": 2, "references": 0, "suggestions": 0, "busy": None}
+    assert task.json() == {
+        "images": 5,
+        "labels": 2,
+        "references": 0,
+        "suggestions": 0,
+        "busy": None,
+        "kept": 0,
+    }
     job = client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 3})
-    assert job.json() == {"images": 1, "labels": 0, "references": 0, "suggestions": 0, "busy": None}
+    assert job.json() == {
+        "images": 1,
+        "labels": 0,
+        "references": 0,
+        "suggestions": 0,
+        "busy": None,
+        "kept": 0,
+    }
     first_job = client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 1}).json()
     assert first_job["images"] == 2 and first_job["labels"] == 2
     assert client.get(f"/api/projects/{two}/impact").json() == {
@@ -418,6 +432,7 @@ def test_the_impact_counts_the_images_labels_references_and_suggestions_that_wou
         "references": 0,
         "suggestions": 0,
         "busy": None,
+        "kept": 0,
     }
     assert (
         client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 4}).json()["code"]

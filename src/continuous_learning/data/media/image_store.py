@@ -1,7 +1,7 @@
 """The store of the images: the index of a project, the paths of the files, listing and removal."""
 
 import threading
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
@@ -353,15 +353,19 @@ class ImageStore:
                 self._write(project_id, current)
             return added
 
-    def _used_elsewhere(self) -> tuple[set[str], set[str]] | None:
+    def _used_elsewhere(self, skip: Path | None = None) -> tuple[set[str], set[str]] | None:
         """Collect the image ids and the mask ids that the projects list, in the workspace and in the trash.
+
+        Args:
+            skip: a project folder whose indexes are left out, or None.
 
         Returns:
             ``(image ids, mask ids)``, or None when an index cannot be read (then nothing may be freed).
         """
         root = self.projects.workspace.root
-        indexes = [folder / IMAGES_FILE for folder in sorted(self.projects.folder.glob("*"))]
-        indexes += [folder / TRASH_FILE for folder in sorted(self.projects.folder.glob("*"))]
+        folders = [folder for folder in sorted(self.projects.folder.glob("*")) if folder != skip]
+        indexes = [folder / IMAGES_FILE for folder in folders]
+        indexes += [folder / TRASH_FILE for folder in folders]
         indexes += sorted((root / TRASH_FOLDER).glob(f"*/{IMAGES_FILE}"))
         indexes += sorted((root / TRASH_FOLDER).glob(f"*/{TRASH_FILE}"))
         used: set[str] = set()
@@ -377,6 +381,22 @@ class ImageStore:
             except (AppError, KeyError, TypeError, AttributeError):
                 return None
         return used, masks
+
+    def kept_by_others(self, project_id: str, image_ids: Collection[str]) -> int:
+        """Count the images whose files stay when a project is deleted: another project or a trash lists them.
+
+        Args:
+            project_id: the project id.
+            image_ids: the images of the project.
+
+        Returns:
+            How many of them are listed elsewhere; all of them when an index cannot be read (nothing is freed
+            then).
+        """
+        used = self._used_elsewhere(self.projects.path_of(project_id))
+        if used is None:
+            return len(image_ids)
+        return sum(1 for item in image_ids if item in used[0])
 
     def free_unlisted(self, gone: Sequence[ImageRecord]) -> None:
         """Delete the files of the images of a project that was deleted, when no project lists them.

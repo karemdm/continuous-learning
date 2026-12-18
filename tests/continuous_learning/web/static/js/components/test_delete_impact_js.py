@@ -54,3 +54,19 @@ def test_a_project_delete_stays_off_while_a_job_uses_it_even_with_the_name_typed
         """,
     )
     assert shown == [True, True, False]
+
+
+@needs_node
+def test_the_images_line_says_when_other_projects_keep_the_files():
+    shown = dom_run(
+        ("components", "delete-impact.js"),
+        """
+        const line = (kept) => mod.impactList({ images: 7, labels: 0, references: 0, suggestions: 0, kept }).querySelector("li").textContent;
+        return [line(0), line(3), line(7)];
+        """,
+    )
+    assert shown == [
+        "ui.delete.impact.images",
+        "ui.delete.impact.images_some_kept",
+        "ui.delete.impact.images_all_kept",
+    ]
