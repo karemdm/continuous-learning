@@ -45,7 +45,7 @@ export function paintButtons(s) {
   s.completeButton.setAttribute("aria-pressed", String(complete));
   s.completeButton.classList.toggle("btn-primary", !complete);
   s.completeButton.classList.toggle("btn-secondary", complete);
-  s.completeButton.querySelector(".label-full").textContent = t(complete ? "ui.boxes.complete.undo" : "ui.boxes.complete.mark");
+  s.completeButton.querySelector(".label-long").textContent = t(complete ? "ui.boxes.complete.undo" : "ui.boxes.complete.mark");
   s.completeButton.querySelector(".label-short").textContent = s.say("ui.boxes.complete.short");
   s.completeButton.title = s.say("ui.boxes.complete.hint");
 }

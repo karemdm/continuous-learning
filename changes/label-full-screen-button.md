@@ -1,0 +1,1 @@
+- Label: Full screen stays in the bottom bar on a desktop while the image list is open, and the bar keeps one row.

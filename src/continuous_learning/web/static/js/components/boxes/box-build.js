@@ -354,7 +354,7 @@ export function buildBar(s) {
     "button",
     { type: "button", class: "btn btn-secondary label-complete", id: "label-complete", "aria-pressed": "false" },
     icon("check"),
-    el("span", { class: "label-full" }),
+    el("span", { class: "label-long" }),
     el("span", { class: "label-short" }),
   );
   s.q("#label-clear").after(s.completeButton);  // deleting every box is in the head of the Shapes tab

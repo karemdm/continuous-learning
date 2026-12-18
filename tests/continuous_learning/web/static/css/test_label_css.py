@@ -150,7 +150,9 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
     assert ".label-toolbar { flex-wrap: nowrap; }" not in css
     assert ".label-toolbar > .label-complete { margin-inline-start: auto; }" in css
     assert "@container (max-width: 760px)" in css and ".label-short" in css
+    assert "  .label-long { display: none; }" in css and ".label-full {" not in css  # not Full screen
     page = client.get("/").text
+    assert 'class="btn btn-ghost btn-icon" id="label-full"' in page
     # the icon-only buttons keep a title
     assert 'data-i18n-title="ui.label.undo_hint"' in page and 'data-i18n-title="ui.label.clear"' in page
     box = read_box_screen()
@@ -232,7 +234,7 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     assert ".threshold-end { position: absolute;" in narrow
     assert ".threshold-level" not in css
     # the bar of the image keeps one row in a narrow stage; the rows around the picture are 6 px apart
-    assert ".label-toolbar #label-first, .label-toolbar #label-last { display: none; }" in css
+    assert ".label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }" in css
     wide = css[css.index(".label-queue { contain: size; }") :].split("\n}\n")[0]
     assert ".label-stage { gap: var(--space-1_5); }" in wide
     # the name line and the state strip share one row on a wide stage; a phone keeps its grid
