@@ -25,6 +25,10 @@ def kind_name(kind: str) -> str:
     return texts("en").get(f"ui.activity.kind.{kind}") or kind.replace("_", " ").capitalize()
 
 
+# The units a reader cannot tell from the step, so the line names them.
+NAMED_UNITS = ("batches", "steps")
+
+
 def progress_line(job: dict[str, Any]) -> str:
     """Write the progress of a job in one line.
 
@@ -33,7 +37,8 @@ def progress_line(job: dict[str, Any]) -> str:
 
     Returns:
         The name of the activity, then the state when it waits or ended, else the step and ``done of total``
-        when the job counts: ``Importing images: 12 of 16``.
+        when the job counts: ``Importing images: 12 of 16`` (``Learning: 3 of 40 batches`` when the unit is
+        not told by the step).
     """
     name = kind_name(job["kind"])
     if job["state"] in STATE_WORDS:
@@ -44,7 +49,8 @@ def progress_line(job: dict[str, Any]) -> str:
         phase = str(progress["phase"])
         parts.append(texts("en").get(f"ui.activity.phase.{phase}") or phase.replace("_", " "))
     if progress.get("total"):
-        parts.append(f"{progress['done']} of {progress['total']}")
+        unit = f" {progress['unit']}" if progress.get("unit") in NAMED_UNITS else ""
+        parts.append(f"{progress['done']} of {progress['total']}{unit}")
     return f"{name}: {', '.join(parts)}" if parts else name
 
 

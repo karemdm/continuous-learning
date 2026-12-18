@@ -436,7 +436,7 @@ class _Run:
             self.context.progress(
                 int(message.fields["done"]),
                 int(message.fields["total"]),
-                "items",
+                str(message.fields.get("unit") or "items"),
                 str(message.fields["phase"]),
             )
         elif message.type == WARNING or (message.type == ERROR and not message.fields["fatal"]):

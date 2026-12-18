@@ -129,14 +129,16 @@ def test_the_runner_forwards_the_phase_of_the_worker_with_the_unit_of_items(tmp_
     assert context.phases and set(context.phases) == {("self_check", "items")}
 
 
-def test_embed_writes_a_segment_and_skips_unreadable_files(tmp_path):
+def test_embed_writes_a_segment_skips_unreadable_files_and_counts_in_the_unit_of_the_worker(tmp_path):
+    context = Context()
     image = tmp_path / "a.bin"
     image.write_bytes(b"pixels")
     images = [{"id": "a", "path": str(image)}, {"id": "gone", "path": str(tmp_path / "missing")}]
     out = tmp_path / "run" / "out"
     outcome = run_worker(
-        PYTHON, spec("embed", inputs={"images": images}, out_dir=str(out)), tmp_path / "run", Context(), FAST
+        PYTHON, spec("embed", inputs={"images": images}, out_dir=str(out)), tmp_path / "run", context, FAST
     )
+    assert set(context.phases) == {("embed", "images")}
     assert outcome.result == {"embedded": 1, "skipped": ["gone"], "cancelled": False}
     assert outcome.warnings[0]["code"] == "bad_image"
     assert (out / "seg-000000.npy").is_file()

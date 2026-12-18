@@ -142,7 +142,7 @@ class Family:
         read: list[dict[str, Any]] = []
         arrays: list[np.ndarray] = []
         total = len(self.images)
-        session.progress(phase, 0, total)
+        session.progress(phase, 0, total, "images")
         for index, image in enumerate(self.images):
             if session.cancelled():
                 break
@@ -151,7 +151,7 @@ class Family:
                 read.append(image)
             except (OSError, ValueError, Image.DecompressionBombError) as error:
                 session.warning("bad_image", f"cannot read {image['id']}: {error}", {"image": image["id"]})
-            session.progress(phase, index + 1, total)
+            session.progress(phase, index + 1, total, "images")
         return read, arrays
 
     def penalty_images(self) -> list[np.ndarray]:
@@ -286,7 +286,7 @@ class Family:
             optimiser, step_size=max(1, int(DECAY_AT * self.steps)), gamma=0.1
         )
         generator = np.random.default_rng(self.seed)
-        session.progress(TRAIN_PHASE, 0, self.steps)
+        session.progress(TRAIN_PHASE, 0, self.steps, "steps")
         channels = _efficientad.OUT_CHANNELS
         for step in range(self.steps):
             if session.cancelled():
@@ -309,7 +309,7 @@ class Family:
             loss.backward()
             optimiser.step()
             scheduler.step()
-            session.progress(TRAIN_PHASE, step + 1, self.steps)
+            session.progress(TRAIN_PHASE, step + 1, self.steps, "steps")
         return student.eval(), autoencoder.eval()
 
     def raw_maps(

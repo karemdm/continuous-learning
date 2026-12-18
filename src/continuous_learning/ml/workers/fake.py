@@ -121,7 +121,7 @@ class Family:
                 continue
             vectors.append(fake_vector(data, self.dim))
             ids.append(image["id"])
-            session.progress("embed", number + 1, len(images))
+            session.progress("embed", number + 1, len(images), "images")
         if vectors:
             self.out_dir.mkdir(parents=True, exist_ok=True)
             np.save(self.out_dir / "seg-000000.npy", np.stack(vectors))

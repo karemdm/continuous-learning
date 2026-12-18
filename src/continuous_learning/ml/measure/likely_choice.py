@@ -14,7 +14,7 @@ import math
 from collections.abc import Sequence
 from pathlib import Path
 
-from continuous_learning.core.errors_ml import CoverageNotAvailable
+from continuous_learning.core.errors_ml import CoverageNotAvailable, LikelyLevelNotOnCurve
 from continuous_learning.core.storage import JsonObject, utc_now, write_json
 from continuous_learning.ml.measure.measure import MEASURED
 from continuous_learning.ml.versions.models import FORMAT_VERSION, LIKELY_FILE, version_dir
@@ -34,17 +34,21 @@ def choice_row(found: JsonObject, level: float, number: int) -> JsonObject:
         The row of the curve at that level.
 
     Raises:
-        CoverageNotAvailable: ``not_enough_data`` when the curve was not drawn, ``level`` when the level is
-            not one of its levels with enough answers.
+        CoverageNotAvailable: ``not_enough_data`` when the curve was not drawn or has no level with enough
+            answers.
+        LikelyLevelNotOnCurve: when the level is not one of its levels with enough answers (it names the
+            lowest and the highest of them).
     """
-    if found.get("status") != MEASURED:
-        raise CoverageNotAvailable(number, "not_enough_data")
     curve = found.get("curve")
     rows: Sequence[JsonObject] = curve if isinstance(curve, list) else []
-    for row in rows:
-        if row.get("enough") and math.isclose(float(row["level"]), level, abs_tol=TOLERANCE):
+    allowed = [row for row in rows if row.get("enough")]
+    if found.get("status") != MEASURED or not allowed:
+        raise CoverageNotAvailable(number, "not_enough_data")
+    for row in allowed:
+        if math.isclose(float(row["level"]), level, abs_tol=TOLERANCE):
             return row
-    raise CoverageNotAvailable(number, "level")
+    levels = [round(float(row["level"]), 4) for row in allowed]
+    raise LikelyLevelNotOnCurve(number, min(levels), max(levels))
 
 
 def target_of(row: JsonObject, target: float | None) -> float:

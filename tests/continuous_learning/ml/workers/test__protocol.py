@@ -77,6 +77,15 @@ def test_progress_is_throttled_but_the_last_one_always_goes():
     assert len(written) < 10
 
 
+def test_progress_names_its_unit_only_when_given():
+    out = io.StringIO()
+    session = Session("j1", out)
+    session.progress("train", 1, 1, "batches")
+    session.progress("export", 2, 2)
+    written = [line for line in lines(out) if line["type"] == "progress"]
+    assert written[0]["unit"] == "batches" and "unit" not in written[1]
+
+
 def test_cancel_comes_from_the_cancel_file(tmp_path):
     flag = tmp_path / "cancel"
     session = Session("j1", io.StringIO(), str(flag))

@@ -45,7 +45,7 @@ def test_a_level_of_the_curve_is_kept_for_the_next_round_and_forgotten(client, t
     assert client.get(base).json()["likely_choice"]["target"] == 0.9
     assert client.get(f"/api/projects/{pid}/types/classification/models/current").json()["current"] is None
     wrong = client.put(f"{base}/likely-level", json={"level": 42.0})
-    assert wrong.status_code == 409 and wrong.json()["params"]["reason"] == "level"
+    assert wrong.status_code == 422 and wrong.json()["code"] == "likely_level_not_on_curve"
     assert client.put(f"{base}/likely-level", json={"level": 0.1, "target": 2}).status_code == 422
     assert client.delete(f"{base}/likely-level").json() == {"model": number, "cleared": True}
     assert "likely_choice" not in client.get(base).json()

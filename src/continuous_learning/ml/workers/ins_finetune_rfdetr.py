@@ -249,7 +249,7 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
                 targets.append((surround(masks), labels, masks))
             if pixels:
                 losses.extend(self.batches.train(self.engine, session, np.stack(pixels), targets))
-            session.progress(det_finetune.PHASE_TRAIN, *self.batches.progress(epoch, epochs))
+            session.progress(det_finetune.PHASE_TRAIN, *self.batches.progress(epoch, epochs), "batches")
         self.engine.end_epoch()
         return losses
 
@@ -285,7 +285,7 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
                     skipped.append(image_id)
             if pixels:
                 found.update(zip(ids, self.engine.predict(np.stack(pixels)), strict=True))
-            session.progress(phase, min(len(items), start + self.batch_size), len(items))
+            session.progress(phase, min(len(items), start + self.batch_size), len(items), "images")
         return found, sizes, skipped
 
     def write_files(

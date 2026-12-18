@@ -232,7 +232,7 @@ class Family:
                     targets.append(one[1])
             if images:
                 losses.extend(self.batches.train(self.engine, session, images, targets))
-            session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs))
+            session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs), "batches")
         self.engine.end_epoch()
         return losses
 
@@ -262,7 +262,7 @@ class Family:
                 skipped.append(image_id)
                 continue
             found[image_id] = self.engine.predict([self.pixels(image)])[0]
-            session.progress(phase, number + 1, len(items))
+            session.progress(phase, number + 1, len(items), "images")
         return found, skipped
 
     def write_instances(self, name: str, items: list[dict[str, Any]], found: dict[str, Found]) -> int:
