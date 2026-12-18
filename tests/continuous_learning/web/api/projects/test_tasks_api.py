@@ -451,7 +451,7 @@ def test_deleting_the_last_job_of_a_task_removes_the_task(client, pid, tmp_path,
     assert tasks_of(client, pid) == []
 
 
-def test_deleting_a_task_frees_the_files_and_the_embeddings_no_other_project_uses(
+def test_deleting_a_task_keeps_the_files_in_the_trash_and_the_trash_frees_them(
     client, pid, tmp_path, dataset
 ):
     root = client.app.state.workspace.root
@@ -462,8 +462,32 @@ def test_deleting_a_task_frees_the_files_and_the_embeddings_no_other_project_use
     embeddings.add([item["id"] for item in images], unit_vectors(3))
     assert count_files(root / "store") == 3 and count_files(root / "cache" / "thumbs") == 3
     assert client.delete(f"/api/projects/{pid}/tasks/1", params={"confirm": 3}).json() == {"deleted": 3}
+    assert client.get(f"/api/projects/{pid}/images").json()["total"] == 0
+    assert count_files(root / "store") == 3  # in the trash: the files wait for a restore
+    client.post(f"/api/projects/{pid}/images/trash/empty", json={})
     assert count_files(root / "store") == 0 and count_files(root / "cache" / "thumbs") == 0
     assert embeddings.ids() == set() and store.find(images[0]["id"]) is None
+
+
+def test_the_images_of_a_deleted_task_or_job_can_be_restored_from_the_trash_with_their_labels(client, two):
+    first = client.get(f"/api/projects/{two}/images?task=1").json()["items"]
+    client.post(f"/api/projects/{two}/types/classification/classes", json={"name": "Crack"})
+    client.put(
+        f"/api/projects/{two}/types/classification/labels/{first[0]['id']}",
+        json={"class_id": "c001", "rev": 0},
+    )
+    assert client.delete(f"/api/projects/{two}/tasks/1/jobs/1", params={"confirm": 2}).json() == {
+        "deleted": 2
+    }
+    trashed = client.get(f"/api/projects/{two}/images/trash").json()
+    assert len(trashed["items"]) == 2
+    ids = [item["id"] for item in trashed["items"]]
+    assert first[0]["id"] in ids
+    client.post(f"/api/projects/{two}/images/trash/restore", json={"ids": ids})
+    back = client.get(f"/api/projects/{two}/images").json()
+    assert back["total"] == 8
+    labeled = [item for item in back["items"] if item["id"] == first[0]["id"]]
+    assert labeled[0]["label"]["class_id"] == "c001"
 
 
 def test_the_files_of_an_image_another_project_lists_stay(client, pid, tmp_path, dataset):
@@ -475,6 +499,7 @@ def test_the_files_of_an_image_another_project_lists_stay(client, pid, tmp_path,
     ids = [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
     EmbeddingStore(root, "fp1").add(ids, unit_vectors(2))
     assert client.delete(f"/api/projects/{pid}/tasks/1", params={"confirm": 2}).status_code == 200
+    client.post(f"/api/projects/{pid}/images/trash/empty", json={})
     assert count_files(root / "store") == 2 and EmbeddingStore(root, "fp1").ids() == set(ids)
 
 

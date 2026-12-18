@@ -1,0 +1,1 @@
+- Deleting a job or a task moves its images to the project trash, where they can be restored with their labels and suggestions, and the confirmation says how many go there.
