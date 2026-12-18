@@ -7,11 +7,10 @@
 
 .data-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .data-actions .menu > .btn { min-block-size: var(--control-md); }
-/* the menus open from the left edge of their button, inside the screen, so they never slide under the sidebar (on a phone Export sits at the right edge and keeps its right edge) */
+/* Import opens from the left edge of its button, so it never slides under the sidebar; Export, at the right end of
+   the header, keeps the right edge of its button, so it never runs past the window */
 .data-actions [data-import-menu] .menu-list { inset-inline: 0 auto; max-inline-size: calc(100vw - 2 * var(--space-4)); }
-@media (min-width: 768px) {
-  .data-actions [data-export-menu] .menu-list { inset-inline: 0 auto; }
-}
+.data-actions [data-export-menu] .menu-list { inset-inline: auto 0; max-inline-size: calc(100vw - 2 * var(--space-4)); }
 /* the header is one row: the counts beside the title and the buttons; why "Learn" is disabled is written whole
    under the buttons, in the free width, and does not push the title into a second line */
 .data-head { margin-block-end: var(--space-3); }
