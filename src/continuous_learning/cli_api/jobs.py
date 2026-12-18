@@ -64,20 +64,21 @@ def wait_for_job(transport: Transport, job: dict[str, Any]) -> dict[str, Any]:
         job: the queued job, as the route answered.
 
     Returns:
-        The last job that ran: the one that failed or was cancelled, else the last one of the chain.
+        The last job that ran: the one that failed or was cancelled, else the last one of the chain. Its end
+        is not written here: ``job_text`` writes it once, with the counts.
     """
     shown = ""
     while True:
         job = transport.call("GET", f"/api/jobs/{job['id']}")
+        following = (job.get("result") or {}).get("next_job") if job["state"] == "done" else None
         line = progress_line(job)
-        if line != shown:
+        if line != shown and (job["state"] not in FINISHED or following):  # the last end is the final line
             print(line, file=sys.stderr)
             shown = line
         if job["state"] in FINISHED:
             break
         time.sleep(POLL_SECONDS)
-    following = (job.get("result") or {}).get("next_job")
-    if job["state"] == "done" and following:
+    if following:
         return wait_for_job(transport, {"id": following})
     return job
 
@@ -94,18 +95,92 @@ def job_failed(job: object) -> bool:
     return isinstance(job, dict) and job.get("state") in ("failed", "cancelled")
 
 
+# The words of each count: one, and more than one.
+NOUNS = {
+    "duplicates": ("duplicate", "duplicates"),
+    "refused": ("refused", "refused"),
+    "ignored": ("ignored", "ignored"),
+    "masks": ("mask", "masks"),
+    "labels": ("label", "labels"),
+    "reference": ("kept to measure", "kept to measure"),
+    "boxes": ("box", "boxes"),
+    "shapes": ("shape", "shapes"),
+    "classes": ("class made", "classes made"),
+}
+
+
+def counted(parts: list[tuple[int, str]]) -> list[str]:
+    """Write the counts that are not zero.
+
+    Args:
+        parts: each count with the key of its words in ``NOUNS`` (``(15, "duplicates")``).
+
+    Returns:
+        ``"15 duplicates"`` (``"1 duplicate"``) for each count above zero.
+    """
+    return [f"{count} {NOUNS[key][0 if count == 1 else 1]}" for count, key in parts if count]
+
+
+def import_counts(result: dict[str, Any]) -> list[str]:
+    """Write what an import did, as the report of the app says it.
+
+    Args:
+        result: the result of an ``import_images`` job.
+
+    Returns:
+        The images added (always), the duplicates, refused, ignored and masks, then the labels, boxes and
+        shapes set and the classes made, each only when there are some.
+    """
+    counts = result.get("counts") or {}
+    labels = result.get("labels") or {}
+    parts = [f"{counts.get('added', 0)} added"]
+    parts += counted([(counts.get(key, 0), key) for key in ("duplicates", "refused", "ignored", "masks")])
+    parts += counted(
+        [
+            (labels.get("set", 0), "labels"),
+            (labels.get("reference", 0), "reference"),
+            (labels.get("boxes", 0), "boxes"),
+            (labels.get("objects", 0), "shapes"),
+            (len(labels.get("classes_created") or []), "classes"),
+        ]
+    )
+    return parts
+
+
+def export_counts(result: dict[str, Any]) -> list[str]:
+    """Write what an export wrote, as the report of the app says it.
+
+    Args:
+        result: the result of an ``export_dataset`` job.
+
+    Returns:
+        The images (always), then the boxes, shapes and masks when there are some, and the folder.
+    """
+    counts = result.get("counts") or {}
+    parts = [f"{counts.get('images', 0)} images"]
+    parts += counted([(counts.get(key, 0), key) for key in ("boxes", "shapes", "masks")])
+    return [*parts[:-1], f"{parts[-1]} written to {result['folder']}"] if result.get("folder") else parts
+
+
+RESULT_COUNTS = {"import_images": import_counts, "export_dataset": export_counts}
+
+
 def job_text(job: object) -> str:
-    """Write the end of a job for the plain output.
+    """Write the end of a job for the plain output, in one line.
 
     Args:
         job: the job that ended.
 
     Returns:
-        The name of the activity, its state and the id of the job, then the text of the error when there
-        is one.
+        The name of the activity, its state and the id of the job, then what an import or an export did
+        (``Importing images: done (job j1): 0 added, 15 duplicates``), then the text of the error when
+        there is one.
     """
     assert isinstance(job, dict)
     line = f"{kind_name(job['kind'])}: {STATE_WORDS.get(job['state'], job['state'])} (job {job['id']})"
+    summary = RESULT_COUNTS.get(job["kind"])
+    if summary and job["state"] == "done" and job.get("result"):
+        line = f"{line}: {', '.join(summary(job['result']))}"
     if not job.get("error_code"):
         return line
     return f"{line}\n{message(job['error_code'], job.get('error_params') or {}, 'en')}"
