@@ -306,6 +306,9 @@ export function notes(data, listed) {
   if (data.clipped > 0) {
     found.push(el("p", { class: "muted", role: "status", text: t(kind === "shapes" ? "ui.shapeimport.clipped" : "ui.boximport.clipped", { count: data.clipped }) }));
   }
+  if (data.specks > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: t("ui.shapeimport.specks", { count: data.specks }) }));
+  }
   if (FOLDER_FORMATS.has(data.format) && data.names_file === null) {
     found.push(el("p", { class: "muted", role: "status", text: text("no_names") }));
   }

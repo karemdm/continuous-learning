@@ -33,6 +33,7 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
     build_shape_preview,
     reaches_outside,
     scan_shapes,
+    without_specks,
 )
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
@@ -149,6 +150,24 @@ def test_the_preview_of_mask_files_counts_each_part_as_the_import_stores_it(stac
         ("Dust", 1, 1),
     ]
     assert (preview.shapes, preview.masks) == (3, 3)
+
+
+def test_tiny_pieces_of_a_mask_value_are_left_out_and_counted(stack, pid, pictures):
+    """One-pixel specks of Cell and Dust are artefacts: the preview counts them and no object is made."""
+    write_masks(pictures)
+    pixels = np.array(Image.open(pictures / "images" / "a.png"))
+    pixels[HEIGHT - 1, WIDTH - 1] = 1
+    pixels[HEIGHT - 1, 0] = 2
+    Image.fromarray(pixels).save(pictures / "images" / "a.png")
+    preview = build_shape_preview(scan_shapes(pictures, "masks"), [], SEGMENTATION)
+    assert [(group.name, group.shapes) for group in preview.groups] == [("Cell", 2), ("Dust", 1)]
+    assert preview.specks == 2
+
+
+def test_a_value_made_only_of_a_speck_keeps_its_largest_piece():
+    speck = np.zeros((HEIGHT, WIDTH), dtype=bool)
+    speck[0, 0] = True
+    assert without_specks([speck], WIDTH * HEIGHT) == ([speck], 0)
 
 
 def test_the_preview_counts_the_images_of_each_set_of_names_for_the_draw_of_what_teaches(tmp_path):

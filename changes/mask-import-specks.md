@@ -1,0 +1,1 @@
+- Importing PNG masks leaves out the tiny pieces (under 0.1% of the image) that rasterised edges split off a class, always keeping its largest piece; the preview says how many are left out.

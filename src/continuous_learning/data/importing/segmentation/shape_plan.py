@@ -46,7 +46,8 @@ from continuous_learning.data.importing.reference_split import (
     name_sets,
 )
 from continuous_learning.data.importing.segmentation.mask_import import parts
-from continuous_learning.labeling.shapes.geometry import clean_ring
+from continuous_learning.labeling.shapes.geometry import Mask, clean_ring
+from continuous_learning.labeling.shapes.mask_parts import SPECK_SHARE
 from continuous_learning.labeling.shapes.shapes import IMPORT, MASK, POLYGON, ShapeInput
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import ProjectClass
@@ -107,6 +108,7 @@ class ShapePreview:
         unreadable: the LabelMe files that cannot be read, up to ``MISSING_KEPT``.
         unreadable_count: how many.
         clipped: polygons that reach outside the image and are clipped to it when applied.
+        specks: tiny pieces of the values of mask files that are left out (``without_specks``).
         sets: the images by the set of names they show (the empty set: the images of No object), for the count
             of what teaches (``reference_split.plan_sets``, which the apply uses).
     """
@@ -135,6 +137,7 @@ class ShapePreview:
     unreadable: list[str] = field(default_factory=list)
     unreadable_count: int = 0
     clipped: int = 0
+    specks: int = 0
 
 
 @dataclass(frozen=True)
@@ -300,9 +303,34 @@ def is_polygon(shape: RawShape) -> bool:
     return shape.kind == RINGS and len(shape.data) == 1
 
 
+def without_specks(pieces: Sequence[Mask], area: int) -> tuple[list[Mask], int]:
+    """Leave out the specks of the parts of a mask value, as the suggestions do.
+
+    A part under ``SPECK_SHARE`` of the image is an artefact of rasterising (antialiased or overlapping
+    edges), not an object; the largest part is always kept, so the value never loses every object.
+
+    Args:
+        pieces: the parts of the value.
+        area: the pixels of the image.
+
+    Returns:
+        The parts kept, in their order, and how many were left out.
+    """
+    if len(pieces) < 2:
+        return list(pieces), 0
+    sizes = [int(piece.sum()) for piece in pieces]
+    largest = sizes.index(max(sizes))
+    kept = [
+        piece
+        for number, piece in enumerate(pieces)
+        if number == largest or sizes[number] >= SPECK_SHARE * area
+    ]
+    return kept, len(pieces) - len(kept)
+
+
 def _instance(
     class_id: str, shape: RawShape, width: int, height: int, files: dict[Path, np.ndarray]
-) -> list[ShapeInput] | str:
+) -> tuple[list[ShapeInput], int] | str:
     """Turn one shape into its objects.
 
     Args:
@@ -313,7 +341,8 @@ def _instance(
         files: the mask files already read.
 
     Returns:
-        The objects (one, or one per part of the value of a mask file), or the reason it was refused.
+        The objects (one, or one per part of the value of a mask file) with the number of specks left out
+        (``without_specks``), or the reason it was refused.
 
     Raises:
         ValueError: if the geometry does not fit the image.
@@ -330,21 +359,15 @@ def _instance(
         except ShapeInvalid:
             pass  # more vertices than a polygon keeps: stored as a mask
         else:
-            return [
-                ShapeInput(
-                    None,
-                    class_id,
-                    POLYGON,
-                    points=[list(point) for point in ring],
-                    via=IMPORT,
-                    flags=shape.flags,
-                )
-            ]
+            polygon = ShapeInput(
+                None, class_id, POLYGON, points=[list(point) for point in ring], via=IMPORT, flags=shape.flags
+            )
+            return [polygon], 0
     mask = shape_mask(shape, width, height, files)
     if not mask.any():
         return SHAPE_EMPTY
-    pieces = parts(mask) if shape.kind == VALUES else [mask]
-    return [ShapeInput(None, class_id, MASK, mask=piece, via=IMPORT) for piece in pieces]
+    pieces, specks = without_specks(parts(mask), width * height) if shape.kind == VALUES else ([mask], 0)
+    return [ShapeInput(None, class_id, MASK, mask=piece, via=IMPORT) for piece in pieces], specks
 
 
 def reaches_outside(shape: RawShape) -> bool:
@@ -364,7 +387,7 @@ def reaches_outside(shape: RawShape) -> bool:
     return any(not (low <= value <= high) for ring in rings for point in ring for value in point)
 
 
-def _usable(entry: ImageShapes) -> tuple[list[tuple[RawShape, list[ShapeInput]]], list[str]]:
+def _usable(entry: ImageShapes) -> tuple[list[tuple[RawShape, list[ShapeInput]]], list[str], int]:
     """Find what the import would keep of the shapes of one image, as the apply decides it.
 
     Args:
@@ -373,11 +396,12 @@ def _usable(entry: ImageShapes) -> tuple[list[tuple[RawShape, list[ShapeInput]]]
     Returns:
         ``(shape, objects)`` of each shape kept, and the reasons of every shape refused (the reader's, a crowd
         region, and the ones the geometry makes unusable: outside the image, too thin, a run-length that does
-        not fit).
+        not fit), and how many specks of mask values are left out.
     """
     files: dict[Path, np.ndarray] = {}
     refused = list(entry.refused)
     kept: list[tuple[RawShape, list[ShapeInput]]] = []
+    specks = 0
     for shape in entry.shapes:
         try:
             made = _instance("", shape, entry.size[0], entry.size[1], files)
@@ -386,8 +410,9 @@ def _usable(entry: ImageShapes) -> tuple[list[tuple[RawShape, list[ShapeInput]]]
         if isinstance(made, str):
             refused.append(made)
         else:
-            kept.append((shape, made))
-    return kept, refused
+            kept.append((shape, made[0]))
+            specks += made[1]
+    return kept, refused, specks
 
 
 def build_objects(
@@ -416,7 +441,7 @@ def build_objects(
         if isinstance(made, str):
             refused.append(made)
         else:
-            found.extend(made)
+            found.extend(made[0])
     return Objects(found, refused)
 
 
@@ -456,10 +481,11 @@ def build_shape_preview(
     names: dict[str, list[str | int]] = {}
     first: dict[str, str] = {}
     refused: Counter[str] = Counter()
-    with_shapes = complete = polygons = empty = clipped = 0
+    with_shapes = complete = polygons = empty = clipped = specks = 0
     keys_by_image: list[list[str]] = []
     for entry in scan.images:
-        usable, reasons = _usable(entry)
+        usable, reasons, left_out = _usable(entry)
+        specks += left_out
         refused.update(reasons)
         objects = [made for _, found in usable for made in found]
         polygons += sum(1 for made in objects if made.kind == POLYGON)
@@ -513,6 +539,7 @@ def build_shape_preview(
         unreadable=scan.unreadable[:MISSING_KEPT],
         unreadable_count=len(scan.unreadable),
         clipped=clipped,
+        specks=specks,
         sets=name_sets(keys_by_image, [str(item[0]) for item in names.values()], empty),
     )
 
