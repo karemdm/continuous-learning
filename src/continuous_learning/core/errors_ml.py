@@ -425,6 +425,13 @@ class GroupsNotAvailable(AppError):
         super().__init__("groups_not_available", {"model": number, "reason": reason})
 
 
+class LikelyLevelNotOnCurve(AppError):
+    """The level sent is not one of the levels of the coverage curve of a version with enough answers."""
+
+    def __init__(self, number: int, low: float, high: float) -> None:
+        super().__init__("likely_level_not_on_curve", {"model": number, "low": low, "high": high})
+
+
 class CoverageNotAvailable(AppError):
     """The coverage of the Likely level cannot be drawn for a version (no answers kept, or no levels)."""
 

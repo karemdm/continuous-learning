@@ -2,12 +2,12 @@ from continuous_learning.cli_api import jobs
 from continuous_learning.cli_api.jobs import job_failed, job_text, progress_line, wait_for_job
 
 
-def job(id, state, result=None, done=0, total=0, error=None, kind="ml_embed", phase=None):
+def job(id, state, result=None, done=0, total=0, error=None, kind="ml_embed", phase=None, unit="images"):
     return {
         "id": id,
         "kind": kind,
         "state": state,
-        "progress": {"done": done, "total": total, "unit": "images", "phase": phase},
+        "progress": {"done": done, "total": total, "unit": unit, "phase": phase},
         "result": result,
         "error_code": error,
     }
@@ -28,6 +28,9 @@ def test_progress_line_shows_state_phase_and_counts():
     assert (
         progress_line(job("j1", "running", kind="import_images", done=12, total=16))
         == "Importing images: 12 of 16"
+    )
+    assert progress_line(job("j1", "running", kind="ml_train", done=3, total=40, unit="batches")).endswith(
+        ": 3 of 40 batches"
     )
     assert progress_line(job("j1", "queued")) == "Preparing images: waiting"
     assert progress_line(job("j1", "running", kind="new_kind")) == "New kind"

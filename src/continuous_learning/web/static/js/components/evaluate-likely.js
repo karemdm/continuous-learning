@@ -27,7 +27,7 @@ const TARGET_MIN = 50;
 const TARGET_MAX = 99.9;
 
 /** The reasons a curve cannot be drawn, each with its sentence. */
-const REASONS = { answers_not_kept: "ui.likely.unavailable.answers", type: "ui.likely.unavailable.type", not_enough_data: "ui.likely.unavailable.short", level: "ui.likely.unavailable.level" };
+const REASONS = { answers_not_kept: "ui.likely.unavailable.answers", type: "ui.likely.unavailable.type", not_enough_data: "ui.likely.unavailable.short" };
 
 /**
  * Read the share typed in the target field.
@@ -45,6 +45,9 @@ export function readTarget(typed) {
  * @returns {string} the sentence.
  */
 export function likelyErrorText(error) {
+  if (error?.code === "likely_level_not_on_curve") {
+    return t("ui.likely.unavailable.level");  // the page sent a level of a curve drawn before
+  }
   if (error?.code === "coverage_not_available") {
     return t(REASONS[error.params?.reason] ?? REASONS.type);
   }

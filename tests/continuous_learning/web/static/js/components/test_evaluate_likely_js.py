@@ -8,6 +8,7 @@ def test_the_likely_card_reads_the_target_draws_the_curve_inside_its_box_and_lis
         "[readTarget('95'), readTarget('99,5'), readTarget('40'), readTarget(''), readTarget('abc'),"
         " TARGET_DEFAULT,"
         " likelyErrorText({code: 'coverage_not_available', params: {reason: 'answers_not_kept'}}),"
+        " likelyErrorText({code: 'likely_level_not_on_curve', params: {model: 2, low: 0.1, high: 0.9}}),"
         " nowText({n: 100, current: {n: 0}}, 'classification'),"
         " nowText({n: 100, current: {n: 4, coverage: 0.04, enough: false}}, 'classification'),"
         " nowText({n: 100, current: {n: 60, coverage: 0.6, enough: true,"
@@ -17,10 +18,10 @@ def test_the_likely_card_reads_the_target_draws_the_curve_inside_its_box_and_lis
         " level: {n: 50, coverage: 0.5, accuracy: {value: 0.96, low: 0.91, high: 0.99}}}})]",
     )
     assert found[:6] == [0.95, 0.995, None, None, None, 90]
-    assert found[6] == "ui.likely.unavailable.answers"
-    assert found[7] == "ui.likely.now_none" and found[8] == "ui.likely.now_short"
-    assert found[9] == "ui.likely.now_anomaly" and found[10] == "ui.likely.unreachable"
-    assert found[11] == "ui.likely.reached"
+    assert found[6:8] == ["ui.likely.unavailable.answers", "ui.likely.unavailable.level"]
+    assert found[8] == "ui.likely.now_none" and found[9] == "ui.likely.now_short"
+    assert found[10] == "ui.likely.now_anomaly" and found[11] == "ui.likely.unreachable"
+    assert found[12] == "ui.likely.reached"
     rows = (
         "[{level: 0.9, n: 10, coverage: 0.1, enough: true, accuracy: {value: 1, low: 0.72, high: 1}},"
         " {level: 0.5, n: 50, coverage: 0.5, enough: true, accuracy: {value: 0.9, low: 0.62, high: 0.97}},"

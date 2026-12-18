@@ -248,7 +248,7 @@ class Family:
                 targets.append((centres, kept))
             if pixels:
                 losses.extend(self.batches.train(self.engine, session, np.stack(pixels), targets))
-            session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs))
+            session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs), "batches")
         self.engine.end_epoch()
         return losses
 
@@ -281,7 +281,7 @@ class Family:
                     skipped.append(image_id)
             if pixels:
                 found.update(zip(ids, self.engine.predict(np.stack(pixels)), strict=True))
-            session.progress(phase, min(len(items), start + self.batch_size), len(items))
+            session.progress(phase, min(len(items), start + self.batch_size), len(items), "images")
         return found, skipped
 
     def write_boxes(

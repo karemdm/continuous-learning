@@ -141,19 +141,23 @@ class Session:
             self._out.write(line + "\n")
             self._out.flush()
 
-    def progress(self, phase: str, done: int, total: int) -> None:
+    def progress(self, phase: str, done: int, total: int, unit: str | None = None) -> None:
         """Report progress; lines closer than ``PROGRESS_INTERVAL`` are dropped, except the last one.
 
         Args:
             phase: what is being done (``embed``, ``self_check``...).
             done: units done.
             total: units in all.
+            unit: what the units count (``images``, ``batches``, ``steps``); None leaves it out (``items``).
         """
         now = time.monotonic()
         if done < total and now - self._last_progress < PROGRESS_INTERVAL and self._last_progress:
             return
         self._last_progress = now
-        self.send(PROGRESS, phase=phase, done=done, total=total)
+        if unit is None:
+            self.send(PROGRESS, phase=phase, done=done, total=total)
+        else:
+            self.send(PROGRESS, phase=phase, done=done, total=total, unit=unit)
 
     def log(self, message: str) -> None:
         """Write an informative line.

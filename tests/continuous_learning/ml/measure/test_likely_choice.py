@@ -1,7 +1,7 @@
 import pytest
 from tests.continuous_learning.ml.measure.test_coverage import ranked
 
-from continuous_learning.core.errors_ml import CoverageNotAvailable
+from continuous_learning.core.errors_ml import CoverageNotAvailable, LikelyLevelNotOnCurve
 from continuous_learning.ml.measure import likely_choice as lc
 from continuous_learning.ml.measure.coverage import coverage_curve
 from continuous_learning.ml.versions.models import read_card, reserve_number, write_card
@@ -16,9 +16,11 @@ def test_a_choice_is_a_level_of_the_curve_with_enough_answers():
     found = drawn()
     row = found["curve"][3]
     assert lc.choice_row(found, row["level"] + 1e-9, 7) == row
-    with pytest.raises(CoverageNotAvailable) as raised:
+    with pytest.raises(LikelyLevelNotOnCurve) as raised:
         lc.choice_row(found, 123.0, 7)
-    assert raised.value.params["reason"] == "level"
+    levels = [round(row["level"], 4) for row in found["curve"] if row["enough"]]
+    assert (raised.value.params["low"], raised.value.params["high"]) == (min(levels), max(levels))
+    assert "coverage" not in raised.value.translate("en")  # the level is named, not an undrawn curve
 
 
 def test_no_choice_without_a_curve():

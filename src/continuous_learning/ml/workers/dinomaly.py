@@ -143,7 +143,7 @@ class Family(TrainedFamily):  # type: ignore[misc]
             optimiser, self.steps, eta_min=LEARNING_RATE / 10
         )
         generator = np.random.default_rng(self.seed)
-        session.progress(TRAIN_PHASE, 0, self.steps)
+        session.progress(TRAIN_PHASE, 0, self.steps, "steps")
         for step in range(self.steps):
             if session.cancelled():
                 break
@@ -154,7 +154,7 @@ class Family(TrainedFamily):  # type: ignore[misc]
             value.backward()
             optimiser.step()
             schedule.step()
-            session.progress(TRAIN_PHASE, step + 1, self.steps)
+            session.progress(TRAIN_PHASE, step + 1, self.steps, "steps")
         return decoder.eval()
 
     def measure(self, arrays: list[np.ndarray], decoder: Any) -> tuple[np.ndarray, np.ndarray]:

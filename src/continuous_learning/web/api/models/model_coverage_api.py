@@ -110,8 +110,8 @@ def choose_likely_level(
 
     Returns:
         ``{model, likely_choice}`` (``likely_choice.make_choice``); 404 ``model_not_found``; 409
-        ``coverage_not_available`` (``reason`` ``not_enough_data`` or ``level`` when it is not a level of the
-        curve with enough answers).
+        ``coverage_not_available`` (``reason`` ``not_enough_data``); 422 ``likely_level_not_on_curve`` when
+        it is not a level of the curve with enough answers (with the lowest and highest of them).
     """
     found = coverage_of(images, labels, project_id, annotation_type, number, body.target)
     choice = make_choice(found, choice_row(found, body.level, number), body.target)

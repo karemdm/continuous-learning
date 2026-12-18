@@ -124,6 +124,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "errors_not_available": HTTPStatus.CONFLICT,
     "groups_not_available": HTTPStatus.CONFLICT,
     "coverage_not_available": HTTPStatus.CONFLICT,
+    "likely_level_not_on_curve": HTTPStatus.UNPROCESSABLE_ENTITY,
     "type_required": HTTPStatus.UNPROCESSABLE_ENTITY,
     "type_exists": HTTPStatus.CONFLICT,
     "type_last": HTTPStatus.CONFLICT,

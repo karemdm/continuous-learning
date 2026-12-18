@@ -452,6 +452,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "errors_not_available",
         "groups_not_available",
         "coverage_not_available",
+        "likely_level_not_on_curve",
         "family_not_of_type",
         "run_not_found",
         "example_not_found",

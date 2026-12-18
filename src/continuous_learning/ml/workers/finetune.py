@@ -235,7 +235,7 @@ class Family:
                 batch = pixels[start : start + batch_size].astype(np.float32) / np.float32(EIGHT_BITS)
                 logits = model(self.tensor(batch)).float()
                 parts.append(torch.softmax(logits, dim=1).cpu().numpy().astype(np.float32))
-                session.progress(phase, min(total, start + batch_size), total)
+                session.progress(phase, min(total, start + batch_size), total, "images")
         return np.concatenate(parts) if parts else np.zeros((0, len(self.classes)), dtype=np.float32)
 
     def write_scores(self, name: str, ids: list[str], scores: np.ndarray) -> None:
@@ -354,7 +354,7 @@ class Family:
                 break
             views = np.stack([augment(pixels[item], rng, level, rotations) for item in chosen])
             losses.extend(self.batches.run(self.learn_batch, session, model, step, views, labels[chosen]))
-            session.progress("train", *self.batches.progress(epoch[0], epoch[1]))
+            session.progress("train", *self.batches.progress(epoch[0], epoch[1]), "batches")
         return losses
 
     def learn_batch(self, model: Any, step: tuple[Any, Any], views: np.ndarray, classes: np.ndarray) -> float:
