@@ -45,6 +45,18 @@ def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_sta
 
 
 @needs_node
+def test_the_export_of_classes_counts_the_images_kept_to_measure_it_leaves_out():
+    shown = dom_run(
+        MODULE,
+        """
+        const summary = { total_images: 19, reference: { total: 7 } };
+        return [mod.leftOut(summary, false, false), mod.leftOut(summary, false, true), mod.leftOut(summary, true, false), mod.leftOut({ total_images: 3 }, false, false)];
+        """,
+    )
+    assert shown == [7, 0, 0, 0]
+
+
+@needs_node
 def test_the_export_dialog_opens_at_once_and_speaks_plainly():
     """The counts arrive after the dialog opened; no ImageFolder, no unrelated example path."""
     shown = dom_run(

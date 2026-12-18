@@ -160,12 +160,18 @@ def kept_to_measure(stack, source):
     return loose
 
 
-def test_the_scope_labeled_counts_the_images_kept_to_measure_it_leaves_out(stack, source):
+def test_every_scope_counts_the_images_kept_to_measure_it_leaves_out(stack, source):
     projects, images, labels, *_ = stack
     loose = kept_to_measure(stack, source)
     plan = plan_export(images, labels, source, ExportOptions(scope="labeled"))
     assert len(plan.items) == 5 and plan.held_back == 1 and loose not in {i.record.id for i in plan.items}
-    assert plan_export(images, labels, source, ExportOptions()).held_back == 0  # the scope all keeps it
+    everything = plan_export(images, labels, source, ExportOptions())
+    assert everything.held_back == 1 and loose not in {i.record.id for i in everything.items}
+    assert not any("_unlabeled" in i.image.target.as_posix() for i in everything.items)  # not as unlabeled
+    chosen = plan_export(
+        images, labels, source, ExportOptions(scope="selected", ids=(loose, *plan.items[0].record.id.split()))
+    )
+    assert chosen.held_back == 1 and [i.record.id for i in chosen.items] == [plan.items[0].record.id]
 
 
 def test_the_images_kept_to_measure_go_apart_in_class_folders_when_asked(stack, source):
