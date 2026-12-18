@@ -231,3 +231,19 @@ def test_deleting_a_job_reads_the_impact_of_that_job_and_deletes_only_it():
         "GET /api/projects/p1/tasks/4/impact?job=2",
         "DELETE /api/projects/p1/tasks/4/jobs/2?confirm=5",
     ]
+
+
+@needs_node
+def test_deleting_the_last_job_says_nothing_goes_before_the_trash_is_emptied_and_no_job_moves_up():
+    code = (
+        SETUP
+        + """
+        routes["GET /api/projects/p1/tasks/4/impact?job=2"] = impact({ images: 5, labels: 0 });
+        await mod.deleteJobDialog({ projectId: "p1", task: { ...task, jobs: 2 }, job: 2, onDeleted() {} });
+        const nodes = dialogOf().querySelectorAll(".dialog-body li, .dialog-body p");
+        return [...nodes].map((node) => node.textContent);
+        """
+    )
+    said = dom_run(MODULE, code)
+    assert "ui.delete.impact.images_to_trash" in said  # a count, not "their files, thumbnails and embeddings"
+    assert "ui.delete.trash_note" in said and "ui.jobs.delete.renumber" not in said

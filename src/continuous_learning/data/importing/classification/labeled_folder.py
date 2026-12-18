@@ -118,15 +118,18 @@ def describe_levels(folders: Sequence[tuple[str, ...]]) -> list[Level]:
         folders: the distinct folders (as parts relative to the chosen folder) that hold images.
 
     Returns:
-        The levels from 1 to ``MAX_LEVEL`` for both anchors that give at least one name, ``root`` ones first.
+        The levels from 1 to ``MAX_LEVEL`` for both anchors that give at least one name, ``root`` ones first;
+        a level that gives every folder the same class as one listed before it is left out, so two options
+        never mean the same thing.
     """
     found: list[Level] = []
+    seen: set[tuple[str | None, ...]] = set()
     for anchor in ANCHORS:
         for level in range(1, MAX_LEVEL + 1):
-            names = dict.fromkeys(
-                name for parts in folders if (name := class_name(parts, anchor, level)) is not None
-            )
-            if names:
+            classes = tuple(class_name(parts, anchor, level) for parts in folders)
+            names = dict.fromkeys(name for name in classes if name is not None)
+            if names and classes not in seen:
+                seen.add(classes)
                 found.append(Level(anchor, level, len(names), next(iter(names))))
     return found
 

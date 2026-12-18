@@ -21,3 +21,12 @@ def test_the_reason_learn_is_disabled_keeps_learn_at_the_top_right_of_label():
     assert "text-overflow: ellipsis; white-space: nowrap;" in wide
     learn = read_static("js", "components", "learn-panel.js")
     assert "reason.title = reason.textContent = why || missing;" in learn  # whole in the tooltip
+
+
+def test_clear_suggestions_stays_on_one_line_on_a_phone():
+    """The button wrapped onto two lines at 375 px; the sentence beside it gives way, whole in its tooltip."""
+    css = read_static("css", "label-learn.css")
+    assert ".review-clear { flex: none; white-space: nowrap; }" in css
+    text = css[css.index(".review-source-text {") :].split("}")[0]
+    assert "-webkit-line-clamp: 2;" in text and "min-inline-size: 0;" in text
+    assert 'title: t("ui.review.orphaned.text")' in read_static("js", "components", "review-orphans.js")

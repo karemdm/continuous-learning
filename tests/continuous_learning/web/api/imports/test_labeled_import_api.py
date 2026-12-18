@@ -50,7 +50,8 @@ def test_preview_lists_the_names_with_counts_levels_and_the_prefix_suggestion(cl
     assert data["total_images"] == 9 and data["total_masks"] == 9 and data["unclassified"] == 0
     assert data["prefix"] == "MT_" and data["strip_prefix"] is False
     assert data["groups"][0]["suggestion"] == {"action": "new", "class_id": None, "name": "MT_Crack"}
-    assert {(item["anchor"], item["level"]) for item in data["levels"]} >= {("root", 1), ("file", 2)}
+    levels = {(item["anchor"], item["level"]) for item in data["levels"]}
+    assert ("root", 1) in levels and ("file", 2) not in levels  # the grandparent gives the same classes
     assert data["suggested"]["names"] == 3
 
 

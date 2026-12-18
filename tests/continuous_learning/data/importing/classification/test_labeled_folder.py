@@ -23,17 +23,28 @@ def test_class_name_counts_from_the_root_or_from_the_file():
 
 
 def test_describe_levels_tells_names_and_an_example_for_each_level():
-    folders = [("A", "Imgs"), ("B", "Imgs"), ("B", "Imgs")]
+    folders = [("A", "Imgs"), ("B", "Imgs"), ("B", "x", "Imgs")]
     levels = {(item.anchor, item.level): item for item in describe_levels(folders)}
     assert levels[(ROOT, 1)] == Level(ROOT, 1, 2, "A")
-    assert levels[(ROOT, 2)] == Level(ROOT, 2, 1, "Imgs")
-    assert levels[(FILE, 1)].example == "Imgs" and levels[(FILE, 2)].names == 2
-    assert (ROOT, 3) not in levels
+    assert levels[(ROOT, 2)] == Level(ROOT, 2, 2, "Imgs")
+    assert levels[(FILE, 1)].example == "Imgs" and levels[(FILE, 1)].names == 1
+    assert levels[(FILE, 2)].names == 3
+    assert (ROOT, 4) not in levels
+
+
+def test_levels_that_give_every_folder_the_same_class_are_offered_once():
+    # one level of class folders: "right under the chosen folder" and "the parent of the image" are the same
+    levels = describe_levels([("daisy",), ("rose",)])
+    assert [(item.anchor, item.level) for item in levels] == [(ROOT, 1)]
+    # an export: images/<class> and reference/<class>, two pairs of equal levels
+    export = describe_levels([("images", "A"), ("images", "B"), ("reference", "A")])
+    assert [(item.anchor, item.level) for item in export] == [(ROOT, 1), (ROOT, 2)]
 
 
 def test_suggest_prefers_the_folder_under_the_root_then_the_parent_then_higher():
     assert suggest(describe_levels([("A",), ("B",)])) == Level(ROOT, 1, 2, "A")
-    assert suggest(describe_levels([("train", "A"), ("train", "B")])) == Level(FILE, 1, 2, "A")
+    assert suggest(describe_levels([("train", "A"), ("train", "B")])) == Level(ROOT, 2, 2, "A")
+    assert suggest(describe_levels([("train", "A"), ("val", "x", "B")])) == Level(ROOT, 1, 2, "train")
     only_one = describe_levels([("A",)])
     assert suggest(only_one) == only_one[0]
     assert suggest([]) == Level(ROOT, 1, 0, "")

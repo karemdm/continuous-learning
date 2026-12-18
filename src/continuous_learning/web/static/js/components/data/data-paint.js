@@ -134,13 +134,13 @@ export function allShownSelected(s) {
 }
 
 /**
- * Tell whether the button can select every matching image: the ones shown are all selected and the list has more
- * (a long list is read a page at a time).
+ * Tell whether the button selects every image of the list: a long list is read a page at a time, so its button
+ * names the count of the list and takes the pages not read yet too.
  * @param {Object} s - the state of the page.
- * @returns {boolean} true when "Select all N matching" is the next step.
+ * @returns {boolean} true when "Select all N" takes more than the images read.
  */
 export function canSelectMatching(s) {
-  return allShownSelected(s) && s.info.hasMore && s.info.selected < s.info.total;
+  return s.info.hasMore && s.info.selected < s.info.total;
 }
 
 /**

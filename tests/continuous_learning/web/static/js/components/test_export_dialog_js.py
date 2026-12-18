@@ -93,10 +93,16 @@ def test_the_export_dialog_opens_at_once_and_speaks_plainly():
         open("classification");
         const hint = dialog().querySelector('label[for="export-scope-selected"] .export-hint').textContent;
         const lines = dialog().querySelectorAll("p.muted").map((line) => line.textContent);
-        return { open: dialog() !== null, hint, plain: lines.includes("ui.export.never_plain") };
+        const browse = dialog().querySelector("#export-folder-picker-browse");
+        return { open: dialog() !== null, hint, plain: lines.includes("ui.export.never_plain"), browse: browse?.textContent };
         """,
     )
-    assert shown == {"open": True, "hint": "ui.export.selected_none", "plain": True}
+    assert shown == {
+        "open": True,
+        "hint": "ui.export.selected_none",
+        "plain": True,
+        "browse": "ui.browse.button",
+    }
     for lang in ("en", "pt"):
         words = texts(lang)
         for key in ("ui.export.menu.folders", "ui.export.layout.folders", "ui.export.menu.csv"):
