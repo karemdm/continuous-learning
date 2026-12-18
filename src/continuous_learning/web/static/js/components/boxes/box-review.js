@@ -61,7 +61,8 @@ function bind(s, table) {
  * @returns {Object} the review: `open`, `prefetch`, `clear`, `setImage`, `setZoom`, `setPeek`, `setThreshold`, `tally`,
  *   `count`, `selected`, `index`, `active`, `editing`, `setEditing`, `walk`, `select`, `accept`, `reject`,
  *   `rejectOne`, `acceptable`, `acceptAll`, `settled`, `setClass`, `nudge`, `resizeBy`, `look`, `list`, `setHidden`, `setHover`, `describeOne`,
- *   `redraw`, `undo`, `canUndo`, `forgetUndo` and `refresh`.
+ *   `redraw`, `undo`, `undoEdit`, `redoEdit`, `canUndoEdit`, `canRedoEdit`, `canUndo`, `forgetUndo` and
+ *   `refresh`.
  */
 export function createBoxReview({ host, projectId, type, session, classOf, imageId, onChange, onSaved, onChanged, announce, onPick = noop, onHover = noop }) {
   const s = createReviewState({ host, projectId, type, session, classOf, imageId, onChange, onSaved, onChanged, announce, onPick, onHover });

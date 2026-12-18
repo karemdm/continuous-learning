@@ -31,7 +31,8 @@ const make = (over = {}) => new Proxy({
     canUndo: () => true,
     undo: () => { calls.push("undo"); return STATE; },
   }),
-  review: soft({ selected: () => null, revealed: () => false, list: () => [], count: () => 0, tally: () => ({ total: 0 }), forgetUndo() {}, canUndo: () => false, active: () => false }),
+  review: soft({ selected: () => null, revealed: () => false, list: () => [], count: () => 0, tally: () => ({ total: 0 }), forgetUndo() {}, canUndo: () => false, active: () => false,
+    undoEdit: () => false, redoEdit: () => false, canUndoEdit: () => false, brush: undefined }),
   editor: soft({
     boxes: () => STATE.boxes,
     selected: () => null,
@@ -69,6 +70,23 @@ def test_undo_takes_a_copy_that_was_not_kept_away_whole_and_writes_nothing():
         """,
     )
     assert calls == ["discard", "setBoxes"]
+
+
+@needs_node
+def test_undo_and_redo_walk_the_changes_of_a_suggestion_in_correct_before_any_saved_change():
+    calls = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const steps = [];
+        const s = make({ session: soft({ discard: () => null }), review: soft({ undoEdit: () => steps.push("undo") > 0,
+          redoEdit: () => steps.push("redo") > 0, canUndo: () => false }) });
+        mod.travel(s, true);
+        mod.travel(s, false);
+        return [steps, calls];
+        """,
+    )
+    assert calls == [["undo", "redo"], []]
 
 
 @needs_node
@@ -186,7 +204,7 @@ def test_undo_goes_back_to_the_image_marked_complete_when_the_next_one_has_nothi
           markedId: "done",
           session: history(ids),
           queue: soft({ current: () => ({ id: "next" }) }),
-          review: soft({ canUndo: () => false }),
+          review: soft({ canUndo: () => false, canUndoEdit: () => false, brush: undefined }),
         });
         const marked = screen(["done"]);
         const gone = screen([]);

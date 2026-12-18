@@ -8,6 +8,9 @@ import { cycleIndex } from "../boxes/box-geometry.js";
 import { clickTarget } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
 import { acceptable, acceptAll, answer, following, open, refresh, select, settled, undo } from "../review/review-answers.js";
+import {
+  canRedoEdit, canUndoEdit, forgetEdits, recordEdit, redoEdit, undoEdit,
+} from "../review/review-edits.js";
 import { classIdOf, reachable, scored, shown, waiting } from "./review-derived.js";
 import { describe, paintHover, render } from "./review-draw.js";
 import { heldAt } from "./review-pointer.js";
@@ -46,6 +49,7 @@ export function reviewViewApi(s) {
       s.found = null;
       s.items = [];
       s.edits.clear();
+      forgetEdits(s);
       s.editing = false;
       s.selectedId = null;
       render(s);
@@ -119,6 +123,7 @@ export function reviewAnswerApi(s) {
           s.fix.restore(item);
         }
         s.edits.delete(s.selectedId);
+        forgetEdits(s);
         s.fix.hideRing();
       }
       s.editing = on;
@@ -219,6 +224,7 @@ export function reviewEditApi(s) {
     setClass(classId) {
       const item = this.selected();
       if (item) {
+        recordEdit(s, item.id);
         s.edits.set(item.id, classId);
         s.editing = true;
         render(s);
@@ -231,6 +237,10 @@ export function reviewEditApi(s) {
       /* a suggested mask has no box to resize */
     },
     undo: (...args) => undo(s, ...args),
+    undoEdit: () => undoEdit(s),
+    redoEdit: () => redoEdit(s),
+    canUndoEdit: () => canUndoEdit(s),
+    canRedoEdit: () => canRedoEdit(s),
     canUndo: (id) => s.undoable.has(id),
     forgetUndo(id) {
       s.undoable.delete(id);
