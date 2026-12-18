@@ -12,6 +12,7 @@ import pytest
 from continuous_learning.core.errors_ml import (
     DerivedSourceMissing,
     FamilyNotTrainable,
+    FamilyParamOutOfRange,
     FamilyParamsInvalid,
     NotEnoughExamples,
     WorkerProtocol,
@@ -227,7 +228,7 @@ def test_trainings_are_refused_before_queueing_when_they_cannot_run(kit):
         kit.train(family_id="cls-finetune-timm")
     with pytest.raises(FamilyParamsInvalid):
         kit.train(variant_id="huge")
-    with pytest.raises(FamilyParamsInvalid):
+    with pytest.raises(FamilyParamOutOfRange):
         kit.train(params={"score_threshold": 2})
     with pytest.raises(TypeNotAvailable):
         kit.train(annotation_type="classification")
