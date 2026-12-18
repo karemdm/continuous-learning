@@ -44,3 +44,11 @@ def test_a_check_chip_has_no_share_line_and_a_duplicate_card_keeps_its_actions_c
     assert "  .cur-tile-bar { display: none; }" in css
     assert ".cur-group { display: flex; flex-direction: column;" in css
     assert "margin-block-start: auto; }" in css and ".cur-kept { position: absolute;" in css
+
+
+def test_on_a_phone_the_zoom_buttons_sit_under_the_map_and_not_over_its_points():
+    # at 375 px the floating +, −, fit and ? hid the points at the bottom of the small map
+    css = read_static("css", "curation.css")
+    phone = css[css.index("@media (max-width: 767px)") :]
+    assert "  .cur-zoom { position: static; justify-content: flex-end; padding: var(--space-1); }" in phone
+    assert "  .cur-zoom .popover { display: none; }" in phone

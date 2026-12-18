@@ -18,8 +18,8 @@ import { createMapSection } from "./curation-map.js";
 import { createRegionsPanel } from "./curation-regions.js";
 import { readRegions } from "./map-api.js";
 import { moveHandle } from "./regions-edit.js";
-import { readCuration, readPicks, savePickCount, savedPickCount, startHealth } from "./curation-api.js";
-import { runEmbed } from "./curation-embed.js";
+import { readCuration, readPicks, refreshPicks, savePickCount, startHealth } from "./curation-api.js";
+import { joinEmbed } from "./curation-embed.js";
 import { decorateFinding, emptySelection, gridLineText } from "./curation-findings-view.js";
 import { drawGroups } from "./curation-groups.js";
 import { waitForJob } from "./curation-jobs.js";
@@ -95,7 +95,7 @@ function buildMap(s) {
     onPick: (ids, additive) => pickFromMap(s, ids, additive),
     onDraft: (ids) => draftFromMap(s, ids),
     onEdit: (index, world) => editFromMap(s, index, world),
-    onEmbed: (onProgress) => embed(s, onProgress),
+    onEmbed: (onProgress) => joinEmbed(s, onProgress, () => reload(s)),
     onClusters: () => paintSummary(s),
     onOpenGroup: (group) => openGroup(s, group),
   });
@@ -261,27 +261,6 @@ async function reload(s) {
   s.parts = parts;
   await Promise.all([refreshSelection(s), reloadRegions(s), s.map.load(), refreshPicks(s)]);
   paint(s);
-}
-
-/**
- * Read the diverse picks again when some were asked for (also before a reload of the page), so they stay
- * until the images change and leave out the images labeled since.
- * @param {Object} s - the state of the tab.
- * @returns {Promise<void>} resolves when read (the picks stay as they were when the server cannot answer).
- */
-async function refreshPicks(s) {
-  const count = s.pickCount ?? savedPickCount(s.project.id, s.project.type);
-  if (count === null) {
-    return;
-  }
-  s.pickCount = count;
-  try {
-    s.picks = await readPicks(s.project.id, s.project.type, count, s.task);
-  } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-  }
 }
 
 /**
@@ -452,35 +431,6 @@ async function runHealth(s) {
     return;
   }
   reload(s);
-}
-
-/**
- * Embed the images of the project and read the findings again when the job ends well. A block drawn again while
- * the job runs (a change of check redraws the map) joins the same run and shows its progress from then on.
- * @param {Object} s - the state of the tab.
- * @param {Function} onProgress - shows the progress of the job in the block drawn last.
- * @returns {Promise<string|null>} resolves when the job ended and the tab is drawn: the reason the job failed, or
- *   null.
- */
-function embed(s, onProgress) {
-  s.embedProgress = onProgress;
-  s.embedding ??= embedAndReload(s).finally(() => {
-    s.embedding = null;
-  });
-  return s.embedding;
-}
-
-/**
- * Run the embed job, sending its progress to the block drawn last, and read the tab again when it ends well.
- * @param {Object} s - the state of the tab.
- * @returns {Promise<string|null>} the reason the job failed, or null.
- */
-async function embedAndReload(s) {
-  const result = await runEmbed(s.project.id, (job) => s.embedProgress?.(job));
-  if (result.done) {
-    await reload(s);
-  }
-  return result.failed;
 }
 
 /**

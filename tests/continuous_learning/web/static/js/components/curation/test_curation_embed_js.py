@@ -175,3 +175,25 @@ def test_running_the_embed_joins_the_job_that_runs_instead_of_queueing_another()
     assert shown["result"] == {"done": True, "failed": None}
     assert shown["posts"] == 0
     assert shown["seen"] == ["j1"]
+
+
+@needs_node
+def test_a_second_block_joins_the_run_of_the_first_and_takes_its_progress():
+    shown = dom_run(
+        MODULE,
+        FETCH
+        + """
+        stubJobs({ id: "j1", state: "running", progress: { done: 1, total: 2 } },
+                 { id: "j1", state: "done", progress: { done: 2, total: 2 } });
+        const s = { project: { id: "p1" }, embedding: null, embedProgress: null };
+        let reloads = 0;
+        const first = [];
+        const second = [];
+        const a = mod.joinEmbed(s, (job) => first.push(job.id), async () => { reloads += 1; });
+        const b = mod.joinEmbed(s, (job) => second.push(job.id), async () => { reloads += 1; });
+        const same = a === b;
+        await a;
+        return { same, reloads, first: first.length, second: second.length, left: s.embedding };
+        """,
+    )
+    assert shown == {"same": True, "reloads": 1, "first": 0, "second": 1, "left": None}

@@ -5,7 +5,7 @@
  */
 
 import { readSetting, writeSetting } from "../../shell/store.js";
-import { api } from "../../shell/api.js";
+import { ApiError, api } from "../../shell/api.js";
 
 /**
  * Read a part of Curation, or null when the server cannot say.
@@ -147,4 +147,25 @@ export function savedPickCount(projectId, type) {
  */
 export function savePickCount(projectId, type, count) {
   writeSetting(picksKey(projectId, type), String(count));
+}
+
+/**
+ * Read the diverse picks again when some were asked for (also before a reload of the page), so they stay
+ * until the images change and leave out the images labeled since.
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<void>} resolves when read (the picks stay as they were when the server cannot answer).
+ */
+export async function refreshPicks(s) {
+  const count = s.pickCount ?? savedPickCount(s.project.id, s.project.type);
+  if (count === null) {
+    return;
+  }
+  s.pickCount = count;
+  try {
+    s.picks = await readPicks(s.project.id, s.project.type, count, s.task);
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+  }
 }
