@@ -3,6 +3,7 @@
 from continuous_learning.core.scheduler import Job
 from continuous_learning.web.api.models.queued_runs import (
     forget_attempt,
+    live_progress,
     old_attempts,
     place_in_line,
     queued_row,
@@ -64,3 +65,10 @@ def test_what_an_ended_attempt_did_is_forgotten():
         {"job": "j1", "history": [{"epoch": 1}], "epochs": 1, "step": "finding", "state": "running"}
     )
     assert row == {"job": "j1", "history": [], "epochs": 0, "step": None, "state": "running"}
+
+
+def test_a_running_learning_gives_its_count_and_time_left():
+    running = job("j0002", state="running")
+    running.done, running.total, running.phase, running.eta_seconds = 2, 31, "predict", 1818
+    found = live_progress([job("j0003"), running])
+    assert found == {"j0002": {"progress": {"done": 2, "total": 31, "phase": "predict"}, "eta_seconds": 1818}}

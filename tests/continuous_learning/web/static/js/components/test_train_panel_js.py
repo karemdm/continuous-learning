@@ -331,3 +331,15 @@ def test_the_classes_with_examples_but_nothing_kept_to_measure_are_named():
     assert node_json(MODULE, "classesNotKept", expression) == ["car"]
     for language in ("en", "pt"):
         assert "{classes}" in texts(language)["ui.models.train.reference_missing"]
+
+
+@needs_node
+def test_a_family_that_learns_by_example_says_learn_and_a_fine_tuning_says_train():
+    expression = "[learnWords({approach: 'finetune'}), learnWords({approach: 'matching'}), learnWords(null)]"
+    tuned, matched, unknown = node_json(MODULE, "learnWords", expression)
+    assert tuned == {"title": "ui.models.train.run_title", "consent": "ui.models.train.consent_accept"}
+    assert (
+        matched
+        == unknown
+        == {"title": "ui.models.train.run_title_learn", "consent": "ui.learn.consent.accept"}
+    )

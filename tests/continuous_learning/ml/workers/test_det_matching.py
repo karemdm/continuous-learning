@@ -110,6 +110,17 @@ def test_fit_writes_references_tunes_on_the_support_and_finds_the_square(tmp_pat
     assert len(list((tmp_path / "cache").glob("*.npz"))) == 4
 
 
+def test_the_images_to_suggest_for_are_reported_as_their_own_phase(tmp_path):
+    targets = [picture(tmp_path / "t" / "9.png", 70, (20, 10, 44, 34))]
+    spec = spec_of(tmp_path, predict=targets, validation=[], cache=str(tmp_path / "cache"))
+    spec["inputs"]["sam_cache"] = str(tmp_path / "sam")
+    out = io.StringIO()
+    worker.Family(spec).fit(Session("j1", out))
+    lines = [json.loads(line) for line in out.getvalue().splitlines() if line.strip().startswith("{")]
+    phases = [line["phase"] for line in lines if "phase" in line]
+    assert phases[-1] == worker.PHASE_PREDICT and worker.PHASE_EMBEDDINGS in phases
+
+
 def test_a_second_prediction_reads_the_regions_from_the_cache(tmp_path):
     targets = [picture(tmp_path / "t" / "9.png", 70, (20, 10, 44, 34))]
     spec = spec_of(tmp_path, predict=targets, cache=str(tmp_path / "cache"))

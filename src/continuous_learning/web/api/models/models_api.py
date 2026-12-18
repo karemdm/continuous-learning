@@ -65,7 +65,12 @@ from continuous_learning.web.api.models.model_schemas import (
     RunsOut,
     TrainIn,
 )
-from continuous_learning.web.api.models.queued_runs import forget_attempt, old_attempts, queued_rows
+from continuous_learning.web.api.models.queued_runs import (
+    forget_attempt,
+    live_progress,
+    old_attempts,
+    queued_rows,
+)
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
@@ -194,7 +199,8 @@ def runs(
         (``queued``, ``running``, ``done``, ``cancelled`` or ``failed`` with ``error``), ``step``, ``history``
         (loss and validation macro-F1 per epoch of a training), ``epochs`` and ``best``, the version made
         (``model``, ``model_exists``) with what it measured and suggested (from its card), ``resumed`` (how
-        many times the app was restarted while its job ran and the job started again); ``total`` and ``next``.
+        many times the app was restarted while its job ran and the job started again), ``progress`` and
+        ``eta_seconds`` while its job runs (``live_progress``); ``total`` and ``next``.
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
@@ -203,6 +209,7 @@ def runs(
     ends = {job.id: job.finished for job in jobs if job.finished}
     restarted = {job.id: job.resumed for job in jobs if job.resumed}
     queued_ids = {job.id for job in jobs if job.state == "queued"}
+    live = live_progress(jobs)
     with images.projects.lock(project_id):
         rebuild_runs(project_dir, annotation_type, active)
         reconcile_runs(project_dir, annotation_type, active, utc_now(), ends)
@@ -222,6 +229,7 @@ def runs(
                     **row,
                     "history": full.get(str(row.get("job")), []),
                     "resumed": restarted.get(str(row.get("job")), 0),
+                    **live.get(str(row.get("job")), {}),
                 }
             )
             for row in rows
