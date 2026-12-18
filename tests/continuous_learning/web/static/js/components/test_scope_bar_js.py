@@ -1,3 +1,4 @@
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 
@@ -9,3 +10,29 @@ def test_the_scope_of_the_grid_is_a_task_and_a_job_and_never_a_job_alone():
     )
     result = node_json(("components", "scope-bar.js"), "scopeQuery, WHOLE", expression)
     assert result == [{}, {"task": "2"}, {"task": "2", "job": "3"}, {}]
+
+
+@needs_node
+def test_new_tasks_read_the_jobs_of_the_task_in_view_again():
+    shown = dom_run(
+        ("components", "scope-bar.js"),
+        """
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          asked.push(String(url));
+          return { ok: true, status: 200, headers: new Headers(),
+            json: async () => ({ jobs: [{ n: 1, first: 1, last: 196 }] }) };
+        };
+        let jobsRead = 0;
+        const bar = mod.createScopeBar({ projectId: "p", type: "classification", onChange: () => {},
+          onJobs: () => { jobsRead += 1; } });
+        const tasks = [{ id: 1, name: "Task 1", images: 200 }];
+        bar.setTasks(tasks);
+        await bar.set({ task: 1, job: 1 });
+        bar.setTasks([{ id: 1, name: "Task 1", images: 196 }]);
+        for (let i = 0; i < 4; i++) { await tick(); }
+        return { asked: asked.length, jobsRead, job: bar.element.querySelector("#scope-job").value };
+        """,
+    )
+    assert shown["asked"] == 2 and shown["jobsRead"] == 2  # once to show the task, once after the change
+    assert shown["job"] == "1"

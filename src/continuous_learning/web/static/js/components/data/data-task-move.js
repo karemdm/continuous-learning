@@ -12,6 +12,7 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { showToast } from "../../shell/toast.js";
 import { createTaskFields } from "../task-fields.js";
+import { refreshData } from "./data-review.js";
 
 /**
  * Add the button to the selection bar.
@@ -27,7 +28,7 @@ export function buildTaskMove(s) {
 const NEW_TASK = "new";
 
 /**
- * Show what the API answered: a toast, then the tasks and the grid read again (each image names its task).
+ * Show what the API answered: a toast, then the page read again (each image names its task, each job its range).
  * @param {Object} s - the state of the page.
  * @param {string} key - the text of the toast.
  * @param {{name: string}} task - the task that got the images.
@@ -35,8 +36,7 @@ const NEW_TASK = "new";
  */
 function afterMove(s, key, task, count) {
   showToast(t(key, { count, name: task.name }), { kind: "ok" });
-  s.taskPanel.reload();
-  s.grid.reload(s.filter);
+  refreshData(s);
 }
 
 /**

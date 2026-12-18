@@ -16,6 +16,7 @@ import { clear, el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { componentSections } from "./components-card.js";
+import { SHOWN_EVENT } from "./settings-sections.js";
 
 /** The caches that are one folder of the app, before the embeddings (`POST /api/storage/{kind}/clear`). */
 const FOLDER_CACHES = ["pip", "hub"];
@@ -437,5 +438,6 @@ export async function showStorage(card, componentsBody = null) {
   state.reload = () => loadStorage(state);
   state.redraw = () => redrawStorage(state);
   document.addEventListener("cl:language", state.redraw);
+  card.closest("[data-settings-panel]")?.addEventListener(SHOWN_EVENT, state.reload);  // a restore in Trash changes the numbers
   await state.reload();
 }

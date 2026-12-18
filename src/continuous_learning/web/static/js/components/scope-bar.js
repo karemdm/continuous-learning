@@ -76,8 +76,12 @@ async function loadJobs(bar) {
   }
   if (mine === bar.serial) {
     paintBar(bar);
+    bar.onJobs();
   }
 }
+
+/** Do nothing: the hook a caller leaves out. */
+function ignore() {}
 
 /**
  * Create the selects.
@@ -85,15 +89,16 @@ async function loadJobs(bar) {
  * @param {string} options.projectId - the project (its jobs are read for the job select).
  * @param {string} options.type - the annotation type (the jobs' progress is not used here, but the route takes it).
  * @param {Function} options.onChange - called with the new scope when the person changes a select.
+ * @param {Function} [options.onJobs] - called once the job select has the jobs of the task read again.
  * @returns {Object} the bar: `element`, `setTasks(tasks)`, `set(scope)` (no `onChange`), `scope()` and `refresh()`.
  */
-export function createScopeBar({ projectId, type, onChange }) {
+export function createScopeBar({ projectId, type, onChange, onJobs = ignore }) {
   const taskSelect = el("select", { class: "input select", id: "scope-task" });
   const jobSelect = el("select", { class: "input select", id: "scope-job" });
   const taskField = el("div", { class: "field scope-field" }, el("label", { class: "field-label", for: "scope-task" }), taskSelect);
   const jobField = el("div", { class: "field scope-field", hidden: true }, el("label", { class: "field-label", for: "scope-job" }), jobSelect);
   const element = el("div", { class: "scope-bar", role: "group" }, taskField, jobField);
-  const bar = { projectId, type, element, taskField, jobField, taskSelect, jobSelect, tasks: [], jobs: [], current: WHOLE, serial: 0 };
+  const bar = { projectId, type, element, taskField, jobField, taskSelect, jobSelect, tasks: [], jobs: [], current: WHOLE, serial: 0, onJobs };
 
   taskSelect.addEventListener("change", () => {
     bar.current = { task: taskSelect.value === "" ? null : Number(taskSelect.value), job: null };
@@ -109,7 +114,8 @@ export function createScopeBar({ projectId, type, onChange }) {
   return {
     element,
     /**
-     * Give the bar the tasks of the project (after they were read or changed). A task that is gone ends the scope.
+     * Give the bar the tasks of the project (after they were read or changed). A task that is gone ends the scope;
+     * the jobs of the task that stays are read again (moving images changes their ranges).
      * @param {Array<{id: number, name: string, images: number}>} next - the tasks.
      * @returns {boolean} true when the scope had to be cleared because its task is gone (the page reloads the grid).
      */
@@ -121,6 +127,9 @@ export function createScopeBar({ projectId, type, onChange }) {
         bar.jobs = [];
       }
       paintBar(bar);
+      if (!gone && bar.current.task !== null) {
+        loadJobs(bar);
+      }
       return gone;
     },
     /**
