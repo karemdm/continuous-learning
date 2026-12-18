@@ -1,0 +1,1 @@
+- The geometry checks also look at the images still in progress.

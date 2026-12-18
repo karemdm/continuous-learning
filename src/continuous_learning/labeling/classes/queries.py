@@ -417,15 +417,17 @@ class LabelQueries(BoxLabels):
             entries = self._index(project_id, annotation_type).entries
             return {image_id for image_id, entry in entries.items() if entry.labeled and image_id in known}
 
-    def revisions(self, project_id: str, annotation_type: str) -> dict[str, int]:
+    def revisions(self, project_id: str, annotation_type: str, started: bool = False) -> dict[str, int]:
         """Give the ``rev`` of the label of every labelled image in an annotation type (from the index).
 
         Args:
             project_id: the project id.
             annotation_type: the annotation type.
+            started: True to also give the images in progress (objects that nobody marked complete).
 
         Returns:
-            The revision, by id, of the labeled images of the project in the annotation type.
+            The revision, by id, of the labeled (or, with ``started``, started) images of the project in the
+            annotation type.
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -439,7 +441,7 @@ class LabelQueries(BoxLabels):
             return {
                 image_id: entry.rev
                 for image_id, entry in entries.items()
-                if entry.labeled and image_id in known
+                if (entry.started if started else entry.labeled) and image_id in known
             }
 
     def reviewed_origins(self, project_id: str, annotation_type: str) -> list[tuple[str, JsonObject]]:

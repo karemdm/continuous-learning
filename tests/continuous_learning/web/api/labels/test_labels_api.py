@@ -378,7 +378,7 @@ def test_boxes_are_saved_read_and_counted_apart_from_the_class(client, pid, ids,
     absent = client.put(f"{boxes}/{ids[1]}/boxes", json={"rev": 0, "boxes": [], "absent": ["c004"]})
     assert absent.json()["absent"] == ["c004"]
     summary = client.get(f"{boxes}/summary").json()
-    assert (summary["labeled"], summary["complete"]) == (2, 1)
+    assert (summary["labeled"], summary["complete"]) == (1, 1)  # absent classes alone are in progress
     assert summary["per_class"] == {"c003": 1, "c004": 0} and summary["boxes_per_class"] == {
         "c003": 1,
         "c004": 0,

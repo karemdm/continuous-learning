@@ -78,7 +78,7 @@ def project_issues(
     limits: Limits,
     only: Collection[str] | None = None,
 ) -> dict[str, list[Issue]]:
-    """Find the issues of every labelled image of an annotation type.
+    """Find the issues of every image of an annotation type with work in it, finished or in progress.
 
     Args:
         labels: the label store.
@@ -95,7 +95,7 @@ def project_issues(
         TypeNotFound: if the project does not have the annotation type.
         DamagedFile: if ``images.json`` or a label file cannot be read.
     """
-    labelled = labels.revisions(project_id, annotation_type)
+    labelled = labels.revisions(project_id, annotation_type, started=True)
     records = labels.images.load(project_id)
     folder = labels.projects.path_of(project_id)
     found: dict[str, list[Issue]] = {}
