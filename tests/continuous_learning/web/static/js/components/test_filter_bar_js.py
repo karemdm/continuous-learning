@@ -42,7 +42,7 @@ def test_the_filters_of_a_type_of_boxes_are_the_four_states():
     )
     assert shown["shown"] == ["status-in_progress", "status-complete", "status-no_object"]
     assert shown["marks"] == 0
-    assert shown["chips"] == ["all", "in_progress", "complete", "no_object"]
+    assert shown["chips"] == ["all", "complete", "no_object"]  # in progress is not under Labeled
 
 
 def test_the_data_page_and_the_box_screen_ask_for_the_states_of_boxes():
