@@ -380,3 +380,18 @@ def test_describe_refuses_a_text_over_the_limit(classes, project):
     rose = classes.add(project.id, "Rose")
     with pytest.raises(NameTooLong):
         classes.describe(project.id, rose.id, "x" * (CLASS_DESCRIPTION_MAX + 1))
+
+
+def test_deleting_a_class_drops_its_references_only_after_the_delete_is_allowed(projects, project):
+    dropped = []
+    store = Classes(
+        projects,
+        lambda project_id, class_id, annotation_type: 2 if class_id == "c001" else 0,
+        lambda project_id, class_id, annotation_type: dropped.append((class_id, annotation_type)) or 1,
+    )
+    a, b = store.add(project.id, "A"), store.add(project.id, "B")
+    with pytest.raises(ClassInUse):
+        store.delete(project.id, a.id)
+    assert dropped == []
+    store.delete(project.id, b.id)
+    assert dropped == [("c002", "classification")]

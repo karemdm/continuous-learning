@@ -78,3 +78,22 @@ def test_the_classes_of_boxes_have_their_own_intro():
     for language in ("en", "pt"):
         words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert "normal" not in words["ui.project.classes.intro_boxes"]
+
+
+@needs_node
+def test_deleting_a_class_says_how_many_images_kept_to_measure_lose_the_label():
+    shown = dom_run(
+        MODULE,
+        PANEL.replace(
+            "{ per_class: { c1: 2 }, total_images: 2 }",
+            "{ per_class: { c1: 0 }, reference: { per_class: { c1: 3 } }, total_images: 3 }",
+        )
+        + """
+        const root = mount("classification");
+        root.querySelector('.class-list [aria-label="ui.class.delete"]').click();
+        await tick();
+        await tick();
+        return document.querySelectorAll("dialog").at(-1).textContent;
+        """,
+    )
+    assert "ui.class.delete_kept" in shown
