@@ -57,6 +57,33 @@ def test_the_export_of_classes_counts_the_images_kept_to_measure_it_leaves_out()
 
 
 @needs_node
+def test_the_export_of_classes_asks_for_the_layout_once_by_its_title_and_a_link():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        open("classification", { layout: "csv" });
+        const title = () => dialog().querySelector(".dialog-title").textContent;
+        const first = title();
+        const radios = dialog().querySelectorAll('input[name="layout"]').length;
+        const switcher = dialog().querySelector(".segmented");
+        const hiddenAtFirst = switcher.hidden;
+        dialog().setAttribute("open", "");  // the stub does not set the attribute the title is found by
+        dialog().querySelector(".export-other").click();
+        switcher.querySelector('[data-format="folders"]').click();
+        return { first, radios, hiddenAtFirst, shown: switcher.hidden, second: title() };
+        """,
+    )
+    assert shown == {
+        "first": "ui.export.title.csv",
+        "radios": 0,
+        "hiddenAtFirst": True,
+        "shown": False,
+        "second": "ui.export.title.folders",
+    }
+
+
+@needs_node
 def test_the_export_dialog_opens_at_once_and_speaks_plainly():
     """The counts arrive after the dialog opened; no ImageFolder, no unrelated example path."""
     shown = dom_run(

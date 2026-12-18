@@ -26,7 +26,8 @@ const FOLDER_KEY = "export_folder";
 const LAYOUT_KEY = "export_layout";
 const MASKS_KEY = "export_masks";
 const SCOPE_TEXT = { all: "ui.export.scope.all", labeled: "ui.export.scope.labeled", selected: "ui.export.scope.selected" };
-const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layout.csv" };
+/** The layouts of an export of classes, in the order of the buttons; the first is the default. */
+const LAYOUTS = ["folders", "csv"];
 const LAYOUT_HELP = { folders: "ui.export.layout.folders_help", csv: "ui.export.layout.csv_help" };
 /** The formats of an export of boxes, in the order of the buttons; the first is the default. */
 const BOX_FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"];
@@ -63,6 +64,8 @@ const FORMAT_LINE = {
   },
 };
 const FORMAT_TITLE = {
+  folders: "ui.export.title.folders",
+  csv: "ui.export.title.csv",
   coco: "ui.export.title.coco",
   yolo: "ui.export.title.yolo",
   cvat: "ui.export.title.cvat",
@@ -72,6 +75,8 @@ const FORMAT_TITLE = {
   mask_classes: "ui.export.title.mask_classes",
 };
 const FORMAT_SHORT = {
+  folders: "ui.export.layout.folders",
+  csv: "ui.export.layout.csv",
   coco: "ui.export.card.format.coco",
   yolo: "ui.export.card.format.yolo",
   cvat: "ui.export.card.format.cvat",
@@ -177,12 +182,12 @@ function createState(options) {
   const shapes = SHAPE_TYPES.has(project.type);
   const boxes = BOX_TYPES.has(project.type) || shapes;  // an export in a format of annotation files
   const kind = shapes ? "shapes" : "boxes";
-  const formats = shapes ? SHAPE_FORMATS : BOX_FORMATS;
+  const formats = boxes ? (shapes ? SHAPE_FORMATS : BOX_FORMATS) : LAYOUTS;
   const remembered = boxes ? readSetting(FORMAT_KEY, formats[0]) : readSetting(LAYOUT_KEY, "folders");
   const s = { ...options, selected: options.selected ?? [], task: options.task ?? null, shapes, boxes, kind, formats, touched: false, warning: createFolderWarning() };
   s.counts = s.task ? { total_images: s.task.images, labeled: s.task.labeled } : null;  // a project: read after the dialog is open
   s.chosen = { scope: s.selected.length > 0 ? "selected" : "all", layout: layout ?? remembered };
-  if (boxes && !formats.includes(s.chosen.layout)) {
+  if (!formats.includes(s.chosen.layout)) {
     s.chosen.layout = formats[0];
   }
   s.chosen.output = shapes ? startOutput(s.chosen.layout, readSetting(OUTPUT_KEY, "instance")) : null;
@@ -218,7 +223,7 @@ function showFormats(s) {
  */
 function paintLayout(s) {
   const { chosen, boxes } = s;
-  s.layoutHelp.textContent = t(boxes ? FORMAT_LINE[s.kind][chosen.layout] : s.layoutHelpText[chosen.layout]);
+  s.layoutHelp.textContent = t(boxes ? FORMAT_LINE[s.kind][chosen.layout] : s.layoutHelpText[chosen.layout]);  // classes: the line of the layout
   s.layoutDetail.textContent = boxes ? t(s.layoutHelpText[chosen.layout]) : "";
   for (const button of s.switcher.children) {
     button.setAttribute("aria-pressed", String(button.dataset.format === chosen.layout));
@@ -226,7 +231,7 @@ function paintLayout(s) {
   }
   s.exactLine.hidden = !s.shapes || !OUTLINE_FORMATS.includes(chosen.layout);
   const heading = document.querySelector("dialog[open] .dialog-title");
-  if (boxes && heading) {
+  if (heading) {
     heading.textContent = t(FORMAT_TITLE[chosen.layout]);
   }
 }
@@ -262,8 +267,7 @@ function chooseOutput(s, value) {
  */
 function layoutBlock(s) {
   if (!s.boxes) {
-    const items = Object.keys(LAYOUT_TEXT).map((value) => [value, t(LAYOUT_TEXT[value])]);
-    return el("fieldset", { class: "labeled-conflicts" }, el("legend", { class: "field-label", text: t("ui.export.layout.title") }), ...radios("layout", items, s.chosen.layout, (value) => chooseLayout(s, value)), s.layoutHelp);
+    return el("div", { class: "form" }, s.layoutHelp, s.otherFormat, s.switcher);
   }
   const outputs = Object.keys(OUTPUT_FORMATS).map((value) => [value, t(OUTPUT_TEXT[value]), t(OUTPUT_HINT[value])]);
   const outputBlock = s.shapes
@@ -442,7 +446,7 @@ export function openExportDialog(options) {
   const body = bodyOf(s);
   paintLayout(s);
   s.folder.addEventListener("keydown", onFolderKey);
-  const title = s.boxes ? t(FORMAT_TITLE[s.chosen.layout]) : s.task ? t("ui.export.title_task") : t("ui.export.title");
+  const title = t(FORMAT_TITLE[s.chosen.layout]);
   const dialog = openDialog({ title, body, initialFocus: "#export-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: () => start(s) }] });
   if (!s.task) {
     const { project } = s;
