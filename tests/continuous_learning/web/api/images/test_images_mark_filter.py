@@ -47,6 +47,15 @@ def test_the_list_filters_by_check_and_carries_its_time(client, pid, ids):
     assert items[0]["checked_at"] and items[1]["checked_at"] is None
 
 
+def test_not_checked_lists_the_labeled_images_its_chip_counts(client, pid, ids):
+    url = f"/api/projects/{pid}/types/classification/labels/{ids[0]}"
+    client.put(url, json={"class_id": "c001", "rev": 0})
+    counts = client.get(f"/api/projects/{pid}/types/classification/marks").json()
+    assert counts["not_checked"] == 1
+    assert listed(client, pid, "checked=false") == ([ids[0]], 1)
+    assert listed(client, pid, "checked=false&state=all") == ([ids[0]], 1)
+
+
 def test_the_marks_compose_with_the_other_filters(client, pid, ids):
     client.post(f"/api/projects/{pid}/flags/add", json={"ids": ids[:2]})
     client.post(f"/api/projects/{pid}/tags/add", json={"ids": ids[1:], "tag": "night"})
