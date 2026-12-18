@@ -1,11 +1,12 @@
 """The images kept to measure in an export of classes: said when left out, exported apart when asked.
 
 An image kept to measure has a reference class and no class of its own (``LabelEntry.reference``), so the
-scope ``labeled`` does not pick it. An export of classes never drops one silently:
+scope ``labeled`` does not pick it, and the scopes ``all`` and ``selected`` do not write it as an image with
+no label. An export of classes never drops one silently:
 
-- without ``ExportOptions.include_reference`` the scope ``labeled`` leaves it out and the plan counts it
+- without ``ExportOptions.include_reference`` every scope leaves it out and the plan counts it
   (``ExportPlan.held_back``), which the manifest and the job result give as ``kept_to_measure_left_out``;
-- with it, the scope ``labeled`` picks it too, and in class folders it goes to ``reference/<class>/`` (its
+- with it, every scope picks it, and in class folders it goes to ``reference/<class>/`` (its
   masks to ``masks/reference/<class>/``), apart from the images that teach; in the CSV it has no class and
   its class in ``reference_class``, as with the scope ``all``.
 """
@@ -55,6 +56,24 @@ def labeled_rows[Row](
             else:
                 left_out += 1
     return kept, left_out
+
+
+def without_held_back[Row](
+    rows: Sequence[tuple[Row, LabelEntry | None]], include_reference: bool
+) -> tuple[list[tuple[Row, LabelEntry | None]], int]:
+    """Leave the images kept to measure out of the rows of the scope ``all`` or ``selected``, unless asked.
+
+    Args:
+        rows: ``(image, entry)`` of the images, in import order.
+        include_reference: keep the images kept to measure.
+
+    Returns:
+        The rows kept, in the same order, and how many images kept to measure were left out.
+    """
+    if include_reference:
+        return list(rows), 0
+    kept = [row for row in rows if not is_held_back(row[1])]
+    return kept, len(rows) - len(kept)
 
 
 def goes_apart(class_id: str | None, reference: str | None, include_reference: bool) -> bool:

@@ -138,13 +138,13 @@ def test_the_export_copies_originals_and_writes_the_csv_and_the_manifest(stack, 
 
 
 def test_the_class_kept_to_measure_has_its_own_column_in_the_csv(stack, source, tmp_path):
-    """An image with only a reference class went to _unlabeled with no class at all."""
+    """An image with only a reference class, when asked for, has no class but a reference column."""
     projects, images, labels, *_ = stack
     loose = next(record.id for record, entry in labels.list_images(source, "all", 0, 10)[1] if entry is None)
     trinca = next(item.id for item in projects.get(source).classes if item.name == "Trinca")
     labels.import_reference(source, loose, trinca, "measure_some")
     out = tmp_path / "out"
-    assert export(stack, source, out).state == "done"
+    assert export(stack, source, out, include_reference=True).state == "done"
     raw = (out / "labels.csv").read_bytes().splitlines()[0][3:]
     assert raw == b"image_id,file,class_id,class_name,source,reference_class"
     rows = {

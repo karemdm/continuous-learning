@@ -1,0 +1,1 @@
+- Exporting a project with images kept to measure no longer writes them as unlabeled images: every scope leaves them out and the result counts them, unless "Also export the images kept to measure" is ticked.

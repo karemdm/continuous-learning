@@ -13,6 +13,7 @@ from continuous_learning.data.export.held_back import (
     REFERENCE_MASKS,
     goes_apart,
     labeled_rows,
+    without_held_back,
 )
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import shapes as shape_formats
@@ -254,7 +255,7 @@ class ExportPlan:
         options: what was asked.
         items: the images, in import order.
         tasks: the tasks the images come from, in creation order (empty when the plan knew no tasks).
-        held_back: the images kept to measure the scope ``labeled`` left out (``held_back.py``).
+        held_back: the images kept to measure an export of classes left out (``held_back.py``).
     """
 
     project: Project
@@ -368,7 +369,7 @@ def _select(
     Returns:
         ``(image, class id, provenance, reference class id)`` in import order (the reference is None for an
         image without one, and for the reference of boxes, which has no class), and the images kept to measure
-        the scope ``labeled`` of classes left out (``held_back.labeled_rows``).
+        an export of classes left out (``held_back.labeled_rows``, ``held_back.without_held_back``).
     """
     classes = options.annotation_type not in BOX_TYPES | SHAPE_TYPES
     state: LabelState = "labeled" if options.scope == LABELED and not classes else "all"
@@ -379,6 +380,8 @@ def _select(
     left_out = 0
     if classes and options.scope == LABELED:
         page, left_out = labeled_rows(page, options.include_reference)
+    elif classes:
+        page, left_out = without_held_back(page, options.include_reference)
     wanted = set(options.ids)
     chosen = [
         (

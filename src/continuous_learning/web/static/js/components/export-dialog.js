@@ -398,12 +398,24 @@ function onFolderKey(event) {
 }
 
 /**
+ * Count the images kept to measure that an export of classes leaves out (an export of annotation files keeps them).
+ * @param {{reference?: {total: number}}} summary - the label summary of the type.
+ * @param {boolean} boxes - true for an export in a format of annotation files.
+ * @param {boolean} asked - true when "Also export the images kept to measure" is ticked.
+ * @returns {number} how many images are left out.
+ */
+export function leftOut(summary, boxes, asked) {
+  return boxes || asked ? 0 : (summary.reference?.total ?? 0);
+}
+
+/**
  * Write the counts of the project into the options once they arrive (the dialog opens at once).
  * @param {HTMLDialogElement} element - the dialog.
  * @param {Object} summary - the label summary of the type.
+ * @param {number} [left] - the images kept to measure that the export leaves out (classes, when not asked for).
  */
-function fillCounts(element, summary) {
-  for (const [value, count] of [["all", summary.total_images], ["labeled", summary.labeled]]) {
+function fillCounts(element, summary, left = 0) {
+  for (const [value, count] of [["all", summary.total_images - left], ["labeled", summary.labeled]]) {
     const hint = element.querySelector(`label[for="export-scope-${value}"] .export-hint`);
     if (hint) {
       hint.textContent = t("ui.export.images", { count, shown: formatNumber(count) });
@@ -435,7 +447,11 @@ export function openExportDialog(options) {
   if (!s.task) {
     const { project } = s;
     // without the counts the options stay as they are
-    api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }).then((summary) => fillCounts(dialog.element, summary), () => undefined);
+    api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }).then((summary) => {
+      const paint = () => fillCounts(dialog.element, summary, leftOut(summary, s.boxes, s.reference.checked));
+      s.reference.addEventListener("change", paint);
+      paint();
+    }, () => undefined);
   }
   s.folder.addEventListener("input", () => touch(s));
   s.folder.addEventListener("blur", () => touch(s));
