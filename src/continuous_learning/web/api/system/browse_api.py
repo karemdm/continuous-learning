@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from continuous_learning.core.folder_browse import browse
+from continuous_learning.web.api.typed_path import OptionalTypedPath
 
 router = APIRouter(prefix="/api")
 
@@ -31,14 +32,15 @@ class BrowseOut(BaseModel):
 
 @router.get("/browse")
 def browse_folder(
-    path: str = "", files: Literal["csv", "json", "xml", "zip"] | None = None, drives: bool = False
+    path: OptionalTypedPath = "", files: Literal["csv", "json", "xml", "zip"] | None = None, drives: bool = False
 ) -> BrowseOut:
     """List the subfolders of one folder, and its files of one kind when asked.
 
     Nothing is changed and nothing below the folder is read. Hidden and system folders are left out.
 
     Args:
-        path: the absolute path of the folder; empty starts at the home folder.
+        path: the absolute path of the folder, as typed or pasted (quotes around it are dropped); empty
+            starts at the home folder.
         files: ``csv``, ``json``, ``xml`` or ``zip`` to list the files with that extension too.
         drives: true to list the drives (Windows) instead of a folder.
 
