@@ -25,6 +25,8 @@ const words = {
   "ui.activity.phase.download": "Downloading the weights", "ui.activity.waiting": "Waiting",
   "ui.activity.restarted": "Started again", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
   "ui.activity.state.done": "Done", "ui.activity.state.failed": "Failed", "ui.activity.state.cancelled": "Cancelled",
+  "ui.activity.result.added": "{count} added", "ui.activity.result.duplicates.one": "{count} duplicate",
+  "ui.activity.result.duplicates.other": "{count} duplicates",
   "ui.activity.cancel": "Cancel", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
   "error.disk_full": "Disk is full", "error.unknown": "Unexpected {code}",
 };
@@ -91,6 +93,25 @@ def test_a_row_names_the_project_and_the_learning_not_its_preparation_and_the_st
     assert first["text"] == "LearningDownloading the weights" and first["project"] == "Cracks"
     assert first["tail"] == "25%" and shown["phase"] == "Downloading the weights"
     assert second["text"] == "Import" and second["tail"] == "Waiting"
+
+
+@needs_node
+def test_a_finished_import_says_what_it_added_and_how_long_it_took():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const times = { started: "2026-12-18T10:00:00+00:00", finished: "2026-12-18T10:00:02+00:00" };
+        const result = (counts) => ({ counts, task: { name: "Task 3" } });
+        const texts = [
+          job({ kind: "import_images", ...times, result: result({ added: 60, duplicates: 0, refused: 0 }) }),
+          job({ kind: "import_images", ...times, result: result({ added: 0, duplicates: 1, refused: 0 }) }),
+        ].map((item) => mod.jobRow(item).querySelector(".activity-kind").textContent);
+        return texts;
+        """,
+    )
+    assert shown[0].startswith("ImportTask 3: 60 added2 sec")
+    assert shown[1].startswith("ImportTask 3: 0 added, 1 duplicate2 sec")
 
 
 @needs_node

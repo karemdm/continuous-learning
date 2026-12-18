@@ -11,6 +11,8 @@ from typing import Protocol
 
 __all__ = [
     "DOWNLOAD",
+    "IMAGES",
+    "LABELS",
     "MEASURE",
     "SUGGEST",
     "WRITE",
@@ -18,12 +20,15 @@ __all__ = [
     "announce",
     "download_progress",
     "report_download",
+    "stage_progress",
 ]
 
 DOWNLOAD = "download"  # the weights of a model, in bytes
 MEASURE = "measure"  # the measure of a version on the images kept to measure
 WRITE = "write"  # the files of a version (its head, card, answers and order)
 SUGGEST = "suggest"  # the suggestions written in the labels
+IMAGES = "images"  # an import: the files are read and added
+LABELS = "labels"  # an import: the labels of the added images are written
 
 
 class Reporter(Protocol):
@@ -71,3 +76,17 @@ def download_progress(context: Reporter) -> Callable[[int, int], None]:
         A function of the bytes received and the size.
     """
     return partial(report_download, context)
+
+
+def stage_progress(context: Reporter, phase: str, unit: str = "items") -> Callable[[int, int], None]:
+    """Give the function a step of a job reports to, so its count is named and restarts under another name.
+
+    Args:
+        context: where the job reports.
+        phase: the name of the step (``images`` or ``labels``).
+        unit: what the units count.
+
+    Returns:
+        A function of the units done and the units in all.
+    """
+    return partial(context.progress, unit=unit, phase=phase)

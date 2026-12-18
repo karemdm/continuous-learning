@@ -33,6 +33,7 @@ from dataclasses import replace
 from functools import partial
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.phases import LABELS
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats.shape_scan import SHAPE_INVALID, ShapeScan
@@ -204,7 +205,7 @@ def _label_all(
     for done, item in enumerate(items):
         if context.cancelled():
             return tally, True
-        context.progress(done, len(items), "labels")
+        context.progress(done, len(items), "labels", LABELS)
         record = records[item.image_id]
         objects = build_objects(item.planned.shapes, plan.annotation_type, record.width, record.height)
         for reason in objects.refused:
@@ -219,7 +220,7 @@ def _label_all(
             _label_one(labels, project_id, plan, item, objects, item.image_id in taught, tally)
         except AppError:
             tally.refuse(record.name, SHAPE_INVALID)
-    context.progress(len(items), len(items), "labels")
+    context.progress(len(items), len(items), "labels", LABELS)
     return tally, False
 
 

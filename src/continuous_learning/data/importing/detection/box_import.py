@@ -51,6 +51,7 @@ split: ``purpose``, ``per_class``,
 from collections.abc import Sequence
 from functools import partial
 
+from continuous_learning.core.phases import LABELS
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats.box_scan import UNLISTED_IMAGE, BoxScan
@@ -218,7 +219,7 @@ def _label_all(
     for done, item in enumerate(items):
         if context.cancelled():
             return tally, True
-        context.progress(done, len(items), "labels")
+        context.progress(done, len(items), "labels", LABELS)
         if item.image_id not in taught:
             tally.outcomes["reference"] += 1
             tally.reference_boxes += len(item.boxes)
@@ -248,7 +249,7 @@ def _label_all(
         if result.outcome in (KEPT, REPLACED):
             name = records[item.image_id].name
             tally.conflicts.append(_conflict(name, result.previous, result.boxes, result.outcome == KEPT))
-    context.progress(len(items), len(items), "labels")
+    context.progress(len(items), len(items), "labels", LABELS)
     return tally, False
 
 

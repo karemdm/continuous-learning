@@ -1,0 +1,1 @@
+- Activity rows of an import say what the job did ("Task 1: 60 added", "0 added, 1 duplicate") and how long it took, and an import with labels names its two steps (adding the images, then the labels) so the count of the command line never goes back.
