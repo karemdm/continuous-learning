@@ -35,9 +35,13 @@ export async function prepare(s, consent) {
     if (s.imageId !== target) {
       return;
     }
-    if (error?.code === "weights_consent_required" && !consent && (await s.service.consent(error))) {
-      prepare(s, true);
-      return;
+    if (error?.code === "weights_consent_required" && !consent) {
+      s.status = "idle";
+      paint(s);  // nothing is computed while the download question is open: no spinner behind it
+      if (await s.service.consent(error)) {
+        prepare(s, true);
+        return;
+      }
     }
     fail(s, error);
     return;

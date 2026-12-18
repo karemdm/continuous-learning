@@ -5,8 +5,7 @@
 
 import { el } from "../../shell/dom.js";
 import { icon } from "../../shell/icons.js";
-import { writeSetting } from "../../shell/store.js";
-import { DEFAULT_ENGINE, MODE_KEY } from "./sam-config.js";
+import { DEFAULT_ENGINE } from "./sam-config.js";
 import { letGo, takeFocus } from "./sam-helpers.js";
 import { cancelJob, discard, prepare } from "./sam-job.js";
 import { accept } from "./sam-keep.js";
@@ -22,9 +21,6 @@ export function buildSamDom(s) {
   s.boxMark = el("span", { class: "sam-box", hidden: true, "aria-hidden": "true" });
   s.preview = el("canvas", { class: "sam-preview", hidden: true, "aria-hidden": "true" });
   s.surface.append(s.preview, s.boxMark, s.markers);
-  s.pointsButton = el("button", { type: "button", class: "segmented-btn sam-mode", "data-mode": "points" });
-  s.boxButton = el("button", { type: "button", class: "segmented-btn sam-mode", "data-mode": "box" });
-  s.modes = el("div", { class: "segmented sam-modes", role: "group" }, s.pointsButton, s.boxButton);
   s.enginePicker = el("div", { class: "segmented sam-engines", role: "group", hidden: true });
   s.signButton = el("button", { type: "button", class: "btn btn-secondary btn-sm sam-sign", "aria-pressed": "false" });
   s.acceptButton = el("button", { type: "button", class: "btn btn-primary btn-sm sam-accept", disabled: true });
@@ -32,7 +28,7 @@ export function buildSamDom(s) {
   s.strip = el("span", { class: "sam-strip", role: "status", hidden: true });
   s.retryButton = el("button", { type: "button", class: "btn btn-secondary btn-sm sam-retry", hidden: true });
   s.regionButton = el("button", { type: "button", class: "btn btn-link btn-sm sam-region", hidden: true });
-  s.options = el("div", { class: "sam-options", hidden: true }, s.modes, s.enginePicker, s.signButton, s.acceptButton, s.discardButton, s.strip, s.retryButton, s.regionButton);
+  s.options = el("div", { class: "sam-options", hidden: true }, s.enginePicker, s.signButton, s.acceptButton, s.discardButton, s.strip, s.retryButton, s.regionButton);
   s.pillText = el("span", { class: "sam-pill-text" });
   s.pillCancel = el("button", { type: "button", class: "btn btn-ghost btn-sm sam-pill-cancel" });
   s.pillRuns = el("button", { type: "button", class: "btn btn-ghost btn-sm sam-pill-runs", hidden: true });
@@ -53,15 +49,6 @@ export function buildSamDom(s) {
  * @param {Object} s - the state of the tool.
  */
 export function wireSamOptions(s) {
-  s.modes.addEventListener("click", (event) => {
-    const button = event.target.closest(".sam-mode");
-    if (button) {
-      s.mode = button.dataset.mode;
-      writeSetting(MODE_KEY, s.mode);
-      paintOptions(s);
-      letGo(event, button);
-    }
-  });
   s.enginePicker.addEventListener("click", (event) => {
     const button = event.target.closest(".sam-engine");
     if (button && button.dataset.engine !== s.engine) {

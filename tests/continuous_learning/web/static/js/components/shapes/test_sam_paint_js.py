@@ -190,30 +190,6 @@ def test_the_option_strip_is_hidden_unless_the_tool_is_active():
 
 
 @needs_node
-def test_the_option_strip_marks_the_mode_as_pressed():
-    found = run("""
-    const s = await build();
-    s.mode = "box";
-    mod.paintOptions(s);
-    const pressed = () => [s.pointsButton, s.boxButton]
-      .map((button) => button.getAttribute("aria-pressed"));
-    const first = pressed();
-    s.mode = "points";
-    mod.paintOptions(s);
-    return [first, pressed(), s.pointsButton.textContent, s.boxButton.textContent, s.pointsButton.title,
-      s.boxButton.title];
-    """)
-    assert found == [
-        ["false", "true"],
-        ["true", "false"],
-        "ui.sam.mode.points",
-        "ui.sam.mode.box",
-        "ui.sam.mode.points_hint",
-        "ui.sam.mode.box_hint",
-    ]
-
-
-@needs_node
 def test_the_surface_shows_busy_only_while_the_network_works():
     found = run("""
     const s = await build();

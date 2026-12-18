@@ -4,7 +4,7 @@
  */
 
 import { readSetting } from "../../shell/store.js";
-import { DEFAULT_ENGINE, ENGINE_KEY, MODE_KEY } from "./sam-config.js";
+import { DEFAULT_ENGINE, ENGINE_KEY } from "./sam-config.js";
 
 /**
  * Make the state of click-to-segment: the tool, the image, the prompts, the candidates and the job that encodes the image.
@@ -29,7 +29,6 @@ export function createState(host) {
     candidates: [],
     chosen: 0,
     best: null,
-    mode: readSetting(MODE_KEY, "points") === "box" ? "box" : "points",
     negative: false,
     /** The networks the server offers (`{component, label, licence, research_only}`) and the one in use. */
     engines: [],

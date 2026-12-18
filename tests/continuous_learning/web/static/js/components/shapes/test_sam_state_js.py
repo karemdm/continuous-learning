@@ -114,35 +114,23 @@ def test_a_fresh_state_starts_on_select_with_no_image_prompt_or_candidate():
 
 
 @needs_node
-def test_a_fresh_state_uses_points_and_the_default_engine():
+def test_a_fresh_state_uses_the_default_engine():
     found = run("""
     const s = mod.createState(makeHost());
-    return [s.mode, s.engine];
+    return s.engine;
     """)
-    assert found == ["points", "sam21"]
+    assert found == "sam21"
 
 
 @needs_node
-def test_the_kept_settings_come_back_in_a_new_state():
+def test_the_kept_engine_comes_back_in_a_new_state():
     found = run("""
     const { writeSetting } = await import(URLS.store);
-    writeSetting("sam_mode", "box");
     writeSetting("sam_engine", "mobilesam");
     const s = mod.createState(makeHost());
-    return [s.mode, s.engine];
+    return s.engine;
     """)
-    assert found == ["box", "mobilesam"]
-
-
-@needs_node
-def test_a_kept_mode_that_is_not_known_falls_back_to_the_default():
-    found = run("""
-    const { writeSetting } = await import(URLS.store);
-    writeSetting("sam_mode", "lasso");
-    const s = mod.createState(makeHost());
-    return s.mode;
-    """)
-    assert found == "points"
+    assert found == "mobilesam"
 
 
 @needs_node

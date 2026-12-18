@@ -78,10 +78,6 @@ function onPointerUp(s, event) {
     }
     return;
   }
-  if (s.mode === "box" && s.host.coarse()) {
-    paintMarkers(s);
-    return;  // on a finger in Box a tap does nothing: the box is a drag
-  }
   const [x, y] = done.start;
   if (x < 0 || y < 0 || x > 1 || y > 1) {
     return;
