@@ -10,7 +10,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_edits import TaskEdits, without_images
-from continuous_learning.projects.task_models import Task
+from continuous_learning.projects.task_models import Task, jobs_of
 from continuous_learning.projects.tasks import Tasks
 
 
@@ -91,7 +91,7 @@ def test_a_new_task_from_images_is_checked_before_anything_changes(setup):
 def test_without_images_keeps_the_order_and_drops_the_empty_tasks():
     one = Task(1, "a", "t", 1, ("x", "y"), job_states=((2, "done"),))
     two = Task(2, "b", "t", None, ("z",))
-    assert without_images([one, two], {"y", "z"}) == [Task(1, "a", "t", 1, ("x",))]
+    assert without_images([one, two], {"y", "z"}) == [Task(1, "a", "t", 1, ("x",), job_lengths=(1,))]
     assert without_images([one, two], set()) == [one, two]
 
 
@@ -108,6 +108,16 @@ def test_images_move_to_the_end_of_a_task_and_leave_theirs(setup):
     assert edits.move_images(pid, 2, [image_id(4)]) == moved  # already there: nothing changes
     edits.move_images(pid, 2, [image_id(2), image_id(3)])
     assert [item.id for item in tasks.load(pid)] == [2]
+
+
+def test_moving_an_image_out_of_a_job_leaves_the_later_jobs_with_their_images(setup):
+    tasks, pid = setup
+    edits = TaskEdits(tasks)
+    edits.set_job_state(pid, 1, 2, "done")
+    edits.create_from(pid, [image_id(1)], "Other")
+    jobs = jobs_of(tasks.get(pid, 1))
+    assert [job.images for job in jobs] == [(image_id(2),), (image_id(3), image_id(4)), (image_id(5),)]
+    assert tasks.get(pid, 1).job_states == ((2, "done"),)
 
 
 def test_a_move_to_a_missing_task_or_of_an_unknown_image_changes_nothing(setup):

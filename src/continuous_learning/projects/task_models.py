@@ -2,7 +2,7 @@
 
 import re
 import unicodedata
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -58,6 +58,8 @@ class Task:
         incomplete: True when the upload was cut off, so images may be missing.
         touched: ISO time (UTC) of the last batch of an open task; empty once closed.
         job_states: ``(job number, state)`` of the jobs the person marked; a job not listed is ``new``.
+        job_lengths: how many images each job has, in order; empty (a task saved before jobs kept their
+            images) means chunks of ``job_size``.
     """
 
     id: int
@@ -69,6 +71,7 @@ class Task:
     incomplete: bool = False
     touched: str = ""
     job_states: tuple[tuple[int, JobState], ...] = ()
+    job_lengths: tuple[int, ...] = ()
 
     def to_json(self) -> JsonObject:
         """Give the task as it is saved.
@@ -85,6 +88,7 @@ class Task:
             "incomplete": self.incomplete,
             "touched": self.touched,
             "job_states": {str(number): state for number, state in self.job_states},
+            "job_lengths": list(self.job_lengths),
             "images": list(self.images),
         }
 
@@ -107,6 +111,9 @@ class Task:
         states = data.get("job_states") or {}
         if not isinstance(states, dict):
             raise TypeError("job_states")
+        lengths = data.get("job_lengths") or []
+        if not isinstance(lengths, list):
+            raise TypeError("job_lengths")
         return cls(
             id=int(data["id"]),
             name=str(data["name"]),
@@ -117,6 +124,7 @@ class Task:
             incomplete=bool(data.get("incomplete", False)),
             touched=str(data.get("touched", "")),
             job_states=tuple(sorted((int(key), check_job_state(value)) for key, value in states.items())),
+            job_lengths=tuple(int(item) for item in lengths),
         )
 
 
@@ -242,8 +250,25 @@ def default_name(tasks: Iterable[Task]) -> str:
     return f"Task {max(numbers, default=0) + 1}"
 
 
+def job_lengths(task: Task) -> tuple[int, ...]:
+    """Give how many images each job of a task has.
+
+    Args:
+        task: the task.
+
+    Returns:
+        The stored sizes when they add up to the images of the task, else chunks of ``job_size`` (one job
+        when it is None); none for a task without images.
+    """
+    total = len(task.images)
+    if task.job_lengths and sum(task.job_lengths) == total and all(task.job_lengths):
+        return task.job_lengths
+    size = task.job_size or total
+    return tuple(min(size, total - start) for start in range(0, total, size)) if total else ()
+
+
 def jobs_of(task: Task) -> list[TaskJob]:
-    """Compute the jobs of a task: chunks of ``job_size`` images (one job when ``job_size`` is None).
+    """Compute the jobs of a task from the sizes of its jobs (``job_lengths``).
 
     Args:
         task: the task.
@@ -251,12 +276,12 @@ def jobs_of(task: Task) -> list[TaskJob]:
     Returns:
         Its jobs in order; none for a task without images.
     """
-    total = len(task.images)
-    size = task.job_size or total
-    return [
-        TaskJob(number, start + 1, min(start + size, total), task.images[start : start + size])
-        for number, start in enumerate(range(0, total, size), 1)
-    ]
+    jobs: list[TaskJob] = []
+    start = 0
+    for number, length in enumerate(job_lengths(task), 1):
+        jobs.append(TaskJob(number, start + 1, start + length, task.images[start : start + length]))
+        start += length
+    return jobs
 
 
 def job_of(task: Task, number: int) -> TaskJob:
@@ -272,13 +297,66 @@ def job_of(task: Task, number: int) -> TaskJob:
     Raises:
         TaskJobNotFound: if the task has no such job.
     """
-    total = len(task.images)
-    size = task.job_size or total
-    count = -(-total // size) if size else 0
-    if not 1 <= number <= count:
-        raise TaskJobNotFound(task.id, number, count)
-    start = (number - 1) * size
-    return TaskJob(number, start + 1, min(start + size, total), task.images[start : start + size])
+    jobs = jobs_of(task)
+    if not 1 <= number <= len(jobs):
+        raise TaskJobNotFound(task.id, number, len(jobs))
+    return jobs[number - 1]
+
+
+def without_task_images(task: Task, gone: Collection[str]) -> Task:
+    """Take images out of a task: each job keeps the images it had, minus the ones that left.
+
+    A job left without images goes away with its state, and the later jobs (and their states) move up by
+    one; no job takes images from another.
+
+    Args:
+        task: the task.
+        gone: the ids of the images that leave; ids the task does not hold are ignored.
+
+    Returns:
+        The changed copy of the task (the same task when none of its images leave).
+    """
+    if not any(item in gone for item in task.images):
+        return task
+    states = dict(task.job_states)
+    images: list[str] = []
+    lengths: list[int] = []
+    kept_states: list[tuple[int, JobState]] = []
+    for job in jobs_of(task):
+        left = [item for item in job.images if item not in gone]
+        if not left:
+            continue
+        images.extend(left)
+        lengths.append(len(left))
+        if job.n in states:
+            kept_states.append((len(lengths), states[job.n]))
+    return replace(task, images=tuple(images), job_lengths=tuple(lengths), job_states=tuple(kept_states))
+
+
+def with_task_images(task: Task, added: Sequence[str]) -> Task:
+    """Append images to a task: they fill its last job while that job is ``new``, then start new jobs.
+
+    A job the person marked (in progress or done) never gets images that were not in it.
+
+    Args:
+        task: the task.
+        added: the ids to append, in order (the caller left out the ones the task has).
+
+    Returns:
+        The changed copy of the task.
+    """
+    lengths = list(job_lengths(task))
+    left = len(added)
+    if lengths and job_state(task, len(lengths)) == "new":
+        room = left if task.job_size is None else max(task.job_size - lengths[-1], 0)
+        taken = min(room, left)
+        lengths[-1] += taken
+        left -= taken
+    while left:
+        size = min(task.job_size or left, left)
+        lengths.append(size)
+        left -= size
+    return replace(task, images=task.images + tuple(added), job_lengths=tuple(lengths))
 
 
 def job_counts(task: Task, labeled: Collection[str], references: Collection[str] = ()) -> list[JobCount]:
@@ -363,33 +441,6 @@ def with_job_state(task: Task, number: int, state: JobState) -> Task:
     if state != "new":
         states[number] = state
     return replace(task, job_states=tuple(sorted(states.items())))
-
-
-def fit_job_states(
-    task: Task, removed_job: int | None = None, states: tuple[tuple[int, JobState], ...] | None = None
-) -> Task:
-    """Keep the job states in step with the jobs after the images of a task changed.
-
-    States stay with their job number; a removed job takes its state with it and the later ones move up by
-    one, as the jobs do. States of numbers the task no longer has are dropped.
-
-    Args:
-        task: the task, with its images as they are now.
-        removed_job: the number of a job whose images were deleted, or None.
-        states: the states to start from (the ones before the change), or None for the states of ``task``.
-
-    Returns:
-        The task with the states that still apply.
-    """
-    count = len(jobs_of(task)) if task.images else 0
-    kept: list[tuple[int, JobState]] = []
-    for number, state in task.job_states if states is None else states:
-        if removed_job is not None and number == removed_job:
-            continue
-        moved = number - 1 if removed_job is not None and number > removed_job else number
-        if moved <= count:
-            kept.append((moved, state))
-    return replace(task, job_states=tuple(kept))
 
 
 def unique_name(name: str, tasks: Iterable[Task]) -> str:
