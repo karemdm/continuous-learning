@@ -19,9 +19,9 @@ def test_the_timings_let_the_tool_say_it_is_computing_before_it_polls_again():
 def test_the_setting_keys_and_the_default_engine_are_the_ones_the_tool_keeps():
     found = node_run(
         MODULE,
-        "return [mod.MODE_KEY, mod.KEEP_KEY, mod.ENGINE_KEY, mod.DEFAULT_ENGINE];",
+        "return [mod.MODE_KEY, mod.ENGINE_KEY, mod.DEFAULT_ENGINE];",
     )
-    assert found == ["sam_mode", "sam_keep", "sam_engine", "sam21"]
+    assert found == ["sam_mode", "sam_engine", "sam21"]
 
 
 @needs_node

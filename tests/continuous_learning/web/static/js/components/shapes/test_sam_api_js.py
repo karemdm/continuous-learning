@@ -342,11 +342,12 @@ def test_accept_and_discard_of_the_api_act_on_the_current_candidate_and_prompts(
     const api = mod.samActApi(s);
     s.candidates = [{ area: 0.1, bits: bitsOf(0, 0, 3, 3) }];
     const kept = api.accept();
+    await settle();
     s.points = [{ point: [0.5, 0.5], positive: true }];
     const dropped = api.discard();
     return [kept, dropped, log.commits.length, log.say];
     """)
-    assert found == [True, True, 1, ["ui.sam.accepted", "ui.sam.discarded"]]
+    assert found == [True, True, 1, ["ui.sam.accepted_polygon", "ui.sam.discarded"]]
 
 
 @needs_node

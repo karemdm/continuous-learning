@@ -988,7 +988,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   those (four visible without scrolling). *Draw* mode is a full-screen canvas with a bottom tool bar and classes in a
   bottom sheet. On the segmentation types the options of the tool in use sit in a row over the bottom bar (polygon:
   Add, Cut and Snap to edges; brush and eraser: the size slider with S, M and L, and Paint under the finger;
-  click-to-segment: Points or Box, Mask or Polygon, Accept and Discard), all 44 px targets; Fill holes is in the "more"
+  click-to-segment: Points or Box, Accept and Discard), all 44 px targets; Fill holes is in the "more"
   menu. A finger paints with the ring 56 px above it (below it within 56 px of the top of the canvas); two fingers
   pinch and pan and never draw.
 - **Reserved keys**: letters `V B P R S E N` for tools, digits stay for classes, `Alt+1` to `Alt+9` for tools when the
@@ -1236,11 +1236,12 @@ success or danger, and a click on a marker removes it. Dragging more than 4 px d
 `--prompt-box` line in the same sandwich); "Points | Box" in the option strip picks what a drag means and a phone
 gets a "+/-" toggle for the next tap, back to "+" after each mask. The candidates (Part, Piece, Whole) show as 64 px
 thumbnails beside the prompts (a strip at the bottom on a phone); `,` and `.` walk them and "Best guess" marks one only
-when every candidate has a predicted IoU, never the number. `Enter` or Accept keeps the mask as a label of the
-person (a new object, without touching the others); "Network: SAM 2.1 | MobileSAM (fast)" in the option strip (each button with the licence of its weights as a chip; switching
-prepares the image again and keeps the points) and "Keep as: Mask | Polygon" in the option strip (a setting of the
-tool, kept between sessions) makes it a polygon instead, one per part of the mask, simplified with a tolerance of
-0.5 px, and Simplify then starts from the traced outline,
+when every candidate has a predicted IoU, never the number. `Enter` or Accept keeps the candidate as polygons of
+the person, the same rule as an accepted suggestion: one new object per separate part (specks left out), simplified
+with a tolerance of 0.5 px, the first one selected, without touching the others; Simplify then starts from the
+traced outline. A press on the image moves the focus to the canvas, so `Enter` accepts even right after a click on
+a button. "Network: SAM 2.1 | MobileSAM (fast)" in the option strip (each button with the licence of its weights as
+a chip; switching prepares the image again and keeps the points),
 `Esc` or Discard drops the prompts, `Backspace` removes the last prompt and the tool stays for the next object. A
 mask over 80% of the image shows a strip that suggests a negative click or the brush. The image is encoded once
 (a job on the device lane): a pill says "Computing the image (first time, about N s)" or "a few seconds" before it

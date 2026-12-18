@@ -19,6 +19,16 @@ function onContextMenu(s, event) {
 }
 
 /**
+ * Move the focus to the canvas: a press of this tool cancels the default of the mouse, which would have taken the
+ * focus off the button pressed last (the tool in the rail), and Enter on a focused button presses it instead of
+ * accepting the candidate.
+ * @param {Object} s - the state of the tool.
+ */
+function takeFocus(s) {
+  s.host.frame?.focus?.({ preventScroll: true });
+}
+
+/**
  * Press: a marker is removed, any other press starts a click or a box.
  * @param {Object} s - the state of the tool.
  * @param {PointerEvent} event - the press.
@@ -27,6 +37,7 @@ function onPointerDown(s, event) {
   if (!active(s) || (event.button !== 0 && event.button !== 2)) {
     return;
   }
+  takeFocus(s);
   const marker = event.target.closest(".sam-marker");
   if (marker) {
     event.preventDefault();

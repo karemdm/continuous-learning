@@ -7,8 +7,9 @@
  * masks (`POST .../ml/sam/decode`, SAM 2.1 in a warm worker): one or two prompts give three candidates, smallest
  * first ("Part", "Piece", "Whole"), shown in a popover; `,` and `.` walk them; "Best guess" marks the one the
  * network rates highest, only when it rated them all. The current candidate is a preview on the canvas, never a
- * label: Enter (or Accept) keeps it as a mask of the person, Esc drops the prompts, Backspace removes the last one.
- * A label of the person is never changed: an accepted mask is a new object.
+ * label: Enter (or Accept) keeps it as polygons of the person, one per separate part (specks left out), as an
+ * accepted suggestion; Esc drops the prompts, Backspace removes the last one. A label of the person is never
+ * changed: each accepted polygon is a new object.
  *
  * The encoder runs once per image (`POST .../ml/sam/prepare`, a job on the device lane): while it runs a pill says
  * so, with Cancel; clicks wait as hollow markers and are decoded when it is done. The next image is prepared ahead.

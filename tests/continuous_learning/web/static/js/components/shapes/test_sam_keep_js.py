@@ -94,40 +94,16 @@ def run(body: str) -> object:
 
 
 @needs_node
-def test_accept_keeps_the_chosen_candidate_as_a_mask_of_the_current_class():
-    found = run("""
-    const s = ready(await build({ shapes: () => [{ id: "old" }] }));
-    s.candidates = [{ area: 0.1, png: "PNG", bits: bitsOf(2, 4, 10, 5) }];
-    s.points = [{ point: [0.5, 0.5], positive: true }];
-    const kept = mod.accept(s);
-    const commit = log.commits[0];
-    const made = commit.list[1];
-    return { kept, kind: commit.kind, select: commit.select, ids: commit.list.map((item) => item.id),
-      shape: [made.kind, made.class_id, made.source, made.bbox, made.area, made.bits.count],
-      points: s.points, candidates: s.candidates, say: log.say };
-    """)
-    assert found == {
-        "kept": True,
-        "kind": "mask",
-        "select": "m1",
-        "ids": ["old", "m1"],
-        "shape": ["mask", "c1", "human", [0.02, 0.04, 0.1, 0.05], 0.005, 50],
-        "points": [],
-        "candidates": [],
-        "say": ["ui.sam.accepted"],
-    }
-
-
-@needs_node
 def test_accept_keeps_the_candidate_the_person_chose_among_several():
     found = run("""
     const s = ready(await build());
-    s.candidates = [{ area: 0.1, bits: bitsOf(0, 0, 2, 2) }, { area: 0.3, bits: bitsOf(0, 0, 6, 6) }];
+    s.candidates = [{ area: 0.1, png: "A", bits: bitsOf(0, 0, 2, 2) },
+      { area: 0.3, png: "B", bits: bitsOf(0, 0, 6, 6) }];
     s.chosen = 1;
     mod.accept(s);
-    return log.commits[0].list[0].bits.count;
+    return log.outlines[0].png;
     """)
-    assert found == 36
+    assert found == "B"
 
 
 @needs_node
@@ -155,10 +131,9 @@ def test_accept_asks_for_a_class_when_there_is_none():
 
 
 @needs_node
-def test_accept_as_polygon_asks_the_server_for_the_outline_and_adds_the_polygons():
+def test_accept_asks_the_server_for_the_outline_and_adds_the_polygons():
     found = run("""
     const s = ready(await build({ shapes: () => [{ id: "old" }], newId: () => "p1" }));
-    s.keep = "polygon";
     s.candidates = [{ area: 0.1, png: "PNG", bits: bitsOf(0, 0, 3, 3) }];
     s.points = [{ point: [0.5, 0.5], positive: true }];
     const kept = mod.accept(s);
@@ -186,25 +161,23 @@ def test_accept_as_polygon_asks_the_server_for_the_outline_and_adds_the_polygons
 
 
 @needs_node
-def test_accept_as_polygon_adds_one_object_per_part_with_its_own_id():
+def test_accept_adds_one_object_per_part_with_its_own_id():
     found = run("""
     const s = ready(await build({ newId: () => "o3" }));
-    s.keep = "polygon";
     s.candidates = [{ area: 0.1, png: "PNG", bits: bitsOf(0, 0, 3, 3) }];
     s.service.outline = async () => ({ polygons: [SQUARE, SQUARE] });
     mod.accept(s);
     await settle();
     const commit = log.commits[0];
-    return [commit.list.map((item) => item.id), commit.select];
+    return [commit.list.map((item) => item.id), commit.select, log.say];
     """)
-    assert found == [["o3", "o4"], "o3"]
+    assert found == [["o3", "o4"], "o3", ["ui.sam.accepted_polygon"]]
 
 
 @needs_node
 def test_a_second_accept_while_the_outline_is_asked_does_nothing():
     found = run("""
     const s = ready(await build());
-    s.keep = "polygon";
     s.candidates = [{ area: 0.1, png: "PNG", bits: bitsOf(0, 0, 3, 3) }];
     mod.accept(s);
     const again = mod.accept(s);
@@ -218,7 +191,6 @@ def test_a_second_accept_while_the_outline_is_asked_does_nothing():
 def test_a_failed_outline_says_so_and_keeps_the_candidate():
     found = run("""
     const s = ready(await build());
-    s.keep = "polygon";
     s.candidates = [{ area: 0.1, png: "PNG", bits: bitsOf(0, 0, 3, 3) }];
     s.service.outline = async () => { throw Object.assign(new Error("Busy"), { code: "busy" }); };
     mod.accept(s);
@@ -232,7 +204,6 @@ def test_a_failed_outline_says_so_and_keeps_the_candidate():
 def test_an_outline_error_without_a_code_gives_the_plain_failure_text():
     found = run("""
     const s = ready(await build());
-    s.keep = "polygon";
     s.candidates = [{ area: 0.1, png: "PNG", bits: bitsOf(0, 0, 3, 3) }];
     s.service.outline = async () => { throw new Error("offline"); };
     mod.accept(s);
@@ -246,7 +217,6 @@ def test_an_outline_error_without_a_code_gives_the_plain_failure_text():
 def test_an_outline_without_polygons_is_a_failure_and_the_candidate_stays():
     found = run("""
     const s = ready(await build());
-    s.keep = "polygon";
     s.candidates = [{ area: 0.1, png: "PNG", bits: bitsOf(0, 0, 3, 3) }];
     s.service.outline = async () => ({ polygons: [] });
     mod.accept(s);
@@ -260,7 +230,6 @@ def test_an_outline_without_polygons_is_a_failure_and_the_candidate_stays():
 def test_an_outline_that_arrives_after_the_image_changed_is_dropped():
     found = run("""
     const s = ready(await build());
-    s.keep = "polygon";
     s.candidates = [{ area: 0.1, png: "PNG", bits: bitsOf(0, 0, 3, 3) }];
     let release;
     s.service.outline = () => new Promise((done) => { release = done; });
@@ -277,7 +246,6 @@ def test_an_outline_that_arrives_after_the_image_changed_is_dropped():
 def test_an_outline_that_arrives_after_new_prompts_were_decoded_is_dropped():
     found = run("""
     const s = ready(await build());
-    s.keep = "polygon";
     s.candidates = [{ area: 0.1, png: "PNG", bits: bitsOf(0, 0, 3, 3) }];
     let release;
     s.service.outline = () => new Promise((done) => { release = done; });
