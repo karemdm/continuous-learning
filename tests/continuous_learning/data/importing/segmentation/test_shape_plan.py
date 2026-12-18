@@ -266,7 +266,7 @@ class StopWhileLabelling:
     def __init__(self):
         self.labelled = 0
 
-    def progress(self, done, total, unit="images"):
+    def progress(self, done, total, unit="images", phase=None):
         if unit == "labels":
             self.labelled = done
 

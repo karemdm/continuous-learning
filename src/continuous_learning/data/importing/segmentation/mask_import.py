@@ -24,6 +24,7 @@ import numpy as np
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.phases import LABELS
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats.shape_scan import mask_values
@@ -222,7 +223,7 @@ def run_label_masks(
         if context.cancelled():
             cancelled = True
             break
-        context.progress(done, len(items), UNIT)
+        context.progress(done, len(items), UNIT, LABELS)
         try:
             if image_id in taught:
                 outcomes["taught"] += 1
@@ -247,7 +248,7 @@ def run_label_masks(
             continue
         outcomes[result.outcome] += 1
     if not cancelled:
-        context.progress(len(items), len(items), UNIT)
+        context.progress(len(items), len(items), UNIT, LABELS)
     counted = (SET, REPLACED, KEPT, SAME, "taught", "reference", "objects", "reference_objects", "unreadable")
     return {
         "labels": {key: outcomes[key] for key in counted},

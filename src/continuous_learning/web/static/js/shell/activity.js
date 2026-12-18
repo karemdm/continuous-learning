@@ -10,7 +10,7 @@
 import { createPopover } from "../components/popover.js";
 import { api, codeText, quietly } from "./api.js";
 import { el } from "./dom.js";
-import { formatDate } from "./format.js";
+import { formatDate, formatDuration } from "./format.js";
 import { t } from "./i18n.js";
 import { modelsHref, projectHref } from "./routes.js";
 
@@ -107,6 +107,37 @@ function stateText(job) {
 }
 
 /**
+ * Say what a finished import did, so rows of one project do not look alike: the task, how many images it added and,
+ * when there are some, how many were duplicates or refused. ("60 added", "0 added, 1 duplicate").
+ * @param {Object} job - the job of the API.
+ * @returns {string} the text, or "" for a job that is not a finished import.
+ */
+function importResult(job) {
+  const counts = job.result?.counts;
+  if (job.kind !== "import_images" || job.state !== "done" || !counts) {
+    return "";
+  }
+  const parts = [t("ui.activity.result.added", { count: counts.added ?? 0 })];
+  if (counts.duplicates > 0) parts.push(t("ui.activity.result.duplicates", { count: counts.duplicates }));
+  if (counts.refused > 0) parts.push(t("ui.activity.result.refused", { count: counts.refused }));
+  const task = job.result.task?.name;
+  return `${task ? `${task}: ` : ""}${parts.join(", ")}`;
+}
+
+/**
+ * Say how long a finished job took.
+ * @param {{state: string, started?: string|null, finished?: string|null}} job - the job of the API.
+ * @returns {string} for example "2 s", or "" when it did not finish or the times are unknown.
+ */
+function rowDuration(job) {
+  if (job.state !== "done" || !job.started || !job.finished) {
+    return "";
+  }
+  const seconds = (Date.parse(job.finished) - Date.parse(job.started)) / 1000;
+  return seconds >= 0 ? formatDuration(seconds) : "";
+}
+
+/**
  * Build the row of one job.
  * @param {Object} job - the job of the API.
  * @returns {HTMLElement} the list item.
@@ -116,6 +147,8 @@ export function jobRow(job) {
   const name = href ? el("a", { href, "data-activity-link": "", text: jobName(job) }) : el("span", { text: jobName(job) });
   const details = [
     rowPhase(job) ? el("span", { class: "activity-phase muted", text: rowPhase(job) }) : null,
+    importResult(job) ? el("span", { class: "activity-phase", text: importResult(job) }) : null,
+    rowDuration(job) ? el("span", { class: "activity-phase muted", text: rowDuration(job) }) : null,
     job.resumed > 0 && ACTIVE.includes(job.state) ? el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") }) : null,
     job.finished ? el("span", { class: "activity-phase muted", text: formatDate(job.finished) }) : null,
     job.state === "failed" && job.error_code ? el("span", { class: "activity-phase activity-error", text: codeText(job.error_code, job.error_params) }) : null,

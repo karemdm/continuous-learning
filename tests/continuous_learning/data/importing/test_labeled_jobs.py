@@ -25,6 +25,7 @@ class FakeImages:
 
     def ingest(self, project_id, candidates, progress, cancelled, ignored, detect_masks, placed):
         self.calls.append((project_id, candidates, ignored, detect_masks))
+        progress(2, 5)
         report = ImportReport()
         report.resolved = {index: f"i{index:04d}" for index, _ in enumerate(candidates)}
         report.cancelled = self.cancelled
@@ -49,7 +50,7 @@ def test_a_purpose_or_a_count_no_import_accepts_is_refused():
 
 
 def test_the_labels_are_set_after_the_ingest_and_a_cancel_of_either_step_is_reported():
-    context = SimpleNamespace(progress=None, cancelled=lambda: False)
+    context = SimpleNamespace(progress=lambda *args, **kwargs: None, cancelled=lambda: False)
     images = FakeImages(cancelled=False)
     report, tally = ingest_then_label(images, "p0001", ["a", "b"], None, context, stop_labelling)
     assert tally == ["i0000", "i0001"] and report.cancelled
@@ -103,3 +104,12 @@ def test_the_job_shows_the_type_the_conflicts_and_the_split():
     }
     shown = labeled_params({}, None, "detection", False, "teach_all", 1, 0)
     assert shown["conflicts"] == "keep" and shown["labeled"] == 1
+
+
+def test_the_images_and_the_labels_report_under_their_own_step_so_the_count_does_not_go_back():
+    reported = []
+    context = SimpleNamespace(
+        progress=lambda *args, **kwargs: reported.append((args, kwargs)), cancelled=lambda: False
+    )
+    ingest_then_label(FakeImages(cancelled=False), "p0001", ["a"], None, context, keep_labelling)
+    assert reported == [((2, 5), {"unit": "items", "phase": "images"})]

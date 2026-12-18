@@ -52,6 +52,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 
+from continuous_learning.core.phases import IMAGES, LABELS, stage_progress
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import load_groups
@@ -190,7 +191,7 @@ def _label_all(
         if context.cancelled():
             tally["pending"] = len(chosen) - done
             return tally, conflicts, True, used
-        context.progress(done, len(chosen), "labels")
+        context.progress(done, len(chosen), "labels", LABELS)
         if image_id not in taught:
             tally["reference"] += 1
             labels.import_reference(
@@ -210,7 +211,7 @@ def _label_all(
             label = record.name if record is not None else image_id
             before, after = names.get(result.previous, ""), names.get(item.class_id, "")
             conflicts.append(_conflict(label, before, after, result.outcome == KEPT))
-    context.progress(len(chosen), len(chosen), "labels")
+    context.progress(len(chosen), len(chosen), "labels", LABELS)
     return tally, conflicts, False, used
 
 
@@ -273,7 +274,7 @@ def run_import_labeled(
     report = images.ingest(
         project_id,
         plan.candidates,
-        context.progress,
+        stage_progress(context, IMAGES),
         context.cancelled,
         plan.ignored,
         plan.detect_masks,
