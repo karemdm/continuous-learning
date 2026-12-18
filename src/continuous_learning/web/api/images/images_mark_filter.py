@@ -38,7 +38,8 @@ class MarkFilter:
         images: the image store (the import order of a list without other limits).
         labels: the label store (the ``rev`` a check must still match).
         flagged: True or False to keep the flagged images or the others; None for no filter.
-        checked: True or False to keep the checked images or the others; None for no filter.
+        checked: True to keep the checked images, False the labelled images not checked yet (as the count of
+            the chip); None for no filter.
         geometry: True or False to keep the images with geometry issues or the others; None for no filter.
         checks: the ignored geometry issues and the thresholds of the projects.
         notes: True or False to keep the images with an open note or the others; None for no filter.
@@ -74,6 +75,7 @@ class MarkFilter:
             return only
         flags = self.store.flags(project_id)
         checks = self._checks(project_id, annotation_type) if self.checked is not None else {}
+        labelled = self.labels.revisions(project_id, annotation_type) if self.checked is False else {}
         issues = self._issues(project_id, annotation_type) if self.geometry is not None else frozenset()
         noted = self._noted(project_id, annotation_type) if self.notes is not None else frozenset()
         return tuple(
@@ -81,6 +83,7 @@ class MarkFilter:
             for image in (self.images.load(project_id) if only is None else only)
             if (self.flagged is None or (image in flags) == self.flagged)
             and (self.checked is None or (image in checks) == self.checked)
+            and (self.checked is not False or image in labelled)
             and (self.geometry is None or (image in issues) == self.geometry)
             and (self.notes is None or (image in noted) == self.notes)
         )

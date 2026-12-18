@@ -19,12 +19,36 @@ import { FLAG_NOTE_MAX, NO_MARKS, applyFlagChange, marksChosen, paintTileFlag, r
 import { paintTileTags } from "../image-tags.js";
 import { gridScope } from "./data-state.js";
 
-/** The chips of the filter: what each asks for, and the key of its name and of its count in `readMarks`. */
+/** The chips of the filter: what each asks for, the keys of its name and tooltip, and its count. */
 export const CHIPS = [
-  { id: "flagged", marks: { flagged: true }, text: "ui.flags.filter_flagged", count: "flagged" },
-  { id: "checked", marks: { checked: true }, text: "ui.flags.filter_checked", count: "checked" },
-  { id: "not_checked", marks: { checked: false }, text: "ui.flags.filter_not_checked", count: "not_checked" },
-  { id: "notes", marks: { notes: true }, text: "ui.notes.filter", count: "open_notes" },
+  {
+    id: "flagged",
+    marks: { flagged: true },
+    text: "ui.flags.filter_flagged",
+    help: "ui.flags.filter_flagged_help",
+    count: "flagged",
+  },
+  {
+    id: "checked",
+    marks: { checked: true },
+    text: "ui.flags.filter_checked",
+    help: "ui.flags.filter_checked_help",
+    count: "checked",
+  },
+  {
+    id: "not_checked",
+    marks: { checked: false },
+    text: "ui.flags.filter_not_checked",
+    help: "ui.flags.filter_not_checked_help",
+    count: "not_checked",
+  },
+  {
+    id: "notes",
+    marks: { notes: true },
+    text: "ui.notes.filter",
+    help: "ui.notes.filter_help",
+    count: "open_notes",
+  },
 ];
 
 /**
@@ -44,7 +68,9 @@ export function markDecorate(cell, image) {
 export function buildFlags(s) {
   const { q } = s;
   s.markChips = CHIPS.map((chip) => {
-    const button = el("button", { type: "button", class: "chip flag-chip", "data-marks": chip.id, "aria-pressed": "false", title: t("ui.flags.filter_help") }, el("span", { class: "flag-chip-text" }));
+    const attributes = { type: "button", class: "chip flag-chip", "data-marks": chip.id };
+    const text = el("span", { class: "flag-chip-text" });
+    const button = el("button", { ...attributes, "aria-pressed": "false", title: t(chip.help) }, text);
     button.addEventListener("click", () => toggleChip(s, chip));
     return { chip, button };
   });
@@ -108,7 +134,7 @@ function paintChips(s) {
     const count = s.markCounts?.[chip.count];
     const name = t(chip.text);
     button.querySelector(".flag-chip-text").textContent = count === undefined ? name : t("ui.flags.filter_count", { name, number: formatNumber(count) });
-    button.title = t(chip.marks.notes ? "ui.notes.filter_help" : "ui.flags.filter_help");
+    button.title = t(chip.help);
     button.setAttribute("aria-pressed", String(chipPressed(s, chip)));
   }
   paintIssues(s);

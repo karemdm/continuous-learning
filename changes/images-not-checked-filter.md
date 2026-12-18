@@ -1,0 +1,1 @@
+- Images: Not checked lists only the labeled images its count holds, and each flag chip has its own short tooltip.
