@@ -31,9 +31,9 @@ def test_numbers_have_no_trailing_zeros_or_exponents():
     assert pixels(12.34567891) == 12.345679
 
 
-def test_coco_lists_every_image_with_pixel_boxes_and_the_classes_from_one():
+def test_coco_lists_every_labeled_image_with_pixel_boxes_and_the_classes_from_one():
     data = json.loads(coco_boxes_text(IMAGES, CLASSES, "Tiles"))
-    assert [item["file_name"] for item in data["images"]] == ["a.jpg", "b.jpg", "c.jpg"]
+    assert [item["file_name"] for item in data["images"]] == ["a.jpg", "b.jpg"]  # c.jpg is still to label
     assert data["categories"] == [{"id": 1, "name": "Crack"}, {"id": 2, "name": 'Say "hi"'}]
     first, second = data["annotations"]
     assert first["bbox"] == [10.0, 10.0, 30.0, 20.0] and first["category_id"] == 1 and first["area"] == 600.0
@@ -65,14 +65,14 @@ def test_the_yaml_of_a_split_points_each_part_at_its_images():
     )
 
 
-def test_cvat_writes_the_labels_and_the_boxes_in_pixels():
+def test_cvat_writes_the_labels_and_the_boxes_in_pixels_of_the_labeled_images():
     text = cvat_boxes_text(IMAGES, CLASSES, "Tiles", "2026-12-01T10:00:00+00:00")
     assert text.startswith('<?xml version="1.0" encoding="utf-8"?>\n<annotations>')
     root = ElementTree.fromstring(text)
     assert [item.text for item in root.findall("./meta/task/labels/label/name")] == ["Crack", 'Say "hi"']
-    assert root.find("./meta/task/size").text == "3"
+    assert root.find("./meta/task/size").text == "2"
     pictures = root.findall("image")
-    assert [item.attrib["name"] for item in pictures] == ["a.jpg", "b.jpg", "c.jpg"]
+    assert [item.attrib["name"] for item in pictures] == ["a.jpg", "b.jpg"]  # c.jpg is still to label
     boxes = pictures[0].findall("box")
     assert (
         boxes[0].attrib["label"] == "Crack"
@@ -80,7 +80,7 @@ def test_cvat_writes_the_labels_and_the_boxes_in_pixels():
         and boxes[0].attrib["xbr"] == "40"
     )
     assert boxes[1].attrib["ytl"] == "25" and boxes[1].attrib["ybr"] == "50"
-    assert pictures[1].findall("box") == [] and pictures[2].attrib["width"] == "100"
+    assert pictures[1].findall("box") == [] and pictures[1].attrib["width"] == "100"
 
 
 def test_flags_go_to_coco_as_attributes_and_to_cvat_as_occluded_and_attributes():

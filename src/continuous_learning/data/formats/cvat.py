@@ -432,10 +432,12 @@ def cvat_boxes_text(
         stamp: the time of the export, ISO 8601 UTC.
 
     Returns:
-        The XML text (UTF-8 declaration, indented). Every image is an ``<image>``; its boxes are ``<box>``
+        The XML text (UTF-8 declaration, indented). Every labeled image is an ``<image>`` (one still to
+        label is left out, so an import does not read it as one without objects); its boxes are ``<box>``
         with ``label``, the corners in pixels, ``occluded`` (1 when flagged), ``source`` ``manual`` and an
         ``<attribute>`` for each of ``truncated`` and ``difficult`` that is on.
     """
+    images = [image for image in images if image.labeled or image.boxes]
     root = cvat_document(images, classes, project, stamp, "rectangle")
     for position, image in enumerate(images):
         element = ElementTree.SubElement(
@@ -500,13 +502,15 @@ def cvat_shapes_text(
         stamp: the time of the export, ISO 8601 UTC.
 
     Returns:
-        The XML text. Every image is an ``<image>``; a polygon without holes is a ``<polygon>`` and any other
+        The XML text. Every labeled image is an ``<image>`` (one still to label is left out, so an import
+        does not read it as one without objects); a polygon without holes is a ``<polygon>`` and any other
         shape a ``<mask>``, each with ``label``, ``occluded`` 0, ``source`` ``manual`` and ``z_order`` 0, in
         the order of the label.
 
     Raises:
         DamagedFile: if the file of a mask cannot be read.
     """
+    images = [image for image in images if image.labeled or image.shapes]
     root = cvat_document(images, classes, project, stamp, "polygon")
     for position, image in enumerate(images):
         element = ElementTree.SubElement(
