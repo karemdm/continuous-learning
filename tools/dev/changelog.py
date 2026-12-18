@@ -25,6 +25,7 @@ UNRELEASED = "## Unreleased"
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 NUMBER = re.compile(r"(\d+)-")
+NOTES_LIMIT = 120_000  # a GitHub release body holds at most 125,000 characters
 
 
 class ChangelogError(Exception):
@@ -165,6 +166,31 @@ def section(text: str, version: str) -> str:
     return body
 
 
+def release_notes(body: str, limit: int = NOTES_LIMIT) -> str:
+    """Fit the entries of a version into the body of a GitHub release.
+
+    Args:
+        body: the entries of the version, as :func:`section` gives them.
+        limit: the most characters the notes may have.
+
+    Returns:
+        The body unchanged when it fits; otherwise the first whole entries and a line saying how many more
+        are in CHANGELOG.md.
+    """
+    if len(body) <= limit:
+        return body
+    entries = body.split("\n- ")
+    kept: list[str] = []
+    size = 0
+    for entry in entries:
+        if size + len(entry) + 3 > limit - 200:
+            break
+        kept.append(entry)
+        size += len(entry) + 3
+    rest = len(entries) - len(kept)
+    return "\n- ".join(kept) + f"\n\n...and {rest} more: see CHANGELOG.md of this release."
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the command line parser.
 
@@ -201,7 +227,7 @@ def run(args: argparse.Namespace, root: Path) -> str:
         count = release(root, args.version, day)
         return f"Released {count} entries as {args.version} - {day}."
     if args.command == "notes":
-        return section((root / CHANGELOG).read_text(encoding="utf-8"), args.version)
+        return release_notes(section((root / CHANGELOG).read_text(encoding="utf-8"), args.version))
     entries = [read_entry(path) for path in fragment_files(root / FRAGMENTS)]
     if args.command == "check":
         return f"{len(entries)} fragments are valid."
