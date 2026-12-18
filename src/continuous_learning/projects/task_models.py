@@ -395,6 +395,26 @@ def progress_state(labeled: int, work: int) -> JobState:
     return "in_progress" if labeled > 0 else "new"
 
 
+def into_job(task: Task, anchor: str, added: Sequence[str]) -> Task:
+    """Put images back at the end of the job that holds ``anchor`` (no such job: at the end of the task).
+
+    Args:
+        task: the task.
+        anchor: an image that stayed in the job the images were in, or empty when none stayed.
+        added: the ids, in order (the caller left out the ones the task has).
+
+    Returns:
+        The changed copy of the task.
+    """
+    home = next((job for job in jobs_of(task) if anchor and anchor in job.images), None)
+    if home is None:
+        return with_task_images(task, added)
+    lengths = list(job_lengths(task))
+    lengths[home.n - 1] += len(added)
+    images = task.images[: home.last] + tuple(added) + task.images[home.last :]
+    return replace(task, images=images, job_lengths=tuple(lengths))
+
+
 def check_job_state(value: object) -> JobState:
     """Validate the state of a job.
 

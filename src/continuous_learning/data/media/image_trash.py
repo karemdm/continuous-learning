@@ -1,8 +1,9 @@
 """The trash of the images of a project: soft delete, restore and empty.
 
 Moving images to the trash takes them out of the project (the grid, the counts, the tasks, the model) but
-keeps their labels, their suggestions and their files. ``restore`` brings them back as they were; a restored
-image goes into a new task, like any image no task lists. ``empty`` deletes them for good: the labels go, and
+keeps their labels, their suggestions and their files, and the task and job each image was in. ``restore``
+brings them back as they were, into that job (the end of the task when the whole job left, a task named
+"Restored from trash" when the task is gone). ``empty`` deletes them for good: the labels go, and
 so do the original, the masks, the thumbnail and the embeddings that no other project lists. All three refuse
 while a job uses the project (``ProjectBusy``). The file is ``<project>/image_trash.json``
 (``data/media/image_trash_file.py``).
@@ -66,8 +67,9 @@ class ImageTrash:
             records = self.images.load(project_id)
             stamp = utc_now()
             trash = read_trash(folder)
+            places = self.tasks.places(project_id, wanted)
             for key in (key for key in records if key in wanted):
-                trash[key] = Trashed(records[key], stamp)
+                trash[key] = Trashed(records[key], stamp, places.get(key))
             write_trash(folder, trash)  # first: a crash after it only leaves the image in both lists
             moved = self.images.remove(project_id, wanted, notify=False)
             self.tasks.discard(project_id, moved)
@@ -95,6 +97,8 @@ class ImageTrash:
             trash = read_trash(folder)
             chosen = [item for key, item in trash.items() if key in wanted]
             added = self.images.restore(project_id, [item.record for item in chosen])
+            places = {item.record.id: item.place for item in chosen if item.place is not None}
+            self.tasks.put_back(project_id, added, places)
             write_trash(folder, {key: item for key, item in trash.items() if key not in wanted})
             return added
 

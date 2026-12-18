@@ -18,7 +18,8 @@ def test_a_project_without_a_trash_file_has_an_empty_trash(tmp_path):
 
 
 def test_what_is_written_is_read_back_in_order(tmp_path):
-    items = {"a" * 16: entry("a" * 16), "b" * 16: entry("b" * 16)}
+    placed = Trashed(entry("b" * 16).record, "2026-02-02T00:00:00Z", (3, "c" * 16))
+    items = {"a" * 16: entry("a" * 16), "b" * 16: placed}
     write_trash(tmp_path, items)
     assert read_trash(tmp_path) == items
     assert list(read_trash(tmp_path)) == ["a" * 16, "b" * 16]

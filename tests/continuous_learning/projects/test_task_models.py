@@ -26,6 +26,7 @@ from continuous_learning.projects.task_models import (
     check_job_state,
     clean_task_name,
     default_name,
+    into_job,
     job_counts,
     job_lengths,
     job_of,
@@ -266,6 +267,12 @@ def test_added_images_fill_a_new_last_job_and_never_a_marked_one():
     assert [job.images for job in jobs_of(grown)] == [("a", "b", "c"), ("d",), ("e",)]
     whole = Task(1, "n", "t", None, ("a", "b"))
     assert job_lengths(with_task_images(whole, ["c"])) == (3,)
+
+
+def test_an_image_goes_back_to_the_job_of_its_anchor_or_to_the_end_without_one():
+    task = Task(1, "n", "t", 2, ("a", "b", "c"), job_lengths=(1, 2))
+    assert [job.images for job in jobs_of(into_job(task, "a", ["x"]))] == [("a", "x"), ("b", "c")]
+    assert [job.images for job in jobs_of(into_job(task, "", ["x"]))] == [("a",), ("b", "c"), ("x",)]
 
 
 def test_the_job_sizes_are_saved_and_a_task_without_them_has_chunks_of_job_size():

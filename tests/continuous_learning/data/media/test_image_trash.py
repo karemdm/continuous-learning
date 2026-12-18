@@ -9,7 +9,8 @@ from continuous_learning.data.media.image_trash import ImageTrash
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.projects import Projects
-from continuous_learning.projects.tasks import Tasks
+from continuous_learning.projects.task_models import Task, jobs_of
+from continuous_learning.projects.tasks import RESTORED_NAME, Tasks
 
 
 @pytest.fixture
@@ -53,6 +54,22 @@ def test_restore_puts_images_back_and_empties_their_entries(world):
     assert trash.restore(project, [ids[0], ids[0], "f" * 16]) == [ids[0]]
     assert set(images.load(project)) == {ids[0], ids[2]}
     assert [item.record.id for item in trash.entries(project)] == [ids[1]]
+
+
+def test_restored_images_go_back_to_their_job_or_to_one_task_when_theirs_is_gone(world):
+    _, images, trash, project, _ = world
+    ids = list(images.load(project))
+    trash.tasks.save(project, 2, (Task(1, "Task 1", "t", 2, tuple(ids)),))
+    trash.move(project, [ids[0], ids[2]])
+    trash.restore(project, [ids[0]])
+    trash.restore(project, [ids[2]])
+    (task,) = trash.tasks.load(project)
+    assert [job.images for job in jobs_of(task)] == [(ids[1], ids[0]), (ids[2],)]
+    trash.move(project, ids)
+    trash.restore(project, ids[:2])
+    assert [(item.name, set(item.images)) for item in trash.tasks.load(project)] == [
+        (RESTORED_NAME, set(ids[:2]))
+    ]
 
 
 def test_empty_deletes_for_good_what_no_other_project_lists(world):

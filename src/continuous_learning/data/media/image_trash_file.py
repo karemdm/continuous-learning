@@ -27,10 +27,36 @@ class Trashed:
     Attributes:
         record: the image as the project listed it.
         deleted: when it was moved to the trash, ISO 8601 UTC.
+        place: its task id and an image that stayed in its job (``Tasks.places``), or None when it was in
+            no task.
     """
 
     record: ImageRecord
     deleted: str
+    place: tuple[int, str] | None = None
+
+
+def place_of(value: JsonObject) -> tuple[int, str] | None:
+    """Read where a trashed image was.
+
+    Args:
+        value: its entry.
+
+    Returns:
+        Its task id and an image that stayed in its job, or None when the entry has none (it was in no
+        task, or it was saved before the trash kept it).
+
+    Raises:
+        TypeError: if the place is not a list.
+        ValueError: if it is not a task id and an image id.
+    """
+    place = value.get("place") or []
+    if not isinstance(place, list):
+        raise TypeError("place")
+    if not place:
+        return None
+    task_id, anchor = place
+    return int(task_id), str(anchor)
 
 
 def read_trash(folder: Path) -> dict[str, Trashed]:
@@ -51,7 +77,7 @@ def read_trash(folder: Path) -> dict[str, Trashed]:
     data = read_json(path, FORMAT_VERSION)
     try:
         return {
-            key: Trashed(ImageRecord.from_json(key, value), str(value["deleted"]))
+            key: Trashed(ImageRecord.from_json(key, value), str(value["deleted"]), place_of(value))
             for key, value in data["images"].items()
         }
     except (KeyError, TypeError, ValueError, AttributeError) as error:
@@ -70,6 +96,7 @@ def write_trash(folder: Path, entries: Mapping[str, Trashed]) -> None:
         path.unlink(missing_ok=True)
         return
     images: JsonObject = {
-        key: {**item.record.to_json(), "deleted": item.deleted} for key, item in entries.items()
+        key: {**item.record.to_json(), "deleted": item.deleted, "place": list(item.place or [])}
+        for key, item in entries.items()
     }
     write_json(path, {"format_version": FORMAT_VERSION, "images": images})
