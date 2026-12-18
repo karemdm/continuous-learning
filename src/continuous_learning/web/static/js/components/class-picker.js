@@ -47,6 +47,9 @@ let counter = 0;
  *   segmentation type); it words the hint of the count of a class.
  * @param {string} [options.hint] - the key of that hint: about images with a class (the default), or about boxes
  *   (`ui.picker.count_hint`, which the boxes screen passes).
+ * @param {string} [options.createHint] - the key of the hint under "Create the class": the class goes to
+ *   this image (the default), or to the selected box or the next one (`ui.boxes.picker.create_hint`,
+ *   worded by `words`).
  * @param {Function} [options.describe] - gives the accessible name of a class, `(class, count, place) => string`
  *   (`place` is its position in the project order, 0 for the first).
  * @returns {Object} the picker: `element`, `focusSearch(seed)`, `clearSearch()`, `hasQuery()`, `setClasses`,
@@ -63,10 +66,13 @@ export function createClassPicker({
   onCreate,
   words = t,
   hint = "ui.picker.count_hint_image",
+  createHint = "ui.picker.create_hint",
   describe = (item, count) => `${item.name}, ${t("ui.picker.images", { count })}`,
 }) {
   counter += 1;
-  const s = createState(`picker-${counter}`, { classes, counts, recent, currentId, numbered, onPick, onEscape, onCreate, words, hint, describe });
+  const options = { classes, counts, recent, currentId, numbered, onPick, onEscape, onCreate, words, hint };
+  Object.assign(options, { createHint, describe });
+  const s = createState(`picker-${counter}`, options);
   s.input.addEventListener("input", () => onInput(s));
   s.input.addEventListener("keydown", (event) => onKey(s, event));
   s.list.addEventListener("click", (event) => onListClick(s, event));
@@ -228,29 +234,23 @@ function renderRecent(s) {
 }
 
 /**
- * Empty the search and put the cursor back in it (the button under "no class matches").
- * @param {Object} s - the state of the picker.
- */
-function clearAndFocus(s) {
-  clearSearch(s);
-  s.input.focus();
-}
-
-/**
- * Draw what shows when nothing matches: the sentence, "Create the class ..." (with `onCreate`) and Clear.
+ * Draw what shows when nothing matches: the sentence and "Create the class ..." (with `onCreate`); the ×
+ * of the search box clears it.
  * @param {Object} s - the state of the picker.
  */
 function renderEmpty(s) {
-  const clear = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.picker.clear"), onclick: () => clearAndFocus(s) });
   const name = s.query.trim();
   const make = s.onCreate && name !== ""
     ? [
         el("button", { type: "button", class: `btn btn-primary picker-create${s.armed ? " is-armed" : ""}`, disabled: s.creating, onclick: () => create(s) }, icon("plus"), el("span", { text: t("ui.picker.create", { name }) })),
-        el("p", { class: "muted picker-create-hint", text: s.armed ? t("ui.picker.create_armed", { name }) : t("ui.picker.create_hint") }),
+        el("p", {
+          class: "muted picker-create-hint",
+          text: s.armed ? t("ui.picker.create_armed", { name }) : s.words(s.createHint),
+        }),
         s.createError ? el("p", { class: "field-error", role: "alert", text: s.createError }) : null,
       ].filter(Boolean)
     : [];
-  s.empty.replaceChildren(el("p", { text: t("ui.picker.none", { query: s.query }) }), ...make, clear);
+  s.empty.replaceChildren(el("p", { text: t("ui.picker.none", { query: s.query }) }), ...make);
 }
 
 /**
@@ -269,7 +269,9 @@ function render(s, resetActive = true) {
   s.list.replaceChildren(...s.shown.map((item) => buildOption(s, item)));
   s.empty.hidden = s.shown.length > 0;
   s.list.hidden = s.shown.length === 0;
-  s.heading.hidden = query === "" && !(classes.length > COMPACT_ABOVE || !s.recentBox.hidden);
+  // with no match the sentence of the empty state says it, so the heading does not repeat it
+  const quiet = query === "" && !(classes.length > COMPACT_ABOVE || !s.recentBox.hidden);
+  s.heading.hidden = s.shown.length === 0 || quiet;
   s.heading.textContent = query === "" ? t("ui.picker.all", { count: classes.length }) : t("ui.picker.results", { count: s.shown.length });
   input.setAttribute("placeholder", t("ui.picker.search"));
   input.setAttribute("aria-label", t("ui.picker.search_label", { count: classes.length }));

@@ -113,3 +113,15 @@ def test_the_geometry_checks_reach_label_data_and_settings():
     )  # the chip counts an import
     assert 'mountCheckSettings(q("#project-checks"), s.project);' in read_static("js", "pages", "project.js")
     assert ".geo-strip {" in read_static("css", "checks.css")
+
+
+@needs_node
+def test_a_very_small_object_reads_under_its_limit():
+    shown = dom_run(
+        MODULE,
+        """
+        return [mod.areaUnderLimit(0.00046, 0.0005), mod.areaUnderLimit(0.000499, 0.0005), mod.areaUnderLimit(0.0003, 0.0005),
+          mod.shareText(0.0005)];
+        """,
+    )
+    assert shown == ["0.046%", "0.0499%", "0.03%", "0.05%"]

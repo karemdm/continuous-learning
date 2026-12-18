@@ -6,10 +6,9 @@
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { icon } from "../../shell/icons.js";
 import { drawOrder } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
-import { onColor } from "../class-chip.js";
+import { shapeChip } from "../shape-chip.js";
 import { DENSE_BOXES_FROM, handlesFor } from "./box-geometry.js";
 import { CHIP_MIN_HEIGHT, CHIP_MIN_WIDTH, CHIP_ROOM, COARSE, RING_ROOM, place } from "./box-editor-state.js";
 
@@ -63,25 +62,6 @@ export function detailText(s, box) {
  */
 export function sizeText(s, box) {
   return t("ui.boxes.size", { width: formatNumber(Math.round(box.bbox[2] * s.size.width)), height: formatNumber(Math.round(box.bbox[3] * s.size.height)) });
-}
-
-/**
- * Build the chip of a box: shortcut digit, class name and source icon, in the class colour.
- * @param {Object} s - the state of the editor (`createEditorState`).
- * @param {Object} box - the box.
- * @param {{id: string, name: string, color: string}|undefined} item - its class.
- * @returns {HTMLElement} the chip.
- */
-function chip(s, box, item) {
-  const digit = item ? s.digitOf(item.id) : null;
-  const color = item ? item.color : "#808080";
-  return el(
-    "span",
-    { class: "box-chip", style: `--c: ${color}; --on-c: ${onColor(color)}`, title: item ? item.name : box.class_id },
-    digit === null ? null : el("span", { class: "box-chip-digit", text: String(digit) }),
-    el("span", { class: "box-chip-name", text: item ? item.name : box.class_id }),
-    el("span", { class: "box-chip-source" }, icon(box.source === "human" ? "person" : box.source === "corrected" ? "edit" : "check")),
-  );
 }
 
 /**
@@ -154,7 +134,7 @@ function shapeNode(s, box, rect) {
   const screenH = box.bbox[3] * rect.height;
   const small = screenW < CHIP_MIN_WIDTH || screenH < CHIP_MIN_HEIGHT;
   if (!small || selected || hovered) {
-    const label = chip(s, box, item);
+    const label = shapeChip(item, box, s.boxes.indexOf(box) + 1);
     label.classList.toggle("is-inside", box.bbox[1] * rect.height < CHIP_ROOM + (selected ? RING_ROOM : 0));
     label.classList.toggle("is-short", !small && !selected && !hovered && screenW < 2 * CHIP_MIN_WIDTH);
     if (!small && !selected && !hovered) {

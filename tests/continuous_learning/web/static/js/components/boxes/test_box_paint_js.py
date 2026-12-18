@@ -239,7 +239,7 @@ def test_the_buttons_of_the_bar_carry_their_names_and_hints():
     )
     assert shown["fill"][1] == "ui.boxes.fill_hint"
     assert shown["clear"] == ["ui.boxes.delete_hint", "ui.boxes.delete"]
-    assert shown["redo"] == "ui.boxes.redo"
+    assert shown["redo"] == "ui.boxes.redo_hint"
 
 
 @needs_node

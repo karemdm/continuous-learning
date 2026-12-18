@@ -155,3 +155,28 @@ def test_a_class_with_a_description_shows_it_in_its_tooltip():
     assert shown["option"] == [described, ["class 1", None]]
     assert shown["recent"] == [described, ["class 1", None]]  # the list and the recent classes
     assert shown["plain"] == "dog"
+
+
+@needs_node
+def test_a_search_with_no_result_says_it_once_and_the_hint_follows_the_type():
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const made = mod.createClassPicker({ classes: classes(3), onPick() {}, onCreate: async () => {}, createHint: "ui.boxes.picker.create_hint" });
+        type(made, "zz");
+        const empty = made.element.querySelector(".picker-empty");
+        const plain = mod.createClassPicker({ classes: classes(3), onPick() {}, onCreate: async () => {} });
+        type(plain, "zz");
+        return {
+          heading: made.element.querySelector(".picker-section").hidden,
+          texts: [...empty.querySelectorAll("p")].map((p) => p.textContent),
+          buttons: [...empty.querySelectorAll("button")].map((b) => b.getAttribute("class")),
+          plain: plain.element.querySelector(".picker-create-hint").textContent,
+        };
+        """,
+    )
+    assert shown["heading"] is True
+    assert shown["texts"] == ["ui.picker.none", "ui.boxes.picker.create_hint"]
+    assert shown["buttons"] == ["btn btn-primary picker-create"]
+    assert shown["plain"] == "ui.picker.create_hint"

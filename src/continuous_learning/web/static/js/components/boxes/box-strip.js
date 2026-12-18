@@ -21,16 +21,20 @@ import { currentState, paintCurrent } from "./box-paint.js";
 const CHECK_NOTE = "check";  // `data-kind` of the line under the strip that explains a flagged box
 
 /**
- * Say what is known about the image: Unknown (nothing marked), Has boxes, or Complete.
+ * Say what is known about the image: Not labeled (nothing marked), Has boxes, Complete, or No object
+ * (marked complete with no box), the words of the Labeled filters.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {Object} state - the state of the image.
  * @returns {{key: string, icon: string}} the text key and the icon.
  */
 export function imageState(s, state) {
   if (state.complete) {
-    return { key: "ui.boxes.state.complete", icon: "check" };
+    return { key: state.boxes.length > 0 ? "ui.boxes.state.complete" : "ui.status.no_object", icon: "check" };
   }
-  return state.boxes.length > 0 ? { key: "ui.boxes.state.boxes", icon: s.shaped ? "polygon" : "box" } : { key: "ui.boxes.state.unknown", icon: "question" };
+  if (state.boxes.length > 0) {
+    return { key: "ui.boxes.state.boxes", icon: s.shaped ? "polygon" : "box" };
+  }
+  return { key: "ui.boxes.state.not_labeled", icon: "question" };
 }
 
 /**
@@ -111,9 +115,10 @@ export function paintStrip(s) {
   const state = currentState(s);
   const known = state ? imageState(s, state) : null;
   const word = known ? el("span", { class: "box-state" }, icon(known.icon), el("span", { text: s.say(known.key) })) : null;
-  if (state && count === 0 && !state.complete) {
-    // an image with nothing to find is marked with Mark complete (Ctrl+Enter), the one button for it
-    holder.replaceChildren(...[word, el("span", { class: "current-state", text: s.say("ui.boxes.count", { count }) }), firstBoxHint(s, current, true)].filter(Boolean));
+  if (state && count === 0) {
+    // the state says it: Not labeled, or No object; an image with nothing to find is marked with Mark
+    // complete (Ctrl+Enter), the one button for it
+    holder.replaceChildren(...[word, state.complete ? null : firstBoxHint(s, current, true)].filter(Boolean));
     return;
   }
   // the how-to is for the first boxes of a project; after the first drawn box it lives in the `?` dialog
