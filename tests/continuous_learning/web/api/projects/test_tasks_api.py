@@ -203,7 +203,7 @@ def test_the_jobs_of_a_task_come_with_their_progress(client, two):
                 "labeled": 2,
                 "references": 0,
                 "notes": 0,
-                "state": "new",
+                "state": "done",  # every image labeled, nobody marked another state
             },
             {
                 "n": 2,
@@ -223,7 +223,7 @@ def test_the_jobs_of_a_task_come_with_their_progress(client, two):
                 "labeled": 1,
                 "references": 0,
                 "notes": 0,
-                "state": "new",
+                "state": "done",
             },
         ],
     }

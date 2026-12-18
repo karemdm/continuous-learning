@@ -242,7 +242,7 @@ function taskRow(task, projectId) {
       "td",
       { class: "cell-progress" },
       progressBar(task.labeled, work, task.name),
-      el("span", { class: "progress-text", text: formatPercent(progressFraction(task.labeled, work)) }),
+      el("span", { class: "progress-text", text: t("ui.tasks.job.count", { labeled: formatNumber(task.labeled), total: formatNumber(work) }) }),
     ),
     el(
       "td",

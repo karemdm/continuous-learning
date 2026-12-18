@@ -23,7 +23,8 @@ import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
  * @param {string} name - the name of the count.
  * @param {number} count - the count of images.
  * @param {{text: string, onClick: Function}|Array<{text: string, onClick: Function}>} links - the link to the view of
- *   these images, or several (side by side, wrapping on a narrow card).
+ *   these images, or several (side by side, wrapping on a narrow card); none is drawn when the count is 0 (it would
+ *   open an empty list).
  * @returns {HTMLElement} the row.
  */
 export function labelsRow(kind, name, count, links) {
@@ -37,7 +38,7 @@ export function labelsRow(kind, name, count, links) {
     { class: "labels-row" },
     el("dt", { class: "labels-name" }, el("span", { class: "labels-marker" }, sample), el("span", { class: "labels-label", text: name })),
     el("dd", { class: "labels-count num", text: formatNumber(count) }),
-    el("dd", { class: "labels-link" }, ...[links].flat().map((link) => el("button", { type: "button", class: "btn btn-link btn-sm", text: link.text, onclick: link.onClick }))),
+    el("dd", { class: "labels-link" }, ...(count > 0 ? [links].flat() : []).map((link) => el("button", { type: "button", class: "btn btn-link btn-sm", text: link.text, onclick: link.onClick }))),
   );
 }
 

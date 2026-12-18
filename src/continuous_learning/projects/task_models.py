@@ -148,7 +148,8 @@ class JobCount:
         images: how many images it has.
         labeled: how many of them have a label.
         references: how many of them keep a hidden reference label (they measure; they are not work).
-        state: what the person marked: ``new``, ``in_progress`` or ``done``.
+        state: what the person marked (``new``, ``in_progress`` or ``done``) or, when nothing is marked,
+            what the progress says (see ``progress_state``).
     """
 
     n: int
@@ -291,18 +292,29 @@ def job_counts(task: Task, labeled: Collection[str], references: Collection[str]
     Returns:
         One count per job, in order.
     """
-    return [
-        JobCount(
-            job.n,
-            job.first,
-            job.last,
-            len(job.images),
-            sum(1 for item in job.images if item in labeled),
-            sum(1 for item in job.images if item in references),
-            job_state(task, job.n),
-        )
-        for job in jobs_of(task)
-    ]
+    marked = dict(task.job_states)
+    found = []
+    for job in jobs_of(task):
+        done = sum(1 for item in job.images if item in labeled)
+        kept = sum(1 for item in job.images if item in references)
+        state = marked.get(job.n) or progress_state(done, len(job.images) - kept)
+        found.append(JobCount(job.n, job.first, job.last, len(job.images), done, kept, state))
+    return found
+
+
+def progress_state(labeled: int, work: int) -> JobState:
+    """Give the state of a job nobody marked, from its progress.
+
+    Args:
+        labeled: how many of its images are labeled.
+        work: how many of its images a person can label (its images less the ones kept to measure).
+
+    Returns:
+        ``done`` when every image to label is labeled, ``in_progress`` when some are, else ``new``.
+    """
+    if work > 0 and labeled >= work:
+        return "done"
+    return "in_progress" if labeled > 0 else "new"
 
 
 def check_job_state(value: object) -> JobState:

@@ -60,7 +60,7 @@ def test_one_kind_empties_its_folders_and_no_other(home, kind, gone, kept):
     assert (home / "projects" / "keep.txt").read_text() == "labels"
 
 
-def test_the_report_says_which_caches_hold_something_without_sizes(home):
+def test_the_report_says_which_caches_hold_something_and_how_many_files(home):
     first = caches.report(IDLE, home, IMAGES, FAMILIES)
     assert first == {
         "busy": None,
@@ -73,8 +73,12 @@ def test_the_report_says_which_caches_hold_something_without_sizes(home):
             "runs": True,
             "trash": False,
         },
+        "files": first["files"],
         "paths": first["paths"],
     }
+    assert first["files"]["trash"] == 0 and all(
+        first["files"][kind] > 0 for kind in ("pip", "hub", "thumbs", "runs")
+    )
     assert first["paths"] == {
         "pip": [str(home / "cache" / "pip")],
         "hub": [str(home / "cache" / "hf"), str(home / "cache" / "torch")],
@@ -85,7 +89,8 @@ def test_the_report_says_which_caches_hold_something_without_sizes(home):
         "trash": [str(home / "trash")],
     }
     caches.clear(IDLE, home, IMAGES, FAMILIES, "pip")
-    assert caches.report(IDLE, home, IMAGES, FAMILIES)["caches"]["pip"] is False
+    after = caches.report(IDLE, home, IMAGES, FAMILIES)
+    assert after["caches"]["pip"] is False and after["files"]["pip"] == 0
 
 
 def test_the_run_folders_left_by_jobs_are_cleared_and_the_caches_stay(home):
