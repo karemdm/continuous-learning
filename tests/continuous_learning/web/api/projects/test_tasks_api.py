@@ -414,6 +414,7 @@ def test_the_impact_counts_the_images_labels_references_and_suggestions_that_wou
         "suggestions": 0,
         "busy": None,
         "kept": 0,
+        "trashed": 0,
     }
     job = client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 3})
     assert job.json() == {
@@ -423,6 +424,7 @@ def test_the_impact_counts_the_images_labels_references_and_suggestions_that_wou
         "suggestions": 0,
         "busy": None,
         "kept": 0,
+        "trashed": 0,
     }
     first_job = client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 1}).json()
     assert first_job["images"] == 2 and first_job["labels"] == 2
@@ -433,6 +435,7 @@ def test_the_impact_counts_the_images_labels_references_and_suggestions_that_wou
         "suggestions": 0,
         "busy": None,
         "kept": 0,
+        "trashed": 0,
     }
     assert (
         client.get(f"/api/projects/{two}/tasks/1/impact", params={"job": 4}).json()["code"]
@@ -516,6 +519,23 @@ def test_the_files_of_an_image_another_project_lists_stay(client, pid, tmp_path,
     assert client.delete(f"/api/projects/{pid}/tasks/1", params={"confirm": 2}).status_code == 200
     client.post(f"/api/projects/{pid}/images/trash/empty", json={})
     assert count_files(root / "store") == 2 and EmbeddingStore(root, "fp1").ids() == set(ids)
+
+
+def test_the_project_impact_counts_the_image_trash_whose_files_a_delete_for_good_frees(
+    client, pid, tmp_path, dataset
+):
+    root = client.app.state.workspace.root
+    shared = make_folder(tmp_path, dataset, "a", 2)
+    import_folder(client, pid, shared)
+    import_folder(client, pid, make_folder(tmp_path, dataset, "b", 3), task_name="Own")
+    other = client.post("/api/projects", json={"name": "Other"}).json()["id"]
+    import_folder(client, other, shared)
+    assert client.delete(f"/api/projects/{pid}/tasks/2", params={"confirm": 3}).status_code == 200
+    impact = client.get(f"/api/projects/{pid}/impact").json()
+    assert (impact["images"], impact["trashed"], impact["kept"]) == (5, 3, 2)
+    assert count_files(root / "store") == 5
+    assert client.delete(f"/api/projects/{pid}", params={"purge": "true"}).status_code == 204
+    assert count_files(root / "store") == 5 - (impact["images"] - impact["kept"])
 
 
 def test_a_delete_is_refused_while_a_job_of_the_queue_uses_the_project(client, two):

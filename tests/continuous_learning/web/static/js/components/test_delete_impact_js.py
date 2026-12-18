@@ -70,3 +70,15 @@ def test_the_images_line_says_when_other_projects_keep_the_files():
         "ui.delete.impact.images_some_kept",
         "ui.delete.impact.images_all_kept",
     ]
+
+
+@needs_node
+def test_the_images_in_the_project_trash_get_their_own_line_only_when_there_are_some():
+    shown = dom_run(
+        ("components", "delete-impact.js"),
+        """
+        const lines = (trashed) => [...mod.impactList({ images: 7, labels: 0, references: 0, suggestions: 0, kept: 0, trashed }).querySelectorAll("li")].map((item) => item.dataset.impact);
+        return [lines(0), lines(3)];
+        """,
+    )
+    assert shown == [["images"], ["images", "trashed"]]

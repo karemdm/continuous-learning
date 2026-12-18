@@ -1,6 +1,7 @@
 /**
  * What a delete takes, for the confirmation dialogs of a task, a job and a project: the counts the server gives
- * (`.../impact`: images, labels, reference labels and suggestions) written as a short list.
+ * (`.../impact`: images, labels, reference labels and suggestions; for a project, how many of the images are
+ * in its trash) written as a short list.
  * @module components/delete-impact
  */
 
@@ -11,6 +12,7 @@ import { t } from "../shell/i18n.js";
 
 const LINES = [
   ["images", "ui.delete.impact.images"],
+  ["trashed", "ui.delete.impact.trashed"],
   ["labels", "ui.delete.impact.labels"],
   ["references", "ui.delete.impact.references"],
   ["suggestions", "ui.delete.impact.suggestions"],
@@ -51,8 +53,9 @@ function imageKey(field, key, impact) {
 
 /**
  * Write the counts as a list: the images always, the other lines only when there is something to say.
- * @param {{images: number, labels: number, references: number, suggestions: number, kept: (number|undefined)}} impact -
- *   the counts (`kept`: images whose files other projects keep).
+ * @param {{images: number, labels: number, references: number, suggestions: number, kept: (number|undefined),
+ *   trashed: (number|undefined)}} impact - the counts (`kept`: images whose files other projects keep;
+ *   `trashed`: images of the project's trash, counted in `images`).
  * @returns {HTMLElement} the `<ul>`.
  */
 export function impactList(impact) {

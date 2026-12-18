@@ -1,0 +1,1 @@
+- The Delete project dialog counts the images in the project's trash too, and says how many are there: a delete for good frees their files as well.
