@@ -116,12 +116,21 @@ def test_an_environment_that_runs_with_the_app_gives_its_own_reason_for_no_remov
     script = (
         SETUP
         + """
-    ml = { kind: "server", python: "", extras: [{ id: "ml", families: [] }] };
+    ml = { kind: "server", python: "", extras: [{ id: "ml", families: [] }], can_install: true };
     const { page } = await load();
-    return page.querySelector('[data-storage-block="components"] p.muted').textContent;
+    const filled = [page.querySelector('[data-storage-block="components"] p.muted').textContent,
+      page.querySelector("[data-env-note]").textContent];
+    page.remove();
+    ml = { kind: "server", python: "", extras: [], can_install: true };
+    const empty = await load();
+    return [...filled, empty.page.querySelector("[data-env-note]").textContent];
     """
     )
-    assert dom_run(MODULE, script) == "ui.components.help_server"
+    assert dom_run(MODULE, script) == [
+        "ui.components.help_server",
+        "ui.components.env.note.server_filled",
+        "ui.components.env.note.server",
+    ]
 
 
 @needs_node
