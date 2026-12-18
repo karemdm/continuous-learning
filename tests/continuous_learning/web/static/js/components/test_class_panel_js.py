@@ -97,3 +97,27 @@ def test_deleting_a_class_says_how_many_images_kept_to_measure_lose_the_label():
         """,
     )
     assert "ui.class.delete_kept" in shown
+
+
+@needs_node
+def test_a_class_in_use_in_detection_counts_and_moves_its_boxes():
+    shown = dom_run(
+        MODULE,
+        PANEL.replace(
+            "{ per_class: { c1: 2 }, total_images: 2 }",
+            "{ per_class: { c1: 1, c2: 0 }, boxes_per_class: { c1: 4, c2: 0 }, total_images: 2 }",
+        ).replace(
+            'classes: [{ id: "c1", name: "cat", color: "#ff0000" }]',
+            'classes: [{ id: "c1", name: "cat", color: "#ff0000" }, { id: "c2", name: "dog", color: "#00ff00" }]',
+        )
+        + """
+        const root = mount("detection");
+        root.querySelector('.class-list [aria-label="ui.class.delete"]').click();
+        await tick();
+        await tick();
+        const dialog = document.querySelectorAll("dialog").at(-1);
+        return [dialog.querySelector("p").textContent, [...dialog.querySelectorAll(".btn")].map((b) => b.textContent)];
+        """,
+    )
+    assert shown[0] == "ui.class.in_use_body_boxes"
+    assert "ui.class.in_use_move_boxes" in shown[1]

@@ -38,7 +38,8 @@ class BulkReport:
     Attributes:
         updated: the ids that were labelled, in the order asked.
         failed: the ids that were not, with the reason.
-        boxes: the boxes that moved into labels (promoting the reference of boxes; 0 otherwise).
+        boxes: the boxes that moved into labels (promoting the reference of boxes) or the objects that took
+            another class (moving a class); 0 otherwise.
     """
 
     updated: tuple[str, ...]

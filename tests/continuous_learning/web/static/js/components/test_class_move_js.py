@@ -79,13 +79,13 @@ def test_picking_a_target_labels_all_the_images_of_the_class_in_one_bulk_call():
 
 
 @needs_node
-def test_a_class_with_more_images_than_one_page_is_read_page_by_page_and_the_type_is_in_the_paths():
+def test_a_class_with_more_images_than_one_page_is_read_page_by_page_and_its_boxes_are_moved():
     script = (
         SETUP
         + """
     const ids = Array.from({ length: 501 }, (_, i) => `i${i}`);
     respond = (path) => {
-      if (path.includes("/labels/bulk")) return { updated: ids, failed: [] };
+      if (path.includes("/labels/move")) return { updated: ids, failed: [], objects: 600 };
       const offset = Number(new URL(path, "http://x").searchParams.get("offset"));
       return { total: 501, items: ids.slice(offset, offset + 500).map((id) => ({ id })) };
     };
@@ -97,14 +97,29 @@ def test_a_class_with_more_images_than_one_page_is_read_page_by_page_and_the_typ
       types: calls.filter((c) => c.method === "GET").map((c) => new URL(c.path,
         "http://x").searchParams.get("type")),
       bulkPath: calls.at(-1).path, sent: calls.at(-1).body.image_ids.length,
+      from: calls.at(-1).body.from_class_id,
+      toast: region.textContent,
     };
     """
     )
     found = dom_run(MODULE, script)
     assert found["offsets"] == ["0", "500"]
     assert found["types"] == ["detection", "detection"]
-    assert found["bulkPath"] == "/api/projects/p1/types/detection/labels/bulk"
-    assert found["sent"] == 501
+    assert found["bulkPath"] == "/api/projects/p1/types/detection/labels/move"  # the boxes take the class
+    assert (found["sent"], found["from"], found["toast"]) == (501, "a", "ui.class.moved_boxes")
+
+
+@needs_node
+def test_a_type_of_objects_names_its_boxes_or_shapes_in_the_dialog():
+    script = (
+        SETUP
+        + """
+    start({ type: "segmentation" });
+    return [dialog().querySelector(".dialog-title").textContent,
+      dialog().querySelector(".picker-option").getAttribute("aria-label")];
+    """
+    )
+    assert dom_run(MODULE, script) == ["ui.class.move_title_shapes", "ui.class.move_to"]
 
 
 @needs_node

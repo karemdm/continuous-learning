@@ -17,7 +17,7 @@ import { sectionHref, setCurrentProject } from "../shell/current-project.js";
 import { BOX_TYPES, SHAPE_TYPES, typePath } from "../shell/types.js";
 import { describeClass } from "./class-describe.js";
 import { listenToDrag } from "./class-drag.js";
-import { chooseClassToMoveTo } from "./class-move.js";
+import { chooseClassToMoveTo, objectNoun } from "./class-move.js";
 import { classRow } from "./class-row.js";
 import { chooseColor } from "./color-dialog.js";
 
@@ -308,10 +308,12 @@ async function move(s, item, delta) {
 async function remove(s, item) {
   let used_by = {};
   let kept_by = {};
+  let objects_by = {};
   try {
     const summary = await api(`${typePath(s.project.id, s.project.type)}/labels/summary`, { quiet: true });
     used_by = summary.per_class;
     kept_by = summary.reference?.per_class ?? {};
+    objects_by = summary.boxes_per_class ?? {};
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
@@ -321,7 +323,7 @@ async function remove(s, item) {
   const used = used_by[item.id] ?? 0;
   const kept = kept_by[item.id] ?? 0;
   if (used > 0) {
-    askToMove(s, item, { used, kept }, used_by);
+    askToMove(s, item, { used, kept, objects: objects_by[item.id] ?? 0 }, used_by);
   } else {
     confirmDelete(s, item, kept);
   }
@@ -343,22 +345,25 @@ function showImages(s, item) {
  * Data, or label them all with another class (no need to load them) and then delete.
  * @param {Object} s - the state of the panel.
  * @param {{id: string, name: string}} item - the class.
- * @param {{used: number, kept: number}} counts_of - how many images teach with it and how many are kept to measure.
+ * @param {{used: number, kept: number, objects: number}} counts_of - how many images teach with it, how many are kept
+ *   to measure and, in a type of objects, how many boxes or shapes have it.
  * @param {Object<string, number>} counts - images per class id (shown in the list of classes to move to).
  */
-function askToMove(s, item, { used, kept }, counts) {
+function askToMove(s, item, { used, kept, objects }, counts) {
   const { project, classes } = s;
+  const noun = objectNoun(project.type);  // a type of objects counts and moves its boxes or shapes
+  const count = noun ? objects : used;
   const actions = [{ label: t("ui.class.in_use_show"), kind: "secondary", onClick: () => showImages(s, item) }];
   if (classes.length > 1) {
     actions.push({
-      label: t("ui.class.in_use_move", { count: used }),
+      label: t(`ui.class.in_use_move${noun}`, { count }),
       kind: "primary",
-      onClick: () => chooseClassToMoveTo({ projectId: project.id, type: project.type, from: item, count: used, classes, counts, onDone: () => remove(s, item) }),
+      onClick: () => chooseClassToMoveTo({ projectId: project.id, type: project.type, from: item, count, classes, counts, onDone: () => remove(s, item) }),
     });
   }
   openDialog({
     title: t("ui.class.in_use_title", { name: item.name }),
-    body: el("div", { class: "form" }, el("p", { text: t("ui.class.in_use_body", { name: item.name, count: used }) }), ...keptNote(item, kept)),
+    body: el("div", { class: "form" }, el("p", { text: t(`ui.class.in_use_body${noun}`, { name: item.name, count }) }), ...keptNote(item, kept)),
     actions,
   });
 }

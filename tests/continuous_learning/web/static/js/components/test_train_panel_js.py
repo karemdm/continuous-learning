@@ -248,6 +248,8 @@ def test_the_words_of_complete_images_say_what_complete_does():
         for key in ("ui.models.train.no_boxes_complete", "ui.models.train.no_objects_complete"):
             assert words[key] and words[key] != words[key.replace("_complete", "")]
         assert "{shown}" in words["ui.models.train.in_progress.other"]
+        for count in ("one", "other"):  # the same words for every type of annotation
+            assert not {"detection", "detecção"} & set(words[f"ui.models.train.in_progress.{count}"].split())
         assert (
             "Complete" in words["ui.models.train.in_progress.other"]
             or "completa" in words["ui.models.train.in_progress.other"]

@@ -84,12 +84,15 @@ a project removes its label file (every annotation type); a label of an image th
 from continuous_learning.labeling.classes.answers import ClassAnswers
 from continuous_learning.labeling.classes.drop import SuggestionDrops
 from continuous_learning.labeling.classes.imports import ClassImports
+from continuous_learning.labeling.classes.moves import ObjectMoves
 from continuous_learning.labeling.classes.queries import LabelQueries
 from continuous_learning.labeling.classes.suggestions import ClassSuggestions
 from continuous_learning.labeling.shapes.imports import ShapeImports
 
 
-class Labels(ClassAnswers, ClassImports, LabelQueries, ClassSuggestions, ShapeImports, SuggestionDrops):
+class Labels(
+    ClassAnswers, ClassImports, LabelQueries, ClassSuggestions, ShapeImports, SuggestionDrops, ObjectMoves
+):
     """The labels of the annotation types of the projects of a workspace.
 
     Writes run under the lock of the project (the one that class changes and deletes also use), so a class

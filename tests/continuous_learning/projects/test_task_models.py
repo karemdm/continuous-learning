@@ -275,6 +275,14 @@ def test_an_image_goes_back_to_the_job_of_its_anchor_or_to_the_end_without_one()
     assert [job.images for job in jobs_of(into_job(task, "", ["x"]))] == [("a",), ("b", "c"), ("x",)]
 
 
+def test_an_image_that_leaves_and_comes_back_never_changes_the_images_of_the_other_jobs():
+    task = make(count=30, job_size=10)
+    before = [set(job.images) for job in jobs_of(task)]
+    eighth = task.images[7]
+    back = into_job(without_task_images(task, {eighth}), task.images[0], [eighth])
+    assert [set(job.images) for job in jobs_of(back)] == before
+
+
 def test_the_job_sizes_are_saved_and_a_task_without_them_has_chunks_of_job_size():
     task = Task(1, "n", "t", 2, ("a", "b", "c"), job_lengths=(1, 2))
     assert Task.from_json(task.to_json()) == task

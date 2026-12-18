@@ -38,6 +38,8 @@ from continuous_learning.web.api.labels.labels_schemas import (
     BulkSet,
     LabelOut,
     LabelSet,
+    MoveOut,
+    MoveSet,
     PromoteOut,
     PromoteSet,
     ReservePreviewOut,
@@ -134,6 +136,29 @@ def type_bulk_labels(project_id: str, annotation_type: str, body: BulkSet, label
     return bulk_out(
         labels.bulk_set(project_id, body.image_ids, body.class_id, annotation_type=annotation_type)
     )
+
+
+@router.post(TYPE_PATH + "/labels/move", dependencies=[AfterLabelWrite])
+def type_move_objects(project_id: str, annotation_type: str, body: MoveSet, labels: LabelsDep) -> MoveOut:
+    """Give the objects of one class another class on a selection of images, as a person.
+
+    Empties a class of an annotation type of objects (boxes, polygons, masks) before it is deleted.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id (its label must be a set of objects).
+        body: the images, the class to empty and the class to give.
+        labels: the label store.
+
+    Returns:
+        The ids that changed, the ones that failed with their error code and the number of objects moved;
+        404 for a project, annotation type or class that does not exist, 422 ``type_not_available`` or
+        ``invalid_request`` when both classes are the same.
+    """
+    report = labels.move_objects(
+        project_id, body.image_ids, body.from_class_id, body.class_id, annotation_type=annotation_type
+    )
+    return MoveOut(**bulk_out(report).model_dump(), objects=report.boxes)
 
 
 @router.post(TYPE_PATH + "/labels/promote")

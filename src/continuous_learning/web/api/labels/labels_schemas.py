@@ -227,6 +227,20 @@ class PromoteSet(Strict):
     image_ids: list[str] = Field(max_length=BULK_MAX)
 
 
+class MoveSet(Strict):
+    """Body of ``POST /api/projects/{id}/types/{annotation_type}/labels/move``: images and both classes."""
+
+    image_ids: list[str] = Field(max_length=BULK_MAX)
+    from_class_id: str
+    class_id: str
+
+
+class MoveOut(BulkOut):
+    """Answer of the move of a class: the images that changed, those that failed and the objects moved."""
+
+    objects: int
+
+
 class ReserveSet(Strict):
     """Body of ``POST /api/projects/{id}/types/{annotation_type}/labels/reserve``: the images, or a share."""
 

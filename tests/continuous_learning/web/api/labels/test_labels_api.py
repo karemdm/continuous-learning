@@ -925,3 +925,34 @@ def test_box_flags_are_saved_read_and_kept_when_a_client_sends_none(client, pid,
     final = client.put(f"{boxes}/{ids[0]}/boxes", json={"rev": again["rev"], "boxes": [off]}).json()
     assert final["objects"][0]["truncated"] is True and "occluded" not in final["objects"][0]
     assert client.get(f"{boxes}/{ids[0]}").json()["objects"] == final["objects"]
+
+
+def test_the_objects_of_a_class_move_to_another_class_so_it_can_be_deleted(client, pid, ids, boxes):
+    body = {"rev": 0, "boxes": [{"class_id": "c003", "bbox": [0.1, 0.1, 0.5, 0.5]}], "complete": True}
+    assert client.put(f"{boxes}/{ids[0]}/boxes", json=body).status_code == 200
+    classes = f"/api/projects/{pid}/types/detection/classes"
+    assert client.delete(f"{classes}/c003").status_code == 409  # in use
+    move = {"image_ids": [ids[0], ids[1]], "from_class_id": "c003", "class_id": "c004"}
+    moved = client.post(f"{boxes}/move", json=move)
+    assert moved.status_code == 200 and moved.json() == {"updated": [ids[0]], "failed": [], "objects": 1}
+    assert client.get(f"{boxes}/{ids[0]}").json()["objects"][0]["class"] == "c004"
+    assert client.delete(f"{classes}/c003").status_code == 204
+    flat = f"/api/projects/{pid}/types/classification/labels/move"
+    same = {**move, "class_id": "c001", "from_class_id": "c002"}
+    assert client.post(flat, json=same).json()["code"] == "type_not_available"
+
+
+def test_the_shapes_of_a_class_move_to_another_class(client, pid, ids):
+    assert client.post(f"/api/projects/{pid}/types", json={"type": "segmentation"}).status_code == 201
+    url = f"/api/projects/{pid}/types/segmentation"
+    for name in ("Cell", "Dust"):
+        assert client.post(f"{url}/classes", json={"name": name}).status_code == 201
+    shape = {"class_id": "c003", "kind": "polygon", "points": [[0.1, 0.1], [0.5, 0.1], [0.3, 0.6]]}
+    assert client.put(f"{url}/labels/{ids[0]}/shapes", json={"rev": 0, "shapes": [shape]}).status_code == 200
+    move = {"image_ids": [ids[0]], "from_class_id": "c003", "class_id": "c004"}
+    assert client.post(f"{url}/labels/move", json=move).json()["objects"] == 1
+    summary = client.get(f"{url}/labels/summary").json()
+    assert (summary["per_class"], summary["boxes_per_class"]) == (
+        {"c003": 0, "c004": 1},
+        {"c003": 0, "c004": 1},
+    )
