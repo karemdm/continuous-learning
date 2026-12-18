@@ -378,7 +378,7 @@ function paintBar(s, hooks, bar) {
   const buttons = [
     clear,
     actionButton(t("ui.curation.label_n", { count }), "primary", t("ui.curation.bar.label_help"), () => labelNow(s, hooks)),
-    viewButton(hooks),
+    hooks.view ? viewButton(hooks) : null,  // in the gallery a click on an image already opens it
     role,
     more,
     excludeMenu(s, hooks, count),
@@ -393,8 +393,9 @@ function paintBar(s, hooks, bar) {
  * Build the action bar.
  * @param {Object} s - the state of the tab.
  * @param {Object} hooks - what the bar needs from the tab: `ids()` (the images it acts on), `grid`, `reload()`,
- *   `clear()` (the × that clears the selection, as Esc on the map does), `view()` (shows the images large) and
- *   `saveRegion()` (saves the selection as a region).
+ *   `clear()` (the × that clears the selection, as Esc on the map does), `view()` (opens the gallery; absent
+ *   in the gallery itself, where a click on an image opens it) and `saveRegion()` (saves the selection as a
+ *   region).
  * @returns {{element: HTMLElement, paint: Function}} the bar and the function that redraws it.
  */
 export function createActionBar(s, hooks) {
