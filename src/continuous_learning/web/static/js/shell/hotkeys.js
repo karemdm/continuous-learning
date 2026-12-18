@@ -13,7 +13,8 @@
  * help and win over the global ones (on the Label screen the digits label instead of opening an area), and
  * they go away when the page is left.
  * A shortcut with an `id` and one key can be remapped (Settings > Shortcuts): the new key is the physical key
- * (`event.code`) and is kept in the browser. `declareHotkeys` makes the shortcuts of a page known to Settings
+ * (`event.code`), with Shift as it was pressed, and is kept in the browser; Ctrl / ⌘ and the first key of a
+ * sequence stay as they were. `declareHotkeys` makes the shortcuts of a page known to Settings
  * before the page has been opened, and `findConflict` says which other command already has a key.
  * @module shell/hotkeys
  */
@@ -37,7 +38,7 @@ const bindings = [];
 let scoped = [];
 /** @type {Map<string, Object>} the remappable shortcuts seen so far, by id: their default keys and their meaning */
 const known = new Map();
-/** @type {Object<string, string>} the keys the person chose, by id (an `event.code`) */
+/** @type {Object<string, {code: string, shift: (boolean|null)}>} the keys the person chose, by id (`shift` null: as the default) */
 let keymap = readKeymap();
 let enabled = readSetting(STORAGE_KEY, "on") !== "off";
 let armedUntil = 0;  // when a sequence was started by its first key, until when the second key counts
@@ -45,13 +46,35 @@ let armedUntil = 0;  // when a sequence was started by its first key, until when
 let pending = null;
 
 /**
+ * Read one saved key: an `event.code` (Shift as the default of the shortcut) or `{code, shift}`.
+ * @param {*} value - what the browser kept for one shortcut.
+ * @returns {{code: string, shift: (boolean|null)}|null} the key, or null when it is not usable.
+ */
+function savedKey(value) {
+  const key = typeof value === "string" ? { code: value, shift: null } : value;
+  if (typeof key?.code !== "string" || RESERVED_CODES.has(key.code) || ![true, false, null].includes(key.shift ?? null)) {
+    return null;
+  }
+  return { code: key.code, shift: key.shift ?? null };
+}
+
+/**
+ * Write the keys the person chose as the browser keeps them (a key with Shift as the default is its code alone).
+ * @returns {string} the JSON text.
+ */
+function keymapText() {
+  return JSON.stringify(Object.fromEntries(Object.entries(keymap).map(([id, key]) => [id, key.shift === null ? key.code : key])));
+}
+
+/**
  * Read the keys the person chose from the browser.
- * @returns {Object<string, string>} id to `event.code`; empty when nothing is saved or the saved text is not usable.
+ * @returns {Object<string, {code: string, shift: (boolean|null)}>} id to key; empty when nothing is saved or the saved
+ *   text is not usable.
  */
 function readKeymap() {
   try {
     const saved = JSON.parse(readSetting(KEYMAP_KEY, "{}"));
-    return Object.fromEntries(Object.entries(saved).filter(([id, code]) => typeof code === "string" && !RESERVED_CODES.has(code) && id !== ""));
+    return Object.fromEntries(Object.entries(saved).map(([id, value]) => [id, savedKey(value)]).filter(([id, key]) => key !== null && id !== ""));
   } catch (error) {
     return {};
   }
@@ -69,12 +92,13 @@ function keyName(code) {
 /**
  * Write the label of a binding from its keys.
  * @param {{codes: string[], shift: boolean, mod: boolean, after: string|null}} item - the binding.
- * @returns {string} for example "Shift + D", "Ctrl / ⌘ + K" or "g d" (a sequence).
+ * @returns {string} for example "Shift + D", "Ctrl / ⌘ + K", "g d" or "g F4" (a sequence: a letter in lower case, as
+ *   it is typed, a named key as it is written on it).
  */
 function labelFor({ codes, shift, mod, after }) {
   const name = keyName(codes[0]);
   if (after !== null) {
-    return `${keyName(after).toLowerCase()} ${name.toLowerCase()}`;
+    return `${keyName(after).toLowerCase()} ${shift ? "Shift + " : ""}${name.length === 1 ? name.toLowerCase() : name}`;
   }
   return `${mod ? "Ctrl / ⌘ + " : ""}${shift ? "Shift + " : ""}${name}`;
 }
@@ -93,9 +117,10 @@ function isRemappable(item) {
  * @param {Object} item - a binding; the first call keeps its own keys as `base`.
  */
 function applyKeymap(item) {
-  item.base ??= { codes: item.codes, byKey: item.byKey, label: item.label };
+  item.base ??= { codes: item.codes, shift: item.shift, byKey: item.byKey, label: item.label };
   const own = keymap[item.id];
-  item.codes = own ? [own] : item.base.codes;
+  item.codes = own ? [own.code] : item.base.codes;
+  item.shift = own?.shift ?? item.base.shift;
   item.byKey = own ? false : item.base.byKey;
   item.label = own ? labelFor(item) : item.base.label;
 }
@@ -106,7 +131,16 @@ function applyKeymap(item) {
  * @returns {string} the `event.code` the person chose for it, else its own.
  */
 function codeOf(item) {
-  return keymap[item.id] ?? item.codes[0];
+  return keymap[item.id]?.code ?? item.codes[0];
+}
+
+/**
+ * Tell whether a known shortcut needs Shift now.
+ * @param {Object} item - a known shortcut.
+ * @returns {boolean} the Shift the person pressed for it, else its own.
+ */
+function shiftOf(item) {
+  return keymap[item.id]?.shift ?? item.shift;
 }
 
 /**
@@ -360,13 +394,28 @@ function applyAll() {
 
 /**
  * List the shortcuts that can be remapped.
- * @returns {Array<{id: string, title: string, keys: string, changed: boolean}>} each with the keys it has now.
+ * @returns {Array<{id: string, title: string, keys: string, changed: boolean, prefix: string, mod: boolean}>} each with
+ *   the keys it has now, the first key of its sequence ("g", empty for one key) and whether Ctrl / ⌘ goes with it.
  */
 export function listRemappable() {
   return [...known.values()].map((item) => {
     const changed = keymap[item.id] !== undefined;
-    return { id: item.id, title: (item.title ?? item.description)(), keys: changed ? labelFor({ ...item, codes: [keymap[item.id]] }) : item.label, changed };
+    const keys = changed ? labelFor({ ...item, codes: [codeOf(item)], shift: shiftOf(item) }) : item.label;
+    const prefix = item.after ? keyName(item.after).toLowerCase() : "";
+    return { id: item.id, title: (item.title ?? item.description)(), keys, changed, prefix, mod: item.mod };
   });
+}
+
+/**
+ * Write a key as the lists show it.
+ * @param {string} id - the shortcut the key is for (its Ctrl / ⌘ and the first key of its sequence come with it).
+ * @param {string} code - the `event.code`.
+ * @param {boolean} shift - whether Shift is held.
+ * @returns {string} for example "Shift + F2" or "g F4".
+ */
+export function keyLabel(id, code, shift) {
+  const item = known.get(id);
+  return labelFor({ codes: [code], shift, mod: item?.mod ?? false, after: item?.after ?? null });
 }
 
 /**
@@ -374,16 +423,18 @@ export function listRemappable() {
  * of the Label screens that has it (those are checked with any first key: on the page they win over the sequence).
  * @param {string} id - the shortcut that would take the key.
  * @param {string} code - the `event.code` it would take.
+ * @param {boolean|null} [shift=null] - whether it would need Shift; null: as it does now.
  * @returns {{id: string, title: string, page: boolean, ids?: string[]}|null} the shortcut or page keys in the way (`page`
  *   is true for keys of Label, `title` then names all of them), or null when the key is free.
  */
-export function findConflict(id, code) {
+export function findConflict(id, code, shift = null) {
   const mine = known.get(id);
-  const other = [...known.values()].find((item) => item.id !== id && codeOf(item) === code && item.shift === mine.shift && item.mod === mine.mod && item.after === mine.after);
+  const held = shift ?? shiftOf(mine);
+  const other = [...known.values()].find((item) => item.id !== id && codeOf(item) === code && shiftOf(item) === held && item.mod === mine.mod && item.after === mine.after);
   if (other) {
     return { id: other.id, title: (other.title ?? other.description)(), page: false };
   }
-  const fixed = findPageKey(code, mine.shift, mine.mod, !mine.after);
+  const fixed = findPageKey(code, held, mine.mod, !mine.after);
   return fixed ? { ...fixed, page: true } : null;
 }
 
@@ -391,16 +442,17 @@ export function findConflict(id, code) {
  * Give a shortcut another key, unless the key is reserved or another shortcut has it. It works at once.
  * @param {string} id - the shortcut.
  * @param {string} code - the `event.code` of the new key.
+ * @param {boolean|null} [shift=null] - whether Shift is held with it; null: as the default of the shortcut.
  * @returns {{id: string, title: string, page: boolean}|null} the shortcut in the way (then nothing changed), else null.
  */
-export function setKey(id, code) {
+export function setKey(id, code, shift = null) {
   if (!known.has(id) || RESERVED_CODES.has(code)) {
     return null;
   }
-  const conflict = findConflict(id, code);
+  const conflict = findConflict(id, code, shift ?? known.get(id).shift);
   if (conflict === null) {
-    keymap = { ...keymap, [id]: code };
-    writeSetting(KEYMAP_KEY, JSON.stringify(keymap));
+    keymap = { ...keymap, [id]: { code, shift } };
+    writeSetting(KEYMAP_KEY, keymapText());
     applyAll();
   }
   return conflict;
@@ -412,6 +464,6 @@ export function setKey(id, code) {
  */
 export function resetKeys(id) {
   keymap = id === undefined ? {} : Object.fromEntries(Object.entries(keymap).filter(([key]) => key !== id));
-  writeSetting(KEYMAP_KEY, JSON.stringify(keymap));
+  writeSetting(KEYMAP_KEY, keymapText());
   applyAll();
 }

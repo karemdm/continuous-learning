@@ -158,6 +158,10 @@ press("KeyG"); press("KeyJ"); press("KeyG"); press("KeyD");   // the old key doe
 out.shiftFree = hot.findConflict("label.copy", "KeyD");  // Shift + D and plain "g d" never clash
 hot.setKey("label.copy", "Quote");
 press("Quote", {{ shiftKey: true }});
+hot.setKey("label.copy", "F2", false);                   // the key as pressed: F2 alone, no Shift
+press("F2");
+out.unshifted = hot.listHotkeys().find((item) => item.label === "F2") !== undefined;
+hot.setKey("label.copy", "Quote");
 out.labels = hot.listHotkeys().map((item) => item.label);
 out.stored = saved.get("cl.keymap");
 hot.resetKeys("go.data");
@@ -177,7 +181,8 @@ console.log(JSON.stringify(out));
     assert out["shiftFree"]["id"] == "label.type"
     assert out["labels"] == ["Shift + '", "g j", "g m"]
     assert json.loads(out["stored"]) == {"go.data": "KeyJ", "label.copy": "Quote"}
-    assert out["afterReset"] == ["data", "copy", "data"]
+    assert out["unshifted"] is True
+    assert out["afterReset"] == ["data", "copy", "copy", "data"]
     assert out["all"] == [
         ["go.data", "g d", False],
         ["go.models", "g m", False],
