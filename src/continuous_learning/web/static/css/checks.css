@@ -19,7 +19,8 @@
 .geo-text { flex: 1 1 16rem; min-inline-size: 0; margin: 0; }
 .geo-actions { display: flex; flex: none; align-items: center; gap: var(--space-1); margin-inline-start: auto; }
 .geo-count { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.geo-count[hidden], .geo-next[hidden] { display: none; }
+.geo-count[hidden], .geo-next[hidden], .geo-actions .btn[hidden] { display: none; }
+.geo-strip.is-quiet > .icon { color: var(--muted); }  /* only ignored issues left: nothing to act on */
 .geo-actions .btn-sm { white-space: nowrap; }
 
 /* the outline of the objects of the issue on the image: solid for the object, dashed for the other one of a pair;

@@ -1,7 +1,8 @@
 /**
  * The flag row of one image, shared by the viewer of Data and the Info tab of Label: with the image flagged, what
- * the flag says (the note) and Unflag; else the box of an optional one-line note and Flag. The page gives the
- * save, so each one writes the change into the images it shows. A flag never changes what a model learns.
+ * the flag says (the note) and Unflag; else the box of an optional one-line note and Flag. In Label
+ * the flag is a yes/no mark with no note (the Notes tab holds the text). The page gives the save, so
+ * each one writes the change into the images it shows. A flag never changes what a model learns.
  * @module components/flag-row
  */
 
@@ -34,12 +35,13 @@ export function noteInput(id, onEnter) {
  * @param {Function} options.save - `save(change, failure)` with `{kind: "add"|"remove", ids, note?}` and the element
  *   of the reason; resolves to true when saved.
  * @param {Function} [options.describe] - gives the text of a flag (by default "Flagged: note").
+ * @param {boolean} [options.withNote=true] - offer the box of a note; false: Flag alone.
  * @returns {{element: HTMLElement, show: Function, focus: Function}} the row; `show(image)` draws the flag of an
  *   image (the typed note stays while the same image is shown again) and `focus()` puts the focus on the note box,
  *   or on Unflag when the image is flagged.
  */
-export function createFlagRow({ id, save, describe = flagTitle }) {
-  const v = { image: null, describe };
+export function createFlagRow({ id, save, describe = flagTitle, withNote = true }) {
+  const v = { image: null, describe, withNote };
   v.state = el("p", { class: "lightbox-flag-state", role: "status" });
   v.failure = el("p", { class: "field-error", role: "alert" });
   v.input = noteInput(id, () => v.flag.click());
@@ -49,12 +51,12 @@ export function createFlagRow({ id, save, describe = flagTitle }) {
   v.unflag = el("button", { type: "button", class: "btn btn-secondary btn-sm flag-remove" });
   v.flag.addEventListener("click", () => save({ kind: "add", ids: [v.image.id], note: v.input.value }, v.failure).then(() => paintFlagRow(v, true)));
   v.unflag.addEventListener("click", () => save({ kind: "remove", ids: [v.image.id] }, v.failure).then(() => paintFlagRow(v, true)));
-  v.add = el("div", { class: "lightbox-flag-add" }, v.label, v.input, v.flag);
+  v.add = el("div", { class: "lightbox-flag-add" }, ...(withNote ? [v.label, v.input] : []), v.flag);
   v.element = el("section", { class: "lightbox-flag", "aria-label": t("ui.flags.title") }, v.state, v.add, v.unflag, v.failure);
   return {
     element: v.element,
     show: (image) => showFlagRow(v, image),
-    focus: () => (v.image?.flag ? v.unflag : v.input).focus(),
+    focus: () => entry(v).focus(),
   };
 }
 
@@ -89,6 +91,18 @@ function paintFlagRow(v, refocus = false) {
   v.add.hidden = Boolean(flag) || !v.image;
   v.unflag.hidden = !flag;
   if (refocus && (v.element.contains(document.activeElement) || document.activeElement === document.body)) {
-    (flag ? v.unflag : v.input).focus();
+    entry(v).focus();
   }
+}
+
+/**
+ * Give the control the focus goes to: Unflag on a flagged image, else the note box, or Flag with no note box.
+ * @param {Object} v - the state of the row.
+ * @returns {HTMLElement} the control.
+ */
+function entry(v) {
+  if (v.image?.flag) {
+    return v.unflag;
+  }
+  return v.withNote ? v.input : v.flag;
 }

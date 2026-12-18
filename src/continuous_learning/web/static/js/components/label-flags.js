@@ -80,7 +80,14 @@ function showFlag(parts, image) {
 export function labelFlagSection(s, badge) {
   const parts = { badge, title: el("h3", { class: "label-history-title", id: "label-flag-title" }) };
   const section = { show: (image) => showFlag(parts, image) };
-  parts.row = createFlagRow({ id: "flag-note-label", describe: flagState, save: (change, failure) => sendFlag(s.project.id, change, failure, (done) => onLabelFlag(s, section, done)) });
+  // the flag is a yes/no mark here: the text goes in the Notes tab
+  parts.row = createFlagRow({
+    id: "flag-note-label",
+    describe: flagState,
+    withNote: false,
+    save: (change, failure) =>
+      sendFlag(s.project.id, change, failure, (done) => onLabelFlag(s, section, done)),
+  });
   parts.element = el("section", { class: "label-flag", "aria-labelledby": "label-flag-title" }, parts.title, parts.row.element);
   section.element = parts.element;
   section.focus = parts.row.focus;

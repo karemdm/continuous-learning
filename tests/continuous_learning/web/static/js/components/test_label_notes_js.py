@@ -89,3 +89,8 @@ def test_both_label_screens_have_the_note_button_the_tab_and_shift_t():
     assert wire.index("noteKey(s),") < wire.index("match: isLetter")  # Shift + T before the class search
     assert "noteKey(s)," in read_static("js", "components", "boxes", "box-shortcuts.js")
     assert ".label-note-button {" in read_static("css", "flags.css")
+
+
+def test_the_new_note_field_takes_the_whole_width_of_the_panel():
+    # beside the Add button it was about 100 px wide and cut its own placeholder
+    assert ".note-form .input { flex: 1 1 100%;" in read_static("css", "flags.css")

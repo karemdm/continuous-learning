@@ -28,13 +28,12 @@ s.flag.show(images[0]);
 
 
 @needs_node
-def test_flagging_the_image_on_screen_shows_the_badge_and_the_note_in_the_info_tab():
+def test_flagging_the_image_on_screen_is_a_yes_no_mark_with_no_note_in_the_info_tab():
     shown = dom_run(
         MODULE,
         SCREEN
         + """
-        const before = badge.hidden;
-        s.flag.element.querySelector("input, textarea").value = "check the class";
+        const before = [badge.hidden, s.flag.element.querySelector("input, textarea")];
         s.flag.element.querySelector(".flag-add").click();
         await settle();
         const state = s.flag.element.querySelector(".lightbox-flag-state").textContent;
@@ -44,17 +43,17 @@ def test_flagging_the_image_on_screen_shows_the_badge_and_the_note_in_the_info_t
         return { before, after, removed: [badge.hidden, images[0].flag], sent: sent.map(([url, body]) => [url, body.note ?? null]), flagged };
         """,
     )
-    assert shown["before"] is True
-    assert shown["after"] == [False, "ui.flags.badge", "check the class", "ui.flags.flagged_at_note"]
+    assert shown["before"] == [True, None]
+    assert shown["after"] == [False, "ui.flags.badge", "", "ui.flags.flagged_at"]
     assert shown["removed"] == [True, None] and shown["flagged"] == ["add", "remove"]
     assert shown["sent"] == [
-        ["/api/projects/p1/flags/add", "check the class"],
+        ["/api/projects/p1/flags/add", ""],
         ["/api/projects/p1/flags/remove", None],
     ]
 
 
 @needs_node
-def test_shift_m_opens_the_info_tab_on_the_note_of_the_flag():
+def test_shift_m_opens_the_info_tab_on_the_flag_button():
     shown = dom_run(
         MODULE,
         SCREEN
@@ -63,7 +62,7 @@ def test_shift_m_opens_the_info_tab_on_the_note_of_the_flag():
         const press = (shiftKey) => key.match({ code: "KeyM", key: shiftKey ? "M" : "m", shiftKey });
         const matches = [press(true), press(false)];
         key.handler();
-        return { matches, tabs, focused: document.activeElement === s.flag.element.querySelector("input, textarea") };
+        return { matches, tabs, focused: document.activeElement === s.flag.element.querySelector(".flag-add") };
         """,
     )
     assert shown == {"matches": [True, False], "tabs": ["info"], "focused": True}
