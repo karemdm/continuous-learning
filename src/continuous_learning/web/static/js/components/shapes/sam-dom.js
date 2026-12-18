@@ -14,6 +14,7 @@ import { choose, paintEngines, paintOptions, setEngine } from "./sam-paint.js";
 
 /**
  * Build the markers over the image, the option strip, the pill that shows the preparation and the list of candidates.
+ * A press on the pill or the candidates stays with them, so the canvas never pans or zooms under it.
  * @param {Object} s - the state of the tool.
  */
 export function buildSamDom(s) {
@@ -40,6 +41,11 @@ export function buildSamDom(s) {
   s.popoverHint = el("span", { class: "sam-candidate-hint" });
   s.popover = el("div", { class: "sam-candidates", hidden: true }, s.popoverList, s.popoverHint);
   (s.host.frame ?? s.surface).append(s.pill, s.popover);
+  for (const floating of [s.pill, s.popover]) {
+    // a press stays on its button: the canvas would grab the pointer to pan, and the click would be lost
+    floating.addEventListener("pointerdown", (event) => event.stopPropagation());
+    floating.addEventListener("dblclick", (event) => event.stopPropagation());  // a double click never zooms
+  }
 }
 
 /**
