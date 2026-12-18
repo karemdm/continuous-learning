@@ -1,0 +1,1 @@
+- The `stop` command stops the app running on a port cleanly, only when it works on the same data folder; `serve`, `bench`, `stop` and the API commands take `--home` to choose the data folder of the run, like `CONTINUOUS_LEARNING_HOME`.

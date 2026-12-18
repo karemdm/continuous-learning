@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from continuous_learning.cli_api.runner import common_options, fail, port_option, run_command
+from continuous_learning.cli_api.runner import common_options, fail, home_option, port_option, run_command
 from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.core.config import ENV_HOME, ENV_PORT
 from continuous_learning.core.workspace import Workspace
@@ -21,7 +21,14 @@ def test_port_option_accepts_a_port_and_refuses_the_rest():
 
 def test_common_options_default_to_plain_text_and_the_settings_port():
     args = argparse.ArgumentParser(parents=[common_options()]).parse_args([])
-    assert (args.json, args.port) == (False, None)
+    assert (args.json, args.port, args.home) == (False, None, None)
+
+
+def test_home_option_gives_an_absolute_folder_and_refuses_an_empty_one(tmp_path):
+    assert home_option(str(tmp_path / "data")) == tmp_path / "data"
+    assert home_option("~/data").is_absolute()
+    with pytest.raises(argparse.ArgumentTypeError):
+        home_option("  ")
 
 
 def test_fail_prints_the_code_the_text_and_the_values_as_json(capsys):

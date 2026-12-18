@@ -67,19 +67,36 @@ class FakeTimer:
         self.function(*self.args)
 
 
+SERVED: list[dict] = []
+
+
+def fake_config(app, **options):
+    """Stands in for ``uvicorn.Config``: keeps the app and the options."""
+    return {"app": app, **options}
+
+
+class FakeServer:
+    """Stands in for ``uvicorn.Server``: ``run`` records the config instead of serving."""
+
+    def __init__(self, config):
+        self.config = config
+        self.should_exit = False
+
+    def run(self):
+        SERVED.append({**self.config, "server": self})
+
+
 @pytest.fixture
 def served(monkeypatch, tmp_path):
-    """Run ``serve`` without a real server: uvicorn.run only records its arguments."""
-    calls: list[dict] = []
-
-    def fake_run(app, **options):
-        calls.append({"app": app, **options})
-
+    """Run ``serve`` without a real server: the uvicorn server only records its arguments."""
+    calls = SERVED
+    calls.clear()
     monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
     monkeypatch.delenv("CONTINUOUS_LEARNING_PORT", raising=False)
     monkeypatch.delenv("CONTINUOUS_LEARNING_LANGUAGE", raising=False)
     monkeypatch.delenv("CONTINUOUS_LEARNING_LOG_LEVEL", raising=False)
-    monkeypatch.setattr(cli.uvicorn, "run", fake_run)
+    monkeypatch.setattr(cli.uvicorn, "Config", fake_config)
+    monkeypatch.setattr(cli.uvicorn, "Server", FakeServer)
     monkeypatch.setattr(cli, "setup_logging", lambda workspace, level: calls.append({"log": level}))
     return calls
 
@@ -92,6 +109,25 @@ def test_serve_runs_uvicorn_on_loopback_with_the_default_port(served):
     assert (call["host"], call["port"]) == ("127.0.0.1", 8095)
     assert call["app"].state.settings.port == 8095
     assert call["app"].state.warm_probe is True
+    assert call["app"].state.server is call["server"]  # what the stop route asks to exit
+
+
+def test_serve_home_option_sets_the_data_folder_of_the_run(served, tmp_path):
+    assert main(["serve", "--home", str(tmp_path / "other")]) == 0
+    assert served[-1]["app"].state.settings.workspace == tmp_path / "other"
+    assert (tmp_path / "other").is_dir() and not (tmp_path / "ws").exists()
+
+
+def test_without_home_the_environment_variable_still_sets_the_data_folder(served, tmp_path):
+    assert main(["serve"]) == 0
+    assert served[-1]["app"].state.settings.workspace == tmp_path / "ws"
+
+
+def test_api_commands_and_bench_take_the_home_option(tmp_path):
+    parser = build_parser()
+    for argv in (["projects", "list"], ["bench"], ["stop"], ["jobs", "list"]):
+        args = parser.parse_args([*argv, "--home", str(tmp_path / "h")])
+        assert args.home == tmp_path / "h"
 
 
 def test_serve_port_option_sets_the_port_of_the_server_and_the_guard(served):
