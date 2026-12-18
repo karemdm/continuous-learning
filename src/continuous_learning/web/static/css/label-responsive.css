@@ -81,9 +81,10 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
      tools and the bar of the review */
   .label-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 46dvh auto auto auto; row-gap: 0; }
   .label-stage > *, .label-stage-top > * { grid-column: 1; }  /* the name line and the state strip are cells of the grid too */
-  /* the stage of shapes is tall (the image, the option strip and the bar of actions): sticky it would cover the tabs
-     under it, so it scrolls away with the page and the Classes, Shapes and Info tabs stay in reach */
-  .label-stage:has(> .poly-options) { position: static; }
+  /* the stage of boxes and shapes is tall (the image, its tools and the bar of actions): sticky it would cover the
+     tabs under it, so it scrolls away with the page and the Classes, Boxes, Shapes and Info tabs stay in reach; only
+     the classes of the whole image, docked above the bottom bar, keep the image in view */
+  .label-app:not([data-kind="classes"]) .label-stage { position: static; }
   .label-note { grid-row: 1; margin-block-end: var(--space-2); }
   .label-note .btn { min-block-size: var(--hit-min); }  /* Close and Keep copy are touch targets */
   .label-stage-head { grid-row: 2; justify-self: stretch; justify-content: space-between; margin: 0 0 var(--space-1); padding: 0; }  /* a line above the image, never over it */
