@@ -6,10 +6,10 @@
 
 import { ApiError, api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { formatNumber, formatPercent } from "../shell/format.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { progressFraction } from "../shell/progress.js";
+import { labeledSummary } from "../shell/progress.js";
 import { showToast } from "../shell/toast.js";
 import { progressBar } from "./task-list.js";
 
@@ -57,15 +57,14 @@ async function addOnce(button, action) {
  * @returns {HTMLElement} the `<tr>`.
  */
 function typeRow(item, { images, kept }, onChange) {
-  const labeled = item.labeled + kept;
   const name = t(`ui.type.${item.id}.chip`);
   return el(
     "tr",
     {},
     el("th", { scope: "row", text: name }),
     el("td", { class: "num", text: formatNumber(item.classes.length) }),
-    el("td", { class: "num", text: `${formatNumber(labeled)} · ${formatPercent(progressFraction(labeled, images + kept))}` }),
-    el("td", {}, progressBar(labeled, images + kept, name)),
+    el("td", { class: "num", text: labeledSummary(images + kept, item.labeled, kept) }),
+    el("td", {}, progressBar(item.labeled, images, name)),
     el(
       "td",
       { class: "col-actions" },

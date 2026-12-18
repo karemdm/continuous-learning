@@ -7,10 +7,10 @@
  */
 
 import { el } from "../shell/dom.js";
-import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
+import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { labeledSummary, progressFraction } from "../shell/progress.js";
+import { labeledSummary } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
 import { classSwatch } from "./class-chip.js";
 import { createMenu } from "./menu.js";
@@ -29,44 +29,25 @@ function labeledCount(project) {
 }
 
 /**
- * Give the share of a project that is labeled, for a project with no image kept to measure (with some, the
- * sentence of `labeledSummary` says it).
- * @param {Object} project - the project, with `images` and `references` (images kept to measure).
- * @returns {number} a fraction from 0 to 1.
- */
-function labeledShare(project) {
-  return progressFraction(labeledCount(project), project.images ?? 0);
-}
-
-/**
- * Tell how much of a project is labeled.
- * @param {Object} project - the project, with `images` (null when the count could not be read).
- * @returns {string} for example "16 · 50%", or "0 · 0%" when there are no images, or "–" when it is unknown.
+ * Tell how much of a project is labeled, in the words of Data and Overview (`labeledSummary`).
+ * @param {Object} project - the project, with `images` (null when the count could not be read) and `references`.
+ * @returns {string} for example "20 of 92 labeled (22%) · 40 kept to measure", or "–" when it is unknown.
  */
 function labeledText(project) {
   if (project.images === null || project.images === undefined) {
     return "–";
   }
-  const labeled = labeledCount(project);
-  const summary = project.images > 0 ? labeledSummary(project.images, labeled, project.references ?? 0) : null;
-  if (summary !== null) {
-    return summary;
-  }
-  return `${formatNumber(labeled)} · ${formatPercent(labeledShare(project))}`;
+  return labeledSummary(project.images, labeledCount(project), project.references ?? 0);
 }
 
 /**
- * Tell the images of a project and how many are labeled, for a tile.
+ * Tell the images of a project and how many are labeled, for a tile, in the words of the list.
  * @param {Object} project - the project, with `images` (null when the count could not be read).
- * @returns {string} for example "60 images · 100% labeled", or "60 images · 60 labeled: 30 teach, 30 only measure".
+ * @returns {string} for example "132 images · 20 of 92 labeled (22%) · 40 kept to measure".
  */
 function tileMeta(project) {
-  const images = project.images === null ? "–" : formatNumber(project.images);
-  const summary = project.images > 0 ? labeledSummary(project.images, labeledCount(project), project.references ?? 0) : null;
-  if (summary !== null) {
-    return t("ui.projects.tile_meta_split", { count: project.images, images, summary });
-  }
-  return t("ui.projects.tile_meta", { count: project.images ?? 0, images, percent: formatPercent(labeledShare(project)) });
+  const images = project.images === null || project.images === undefined ? "–" : formatNumber(project.images);
+  return t("ui.projects.tile_meta_split", { count: project.images ?? 0, images, summary: labeledText(project) });
 }
 
 /**

@@ -40,22 +40,16 @@ export function labelableImages(images, references = 0) {
 }
 
 /**
- * Say that every labeled image counts, the ones that teach the model and the ones that only measure it, as one
- * sentence the same on every screen: "60 labeled: 30 teach, 30 only measure".
+ * Say the progress of labelling with the images kept to measure apart, the same on every screen (Data, Overview,
+ * the tasks and the Projects list, for every type): "20 of 92 labeled (22%) · 40 kept to measure" (Data writes the same
+ * sentence from its own parts).
  * @param {number} images - all the images.
  * @param {number} labeled - images a person labeled (they teach the model).
  * @param {number} references - images that keep a reference label (they only measure the model).
- * @returns {string|null} the sentence, or null when no image only measures (the plain progress says it all).
+ * @returns {string} the progress against the images a person can label, and the images kept to measure when
+ *   there are some.
  */
 export function labeledSummary(images, labeled, references) {
-  if (references <= 0) {
-    return null;
-  }
-  const total = labeled + references;
-  return t(total >= images ? "ui.labeled.summary.all" : "ui.labeled.summary.part", {
-    total: formatNumber(total),
-    images: formatNumber(images),
-    teach: formatNumber(labeled),
-    measure: formatNumber(references),
-  });
+  const sentence = progressSentence(labeled, labelableImages(images, references));
+  return references > 0 ? `${sentence} · ${t("ui.data.count.references", { number: formatNumber(references) })}` : sentence;
 }

@@ -8,10 +8,9 @@ def test_the_progress_is_counted_against_all_the_images():
 
 
 @needs_node
-def test_labeled_images_that_only_measure_are_said_in_one_sentence():
-    expression = "[labeledSummary(60, 30, 30), labeledSummary(100, 30, 30), labeledSummary(60, 60, 0)]"
+def test_the_labeled_images_count_against_the_work_and_the_ones_kept_to_measure_come_apart():
+    expression = "[labeledSummary(132, 20, 40), labeledSummary(60, 60, 0)]"
     assert node_json(("shell", "progress.js"), "labeledSummary", expression) == [
-        "ui.labeled.summary.all",
-        "ui.labeled.summary.part",
-        None,
+        "ui.label.progress.text · ui.data.count.references",
+        "ui.label.progress.text",
     ]

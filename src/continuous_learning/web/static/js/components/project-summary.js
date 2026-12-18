@@ -171,7 +171,7 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses }) {
     total: formatNumber(work),
     all: formatNumber(counts.images),
     references: formatNumber(counts.references),
-    summary: labeledSummary(counts.images, counts.labeled, counts.references) ?? "",
+    summary: labeledSummary(counts.images, counts.labeled, counts.references),
     left: formatNumber(Math.max(0, work - counts.labeled)),
     percent: formatPercent(progressFraction(counts.labeled, work)),
     review: formatNumber(counts.toReview ?? 0),
@@ -195,20 +195,15 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses }) {
 }
 
 /**
- * Build the tile of the labeled images: the ones a person can label out of the ones that can be, or, when some
- * images only measure the model, every labeled image out of all and how they split.
+ * Build the tile of the labeled images: the ones a person labeled out of the ones a person can label, as Data, the
+ * tasks and the Projects list count them, with the images kept to measure in a note when there are some.
  * @param {Object} counts - `images`, `labeled` and `references`.
  * @param {number} work - the images a person can label.
  * @returns {HTMLElement} the tile.
  */
 function labeledMetric(counts, work) {
-  const label = t("ui.next.stat.labeled");
-  if (counts.references <= 0) {
-    return metric(label, `${formatNumber(counts.labeled)} / ${formatNumber(work)}`, progressBar(counts.labeled, work));
-  }
-  const total = counts.labeled + counts.references;
-  const split = t("ui.next.stat.labeled_split", { teach: formatNumber(counts.labeled), measure: formatNumber(counts.references) });
-  return metric(label, `${formatNumber(total)} / ${formatNumber(counts.images)}`, progressBar(total, counts.images), split);
+  const note = counts.references > 0 ? t("ui.data.count.references", { number: formatNumber(counts.references) }) : null;
+  return metric(t("ui.next.stat.labeled"), `${formatNumber(counts.labeled)} / ${formatNumber(work)}`, progressBar(counts.labeled, work), note);
 }
 
 /**
@@ -256,7 +251,7 @@ function taskRow(task, projectId) {
       "td",
       { class: "cell-progress" },
       progressBar(task.labeled, work, task.name),
-      el("span", { class: "progress-text", text: labeledSummary(task.images, task.labeled, task.references ?? 0) ?? t("ui.tasks.job.count", { labeled: formatNumber(task.labeled), total: formatNumber(work) }) }),
+      el("span", { class: "progress-text", text: labeledSummary(task.images, task.labeled, task.references ?? 0) }),
     ),
     el(
       "td",

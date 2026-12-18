@@ -1,0 +1,1 @@
+- Data, Overview, the tasks and the Projects list say the labeled images one way for every type: the labeled images out of the ones to label, with the images kept to measure apart ("20 of 92 labeled (22%) · 40 kept to measure").
