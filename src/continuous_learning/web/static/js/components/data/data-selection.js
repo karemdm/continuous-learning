@@ -1,6 +1,6 @@
 /**
- * The selection of the Data page: what its bar does with the selected images (open in Label, label, keep to measure,
- * promote, remove, export) and the viewer on an image of the grid.
+ * The selection of the Data page: what its bar does with the selected images (view, open in Label, set the class,
+ * keep to measure, promote, remove, export) and the viewer on an image of the grid.
  * @module components/data/data-selection
  */
 
@@ -56,15 +56,34 @@ function openInLabel(s, image) {
 }
 
 /**
- * Open the one image that is selected on the Label screen, to review or edit its annotation (the viewer stays on a
- * double click or Enter).
+ * The one image that is selected, as the grid holds it.
+ * @param {Object} s - the state of the page.
+ * @returns {{id: string, task?: number|null}|undefined} the image (only its id when its page is not read yet).
+ */
+function selectedOne(s) {
+  const [id] = s.grid.selectedIds();
+  return id === undefined ? undefined : s.grid.selectedImages()[0] ?? { id, task: null };
+}
+
+/**
+ * Open the one image that is selected on the Label screen, to review or edit its annotation.
  * @param {Object} s - the state of the page.
  */
 function openSelected(s) {
-  const [id] = s.grid.selectedIds();
-  if (id !== undefined) {
-    openInLabel(s, s.grid.selectedImages()[0] ?? { id, task: null });  // a page not read yet: the Label screen finds it
+  const image = selectedOne(s);
+  if (image) {
+    openInLabel(s, image);  // a page not read yet: the Label screen finds it
   }
+}
+
+/**
+ * Show the one image that is selected in the viewer (as a double click or Enter on it does).
+ * @param {Object} s - the state of the page.
+ */
+function viewSelected(s) {
+  const image = selectedOne(s);
+  const index = image ? s.grid.indexOf(image.id) : -1;
+  openAt(s, index >= 0 ? index : s.grid.activeIndex());
 }
 
 /**
@@ -217,6 +236,7 @@ export function wireSelection(s) {
   q("#selection-promote").addEventListener("click", () => startPromote({ project, images: grid.selectedImages(), onDone: () => afterPromote(s) }));
   q("#select-all").addEventListener("click", (event) => (event.currentTarget.dataset.mode === "matching" ? grid.selectMatching() : grid.selectAll()));
   q("#selection-clear").addEventListener("click", () => grid.clearSelection());
+  q("#selection-view").addEventListener("click", () => viewSelected(s));
   q("#selection-open").addEventListener("click", () => openSelected(s));
   q("#selection-remove").addEventListener("click", () => confirmRemove(s));
   q("#data-trash").addEventListener("click", () => openTrash(s, () => afterRestore(s)));

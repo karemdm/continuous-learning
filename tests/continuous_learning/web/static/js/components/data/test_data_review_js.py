@@ -28,10 +28,11 @@ const root = document.createElement("div");
 for (const id of ["data-loading", "data-empty", "data-empty-trash",
 "data-tabs", "data-library", "data-tasks", "data-curation",
   "data-actions", "data-tab-tasks-count", "data-tab-images-count", "library-nomatch", "library-count",
-  "select-all", "selection-count", "selection-bar", "selection-open", "selection-clear", "selection-remove",
-  "selection-export", "selection-export-text", "selection-label", "selection-label-text", "selection-reserve",
-  "selection-reserve-text", "selection-promote", "selection-promote-text", "selection-remove-text",
-  "data-project", "drop-project", "data-type-hint", "filters-count", "filters-chips", "filters-toggle"]) {
+  "select-all", "selection-count", "selection-bar", "selection-view", "selection-open",
+  "selection-clear", "selection-remove",
+  "selection-export", "selection-label", "selection-reserve",
+  "selection-reserve-text", "selection-promote", "selection-promote-text",   "data-project",
+  "drop-project", "data-type-hint", "filters-count", "filters-chips", "filters-toggle"]) {
   const node = document.createElement("div");
   node.id = id;
   root.append(node);

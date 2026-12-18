@@ -60,8 +60,8 @@ def test_deleting_all_boxes_or_shapes_says_delete_and_trash_says_trash():
     for kind in ("boxes", "shapes"):
         assert en[f"ui.{kind}.delete_all"].startswith("Delete all")
         assert pt[f"ui.{kind}.delete_all"].startswith("Apagar todas")
-    assert "trash" in en["ui.data.selection.remove.other"]
-    assert "lixeira" in pt["ui.data.selection.remove.other"]
+    assert "trash" in en["ui.data.selection.remove"]
+    assert "lixeira" in pt["ui.data.selection.remove"]
 
 
 # en spells as in American English, as "labeled" and "dataset" already do; placeholders are code names

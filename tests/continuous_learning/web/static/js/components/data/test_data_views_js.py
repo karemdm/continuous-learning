@@ -28,10 +28,10 @@ for (const id of ["data-report", "data-busy", "data-search-input", "filters-chip
   "data-tabs", "data-library", "data-tasks", "data-curation", "data-actions",
   "data-tab-tasks-count", "data-tab-images-count", "library-nomatch", "library-nomatch-text",
   "library-nomatch-action", "library-count", "select-all", "selection-count", "selection-bar",
-    "selection-open",
-  "selection-clear", "selection-remove", "selection-export", "selection-export-text", "selection-label",
-  "selection-label-text", "selection-reserve", "selection-reserve-text", "selection-promote",
-  "selection-promote-text", "selection-remove-text", "data-project", "drop-project", "data-type-hint"]) {
+    "selection-view", "selection-open",
+  "selection-clear", "selection-remove", "selection-export", "selection-label",
+  "selection-reserve", "selection-reserve-text", "selection-promote",
+  "selection-promote-text", "data-project", "drop-project", "data-type-hint"]) {
   const node = document.createElement(id === "filters-chips" ? "ul" : "div");
   node.id = id;
   root.append(node);

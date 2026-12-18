@@ -24,10 +24,10 @@ for (const id of ["data-report", "data-busy", "data-search-input", "filters-chip
   "data-tabs", "data-library", "data-tasks", "data-curation", "data-actions",
   "data-tab-tasks-count", "data-tab-images-count", "library-nomatch", "library-nomatch-text",
   "library-nomatch-action", "library-count", "select-all", "selection-count", "selection-bar",
-    "selection-open",
-  "selection-clear", "selection-remove", "selection-export", "selection-export-text", "selection-label",
-  "selection-label-text", "selection-reserve", "selection-reserve-text", "selection-promote",
-  "selection-promote-text", "selection-remove-text", "data-project", "drop-project", "data-type-hint"]) {
+    "selection-view", "selection-open",
+  "selection-clear", "selection-remove", "selection-export", "selection-label",
+  "selection-reserve", "selection-reserve-text", "selection-promote",
+  "selection-promote-text", "data-project", "drop-project", "data-type-hint"]) {
   const node = document.createElement(id === "filters-chips" ? "ul" : "div");
   node.id = id;
   root.append(node);
@@ -213,3 +213,27 @@ def test_open_in_label_asks_label_for_the_selected_image_and_keeps_the_place():
         """.replace("DATA_URL", DATA),
     )
     assert shown == {"image": "i2", "kept": "i2", "index": 7}
+
+
+@needs_node
+def test_view_shows_the_selected_image_in_the_viewer():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        globalThis.Image = class { constructor() { return document.createElement("img"); } };
+        globalThis.fetch = async (url) => ({ ok: true, status: 200, headers: new Headers(),
+          json: async () => ({ tags: [], annotations: [], flags: [] }) });
+        const image = { id: "i2", name: "rose.jpg", task: 3, url: "/i2.jpg" };
+        Object.assign(s.grid, { selectedIds: () => ["i2"], selectedImages: () => [image],
+          indexOf: (id) => (id === "i2" ? 7 : -1), imageAt: (index) => (index === 7 ? image : null),
+          loadAt: async () => true, state: () => ({ loaded: 8, total: 8 }) });
+        s.classes = [];
+        s.flagCounts = {};
+        click("selection-view");
+        await settle();
+        const box = document.querySelector("dialog.lightbox");
+        return { open: box !== null, title: box?.querySelector(".lightbox-title").textContent };
+        """,
+    )
+    assert shown == {"open": True, "title": "rose.jpg"}

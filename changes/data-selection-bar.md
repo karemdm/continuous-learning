@@ -1,0 +1,1 @@
+- Data: with one image selected, the selection bar has **View** (the viewer) beside **Open in Label**; "Label N selected" is now **Set class**, Export and Move to trash no longer repeat the count shown in the bar, and on a phone the bar stays above the bottom bar.
