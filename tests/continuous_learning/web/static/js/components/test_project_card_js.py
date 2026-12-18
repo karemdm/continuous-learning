@@ -160,18 +160,22 @@ def test_a_project_shows_its_id_and_a_tag_with_the_colour_and_icon_of_each_type(
 
 
 @needs_node
-def test_the_menu_has_one_edit_entry_and_offers_change_type_only_while_a_type_is_missing():
+def test_the_menu_has_one_edit_entry_and_offers_change_type_only_while_a_type_can_change():
     shown = dom_run(
         MODULE,
         CARD
         + """
         const labels = (item) => mod.projectRow(item, actions).querySelectorAll('[role="menuitem"]').map((entry) => entry.textContent);
         const every = ["classification", "detection", "segmentation", "anomaly"].map((id) => ({ id, labeled: 0 }));
-        return { some: labels(project), all: labels({ ...project, typeList: every }), empty: mod.projectRow({ ...project, images: 0, references: 0, typeList: [{ id: "classification", labeled: 0 }] }, actions).querySelector(".cell-labeled").textContent };
+        const worked = [{ id: "classification", labeled: 3, changeable: false }];
+        return { some: labels(project), all: labels({ ...project, typeList: every }), worked: labels({ ...project, typeList: worked }), empty: mod.projectRow({ ...project, images: 0, references: 0, typeList: [{ id: "classification", labeled: 0 }] }, actions).querySelector(".cell-labeled").textContent };
         """,
     )
     assert "ui.project.edit" in shown["some"] and "ui.project.menu.change_type" in shown["some"]
     assert "ui.project.edit" in shown["all"] and "ui.project.menu.change_type" not in shown["all"]
+    assert (
+        "ui.project.menu.change_type" not in shown["worked"]
+    )  # its only type holds labels: nothing can change
     assert shown["some"].count("ui.project.edit") == 1 and not any("rename" in item for item in shown["some"])
     assert shown["empty"] == "ui.label.progress.text"  # "0 of 0 labeled (0%)", as Data says it
 

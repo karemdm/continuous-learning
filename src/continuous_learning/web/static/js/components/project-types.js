@@ -49,7 +49,8 @@ async function addOnce(button, action) {
 }
 
 /**
- * Build the row of one annotation type: its classes, the images labeled in it and Change type.
+ * Build the row of one annotation type: its classes, the images labeled in it and Change type (only for a type
+ * that holds no work: another one cannot take the place of a type with labels, suggestions or versions).
  * @param {Object} item - the type of the project, with its `classes` and `labeled`.
  * @param {Object} counts - `images`, the images a person can label, and `kept`, the images kept to measure that
  *   carry a label of this type too.
@@ -68,7 +69,9 @@ function typeRow(item, { images, kept }, onChange) {
     el(
       "td",
       { class: "col-actions" },
-      el("button", { type: "button", class: "btn btn-ghost btn-sm type-change", "aria-label": t("ui.project.change_type.named", { type: name }), onclick: () => onChange(item.id) }, icon("sliders"), t("ui.project.menu.change_type")),
+      item.changeable === false
+        ? null
+        : el("button", { type: "button", class: "btn btn-ghost btn-sm type-change", "aria-label": t("ui.project.change_type.named", { type: name }), onclick: () => onChange(item.id) }, icon("sliders"), t("ui.project.menu.change_type")),
     ),
   );
 }

@@ -36,6 +36,20 @@ def test_settings_lists_the_types_with_change_type_and_offers_the_ones_that_can_
 
 
 @needs_node
+def test_settings_offers_change_type_only_for_a_type_that_holds_no_work():
+    shown = dom_run(
+        MODULE,
+        """
+        const host = document.createElement("section");
+        const typeList = [{ id: "classification", classes: [{}], labeled: 3, changeable: false }, { id: "detection", classes: [], labeled: 0, changeable: true }];
+        mod.drawTypes(host, { project: { type: "classification", typeList }, images: 6, catalogue: [], onAdd: () => {}, onChange: () => {} });
+        return host.querySelectorAll("tbody tr").map((row) => Boolean(row.querySelector(".type-change")));
+        """,
+    )
+    assert shown == [False, True]  # no dialog opens with nothing to do
+
+
+@needs_node
 def test_settings_says_the_labeled_images_in_the_words_of_the_other_screens():
     shown = dom_run(
         MODULE,

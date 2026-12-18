@@ -57,14 +57,14 @@ function tileMeta(project) {
  * @param {Function} actions.open - open the project page.
  * @param {Function} actions.edit - open the dialog to edit its name and description.
  * @param {Function} actions.changeType - open the dialog to change an annotation type (offered only while the
- *   project lacks a type: with every type there is nothing to change to).
+ *   project lacks a type and one of its types holds no work: otherwise nothing can change).
  * @param {Function} actions.exportArchive - open the dialog to export the whole project into one file.
  * @param {Function} actions.saveTemplate - open the dialog to save its classes and settings as a template.
  * @param {Function} actions.remove - open the confirmation to delete it.
  * @returns {HTMLElement} the menu.
  */
 function projectMenu(project, actions) {
-  const canChange = project.typeList.length < Object.keys(TYPE_ICONS).length;
+  const canChange = project.typeList.length < Object.keys(TYPE_ICONS).length && project.typeList.some((item) => item.changeable !== false);
   return createMenu({
     label: t("ui.project.actions", { name: project.name }),
     items: [
