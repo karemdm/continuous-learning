@@ -3127,6 +3127,7 @@
   "ui.evaluate.errors.kind.missed": "Missed",
   "ui.labelerrors.toggle": "Compare with m{model}",
   "ui.labelerrors.hint": "Show where m{model} disagrees with your labels on this image: extra, missing or other class (W)",
+  "ui.labelerrors.failed": "Could not read the comparison for this image. Try again in a moment.",
   "ui.labelerrors.none": "No difference on this image.",
   "ui.labelerrors.unavailable": "This version has no answer to compare for this image.",
   "ui.evaluate.errors.short.extra": "extra",

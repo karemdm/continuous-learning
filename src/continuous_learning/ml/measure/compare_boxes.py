@@ -141,17 +141,24 @@ class BoxSide:
 def saved_threshold(card: JsonObject) -> float:
     """Give the score threshold a version of boxes was saved with.
 
+    A parameter left at ``auto`` is not a number: the value the family tuned for it is read instead.
+
     Args:
         card: the card of the version.
 
     Returns:
-        The threshold of its measure, else of its parameters, else ``DEFAULT_SCORE_THRESHOLD``.
+        The threshold of its measure, else the tuned one, else the number of its parameters, else
+        ``DEFAULT_SCORE_THRESHOLD``.
     """
-    return float(
-        card.get("measure", {}).get("score_threshold")
-        or card.get("params", {}).get("score_threshold")
-        or DEFAULT_SCORE_THRESHOLD
+    candidates = (
+        card.get("measure", {}).get("score_threshold"),
+        (card.get("tuned") or {}).get("score_threshold"),
+        card.get("params", {}).get("score_threshold"),
     )
+    for value in candidates:
+        if isinstance(value, int | float) and not isinstance(value, bool) and value > 0:
+            return float(value)
+    return DEFAULT_SCORE_THRESHOLD
 
 
 def common_images(

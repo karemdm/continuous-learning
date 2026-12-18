@@ -3127,6 +3127,7 @@
   "ui.evaluate.errors.kind.missed": "Faltou",
   "ui.labelerrors.hint": "Mostrar onde a m{model} discorda dos seus rótulos nesta imagem: caixa a mais, faltando ou outra classe (W)",
   "ui.labelerrors.toggle": "Comparar com a m{model}",
+  "ui.labelerrors.failed": "Não foi possível ler a comparação desta imagem. Tente de novo em instantes.",
   "ui.labelerrors.none": "Nenhuma diferença nesta imagem.",
   "ui.labelerrors.unavailable": "Esta versão não tem resposta para comparar nesta imagem.",
   "ui.evaluate.errors.short.extra": "a mais",
