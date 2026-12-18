@@ -1,0 +1,1 @@
+- The next step of Overview says how many images are labeled in the same sentence as the list, the tile and the task row ("50 of 60 labeled: 30 teach, 20 only measure. 10 to go.").

@@ -196,6 +196,22 @@ def test_hidden_reference_labels_are_not_work_to_do_in_the_next_step():
 
 
 @needs_node
+def test_the_next_step_says_the_labeled_images_in_the_sentence_of_the_other_screens():
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        await words();
+        const keep = await mount({ images: 100, labeled: 4, references: 90 });
+        return keep.text;
+        """,
+    )
+    assert (
+        shown == "ui.labeled.summary.part. 6 to go."
+    )  # the same sentence as the list, the tile and the task
+
+
+@needs_node
 def test_a_segmentation_project_has_its_own_words_in_overview_settings_and_the_info_tab():
     """No classification or detection wording on the segmentation screens."""
     shown = dom_run(
