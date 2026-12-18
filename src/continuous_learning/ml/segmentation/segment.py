@@ -491,7 +491,7 @@ def submit_train(
     choice = choose(families, devices, family_id, variant_id, device, params or {}, None, is_segmenter)
     source = read_source(images, project_id, annotation_type) if derives(choice.family) else None
     mask_support(labels, project_id, annotation_type, choice.family, source)
-    require_consent_all(scheduler.workspace.root, choice.parts, consent)
+    require_consent_all(scheduler.workspace.root, choice.parts, consent, choice.family.research_terms())
     run = partial(
         run_train,
         images,

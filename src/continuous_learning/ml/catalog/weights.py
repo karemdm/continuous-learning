@@ -133,6 +133,7 @@ def consent_error(
     workspace_root: Path,
     parts: Sequence[tuple[Component, Variant]],
     missing: Sequence[tuple[Component, Variant]],
+    terms_url: str = "",
 ) -> WeightsConsentRequired | None:
     """Describe what a job would download: the weights that are missing and the code of its components.
 
@@ -140,6 +141,8 @@ def consent_error(
         workspace_root: the workspace.
         parts: ``(component, variant)`` pairs the job uses together.
         missing: the pairs whose weights are missing.
+        terms_url: the licence page of a research-only family, to accept before the download even when no
+            component carries non-commercial code (empty for any other family).
 
     Returns:
         The refusal to raise without consent, or None when nothing has to be downloaded.
@@ -158,7 +161,7 @@ def consent_error(
         " + ".join(variants),
         size + sum(code_bytes(workspace_root, component) for component in coded),
         ", ".join(dict.fromkeys(licences)),
-        terms.licence_url() if terms else "",
+        terms.licence_url() if terms else terms_url,
         " + ".join(model_name(component, variant) for component, variant in parts if component.id in named),
     )
 
@@ -261,7 +264,7 @@ def missing_weights(
 
 
 def require_consent_all(
-    workspace_root: Path, parts: Sequence[tuple[Component, Variant]], consent: bool
+    workspace_root: Path, parts: Sequence[tuple[Component, Variant]], consent: bool, terms_url: str = ""
 ) -> None:
     """Refuse a job that would download the weights or the code of its components without consent.
 
@@ -272,6 +275,7 @@ def require_consent_all(
         workspace_root: the workspace.
         parts: ``(component, variant)`` pairs the job uses together.
         consent: whether the person agreed to the downloads.
+        terms_url: the licence page of a research-only family (see ``consent_error``); empty by default.
 
     Raises:
         DiskSpaceLow: if the files to download would not fit on the drive with a margin left.
@@ -283,7 +287,7 @@ def require_consent_all(
         require_free_space(workspace_root, needed)
     if consent:
         return
-    refusal = consent_error(workspace_root, parts, missing)
+    refusal = consent_error(workspace_root, parts, missing, terms_url)
     if refusal is not None:
         raise refusal
 
