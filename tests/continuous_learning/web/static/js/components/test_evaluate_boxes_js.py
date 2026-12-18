@@ -84,3 +84,22 @@ def test_the_errors_button_sits_next_to_the_version_and_the_words_exist():
     for language in ("en", "pt"):
         assert "ui.evaluate.errors.see" in texts(language)
         assert texts(language)["ui.models.versions.measured_boxes"].startswith("mAP50")
+
+
+@needs_node
+def test_a_box_version_that_learned_from_all_the_images_kept_to_measure_says_why_it_has_no_measure():
+    shown = dom_run(
+        MODULE,
+        """
+        const card = { number: 1, measure: { status: "none", n: { images: 0 }, similar_to_example: 3 } };
+        const element = mod.drawBoxMeasure(card, [], { reference: 3, dataHref: "#/p/p1/data" });
+        return [element.querySelector("p").textContent, element.querySelectorAll(".similar-note").length];
+        """,
+    )
+    assert shown == ["ui.evaluate.all_left_out", 0]
+    for language in ("en", "pt"):
+        words = texts(language)
+        assert (
+            "{shown}" in words["ui.evaluate.all_left_out.other"]
+            and "{model}" in words["ui.evaluate.model_left_out"]
+        )

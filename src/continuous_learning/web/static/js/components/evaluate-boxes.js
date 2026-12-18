@@ -12,7 +12,7 @@ import { el, svg } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { leftOutText, measureStatus } from "../shell/measure.js";
+import { leftOutText, measureStatus, noMeasureText } from "../shell/measure.js";
 import { classChip } from "./class-chip.js";
 import { classOf, intervalHow } from "./evaluate-measure.js";
 import { similarNote } from "./version-card.js";
@@ -224,7 +224,7 @@ function drawSource(measure) {
 export function drawBoxMeasure(card, classes, { reference, dataHref, onErrors = null, onMeasure = null, leaveOut = false }) {
   const measure = card.measure ?? { status: "none" };
   if (measureStatus(measure) === "none") {
-    return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.models.boxrun.no_reference") }), el("a", { class: "btn btn-secondary btn-sm", href: dataHref, text: t("ui.models.boxrun.reserve") }));
+    return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: noMeasureText(measure, "ui.models.boxrun.no_reference") }), el("a", { class: "btn btn-secondary btn-sm", href: dataHref, text: t("ui.models.boxrun.reserve") }));
   }
   const left = referenceLeft(measure, reference);
   const changed = left ? el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t("ui.evaluate.box.changed", { n: formatNumber(left.made), m: formatNumber(left.left) }) }), el("span", { class: "badge", text: t("ui.evaluate.box.as_measured") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null) : null;

@@ -9,7 +9,7 @@
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatList, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { cellText, confusionRows, measureStatus, rangeText, suggestionsLine, usesWilson } from "../shell/measure.js";
+import { cellText, confusionRows, measureStatus, noMeasureText, rangeText, suggestionsLine, usesWilson } from "../shell/measure.js";
 import { classChip, classSwatch } from "./class-chip.js";
 import { drawAnomalyMeasure } from "./evaluate-anomaly.js";
 import { reserveLink } from "./reserve-link.js";
@@ -187,7 +187,7 @@ export function drawMeasure(card, classes, view, redraw) {
   const measure = card.measure ?? { status: "none", n: 0, classes: [] };
   const status = measureStatus(measure);
   if (status === "none") {
-    return el("p", { class: "muted" }, t("ui.evaluate.measure.none"), " ", reserveLink());
+    return el("p", { class: "muted" }, noMeasureText(measure, "ui.evaluate.measure.none"), " ", reserveLink());
   }
   if (status === "not_enough_data" && !Array.isArray(measure.classes)) {
     // the anomaly type measures two sides (Normal and abnormal), not a list of classes

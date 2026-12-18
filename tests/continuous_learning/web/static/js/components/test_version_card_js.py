@@ -310,6 +310,20 @@ def test_an_anomaly_version_without_enough_data_says_how_many_images_each_side_n
 
 
 @needs_node
+def test_a_version_that_learned_from_every_image_kept_to_measure_says_so_in_its_row_and_card():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const card = { type: "detection", family: "det", measure: { status: "none", n: { images: 0 }, similar_to_example: 3 } };
+        return [mod.referenceCell(card), mod.similarNote(card.measure)];
+        """,
+    )
+    assert shown[1] is None  # the sentence of no measure already says it
+    assert shown[0] == words("ui.models.versions.left_out.other", shown=3)
+
+
+@needs_node
 def test_a_version_that_follows_an_anomaly_version_says_so():
     shown = dom_run(
         MODULE,

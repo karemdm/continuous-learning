@@ -229,6 +229,28 @@ export function similarText(measure, key = "ui.evaluate.similar") {
 }
 
 /**
+ * Tell whether a version has no measure only because every image kept to measure was left out: it learned from each
+ * of them, or from a near copy, so keeping more of the same images would change nothing.
+ * @param {Object|null|undefined} measure - the `measure` of a version card.
+ * @returns {boolean} true for a measure with no image left but some left out as nearly the same as an example.
+ */
+export function allLeftOut(measure) {
+  return measureStatus(measure) === "none" && (measure?.similar_to_example ?? 0) > 0;
+}
+
+/**
+ * Say why a version has no measure: all the images kept to measure were left out because it learned from them, or
+ * there are none.
+ * @param {Object|null|undefined} measure - the `measure` of a version card.
+ * @param {string} key - the sentence when no image is kept to measure.
+ * @returns {string} the sentence.
+ */
+export function noMeasureText(measure, key) {
+  const count = measure?.similar_to_example ?? 0;
+  return allLeftOut(measure) ? t("ui.evaluate.all_left_out", { count, shown: formatNumber(count) }) : t(key);
+}
+
+/**
  * Say how many difficult reference boxes a measure (or a comparison) of boxes left out.
  * @param {{left_out?: number}|null|undefined} measure - a measure of a card, or a comparison.
  * @param {string} key - the text, with `.one` and `.other` forms.
