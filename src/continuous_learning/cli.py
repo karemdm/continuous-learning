@@ -251,6 +251,18 @@ def bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def utf8_output() -> None:
+    """Write stdout and stderr in UTF-8, so the quotes and accents of the texts survive a pipe on Windows.
+
+    A console or a pipe on Windows defaults to the code page of the system, which cannot write “ or ã: piped
+    output then showed ``?``. A stream that cannot be reconfigured (a test capture) is left as it is.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point.
 
@@ -260,6 +272,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     Returns:
         The exit code, 0 on success.
     """
+    utf8_output()
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "serve":

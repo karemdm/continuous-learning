@@ -150,3 +150,18 @@ def test_the_images_an_export_kept_to_measure_stay_kept_to_measure_whatever_the_
     assert (labels["taught"], labels["reference"], labels["kept_by_export"]) == (7, 2, 2)
     summary = stack[2].summary(pid)
     assert (summary.labeled, summary.reference.total) == (7, 2)
+
+
+def test_an_image_that_kept_its_own_label_is_not_counted_as_taught_by_the_import(
+    stack, pid, tmp_path, dataset
+):
+    root = dataset.build(tmp_path / "first", {"Crack": 2, "Free": 1})
+    purpose_run(stack, pid, scan_folder(check_folder(str(root))).scan, "teach_all")
+    other = tmp_path / "again" / "Free"
+    other.mkdir(parents=True)
+    for number in range(2):  # the same images under another class: they keep Crack (no replace)
+        (other / f"{number}.jpg").write_bytes((root / "Crack" / f"{number}.jpg").read_bytes())
+    found = scan_folder(check_folder(str(tmp_path / "again")))
+    labels = purpose_run(stack, pid, found.scan, "teach_all").result["labels"]
+    assert (labels["kept"], labels["set"], labels["to_label"]) == (2, 0, 2)
+    assert labels["taught"] == 0  # nothing the import set teaches: they still teach their own class

@@ -25,6 +25,7 @@ from continuous_learning.ml.anomaly import learn as anomaly_learn
 from continuous_learning.ml.anomaly import learn_state as anomaly_state
 from continuous_learning.ml.anomaly.choice import ANOMALY_FAMILY
 from continuous_learning.ml.catalog.families import families_to_reinstall
+from continuous_learning.ml.catalog.family_type import check_family_type
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.detection import derived
 from continuous_learning.ml.detection.state import box_learn_state
@@ -112,7 +113,8 @@ def learn(
         202 with the queued job (poll ``/api/jobs/{id}``); 404 ``project_not_found``, ``type_not_found``,
         ``family_not_found`` or ``component_not_found``, 409 ``not_enough_examples``, ``nothing_new``,
         ``weights_consent_required``, ``component_not_installed`` or ``device_unavailable``, 422
-        ``family_not_memory``, ``type_not_available`` or ``invalid_request``, 503 ``ml_python_unavailable``.
+        ``family_not_of_type``, ``family_not_memory``, ``type_not_available`` or ``invalid_request``, 503
+        ``ml_python_unavailable``.
         The anomaly type learns its bank (``ml/anomaly/learn.py``; ``family`` defaults to
         ``ano-anomalydino``, ``size`` is the ``resolution`` of the family; ``head`` and the orientation do
         not apply): 409 ``not_enough_normal`` without a Normal image, 422 ``family_not_trainable`` for a
@@ -135,6 +137,8 @@ def learn(
             consent=body.consent,
         )
         return job_out(anomaly_job)
+    if annotation_type in CLASSIFIER_TYPES:
+        check_family_type(families, body.family, annotation_type)  # a detector is a family of another type
     family = memory_family(families, body.family, body.component, body.variant)
     job = submit_learn(
         scheduler,

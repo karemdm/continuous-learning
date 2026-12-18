@@ -56,11 +56,11 @@ from continuous_learning.web.api.labels.suggestion_schemas import (
     SuggestionOut,
 )
 from continuous_learning.web.api.labels.suggestion_views import (
-    SCOPE_TYPES,
     box_suggestion_out,
     edited_size,
     likely_of,
     mask_suggestion_out,
+    require_scope_type,
     scope_pool,
     suggestion_out,
 )
@@ -92,7 +92,7 @@ def get_box_summary(
 
     Returns:
         Boxes and images per level, the thresholds and the version the suggestions come from. An image kept
-        to measure is never counted. 422 ``invalid_request`` for a type that is not of boxes or of masks.
+        to measure is never counted. 422 ``type_not_available`` for a type that is not of boxes or of masks.
     """
     pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
     found = summarize(pool)
@@ -164,11 +164,12 @@ def get_box_bound(
 
     Returns:
         ``k`` for "up to about 1 in k may still be wrong": the rule of three for no wrong one, the Wilson 95%
-        bound otherwise. 422 ``invalid_request`` for a type that is not of boxes or of masks or ``wrong``
-        above ``checked``.
+        bound otherwise. 422 ``type_not_available`` for a type that is not of boxes or of masks,
+        ``invalid_request`` for ``wrong`` above ``checked``.
     """
-    if annotation_type not in SCOPE_TYPES or wrong > checked:
-        raise InvalidRequest("annotation_type" if annotation_type not in SCOPE_TYPES else "wrong")
+    require_scope_type(annotation_type)
+    if wrong > checked:
+        raise InvalidRequest("wrong")
     return BoxBoundOut(checked=checked, wrong=wrong, k=error_bound(checked, wrong) or 1)
 
 
@@ -222,11 +223,12 @@ def accept_likely(
     Returns:
         The queued ``box_accept_likely`` (or ``mask_accept_likely``) job; its result has ``accepted``,
         ``images`` and ``skipped`` (images that could not be written, with the reason). 404 ``task_not_found``
-        for a task the project lacks, 422 ``invalid_request`` for a type that is not of boxes or of masks, a
-        ``job`` without a ``task``, or ``use_as_example`` for masks.
+        for a task the project lacks, 422 ``type_not_available`` for a type that is not of boxes or of masks,
+        ``invalid_request`` for a ``job`` without a ``task`` or ``use_as_example`` for masks.
     """
-    if annotation_type not in SCOPE_TYPES or (body.job is not None and body.task is None):
-        raise InvalidRequest("annotation_type" if annotation_type not in SCOPE_TYPES else "job")
+    require_scope_type(annotation_type)
+    if body.job is not None and body.task is None:
+        raise InvalidRequest("job")
     if annotation_type in SHAPE_TYPES and body.use_as_example:
         raise InvalidRequest("use_as_example")
     only = None if body.task is None else tasks.image_ids(project_id, body.task, body.job)

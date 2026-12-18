@@ -4,7 +4,6 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from continuous_learning.ml.core.finetune_choice import DEFAULT_FAMILY
 from continuous_learning.ml.envs.devices import AUTO
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut
@@ -13,11 +12,13 @@ from continuous_learning.web.api.system.jobs_api import JobOut
 class TrainIn(Strict):
     """Body of ``POST .../train``; everything has a default (the family's defaults for the device).
 
+    With no ``family`` the type trains with its default trainer (``family_type.default_trainer``).
+
     ``consent`` must be true when the pretrained weights are not downloaded yet: the answer is then 409
     ``weights_consent_required`` with the size and the licence to show first.
     """
 
-    family: str = DEFAULT_FAMILY
+    family: str | None = None
     variant: str | None = None
     device: str = AUTO
     params: dict[str, Any] = Field(default_factory=dict)

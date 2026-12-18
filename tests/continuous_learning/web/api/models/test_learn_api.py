@@ -231,6 +231,8 @@ def test_unknown_projects_types_and_bodies_are_refused(client, project):
     assert client.post(f"/api/projects/{project}/{TYPE}/learn", json={"extra": 1}).status_code == 422
     finetune = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"family": "cls-finetune-timm"})
     assert finetune.status_code == 422 and finetune.json()["code"] == "family_not_memory"
+    boxes = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"family": "det-matching-ntt"})
+    assert boxes.status_code == 422 and boxes.json()["code"] == "family_not_of_type"  # it learns, for boxes
     unknown = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"family": "cls-memory-nothing"})
     assert unknown.status_code == 404 and unknown.json()["code"] == "family_not_found"
     assert client.get(f"/api/projects/{project}/types/nothing/models").status_code == 404

@@ -1,3 +1,4 @@
+import io
 import runpy
 import sys
 
@@ -20,6 +21,17 @@ def test_version_flag_prints_the_version(capsys):
 
 def test_main_without_arguments_succeeds():
     assert main([]) == 0
+
+
+def test_the_output_is_utf8_so_quotes_survive_a_pipe_on_windows(monkeypatch):
+    piped = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", piped)
+    monkeypatch.setattr(sys, "stderr", io.StringIO())  # a stream that cannot be reconfigured is left as it is
+    cli.utf8_output()
+    assert piped.encoding == "utf-8"
+    print("“Suggest again”", file=piped)
+    piped.flush()
+    assert "“Suggest again”".encode() in piped.buffer.getvalue()
 
 
 def test_unknown_option_is_rejected(capsys):
