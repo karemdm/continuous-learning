@@ -9,8 +9,8 @@ let jobs = [];
 let ml = { kind: "managed", python: "3.12.1", extras: [{ id: "ml", families: ["f1"] }, { id: "sam",
   families: ["f1", "f2"] }] };
 let families = [
-  { id: "f1", name: { en: "Alpha Net" }, group: "detection" },
-  { id: "f2", name: { en: "Beta Net" }, group: "segmentation" },
+  { id: "f1", name: { en: "Alpha Net" }, functionality: "detection" },
+  { id: "f2", name: { en: "Beta Net" }, functionality: "segmentation" },
 ];
 let action = () => ({ id: "e1" });
 let job = () => ({ id: "e1", state: "done" });
@@ -148,7 +148,7 @@ def test_each_component_row_names_the_families_that_use_it_and_unknown_extras_sh
 
 
 @needs_node
-def test_the_details_of_a_component_group_its_families_by_their_group():
+def test_the_details_of_a_component_group_its_families_by_what_they_do():
     script = (
         SETUP
         + """
@@ -159,8 +159,8 @@ def test_the_details_of_a_component_group_its_families_by_their_group():
     )
     found = dom_run(MODULE, script)
     assert found == [
-        "ui.models.group.detection.name: Alpha Net",
-        "ui.models.group.segmentation.name: Beta Net",
+        "ui.components.kind.detection: Alpha Net",
+        "ui.components.kind.segmentation: Beta Net",
     ]
 
 

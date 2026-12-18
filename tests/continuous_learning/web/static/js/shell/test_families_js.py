@@ -35,7 +35,7 @@ def test_a_family_says_why_it_cannot_be_used_and_the_test_family_is_never_offere
     result = node_json(("shell", "families.js"), names, expression)
     assert result[0]["key"] == "needs_extra" and result[1] is None
     assert [item["key"] for item in result[2:4]] == ["licence", "few_examples"]
-    assert result[0]["params"] == {"extra": "ml", "missing": "torch"}
+    assert result[0]["params"] == {"extra": "ml", "name": "ml", "missing": "torch"}
     assert result[3]["params"] == {"per_class": 4, "ready": 1}
     assert result[4] is None
     assert result[5] == ["cls-a"] and result[6] == 2
