@@ -34,7 +34,8 @@ def test_the_label_view_has_the_three_panels_the_progress_and_the_tools(client):
     # the three panels are landmarks with a name; the save state is announced
     assert page.count('class="label-queue"') == 1 and page.count('class="label-classes"') == 1
     assert page.count('id="label-auto"') == 1  # the auto-learn bar; the advance checkbox has its own id
-    assert re.search(r'id="label-save" role="status"', page)
+    # the save state is announced, and hidden until an image is on screen (never "Saved" while loading)
+    assert re.search(r'id="label-save" role="status" data-state="saved" hidden', page)
     assert "/static/css/label.css" in page
 
 

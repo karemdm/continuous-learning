@@ -110,7 +110,8 @@ def test_a_selected_polygon_keeps_one_frame_and_its_holes_a_hatch_while_others_s
     assert shown["before"] == {"plain": 0, "holes": 0}
     assert shown["selected"] == "poly-shape is-selected"
     assert shown["other"] == "poly-shape"
-    assert shown["paths"][:4] == ["poly-fill", "poly-white", "poly-black", "poly-line"]  # no ring around the outline
+    # no ring around the outline: the same lines as any polygon
+    assert shown["paths"][:4] == ["poly-fill", "poly-white", "poly-black", "poly-line"]
     assert shown["paths"].count("poly-hole") == 1
     assert shown["hole"].startswith("fill: url(#poly-hatch-")
     assert shown["outer"].count("M") == 2  # the outer ring and the hole share one path

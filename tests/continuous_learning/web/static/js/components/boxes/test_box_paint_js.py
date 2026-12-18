@@ -91,10 +91,12 @@ def test_a_failed_save_offers_a_retry_that_flushes_the_session():
         const draw = { save: node("span") };
         const s = make({ draw });
         const holder = root.querySelector("#label-save");
+        holder.hidden = true;  // no image on screen yet: a failed write still shows
         mod.paintSave(s, "error", { status: 0, code: "network", message: "offline" });
         const button = holder.querySelector("button");
         return {
           state: holder.dataset.state,
+          hidden: holder.hidden,
           text: holder.children[1].textContent,
           button: button.textContent,
           draw: draw.save.getAttribute("data-state"),
@@ -104,6 +106,7 @@ def test_a_failed_save_offers_a_retry_that_flushes_the_session():
     )
     assert shown == {
         "state": "error",
+        "hidden": False,
         "text": "ui.label.save.offline",
         "button": "ui.retry",
         "draw": "error",

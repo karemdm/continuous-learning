@@ -11,11 +11,11 @@ Each image is in exactly one state, from its entry of the light index (never a l
 
 Only ``complete`` turns missing boxes into background. The labelled images (``entry.labeled``: the counts,
 the export) are complete + no_object; an image in progress is still work to do (``entry.started``). A class
-marked absent is a per-class mark, not a state of the image: an image with only absent marks is in progress. The review queue splits ``to_label`` further (images with a
-suggestion to review, see ``review.py``). An image kept to measure is not work to do: it is in no state, so
-the five buckets To label, Suggestions to review, In progress, Complete and No object, with the images kept
-to measure, add up to the images in scope. The browser has the same table
-(``shell/image-filter.js``) and a test feeds both the same cases.
+marked absent is a per-class mark, not a state of the image: an image with only absent marks is in progress.
+The review queue splits ``to_label`` further (images with a suggestion to review, see ``review.py``). An
+image kept to measure is not work to do: it is in no state, so the five buckets To label, Suggestions to
+review, In progress, Complete and No object, with the images kept to measure, add up to the images in
+scope. The browser has the same table (``shell/image-filter.js``) and a test feeds both the same cases.
 """
 
 from collections.abc import Iterable
