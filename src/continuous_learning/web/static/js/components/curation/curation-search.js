@@ -1,12 +1,17 @@
 /**
- * The image search by text in Curation: the box sits in the head beside the scope, and its results become the
- * selection ("Selection: Search “red flower” (100 images)"), best match first, so the line, the action bar
- * (Label N, View images, tags...) and the grid of the selection work on them as on a cluster or a region.
+ * The image search by text in Curation: the box sits in the head beside the scope, and its best matches
+ * become the selection ("Selection: Search “red flower” (20 images)"), best match first, so the line, the
+ * action bar (Label N, View images, tags...) and the grid of the selection work on them as on a cluster or a
+ * region. Only the best matches are taken: the search ranks every image, so acting on all of them would act
+ * on everything.
  * @module components/curation/curation-search
  */
 
 import { t } from "../../shell/i18n.js";
 import { createTextSearch } from "../text-search.js";
+
+/** How many of the ranked images become the selection. */
+export const TOP_MATCHES = 20;
 
 /**
  * Create the search of the tab.
@@ -34,16 +39,16 @@ export function searchSource(query) {
 }
 
 /**
- * Make the ranked images the selection and say so when none of them is in the scope.
+ * Make the best ranked images the selection and say so when none of them is in the scope.
  * @param {Object} s - the state of the tab.
  * @param {Function} select - makes images the selection.
  * @param {string[]} ids - the images, best first.
  * @param {string} query - the text searched.
  * @returns {Promise<void>} resolves when the selection is read.
  */
-async function showResults(s, select, ids, query) {
+export async function showResults(s, select, ids, query) {
   s.searchQuery = query;
-  await select(ids, searchSource(query));
+  await select(ids.slice(0, TOP_MATCHES), searchSource(query));
   if (ids.length > 0 && s.ids.length === 0) {
     s.search.say("ui.text_search.none_in_scope");
   }

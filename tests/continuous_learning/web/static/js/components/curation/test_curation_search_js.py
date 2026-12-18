@@ -64,3 +64,19 @@ def test_creating_the_search_gives_a_box_for_the_project_and_reads_its_backbones
     assert shown["input"] == "cur-text-input"
     assert shown["text"] == ""
     assert shown["urls"] == ["/api/projects/p9/search/text/options"]
+
+
+@needs_node
+def test_only_the_best_matches_of_a_search_become_the_selection():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const ranked = Array.from({ length: 30 }, (_, index) => `i${index}`);
+        const s = { ids: ranked, search: fake("").search };
+        const chosen = [];
+        await mod.showResults(s, async (ids) => chosen.push(...ids), ranked, "red flower");
+        return { count: chosen.length, first: chosen[0], last: chosen.at(-1), top: mod.TOP_MATCHES };
+        """,
+    )
+    assert shown == {"count": 20, "first": "i0", "last": "i19", "top": 20}
