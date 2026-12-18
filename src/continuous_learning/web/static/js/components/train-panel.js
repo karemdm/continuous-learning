@@ -277,9 +277,27 @@ function paintExamples(s, state, words, boxes, total) {
   const ref = ctx.reference;
   const missing = ref && ref.total > 0 ? classesNotKept(s.project.classes, state.per_class, ref.per_class) : [];
   const gap = missing.length > 0 ? [" ", t("ui.models.train.reference_missing", { count: missing.length, classes: formatList(missing) }), " ", reserveLink()] : [];
-  s.reference.replaceChildren(...(ref && ref.total > 0 ? [t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) }), ...gap] : [t("ui.models.train.no_reference"), " ", reserveLink()]));
+  s.reference.replaceChildren(...(ref && ref.total > 0 ? [referenceText(s, state, ref), ...gap] : [t("ui.models.train.no_reference"), " ", reserveLink()]));
   s.leftOut.hidden = !(ctx.inProgress > 0);
   s.leftOut.replaceChildren(t("ui.models.train.in_progress", { count: ctx.inProgress, shown: formatNumber(ctx.inProgress) }), " ", el("button", { type: "button", class: "btn btn-link btn-sm", text: t("ui.models.train.in_progress_show"), onclick: () => showInProgress(s) }));
+}
+
+/**
+ * Say how many images kept to measure the run is measured on. A family that makes masks from the boxes of a
+ * detection version is measured only where that version answered: it answers nothing on its own examples, so the
+ * images kept to measure that teach it are named with the reason before learning.
+ * @param {Object} s - the state of the panel.
+ * @param {Object} state - the learn state of the type (`derived`: `{model, reference, answered}` for polygons and masks).
+ * @param {{total: number}} ref - the images kept to measure.
+ * @returns {string} the sentence.
+ */
+function referenceText(s, state, ref) {
+  const derived = s.picker.family()?.approach === "derived" ? state.derived : null;
+  if (!derived || derived.answered === undefined || derived.answered >= ref.total) {
+    return t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) });
+  }
+  const missing = ref.total - derived.answered;
+  return t("ui.models.train.reference_derived", { count: missing, shown: formatNumber(derived.answered), total: formatNumber(ref.total), missing: formatNumber(missing), model: derived.model });
 }
 
 /**

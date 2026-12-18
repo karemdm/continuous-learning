@@ -128,3 +128,18 @@ def test_the_mask_view_loads_the_8_bit_view_of_each_image():
     )
     assert shown["asked"] == ["/api/b/models/2/measure/images?limit=12"]
     assert shown["shown"] == "/api/images/i1/view"
+
+
+@needs_node
+def test_masks_from_boxes_say_why_images_kept_to_measure_have_no_answer():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const measure = { ...MEASURE, without_answer: 24 };
+        const draw = (source) => mod.drawMaskMeasure({ number: 3, measure, source }, CLASSES, { base: "/api/b", dataHref: "#/data", reference: 10 }).textContent;
+        return [draw({ type: "detection", version: 2 }), draw(undefined)];
+        """,
+    )
+    assert "ui.evaluate.mask.without_answer_derived" in shown[0]
+    assert "ui.evaluate.mask.without_answer_derived" not in shown[1]

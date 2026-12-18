@@ -29,6 +29,7 @@ from continuous_learning.ml.segmentation import predict, segment
 from continuous_learning.ml.segmentation import state as segment_state
 from continuous_learning.ml.segmentation.derived import (
     boxes_of,
+    coverage,
     derives,
     is_stale,
     read_source,
@@ -174,6 +175,24 @@ def test_the_source_maps_the_classes_by_name_and_gives_the_boxes_with_the_class_
     found = boxes_of(source)
     assert set(found) == set(ids) and [item["class"] for item in found[ids[0]]] == [kit.shapes_of["Scratch"]]
     assert source_ready(kit.images, kit.pid) is True
+
+
+def test_the_coverage_counts_the_images_kept_to_measure_the_detection_version_answered(kit):
+    assert coverage(kit.images, kit.labels, kit.pid, "segmentation") is None  # no detection version yet
+    kept = kit.add_images(3)
+    pixels = np.zeros((60, 80), dtype=bool)
+    pixels[6:24, 8:32] = True
+    shape = ShapeInput(None, kit.shapes_of["Scratch"], MASK, mask=pixels)
+    for image_id in kept:
+        kit.labels.import_shape_reference(
+            kit.pid, image_id, [shape], True, "measure_all", annotation_type="segmentation"
+        )
+    kit.detection_version(kept[:1])  # the other two teach the detection version: it gave them no answer
+    assert coverage(kit.images, kit.labels, kit.pid, "segmentation") == {
+        "model": 1,
+        "reference": 3,
+        "answered": 1,
+    }
 
 
 def test_a_detection_version_with_no_class_in_common_is_refused(kit):

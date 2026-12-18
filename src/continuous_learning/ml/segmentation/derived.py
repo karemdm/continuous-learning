@@ -19,6 +19,7 @@ from pathlib import Path
 from continuous_learning.core.errors_ml import DetectionClassesMissing, DetectionVersionMissing
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Family
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.ml.versions.versions import read_answers, read_current
@@ -27,7 +28,16 @@ from continuous_learning.projects.project_models import DETECTION, Project, name
 SOURCE_NEEDS = "source"
 BOXES_FILE = "source.boxes.json"
 
-__all__ = ["BOXES_FILE", "Source", "derives", "is_stale", "read_source", "source_ready", "write_boxes"]
+__all__ = [
+    "BOXES_FILE",
+    "Source",
+    "coverage",
+    "derives",
+    "is_stale",
+    "read_source",
+    "source_ready",
+    "write_boxes",
+]
 
 
 @dataclass(frozen=True)
@@ -153,6 +163,39 @@ def read_source(images: Images, project_id: str, annotation_type: str, number: i
         classes,
         read_answers(project_dir, chosen) or {},
     )
+
+
+def coverage(images: Images, labels: Labels, project_id: str, annotation_type: str) -> JsonObject | None:
+    """Count the images kept to measure a segmentation type that a derived version could be measured on.
+
+    A derived version turns into masks only the boxes the detection version answered. That version answers
+    nothing on the images it learned from, so a segmentation image kept to measure that teaches the detection
+    type gets no mask. Running the detection version on its own examples would measure it on what it learned,
+    so those images are left out and the person is told before learning.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the segmentation type.
+
+    Returns:
+        ``{model, reference, answered}``: the current detection version, the images kept to measure the type
+        and how many of them that version answered; None without a current detection version that shares a
+        class with the type.
+    """
+    if not source_ready(images, project_id):
+        return None
+    try:
+        source = read_source(images, project_id, annotation_type)
+    except (DetectionVersionMissing, DetectionClassesMissing):
+        return None
+    reference = labels.reference_ids(project_id, annotation_type)
+    return {
+        "model": source.number,
+        "reference": len(reference),
+        "answered": len(reference & source.answers.keys()),
+    }
 
 
 def boxes_of(source: Source) -> dict[str, list[JsonObject]]:

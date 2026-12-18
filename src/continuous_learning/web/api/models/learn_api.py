@@ -33,7 +33,7 @@ from continuous_learning.ml.learning.advice import finetune_advice
 from continuous_learning.ml.learning.learn import FAMILY_ID, submit_learn
 from continuous_learning.ml.learning.memory_family import memory_family
 from continuous_learning.ml.learning.state import LearnState, learn_state
-from continuous_learning.ml.segmentation.derived import is_stale
+from continuous_learning.ml.segmentation.derived import coverage, is_stale
 from continuous_learning.ml.segmentation.state import segment_learn_state
 from continuous_learning.ml.versions.card_warnings import shown_warnings
 from continuous_learning.ml.versions.data_state import data_changed, labels_fingerprint
@@ -199,7 +199,9 @@ def models(
         ``needed`` Normal images more). For a classification type the state has ``advice``: whether
         fine-tuning is recommended now (``ml/learning/advice.py``), and ``auto``: what learning again on its
         own is doing (``off``, ``counting``, ``queued``, ... see ``AutoOut``; None for boxes). For a type of
-        boxes the state has ``derived``: ``{available, reason, model}`` (is ``det-derived-regions`` offered).
+        boxes the state has ``derived``: ``{available, reason, model}`` (is ``det-derived-regions`` offered);
+        for polygons and masks ``{model, reference, answered}``: how many images kept to measure the current
+        detection version answered (``ml/segmentation/derived.py``, ``coverage``).
     """
     if annotation_type in BOX_TYPES:
         state = box_learn_state(images, labels, project_id, annotation_type)
@@ -229,6 +231,8 @@ def models(
     source = (
         derived.availability(images.projects.get(project_id), project_dir, families, annotation_type)
         if annotation_type in BOX_TYPES
+        else coverage(images, labels, project_id, annotation_type)
+        if annotation_type in SHAPE_TYPES
         else None
     )
     cards = shown_cards(images, families, devices, project_id, annotation_type, stored, entries)

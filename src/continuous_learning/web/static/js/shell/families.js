@@ -253,7 +253,7 @@ export function unavailableReason(family, state) {
   if (family.needs?.source === "detection" && state && !state.detection_ready) {
     return { key: "no_detection", params: {} };
   }
-  if (family.approach === "derived" && state?.derived && !state.derived.available) {
+  if (family.approach === "derived" && state?.derived?.available === false) {
     return { key: `derived_${state.derived.reason}`, params: {} };
   }
   const needed = family.needs?.min_per_class ?? 1;
