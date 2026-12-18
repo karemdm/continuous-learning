@@ -41,15 +41,14 @@ def test_a_save_sends_the_pixels_of_a_mask_only_when_they_changed():
 
 
 @needs_node
-def test_the_brush_size_steps_presets_and_ring_follow_the_design():
+def test_the_brush_size_steps_and_ring_follow_the_design():
     expression = (
         "[stepSize(24, true, false), stepSize(24, true, true), stepSize(24, false, false),"
         " stepSize(300, true, true), stepSize(1, false, false), stepSize(2, true, false),"
         " clampSize(1, 1), clampSize(500, 1), clampSize(300, 2),"
         " sizeOfSlider(0), sizeOfSlider(1000), sizeOfSlider(sliderOfSize(24)),"
-        " presetSize('M', 2), presetSize('L', 0.1),"
         " smoothPoint([0, 0], [10, 0], 0), smoothPoint([0, 0], [10, 0], 2),"
         " ringOffset(30, 0, 56), ringOffset(200, 0, 56)]"
     )
     shown = node_json(("components", "shapes", "mask-pixels.js"), MASK_NAMES, expression)
-    assert shown == [28, 36, 21, 300, 1, 3, 4, 300, 200, 1, 300, 24, 16, 300, [10, 0], [5, 0], 56, -56]
+    assert shown == [28, 36, 21, 300, 1, 3, 4, 300, 200, 1, 300, 24, [10, 0], [5, 0], 56, -56]

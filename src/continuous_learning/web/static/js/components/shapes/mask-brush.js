@@ -3,9 +3,9 @@
  * and the mask layer; every finished stroke goes back through the editor's `commit`, so undo, the Shapes list and the
  * saves work as for polygons (one undo step per stroke).
  *
- * The size is in pixels of the image (1 to 300, a log slider, a field, `[` and `]` by 15 %, Shift 50 %, presets S, M
- * and L). A ring shows it at the zoom now, in the outline sandwich (white, class colour, black, a centre dot); the
- * eraser's ring is white and black with a minus. A click stamps one disc, a drag paints, Shift+click draws a straight
+ * The size is in pixels of the image (1 to 300, one log slider with its value, `[` and `]` by 15 %, Shift
+ * 50 %). A ring shows it at the zoom now, in the outline sandwich (white, class colour, black, a centre dot);
+ * the eraser's ring is white and black with a minus. A click stamps one disc, a drag paints, Shift+click draws a straight
  * stroke from the last stamp, the right button erases with the brush, Alt+click fills inside a closed outline. With
  * the canvas focused the arrows move the ring and Enter lowers or lifts the pen (arrows then paint). On a finger the
  * ring sits 56 px above it (below it near the top of the canvas); a second finger drops the stroke; while a pen is

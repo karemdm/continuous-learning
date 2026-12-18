@@ -83,10 +83,10 @@ def test_a_new_brush_is_on_select_with_its_texts_written_and_its_strip_hidden():
     found = run("""
     const strip = brush.options;
     return [brush.tool(), brush.active(), brush.painting(), brush.size(), strip.hidden,
-      strip.getAttribute("aria-label"), brush.options.querySelector(".brush-mode").textContent,
+      strip.getAttribute("aria-label"), brush.options.querySelector(".brush-field-name").textContent,
       host.surface.children.length];
     """)
-    assert found == ["select", False, False, 24, True, "ui.brush.options", "ui.brush.tool.brush", 3]
+    assert found == ["select", False, False, 24, True, "ui.brush.options", "ui.brush.size", 3]
 
 
 @needs_node

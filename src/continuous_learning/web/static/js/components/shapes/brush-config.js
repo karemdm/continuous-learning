@@ -14,9 +14,6 @@ export const OFFSET_PX = 56;
 /** A reduced working grid below this scale shows the quiet strip "Painting at reduced detail". */
 export const REDUCED_SCALE = 0.5;
 
-/** The names of the presets, for their tooltips. */
-export const PRESET_TEXTS = { S: "ui.brush.preset.small", M: "ui.brush.preset.medium", L: "ui.brush.preset.large" };
-
 export const SIZE_KEY = "brush_size";
 
 export const SMOOTH_KEY = "brush_smooth";
