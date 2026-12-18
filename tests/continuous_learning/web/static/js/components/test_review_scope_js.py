@@ -29,11 +29,14 @@ def test_open_in_label_of_the_viewer_opens_that_image_among_every_image_of_its_t
     lightbox = read_static("js", "components", "lightbox.js")
     assert 'hidden: !openInLabel, text: t("ui.data.lightbox.open_in_label")' in lightbox
     assert "close();\n    openInLabel(image);" in lightbox
-    data = read_static("js", "components", "data", "data-selection.js")
+    shell = read_static("js", "shell", "image-filter.js")
     assert (
-        "requestReview(s.project.id, { segment: null, level: null, includeReference: false, imageId: image.id"
-        in data
+        "requestReview(projectId, { segment: null, level: null, includeReference: false, imageId: image.id"
+        in shell
     )
-    assert 'window.location.hash = sectionHref("label", image.task ?? null);' in data
+    assert 'window.location.hash = sectionHref("label", image.task ?? null);' in shell
+    viewers = (("components", "data", "data-selection.js"), ("components", "curation", "curation-viewer.js"))
+    for path in viewers:
+        assert "openImageInLabel(s.project.id, image)" in read_static("js", *path)
     for path in (("components", "label", "label-screen.js"), ("components", "boxes", "box-build.js")):
         assert "s.queue.reload(s.filter, askedImage(s.asked));" in read_static("js", *path)
