@@ -61,7 +61,7 @@ export async function paintEmptyTrash(s) {
  * @param {Object} view - the state of the dialog.
  */
 function showTrash(view) {
-  openDialog({
+  view.dialog = openDialog({
     title: t("ui.data.trash.title"),
     body: view.body,
     actions: [
@@ -69,6 +69,19 @@ function showTrash(view) {
       { label: t("ui.data.trash.restore"), kind: "primary", onClick: () => change(view, "restore", { ids: [...view.chosen] }, "ui.data.trash.restored", true) },
     ],
   });
+  paintButtons(view);
+}
+
+/**
+ * Enable "Delete selected for good" and "Restore selected" only while an image is ticked, and hide them while the
+ * trash is empty (there is nothing to act on).
+ * @param {Object} view - the state of the dialog.
+ */
+function paintButtons(view) {
+  for (const button of view.dialog?.element.querySelectorAll(".dialog-foot .btn-danger, .dialog-foot .btn-primary") ?? []) {
+    button.hidden = view.total === 0;
+    button.disabled = view.chosen.size === 0;
+  }
 }
 
 /**
@@ -160,6 +173,8 @@ function paintChoice(view) {
   view.allRow.hidden = view.items.length === 0;
   view.all.checked = view.items.length > 0 && view.chosen.size === view.items.length;
   view.all.indeterminate = view.chosen.size > 0 && view.chosen.size < view.items.length;
+  paintButtons(view);
+  window.setTimeout(() => paintButtons(view), 0);  // after the dialog gave the button back its state
 }
 
 /**
