@@ -3,7 +3,7 @@
  * @module components/shapes/sam-pointer
  */
 
-import { isDrag, relativeBox } from "./sam-helpers.js";
+import { isDrag, relativeBox, takeFocus } from "./sam-helpers.js";
 import { addPrompt, decode } from "./sam-job.js";
 import { active, paint, paintMarkers } from "./sam-paint.js";
 
@@ -19,16 +19,6 @@ function onContextMenu(s, event) {
 }
 
 /**
- * Move the focus to the canvas: a press of this tool cancels the default of the mouse, which would have taken the
- * focus off the button pressed last (the tool in the rail), and Enter on a focused button presses it instead of
- * accepting the candidate.
- * @param {Object} s - the state of the tool.
- */
-function takeFocus(s) {
-  s.host.frame?.focus?.({ preventScroll: true });
-}
-
-/**
  * Press: a marker is removed, any other press starts a click or a box.
  * @param {Object} s - the state of the tool.
  * @param {PointerEvent} event - the press.
@@ -37,7 +27,7 @@ function onPointerDown(s, event) {
   if (!active(s) || (event.button !== 0 && event.button !== 2)) {
     return;
   }
-  takeFocus(s);
+  takeFocus(s);  // the press cancels the default of the mouse, which would keep the focus on the last button
   const marker = event.target.closest(".sam-marker");
   if (marker) {
     event.preventDefault();

@@ -1,0 +1,1 @@
+- Click-to-segment: Enter accepts the candidate right after a click on its thumbnail.
