@@ -8,6 +8,9 @@ import { boxesUnder, clickTarget } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
 import { acceptAll, acceptable, answer, following, open, refresh, select, settled, undo } from "../review/review-answers.js";
 import { setBox } from "./box-review-drag.js";
+import {
+  canRedoEdit, canUndoEdit, forgetEdits, recordEdit, redoEdit, undoEdit,
+} from "../review/review-edits.js";
 import { boxOf, classIdOf, minH, minW, onScreen, reachable, shown, waiting } from "./box-review-state.js";
 import { describe, paintHover, render } from "./box-review-view.js";
 
@@ -85,6 +88,7 @@ function clear(s) {
   s.found = null;
   s.items = [];
   s.edits.clear();
+  forgetEdits(s);
   s.editing = false;
   s.selectedId = null;
   render(s);
@@ -228,6 +232,7 @@ function setEditing(s, on) {
   }
   if (!on) {
     s.edits.delete(s.selectedId);
+    forgetEdits(s);
   }
   s.editing = on;
   render(s);
@@ -349,6 +354,7 @@ function describeOne(s, id) {
 function setClass(s, classId) {
   const item = selectedItem(s);
   if (item) {
+    recordEdit(s, item.id);
     s.edits.set(item.id, { bbox: boxOf(s, item), class_id: classId });
     s.editing = true;
     render(s);
@@ -364,6 +370,7 @@ function setClass(s, classId) {
 function nudge(s, dx, dy) {
   const item = selectedItem(s);
   if (item) {
+    recordEdit(s, item.id);
     const [x, y, w, h] = boxOf(s, item);
     setBox(s, item, clampBox([x + dx / s.size.width, y + dy / s.size.height, w, h], minW(s), minH(s)));
   }
@@ -378,6 +385,7 @@ function nudge(s, dx, dy) {
 function resizeBy(s, dx, dy) {
   const item = selectedItem(s);
   if (item) {
+    recordEdit(s, item.id);
     setBox(s, item, resizeBox(boxOf(s, item), "se", dx / s.size.width, dy / s.size.height, minW(s), minH(s)));
   }
 }
@@ -443,6 +451,10 @@ export const REVIEW_API = {
   nudge,
   resizeBy,
   undo,
+  undoEdit,
+  redoEdit,
+  canUndoEdit,
+  canRedoEdit,
   canUndo: canUndoImage,
   forgetUndo,
   redraw: render,

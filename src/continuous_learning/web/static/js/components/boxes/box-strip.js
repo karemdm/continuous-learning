@@ -78,7 +78,7 @@ export function paintStrip(s) {
   holder.style.setProperty("--c", item ? item.color : "transparent");
   s.q("#label-clear").disabled = box === null && !s.review.active();
   s.q("#label-undo").disabled = !image || undoTarget(s) === null;
-  s.redo.disabled = !image || !s.session.canRedo(image.id);
+  s.redo.disabled = !image || !(s.session.canRedo(image.id) || s.review.canRedoEdit());
   s.draw?.setClass(s.byId.get(s.currentId) ?? null);
   s.draw?.update({ canUndo: !s.q("#label-undo").disabled, complete: Boolean(currentState(s)?.complete), selected: box !== null });
   const count = s.shapes.count();

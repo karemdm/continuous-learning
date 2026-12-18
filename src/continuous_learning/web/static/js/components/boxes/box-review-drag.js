@@ -9,6 +9,7 @@ import { clampBox, resizeBox } from "./box-geometry.js";
 import { boxesUnder, clickTarget, pressTarget } from "../box-pick.js";
 import { boxOf, classIdOf, minH, minW, onScreen } from "./box-review-state.js";
 import { select } from "../review/review-answers.js";
+import { recordEdit } from "../review/review-edits.js";
 import { paintHover, render, restyle } from "./box-review-view.js";
 
 /**
@@ -73,6 +74,9 @@ function dragged(s, event) {
   }
   if (!s.gesture.moved && Math.hypot(event.clientX - s.gesture.startX, event.clientY - s.gesture.startY) < CLICK_PX) {
     return;
+  }
+  if (!s.gesture.moved) {
+    recordEdit(s, s.gesture.item.id);  // one step per drag, kept before the box first moves
   }
   s.gesture.moved = true;
   const at = toImage(s.surface, event);

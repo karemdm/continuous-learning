@@ -15,6 +15,7 @@ import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { levelText } from "../provenance-chip.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
+import { forgetEdits } from "./review-edits.js";
 
 /**
  * Make a suggestion the selected one. A suggestion the person changed keeps that change (it waits for an answer),
@@ -86,6 +87,7 @@ function show(s, id, reading) {
   s.found = reading && reading.has_suggestion ? reading : null;
   s.items = s.found ? s.found[s.shape.key].map((item) => ({ ...item, pending: false })) : [];
   s.edits.clear();
+  forgetEdits(s);
   s.hiddenIds = new Set([...s.hiddenIds].filter((hidden) => s.items.some((item) => item.id === hidden)));
   s.editing = false;
   s.selectedId = s.shape.reachable(s)[0]?.id ?? null;
@@ -273,6 +275,7 @@ export function answer(s, reject) {
   }
   const op = s.shape.operation(s, item, reject);
   item.pending = true;
+  forgetEdits(s);  // the answer is what Undo takes back now
   const next = following(s, item.id);
   s.selectedId = next;
   s.editing = next !== null && s.edits.has(next);
@@ -303,6 +306,7 @@ export function acceptAll(s) {
     s.edits.delete(item.id);
   }
   s.editing = false;
+  forgetEdits(s);
   s.selectedId = s.shape.reachable(s)[0]?.id ?? null;
   s.shape.render(s);
   const run = s.found?.run ?? group[0].run ?? null;

@@ -127,7 +127,9 @@ async function acceptRest(s, imageId) {
  */
 export function undoTarget(s) {
   const image = s.queue.current();
-  if (image && (s.session.canUndo(image.id) || s.review.canUndo(image.id))) {
+  const fixed = s.review.brush?.().touched() ?? false;  // a brush stroke of Correct on a suggested mask
+  const own = image && (s.session.canUndo(image.id) || s.review.canUndo(image.id));
+  if (own || (image && (s.review.canUndoEdit() || fixed))) {
     return image.id;
   }
   if (s.markedId !== null && s.session.canUndo(s.markedId)) {
@@ -250,6 +252,13 @@ export function travel(s, back) {
   const image = s.queue.current();
   if (back && undoCopy(s)) {
     return;  // a copy that was not kept goes away whole, and nothing was written
+  }
+  if (image && (back ? s.review.undoEdit() : s.review.redoEdit())) {
+    announce(s, t(back ? "ui.label.undo.done" : "ui.boxes.redo_done"));
+    return;  // a change of Correct on a suggestion not answered yet walks back like a drawn box
+  }
+  if (back && image && s.review.brush?.().touched() && s.review.brush().undoStroke()) {
+    return;  // a stroke of the brush of Correct on a suggested mask (the button does what Ctrl+Z does)
   }
   if (back && image && s.review.canUndo(image.id)) {
     s.review.undo(image.id);  // the last write was an answer to a suggested box: the server takes it back
