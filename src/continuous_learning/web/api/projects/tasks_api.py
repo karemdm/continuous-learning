@@ -31,6 +31,7 @@ from continuous_learning.projects.task_models import (
 )
 from continuous_learning.web.api.deps import (
     ImagesDep,
+    ImageTrashDep,
     LabelsDep,
     NotesDep,
     ProjectsDep,
@@ -321,20 +322,23 @@ def patch_task(
 
 @router.delete("/projects/{project_id}/tasks/{task_id}")
 def delete_task(
-    project_id: str, task_id: int, tasks: TasksDep, confirm: Annotated[int | None, Query(ge=0)] = None
+    project_id: str,
+    task_id: int,
+    tasks: TasksDep,
+    trash: ImageTrashDep,
+    confirm: Annotated[int | None, Query(ge=0)] = None,
 ) -> DeletedOut:
-    """Delete a task and its images from the project, with their labels, files and embeddings.
-
-    The files of an image that another project (or a project in the trash) lists stay in the store.
+    """Delete a task and move its images to the trash of the project (they can be restored there).
 
     Args:
         project_id: the project id.
         task_id: the task id.
         tasks: the task store.
+        trash: the image trash.
         confirm: the number of images of the task (the person saw it in the confirmation).
 
     Returns:
-        How many images were deleted.
+        How many images went to the trash.
 
     Raises:
         TaskNotFound: (404) if the project has no such task.
@@ -342,7 +346,7 @@ def delete_task(
             (``params.images`` has it).
         ProjectBusy: (409) if a job is using the project.
     """
-    return DeletedOut(deleted=tasks.delete(project_id, task_id, confirm))
+    return DeletedOut(deleted=tasks.delete(project_id, task_id, confirm, trash.move))
 
 
 @router.get("/projects/{project_id}/impact")
@@ -392,19 +396,21 @@ def delete_task_job(
     task_id: int,
     number: int,
     tasks: TasksDep,
+    trash: ImageTrashDep,
     confirm: Annotated[int | None, Query(ge=0)] = None,
 ) -> DeletedOut:
-    """Delete the images of one job of a task, with their labels (the later jobs move up by one number).
+    """Move the images of one job of a task to the trash (the later jobs move up by one number).
 
     Args:
         project_id: the project id.
         task_id: the task id.
         number: the job number from 1.
         tasks: the task store.
+        trash: the image trash.
         confirm: the number of images of the job (the person saw it in the confirmation).
 
     Returns:
-        How many images were deleted.
+        How many images went to the trash.
 
     Raises:
         TaskNotFound: (404) if the project has no such task.
@@ -412,7 +418,7 @@ def delete_task_job(
         JobNotEmptyConfirm: (409) if ``confirm`` is missing or is not the number of images the job has now.
         ProjectBusy: (409) if a job of the queue is using the project.
     """
-    return DeletedOut(deleted=tasks.delete_job(project_id, task_id, number, confirm))
+    return DeletedOut(deleted=tasks.delete_job(project_id, task_id, number, confirm, trash.move))
 
 
 @router.get("/projects/{project_id}/tasks/{task_id}/jobs")

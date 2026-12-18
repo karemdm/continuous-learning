@@ -276,8 +276,8 @@ below). Nothing on these pages is a card inside a card. Annotation types, Classe
 **Deleting** a project, a task or a job always opens a confirmation that first reads what goes and writes it as a
 short list: the images (with their files, thumbnails and embeddings), the labels, the reference labels kept to
 measure the model and the suggestions of a model (lines with nothing are left out, except the images). A task or a
-job also says that a file another project uses stays on disk for that project, and that the model versions
-already made stay as they are (each one that kept the list of its training images says, in its card, how many of them no longer exist; a version made before the list was kept says so). A
+job moves its images to the project trash like the selection bar does (they can be restored there with their labels
+and suggestions; the dialog and its button say how many go to the trash). A
 **job** delete adds that the later jobs move up by one number. A **project** delete (Projects row menu and Settings
 danger zone) keeps its button off until the person types the name of the project, and says the project goes to the trash
 of App settings (the `trash` folder of the workspace), where it can be restored (its files stay in the store). An option, off by default, deletes the trash copy
@@ -609,7 +609,7 @@ label one after another." A name already in use or a size that is not a whole nu
   **Job k** and the images it covers, the images, a bar with "N of M labeled" or a check with **Done**, **Show images**
   and **Label this job**. 40 jobs are one scrollable table with a sticky header; after 30 jobs of a task a button shows
   more. A menu has **Rename task**, **Export this task** and **Delete task**, and each job row has a menu with
-  **Delete job**; the delete dialogs say what goes (see **Deleting** under Settings), that it cannot be undone, and
+  **Delete job**; the delete dialogs say what goes (see **Deleting** under Settings), that the images go to the trash, and
   their button carries the number of images.
 - **Task and Job selects** above the grid show the images of the project, of one task or of one job; **Show images**
   in the panel sets them, and the selected box is outlined.

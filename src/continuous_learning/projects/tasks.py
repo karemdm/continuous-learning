@@ -64,6 +64,9 @@ from continuous_learning.projects.task_models import (
     unique_name,
 )
 
+Dropper = Callable[[str, Sequence[str]], Sequence[str]]
+"""Takes images out of a project (the project id and the image ids) and gives back the ids it took."""
+
 
 @dataclass(frozen=True)
 class ImportTarget:
@@ -350,7 +353,7 @@ class Tasks:
                 self.save(project_id, state.next_id, tuple(by_id.get(t.id, t) for t in state.tasks))
             return stale
 
-    def delete(self, project_id: str, task_id: int, confirm: int | None) -> int:
+    def delete(self, project_id: str, task_id: int, confirm: int | None, drop: Dropper | None = None) -> int:
         """Delete a task and its images from the project (their labels, files and embeddings go too).
 
         The files of an image that another project (or a project in the trash) lists stay in the store.
@@ -359,6 +362,8 @@ class Tasks:
             project_id: the project id.
             task_id: the task id.
             confirm: the number of images the person was told would go; it must match the task now.
+            drop: what takes the images out of the project (the image trash, so they can be restored); None
+                deletes them for good.
 
         Returns:
             How many images were removed.
@@ -373,9 +378,11 @@ class Tasks:
             task = self.get(project_id, task_id)
             if confirm != len(task.images):
                 raise TaskNotEmptyConfirm(task_id, len(task.images))
-            return self._drop_images(project_id, task.images)
+            return self._drop_images(project_id, task.images, drop)
 
-    def delete_job(self, project_id: str, task_id: int, number: int, confirm: int | None) -> int:
+    def delete_job(
+        self, project_id: str, task_id: int, number: int, confirm: int | None, drop: Dropper | None = None
+    ) -> int:
         """Delete the images of one job of a task (a job is a slice of the task, so they leave the project).
 
         The jobs after it move up by one number, because job *k* is always the *k*-th slice of the task; a
@@ -386,6 +393,8 @@ class Tasks:
             task_id: the task id.
             number: the job number from 1.
             confirm: the number of images the person was told would go; it must match the job now.
+            drop: what takes the images out of the project (the image trash, so they can be restored); None
+                deletes them for good.
 
         Returns:
             How many images were removed.
@@ -402,19 +411,21 @@ class Tasks:
             images = job_of(task, number).images
             if confirm != len(images):
                 raise JobNotEmptyConfirm(task_id, number, len(images))
-            removed = self._drop_images(project_id, images)
+            removed = self._drop_images(project_id, images, drop)
             if any(item.id == task_id for item in self.state(project_id).tasks):
                 self.change(
                     project_id, task_id, partial(fit_job_states, removed_job=number, states=task.job_states)
                 )
             return removed
 
-    def _drop_images(self, project_id: str, image_ids: Sequence[str]) -> int:
+    def _drop_images(self, project_id: str, image_ids: Sequence[str], drop: Dropper | None = None) -> int:
         """Remove images from the project and from their task, and free what nothing else uses.
 
         Args:
             project_id: the project id.
             image_ids: the images.
+            drop: what takes them out instead of deleting them for good (it must tell the task, as the image
+                trash does).
 
         Returns:
             How many images were removed.
@@ -422,6 +433,9 @@ class Tasks:
         Raises:
             ProjectBusy: if a job (an import included) is using the project.
         """
+        if drop is not None:
+            removed = drop(project_id, image_ids)
+            return len(removed)
         removed = self.images.remove(
             project_id, image_ids, free=True
         )  # the listener takes them out of the task

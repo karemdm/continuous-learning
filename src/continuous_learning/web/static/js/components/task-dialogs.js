@@ -218,7 +218,7 @@ export async function deleteTaskDialog({ projectId, task, onDeleted }) {
     title: t("ui.tasks.delete.title", { name: task.name }),
     intro: [el("p", { text: t("ui.tasks.delete.body", { count: impact.images, name: task.name }) })],
     impact,
-    notes: [el("p", { class: "muted", text: t("ui.delete.shared") }), el("p", { class: "muted", text: t("ui.delete.models") })],
+    notes: [],
     url,
     label: t("ui.tasks.delete.confirm", { count: impact.images }),
     done: onDeleted,
@@ -227,7 +227,7 @@ export async function deleteTaskDialog({ projectId, task, onDeleted }) {
 }
 
 /**
- * Open the confirmation to delete a job: the images of that slice of the task leave the project.
+ * Open the confirmation to delete a job: the images of that slice of the task go to the trash.
  * @param {Object} options - what to show.
  * @param {string} options.projectId - the project.
  * @param {{id: number, name: string}} options.task - the task of the job.
@@ -245,11 +245,7 @@ export async function deleteJobDialog({ projectId, task, job, onDeleted }) {
     title: t("ui.jobs.delete.title", { n: job, name: task.name }),
     intro: [el("p", { text: t("ui.jobs.delete.body", { count: impact.images, n: job, name: task.name }) })],
     impact,
-    notes: [
-      el("p", { class: "muted", text: t("ui.jobs.delete.renumber") }),
-      el("p", { class: "muted", text: t("ui.delete.shared") }),
-      el("p", { class: "muted", text: t("ui.delete.models") }),
-    ],
+    notes: [el("p", { class: "muted", text: t("ui.jobs.delete.renumber") })],
     url,
     label: t("ui.jobs.delete.confirm", { count: impact.images }),
     done: onDeleted,

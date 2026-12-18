@@ -226,10 +226,9 @@ annotated on them, and labels stay per image and per type. The jobs of the queue
   (`Images.ingest(finished=...)`), so a reader never sees them as unplaced; the job result has `task`
   (`id`, `name`, `images`, `open`; null when nothing was added). `Tasks.target` checks the name, the size and the
   task before the job is queued, so a bad request creates nothing; the checked target goes to the job.
-- **Deleting a task, or one job of it**, deletes its images from the project through `Images.remove(..., free=True)`:
-  the labels go (removal listener), and so do the original, the masks, the thumbnail and the embeddings of every
-  image that **no other project lists** (a project in `trash/` counts as listing its images, and an unreadable
-  `images.json` frees nothing). The files of an image another project uses stay for that project. The request must
+- **Deleting a task, or one job of it**, moves its images to the image trash (`ImageTrash.move`, handed to
+  `Tasks.delete` / `Tasks.delete_job` as `drop`): the labels and suggestions stay and the images can be restored; they
+  are deleted for good only from the trash. The request must
   carry `confirm=<number of images>` or it answers `task_not_empty_confirm` / `job_not_empty_confirm` (409) with the
   count. Job *k* is always the *k*-th slice of the task, so the jobs after a deleted one move up by one number; a
   task left without images is removed. The plain removal of images from the Data grid (`DELETE .../images`) keeps
