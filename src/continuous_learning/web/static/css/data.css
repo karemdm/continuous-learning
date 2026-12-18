@@ -12,8 +12,8 @@
 @media (min-width: 768px) {
   .data-actions [data-export-menu] .menu-list { inset-inline: 0 auto; }
 }
-/* the header is one line: the counts beside the title, and why "Learn" is disabled one 12/16 line beside the
-   button that ends in an ellipsis (whole in its tooltip); a phone keeps it whole under the row of buttons */
+/* the header is one row: the counts beside the title and the buttons; why "Learn" is disabled is written whole
+   under the buttons, in the free width, and does not push the title into a second line */
 .data-head { margin-block-end: var(--space-3); }
 .data-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); min-inline-size: 0; }
 .data-title > .page-context:last-child { flex: 1 1 100%; }
@@ -23,10 +23,10 @@
   .data-head { flex-wrap: nowrap; }
   /* the title block gives way (its counts wrap) and the buttons keep their label on one line */
   .data-title { flex: 1 1 0; }
-  .data-actions { flex: 0 1 auto; flex-wrap: nowrap; justify-content: flex-end; min-inline-size: 0; }
+  .data-actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; min-inline-size: 0; }
   .data-actions > *, .data-actions .learn-host > .btn { flex-shrink: 0; }
   .data-actions .btn { white-space: nowrap; overflow-wrap: normal; }
-  .data-actions .learn-reason { flex: 0 1 18rem; min-inline-size: 4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+  .data-actions .learn-reason { flex: 1 1 100%; inline-size: 0; min-inline-size: 100%; text-align: end; }
 }
 /* three ways to add images in the empty state: three buttons, and on a phone one "Add images" menu instead */
 .add-buttons { display: flex; flex-wrap: wrap; gap: var(--space-3); }
