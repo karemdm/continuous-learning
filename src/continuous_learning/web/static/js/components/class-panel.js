@@ -323,7 +323,8 @@ async function remove(s, item) {
   const used = used_by[item.id] ?? 0;
   const kept = kept_by[item.id] ?? 0;
   if (used > 0) {
-    askToMove(s, item, { used, kept, objects: objects_by[item.id] ?? 0 }, used_by);
+    const objects = objectNoun(s.project.type) !== "";  // the list of classes then counts boxes or shapes too
+    askToMove(s, item, { used, kept, objects: objects_by[item.id] ?? 0 }, objects ? objects_by : used_by);
   } else {
     confirmDelete(s, item, kept);
   }
@@ -347,7 +348,8 @@ function showImages(s, item) {
  * @param {{id: string, name: string}} item - the class.
  * @param {{used: number, kept: number, objects: number}} counts_of - how many images teach with it, how many are kept
  *   to measure and, in a type of objects, how many boxes or shapes have it.
- * @param {Object<string, number>} counts - images per class id (shown in the list of classes to move to).
+ * @param {Object<string, number>} counts - images (in a type of objects, boxes or shapes) per class id, shown in the
+ *   list of classes to move to.
  */
 function askToMove(s, item, { used, kept, objects }, counts) {
   const { project, classes } = s;
