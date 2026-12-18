@@ -19,7 +19,7 @@ import { drawBoxMeasure } from "../components/evaluate-boxes.js";
 import { createGroups, showGroups } from "../components/evaluate-groups.js";
 import { createLikely, showLikely } from "../components/evaluate-likely.js";
 import { drawMaskMeasure } from "../components/evaluate-masks.js";
-import { ANOMALY_CURVE, BOX_CURVE, drawLearningCurve } from "../components/learning-curve.js";
+import { ANOMALY_CURVE, BOX_CURVE, drawLearningCurve, shapeCurve } from "../components/learning-curve.js";
 import { drawMeasure, drawReferenceSet, evaluateNext } from "../components/evaluate-measure.js";
 import { drawFlaggedReference } from "../components/mark-links.js";
 import { reserveHref } from "../components/reserve-link.js";
@@ -262,9 +262,11 @@ function mountEvaluate(root, project, data, signal) {
   const referenceBody = objects ? el("p", { text: t("ui.evaluate.reference.total", { count: data.reference.total, shown: formatNumber(data.reference.total) }) }) : drawReferenceSet(data.reference, project.classes, FLOOR);
   const referenceSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-reference-title" }, el("h2", { id: "evaluate-reference-title", text: t(objects ? "ui.evaluate.box.reference_title" : "ui.evaluate.reference.title") }), referenceBody);
   const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null, boxes ? errorsButton : null), ...(options ? [options.element] : []), flagLine, measure);
-  const points = shapes ? [] : curvePoints(cards, data.current, data.families);
-  const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, boxes ? BOX_CURVE : project.type === ANOMALY ? ANOMALY_CURVE : undefined) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
-  body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, ...(threshold ? [threshold.element] : []), errorsHost, groups.element, ...(likely ? [likely.element] : []), ...(shapes ? [] : [curveSection]), nextHost);
+  const shape = shapes ? shapeCurve(cards, data.current) : null;
+  const points = curvePoints(shape ? shape.cards : cards, data.current, data.families);
+  const texts = shape ? shape.texts : boxes ? BOX_CURVE : project.type === ANOMALY ? ANOMALY_CURVE : undefined;
+  const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, texts) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
+  body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, ...(threshold ? [threshold.element] : []), errorsHost, groups.element, ...(likely ? [likely.element] : []), curveSection, nextHost);
   paintMeasure(s);
 }
 

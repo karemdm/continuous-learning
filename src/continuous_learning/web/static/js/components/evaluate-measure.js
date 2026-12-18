@@ -9,7 +9,7 @@
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatList, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { cellText, confusionRows, measureStatus, noMeasureText, rangeText, suggestionsLine, usesWilson } from "../shell/measure.js";
+import { cellText, confusionRows, measureN, measureStatus, noMeasureText, rangeText, suggestionsLine, usesWilson } from "../shell/measure.js";
 import { classChip, classSwatch } from "./class-chip.js";
 import { drawAnomalyMeasure } from "./evaluate-anomaly.js";
 import { reserveLink } from "./reserve-link.js";
@@ -113,13 +113,16 @@ function drawConfusion(confusion, classes, view, redraw) {
 }
 
 /**
- * Say where the intervals come from: the draws among the groups and, when every draw gave the same number, the
- * Wilson interval on the groups instead.
+ * Say where the intervals come from: the draws among the groups (among the images when no image was grouped with
+ * another) and, when every draw gave the same number, the Wilson interval on the groups instead.
  * @param {Object} measure - the measure of a card (`groups`, `resamples`, the estimates).
  * @returns {HTMLElement} the paragraph.
  */
 export function intervalHow(measure) {
-  const how = t("ui.evaluate.measure.how", { groups: formatNumber(measure.groups ?? 0), resamples: formatNumber(measure.resamples ?? 0) });
+  const images = measureN(measure);
+  const groups = measure.groups ?? 0;
+  // as many groups as images: no image was grouped with another, so the draws are among images, not groups
+  const how = groups > 0 && groups === images ? t("ui.evaluate.measure.how_images", { images: formatNumber(images), resamples: formatNumber(measure.resamples ?? 0) }) : t("ui.evaluate.measure.how", { groups: formatNumber(groups), resamples: formatNumber(measure.resamples ?? 0) });
   return el("p", { class: "muted", text: usesWilson(measure) ? `${how} ${t("ui.evaluate.measure.wilson")}` : how });
 }
 
