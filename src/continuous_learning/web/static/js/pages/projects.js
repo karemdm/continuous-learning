@@ -226,8 +226,7 @@ export async function showProjects(root) {
     open: (project) => openProject(project.id),
     exportArchive: (project) => archive.exportProject(project),
     saveTemplate: (project) => saveTemplateDialog(project),
-    rename: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id)),
-    describe: (project) => editProjectDialog(project, "description", (saved) => refresh(saved.id)),
+    edit: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id)),
     changeType: (project) => changeTypeDialog(project, project.type, () => refresh(project.id)),
     pickType: (type) => chooseType(s, type),
     remove: (project) =>

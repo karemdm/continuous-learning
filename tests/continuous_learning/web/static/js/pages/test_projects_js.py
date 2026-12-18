@@ -19,7 +19,7 @@ def test_a_new_project_opens_after_it_is_created():
     script = read_static("js", "pages", "projects.js")
     create = script[script.index("const create = () =>") : script.index('root.querySelector("#new-project")')]
     assert "openProject(project.id);" in create and "refresh(project.id)" not in create
-    assert 'rename: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id))' in script
+    assert 'edit: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id))' in script
 
 
 @needs_node

@@ -365,8 +365,6 @@
   "ui.onboarding.create": "Criar meu primeiro projeto",
   "ui.project.actions": "Ações do projeto {name}",
   "ui.project.menu.open": "Abrir projeto",
-  "ui.project.menu.rename": "Renomear projeto",
-  "ui.project.menu.describe": "Editar descrição",
   "ui.project.menu.delete": "Apagar projeto",
   "ui.project.menu.change_type": "Mudar tipo",
   "ui.project.change_type.title": "Mudar o tipo de anotação",
