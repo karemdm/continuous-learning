@@ -69,14 +69,7 @@ export function setEngine(s, next) {
  */
 export function paintOptions(s) {
   s.options.hidden = !active(s);
-  s.pointsButton.textContent = t("ui.sam.mode.points");
-  s.boxButton.textContent = t("ui.sam.mode.box");
-  s.pointsButton.setAttribute("aria-pressed", String(s.mode === "points"));
-  s.boxButton.setAttribute("aria-pressed", String(s.mode === "box"));
-  s.pointsButton.title = t("ui.sam.mode.points_hint");
-  s.boxButton.title = t("ui.sam.mode.box_hint");
   s.surface.classList.toggle("is-sam-busy", active(s) && (s.status === "preparing" || s.slow || s.tracing));
-  s.modes.setAttribute("aria-label", t("ui.sam.mode.label"));
   s.signButton.hidden = !s.host.coarse();
   s.signButton.textContent = t(s.negative ? "ui.sam.sign.negative" : "ui.sam.sign.positive");
   s.signButton.setAttribute("aria-pressed", String(s.negative));

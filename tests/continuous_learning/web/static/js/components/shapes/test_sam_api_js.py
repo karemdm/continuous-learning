@@ -249,7 +249,7 @@ def test_the_hud_counts_the_prompts_and_leaves_the_alt_hint_out_on_touch():
     const hud = mod.samStateApi(touch).hud();
     return [counted, hud.count, hud.params];
     """)
-    assert found == ["ui.sam.prompts", "", {"name": ""}]
+    assert found == ["ui.sam.prompts.points, ui.sam.prompts.box", "", {"name": ""}]
 
 
 @needs_node

@@ -94,8 +94,9 @@ export const LABEL_PAGE_KEYS = [
   fixed("box.hide", "H", "ui.boxes.keys.hide_all", { codes: ["KeyH"] }),
   fixed("box.class", "1–9", "ui.boxes.keys.class", { codes: DIGITS }),
   fixed("box.accept_all", "Shift + A", "ui.boxes.keys.review_accept_all", { codes: ["KeyA"], shift: true }),
-  fixed("box.threshold_less", "[", "ui.boxes.keys.threshold", { codes: ["BracketLeft"] }),
-  fixed("box.threshold_more", "]", "ui.boxes.keys.threshold_more", { codes: ["BracketRight"] }),
+  // by the character typed, as the brush size: on a Brazilian keyboard `[` is on the key of the US `]`
+  fixed("box.threshold_less", "[", "ui.boxes.keys.threshold", { codes: ["BracketLeft"], chars: ["["] }),
+  fixed("box.threshold_more", "]", "ui.boxes.keys.threshold_more", { codes: ["BracketRight"], chars: ["]"] }),
   fixed("box.correct", "E", "ui.boxes.keys.review_correct", { codes: ["KeyE"], shift: null }),
   fixed("box.reject", "X", "ui.boxes.keys.review_reject", { codes: ["KeyX"], shift: null }),
   fixed("box.nudge", "← ↑ → ↓", "ui.boxes.keys.nudge", { codes: ARROWS, shift: null }),

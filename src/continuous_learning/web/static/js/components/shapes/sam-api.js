@@ -65,14 +65,17 @@ export function samStateApi(s) {
     },
     /**
      * Give the sentence of the HUD while the tool is active.
-     * @returns {{key: string, params: Object, count: string}} what the keys do and how many prompts there are.
+     * @returns {{key: string, params: Object, count: string}} what the keys do and the points and the box given.
      */
     hud() {
-      const count = s.points.length + (s.box ? 1 : 0);
+      const parts = s.points.length > 0 ? [t("ui.sam.prompts.points", { count: s.points.length })] : [];
+      if (s.box) {
+        parts.push(t("ui.sam.prompts.box"));
+      }
       return {
         key: s.candidates.length > 0 ? "ui.sam.hud.candidates" : "ui.sam.hud.start",
         params: { name: s.host.currentClass()?.name ?? "" },
-        count: count > 0 ? t("ui.sam.prompts", { count }) : s.host.coarse() ? "" : t("ui.sam.hud.alt"),
+        count: parts.length > 0 ? parts.join(", ") : s.host.coarse() ? "" : t("ui.sam.hud.alt"),
       };
     }
   };

@@ -61,6 +61,10 @@ return {
   byCode: mod.keyIs("label.zoom_in", press("a", false, "Equal")),
   slash: mod.keyIs("label.search", press("/", false, "Slash")),
   slashShifted: mod.keyIs("label.search", press("/", true)),
+  // a Brazilian keyboard types `[` on the key of the US `]`, and `]` on the key of the US `\\`
+  fewer: mod.keyIs("box.threshold_less", press("[", false, "BracketRight")),
+  more: mod.keyIs("box.threshold_more", press("]", false, "Backslash")),
+  notFewer: mod.keyIs("box.threshold_less", press("]", false, "BracketLeft")),
 };
 """,
     )
@@ -71,6 +75,9 @@ return {
         "byCode": False,
         "slash": True,
         "slashShifted": False,
+        "fewer": True,
+        "more": True,
+        "notFewer": False,
     }
 
 

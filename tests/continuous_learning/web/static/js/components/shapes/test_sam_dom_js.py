@@ -108,15 +108,13 @@ def test_build_makes_the_option_strip_hidden_with_its_controls_in_order():
     found = run("""
     const s = await build();
     return [s.options.hidden, s.options.children.map((node) => node.className.split(" ").at(-1)),
-      s.pointsButton.dataset.mode, s.boxButton.dataset.mode,
       s.signButton.getAttribute("aria-pressed"), s.acceptButton.disabled, s.discardButton.disabled,
       s.strip.hidden, s.retryButton.hidden, s.regionButton.hidden, s.enginePicker.hidden];
     """)
     assert found == [
         True,
-        ["sam-modes", "sam-engines", "sam-sign", "sam-accept", "sam-discard", "sam-strip",
-         "sam-retry", "sam-region"],
-        "points", "box", "false", True, True, True, True, True, True,
+        ["sam-engines", "sam-sign", "sam-accept", "sam-discard", "sam-strip", "sam-retry", "sam-region"],
+        "false", True, True, True, True, True, True,
     ]  # fmt: skip
 
 
@@ -134,30 +132,16 @@ def test_build_puts_the_pill_and_the_candidate_list_on_the_surface_or_on_the_fra
 
 
 @needs_node
-def test_clicking_a_mode_button_sets_the_mode_keeps_it_and_presses_it():
-    found = run("""
-    const { readSetting } = await import(URLS.store);
-    const s = await build();
-    mod.wireSamOptions(s);
-    s.boxButton.click();
-    return [s.mode, readSetting("sam_mode"), s.boxButton.getAttribute("aria-pressed"),
-      s.pointsButton.getAttribute("aria-pressed")];
-    """)
-    assert found == ["box", "box", "true", "false"]
-
-
-@needs_node
 def test_a_click_with_the_mouse_lets_go_of_the_button_so_the_keys_still_act_on_the_mask():
     found = run("""
     const s = await build();
     mod.wireSamOptions(s);
-    s.boxButton.focus();
+    s.signButton.focus();
     const key = Object.assign(new Event("click", { bubbles: true }), { detail: 0 });
-    s.boxButton.dispatchEvent(key);
-    const afterKey = document.activeElement === s.boxButton;
-    s.pointsButton.focus();
-    s.pointsButton.dispatchEvent(Object.assign(new Event("click", { bubbles: true }), { detail: 1 }));
-    return [afterKey, document.activeElement === s.pointsButton];
+    s.signButton.dispatchEvent(key);
+    const afterKey = document.activeElement === s.signButton;
+    s.signButton.dispatchEvent(Object.assign(new Event("click", { bubbles: true }), { detail: 1 }));
+    return [afterKey, document.activeElement === s.signButton];
     """)
     assert found == [True, False]
 

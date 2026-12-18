@@ -219,10 +219,9 @@ def test_a_drag_with_no_width_or_height_adds_no_box():
 
 
 @needs_node
-def test_a_tap_with_a_finger_in_box_mode_adds_nothing_but_a_drag_still_draws_the_box():
+def test_a_tap_with_a_finger_adds_a_point_and_a_drag_draws_the_box():
     found = run("""
     const s = ready(await build({ coarse: () => true }));
-    s.mode = "box";
     mod.listenSam(s);
     s.surface.dispatchEvent(ev("pointerdown", 100, 50));
     s.surface.dispatchEvent(ev("pointerup", 100, 50));
@@ -232,7 +231,7 @@ def test_a_tap_with_a_finger_in_box_mode_adds_nothing_but_a_drag_still_draws_the
     s.surface.dispatchEvent(ev("pointerup", 100, 50));
     return [tap, s.box];
     """)
-    assert found == [[0, None], [0.1, 0.1, 0.5, 0.5]]
+    assert found == [[1, None], [0.1, 0.1, 0.5, 0.5]]
 
 
 @needs_node

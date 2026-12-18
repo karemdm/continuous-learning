@@ -282,12 +282,13 @@ def test_prepare_asks_again_with_consent_when_the_person_agrees_to_the_download(
       if (!consent) { throw Object.assign(new Error("weights"), { code: "weights_consent_required" }); }
       return { ready: { i1: true } };
     };
-    s.service.consent = async () => { consented += 1; return true; };
+    let asking = null;
+    s.service.consent = async () => { consented += 1; asking = s.status; return true; };
     await mod.prepare(s, false);
     await settle();
-    return [log.prepares.map((call) => call.consent), consented, s.status];
+    return [log.prepares.map((call) => call.consent), consented, s.status, asking];
     """)
-    assert found == [[False, True], 1, "ready"]
+    assert found == [[False, True], 1, "ready", "idle"]  # no "Computing the image" behind the question
 
 
 @needs_node
