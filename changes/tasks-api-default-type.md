@@ -1,0 +1,1 @@
+- The tasks and jobs routes of the API count in the project's own annotation type when `type` is not given, as the other routes do, instead of answering 404 for a project without classification.
