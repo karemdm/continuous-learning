@@ -20,6 +20,11 @@ def test_a_folder_is_listed_with_its_subfolders_only(client, tree):
     assert body["parent"] and not body["truncated"]
 
 
+def test_a_folder_pasted_with_quotes_around_it_is_listed(client, tree):
+    body = client.get("/api/browse", params={"path": f' "{tree}" '}).json()
+    assert [item["name"] for item in body["entries"]] == ["photos"]
+
+
 def test_csv_files_are_listed_when_asked(client, tree):
     body = client.get("/api/browse", params={"path": str(tree), "files": "csv"}).json()
     assert [item["name"] for item in body["entries"]] == ["photos", "labels.csv"]
