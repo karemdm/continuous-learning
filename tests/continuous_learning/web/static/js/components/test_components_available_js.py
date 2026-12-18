@@ -6,7 +6,8 @@ MODULE = ("components", "components-available.js")
 
 SETUP = """
 globalThis.fetch = async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({ jobs: [] }) });
-const ml = { kind: "managed", python: "3.12.1", extras: [{ id: "ml", families: ["f1"] }, { id: "sam", families: ["f5"] }] };
+const ml = { kind: "managed", python: "3.12.1", extras: [{ id: "ml", families: ["f1"] }, { id: "sam", families: ["f5"] }],
+  components: [{ id: "rfdetr", licences: ["Apache-2.0", "BSD-3-Clause"], source: "https://example.org/g" }] };
 const families = [
   { id: "f1", name: { en: "Alpha Net" }, functionality: "detection", extra: "ml", status: "installed" },
   { id: "f3", name: { en: "Gamma Net" }, functionality: "detection", extra: "rfdetr", status: "needs_extra",
@@ -38,10 +39,12 @@ def test_an_available_component_shows_its_license_and_source_and_an_install_butt
         const block = mod.availableBlock(ml, families, { nameOf: (extra) => `name ${extra}`, reload: () => {}, signal: new AbortController().signal });
         const row = block.querySelector(".storage-row");
         return { blocks: block.dataset.storageBlock, lines: [...row.querySelectorAll(".storage-name > span")].map((s) => s.textContent),
-          source: row.querySelector("a").getAttribute("href"), buttons: [...row.querySelectorAll("button")].filter((b) => !b.hidden).length,
+          source: row.querySelector("a").getAttribute("href"), licence: row.querySelector("[data-component-licence]").firstChild.textContent,
+          label: row.querySelector(".install-box button").getAttribute("aria-label"), buttons: [...row.querySelectorAll("button")].filter((b) => !b.hidden).length,
           none: mod.availableBlock({ ...ml, extras: [...ml.extras, { id: "rfdetr", families: [] }] }, families, {}) };
         """,
     )
     assert found["blocks"] == "available" and found["lines"][0] == "name rfdetr"
     assert found["source"] == "https://example.org/g" and found["buttons"] == 1
+    assert (found["licence"], found["label"]) == ("ui.components.licence", "ui.components.install_aria")
     assert found["none"] is None  # every component installed: no block at all

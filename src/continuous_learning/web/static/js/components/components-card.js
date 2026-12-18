@@ -14,7 +14,7 @@ import { formatList } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
-import { availableBlock } from "./components-available.js";
+import { availableBlock, componentFacts, licenceLine } from "./components-available.js";
 import { createRemover, needsEnv } from "./install-extra.js";
 
 const REBUILD = "rebuild";
@@ -301,9 +301,10 @@ function envBlock(env, { reload, signal, onBusy = () => undefined }) {
  * @param {Array<Object>} options.catalogue - every family (the removal names the ones that share the extra).
  * @param {Function} options.reload - read everything again.
  * @param {AbortSignal} options.signal - stops following a job when the page is left.
+ * @param {{licences: Array<string>, source: string}} options.facts - the licences and source of what it installs.
  * @returns {HTMLElement} the `<li>`.
  */
-function componentRow(item, { managed, catalogue, reload, signal }) {
+function componentRow(item, { managed, catalogue, reload, signal, facts }) {
   const name = componentName(item.extra);
   const names = item.families.map((family) => localized(family.name));
   const status = el("span", { class: "install-status", role: "status" });
@@ -331,7 +332,7 @@ function componentRow(item, { managed, catalogue, reload, signal }) {
   return el(
     "li",
     { class: "storage-row", "data-extra": item.extra },
-    el("span", { class: "storage-name" }, el("span", { text: name }), el("span", { class: "muted", text: usedBy }), shared, detail, status),
+    el("span", { class: "storage-name" }, el("span", { text: name }), el("span", { class: "muted", text: usedBy }), shared, licenceLine(facts), detail, status),
     button ? el("span", { class: "remove-box" }, button, remover.cancel) : null,
   );
 }
@@ -355,7 +356,7 @@ function componentsBlock(env, catalogue, { reload, signal }) {
   const list = el("ul", { class: "storage-list", "data-component-list": "" });
   const empty = el("p", { class: "storage-empty", text: t("ui.components.empty") });
   const none = el("p", { class: "storage-empty", hidden: true, role: "status", text: t("ui.components.no_match") });
-  const rows = items.map((item) => ({ item, node: componentRow(item, { managed: env.kind === "managed", catalogue, reload, signal }) }));
+  const rows = items.map((item) => ({ item, node: componentRow(item, { managed: env.kind === "managed", catalogue, reload, signal, facts: componentFacts(env, item.extra) }) }));
   list.append(...rows.map((row) => row.node));
   const search = el("input", { type: "search", class: "input", "data-component-search": "", "aria-label": t("ui.components.search"), placeholder: t("ui.components.search") });
   search.addEventListener("input", () => {

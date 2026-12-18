@@ -7,7 +7,10 @@ from continuous_learning.ml.catalog import extras
 from continuous_learning.ml.catalog.extras import (
     CORE_REQUIREMENTS,
     EXTRA_REQUIREMENTS,
+    EXTRA_SOURCES,
+    PACKAGE_LICENCES,
     STANDALONE_EXTRAS,
+    extra_licences,
     extra_requirements,
     protected_packages,
     removable_packages,
@@ -99,3 +102,11 @@ def test_a_standalone_extra_has_requirements_and_the_probe_looks_for_its_module(
     assert STANDALONE_EXTRAS["umap"].extra == "umap"
     assert extra_requirements("umap") == ["umap-learn>=0.5", "scikit-learn>=1.5"]
     assert standalone_modules() == ["umap", "sklearn"]  # scikit-learn gives the map HDBSCAN and Ward
+
+
+def test_every_package_of_an_extra_has_a_licence_and_every_extra_a_source():
+    for extra, lines in EXTRA_REQUIREMENTS.items():
+        assert {requirement_name(line) for line in lines} <= set(PACKAGE_LICENCES), extra
+        assert EXTRA_SOURCES[extra].startswith("https://"), extra
+    assert extra_licences("ml") == ["Apache-2.0", "BSD-3-Clause"]
+    assert extra_licences("nope") == []
