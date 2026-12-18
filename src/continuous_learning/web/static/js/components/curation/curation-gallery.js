@@ -164,12 +164,18 @@ async function step(s, g, delta) {
 }
 
 /**
- * Answer the keys of the gallery: `[` and `]` change the group (Esc closes the dialog by itself).
+ * Answer the keys of the gallery: `[` and `]` change the group; Esc clears the selection and goes back to the
+ * map, as the × of the bar does (a menu open in the bar takes its own Esc first).
  * @param {Object} s - the state of the tab.
  * @param {Object} g - the state of the gallery.
  * @param {KeyboardEvent} event - the key.
  */
-function onKey(s, g, event) {
+export function onKey(s, g, event) {
+  if (event.key === "Escape" && !event.defaultPrevented) {
+    event.preventDefault();
+    clearAndClose(g);
+    return;
+  }
   if (event.target.closest("input, textarea, select") || !(event.key === "[" || event.key === "]")) {
     return;
   }
@@ -240,7 +246,8 @@ export function openGallery(s, hooks, group) {
   buildHead(s, g);
   g.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: g.controller.signal, onChange: () => g.bar.paint(), onOpen: (index) => viewImage(s, g.grid, index), clickOpens: true, decorate: (cell, image) => decorateFinding(s, cell, image) });
   g.grid.setSize(GALLERY_SIZES.l);
-  g.bar = createActionBar(s, { ids: () => g.grid.selectedIds(), grid: g.grid, reload: () => reloadGallery(s, g), clear: () => clearAndClose(g), view: () => viewImage(s, g.grid, 0), saveRegion: hooks.saveRegion });
+  const barHooks = { ids: () => g.grid.selectedIds(), grid: g.grid, saveRegion: hooks.saveRegion };
+  g.bar = createActionBar(s, { ...barHooks, reload: () => reloadGallery(s, g), clear: () => clearAndClose(g) });
   g.dialog = el("dialog", { class: "cur-gallery", "aria-labelledby": "cur-gallery-title" }, g.head, el("div", { class: "cur-gallery-body" }, g.grid.element), el("div", { class: "cur-gallery-bar" }, g.bar.element));
   g.dialog.addEventListener("keydown", (event) => onKey(s, g, event));
   g.close = closeAndClean(g.dialog, () => closed(s, g));

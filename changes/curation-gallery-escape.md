@@ -1,0 +1,1 @@
+- Curation gallery: Esc clears the selection and goes back to the map, as the × does, and the bar no longer offers View images inside the gallery.

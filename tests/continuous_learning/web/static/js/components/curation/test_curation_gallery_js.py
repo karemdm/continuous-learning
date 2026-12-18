@@ -134,3 +134,22 @@ def test_closing_the_gallery_runs_the_close_hook_and_the_clear_button_closes_it_
     )
     assert shown["moves"] == ["closed", "cleared"]
     assert shown["open"] is False and shown["gone"] is None
+
+
+@needs_node
+def test_escape_in_the_gallery_clears_the_selection_and_goes_back_to_the_map_and_no_view_button_shows():
+    shown = dom_run(
+        MODULE,
+        GALLERY
+        + """
+        const g = mod.openGallery(s, hooks, { kind: "cluster", id: 1 });
+        await tick(); await tick();
+        const view = g.bar.element.querySelectorAll(".cur-view-long").length;
+        const prevented = key(g, "Escape");
+        return { view, prevented, moves, open: g.dialog.open, gone: s.gallery };
+        """,
+    )
+    assert shown["view"] == 0  # a click on an image opens it; View images would only open the first one
+    assert shown["prevented"] is True
+    assert shown["moves"] == ["closed", "cleared"]
+    assert shown["open"] is False and shown["gone"] is None

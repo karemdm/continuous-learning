@@ -130,3 +130,19 @@ def test_the_action_names_read_the_same_in_curation_and_in_images():
     assert pt["ui.curation.bar.more_actions"] == "Mais ações"
     assert en["ui.curation.bar.view_short"] == "View"
     assert not [key for key, text in pt.items() if key.startswith("ui.curation") and "exclu" in text.lower()]
+
+
+@needs_node
+def test_a_bar_without_a_view_hook_has_no_view_button():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const s = { check: "leaks", project: { id: "p", type: "detection" }, ids: ["a"], classes: [] };
+        const { view, ...hooks } = makeHooks(["a"]);
+        const made = mod.createActionBar(s, hooks);
+        made.paint();
+        return made.element.querySelectorAll(".cur-view-long").length;
+        """,
+    )
+    assert shown == 0
