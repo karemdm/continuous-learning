@@ -97,8 +97,8 @@
         ],
         "default": 448,
         "x-label": {
-          "pt": "Tamanho",
-          "en": "Size"
+          "pt": "Tamanho da imagem",
+          "en": "Image size"
         },
         "x-help": {
           "pt": "Lado da imagem que a rede vê: 448 dá um grid de 28 x 28 pedaços, 672 um de 42 x 42. 672 acha regiões menores. O método original usa 1024; aqui ele fica nesses tamanhos.",

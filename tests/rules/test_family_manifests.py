@@ -86,3 +86,18 @@ def test_the_backbone_of_a_variant_is_named_the_way_its_kind_of_family_reads_it(
         assert isinstance(names, list) and all(isinstance(name, str) for name in names), where
         for name in names:
             assert components.find(name)[1] is not None, (where, name)
+
+
+def test_no_manifest_licence_shows_a_review_placeholder():
+    for family in Families().families.values():
+        for value in family.licence.values():
+            assert "[" not in str(value), family.id
+
+
+def test_the_side_of_the_image_is_called_image_size_never_size_alone():
+    for folder in FAMILIES_DIR.iterdir():
+        if folder.is_dir() and not folder.name.startswith("_"):
+            data = json.loads((folder / MANIFEST_FILE).read_text(encoding="utf-8"))
+            label = data.get("params", {}).get("properties", {}).get("resolution", {}).get("x-label")
+            if label:
+                assert label["en"] != "Size" and label["pt"] != "Tamanho", folder.name

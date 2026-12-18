@@ -40,7 +40,7 @@
     "properties": {
       "resolution": {
         "type": "integer", "enum": [448, 672], "default": 448,
-        "x-label": {"pt": "Tamanho", "en": "Size"},
+        "x-label": {"pt": "Tamanho da imagem", "en": "Image size"},
         "x-help": {
           "pt": "Lado da imagem que a rede vê: 448 dá um grid de 28 x 28 pedaços, 672 um de 42 x 42. 672 acha regiões menores e custa cerca do dobro do tempo.",
           "en": "Side of the image the network sees: 448 gives a grid of 28 x 28 pieces, 672 one of 42 x 42. 672 finds smaller regions and takes about twice the time."

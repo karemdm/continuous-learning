@@ -1,6 +1,6 @@
 # ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 MODULE = ("components", "compare-verdict.js")
 
@@ -93,3 +93,27 @@ def test_compare_draws_segmentation_versions_by_mask_map50_and_miou():
         "ui.models.compare.difference_masks",
         "ui.models.compare.difference_miou",
     )
+
+
+@needs_node
+def test_the_mcnemar_line_says_it_confirms_the_verdict_only_when_it_does():
+    cases = [
+        ("worse", 3, 11, 0.0574),  # 2·P(X ≤ 3 | n = 14, ½): above 0.05, so not a confirmation
+        ("worse", 2, 12, 0.0129),
+        ("better", 2, 12, 0.0129),  # significant, but it favours the other version
+        ("better", 12, 2, 0.0129),
+        ("no_clear_difference", 5, 6, 1.0),
+        ("no_clear_difference", 2, 12, 0.0129),
+    ]
+    calls = ", ".join(
+        f"mcnemarKey('{verdict}', {{ b_only: {b}, a_only: {a}, p_value: {p} }})" for verdict, b, a, p in cases
+    )
+    keys = node_json(MODULE, "mcnemarKey", f"[{calls}]")
+    assert [key.removeprefix("ui.models.compare.mcnemar_") for key in keys] == [
+        "not_confirmed",
+        "agrees",
+        "not_confirmed",
+        "agrees",
+        "none",
+        "only_test",
+    ]

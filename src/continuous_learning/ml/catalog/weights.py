@@ -113,6 +113,22 @@ def shifted(progress: Progress, done: int, total: int, received: int, _size: int
     progress(done + received, total)
 
 
+def model_name(component: Component, variant: Variant) -> str:
+    """Name a model as the person knows it: the component and its size, the name once.
+
+    Args:
+        component: the component (``SigLIP 2``).
+        variant: its variant, whose label is the size (``ViT-B/16``) or already holds the name
+            (``BioCLIP ViT-B/16``).
+
+    Returns:
+        For example ``SigLIP 2 ViT-B/16``, or ``BioCLIP ViT-B/16``.
+    """
+    name = component.name.get("en", component.id)
+    stem = name.split()[0]
+    return variant.label if stem.casefold() in variant.label.casefold() else f"{name} {variant.label}"
+
+
 def consent_error(
     workspace_root: Path,
     parts: Sequence[tuple[Component, Variant]],
@@ -143,11 +159,7 @@ def consent_error(
         size + sum(code_bytes(workspace_root, component) for component in coded),
         ", ".join(dict.fromkeys(licences)),
         terms.licence_url() if terms else "",
-        " + ".join(
-            f"{component.name.get('en', component.id)} {variant.label}"
-            for component, variant in parts
-            if component.id in named
-        ),
+        " + ".join(model_name(component, variant) for component, variant in parts if component.id in named),
     )
 
 

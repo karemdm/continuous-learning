@@ -37,7 +37,7 @@
     "properties": {
       "resolution": {
         "type": "integer", "enum": [224, 256, 320], "default": 256,
-        "x-label": {"pt": "Tamanho", "en": "Size"},
+        "x-label": {"pt": "Tamanho da imagem", "en": "Image size"},
         "x-help": {
           "pt": "Lado da imagem que a rede vê. 320 acha defeitos menores e custa mais tempo e memória.",
           "en": "Side of the image the network sees. 320 finds smaller defects and takes more time and memory."

@@ -38,7 +38,7 @@
     "properties": {
       "resolution": {
         "type": "integer", "enum": [224, 448], "default": 224,
-        "x-label": {"pt": "Tamanho", "en": "Size"},
+        "x-label": {"pt": "Tamanho da imagem", "en": "Image size"},
         "x-help": {
           "pt": "Lado da imagem que a rede vê. 448 acha defeitos menores e custa várias vezes o tempo e a memória.",
           "en": "Side of the image the network sees. 448 finds smaller defects and takes several times the time and memory."

@@ -40,7 +40,7 @@
     "properties": {
       "resolution": {
         "type": "integer", "enum": [224, 256], "default": 256,
-        "x-label": {"pt": "Tamanho", "en": "Size"},
+        "x-label": {"pt": "Tamanho da imagem", "en": "Image size"},
         "x-help": {
           "pt": "Lado da imagem que a rede vê. 256 vê mais detalhe e custa mais tempo e memória.",
           "en": "Side of the image the network sees. 256 sees more detail and takes more time and memory."

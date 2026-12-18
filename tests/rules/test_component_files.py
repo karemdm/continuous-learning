@@ -52,3 +52,10 @@ def test_mobilesam_is_a_valid_segmenter_with_one_pinned_variant():
     assert variant.id == "vit_t" and variant.weights.file == "mobile_sam.pt" and variant.params_m == 9.66
     assert variant.weights.bytes == 40728226 and variant.weights.licence == "MIT"
     assert component.default_variant("cpu") is variant and component.default_variant("cuda") is variant
+
+
+def test_no_component_licence_shows_a_review_placeholder():
+    for component in Components().components.values():
+        texts = [str(value) for value in component.licence.values()]
+        texts += [variant.weights.licence for variant in component.variants if variant.weights]
+        assert not any("[" in text for text in texts), component.id

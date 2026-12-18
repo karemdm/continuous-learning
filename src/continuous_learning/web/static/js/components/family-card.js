@@ -22,14 +22,14 @@ const REASON_TEXT = {
   derived_no_common_class: "ui.models.reason.derived_no_common_class",
 };
 
-const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune", matching: "ui.models.picker.line.matching", derived: "ui.models.picker.line.derived", pool: "ui.models.picker.line.pool" };
+const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune", trains: "ui.models.picker.line.trains", matching: "ui.models.picker.line.matching", derived: "ui.models.picker.line.derived", pool: "ui.models.picker.line.pool" };
 
 // a family by example or derived that answers with masks (regions or objects), not boxes
 const MASK_LINE_TEXT = { matching: "ui.models.picker.line.matching_masks", derived: "ui.models.picker.line.derived_masks" };
 
 /**
- * Choose the one-line description of a family: by its approach, except that a family that is trained per project
- * without being a fine-tuning one (it has a number of training `steps`, as EfficientAD) says that it trains, one that
+ * Choose the one-line description of a family: by its approach, except that a family that trains a small network on
+ * a frozen image model (it has a number of training `steps`, as EfficientAD and Dinomaly) says so, one that
  * compares the images with each other (`closest_share`, as MuSc) says so, and one by example or derived says whether it
  * works with boxes or with masks (what it `produces`).
  * @param {Object} family - a family of the catalogue.
@@ -40,7 +40,7 @@ export function lineOf(family) {
     return LINE_TEXT.pool;
   }
   if (family.params?.properties?.steps) {
-    return LINE_TEXT.finetune;
+    return LINE_TEXT.trains;
   }
   const boxes = (family.produces ?? ["boxes"]).includes("boxes");
   return (boxes ? null : MASK_LINE_TEXT[family.approach]) ?? LINE_TEXT[family.approach] ?? LINE_TEXT.memory;
