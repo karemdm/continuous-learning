@@ -121,6 +121,24 @@ def test_a_server_python_that_cannot_take_packages_makes_the_environment_first_t
 
 
 @needs_node
+def test_the_server_python_makes_the_app_environment_first_only_while_it_has_no_component():
+    shown = dom_run(
+        MODULE,
+        """
+        const server = (over) => ({ ml: { kind: "server", can_install: true, extras: [], ...over } });
+        return [
+          mod.needsEnv(server({})),
+          mod.needsEnv(server({ can_install: false, extras: [{ id: "ml" }] })),
+          mod.needsEnv(server({ extras: [{ id: "ml" }] })),
+          mod.needsEnv({ ml: { kind: "managed", can_install: true, extras: [] } }),
+          mod.needsEnv(null),
+        ];
+        """,
+    )
+    assert shown == [True, True, False, False, False]
+
+
+@needs_node
 def test_a_failed_job_writes_its_reason_and_turns_the_button_back_on():
     shown = dom_run(
         MODULE,

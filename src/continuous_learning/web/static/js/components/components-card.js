@@ -15,7 +15,7 @@ import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
 import { availableBlock } from "./components-available.js";
-import { createRemover } from "./install-extra.js";
+import { createRemover, needsEnv } from "./install-extra.js";
 
 const REBUILD = "rebuild";
 const DELETE = "delete";
@@ -195,6 +195,16 @@ async function changeEnv(s, action) {
 }
 
 /**
+ * Choose the note under the kind of an environment the app does not manage.
+ * @param {Object} env - the `ml` part of `GET /api/envs`.
+ * @returns {string} the key: the Python of the server that already has components added outside the app has its
+ *   own note (new ones go there too and none is removed here); else the note of the kind.
+ */
+function envNoteKey(env) {
+  return env.kind === "server" && !needsEnv({ ml: env }) ? "ui.components.env.note.server_filled" : `ui.components.env.note.${env.kind}`;
+}
+
+/**
  * Draw the environment section.
  * @param {Object} env - the `ml` part of `GET /api/envs`.
  * @param {Object} options - how it works.
@@ -233,7 +243,7 @@ function envBlock(env, { reload, signal }) {
       el("dt", { text: t("ui.components.env.python") }),
       el("dd", { text: env.python || t("ui.components.env.unknown") }),
     ),
-    managed ? null : el("p", { class: "muted", text: t(`ui.components.env.note.${env.kind}`) }),
+    managed ? null : el("p", { class: "muted", "data-env-note": "", text: t(envNoteKey(env)) }),
     status,
   );
 }

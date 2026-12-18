@@ -1,8 +1,9 @@
 /**
  * The install box of a family that is not installed (`needs_extra`): an "Install" button that asks for consent and
  * runs the installation as a job in the ML environment, with its progress; when the application cannot do it, the
- * exact command to run by hand. When the Python in use cannot receive packages and the application manages no ML
- * environment yet, the same consent also covers making that environment first (`ml_env_create`). When the job ends
+ * exact command to run by hand. When the application manages no ML environment yet and the Python of the server
+ * cannot receive packages or has no component yet, the same consent also covers making that environment first
+ * (`ml_env_create`), so what the app installs it can also remove. When the job ends
  * the caller draws the page again, so the family can be chosen without restarting.
  *
  * An installed family whose extra the application installed has a Remove button: the confirmation says
@@ -26,13 +27,15 @@ const CREATE_JOB = "ml_env_create";
 const REMOVE_JOB = "ml_uninstall_extra";
 
 /**
- * Tell whether the ML environment must be made before installing: the Python in use is the server's and cannot
- * receive packages (not a venv with pip).
+ * Tell whether the ML environment must be made before installing: the Python in use is the server's and either
+ * cannot receive packages (not a venv with pip) or has no component yet. The app then installs into an environment
+ * of its own, which it can also remove from; components already added to the server's environment outside the app
+ * keep being installed there.
  * @param {Object|null} envs - the answer of `GET /api/envs`, or null when it could not be read.
  * @returns {boolean} true when the application should make its own ML environment first.
  */
-function needsEnv(envs) {
-  return Boolean(envs) && envs.ml.kind === "server" && !envs.ml.can_install;
+export function needsEnv(envs) {
+  return Boolean(envs) && envs.ml.kind === "server" && (!envs.ml.can_install || (envs.ml.extras ?? []).length === 0);
 }
 
 /**
