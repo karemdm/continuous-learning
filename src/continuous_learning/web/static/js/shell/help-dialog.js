@@ -151,6 +151,9 @@ export function showHelp() {
     actions: [{ label: t("ui.hotkeys.title"), kind: "secondary", onClick: () => shown && (shown.shortcuts = true) }],
     onClose: helpClosed,
   });
+  element.querySelector(".dialog-head .btn")?.focus({ preventScroll: true });  // the first line stays in view
+  element.scrollTop = 0;
+  element.querySelector(".dialog-body").scrollTop = 0;
   shown = { element, route, shortcuts: false };
   document.addEventListener("cl:language", redrawHelp);
 }

@@ -121,3 +121,22 @@ def test_the_help_guide_is_a_link_of_the_language_and_the_lists_are_indented_ali
     assert (
         ".help-loop, .help-terms { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }" in css
     )
+
+
+@needs_node
+def test_the_help_opens_at_the_top_with_the_focus_on_the_close_button():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const help = openAt("#/projects");
+        const body = help.querySelector(".dialog-body");
+        body.scrollTop = 400;
+        help.scrollTop = 400;
+        return {
+          onClose: document.activeElement === help.querySelector(".dialog-head .btn"),
+          onLink: document.activeElement.tagName === "A",
+        };
+        """,
+    )
+    assert shown == {"onClose": True, "onLink": False}
