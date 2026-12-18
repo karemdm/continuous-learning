@@ -55,6 +55,24 @@ def test_the_clustering_options_give_one_line_of_help_per_method_and_disable_wha
 
 
 @needs_node
+def test_a_method_that_needs_the_umap_install_says_so_in_its_option_while_it_is_off():
+    shown = dom_run(
+        MODULE,
+        """
+        const part = mod.clusteringPart(null, () => {});
+        return {
+          texts: part.querySelectorAll("option").map((o) => o.textContent),
+          on: mod.methodOption("hdbscan", true),
+        };
+        """,
+    )
+    locked = "ui.curation.map.cluster_method_locked"
+    names = [f"ui.curation.map.cluster_method.{name}" for name in ("auto", "kmeans")]
+    assert shown["texts"] == [*names, locked, locked]
+    assert shown["on"] == "ui.curation.map.cluster_method.hdbscan"
+
+
+@needs_node
 def test_applying_hands_over_the_method_and_a_clamped_k_and_a_fallback_is_explained():
     shown = dom_run(
         MODULE,

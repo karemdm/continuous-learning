@@ -113,7 +113,7 @@
 .cur-clusters-note { margin: 0; font-size: var(--text-sm); }
 .cur-clusters[hidden], .cur-clusters-note[hidden] { display: none; }
 .cur-color-label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
-.cur-options { display: grid; gap: var(--space-1); inline-size: 18rem; }
+.cur-options { display: grid; gap: var(--space-1); inline-size: min(22rem, calc(100vw - 2rem)); }
 .cur-options-line { margin: 0; padding: var(--space-1_5) var(--space-3) 0; font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .cur-options-help { margin: 0; padding: 0 var(--space-3) var(--space-1); font-size: var(--text-sm); }
 .cur-option-text { display: grid; text-align: start; }

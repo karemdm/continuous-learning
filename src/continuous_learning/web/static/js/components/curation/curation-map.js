@@ -275,7 +275,14 @@ function askInstall(m) {
   const failure = el("p", { class: "field-error", role: "alert" });
   openDialog({
     title: t("ui.curation.map.install_title"),
-    body: el("div", { class: "form" }, el("p", { text: t("ui.curation.map.install_body") }), el("p", { class: "muted", text: t("ui.curation.map.install_licence") }), failure),
+    body: el(
+      "div",
+      { class: "form" },
+      el("p", { text: t("ui.curation.map.install_body") }),
+      el("p", { text: t("ui.curation.map.install_unlocks") }),
+      el("p", { class: "muted", text: t("ui.curation.map.install_licence") }),
+      failure,
+    ),
     actions: [{ label: t("ui.curation.map.install_go"), kind: "primary", onClick: () => runInstall(m, failure) }],
   });
 }
