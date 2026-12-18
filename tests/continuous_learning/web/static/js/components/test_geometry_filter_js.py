@@ -83,30 +83,46 @@ def test_a_failed_count_read_keeps_the_chip_without_a_number():
 
 
 @needs_node
-def test_pressing_the_chip_filters_the_queue_to_issues_and_pressing_again_goes_back_to_labeled():
+def test_pressing_the_chip_filters_the_queue_to_issues_and_pressing_again_goes_back_to_the_list_and_image_it_left():
+    # pressed again, it went to Labeled and to another image
     shown = dom_run(
         MODULE,
         PAGE
         + """
-        const s = makeState({ filter: { kind: "class", classIds: ["a", "b"] } });
+        const s = makeState({ filter: { kind: "review", classIds: ["a"], level: "likely" }, includeHeld: false,
+          order: "uncertain" });
+        let index = 3;
+        s.queue = { reload: (...v) => calls.push(["queue.reload", ...v]), index: () => index,
+          current: () => ({ id: "img9" }) };
         mod.buildIssuesFilter(s);
         await tick(); await tick();
         const button = s.upper.querySelector("button");
         button.click();
-        const on = { filter: s.filter, pressed: button.getAttribute("aria-pressed"), classIds: s.classIds };
+        const on = { filter: s.filter, pressed: button.getAttribute("aria-pressed") };
+        index = 0;
+        calls.length = 0;
         button.click();
-        return { on, calls };
+        return { on, off: { filter: s.filter, pressed: button.getAttribute("aria-pressed") }, calls };
         """,
     )
-    assert shown["on"] == {
-        "filter": {"kind": "issues", "classIds": ["a", "b"]},
-        "pressed": "true",
-        "classIds": ["a", "b"],
-    }
-    names = [name for name, *_ in shown["calls"]]
-    assert names == ["review.set", "filters.set", "queue.reload", "refreshSummary", "chooseReview"]
-    assert shown["calls"][0][1] == {"segment": None, "level": None}
-    assert shown["calls"][4][1] == {"segment": "labeled", "level": None}
+    assert shown["on"] == {"filter": {"kind": "issues", "classIds": ["a"]}, "pressed": "true"}
+    back = {"kind": "review", "classIds": ["a"], "level": "likely"}
+    assert shown["off"] == {"filter": back, "pressed": "false"}
+    assert shown["calls"] == [
+        [
+            "review.set",
+            {
+                "segment": "review",
+                "level": "likely",
+                "status": None,
+                "includeReference": False,
+                "order": "uncertain",
+            },
+        ],
+        ["filters.set", back],
+        ["queue.reload", back, {"id": "img9", "index": 3}],
+        ["refreshSummary"],
+    ]
 
 
 @needs_node

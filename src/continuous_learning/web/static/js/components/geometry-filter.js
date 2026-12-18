@@ -2,8 +2,9 @@
  * The **Issues** filter of the Label screen of boxes, polygons and masks: a chip beside "Check labels" with the number
  * of images whose objects the geometry checks flag ("Issues (4)", the ignored objects left out). Pressed, the queue
  * lists only those images (`geometry_issues=true`, with the classes of the filter) and the review segments let go;
- * pressed again, or a segment chosen, it goes back to the labeled images. An image stays in the list while it is
- * fixed, so the person sees the strip go; the count is read again a moment after each save or ignore.
+ * pressed again, it goes back to the list it left (with the classes chosen since) and keeps the image on
+ * screen. An image stays in the list while it is fixed, so the person sees the strip go; the count is read
+ * again a moment after each save or ignore.
  * @module components/geometry-filter
  */
 
@@ -12,11 +13,15 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { ISSUES } from "../shell/image-filter.js";
+import { ISSUES, withClassIds } from "../shell/image-filter.js";
+import { reviewSegment } from "./review-scope.js";
 import { scopeQuery } from "./scope-bar.js";
 
 /** How long after a save the count is read again (quick changes read it once). */
 const COUNT_DELAY_MS = 800;
+
+/** The list the chip goes back to when it does not know the one it left. */
+const LABELED = { kind: "labeled", classIds: [] };
 
 /**
  * Tell whether the queue lists the images with geometry issues.
@@ -93,15 +98,36 @@ export function countLater(s) {
  */
 function toggleIssues(s) {
   if (isIssues(s)) {
-    s.check.screen.chooseReview(s, { segment: "labeled", level: null });
-    paintIssuesFilter(s);
+    leaveIssues(s);
     return;
   }
+  s.issuesFilter.before = { filter: s.filter ?? LABELED, index: s.queue.index() };
   s.filter = { kind: ISSUES, classIds: s.filter?.classIds ?? [] };
   s.classIds = s.filter.classIds;
   s.reviewFilter.set({ segment: null, level: null });
   s.filters.set(s.filter);
   paintIssuesFilter(s);
   s.queue.reload(s.filter);
+  s.check.screen.refreshSummary(s);
+}
+
+/**
+ * Release the chip: show the list it left again (with the classes chosen since) and keep the image on
+ * screen, or the one at its old place when that list does not have it.
+ * @param {Object} s - the state of the screen.
+ */
+function leaveIssues(s) {
+  const before = s.issuesFilter.before ?? { filter: LABELED, index: 0 };
+  const image = s.queue.current();
+  s.issuesFilter.before = null;
+  s.filter = withClassIds(before.filter, s.filter.classIds ?? []);
+  s.classIds = s.filter.classIds ?? [];
+  const segment = reviewSegment(s.filter);
+  const status = s.filter.status?.[0] ?? null;
+  const level = s.filter.level ?? null;
+  s.reviewFilter.set({ segment, level, status, includeReference: s.includeHeld, order: s.order });
+  s.filters.set(s.filter);
+  paintIssuesFilter(s);
+  s.queue.reload(s.filter, image ? { id: image.id, index: Math.max(0, before.index) } : null);
   s.check.screen.refreshSummary(s);
 }
