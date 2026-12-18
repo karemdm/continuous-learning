@@ -317,8 +317,8 @@ function sizeRow(s, item) {
   input.addEventListener("change", () => chooseSize(s, item.id));
   const recommended = defaultsFor(s.family, s.kind).variant === item.id;
   const { title, partner } = splitSize(item.label);
-  const meta = partner ? t("ui.models.picker.size_with", { name: partner, millions: item.params_m }) : t("ui.models.picker.size_params", { millions: item.params_m });
-  return el("label", { class: "pick-row pick-row-small", for: input.id }, input, el("span", { class: "pick-body" }, el("span", { class: "pick-title" }, el("span", { class: "pick-name", id: `pick-size-${item.id}-name`, text: title }), recommended ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.picker.recommended") })) : null), el("span", { class: "muted pick-meta", text: meta })));
+  const meta = !item.params_m ? "" : partner ? t("ui.models.picker.size_with", { name: partner, millions: item.params_m }) : t("ui.models.picker.size_params", { millions: item.params_m });
+  return el("label", { class: "pick-row pick-row-small", for: input.id }, input, el("span", { class: "pick-body" }, el("span", { class: "pick-title" }, el("span", { class: "pick-name", id: `pick-size-${item.id}-name`, text: title }), recommended ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.picker.recommended") })) : null), meta ? el("span", { class: "muted pick-meta", text: meta }) : null));
 }
 
 /**
@@ -393,15 +393,27 @@ function focusStep(step) {
 }
 
 /**
+ * Tell whether a family has a single way of working and no network to size (a derived family such as boxes from
+ * maps): its size step is one line, without a parameter count.
+ * @param {Object} family - the family.
+ * @returns {boolean} true when there is nothing to choose and nothing to size.
+ */
+function noNetwork(family) {
+  return family.variants.length === 1 && !family.variants[0].params_m;
+}
+
+/**
  * Draw the size step of the family chosen.
  * @param {Object} s - the state of the picker.
  */
 function drawSizes(s) {
   s.stepSize.replaceChildren(
     heading(s.numbers.size, "ui.models.step.size", "pick-size"),
-    ...(s.family
-      ? [el("p", { class: "muted", text: t("ui.models.picker.size_hint") }), el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-size" }, ...s.family.variants.map((item) => sizeRow(s, item)))]
-      : [el("p", { class: "muted", text: t("ui.models.picker.pick_family") })]),
+    ...(!s.family
+      ? [el("p", { class: "muted", text: t("ui.models.picker.pick_family") })]
+      : noNetwork(s.family)
+        ? [el("p", { class: "pick-only-line", text: t("ui.models.picker.size_none", { name: s.family.variants[0].label }) })]
+        : [el("p", { class: "muted", text: t("ui.models.picker.size_hint") }), el("div", { class: "pick-list", role: "radiogroup", "aria-labelledby": "pick-size" }, ...s.family.variants.map((item) => sizeRow(s, item)))]),
   );
 }
 
