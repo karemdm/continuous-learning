@@ -207,8 +207,8 @@ def test_the_next_step_says_the_labeled_images_in_the_sentence_of_the_other_scre
         """,
     )
     assert (
-        shown == "ui.labeled.summary.part. 6 to go."
-    )  # the same sentence as the list, the tile and the task
+        shown == "ui.label.progress.text · ui.data.count.references. 6 to go."
+    )  # the same sentence as Data, the list, the tile and the task
 
 
 @needs_node

@@ -36,7 +36,7 @@ def test_settings_lists_the_types_with_change_type_and_offers_the_ones_that_can_
 
 
 @needs_node
-def test_settings_counts_the_images_kept_to_measure_as_labeled():
+def test_settings_says_the_labeled_images_in_the_words_of_the_other_screens():
     shown = dom_run(
         MODULE,
         """
@@ -46,7 +46,8 @@ def test_settings_counts_the_images_kept_to_measure_as_labeled():
         return host.querySelectorAll("tbody td")[1].textContent;
         """,
     )
-    assert shown == "60 · 100%"
+    # "30 of 30 labeled (100%) · 30 kept to measure"
+    assert shown == "ui.label.progress.text · ui.data.count.references"
 
 
 @needs_node

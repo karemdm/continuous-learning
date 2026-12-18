@@ -40,8 +40,8 @@ def test_the_projects_list_counts_progress_without_the_images_kept_to_measure():
         return row.querySelector(".cell-labeled").textContent;
         """,
     )
-    # "300 labeled: 240 teach, 60 only measure", never a bare percentage next to the 300 images
-    assert shown == "ui.labeled.summary.all"
+    # "240 of 240 labeled (100%) · 60 kept to measure", the words of Data and Overview
+    assert shown == "ui.label.progress.text · ui.data.count.references"
     assert '"/api/project-cards"' in read_static(
         "js", "pages", "projects.js"
     )  # the route counts the references of the first type
@@ -55,10 +55,11 @@ def test_the_tile_says_the_same_sentence_as_the_list_for_images_kept_to_measure(
         + """
         const tile = mod.projectCard(project, actions).textContent;
         const plain = mod.projectCard({ ...project, references: 0 }, actions).textContent;
-        return { split: tile.includes("ui.projects.tile_meta_split"), plain: plain.includes("ui.projects.tile_meta") };
+        const row = mod.projectRow({ ...project, references: 0 }, actions).querySelector(".cell-labeled").textContent;
+        return { split: tile.includes("ui.projects.tile_meta_split"), plain: plain.includes("ui.projects.tile_meta_split"), row };
         """,
     )
-    assert shown == {"split": True, "plain": True}
+    assert shown == {"split": True, "plain": True, "row": "ui.label.progress.text"}
 
 
 @needs_node
@@ -172,7 +173,7 @@ def test_the_menu_has_one_edit_entry_and_offers_change_type_only_while_a_type_is
     assert "ui.project.edit" in shown["some"] and "ui.project.menu.change_type" in shown["some"]
     assert "ui.project.edit" in shown["all"] and "ui.project.menu.change_type" not in shown["all"]
     assert shown["some"].count("ui.project.edit") == 1 and not any("rename" in item for item in shown["some"])
-    assert shown["empty"] == "0 · 0%"
+    assert shown["empty"] == "ui.label.progress.text"  # "0 of 0 labeled (0%)", as Data says it
 
 
 @needs_node

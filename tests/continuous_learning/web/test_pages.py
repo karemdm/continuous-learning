@@ -237,7 +237,7 @@ def test_the_curve_name_and_the_counted_sentences_have_a_singular_form():
     """One version is "1 version", not "1 versions"."""
     for lang in ("en", "pt"):
         texts_lang = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
-        for key in ("ui.evaluate.curve.summary", "ui.projects.tile_meta", "ui.label.progress.text"):
+        for key in ("ui.evaluate.curve.summary", "ui.projects.tile_meta_split", "ui.label.progress.text"):
             assert key not in texts_lang and f"{key}.one" in texts_lang and f"{key}.other" in texts_lang, key
         assert "versions" not in texts_lang["ui.evaluate.curve.summary.one"].replace("{count}", "")
         assert "ões" not in texts_lang["ui.evaluate.curve.summary.one"]
