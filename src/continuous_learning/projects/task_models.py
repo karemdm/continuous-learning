@@ -57,7 +57,8 @@ class Task:
         open: True while a batched upload may still append images.
         incomplete: True when the upload was cut off, so images may be missing.
         touched: ISO time (UTC) of the last batch of an open task; empty once closed.
-        job_states: ``(job number, state)`` of the jobs the person marked; a job not listed is ``new``.
+        job_states: ``(job number, state)`` of the jobs the person marked; a job not listed follows its
+            progress (``progress_state``).
         job_lengths: how many images each job has, in order; empty (a task saved before jobs kept their
             images) means chunks of ``job_size``.
     """
@@ -447,7 +448,7 @@ def job_state(task: Task, number: int) -> JobState:
 
 
 def with_job_state(task: Task, number: int, state: JobState) -> Task:
-    """Mark the state of one job (``new`` is not stored: it is what every job starts as).
+    """Mark the state of one job; ``new`` is stored too, so a finished job can be opened again.
 
     Args:
         task: the task.
@@ -458,8 +459,7 @@ def with_job_state(task: Task, number: int, state: JobState) -> Task:
         The changed copy of the task.
     """
     states = {key: value for key, value in task.job_states if key != number}
-    if state != "new":
-        states[number] = state
+    states[number] = state
     return replace(task, job_states=tuple(sorted(states.items())))
 
 

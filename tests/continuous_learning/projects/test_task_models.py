@@ -235,13 +235,15 @@ def test_the_job_states_round_trip_and_an_unknown_state_is_damage():
     assert check_job_state("new") == "new"
 
 
-def test_a_job_state_is_set_and_new_is_not_stored():
+def test_a_job_state_is_set_and_new_sticks_over_a_finished_progress():
     task = Task(1, "n", "t", 1, ("a", "b", "c"))
     assert job_state(task, 2) == "new"
     marked = with_job_state(with_job_state(task, 3, "done"), 1, "in_progress")
     assert marked.job_states == ((1, "in_progress"), (3, "done"))
-    assert with_job_state(marked, 1, "new").job_states == ((3, "done"),)
     assert [count.state for count in job_counts(marked, set())] == ["in_progress", "new", "done"]
+    reopened = with_job_state(marked, 3, "new")
+    assert reopened.job_states == ((1, "in_progress"), (3, "new"))
+    assert job_counts(reopened, {"a", "b", "c"})[2].state == "new"  # labeled, but the person opened it again
 
 
 def test_removed_images_shrink_their_own_job_and_never_pull_images_from_the_next():
