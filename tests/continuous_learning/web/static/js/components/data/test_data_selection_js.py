@@ -195,3 +195,21 @@ def test_the_select_all_button_takes_every_match_when_the_images_shown_are_all_s
         """,
     )
     assert shown == ["grid.selectAll", "grid.selectMatching"]
+
+
+@needs_node
+def test_open_in_label_asks_label_for_the_selected_image_and_keeps_the_place():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const { takePlace } = await import("DATA_URL/data-return.js");
+        const { takeRequestedReview } = await import("DATA_URL/../../shell/image-filter.js");
+        Object.assign(s.grid, { selectedIds: () => ["i2"], selectedImages: () => [{ id: "i2", task: 3 }],
+          indexOf: (id) => (id === "i2" ? 7 : -1) });
+        click("selection-open");
+        const place = takePlace("p1");
+        return { image: takeRequestedReview("p1").imageId, kept: place.imageId, index: place.index };
+        """.replace("DATA_URL", DATA),
+    )
+    assert shown == {"image": "i2", "kept": "i2", "index": 7}

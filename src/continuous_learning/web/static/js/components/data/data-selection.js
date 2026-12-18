@@ -1,6 +1,6 @@
 /**
- * The selection of the Data page: what its bar does with the selected images (open, label, keep to measure, promote,
- * remove, export) and the viewer on an image of the grid.
+ * The selection of the Data page: what its bar does with the selected images (open in Label, label, keep to measure,
+ * promote, remove, export) and the viewer on an image of the grid.
  * @module components/data/data-selection
  */
 
@@ -20,6 +20,7 @@ import { startPromote } from "../reference-promote.js";
 import { startReserveSelected } from "../reserve-dialog.js";
 import { lightboxFlag, readCounts, stackParts } from "./data-flags.js";
 import { openExport } from "./data-menus.js";
+import { keepPlace } from "./data-return.js";
 import { afterReserve, readReview } from "./data-review.js";
 import { lightboxTags } from "./data-tags.js";
 import { openTrash } from "./data-trash.js";
@@ -46,23 +47,25 @@ export function openAt(s, index) {
 
 /**
  * Open one image on the Label screen: its task, every image listed and that one selected (nothing is edited in Data).
+ * The place of the grid is kept, so coming back to Data shows the same filters with that image in view.
  * @param {Object} s - the state of the page.
  * @param {{id: string, task?: number|null}} image - the image.
  */
 function openInLabel(s, image) {
+  keepPlace(s, image);
   requestReview(s.project.id, { segment: null, level: null, includeReference: false, imageId: image.id });
   window.location.hash = sectionHref("label", image.task ?? null);
 }
 
 /**
- * Open the lightbox on the one image that is selected.
+ * Open the one image that is selected on the Label screen, to review or edit its annotation (the viewer stays on a
+ * double click or Enter).
  * @param {Object} s - the state of the page.
  */
 function openSelected(s) {
   const [id] = s.grid.selectedIds();
-  const index = s.grid.indexOf(id);
-  if (index !== -1) {
-    openAt(s, index);
+  if (id !== undefined) {
+    openInLabel(s, s.grid.selectedImages()[0] ?? { id, task: null });  // a page not read yet: the Label screen finds it
   }
 }
 

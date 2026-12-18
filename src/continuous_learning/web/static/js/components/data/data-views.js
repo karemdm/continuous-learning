@@ -147,7 +147,7 @@ export async function restoreView(s) {
  * @param {Object} s - the state of the page.
  * @param {Object} view - the view.
  */
-function putView(s, view) {
+export function putView(s, view) {
   const { filter } = view;
   s.filter = pageFilter(s, filter);
   s.filters.set(s.filter);
