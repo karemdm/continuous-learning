@@ -159,3 +159,22 @@ def test_the_repository_changelog_has_notes_for_its_last_release(capsys):
 
 def test_the_repository_fragments_are_valid():
     assert changelog.main(["check"]) == 0
+
+
+def test_notes_that_fit_are_unchanged():
+    body = "- One.\n- Two."
+    assert changelog.release_notes(body, limit=100) == body
+
+
+def test_long_notes_keep_whole_entries_and_say_how_many_more():
+    body = "\n".join(f"- Entry {n} " + "x" * 50 for n in range(100))
+    notes = changelog.release_notes(body, limit=1000)
+    assert len(notes) <= 1000 and notes.startswith("- Entry 0 ")
+    kept = notes.count("- Entry ")
+    assert notes.endswith(f"...and {100 - kept} more: see CHANGELOG.md of this release.")
+    assert all(line.endswith("x" * 50) for line in notes.split("\n") if line.startswith("- Entry "))
+
+
+def test_the_notes_of_the_repository_fit_in_a_github_release(capsys):
+    assert changelog.main(["notes", "0.5.2"]) == 0
+    assert len(capsys.readouterr().out) <= 125_000
