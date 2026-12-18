@@ -285,7 +285,8 @@ function setSource(s, change) {
 }
 
 /**
- * Draw the settings of a folder: the level of the folder that gives the class and the masks next to the images.
+ * Draw the settings of a folder: the level of the folder that gives the class (a line, not a choice, when only one
+ * level gives names) and the masks next to the images.
  * @param {Object} s - the state of the dialog (`createPreviewState`).
  */
 function paintFolderSettings(s) {
@@ -299,7 +300,11 @@ function paintFolderSettings(s) {
   masks.checked = s.state.detectMasks;
   masks.addEventListener("change", () => setSource(s, { detectMasks: masks.checked }));
   const masksRow2 = offersMasks(s.project) ? [el("label", { class: "check", for: "labeled-masks2" }, masks, el("span", { text: t("ui.data.folder.masks") }))] : [];
-  s.settings.append(field("labeled-level", t("ui.labeled.level.label"), level), ...masksRow2, ...exportNote(current.export));
+  const only = current.levels.length === 1 ? levelText(current.levels[0], false) : "";
+  const levelRow = only  // one level gives these names: nothing to choose, only said
+    ? el("p", { class: "muted", "data-labeled-level": "", text: `${t("ui.labeled.level.label")} ${only}` })
+    : field("labeled-level", t("ui.labeled.level.label"), level);
+  s.settings.append(levelRow, ...masksRow2, ...exportNote(current.export));
 }
 
 /**

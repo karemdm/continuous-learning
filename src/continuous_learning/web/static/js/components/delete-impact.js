@@ -56,11 +56,14 @@ function imageKey(field, key, impact) {
  * @param {{images: number, labels: number, references: number, suggestions: number, kept: (number|undefined),
  *   trashed: (number|undefined)}} impact - the counts (`kept`: images whose files other projects keep;
  *   `trashed`: images of the project's trash, counted in `images`).
+ * @param {boolean} [toTrash=false] - the images go to the trash of the project: their line is a plain count, since
+ *   no file, thumbnail or embedding goes yet.
  * @returns {HTMLElement} the `<ul>`.
  */
-export function impactList(impact) {
-  const items = LINES.filter(([field]) => field === "images" || impact[field] > 0).map(([field, key]) =>
-    el("li", { "data-impact": field, text: t(imageKey(field, key, impact), { count: impact[field], n: formatNumber(impact[field]), kept: formatNumber(impact.kept ?? 0) }) }),
+export function impactList(impact, toTrash = false) {
+  const lines = toTrash ? LINES.map(([field, key]) => [field, field === "images" ? "ui.delete.impact.images_to_trash" : key]) : LINES;
+  const items = lines.filter(([field]) => field === "images" || impact[field] > 0).map(([field, key]) =>
+    el("li", { "data-impact": field, text: t(toTrash ? key : imageKey(field, key, impact), { count: impact[field], n: formatNumber(impact[field]), kept: formatNumber(impact.kept ?? 0) }) }),
   );
   return el("ul", { class: "impact-list" }, ...items);
 }

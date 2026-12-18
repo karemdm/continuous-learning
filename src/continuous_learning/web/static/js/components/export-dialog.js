@@ -1,5 +1,5 @@
 /**
- * The "Export" dialog: where to write (a folder, new or empty), what to export (all images,
+ * The "Export" dialog: where to write (a folder, new or empty, typed or picked with Browse), what to export (all images,
  * only the labelled ones, or the selection of the grid) and in which layout (class folders, or one folder of
  * images with a CSV), with the masks as an option. For boxes, polygons and masks the format is the one chosen in
  * the Export menu: it is the title of the dialog ("Export as COCO") and only a link ("Choose another format")
@@ -21,6 +21,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { BOX_TYPES, CLASSIFICATION, SHAPE_TYPES, offersMasks, typePath } from "../shell/types.js";
+import { createPathPicker } from "./path-picker.js";
 import { exportFolderKey } from "./training-set-form.js";
 
 const LAYOUT_KEY = "export_layout";
@@ -193,6 +194,7 @@ function createState(options) {
   s.chosen.output = shapes ? startOutput(s.chosen.layout, readSetting(OUTPUT_KEY, "instance")) : null;
   s.layoutHelpText = boxes ? FORMAT_HELP[kind] : LAYOUT_HELP;
   s.folder = el("input", { class: "input", id: "export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(exportFolderKey(project.id), ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "export-folder-help export-folder-error" });
+  s.picker = createPathPicker({ input: s.folder, id: "export-folder-picker" });  // Browse, as the import dialogs have
   s.error = el("p", { class: "field-error", id: "export-folder-error", role: "alert" });
   s.masks = el("input", { type: "checkbox", id: "export-masks" });
   s.masks.checked = readSetting(MASKS_KEY, "off") === "on";
@@ -301,7 +303,7 @@ function bodyOf(s) {
     "div",
     { class: "form" },
     el("p", { text: task ? t(boxes ? INTRO_TASK[kind] : "ui.export.intro_task", { name: task.name }) : t(boxes ? INTRO[kind] : "ui.export.intro", { name: project.name }) }),
-    el("div", { class: "field" }, el("label", { class: "field-label", for: "export-folder", text: t("ui.export.folder.label") }), s.folder, s.error),
+    el("div", { class: "field" }, el("label", { class: "field-label", for: "export-folder", text: t("ui.export.folder.label") }), s.picker.row, s.picker.panel, s.error),
     el("p", { class: "muted", id: "export-folder-help", text: t("ui.export.folder.help") }),
     scopeBlock(s),
     layoutBlock(s),

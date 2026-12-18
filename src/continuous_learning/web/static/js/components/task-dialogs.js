@@ -191,7 +191,8 @@ async function sendDelete(state) {
  */
 function openDeleteDialog({ title, intro, impact, notes, url, label, done, toast }) {
   const error = el("p", { class: "field-error", role: "alert", text: busyText(impact) });
-  const body = el("div", { class: "form" }, ...intro, impactList(impact), ...notes, error);
+  const trash = el("p", { class: "muted", text: t("ui.delete.trash_note") });  // nothing goes for good until then
+  const body = el("div", { class: "form" }, ...intro, impactList(impact, true), trash, ...notes, error);
   const state = { url, impact, toast, done, error };
   const dialog = openDialog({ title, body, actions: [{ label, kind: "danger", onClick: () => sendDelete(state) }] });
   if (impact.busy) {  // refused up front, with the reason in words: the person is not asked to confirm in vain
@@ -230,7 +231,7 @@ export async function deleteTaskDialog({ projectId, task, onDeleted }) {
  * Open the confirmation to delete a job: the images of that slice of the task go to the trash.
  * @param {Object} options - what to show.
  * @param {string} options.projectId - the project.
- * @param {{id: number, name: string}} options.task - the task of the job.
+ * @param {{id: number, name: string, jobs: number}} options.task - the task of the job (`jobs`: how many it has).
  * @param {number} options.job - the job number, from 1.
  * @param {Function} options.onDeleted - called with the number of images removed, after the dialog closed.
  * @returns {Promise<void>} resolves when the dialog is open (or the job could not be read).
@@ -245,7 +246,7 @@ export async function deleteJobDialog({ projectId, task, job, onDeleted }) {
     title: t("ui.jobs.delete.title", { n: job, name: task.name }),
     intro: [el("p", { text: t("ui.jobs.delete.body", { count: impact.images, n: job, name: task.name }) })],
     impact,
-    notes: [el("p", { class: "muted", text: t("ui.jobs.delete.renumber") })],
+    notes: job < task.jobs ? [el("p", { class: "muted", text: t("ui.jobs.delete.renumber") })] : [],  // none after the last
     url,
     label: t("ui.jobs.delete.confirm", { count: impact.images }),
     done: onDeleted,

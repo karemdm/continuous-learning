@@ -100,6 +100,19 @@ def test_the_dialog_shows_the_facts_the_level_choice_and_a_row_for_each_name():
 
 
 @needs_node
+def test_a_folder_with_one_level_of_names_says_it_instead_of_offering_a_choice():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        open(folderState(), folder({ levels: [{ anchor: "file", level: 1, names: 2, example: "hail" }] }));
+        return [document.querySelector("#labeled-level") === null, document.querySelector("[data-labeled-level]")?.textContent];
+        """,
+    )
+    assert shown == [True, "ui.labeled.level.label ui.labeled.level.file_parent · ui.labeled.level.names"]
+
+
+@needs_node
 def test_applying_sends_the_choices_the_conflict_rule_and_the_task_and_starts_the_import():
     shown = dom_run(
         MODULE,

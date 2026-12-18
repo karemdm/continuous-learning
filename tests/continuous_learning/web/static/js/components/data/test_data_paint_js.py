@@ -169,13 +169,13 @@ def test_an_empty_list_says_why_and_offers_the_way_out_of_each_filter():
 
 
 @needs_node
-def test_a_long_list_offers_every_match_once_the_images_shown_are_all_selected():
+def test_a_long_list_offers_every_image_of_the_list_not_only_the_page_read():
     shown = dom_run(
         MODULE,
         PAGE
         + """
         const out = [];
-        const cases = [[1344, 120, 5], [1344, 120, 120], [1344, 120, 1344], [120, 120, 120]];
+        const cases = [[1344, 120, 0], [1344, 120, 120], [1344, 120, 1344], [120, 120, 120]];
         for (const [total, loaded, selected] of cases) {
           s.info = { ...s.info, total, loaded, selected, hasMore: loaded < total };
           mod.paint(s);
@@ -186,7 +186,11 @@ def test_a_long_list_offers_every_match_once_the_images_shown_are_all_selected()
         """,
     )
     assert shown == [
-        ["shown", False, "ui.data.selection.select_all"],
+        [
+            "matching",
+            False,
+            "ui.data.selection.select_matching",
+        ],  # the count of the list, not of the page read
         ["matching", False, "ui.data.selection.select_matching"],
         ["shown", True, "ui.data.selection.select_all"],  # every match is selected
         ["shown", True, "ui.data.selection.select_all"],  # a short list has no more to take

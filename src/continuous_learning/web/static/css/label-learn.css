@@ -211,7 +211,8 @@
 .review-source.is-newer { background: var(--info-soft); color: var(--text); }
 .review-source-icon { display: grid; flex: none; color: var(--info); }
 .review-source-icon .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
-.review-source-text { flex: 1 1 auto; min-inline-size: 0; line-height: 1.25; }
+.review-source-text { flex: 1 1 auto; min-inline-size: 0; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }  /* the whole sentence is the tooltip */
+.review-clear { flex: none; white-space: nowrap; }  /* Clear suggestions stays on one line at 375 px; the sentence gives way */
 .review-show { flex: none; gap: var(--space-1); min-block-size: var(--control-row); border-color: var(--brand); background: transparent; color: var(--brand); }
 .review-show-key { font: inherit; font-size: var(--text-xs, 0.75rem); color: var(--text-2); }
 .review-show-spin { display: grid; }

@@ -14,6 +14,7 @@ import { createFolderWarning } from "../shell/folder-warning.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { ANOMALY, BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
+import { createPathPicker } from "./path-picker.js";
 
 const FOLDER_KEY = "export_folder";
 
@@ -116,7 +117,7 @@ export function rememberFormat(chosen) {
 }
 
 /**
- * Build the folder field, with its error line and the warning about system folders.
+ * Build the folder field, with its Browse button, its error line and the warning about system folders.
  * @param {string} id - the id of the input.
  * @param {string} projectId - the project: it decides the folder the field starts with.
  * @returns {{element: HTMLElement, input: HTMLInputElement, error: HTMLElement, warning: Object, key: string}} the field.
@@ -125,7 +126,8 @@ export function createFolderField(id, projectId) {
   const key = exportFolderKey(projectId);
   const input = el("input", { class: "input", id, type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(key, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": `${id}-help ${id}-error` });
   const error = el("p", { class: "field-error", id: `${id}-error`, role: "alert" });
-  const element = el("div", { class: "field trainset-folder-field" }, el("label", { class: "field-label", for: id, text: t("ui.export.folder.label") }), input, error, el("p", { class: "muted", id: `${id}-help`, text: t("ui.export.folder.help") }));
+  const picker = createPathPicker({ input, id: `${id}-picker` });  // Browse, as the import dialogs have
+  const element = el("div", { class: "field trainset-folder-field" }, el("label", { class: "field-label", for: id, text: t("ui.export.folder.label") }), picker.row, picker.panel, error, el("p", { class: "muted", id: `${id}-help`, text: t("ui.export.folder.help") }));
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
