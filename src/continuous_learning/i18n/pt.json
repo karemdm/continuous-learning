@@ -1732,6 +1732,7 @@
   "ui.components.kind.interactive": "Clique para segmentar",
   "ui.components.details": "Detalhes",
   "ui.components.technical": "Nome técnico: {extra}",
+  "ui.components.shared": "Vem junto com {names}: para remover, remova-os primeiro.",
   "ui.components.remove_aria": "Remover {name}",
   "ui.storage.caches.title": "Caches",
   "ui.storage.caches.help": "Arquivos que o app consegue refazer. Limpar só deixa o próximo uso mais lento.",

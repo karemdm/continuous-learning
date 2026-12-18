@@ -10,6 +10,7 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { localized } from "../shell/families.js";
+import { formatList } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
@@ -239,9 +240,10 @@ function envBlock(env, { reload, signal }) {
 
 /**
  * Draw one installed component.
- * @param {{extra: string, families: Array<Object>}} item - the extra and the families that use it.
+ * @param {{extra: string, families: Array<Object>, removable: boolean, sharedWith: Array<string>}} item - the extra,
+ *   the families that use it, whether the app can remove it and, when not, the installed extras that share its packages.
  * @param {Object} options - how it works.
- * @param {boolean} options.managed - whether the app can remove it (the environment is the app's).
+ * @param {boolean} options.managed - whether the environment is the app's (only then can a component be removed).
  * @param {Array<Object>} options.catalogue - every family (the removal names the ones that share the extra).
  * @param {Function} options.reload - read everything again.
  * @param {AbortSignal} options.signal - stops following a job when the page is left.
@@ -263,16 +265,18 @@ function componentRow(item, { managed, catalogue, reload, signal }) {
     detail.append(el("p", {}, kind ? el("strong", { text: KIND_KEYS[kind] ? t(KIND_KEYS[kind]) : kind }) : null, el("span", { text: `${kind ? ": " : ""}${inKind.join(", ")}` })));
   }
   const remover = createRemover({ extra: item.extra, name, families: catalogue, status, onRemoved: reload, signal });
-  const button = managed
+  const removable = managed && item.removable;
+  const button = removable
     ? el("button", { type: "button", class: "btn btn-secondary", "data-component": "remove", "aria-label": t("ui.components.remove_aria", { name }), text: t("ui.models.remove.button"), onclick: remover.remove })
     : null;
-  if (managed) {
+  if (removable) {
     remover.resume();
   }
+  const shared = managed && !removable && item.sharedWith.length > 0 ? el("span", { class: "muted", "data-component-shared": "", text: t("ui.components.shared", { names: formatList(item.sharedWith.map(componentName)) }) }) : null;
   return el(
     "li",
     { class: "storage-row", "data-extra": item.extra },
-    el("span", { class: "storage-name" }, el("span", { text: name }), el("span", { class: "muted", text: usedBy }), detail, status),
+    el("span", { class: "storage-name" }, el("span", { text: name }), el("span", { class: "muted", text: usedBy }), shared, detail, status),
     button,
   );
 }
@@ -290,6 +294,8 @@ function componentsBlock(env, catalogue, { reload, signal }) {
   const items = env.extras.map((extra) => ({
     extra: extra.id,
     families: catalogue.filter((family) => extra.families.includes(family.id)),
+    removable: Boolean(extra.removable),
+    sharedWith: extra.shared_with ?? [],
   }));
   const list = el("ul", { class: "storage-list", "data-component-list": "" });
   const empty = el("p", { class: "storage-empty", text: t("ui.components.empty") });

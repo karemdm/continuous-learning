@@ -9,7 +9,7 @@ from continuous_learning.ml.catalog import uninstall
 from continuous_learning.ml.catalog.install import PipRun
 from continuous_learning.ml.envs import envs, files
 from continuous_learning.ml.envs.devices import Device, Probe
-from continuous_learning.ml.envs.envs import EnvState, env_dir, venv_python, write_state
+from continuous_learning.ml.envs.envs import EnvState, env_dir, read_state, venv_python, write_state
 
 WAIT = 30
 CPU = Device("cpu", "cpu", "x", None, 4)
@@ -54,7 +54,7 @@ def follow_ok(command, context, steps, timeout=0):
     return PipRun(0, False, False, "C:/secret", 1)
 
 
-def managed_env(client, extras=("ml", "sam")):
+def managed_env(client, extras=("ml", "onnx")):
     root = client.app.state.workspace.root
     python = fake_venv(env_dir(root))
     write_state(env_dir(root), EnvState(extras, "cpu"))
@@ -101,7 +101,7 @@ def test_the_managed_environment_lists_the_extras_of_its_state(client):
     root = client.app.state.workspace.root
     python = fake_venv(env_dir(root))
     write_state(env_dir(root), EnvState(("sam",), "cpu"))
-    client.app.state.devices = Devices(python, modules(client, sam=False))
+    client.app.state.devices = Devices(python, {})
     body = client.get("/api/envs").json()["ml"]
     assert (body["kind"], body["can_install"]) == ("managed", True)
     assert body["extras"] == [
@@ -116,9 +116,28 @@ def test_the_managed_environment_lists_the_extras_of_its_state(client):
                 "sem-matching-matcher",
                 "sem-matching-sansa",
             ],
+            "removable": True,
+            "shared_with": [],
         }
     ]
     assert str(root) not in str(body)
+
+
+def test_the_managed_environment_also_lists_what_came_with_another_extra_and_keeps_it_from_removal(client):
+    root = client.app.state.workspace.root
+    python = fake_venv(env_dir(root))
+    write_state(env_dir(root), EnvState(("ml", "mobilesam"), "cpu"))
+    client.app.state.devices = Devices(python, modules(client, sam=True))
+    extras = {item["id"]: item for item in client.get("/api/envs").json()["ml"]["extras"]}
+    assert (extras["mobilesam"]["removable"], extras["mobilesam"]["shared_with"]) == (True, [])
+    assert (extras["ml"]["removable"], extras["ml"]["shared_with"]) == (False, ["mobilesam"])
+    maskrcnn = extras["maskrcnn"]
+    assert (maskrcnn["removable"], maskrcnn["shared_with"]) == (False, ["ml", "mobilesam"])
+    families = {item["id"]: item for item in client.get("/api/families").json()["families"]}
+    assert families["cls-finetune-timm"]["can_remove"] is False
+    assert families["int-mobilesam"]["can_remove"] is True
+    response = client.post("/api/ml/uninstall", json={"extra": "ml", "consent": True})
+    assert response.status_code == 422
 
 
 def test_an_external_environment_is_named_as_such(client):
@@ -142,7 +161,7 @@ def test_the_create_needs_consent(client):
 def test_the_create_job_makes_the_environment_and_the_install_goes_into_it(client, monkeypatch):
     monkeypatch.setattr(envs, "make_venv", MakeVenv())
     root = client.app.state.workspace.root
-    devices = Devices(Path("system") / "python", modules(client, sam=False))
+    devices = Devices(Path("system") / "python", {})
     client.app.state.devices = devices
     response = client.post("/api/envs/ml/create", json={"consent": True})
     assert response.status_code == 202
@@ -226,7 +245,9 @@ def test_the_removal_job_forgets_the_extra_and_carries_no_path(client, monkeypat
     job = poll(client, response.json()["id"])
     assert (job["kind"], job["state"], job["params"]) == ("ml_uninstall_extra", "done", {"extra": "ml"}), job
     assert str(root) not in str(job) and "secret" not in str(job)
-    assert [item["id"] for item in client.get("/api/envs").json()["ml"]["extras"]] == ["sam"]
+    assert read_state(env_dir(root)).extras == ("onnx",)
+    ml = next(item for item in client.get("/api/envs").json()["ml"]["extras"] if item["id"] == "ml")
+    assert ml["removable"] is False
 
 
 def test_a_server_python_offers_no_removal(client):

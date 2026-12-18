@@ -147,3 +147,22 @@ def removable_packages(extra: str, remaining: Iterable[str]) -> list[str]:
             kept.update(requirement_name(line) for line in EXTRA_REQUIREMENTS.get(other, ()))
     names = {requirement_name(line) for line in EXTRA_REQUIREMENTS.get(extra, ())}
     return sorted(name for name in names if name and name not in kept)
+
+
+def sharing_extras(extra: str, others: Iterable[str]) -> list[str]:
+    """Give the extras that also need a package of an extra, beyond the core and the application.
+
+    Args:
+        extra: the extra (``ml``).
+        others: the extras to look at (the installed ones).
+
+    Returns:
+        Those of ``others`` that name one of its packages, sorted; never the extra itself.
+    """
+    protected = protected_packages()
+    names = {requirement_name(line) for line in EXTRA_REQUIREMENTS.get(extra, ())} - protected
+    return sorted(
+        other
+        for other in set(others)
+        if other != extra and names & {requirement_name(line) for line in EXTRA_REQUIREMENTS.get(other, ())}
+    )

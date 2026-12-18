@@ -1732,6 +1732,7 @@
   "ui.components.kind.interactive": "Click to segment",
   "ui.components.details": "Details",
   "ui.components.technical": "Technical name: {extra}",
+  "ui.components.shared": "Comes with {names}: remove them first to remove it.",
   "ui.components.remove_aria": "Remove {name}",
   "ui.storage.caches.title": "Caches",
   "ui.storage.caches.help": "Files the app can make again. Clearing them only makes the next use slower.",

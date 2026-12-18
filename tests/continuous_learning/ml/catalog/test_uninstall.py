@@ -253,6 +253,12 @@ def test_an_extra_the_environment_did_not_record_is_refused(tmp_path, managed):
         check_uninstall(tmp_path, None, managed, "ml")
 
 
+def test_an_extra_whose_packages_all_serve_another_recorded_extra_is_refused(tmp_path, managed):
+    with pytest.raises(InvalidRequest):
+        check_uninstall(tmp_path, None, managed, "ml")
+    check_uninstall(tmp_path, None, managed, "sam")
+
+
 def test_an_external_or_server_python_never_loses_packages(tmp_path, managed):
     with pytest.raises(MlEnvExternal):
         check_uninstall(tmp_path, Path("elsewhere"), managed, "ml")
@@ -263,7 +269,7 @@ def test_an_external_or_server_python_never_loses_packages(tmp_path, managed):
 def queue_env(queue):
     root = queue.workspace.root
     python = fake_venv(env_dir(root))
-    write_state(env_dir(root), EnvState(("ml", "sam"), "cpu"))
+    write_state(env_dir(root), EnvState(("ml", "onnx"), "cpu"))
     return Devices(python)
 
 
@@ -290,7 +296,7 @@ def test_the_job_runs_on_the_cpu_lane_with_the_extra_only(queue, monkeypatch):
     job = submit_uninstall(queue, devices, ExtraImpact(3, 1, ("Bolts",)), None, "ml", True, True)
     done = queue.wait(job.id, WAIT)
     assert (done.kind, done.state, done.lane, done.params) == (UNINSTALL, "done", "cpu", {"extra": "ml"})
-    assert read_state(env_dir(queue.workspace.root)).extras == ("sam",)
+    assert read_state(env_dir(queue.workspace.root)).extras == ("onnx",)
 
 
 def test_the_removal_is_refused_while_an_ml_job_runs(queue):

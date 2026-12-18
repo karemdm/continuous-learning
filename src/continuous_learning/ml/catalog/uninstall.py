@@ -2,9 +2,10 @@
 
 Only the managed environment (``ml/envs/envs.py``) loses packages: an external environment or the Python of
 the server is refused with ``ml_env_external`` and nothing runs. The extra must be one the environment
-recorded in its ``state.json``. Its **exclusive** packages are removed (``removable_packages`` of
-``ml/catalog/extras.py``): never torch while another extra still needs it, never a core package nor the
-application itself.
+recorded in its ``state.json`` and must have a package of its own: one whose packages all serve other recorded
+extras would remove nothing, so it is refused too. Its **exclusive** packages are removed
+(``removable_packages`` of ``ml/catalog/extras.py``): never torch while another extra still needs it, never a
+core package nor the application itself.
 
 Nothing of the projects is touched: labels, images and trained versions stay. A version whose family needs
 the removed extra shows "needs reinstall" and cannot suggest (``family_not_installed``) until the extra is
@@ -189,8 +190,8 @@ def check_uninstall(root: Path, setting: Path | None, python: Path, extra: str) 
         extra: the extra asked for.
 
     Raises:
-        InvalidRequest: if the application does not know the extra, or the managed environment did not
-            record it.
+        InvalidRequest: if the application does not know the extra, the managed environment did not record
+            it, or every package of it serves another recorded extra (its removal would remove nothing).
         MlEnvExternal: if the ML Python is not the managed environment.
     """
     if extra not in EXTRA_REQUIREMENTS:
@@ -198,7 +199,8 @@ def check_uninstall(root: Path, setting: Path | None, python: Path, extra: str) 
     managed = managed_python(root)
     if setting is not None or managed is None or not same_python(managed, python):
         raise MlEnvExternal
-    if extra not in read_state(env_dir(root)).extras:
+    recorded = read_state(env_dir(root)).extras
+    if extra not in recorded or not removable_packages(extra, recorded):
         raise InvalidRequest("extra")
 
 

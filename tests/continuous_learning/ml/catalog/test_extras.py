@@ -12,6 +12,7 @@ from continuous_learning.ml.catalog.extras import (
     protected_packages,
     removable_packages,
     requirement_name,
+    sharing_extras,
     standalone_modules,
 )
 
@@ -82,6 +83,12 @@ def test_core_packages_and_the_application_are_never_removable(monkeypatch):
     assert {"numpy", "pillow", "psutil", "continuous-learning"} <= protected_packages()
     for extra in EXTRA_REQUIREMENTS:
         assert not set(removable_packages(extra, [])) & protected_packages()
+
+
+def test_the_extras_that_share_a_package_are_named_without_the_core():
+    assert sharing_extras("ml", ["ml", "mobilesam", "onnx"]) == ["mobilesam"]
+    assert sharing_extras("onnx", ["ml", "sam"]) == []
+    assert sharing_extras("nope", ["ml"]) == []
 
 
 def test_an_unknown_extra_removes_nothing():
