@@ -119,3 +119,15 @@ def test_a_level_from_a_target_says_its_cross_fitted_counts_or_that_they_came_fr
         words = texts(language)
         for key in ("used_target_cross_fitted", "used_target_cross_fitted_anomaly", "same_images"):
             assert words[f"ui.likely.{key}"]
+
+
+@needs_node
+def test_a_fine_tune_with_too_few_checking_examples_counts_them_not_every_example():
+    own = "{status: 'too_few_examples', min_support: 30, examples: 16, checking: true}"
+    found = node_json(
+        MODULE, "usedText", f"usedText(12, {{target: null, level: null}}, 'classification', {own})"
+    )
+    assert found == "ui.likely.none_few_checking"
+    for language in ("en", "pt"):
+        words = texts(language)["ui.likely.none_few_checking"]
+        assert "{min}" in words and "{n}" in words

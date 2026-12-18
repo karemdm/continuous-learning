@@ -180,6 +180,7 @@ def measure_reference(
     score_threshold: float,
     examples: Collection[str],
     subset: Subset | None = None,
+    classes: Sequence[str] = (),
 ) -> ReferenceMeasure:
     """Measure the predicted boxes on the reference boxes of the images still in the evaluation.
 
@@ -196,6 +197,7 @@ def measure_reference(
         subset: the images ``choose_reference`` chose before they were predicted: only they are measured,
             without choosing again, and the measure records the number they were chosen from. None measures
             the subset of the reference images that have an answer.
+        classes: the classes the version learned (a class with no reference box is listed at 0).
 
     Returns:
         The summary of ``measure_boxes`` with ``without_answer``: reference images the worker did not answer,
@@ -217,7 +219,7 @@ def measure_reference(
         if image.image_id in boxes
     ]
     cap, total = (SUBSET_CAP, None) if subset is None else (subset.cap, subset.total)
-    measured = measure_boxes(evaluated, REFERENCE, score_threshold, cap, chosen_from=total)
+    measured = measure_boxes(evaluated, REFERENCE, score_threshold, cap, chosen_from=total, classes=classes)
     summary = {
         **measured.summary,
         "leave_out_difficult": leave_out,
@@ -378,7 +380,16 @@ def run_measure(
     announce(context, MEASURE_PHASE)
     nms = {image_id: clean_boxes(found, 0.0, choice.nms_iou) for image_id, found in boxes.items()}
     measured = measure_reference(
-        labels, project_id, annotation_type, entries, nms, groups, choice.score_threshold, examples, subset
+        labels,
+        project_id,
+        annotation_type,
+        entries,
+        nms,
+        groups,
+        choice.score_threshold,
+        examples,
+        subset,
+        classes,
     )
     likely = card.get("levels", {}).get("likely_from")
     fresh = answers_from(

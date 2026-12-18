@@ -16,6 +16,7 @@ from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.measure.coverage_read import version_coverage
 from continuous_learning.ml.measure.likely_choice import choice_row, clear_choice, make_choice, write_choice
+from continuous_learning.ml.versions.measured_set import as_measured
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep
@@ -51,8 +52,12 @@ def coverage_of(
     require_type(project, annotation_type)
     project_dir = images.projects.path_of(project_id)
     found = load_groups(project_dir)
-    near = {} if found is None else found.by_image
-    entries = open_entries(labels, project_id, annotation_type)
+    entries, near = as_measured(
+        project_dir,
+        number,
+        open_entries(labels, project_id, annotation_type),
+        {} if found is None else found.by_image,
+    )
     parts: dict[str, str] = {}
     normal = ""
     if annotation_type == ANOMALY:

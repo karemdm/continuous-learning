@@ -71,6 +71,7 @@ from continuous_learning.ml.measure.compare_segment import class_matches
 from continuous_learning.ml.measure.compare_segment_sides import eligible
 from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, RESAMPLES, SEED
 from continuous_learning.ml.segmentation.measure import INSTANCES, KeptMatches, Loader, Reading, read_matches
+from continuous_learning.ml.versions.measured_set import as_measured
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.ml.versions.versions import read_answers
 from continuous_learning.projects.image_records import ImageRecord
@@ -432,9 +433,10 @@ def group_metrics(
         raise GroupsNotAvailable(number, "type")
     if by == SIZE and not is_objects:
         raise GroupsNotAvailable(number, "size")
-    entries, left_out = kept_apart(
-        open_entries(labels, project_id, annotation_type), examples_of(project_dir, (number,)), groups
+    measured, groups = as_measured(
+        project_dir, number, open_entries(labels, project_id, annotation_type), groups
     )
+    entries, left_out = kept_apart(measured, examples_of(project_dir, (number,)), groups)
     result: JsonObject = {
         "model": number,
         "by": by,

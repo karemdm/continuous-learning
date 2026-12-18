@@ -13,7 +13,7 @@ import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { currentLocale, t } from "../shell/i18n.js";
-import { measureStatus, rangeText } from "../shell/measure.js";
+import { measureStatus, rangeText, setDiffersText } from "../shell/measure.js";
 import { projectHref } from "../shell/routes.js";
 import { isObjectType } from "../shell/types.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
@@ -199,10 +199,12 @@ function worseLine(row, answer, projectId) {
  * Draw the groups of a version.
  * @param {Object} answer - `GET .../models/{n}/groups`.
  * @param {string} projectId - the project.
+ * @param {Object|null} [measure] - the measure of the card: a note says when it counts other images.
  * @returns {Array<HTMLElement>} the line with n, the cut-offs, the table and the sentences of the much worse groups.
  */
-export function drawGroups(answer, projectId) {
-  const measured = el("p", { class: "muted", text: t("ui.evaluate.groups.measured", { count: answer.measured, shown: formatNumber(answer.measured) }) });
+export function drawGroups(answer, projectId, measure = null) {
+  const differs = answer.metric === "macro_f1" ? setDiffersText(measure, answer.measured) : "";  // a card of classification counts images
+  const measured = el("p", { class: "muted", text: [t("ui.evaluate.groups.measured", { count: answer.measured, shown: formatNumber(answer.measured) }), differs].filter(Boolean).join(" ") });
   if (answer.groups.length === 0) {
     return [measured, el("p", { class: "muted", text: t("ui.evaluate.groups.none") })];
   }
@@ -237,7 +239,7 @@ async function loadGroups(s) {
     const answer = s.cache.get(key) ?? await api(`${s.base}/models/${s.number}/groups?by=${s.by}`, { quiet: true });
     s.cache.set(key, answer);
     if (token === s.token) {
-      s.body.replaceChildren(...drawGroups(answer, s.projectId));
+      s.body.replaceChildren(...drawGroups(answer, s.projectId, s.measure));
     }
   } catch (error) {
     if (token === s.token) {
@@ -286,6 +288,7 @@ export function createGroups(project, base) {
  */
 export function showGroups(s, card) {
   s.number = card.number;
+  s.measure = card.measure ?? null;
   s.status = measureStatus(card.measure ?? { status: "none" });
   loadGroups(s);
 }

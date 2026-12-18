@@ -31,7 +31,7 @@ positives) and the reference boxes without a prediction (misses), for the view t
 
 import hashlib
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -563,6 +563,28 @@ def measure_classes(
     return class_aps, tp_all, fp_all, ref_all
 
 
+def class_rows(sizes: Mapping[str, tuple[int, int]], classes: Sequence[str]) -> list[JsonObject]:
+    """Give the row of each class of a measure, before its numbers are added.
+
+    Args:
+        sizes: by class of the reference, its images and boxes.
+        classes: the classes the version learned; one with no reference box gets a row at 0.
+
+    Returns:
+        ``{class, images, instances, enough}`` per class of the reference, then per learned class it lacks.
+    """
+    rows: list[JsonObject] = [
+        {"class": label, "images": size[0], "instances": size[1], "enough": size[1] >= FLOOR_PER_CLASS}
+        for label, size in sizes.items()
+    ]
+    rows += [
+        {"class": label, "images": 0, "instances": 0, "enough": False}
+        for label in dict.fromkeys(classes)
+        if label not in sizes
+    ]
+    return rows
+
+
 def measure_boxes(
     images: Sequence[ImageBoxes],
     source: str = REFERENCE,
@@ -572,6 +594,7 @@ def measure_boxes(
     seed: int = SEED,
     max_detections: int = MAX_DETECTIONS,
     chosen_from: int | None = None,
+    classes: Sequence[str] = (),
 ) -> BoxMeasure:
     """Measure the predictions of a detector against the reference boxes.
 
@@ -585,6 +608,8 @@ def measure_boxes(
         max_detections: the most predictions kept per image and class.
         chosen_from: None picks the subset here; otherwise ``images`` are a subset ``choose_subset`` chose
             among that many reference images before they were predicted (see ``measured_images``).
+        classes: the classes the version learned: one with no reference box gets a row with 0 boxes, so the
+            headline is withheld as for a class under the floor.
 
     Returns:
         A ``BoxMeasure``. Its ``summary`` is ``{source, status, n, floor, classes, ...}``: ``n`` is
@@ -598,9 +623,9 @@ def measure_boxes(
         precision-recall curve on the complete images, or None); always ``subset`` (``{total, used, cap}``),
         ``complete`` (``{images, of}``), ``small_sample``, ``groups``, ``resamples`` and ``seed`` once there
         is a reference box. ``classes`` lists every class of the reference with ``images``, ``instances``,
-        ``enough`` and, for a class at or above the floor (even when the headline is withheld), its ``ap50``,
-        ``ap50_95``, ``recall`` and ``precision`` with interval. The ``images`` of the result have the
-        matches of each image.
+        ``enough`` (with each learned class that has none, at 0) and, for a class at or above the floor
+        (even when the headline is withheld), its ``ap50``, ``ap50_95``, ``recall`` and ``precision`` with
+        interval. The ``images`` of the result have the matches of each image.
 
     Raises:
         ValueError: if ``source`` is not one of ``SOURCES``.
@@ -611,10 +636,7 @@ def measure_boxes(
     matches = match_dataset(used, max_detections=max_detections)
     summary = summarize(matches)
     sizes = {row.label: (row.images, row.instances) for row in summary.classes}
-    rows: list[JsonObject] = [
-        {"class": label, "images": size[0], "instances": size[1], "enough": size[1] >= FLOOR_PER_CLASS}
-        for label, size in sizes.items()
-    ]
+    rows = class_rows(sizes, classes)
     total = sum(size[1] for size in sizes.values())
     result: JsonObject = {
         "source": source,

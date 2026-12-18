@@ -121,6 +121,17 @@ def test_a_class_below_the_floor_is_not_enough_data():
     assert "curve" not in summary and len(measured.images) == 19  # the errors view still has every image
 
 
+def test_a_learned_class_with_no_box_kept_to_measure_is_listed_and_withholds_the_headline():
+    only_a = [image for image in two_classes(refs_a=10, found_a=10) if image.image_id.startswith("a")]
+    summary = measure_boxes(only_a, classes=["a", "c"]).summary
+    assert summary["status"] == NOT_ENOUGH_DATA and "map50" not in summary
+    assert [(item["class"], item["instances"], item["enough"]) for item in summary["classes"]] == [
+        ("a", 10, True),
+        ("c", 0, False),
+    ]
+    assert measure_boxes(only_a, classes=["a"]).summary["status"] == MEASURED
+
+
 def test_without_reference_boxes():
     summary = measure_boxes([ImageBoxes("a", [], [Detection("c", BOX, 0.9)])]).summary
     assert summary["status"] == NO_REFERENCE and summary["n"] == {"images": 1, "instances": 0}
