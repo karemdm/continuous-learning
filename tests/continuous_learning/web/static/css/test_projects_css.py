@@ -51,3 +51,13 @@ def test_an_overview_card_alone_on_its_row_takes_the_whole_row():
     lone = ".overview-columns:not(:has(> #project-classes:not([hidden]))) > #project-labels,"
     assert lone in projects
     assert projects[projects.index(lone) :].split("}")[0].endswith("{ grid-column: 1 / -1; ")
+
+
+def test_the_name_error_of_the_add_class_form_wraps_inside_its_column():
+    projects = read_static("css", "projects.css")
+    # the form keeps its fields on one line (nowrap): the message must not inherit that
+    assert (
+        ".class-add { display: flex;" in projects
+        and "white-space: nowrap" in projects.split(".class-add {")[1].split("}")[0]
+    )
+    assert ".class-add .field-error { white-space: normal;" in projects

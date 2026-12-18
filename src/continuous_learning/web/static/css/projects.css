@@ -404,6 +404,7 @@ textarea.input { resize: vertical; }
 }
 .class-add .field { margin: 0; }
 .class-add .field .field-label { margin-block: 0 var(--space-1); }
+.class-add .field-error { white-space: normal; overflow-wrap: break-word; }
 .class-add-name { flex: 1 1 14rem; max-inline-size: 22rem; min-inline-size: 0; }
 .class-color-pick { justify-content: flex-start; }
 .class-table { border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
