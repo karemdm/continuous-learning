@@ -1,0 +1,1 @@
+- Download consent dialogs (model weights, sample projects) show the licence, the source and where it is kept, without a size; the Curation help no longer promises one.

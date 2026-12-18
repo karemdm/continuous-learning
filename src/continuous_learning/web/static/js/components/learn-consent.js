@@ -1,13 +1,12 @@
 /**
  * The question asked before something is downloaded: the weights of a model or an example project, with its
- * licence, source, size and where it is kept.
+ * licence, source and where it is kept.
  * @module components/learn-consent
  */
 
 import { licenceAcceptance } from "./licence-accept.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { formatSize } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { licenceName } from "../shell/families.js";
 
@@ -26,7 +25,7 @@ function consentText(what, part, values = {}) {
 }
 
 /**
- * The facts listed in the dialog: licence, source, size, where it is kept and that it is private.
+ * The facts listed in the dialog: licence, source, where it is kept and that it is private.
  * @param {Object} params - the parameters of `askConsent`.
  * @param {string} what - what is downloaded.
  * @returns {Array<HTMLElement>} the list items.
@@ -36,9 +35,6 @@ function consentFacts(params, what) {
   const facts = [el("li", { text: text("licence", { licence: licenceName(params.licence) }) })];
   if (params.source) {
     facts.push(el("li", { text: text("source", { source: params.source }) }));
-  }
-  if (params.bytes > 0) {
-    facts.push(el("li", { text: text("size", { size: formatSize(params.bytes) }) }));
   }
   facts.push(el("li", { text: text("where") }), el("li", { text: text("private") }));
   return facts;
