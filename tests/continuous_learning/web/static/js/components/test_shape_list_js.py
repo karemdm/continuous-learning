@@ -101,3 +101,24 @@ def test_the_head_has_no_delete_all_button_without_its_handler():
         LIST + "return list.element.querySelector('.shape-delete-all') === null;",
     )
     assert shown is True
+
+
+@needs_node
+def test_an_empty_list_says_it_once_and_a_no_object_image_says_so():
+    shown = dom_run(
+        ("components", "shape-list.js"),
+        LIST
+        + """
+        const empty = list.element.querySelector(".shape-list-empty");
+        const title = list.element.querySelector(".shape-list-title");
+        const eye = () => list.element.querySelector(".shape-head-actions button").getAttribute("aria-label");
+        const full = [title.hidden, empty.hidden, eye()];
+        list.update([], null, { complete: false, absent: [] });
+        const fresh = [title.hidden, empty.textContent];
+        list.update([], null, { complete: true, absent: [] });
+        return { full, fresh, done: empty.textContent };
+        """,
+    )
+    assert shown["full"] == [False, True, "ui.boxes.hide_all"]
+    assert shown["fresh"] == [True, "ui.boxes.shapes.empty"]
+    assert shown["done"] == "ui.boxes.shapes.empty_no_object"

@@ -28,6 +28,9 @@ export const KIND_TEXT = {
   islands: "ui.checks.kind.islands",
 };
 
+/** The most digits a share is written with to tell it from its limit. */
+const MAX_DIGITS = 6;
+
 /** The toasts of an ignore replace each other. */
 const IGNORE_GROUP = "geometry-ignore";
 
@@ -42,6 +45,25 @@ export function shareText(share) {
 }
 
 /**
+ * Write the share of a very small object so that it reads under its limit: more digits while rounding
+ * would make the two equal ("0.046%" under "0.05%", not "0.05%" twice).
+ * @param {number} area - the share of the object, 0 to 1.
+ * @param {number} limit - the smallest share allowed, 0 to 1.
+ * @returns {string} the percent.
+ */
+export function areaUnderLimit(area, limit) {
+  const percent = area * 100;
+  if (area >= limit || percent >= 1) {
+    return shareText(area);
+  }
+  let digits = percent >= 0.01 ? 2 : 4;
+  while (digits < MAX_DIGITS && Number(percent.toFixed(digits)) >= limit * 100) {
+    digits += 1;
+  }
+  return `${formatDecimal(percent, digits)}%`;
+}
+
+/**
  * Give the parameters of the sentence of an issue (the numbers behind it, in words).
  * @param {{kind: string, values: Object}} issue - the issue.
  * @param {Function} nameOf - gives "Bolt #3" for an object id.
@@ -51,7 +73,8 @@ export function issueParams(issue, nameOf) {
   const values = issue.values ?? {};
   const params = { name: nameOf(issue.object_id) };
   if (issue.kind === "tiny") {
-    return { ...params, area: shareText(values.area ?? 0), limit: shareText(values.min_area ?? 0) };
+    const limit = values.min_area ?? 0;
+    return { ...params, area: areaUnderLimit(values.area ?? 0, limit), limit: shareText(limit) };
   }
   if (issue.kind === "duplicate") {
     return { ...params, other: nameOf(values.other), iou: formatDecimal(values.iou ?? 0, 2) };

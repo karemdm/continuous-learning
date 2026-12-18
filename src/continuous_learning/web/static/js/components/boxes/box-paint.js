@@ -31,7 +31,7 @@ export function goTo(href) {
  */
 export function paintButtons(s) {
   s.redo.querySelector("span").textContent = s.say("ui.boxes.redo");
-  s.redo.title = s.say("ui.boxes.redo");
+  s.redo.title = s.say("ui.boxes.redo_hint");
   s.q("#label-clear span").textContent = s.say("ui.boxes.delete");
   s.q("#label-clear").title = s.say("ui.boxes.delete_hint");
   s.q("#label-clear").setAttribute("aria-label", s.say("ui.boxes.delete"));

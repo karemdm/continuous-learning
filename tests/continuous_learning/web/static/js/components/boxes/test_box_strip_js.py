@@ -30,13 +30,14 @@ const brushOf = (over = {}) => {
 
 
 @needs_node
-def test_the_state_of_an_image_is_complete_boxed_or_unknown():
+def test_the_state_of_an_image_uses_the_words_of_the_labeled_filters():
     shown = dom_run(
         MODULE,
         SETUP
         + """
         const s = make();
         return [
+          mod.imageState(s, { complete: true, boxes: [{ id: "b1" }] }),
           mod.imageState(s, { complete: true, boxes: [] }),
           mod.imageState(s, { complete: false, boxes: [{ id: "b1" }] }),
           mod.imageState(make({ shaped: true }), { complete: false, boxes: [{ id: "b1" }] }),
@@ -46,9 +47,10 @@ def test_the_state_of_an_image_is_complete_boxed_or_unknown():
     )
     assert shown == [
         {"key": "ui.boxes.state.complete", "icon": "check"},
+        {"key": "ui.status.no_object", "icon": "check"},
         {"key": "ui.boxes.state.boxes", "icon": "box"},
         {"key": "ui.boxes.state.boxes", "icon": "polygon"},
-        {"key": "ui.boxes.state.unknown", "icon": "question"},
+        {"key": "ui.boxes.state.not_labeled", "icon": "question"},
     ]
 
 

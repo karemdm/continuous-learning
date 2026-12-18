@@ -327,7 +327,7 @@ def test_show_snap_places_the_mark_and_hides_it_when_nothing_snaps():
 
 
 @needs_node
-def test_chips_skip_tiny_shapes_unless_selected_and_name_the_class():
+def test_chips_skip_tiny_shapes_unless_selected_and_name_the_class_and_place():
     shown = dom_run(
         MODULE,
         SETUP
@@ -339,22 +339,22 @@ def test_chips_skip_tiny_shapes_unless_selected_and_name_the_class():
         const first = s.chips.children.length;
         const label = s.chips.querySelector(".box-chip");
         const parts = { name: label.querySelector(".box-chip-name").textContent,
-          digit: label.querySelector(".box-chip-digit").textContent, title: label.title };
+          number: label.querySelector(".box-chip-number").textContent, title: label.title };
         const anchor = s.chips.firstChild;
         const place = [anchor.style.left, anchor.style.top, anchor.style.width, anchor.style.height];
         s.selectedId = "t";
         mod.drawChips(s);
         const picked = s.chips.children.map(klass);
         return { first, parts, place, picked,
-          dog: s.chips.querySelector(".box-chip-digit") !== null &&
-            s.chips.querySelectorAll(".box-chip-digit").length };
+          numbers: s.chips.querySelectorAll(".box-chip-number").map((n) => n.textContent) };
         """,
     )
     assert shown["first"] == 1
-    assert shown["parts"] == {"name": "cat", "digit": "1", "title": "cat"}
+    number = "ui.boxes.shapes.number"
+    assert shown["parts"] == {"name": "cat", "number": number, "title": f"cat {number}"}
     assert shown["place"] == ["10%", "10%", "50%", "50%"]
     assert shown["picked"] == ["poly-anchor", "poly-anchor is-selected"]
-    assert shown["dog"] == 1
+    assert len(shown["numbers"]) == 2
 
 
 @needs_node

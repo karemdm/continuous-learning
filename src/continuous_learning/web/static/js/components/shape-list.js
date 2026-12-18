@@ -132,7 +132,7 @@ function createState(options) {
  */
 function paintEyeAll(s) {
   const { eyeAll, allHidden } = s;
-  const label = t(allHidden ? "ui.boxes.show_all" : "ui.boxes.hide_all");
+  const label = s.words(allHidden ? "ui.boxes.show_all" : "ui.boxes.hide_all");
   eyeAll.setAttribute("aria-pressed", String(allHidden));
   eyeAll.setAttribute("aria-label", label);
   eyeAll.title = label;
@@ -307,8 +307,11 @@ function paint(s) {
     : words("ui.boxes.shapes.count", { count: boxes.length });
   paintEyeAll(s);
   const total = boxes.length + guesses.length;
+  // with nothing on the image the one sentence below says it: the title would repeat it
+  s.title.hidden = total === 0;
   s.empty.hidden = total > 0;
-  s.empty.textContent = words("ui.boxes.shapes.empty");
+  const none = s.marks?.complete ? "ui.boxes.shapes.empty_no_object" : "ui.boxes.shapes.empty";
+  s.empty.textContent = words(none);
   list.setAttribute("aria-label", words("ui.boxes.shapes.title"));
   list.hidden = total === 0;
   const selectedKey = s.selectedId ?? (s.guessId === null ? null : rowKey(s.guessId, true));

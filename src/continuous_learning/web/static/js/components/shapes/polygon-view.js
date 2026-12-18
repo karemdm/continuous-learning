@@ -6,9 +6,8 @@
 import { el, svg } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { icon } from "../../shell/icons.js";
 import { keepChipsInside } from "../chip-fit.js";
-import { onColor } from "../class-chip.js";
+import { shapeChip } from "../shape-chip.js";
 import {
   CHIP_MIN_HEIGHT,
   CHIP_MIN_WIDTH,
@@ -25,25 +24,6 @@ import { tracedPolygon } from "./polygon-edit.js";
 import { MIN_POINTS, ringPath, ringsOf, screenDistance } from "./polygon-geometry.js";
 import { shapeDrawOrder, vertexKey } from "./polygon-helpers.js";
 import { placeAt, reach, scale, selectedPolygon, visible } from "./polygon-query.js";
-
-/**
- * Build the chip of a shape: shortcut digit, class name and source icon, in the class colour.
- * @param {Object} s - the state of the editor.
- * @param {Object} shape - the shape.
- * @param {{id: string, name: string, color: string}|undefined} item - its class.
- * @returns {HTMLElement} the chip.
- */
-function chip(s, shape, item) {
-  const digit = item ? s.digitOf(item.id) : null;
-  const color = item ? item.color : "#808080";
-  return el(
-    "span",
-    { class: "box-chip", style: `--c: ${color}; --on-c: ${onColor(color)}`, title: item ? item.name : shape.class_id },
-    digit === null ? null : el("span", { class: "box-chip-digit", text: String(digit) }),
-    el("span", { class: "box-chip-name", text: item ? item.name : shape.class_id }),
-    el("span", { class: "box-chip-source" }, icon(shape.source === "human" ? "person" : shape.source === "corrected" ? "edit" : "check")),
-  );
-}
 
 /**
  * Draw the lines of a path: the fill, then the white, black and class lines. A selected shape has the same lines,
@@ -329,7 +309,7 @@ function chipAnchor(s, shape, shown) {
   anchor.style.top = `${y * 100}%`;
   anchor.style.width = `${w * 100}%`;
   anchor.style.height = `${h * 100}%`;
-  const label = chip(s, shape, item);
+  const label = shapeChip(item, shape, s.shapes.indexOf(shape) + 1);
   label.classList.toggle("is-inside", y * shown.height < CHIP_ROOM + (selected ? RING_ROOM : 0));
   anchor.append(label);
   return anchor;
