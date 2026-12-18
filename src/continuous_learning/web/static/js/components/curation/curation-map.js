@@ -55,7 +55,7 @@ export function mapHeight(width, viewport, around = 0) {
  * @param {Function} options.onDraft - called with the ids inside a drawn shape.
  * @param {Function} options.onEdit - called with `(index, world)` while a handle of a region moves.
  * @param {Function} options.onEmbed - called when the button of the "not embedded" state is pressed; it resolves
- *   when the embed job ended.
+ *   when the embed job ended, to the reason it failed or null.
  * @param {Function} [options.onClusters] - called when the Show clusters switch changes.
  * @param {Function} [options.onOpenGroup] - called with `{kind: "cluster", id}` to show a cluster in the gallery
  *   (a double click on a cluster, Enter on its button).

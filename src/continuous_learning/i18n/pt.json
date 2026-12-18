@@ -3259,6 +3259,7 @@
   "ui.curation.embed_on_map": "Esta verificação usa os embeddings. Gere-os no mapa acima.",
   "ui.curation.embed_run": "Gerar os embeddings",
   "ui.curation.embed_started": "Gerando os embeddings das imagens.",
+  "ui.curation.embed_failed": "Não foi possível gerar os embeddings: {reason}",
   "ui.curation.embed_consent_accept": "Baixar e gerar os embeddings",
   "ui.curation.similar_not_ready": "As imagens parecidas aparecem após o próximo embedding.",
   "ui.curation.none_found": "Nada encontrado.",

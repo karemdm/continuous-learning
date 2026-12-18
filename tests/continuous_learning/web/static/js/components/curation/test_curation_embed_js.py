@@ -18,7 +18,11 @@ def test_the_empty_state_of_the_map_has_a_lead_one_button_and_a_note():
         };
         """,
     )
-    assert shown["paragraphs"] == ["ui.curation.map.empty_lead", "ui.curation.map.empty_note"]
+    assert shown["paragraphs"] == [
+        "ui.curation.map.empty_lead",
+        "",
+        "ui.curation.map.empty_note",
+    ]  # the alert is empty
     assert shown["buttons"] == ["ui.curation.embed_run"] and shown["icon"] == 1
     assert "cur-embed-block" in shown["classes"]
 
@@ -56,6 +60,28 @@ def test_the_embed_button_is_enabled_again_when_the_job_fails():
         """,
     )
     assert shown is False
+
+
+@needs_node
+def test_a_failed_embed_job_says_why_in_the_block_and_the_button_retries():
+    shown = dom_run(
+        MODULE,
+        """
+        const block = mod.embedBlock(async () => "no network");
+        const button = block.querySelector("button");
+        const alert = block.querySelector("[role=alert]");
+        const before = alert.hidden;
+        button.click();
+        await tick();
+        return { before, hidden: alert.hidden, text: alert.textContent, button: button.textContent };
+        """,
+    )
+    assert shown == {
+        "before": True,
+        "hidden": False,
+        "text": "ui.curation.embed_failed",
+        "button": "ui.retry",
+    }
 
 
 @needs_node
