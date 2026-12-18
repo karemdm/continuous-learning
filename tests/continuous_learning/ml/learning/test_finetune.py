@@ -6,6 +6,7 @@ import pytest
 
 from continuous_learning.core.errors_ml import (
     FamilyNotTrainable,
+    FamilyParamOutOfRange,
     FamilyParamsInvalid,
     ModelNotCurrent,
     ModelNotFound,
@@ -80,7 +81,7 @@ def test_too_few_examples_or_a_family_that_does_not_train_are_refused_before_que
         train(train_kit, family_id="cls-memory-dinov2")
     with pytest.raises(FamilyParamsInvalid):
         train(train_kit, variant_id="huge")
-    with pytest.raises(FamilyParamsInvalid):
+    with pytest.raises(FamilyParamOutOfRange):
         train(train_kit, params={"epochs": 0})
     with pytest.raises(FamilyParamsInvalid):
         train(train_kit, params={"image_size": 448})  # the fake component has 56 and 112 only

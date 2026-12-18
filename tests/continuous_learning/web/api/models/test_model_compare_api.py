@@ -101,7 +101,7 @@ def test_refusals(client, tmp_path, fake_families, fake_components, colour_image
     )
     assert (
         client.post(f"{base}/train", json={"params": {"epochs": -1}}).json()["code"]
-        == "family_params_invalid"
+        == "family_param_out_of_range"
     )
     assert client.post(f"{base}/train", json={"family": "nothing"}).status_code == 404
     assert client.post(f"{base}/train", json={"colour": "red"}).status_code == 422

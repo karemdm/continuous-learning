@@ -16,7 +16,7 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
     assert page.count('data-import="files"') == 1 and page.count('data-import="folder"') == 1
     # the tabs Images, Curation and Tasks, and the checkbox for masks is no longer on the page
     assert (
-        re.findall(r'data-tab="(\w+)"', page) == ["images", "curation", "tasks"]
+        re.findall(r'data-tab="(\w+)"', page) == ["tasks", "images", "curation"]
         and 'id="upload-masks"' not in page
     )
     markers = (

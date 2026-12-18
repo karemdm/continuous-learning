@@ -409,7 +409,7 @@ def test_the_anomaly_learn_passes_the_parameters_the_person_changed(client, part
     label_anomaly(client, pid, [by_name[f"n{number}.png"] for number in range(10)], normal)
     url = f"/api/projects/{pid}/{ANOMALY_TYPE}/learn"
     refused = client.post(url, json={"component": "fakenet", "params": {"k": 9}})
-    assert (refused.status_code, refused.json()["code"]) == (422, "family_params_invalid")
+    assert (refused.status_code, refused.json()["code"]) == (422, "family_param_out_of_range")
     asked = client.post(url, json={"component": "fakenet", "params": {"k": 3}, "size": 224})
     assert asked.status_code == 202, asked.json()
     assert asked.json()["params"]["resolution"] == "224"
