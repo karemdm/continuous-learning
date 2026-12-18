@@ -178,6 +178,20 @@ def test_one_consent_covers_the_weights_of_every_component_of_a_variant(tmp_path
     require_consent_all(tmp_path, (), consent=False)
 
 
+def test_a_research_only_family_asks_to_accept_its_licence_even_with_permissive_components(tmp_path):
+    components = Components()
+    for family_id in ("sem-finetune-segformer", "sem-matching-matcher"):
+        family = Families().get(family_id)
+        parts = variant_parts(components, family.variants[0])
+        terms = family.research_terms()
+        assert terms.startswith("https://github.com/")
+        with pytest.raises(WeightsConsentRequired) as raised:
+            require_consent_all(tmp_path, parts, False, terms)
+        assert raised.value.params["non_commercial"] is True
+        assert raised.value.params["licence_url"] == terms
+    assert Families().get("det-matching-ntt").research_terms() == ""
+
+
 def test_an_endless_body_stops_at_the_expected_size_and_keeps_nothing(tmp_path, component_kit, endless):
     component, variant = catalogue(tmp_path, component_kit)
     base = f"http://127.0.0.1:{endless.server_address[1]}"

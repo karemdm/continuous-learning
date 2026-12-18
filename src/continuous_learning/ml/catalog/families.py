@@ -149,6 +149,19 @@ class Family:
     recommended_for: tuple[str, ...] = ()
     provides_scores: bool = False
 
+    def research_terms(self) -> str:
+        """Give the page of the licence to accept before a first download, for a research-only family.
+
+        A family can be research only while its components are not (Matcher over SAM and DINOv2, or SegFormer
+        weights from the Hub with no code block of their own): the family then asks for the licence itself.
+
+        Returns:
+            The ``licence.source`` page when ``licence.research_only`` is true, else an empty string.
+        """
+        if not self.licence.get("research_only"):
+            return ""
+        return str(self.licence.get("source", ""))
+
 
 @dataclass(frozen=True)
 class Damaged:

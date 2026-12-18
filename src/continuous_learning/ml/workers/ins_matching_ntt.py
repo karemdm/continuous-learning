@@ -181,7 +181,12 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
             _instances.write_instances(folder / f"{item.image_id}.npz", size, found)
 
     def predict_file(
-        self, bank: _matching.Bank, items: list[dict[str, Any]], name: str, session: Any
+        self,
+        bank: _matching.Bank,
+        items: list[dict[str, Any]],
+        name: str,
+        session: Any,
+        phases: tuple[str, str] = (det_matching.PHASE_MASKS, det_matching.PHASE_MATCHING),
     ) -> dict[str, Any]:
         """Predict images into one folder of ``.npz`` files, one per image that could be read.
 
@@ -191,6 +196,8 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
             name: the file name detection would write (``boxes.jsonl`` or ``validation.boxes.jsonl``); it
                 picks the folder (``instances`` or ``validation.instances``).
             session: the protocol session.
+            phases: the phases its progress names, once the masks of an image are found and once it is
+                matched (as in ``det_matching``).
 
         Returns:
             ``{predicted, skipped}``; an image an earlier attempt finished counts as predicted.
@@ -204,10 +211,10 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
                 break
             if str(item["id"]) in kept:
                 predicted += 1
-                session.progress(det_matching.PHASE_MATCHING, number + 1, len(items))
+                session.progress(phases[1], number + 1, len(items))
                 continue
             found = self.regions(item, session)
-            session.progress(det_matching.PHASE_MASKS, number + 1, len(items))
+            session.progress(phases[0], number + 1, len(items))
             if found is None:
                 skipped.append(str(item["id"]))
                 continue
@@ -223,5 +230,5 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
                 folder / f"{item['id']}.npz", size, kept_masks(bank, best, scores, masks)
             )
             predicted += 1
-            session.progress(det_matching.PHASE_MATCHING, number + 1, len(items))
+            session.progress(phases[1], number + 1, len(items))
         return {"predicted": predicted, "skipped": skipped}
