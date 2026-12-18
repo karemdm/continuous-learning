@@ -55,6 +55,30 @@ function shownImages(images, kept) {
 }
 
 /**
+ * Give the head line of a group card: who leaks, how many near-copies, or how many look alike.
+ * @param {Object} group - a group of the findings (`images`, and `taught` and `measure` for a leak).
+ * @param {string} check - `leaks`, `duplicates` or `similar`.
+ * @returns {string} the translated line.
+ */
+function groupSentence(group, check) {
+  const count = group.images.length;
+  if (check === "leaks") {
+    return t("ui.curation.leak_sentence", { taught: group.taught.length, measure: group.measure.length });
+  }
+  return t(check === "duplicates" ? "ui.curation.duplicate_size" : "ui.curation.group_size", { count });
+}
+
+/**
+ * Give how many groups and images a check of groups holds, in words.
+ * @param {Array<{images: Array}>} groups - the groups in scope.
+ * @returns {string} for example "233 groups, 755 images".
+ */
+export function groupsTotal(groups) {
+  const images = groups.reduce((sum, group) => sum + group.images.length, 0);
+  return t("ui.curation.groups_total", { groups: groups.length, images });
+}
+
+/**
  * Draw one group card.
  * @param {Object} group - a group of the findings (`id`, `images`).
  * @param {string} check - `leaks`, `duplicates` or `similar`.
@@ -65,7 +89,7 @@ function groupCard(group, check, act) {
   const active = group.images.filter((image) => image.image_state === "active");
   const kept = keptImage(group.images);
   const ids = group.images.map((image) => image.id);
-  const sentence = check === "leaks" ? t("ui.curation.leak_sentence", { taught: group.taught.length, measure: group.measure.length }) : t("ui.curation.group_size", { count: group.images.length });
+  const sentence = groupSentence(group, check);
   return el(
     "article",
     { class: "cur-group", "data-group": group.id },
@@ -103,5 +127,7 @@ export function drawGroups(s, check, act) {
   if (groups.length === 0) {
     return el("p", { class: "muted", text: t("ui.curation.none_found") });
   }
-  return el("div", { class: "cur-groups" }, ...groups.map((group) => groupCard(group, check, act)));
+  const total = el("p", { class: "muted cur-groups-total", text: groupsTotal(groups) });
+  const cards = groups.map((group) => groupCard(group, check, act));
+  return el("div", { class: "cur-groups-list" }, total, el("div", { class: "cur-groups" }, ...cards));
 }

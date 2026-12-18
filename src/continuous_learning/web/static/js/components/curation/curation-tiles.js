@@ -9,7 +9,25 @@ import { formatNumber } from "../../shell/format.js";
 import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { checkFind, checkLabel } from "./curation-text.js";
-import { CHECKS, ICONS, TONES, countChecks } from "./curation-state.js";
+import { groupsTotal } from "./curation-groups.js";
+import { CHECKS, ICONS, TONES, countChecks, groupsInScope } from "./curation-state.js";
+
+/** The checks that count groups of images, not images: their tooltip also says how many images. */
+const GROUP_CHECKS = new Set(["leaks", "duplicates", "similar"]);
+
+/**
+ * Give the tooltip of a tile: what the check finds and, for a check of groups, how many groups and images.
+ * @param {Object} s - the state of the tab.
+ * @param {string} check - the check of the tile.
+ * @param {number|null} count - its count, or null when it has not run.
+ * @returns {string} the tooltip.
+ */
+function tileTitle(s, check, count) {
+  if (count === null || !GROUP_CHECKS.has(check)) {
+    return checkFind(check);
+  }
+  return `${checkFind(check)}: ${groupsTotal(groupsInScope(s.parts.findings[check], s.task))}`;
+}
 
 /**
  * Draw one tile.
@@ -24,9 +42,18 @@ function tile(s, check, count, onPick) {
   const share = count === null ? 0 : Math.min(100, Math.round((100 * count) / total));
   const bar = el("span", { class: "cur-tile-bar", "aria-hidden": "true" }, el("span", { style: `inline-size:${share}%` }));
   const figure = count === null ? t("ui.curation.not_run") : formatNumber(count);
+  const attributes = {
+    type: "button",
+    class: `cur-tile${count === 0 ? " is-empty" : ""}`,
+    "data-tone": TONES[check],
+    "data-check": check,
+    title: tileTitle(s, check, count),
+    "aria-pressed": String(s.check === check),
+    onclick: () => onPick(check),
+  };
   return el(
     "button",
-    { type: "button", class: `cur-tile${count === 0 ? " is-empty" : ""}`, "data-tone": TONES[check], "data-check": check, title: checkFind(check), "aria-pressed": String(s.check === check), onclick: () => onPick(check) },
+    attributes,
     el("span", { class: "cur-tile-icon", "aria-hidden": "true" }, icon(ICONS[check])),
     el("span", { class: "cur-tile-text" }, el("span", { class: `cur-tile-count${count === null ? " is-not-run" : ""}`, text: figure }), el("span", { class: "cur-tile-label", text: checkLabel(check) }), el("span", { class: "cur-tile-find", text: checkFind(check) })),
     bar,

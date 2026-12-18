@@ -37,7 +37,7 @@ def test_a_duplicate_card_keeps_the_taught_image_and_excludes_the_rest():
         """,
     )
     assert shown["group"] == "g1"
-    assert shown["head"] == "ui.curation.group_size"
+    assert shown["head"] == "ui.curation.duplicate_size"
     assert shown["first"] == "t1.png"
     assert shown["kept"] == 1 and shown["badge"] == 0  # on the picture, so every caption has one chip
     assert shown["hint"] == "ui.curation.exclude_rest_hint"
@@ -115,3 +115,23 @@ def test_findings_that_cannot_be_read_or_are_not_ready_give_a_sentence():
         "waiting": "ui.curation.embed_on_map",
         "similar": "ui.curation.similar_not_ready",
     }
+
+
+@needs_node
+def test_similar_groups_look_alike_and_the_list_says_how_many_groups_and_images():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const groups = [{ id: "s1", images: [image("a", "taught"), image("b", "taught")] },
+          { id: "s2", images: [image("c", "taught"), image("d", "taught"), image("e", "taught")] }];
+        const findings = { ready: true, similar_ready: true, similar: groups };
+        const root = mod.drawGroups(state(findings), "similar", act);
+        return { head: root.querySelector(".cur-group-head").textContent,
+                 total: root.querySelector(".cur-groups-total").textContent,
+                 cards: root.querySelectorAll(".cur-group").length };
+        """,
+    )
+    assert shown["head"] == "ui.curation.group_size"
+    assert shown["total"] == "ui.curation.groups_total"
+    assert shown["cards"] == 2

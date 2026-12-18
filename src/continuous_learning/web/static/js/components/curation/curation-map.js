@@ -336,13 +336,31 @@ function paintLegend(m) {
 }
 
 /**
+ * Give the name of a cluster in the list: its number and size, and its main class with its share, or "all"
+ * when every labeled image of it has that class.
+ * @param {{id: number, size: number, class: string|null, share: number|null}} cluster - a cluster of the map.
+ * @returns {string} the translated name.
+ */
+export function clusterText(cluster) {
+  const base = { id: cluster.id + 1, count: cluster.size };
+  if (cluster.class === null) {
+    return t("ui.curation.map.cluster_plain", base);
+  }
+  if ((cluster.share ?? 0) >= 1) {
+    return t("ui.curation.map.cluster_all", { ...base, name: cluster.class });
+  }
+  const share = Math.round((cluster.share ?? 0) * 100);
+  return t("ui.curation.map.cluster_mostly", { ...base, name: cluster.class, share });
+}
+
+/**
  * Draw the cluster list: one button per cluster, the way to select a cluster without a pointer.
  * @param {Object} m - the map state.
  */
 function paintClusters(m) {
   m.clusterList.replaceChildren(
     ...m.data.clusters.map((cluster) => {
-      const text = cluster.class === null ? t("ui.curation.map.cluster_plain", { id: cluster.id + 1, count: cluster.size }) : t("ui.curation.map.cluster_mostly", { id: cluster.id + 1, count: cluster.size, name: cluster.class, share: Math.round((cluster.share ?? 0) * 100) });
+      const text = clusterText(cluster);
       return el("li", {}, el("button", { type: "button", class: "btn btn-secondary btn-sm", text, "data-cluster": String(cluster.id), "aria-pressed": String(m.focusCluster === cluster.id), onclick: () => pickCluster(m, cluster.id) }));
     }),
   );
