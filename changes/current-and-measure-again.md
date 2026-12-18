@@ -1,0 +1,1 @@
+- Make current removes the suggestions of other versions; a classification version measured before the images kept to measure now asks to learn again, and learning again with new images kept to measure is not a copy.

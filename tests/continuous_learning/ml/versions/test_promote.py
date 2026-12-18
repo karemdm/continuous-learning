@@ -71,3 +71,17 @@ def test_the_answers_are_not_written_when_another_version_became_current_or_on_a
         train_kit.images, train_kit.labels, train_kit.pid, "classification", second, Context(2)
     )
     assert stopped["cancelled"] is True and stopped["suggested"] < len(ids)
+
+
+def test_a_new_current_version_leaves_no_suggestion_of_the_version_before_it(train_kit):
+    ids, truth = train_kit.populate(per_class=3, teach=0, references=0)
+    first = version(train_kit, answers_for(ids, truth))
+    train_kit.scheduler.wait(current(train_kit, first).id, WAIT)
+    later = {image: {**answer, "model": first + 1} for image, answer in answers_for(ids[:2], truth).items()}
+    second = version(train_kit, later)
+    done = train_kit.scheduler.wait(current(train_kit, second).id, WAIT)
+    assert done.result["suggested"] == 2 and done.result["cleared"] == len(ids) - 2
+    models = {
+        item["model"] for image in ids for item in train_kit.labels.get(train_kit.pid, image).suggestions
+    }
+    assert models == {second}

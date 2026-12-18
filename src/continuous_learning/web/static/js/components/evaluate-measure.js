@@ -125,18 +125,20 @@ export function intervalHow(measure) {
 
 /**
  * Choose the next step Evaluate suggests for the version shown, by a fixed rule (never automatic): a version that
- * could not be measured asks for more images kept to measure; a version that is not the current one asks whether to
+ * could not be measured asks for more images kept to measure, or to learn again when more are kept now than it was
+ * measured on and its type cannot measure a version again (classification); a version that is not the current one asks whether to
  * make it current; with one measured version only, more examples and another version show whether they help; with
  * several, Compare tells two of them apart. An anomaly version that misses most defects at its threshold says so
  * first, with what to try.
- * @param {{status: string, shown: number, current: number|null, measured: number, missed?: boolean}} state - the
- *   measure status of the version shown, its number, the current version, how many versions have a measure and
- *   whether it misses most defects at its threshold.
- * @returns {"reserve"|"missed"|"current"|"label"|"compare"} the step.
+ * @param {{status: string, shown: number, current: number|null, measured: number, missed?: boolean, newer?: boolean}} state -
+ *   the measure status of the version shown, its number, the current version, how many versions have a measure,
+ *   whether it misses most defects at its threshold and whether more images are kept to measure now than it was
+ *   measured on (for a type with no Measure again).
+ * @returns {"reserve"|"learn_again"|"missed"|"current"|"label"|"compare"} the step.
  */
-export function evaluateNext({ status, shown, current, measured, missed = false }) {
+export function evaluateNext({ status, shown, current, measured, missed = false, newer = false }) {
   if (status === "not_enough_data" || status === "none") {
-    return "reserve";
+    return newer ? "learn_again" : "reserve";
   }
   if (missed) {
     return "missed";

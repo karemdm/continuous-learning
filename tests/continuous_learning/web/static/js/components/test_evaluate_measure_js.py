@@ -101,7 +101,10 @@ def test_evaluate_says_how_many_likely_answers_are_right_and_suggests_one_next_s
 
 def test_evaluate_ends_with_the_next_step():
     evaluate = read_static("js", "pages", "evaluate.js")
-    assert "nextHost" in evaluate and "drawNext(project, card, data.suggesting, cards)" in evaluate
+    assert (
+        "nextHost" in evaluate
+        and "drawNext(project, card, data.suggesting, cards, data.reference?.total ?? null)" in evaluate
+    )
 
 
 @needs_node
@@ -138,3 +141,13 @@ def test_a_measured_classification_draws_the_confusion_matrix_and_its_toggle_cha
         """,
     )
     assert shown == [4, ["true", "false"], "rows", 1]
+
+
+@needs_node
+def test_a_version_measured_before_the_images_kept_now_asks_to_learn_again():
+    expression = (
+        "[evaluateNext({status: 'not_enough_data', shown: 1, current: 1, measured: 0, newer: true}),"
+        " evaluateNext({status: 'not_enough_data', shown: 1, current: 1, measured: 0}),"
+        " evaluateNext({status: 'measured', shown: 1, current: 1, measured: 1, newer: true})]"
+    )
+    assert node_json(MODULE, "evaluateNext", expression) == ["learn_again", "reserve", "label"]

@@ -33,7 +33,7 @@ import { icon } from "../shell/icons.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
-import { allLeftOut, curvePoints, isUnscored, measureStatus } from "../shell/measure.js";
+import { allLeftOut, curvePoints, isUnscored, measureN, measureStatus } from "../shell/measure.js";
 import { modelsHref, projectHref } from "../shell/routes.js";
 import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, typePath, withTypes } from "../shell/types.js";
 
@@ -108,16 +108,21 @@ function drawNoVersions(project) {
  * @param {Object} card - the version shown.
  * @param {number|null} suggesting - the version the suggestions come from.
  * @param {Array<Object>} cards - every version.
+ * @param {number|null} reference - the images kept to measure now (`labels/summary`), or null when unknown.
  * @returns {HTMLElement} the band.
  */
-function drawNext(project, card, suggesting, cards) {
+function drawNext(project, card, suggesting, cards, reference) {
   const measured = cards.filter((item) => measureStatus(item.measure ?? { status: "none" }) === "measured").length;
   // a measure with images but nothing to score would not get better with more images kept to measure
   const status = isUnscored(card.measure) ? "unscored" : measureStatus(card.measure ?? { status: "none" });
   const missed = status === "measured" && missesMost(card.measure);
-  const step = evaluateNext({ status, shown: card.number, current: suggesting, measured, missed });
+  // a classification version is measured only when it learns: images kept to measure since need a new version (one
+  // that left them all out as near-duplicates of its examples was measured on them)
+  const newer = !isObjectType(project.type) && project.type !== ANOMALY && !allLeftOut(card.measure) && (reference ?? 0) > measureN(card.measure);
+  const step = evaluateNext({ status, shown: card.number, current: suggesting, measured, missed, newer });
   // the sentence, the address and the button of each step
   const target = {
+    learn_again: ["ui.evaluate.next.learn_again", modelsHref(project.id, "train"), "ui.evaluate.next.open_train"],
     reserve: [allLeftOut(card.measure) ? "ui.evaluate.next.reserve_other" : "ui.evaluate.next.reserve", reserveHref(), "ui.evaluate.next.open_data"],
     missed: ["ui.evaluate.next.missed", projectHref(project.id, "label"), "ui.next.open_label"],
     current: ["ui.evaluate.next.current", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
@@ -127,7 +132,7 @@ function drawNext(project, card, suggesting, cards) {
   return el(
     "section",
     { class: "next-step evaluate-next", "aria-labelledby": "evaluate-next-title" },
-    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.next.title") }), el("p", { text: t(target[0], { model: card.number, ...foundOf(card) }) })),
+    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.next.title") }), el("p", { text: t(target[0], { model: card.number, n: measureN(card.measure), kept: reference ?? 0, ...foundOf(card) }) })),
     el("div", { class: "next-step-actions" }, el("a", { class: "btn btn-secondary", href: target[1], text: t(target[2]) })),
   );
 }
@@ -180,7 +185,7 @@ function subtitle(card, key, params) {
 function paintMeasure(s) {
   const { cards, project, data, groups, likely, threshold } = s;
   const card = cards.find((item) => item.number === s.shown);
-  s.nextHost.replaceChildren(...(card ? [drawNext(project, card, data.suggesting, cards)] : []));
+  s.nextHost.replaceChildren(...(card ? [drawNext(project, card, data.suggesting, cards, data.reference?.total ?? null)] : []));
   if (!card) {
     s.subtitle.textContent = "";
     s.measure.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));

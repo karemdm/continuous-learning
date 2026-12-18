@@ -143,9 +143,10 @@ def test_the_next_step_takes_the_version_the_suggestions_come_from_as_in_use():
     await settle();
     const picked = root.querySelector("#evaluate-model");
     return [picked.value, picked.options.map((option) => option.textContent.startsWith("m")),
-      root.querySelector(".evaluate-next-host").textContent.includes("ui.evaluate.next.reserve")];
+      root.querySelector(".evaluate-next-host").textContent.includes("ui.evaluate.next.learn_again")];
     """)
-    assert found == ["2", [True, True], True]  # the version in use is the one shown first
+    # the version in use is the one shown first; it was measured on none of the 8 images kept now
+    assert found == ["2", [True, True], True]
 
 
 @needs_node

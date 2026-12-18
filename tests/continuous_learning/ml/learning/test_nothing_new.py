@@ -1,7 +1,10 @@
+import json
+
 import pytest
 
 from continuous_learning.core.errors_ml import NothingNew
-from continuous_learning.ml.learning.nothing_new import head_of, refuse_copy, same_version
+from continuous_learning.ml.learning.nothing_new import head_of, kept_since, refuse_copy, same_version
+from continuous_learning.ml.versions.models import CHECK_FILE, version_dir
 
 
 def card(number, family="cls-memory-dinov2", fingerprint="fp1", head="ridge", candidates=None):
@@ -34,3 +37,11 @@ def test_a_project_without_versions_is_never_refused(tmp_path):
     with pytest.raises(NothingNew) as caught:
         raise NothingNew(5)
     assert (caught.value.code, caught.value.params) == ("nothing_new", {"model": 5})
+
+
+def test_images_kept_to_measure_since_a_version_make_a_new_learning_worth_it(tmp_path):
+    folder = version_dir(tmp_path, 1)
+    folder.mkdir(parents=True)
+    (folder / CHECK_FILE).write_text(json.dumps({"format_version": 1, "ids": ["a", "b"]}), encoding="utf-8")
+    assert kept_since(tmp_path, 1, ["a", "b", "c"]) and not kept_since(tmp_path, 1, ["a"])
+    assert not kept_since(tmp_path, 2, ["a", "b", "c"])  # a version made before it kept them
