@@ -57,3 +57,35 @@ def test_the_count_of_the_threshold_bar_takes_the_plural_of_its_total():
         english["ui.boxreview.threshold.count.other"].replace("{shown}", "1").replace("{total}", "2"),
     ]
     assert shown[0] != shown[1]
+
+
+@needs_node
+def test_the_toggle_stays_hidden_where_the_server_does_not_compare():
+    # segmentation: the comparison is of boxes only
+    shown = dom_run(
+        ("components", "box-error-layer.js"),
+        """
+        const layer = mod.createErrorLayer({ host: document.createElement("div"), base: "/api/projects/p1",
+          imageId: () => "a", onChange() {}, comparable: false });
+        layer.setModel(1);
+        return layer.button.hidden;
+        """,
+    )
+    assert shown is True
+
+
+@needs_node
+def test_a_failed_answer_says_so_instead_of_a_blank_layer():
+    shown = dom_run(
+        ("components", "box-error-layer.js"),
+        """
+        globalThis.fetch = async () => ({ ok: false, status: 500, headers: new Headers(), json: async () => ({}) });
+        const layer = mod.createErrorLayer({ host: document.createElement("div"), base: "/api/projects/p1",
+          imageId: () => "a", onChange() {} });
+        layer.setModel(1);
+        layer.toggle();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return { hidden: layer.summary.hidden, text: layer.summary.textContent };
+        """,
+    )
+    assert shown == {"hidden": False, "text": "ui.labelerrors.failed"}

@@ -81,6 +81,8 @@ async function refreshErrors(s) {
   } catch (cause) {
     if (mine === s.serial) {
       paintErrors(s, null);
+      s.summary.hidden = false;
+      s.summary.textContent = t("ui.labelerrors.failed");
     }
   }
 }
@@ -91,8 +93,8 @@ async function refreshErrors(s) {
  * @param {number|null} number - the version whose answers are on screen, or null for none.
  */
 function setErrorModel(s, number) {
-  s.model = number;
-  s.button.hidden = number === null;
+  s.model = s.comparable ? number : null;
+  s.button.hidden = s.model === null;
   s.label.textContent = t("ui.labelerrors.toggle", { model: number ?? "" });
   s.button.title = s.words("ui.labelerrors.hint", { model: number ?? "" });
   s.button.setAttribute("aria-label", s.button.title);
@@ -108,15 +110,16 @@ function setErrorModel(s, number) {
  * @param {Function} options.onChange - called when the layer or its summary changed.
  * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes, in a
  *   segmentation type).
+ * @param {boolean} [options.comparable] - false where the server has no comparison (shapes): the toggle never shows.
  * @returns {Object} `button` (the toggle), `summary` (the line of counts), `setModel`, `refresh`, `setPeek`, `setZoom`.
  */
-export function createErrorLayer({ host, base, imageId, onChange, words = t }) {
+export function createErrorLayer({ host, base, imageId, onChange, words = t, comparable = true }) {
   const surface = el("div", { class: "er-surface" });
   host.append(surface);
   const label = el("span");
   const button = el("button", { type: "button", class: "btn btn-ghost label-errors", id: "label-errors", hidden: true, "aria-pressed": "false", "aria-keyshortcuts": "E" }, icon("warning"), label);
   const summary = el("p", { class: "muted er-summary", role: "status", hidden: true });
-  const s = { model: null, on: false, serial: 0, surface, summary, button, label, base, imageId, onChange, words };
+  const s = { model: null, on: false, serial: 0, surface, summary, button, label, base, imageId, onChange, words, comparable };
 
   button.addEventListener("click", () => {
     s.on = !s.on;

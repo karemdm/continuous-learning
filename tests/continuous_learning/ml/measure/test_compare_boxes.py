@@ -151,3 +151,9 @@ def test_the_saved_threshold_comes_from_the_measure_then_the_parameters():
     )
     assert cb.saved_threshold({"params": {"score_threshold": 0.3}}) == 0.3
     assert cb.saved_threshold({}) == cb.DEFAULT_SCORE_THRESHOLD
+
+
+def test_a_threshold_left_at_auto_reads_the_tuned_one_or_the_default():
+    tuned = {"params": {"score_threshold": "auto"}, "tuned": {"score_threshold": 0.4}}
+    assert cb.saved_threshold(tuned) == 0.4
+    assert cb.saved_threshold({"params": {"score_threshold": "auto"}}) == cb.DEFAULT_SCORE_THRESHOLD

@@ -184,6 +184,7 @@ export function buildReview(s) {
     imageId: () => s.queue.current()?.id ?? null,
     onChange: () => undefined,
     words: s.say,
+    comparable: !s.shaped,  // the server compares boxes only
   });
   s.review = (s.shaped ? createMaskReview : createBoxReview)({
     levels: s.shaped ? s.threshold.levels() : undefined,  // every level: the slider alone decides how many are shown
