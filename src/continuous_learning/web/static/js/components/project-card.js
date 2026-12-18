@@ -85,18 +85,30 @@ function projectMenu(project, actions) {
 }
 
 /**
+ * Give the classes of every type of a project, so a project with several types never reads "no classes" because its
+ * first type has none.
+ * @param {Object} project - the project with its `typeList` and `classes`.
+ * @returns {Array<{id: string, name: string, color: string}>} the classes, type by type.
+ */
+function allClasses(project) {
+  const own = project.typeList.flatMap((type) => type.classes ?? []);
+  return own.length > 0 ? own : project.classes;
+}
+
+/**
  * Build the swatches of the classes of a project: a row of small squares (the names are in the title of each
  * one and read by assistive technology) followed by the number of classes.
  * @param {Object} project - the project with its `classes`.
  * @returns {HTMLElement} the group (a dash when there are no classes).
  */
 function swatches(project) {
-  const count = project.classes.length;
+  const classes = allClasses(project);
+  const count = classes.length;
   if (count === 0) {
     return el("span", { class: "muted", text: "–" });
   }
   const list = el("ul", { class: "class-swatches", "aria-label": t("ui.project.classes.title") });
-  for (const item of project.classes.slice(0, MAX_SWATCHES)) {
+  for (const item of classes.slice(0, MAX_SWATCHES)) {
     list.append(el("li", { title: item.name }, classSwatch(item), el("span", { class: "sr-only", text: item.name })));
   }
   return el("span", { class: "class-summary" }, list, el("span", { class: "class-total", text: formatNumber(count) }));
@@ -130,7 +142,7 @@ function projectId(project) {
  * @returns {HTMLElement} the `<tr>`.
  */
 export function projectRow(project, actions) {
-  const count = project.classes.length;
+  const count = allClasses(project).length;
   const summary = el(
     "span",
     { class: "project-row-summary" },
@@ -166,7 +178,7 @@ export function projectRow(project, actions) {
  * @returns {HTMLElement} the tile.
  */
 export function projectCard(project, actions) {
-  const count = project.classes.length;
+  const count = allClasses(project).length;
   return el(
     "article",
     { class: "project-card", "data-project": project.id, tabindex: "-1" },

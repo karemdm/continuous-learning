@@ -159,3 +159,19 @@ def test_the_menu_has_one_edit_entry_and_offers_change_type_only_while_a_type_is
     assert "ui.project.edit" in shown["all"] and "ui.project.menu.change_type" not in shown["all"]
     assert shown["some"].count("ui.project.edit") == 1 and not any("rename" in item for item in shown["some"])
     assert shown["empty"] == "0 · 0%"
+
+
+@needs_node
+def test_the_classes_column_counts_the_classes_of_every_type_of_a_project():
+    shown = dom_run(
+        MODULE,
+        CARD
+        + """
+        const many = { ...project, classes: [], typeList: [
+          { id: "classification", labeled: 0, classes: [] },
+          { id: "anomaly", labeled: 0, classes: [{ id: "c1", name: "Normal", color: "#22aa22" }, { id: "c2", name: "Defect", color: "#cc2222" }] },
+        ] };
+        return mod.projectRow(many, actions).querySelector(".cell-classes").textContent;
+        """,
+    )
+    assert shown.endswith("2") and "–" not in shown
