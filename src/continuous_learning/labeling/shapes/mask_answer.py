@@ -56,7 +56,6 @@ from continuous_learning.labeling.review import (
     withdraw_rejection,
 )
 from continuous_learning.labeling.shapes.geometry import (
-    MASK_TO_POLYGON_TOLERANCE,
     POINTS_MAX,
     Mask,
     has_area,
@@ -202,7 +201,7 @@ def polygons_of(pixels: Mask) -> list[JsonObject] | None:
     """
     height, width = pixels.shape
     found: list[JsonObject] = []
-    for polygon in mask_to_polygons(pixels, MASK_TO_POLYGON_TOLERANCE):
+    for polygon in mask_to_polygons(pixels):
         holes = [ring for ring in polygon.holes if len(ring) >= 3]
         rings = (polygon.points, *holes)
         if len(holes) > HOLES_MAX or any(len(ring) > POINTS_MAX for ring in rings):

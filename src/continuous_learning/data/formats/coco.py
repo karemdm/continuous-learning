@@ -61,7 +61,7 @@ from continuous_learning.data.formats.shape_scan import (
 )
 from continuous_learning.data.formats.shapes import ShapeImage, ShapeItem, shape_mask
 from continuous_learning.labeling.boxes.boxes import FLAGS
-from continuous_learning.labeling.checks.shape_checks import crossings
+from continuous_learning.labeling.shapes.crossing import crossings
 from continuous_learning.labeling.shapes.geometry import Ring, rasterize, ring_area
 from continuous_learning.labeling.shapes.mask_pixels import rle_encode
 from continuous_learning.labeling.shapes.shapes import MASK

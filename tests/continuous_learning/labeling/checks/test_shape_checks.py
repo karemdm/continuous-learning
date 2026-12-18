@@ -3,7 +3,6 @@ import pytest
 
 from continuous_learning.labeling.checks.issues import ISLANDS, SELF_INTERSECTION, TINY, Limits
 from continuous_learning.labeling.checks.shape_checks import (
-    crossings,
     mask_issues,
     polygon_issues,
     polygon_share,
@@ -23,42 +22,6 @@ def polygon(object_id, points, holes=()):
 
 def kinds(issues):
     return [(item.object_id, item.kind) for item in issues]
-
-
-def test_a_simple_ring_does_not_cross_itself():
-    assert crossings(SQUARE) == 0
-    assert crossings(SQUARE[:3]) == 0
-    assert crossings([]) == 0
-
-
-def test_a_bow_tie_crosses_once():
-    assert crossings([(0, 0), (1, 1), (1, 0), (0, 1)]) == 1
-
-
-def test_a_concave_ring_does_not_count_as_crossing():
-    arrow = [(0, 0), (4, 0), (4, 4), (2, 1), (0, 4)]
-    assert crossings(arrow) == 0
-    comb = [(0, 0), (6, 0), (6, 4), (5, 4), (5, 1), (3, 1), (3, 4), (1, 4), (1, 1), (0, 1)]
-    assert crossings(comb) == 0
-
-
-def test_a_rotated_square_and_a_star_are_told_apart():
-    rotated = [(0.5, 0.0), (1.0, 0.5), (0.5, 1.0), (0.0, 0.5)]
-    assert crossings(rotated) == 0
-    star = [(0.5, 0.0), (0.8, 1.0), (0.0, 0.4), (1.0, 0.4), (0.2, 1.0)]
-    assert crossings(star) == 5
-
-
-def test_an_edge_touching_another_edge_counts_and_edges_sharing_a_vertex_do_not():
-    touching = [(0, 0), (4, 0), (4, 4), (2, 0), (0, 4)]  # a vertex lies on the first edge
-    assert crossings(touching) >= 1
-    collinear = [(0, 0), (2, 0), (4, 0), (4, 4)]  # straight run through a vertex
-    assert crossings(collinear) == 0
-
-
-def test_a_ring_with_a_long_edge_over_many_vertices_is_checked_fast():
-    ring = [(np.cos(a), np.sin(a)) for a in np.linspace(0, 2 * np.pi, 2000, endpoint=False)]
-    assert crossings(ring) == 0
 
 
 def test_the_share_of_a_polygon_is_its_outer_ring_minus_its_holes():
