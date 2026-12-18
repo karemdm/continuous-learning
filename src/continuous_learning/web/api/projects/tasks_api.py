@@ -18,6 +18,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, Query, UploadFile, status
 from pydantic import BaseModel
 
+from continuous_learning.data.media.image_trash_file import read_trash
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.project_models import CLASSIFICATION
 from continuous_learning.projects.projects import Projects
@@ -118,8 +119,9 @@ class ImpactOut(BaseModel):
     ``images`` and, over every annotation type, the ``labels`` (a class or objects), ``references`` (kept to
     measure) and ``suggestions`` of those images. ``busy`` says why the project cannot lose images now (the
     kinds of its running jobs, ``import``, ``export``, joined by a comma) or is None, so the interface can
-    refuse before asking for a confirmation. ``kept`` counts the images whose files stay because another
-    project or a trash lists them (only for the whole project).
+    refuse before asking for a confirmation. For the whole project ``images`` also counts the images of its
+    image trash (a delete for good frees their files too), ``trashed`` says how many of them are there, and
+    ``kept`` counts the images whose files stay because another project or a trash lists them.
     """
 
     images: int
@@ -128,6 +130,7 @@ class ImpactOut(BaseModel):
     suggestions: int
     busy: str | None = None
     kept: int = 0
+    trashed: int = 0
 
 
 def impact_out(project_id: str, image_ids: Collection[str], labels: Labels, projects: Projects) -> ImpactOut:
@@ -355,7 +358,9 @@ def delete_task(
 def project_impact(project_id: str, images: ImagesDep, labels: LabelsDep, projects: ProjectsDep) -> ImpactOut:
     """Count what deleting the whole project would take (images, labels, references and suggestions).
 
-    The images whose files another project or a trash lists are counted apart (``kept``): their files stay.
+    The images of the project's image trash count too (``trashed`` of them): a delete for good frees their
+    files as well. The images whose files another project or a trash lists are counted apart (``kept``):
+    their files stay.
 
     Args:
         project_id: the project id.
@@ -366,9 +371,12 @@ def project_impact(project_id: str, images: ImagesDep, labels: LabelsDep, projec
     Returns:
         The counts; 404 ``project_not_found``.
     """
-    ids = list(images.load(project_id))
+    active = list(images.load(project_id))
+    listed = set(active)
+    trashed = [item for item in read_trash(projects.path_of(project_id)) if item not in listed]
+    ids = [*active, *trashed]
     found = impact_out(project_id, ids, labels, projects)
-    return found.model_copy(update={"kept": images.kept_by_others(project_id, ids)})
+    return found.model_copy(update={"kept": images.kept_by_others(project_id, ids), "trashed": len(trashed)})
 
 
 @router.get("/projects/{project_id}/tasks/{task_id}/impact")
