@@ -32,6 +32,15 @@ NEXT_STEP = {
         " adicionadas depois.",
     },
 }
+# the text of an error said in terminal words, in place of the one of the screens (which points to a button)
+TERMINAL_TEXT = {
+    "family_not_installed": {
+        "en": "The family {family} needs the component {name}, which is not installed. Install it in the app:"
+        " App settings > Components, then run this again.",
+        "pt": "A família {family} precisa do componente {name}, que não está instalado. Instale no app:"
+        " Configurações do app > Componentes, e rode isto de novo.",
+    },
+}
 # instead, when the licence of what is downloaded allows research and other non-commercial use only
 NON_COMMERCIAL_STEP = {
     "en": "Its license allows research and other non-commercial use only ({url}). Run again with"
@@ -91,6 +100,29 @@ def project_options() -> list[argparse.ArgumentParser]:
     return [common_options(), scope]
 
 
+def terminal_text(code: str, params: dict[str, object], language: str) -> str | None:
+    """Say an error in terminal words when the text of the screens points to a button.
+
+    Args:
+        code: the error code.
+        params: its values; a value per language (``{"pt": ..., "en": ...}``) is read in ``language``.
+        language: ``pt`` or ``en``.
+
+    Returns:
+        The text, or None when the code has no terminal text.
+    """
+    texts = TERMINAL_TEXT.get(code)
+    if texts is None:
+        return None
+    values = {
+        name: (value.get(language) or value.get("en")) if isinstance(value, dict) else value
+        for name, value in params.items()
+    }
+    values.setdefault("name", values.get("extra", ""))
+    values.setdefault("family", "")
+    return texts.get(language, texts["en"]).format(**values)
+
+
 def fail(error: ApiError | AppError, language: str, as_json: bool) -> int:
     """Print an error and give the exit code.
 
@@ -106,6 +138,7 @@ def fail(error: ApiError | AppError, language: str, as_json: bool) -> int:
         code, text, params = error.code, error.detail, error.params
     else:
         code, text, params = error.code, error.translate(language), error.public_params
+    text = terminal_text(code, params, language) or text
     if as_json:
         print(json.dumps({"error": {"code": code, "detail": text, "params": params}}), file=sys.stderr)
     else:

@@ -31,6 +31,18 @@ def test_fail_prints_the_code_the_text_and_the_values_as_json(capsys):
     }
 
 
+def test_a_family_without_its_component_is_said_in_terminal_words(capsys):
+    name = {"en": "OWLv2", "pt": "OWLv2"}
+    error = ApiError(
+        409, "family_not_installed", "Choose Install", {"family": "f1", "extra": "owl", "name": name}
+    )
+    assert fail(error, "pt", False) == 1
+    text = capsys.readouterr().err
+    assert (
+        "OWLv2" in text and "Componentes" in text and "Instalar ao lado" not in text and "Choose" not in text
+    )
+
+
 def test_run_command_prints_the_formatted_result_and_returns_0(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv(ENV_HOME, str(tmp_path / "home"))
     monkeypatch.setenv(ENV_PORT, "18392")

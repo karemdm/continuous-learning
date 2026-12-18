@@ -104,7 +104,13 @@ class FamilyNotInstalled(AppError):
 
     def __init__(self, family: str, extra: str, missing: Sequence[str]) -> None:
         super().__init__(
-            "family_not_installed", {"family": family, "extra": extra, "missing": ", ".join(missing)}
+            "family_not_installed",
+            {
+                "family": family,
+                "extra": extra,
+                "name": component_names(extra),
+                "missing": ", ".join(missing),
+            },
         )
 
 
