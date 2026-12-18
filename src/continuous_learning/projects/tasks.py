@@ -58,10 +58,11 @@ from continuous_learning.projects.task_models import (
     check_job_size,
     clean_task_name,
     default_name,
-    fit_job_states,
     job_of,
     task_key,
     unique_name,
+    with_task_images,
+    without_task_images,
 )
 
 Dropper = Callable[[str, Sequence[str]], Sequence[str]]
@@ -252,9 +253,9 @@ class Tasks:
             current = next((task for task in state.tasks if task.id == target.task_id), None)
             if current is not None and current.open:
                 known = set(current.images)
-                joined = current.images + tuple(item for item in ids if item not in known)
+                grown = with_task_images(current, [item for item in ids if item not in known])
                 touched = utc_now() if target.keep_open else ""
-                task = replace(current, images=joined, open=target.keep_open, touched=touched)
+                task = replace(grown, open=target.keep_open, touched=touched)
                 tasks = tuple(task if item.id == task.id else item for item in state.tasks)
                 self.save(project_id, state.next_id, tasks)
                 return task
@@ -385,8 +386,8 @@ class Tasks:
     ) -> int:
         """Delete the images of one job of a task (a job is a slice of the task, so they leave the project).
 
-        The jobs after it move up by one number, because job *k* is always the *k*-th slice of the task; a
-        task left without images is removed.
+        The jobs after it keep their images and their states and move up by one number; a task left without
+        images is removed.
 
         Args:
             project_id: the project id.
@@ -411,12 +412,7 @@ class Tasks:
             images = job_of(task, number).images
             if confirm != len(images):
                 raise JobNotEmptyConfirm(task_id, number, len(images))
-            removed = self._drop_images(project_id, images, drop)
-            if any(item.id == task_id for item in self.state(project_id).tasks):
-                self.change(
-                    project_id, task_id, partial(fit_job_states, removed_job=number, states=task.job_states)
-                )
-            return removed
+            return self._drop_images(project_id, images, drop)
 
     def _drop_images(self, project_id: str, image_ids: Sequence[str], drop: Dropper | None = None) -> int:
         """Remove images from the project and from their task, and free what nothing else uses.
@@ -445,7 +441,8 @@ class Tasks:
     def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
         """Take images that left the project out of their tasks; a task left without images is removed.
 
-        The image store calls it as a removal listener. The job states of a task stay with their number.
+        The image store calls it as a removal listener. Each job keeps the images it had, minus the ones that
+        left (``task_models.without_task_images``).
 
         Args:
             project_id: the project id.
@@ -456,12 +453,7 @@ class Tasks:
             if not self.projects.path_of(project_id).joinpath(TASKS_FILE).exists():
                 return
             state = self.state(project_id)
-            kept = [
-                fit_job_states(
-                    replace(task, images=tuple(item for item in task.images if item not in gone)),
-                )
-                for task in state.tasks
-            ]
+            kept = [without_task_images(task, gone) for task in state.tasks]
             kept = [task for task in kept if task.images]
             if len(kept) != len(state.tasks) or gone & state.placed:
                 self.save(project_id, state.next_id, tuple(kept))

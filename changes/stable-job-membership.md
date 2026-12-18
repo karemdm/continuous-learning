@@ -1,0 +1,1 @@
+- A job keeps its images: moving, trashing or deleting images makes only their own job smaller, and the later jobs keep their images and their state. Images added to a task fill its last job only while it is New.

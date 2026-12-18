@@ -26,13 +26,15 @@ from continuous_learning.projects.task_models import (
     check_job_state,
     clean_task_name,
     default_name,
-    fit_job_states,
     job_counts,
+    job_lengths,
     job_of,
     job_state,
     jobs_of,
     parse_job_size,
     with_job_state,
+    with_task_images,
+    without_task_images,
 )
 from continuous_learning.projects.tasks import ImportTarget, Tasks
 
@@ -241,13 +243,39 @@ def test_a_job_state_is_set_and_new_is_not_stored():
     assert [count.state for count in job_counts(marked, set())] == ["in_progress", "new", "done"]
 
 
-def test_the_states_follow_the_jobs_and_drop_the_jobs_that_are_gone():
+def test_removed_images_shrink_their_own_job_and_never_pull_images_from_the_next():
+    task = Task(1, "n", "t", 2, ("a", "b", "c", "d", "e", "f"), job_states=((2, "done"),))
+    smaller = without_task_images(task, {"a"})
+    assert [job.images for job in jobs_of(smaller)] == [("b",), ("c", "d"), ("e", "f")]
+    assert smaller.job_states == ((2, "done"),)
+    assert without_task_images(task, {"x"}) is task
+
+
+def test_a_job_left_empty_goes_with_its_state_and_the_later_jobs_move_up():
     task = Task(1, "n", "t", 1, ("a", "b", "c"), job_states=((1, "done"), (2, "in_progress"), (3, "done")))
-    shorter = Task(1, "n", "t", 1, ("a", "c"), job_states=task.job_states)
-    assert fit_job_states(shorter).job_states == ((1, "done"), (2, "in_progress"))
-    assert fit_job_states(shorter, removed_job=2).job_states == ((1, "done"), (2, "done"))
-    fresh = Task(1, "n", "t", 1, ("a", "c"))
-    assert fit_job_states(fresh, 1, task.job_states).job_states == ((1, "in_progress"), (2, "done"))
+    shorter = without_task_images(task, {"b"})
+    assert [job.images for job in jobs_of(shorter)] == [("a",), ("c",)]
+    assert shorter.job_states == ((1, "done"), (2, "done"))
+
+
+def test_added_images_fill_a_new_last_job_and_never_a_marked_one():
+    task = Task(1, "n", "t", 3, ("a", "b", "c", "d"))
+    assert job_lengths(with_task_images(task, ["e", "f", "g"])) == (3, 3, 1)
+    done = with_job_state(task, 2, "done")
+    grown = with_task_images(done, ["e"])
+    assert [job.images for job in jobs_of(grown)] == [("a", "b", "c"), ("d",), ("e",)]
+    whole = Task(1, "n", "t", None, ("a", "b"))
+    assert job_lengths(with_task_images(whole, ["c"])) == (3,)
+
+
+def test_the_job_sizes_are_saved_and_a_task_without_them_has_chunks_of_job_size():
+    task = Task(1, "n", "t", 2, ("a", "b", "c"), job_lengths=(1, 2))
+    assert Task.from_json(task.to_json()) == task
+    assert job_lengths(Task.from_json({"id": 1, "name": "n", "images": ["a", "b", "c"], "job_size": 2})) == (
+        2,
+        1,
+    )
+    assert job_lengths(Task(1, "n", "t", 2, ("a", "b", "c"), job_lengths=(5,))) == (2, 1)
 
 
 # -- registering the images of an import ------------------------------------------------------------------

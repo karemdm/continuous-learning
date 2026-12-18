@@ -5,14 +5,14 @@ view), and images can be moved to another task, where they go at the end. Either
 they were in, since an image is in exactly one task, and a task left without images is removed. A new task is
 closed, and the tasks that are receiving an upload stay open.
 
-A job is a slice of a task (``task_models.jobs_of``), so its state is kept in the task by job number.
-``new`` is what every job starts as and is not stored; ``in_progress`` and ``done`` are. The states follow
-the numbers: when a job is deleted the later states move up with the later jobs, and a state whose job no
-longer exists is dropped (``task_models.fit_job_states``).
+A job keeps the images it got (the task stores the size of each job), and its state is kept in the task by
+job number. ``new`` is what every job starts as and is not stored; ``in_progress`` and ``done`` are. Images
+that leave make their own job smaller; a job left empty goes with its state and the later jobs move up
+(``task_models.without_task_images``). Images that arrive fill the last job only while it is ``new``
+(``task_models.with_task_images``).
 """
 
 from collections.abc import Collection, Sequence
-from dataclasses import replace
 from functools import partial
 
 from continuous_learning.core.errors_data import ImageNotFound
@@ -26,10 +26,11 @@ from continuous_learning.projects.task_models import (
     check_job_state,
     clean_task_name,
     default_name,
-    fit_job_states,
     job_of,
     task_key,
     with_job_state,
+    with_task_images,
+    without_task_images,
 )
 from continuous_learning.projects.tasks import Tasks
 
@@ -42,14 +43,9 @@ def without_images(tasks: Sequence[Task], image_ids: Collection[str]) -> list[Ta
         image_ids: the images that leave.
 
     Returns:
-        The tasks that are left, in the same order, with their job states fitted to their new jobs.
+        The tasks that are left, in the same order; each job keeps its images minus the ones that left.
     """
-    kept = [
-        fit_job_states(replace(task, images=tuple(item for item in task.images if item not in image_ids)))
-        if any(item in image_ids for item in task.images)
-        else task
-        for task in tasks
-    ]
+    kept = [without_task_images(task, image_ids) for task in tasks]
     return [task for task in kept if task.images]
 
 
@@ -148,8 +144,8 @@ class TaskEdits:
     def move_images(self, project_id: str, task_id: int, image_ids: Sequence[str]) -> Task:
         """Move images to the end of a task; they leave the tasks they were in (a task left empty is removed).
 
-        Images the task already has stay where they are. The job states of every changed task stay with their
-        job number while the job exists.
+        Images the task already has stay where they are. Every job keeps its images and its state; the moved
+        images fill the last job of the task only while it is ``new``.
 
         Args:
             project_id: the project id.
@@ -174,7 +170,7 @@ class TaskEdits:
             moving = [item for item in checked_ids(state, image_ids) if item not in held]
             if not moving:
                 return target
-            moved = replace(target, images=target.images + tuple(moving))
+            moved = with_task_images(target, moving)
             kept = [
                 moved if task.id == task_id else task for task in without_images(state.tasks, set(moving))
             ]
