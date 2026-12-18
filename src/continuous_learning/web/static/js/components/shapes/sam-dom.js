@@ -7,7 +7,7 @@ import { el } from "../../shell/dom.js";
 import { icon } from "../../shell/icons.js";
 import { writeSetting } from "../../shell/store.js";
 import { DEFAULT_ENGINE, MODE_KEY } from "./sam-config.js";
-import { letGo } from "./sam-helpers.js";
+import { letGo, takeFocus } from "./sam-helpers.js";
 import { cancelJob, discard, prepare } from "./sam-job.js";
 import { accept } from "./sam-keep.js";
 import { choose, paintEngines, paintOptions, setEngine } from "./sam-paint.js";
@@ -78,6 +78,9 @@ export function wireSamOptions(s) {
     const button = event.target.closest(".sam-candidate");
     if (button) {
       choose(s, Number(button.dataset.index));
+      if (event.detail > 0) {
+        takeFocus(s);  // a click gives the keys back to the canvas, so Enter accepts
+      }
     }
   });
 }

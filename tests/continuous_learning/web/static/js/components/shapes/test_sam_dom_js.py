@@ -260,6 +260,26 @@ def test_clicking_a_candidate_in_the_list_chooses_it():
 
 
 @needs_node
+def test_a_mouse_click_on_a_candidate_gives_the_keys_back_to_the_canvas_and_a_key_press_does_not():
+    found = run("""
+    const focused = [];
+    const frame = document.createElement("div");
+    frame.focus = (options) => focused.push(options);
+    const s = await build({ frame });
+    s.candidates = [1, 2, 3].map((n) => ({ area: n / 10, bits: bitsOf(n, n, 4, 4) }));
+    const { paint } = await import(URLS.paint);
+    paint(s);
+    mod.wireSamOptions(s);
+    s.popoverList.children[1].click();
+    const byKey = focused.length;
+    const click = Object.assign(new Event("click", { bubbles: true }), { detail: 1 });
+    s.popoverList.children[0].dispatchEvent(click);
+    return [byKey, focused, s.chosen];
+    """)
+    assert found == [0, [{"preventScroll": True}], 0]
+
+
+@needs_node
 def test_load_engines_keeps_the_networks_the_server_offers_and_draws_the_picker():
     found = run("""
     const s = await build();

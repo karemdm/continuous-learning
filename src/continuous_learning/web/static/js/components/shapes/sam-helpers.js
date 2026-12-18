@@ -140,3 +140,11 @@ export function letGo(event, button) {
     button.blur();
   }
 }
+
+/**
+ * Move the focus to the canvas, so Enter accepts the candidate: Enter on a focused button presses the button.
+ * @param {Object} s - the state of the tool.
+ */
+export function takeFocus(s) {
+  s.host.frame?.focus?.({ preventScroll: true });
+}
