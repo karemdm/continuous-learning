@@ -290,7 +290,7 @@ def test_a_learning_whose_family_is_not_installed_offers_install_in_place_of_ret
         button.click();
         await settle();
         const failure = panel.card.querySelector(".learn-failure .card-actions");
-        return [Boolean(failure.querySelector(".install-box")), failure.querySelectorAll("button").length];
+        return [Boolean(failure.querySelector(".install-box")), [...failure.querySelectorAll("button")].filter((b) => !b.hidden).length];
         """,
     )
     assert shown == [True, 1]

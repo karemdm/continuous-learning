@@ -38,7 +38,7 @@ def test_an_available_component_shows_its_license_and_source_and_an_install_butt
         const block = mod.availableBlock(ml, families, { nameOf: (extra) => `name ${extra}`, reload: () => {}, signal: new AbortController().signal });
         const row = block.querySelector(".storage-row");
         return { blocks: block.dataset.storageBlock, lines: [...row.querySelectorAll(".storage-name > span")].map((s) => s.textContent),
-          source: row.querySelector("a").getAttribute("href"), buttons: row.querySelectorAll("button").length,
+          source: row.querySelector("a").getAttribute("href"), buttons: [...row.querySelectorAll("button")].filter((b) => !b.hidden).length,
           none: mod.availableBlock({ ...ml, extras: [...ml.extras, { id: "rfdetr", families: [] }] }, families, {}) };
         """,
     )

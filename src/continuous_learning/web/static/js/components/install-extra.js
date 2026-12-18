@@ -25,6 +25,8 @@ import { showToast } from "../shell/toast.js";
 const INSTALL_JOB = "ml_install_extra";
 const CREATE_JOB = "ml_env_create";
 const REMOVE_JOB = "ml_uninstall_extra";
+/** The components whose removal also stops the embeddings and the search by content of Curation. */
+const CURATION_EXTRAS = ["ml", "openclip"];
 
 /**
  * Tell whether the ML environment must be made before installing: the Python in use is the server's and either
@@ -115,6 +117,39 @@ function installProgress(job) {
 }
 
 /**
+ * Make the Cancel button of a running job; it shows only while the job runs.
+ * @param {Object} s - the state that holds the job id (`jobId`).
+ * @returns {HTMLElement} the hidden button.
+ */
+function cancelButton(s) {
+  return el("button", { type: "button", class: "btn btn-ghost btn-sm", "data-cancel-job": "", hidden: true, text: t("ui.activity.cancel"), onclick: () => cancelJob(s) });
+}
+
+/**
+ * Ask the server to cancel the job being followed; the job then ends as cancelled.
+ * @param {Object} s - the state that holds the job id (`jobId`) and the Cancel button (`cancel`).
+ * @returns {Promise<void>} resolves when the request was answered.
+ */
+async function cancelJob(s) {
+  if (!s.jobId) {
+    return;
+  }
+  s.cancel.disabled = true;
+  await api(`/api/jobs/${encodeURIComponent(s.jobId)}/cancel`, { method: "POST", quiet: true }).catch(() => null);
+}
+
+/**
+ * Show or hide the Cancel button while a job is followed.
+ * @param {Object} s - the state (`cancel`, `jobId`).
+ * @param {string|null} id - the job followed, or null when it ended.
+ */
+function showCancel(s, id) {
+  s.jobId = id;
+  s.cancel.hidden = id === null;
+  s.cancel.disabled = false;
+}
+
+/**
  * The note that points to the install guide, for a family the application cannot install.
  * @returns {HTMLElement} the note.
  */
@@ -131,7 +166,9 @@ function manualNote() {
 async function followInstall(s, id, then = null) {
   const { button, status, signal } = s;
   button.disabled = true;
+  showCancel(s, id);
   const job = await pollJob(id, (update) => { status.textContent = installProgress(update); }, signal).catch(() => null);
+  showCancel(s, null);
   if (job === null || signal.aborted) {
     return;
   }
@@ -208,8 +245,10 @@ async function onInstallClick(s) {
 export function createInstallBox({ family, onInstalled, signal = new AbortController().signal }) {
   const status = el("span", { class: "install-status", role: "status" });
   const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.install.button") });
-  const box = el("span", { class: "install-box" }, family.can_install ? button : manualNote(), status);
-  const s = { family, onInstalled, signal, button, status, box };
+  const s = { family, onInstalled, signal, button, status, jobId: null };
+  s.cancel = cancelButton(s);
+  const box = el("span", { class: "install-box" }, family.can_install ? button : manualNote(), status, family.can_install ? s.cancel : null);
+  s.box = box;
   button.addEventListener("click", () => onInstallClick(s));
   if (family.can_install) {
     api("/api/jobs", { quiet: true })
@@ -239,13 +278,11 @@ function agreeRemove(s, resolve) {
 
 /**
  * Open the confirmation dialog of a removal.
- * @param {string} name - what the person sees.
- * @param {string} extra - the extra.
- * @param {Array<Object>} families - the catalogue.
+ * @param {{name: string, extra: string, families: Array<Object>, component: boolean}} s - see `askRemove`.
  * @param {Object} impact - the versions that use the extra.
  * @param {Function} resolve - called with the answer, or null when the dialog closed without one.
  */
-function openRemoveDialog(name, extra, families, impact, resolve) {
+function openRemoveDialog({ name, extra, families, component }, impact, resolve) {
   const users = families.filter((item) => item.extra === extra).map((item) => localized(item.name));
   const current = impact.current > 0 ? el("input", { type: "checkbox", id: "remove-current", "aria-describedby": "remove-current-help" }) : null;
   const help = el("p", { class: "muted", id: "remove-current-help", role: "status" });
@@ -255,14 +292,15 @@ function openRemoveDialog(name, extra, families, impact, resolve) {
     body: el(
       "div",
       { class: "form" },
-      el("p", { text: t("ui.models.remove.body") }),
+      el("p", { text: component ? t("ui.components.remove.body", { name }) : t("ui.models.remove.body") }),
       el(
         "ul",
         { class: "learn-consent-facts" },
         el("li", { text: t("ui.models.remove.families", { names: formatList(users) }) }),
+        component && CURATION_EXTRAS.includes(extra) ? el("li", { text: t("ui.components.remove.curation") }) : null,
         impact.versions > 0 ? el("li", { text: t("ui.models.remove.versions", { count: impact.versions, projects: formatList(impact.projects) }) }) : null,
         el("li", { text: t("ui.models.remove.kept") }),
-        el("li", { text: t("ui.models.remove.again") }),
+        el("li", { text: t(component ? "ui.components.remove.again" : "ui.models.remove.again") }),
       ),
       el("details", { class: "muted" }, el("summary", { text: t("ui.models.remove.details") }), el("p", { text: t("ui.models.remove.details_body", { extra }) })),
       current ? el("label", { class: "check", for: "remove-current" }, current, el("span", { text: t("ui.models.remove.current", { count: impact.current }) })) : null,
@@ -275,14 +313,14 @@ function openRemoveDialog(name, extra, families, impact, resolve) {
 
 /**
  * Ask whether an extra may be removed, saying what stops working and what is kept.
- * @param {string} name - what the person sees (a family, or the name of the component).
- * @param {string} extra - the extra (shown in the details only).
- * @param {Array<Object>} families - the catalogue (the families that share the extra are named).
+ * @param {{name: string, extra: string, families: Array<Object>, component: boolean}} s - the remover: what the
+ *   person sees (a family, or the name of the component), the extra (shown in the details only), the catalogue (the
+ *   families that share the extra are named) and whether the removal starts from a component (its own wording).
  * @param {{versions: number, current: number, projects: Array<string>}} impact - the versions that use the extra.
  * @returns {Promise<{force: boolean}|null>} the answer (`force` when the current versions were accepted too), or null.
  */
-function askRemove(name, extra, families, impact) {
-  return new Promise((resolve) => openRemoveDialog(name, extra, families, impact, resolve));
+function askRemove(s, impact) {
+  return new Promise((resolve) => openRemoveDialog(s, impact, resolve));
 }
 
 /**
@@ -297,6 +335,26 @@ function sendUninstall(s, consent, force) {
 }
 
 /**
+ * Turn the Remove button off while its removal runs, and back on after.
+ * @param {Object} s - the state of the remover (`button`, given by `bind` once the button exists).
+ * @param {boolean} busy - whether the removal runs.
+ */
+function setBusy(s, busy) {
+  if (s.button) {
+    s.button.disabled = busy;
+  }
+}
+
+/**
+ * Keep the Remove button of a remover, so it is turned off while its removal runs.
+ * @param {Object} s - the state of the remover.
+ * @param {HTMLElement} button - the Remove button.
+ */
+function bindRemoveButton(s, button) {
+  s.button = button;
+}
+
+/**
  * Follow the removal until it ends.
  * @param {Object} s - the state of the remover.
  * @param {string} id - the job id.
@@ -304,7 +362,11 @@ function sendUninstall(s, consent, force) {
 async function followRemoval(s, id) {
   const { status } = s;
   status.textContent = t("ui.models.remove.running");
+  setBusy(s, true);
+  showCancel(s, id);
   const job = await pollJob(id, (update) => { status.textContent = update.state === "queued" ? t("ui.models.install.queued") : t("ui.models.remove.running"); }, s.signal).catch(() => null);
+  showCancel(s, null);
+  setBusy(s, false);
   if (job === null || s.signal.aborted) {
     return;
   }
@@ -329,7 +391,7 @@ async function removeExtra(s) {
     status.textContent = codeText(impact?.code ?? "unknown", impact?.params ?? {});
     return;
   }
-  const answer = await askRemove(s.name, s.extra, s.families, impact.params);
+  const answer = await askRemove(s, impact.params);
   if (!answer) {
     return;
   }
@@ -362,11 +424,16 @@ function resumeRemoval(s) {
  * @param {HTMLElement} options.status - the line that tells how far the removal is.
  * @param {Function} options.onRemoved - called with no argument when the removal ended.
  * @param {AbortSignal} [options.signal] - stops following the job when the page is left.
- * @returns {{remove: Function, resume: Function}} `remove` asks and queues; `resume` follows a removal already running.
+ * @param {boolean} [options.component=false] - the removal starts from a component in Settings (its own wording, and
+ *   it is installed again on the same page).
+ * @returns {{remove: Function, resume: Function, cancel: HTMLElement, bind: Function}} `remove` asks and queues;
+ *   `resume` follows a removal already running; `cancel` is the Cancel button shown while it runs; `bind` takes the
+ *   Remove button, turned off while it runs.
  */
-export function createRemover({ extra, name, families, status, onRemoved, signal = new AbortController().signal }) {
-  const s = { extra, name, families, status, onRemoved, signal };
-  return { remove: () => removeExtra(s), resume: () => resumeRemoval(s) };
+export function createRemover({ extra, name, families, status, onRemoved, signal = new AbortController().signal, component = false }) {
+  const s = { extra, name, families, status, onRemoved, signal, component, button: null, jobId: null };
+  s.cancel = cancelButton(s);
+  return { remove: () => removeExtra(s), resume: () => resumeRemoval(s), cancel: s.cancel, bind: (button) => bindRemoveButton(s, button) };
 }
 
 /**
@@ -389,6 +456,7 @@ export function createRemoveButton({ family, families, onRemoved, signal = new A
     icon("trash"),
     el("span", { text: t("ui.models.remove.button") }),
   );
+  remover.bind(button);
   remover.resume();
-  return el("span", { class: "remove-box" }, button, status);
+  return el("span", { class: "remove-box" }, button, status, remover.cancel);
 }

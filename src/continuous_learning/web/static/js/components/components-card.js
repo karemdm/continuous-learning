@@ -98,7 +98,7 @@ function envDialogBody(action) {
       "ul",
       { class: "learn-consent-facts" },
       el("li", { text: t("ui.components.env.kept") }),
-      el("li", { text: t("ui.components.env.again") }),
+      action === DELETE ? el("li", { text: t("ui.components.env.again") }) : null,
     ),
   );
 }
@@ -149,14 +149,56 @@ function askEnvChange(action) {
 }
 
 /**
+ * Turn the Install and Remove buttons of the component rows off while the environment changes, with the reason as
+ * their tooltip, and back on after.
+ * @param {{blocks: Array<HTMLElement>}} lock - the sections with component rows.
+ * @param {boolean} busy - whether the environment changes.
+ */
+function lockRows(lock, busy) {
+  for (const block of lock.blocks) {
+    for (const button of block.querySelectorAll("[data-component], .install-box > button:not([data-cancel-job])")) {
+      button.disabled = busy;
+      button.title = busy ? t("ui.components.env_busy") : "";
+    }
+  }
+}
+
+/**
+ * Ask the server to cancel the change of the environment being followed.
+ * @param {{jobId: string|null, cancel: HTMLElement}} s - the section.
+ * @returns {Promise<void>} resolves when the request was answered.
+ */
+async function cancelEnvJob(s) {
+  if (!s.jobId) {
+    return;
+  }
+  s.cancel.disabled = true;
+  await api(`/api/jobs/${encodeURIComponent(s.jobId)}/cancel`, { method: "POST", quiet: true }).catch(() => null);
+}
+
+/**
+ * Mark the change of the environment as running or ended: its buttons, the Cancel button and the component rows.
+ * @param {Object} s - the section (see `followEnvJob`).
+ * @param {string|null} id - the job that runs, or null when it ended.
+ */
+function setEnvBusy(s, id) {
+  s.jobId = id;
+  s.buttons.forEach((button) => { button.disabled = id !== null; });
+  s.cancel.hidden = id === null;
+  s.cancel.disabled = false;
+  s.onBusy(id !== null);
+}
+
+/**
  * Follow a job of the environment until it ends.
- * @param {{status: HTMLElement, buttons: HTMLElement[], signal: AbortSignal, reload: Function}} s - the section.
+ * @param {{status: HTMLElement, buttons: HTMLElement[], cancel: HTMLElement, signal: AbortSignal, reload: Function,
+ *   onBusy: Function}} s - the section.
  * @param {string} id - the job id.
  * @param {string} action - `rebuild` or `delete`, for the words.
  * @returns {Promise<void>} resolves when the job ended or the page was left.
  */
 async function followEnvJob(s, id, action) {
-  s.buttons.forEach((button) => { button.disabled = true; });
+  setEnvBusy(s, id);
   s.status.textContent = t(`ui.components.env.${action}.running`);
   const job = await pollJob(id, (update) => { s.status.textContent = update.state === "queued" ? t("ui.models.install.queued") : t(`ui.components.env.${action}.running`); }, s.signal).catch(() => null);
   if (job === null || s.signal.aborted) {
@@ -167,7 +209,7 @@ async function followEnvJob(s, id, action) {
     s.reload();
     return;
   }
-  s.buttons.forEach((button) => { button.disabled = false; });
+  setEnvBusy(s, null);
   s.status.textContent = job.state === "failed" ? codeText(job.error_code ?? "unknown", job.error_params ?? {}) : t("ui.components.env.cancelled");
 }
 
@@ -210,13 +252,15 @@ function envNoteKey(env) {
  * @param {Object} options - how it works.
  * @param {Function} options.reload - read everything again.
  * @param {AbortSignal} options.signal - stops following a job when the page is left.
+ * @param {Function} [options.onBusy] - called with true while a change of the environment runs, false after.
  * @returns {HTMLElement} the section.
  */
-function envBlock(env, { reload, signal }) {
+function envBlock(env, { reload, signal, onBusy = () => undefined }) {
   const status = el("p", { class: "install-status", role: "status" });
   const managed = env.kind === "managed";
   const buttons = [];
-  const s = { status, buttons, signal, reload };
+  const s = { status, buttons, signal, reload, onBusy, jobId: null };
+  s.cancel = el("button", { type: "button", class: "btn btn-ghost btn-sm", "data-cancel-job": "", hidden: true, text: t("ui.activity.cancel"), onclick: () => cancelEnvJob(s) });
 
   const actions = el("div", { class: "env-actions" });
   if (managed) {
@@ -244,7 +288,7 @@ function envBlock(env, { reload, signal }) {
       el("dd", { text: env.python || t("ui.components.env.unknown") }),
     ),
     managed ? null : el("p", { class: "muted", "data-env-note": "", text: t(envNoteKey(env)) }),
-    status,
+    el("div", { class: "env-status" }, status, s.cancel),
   );
 }
 
@@ -274,12 +318,13 @@ function componentRow(item, { managed, catalogue, reload, signal }) {
   for (const { kind, names: inKind } of groupFamilies(item.families)) {
     detail.append(el("p", {}, kind ? el("strong", { text: KIND_KEYS[kind] ? t(KIND_KEYS[kind]) : kind }) : null, el("span", { text: `${kind ? ": " : ""}${inKind.join(", ")}` })));
   }
-  const remover = createRemover({ extra: item.extra, name, families: catalogue, status, onRemoved: reload, signal });
+  const remover = createRemover({ extra: item.extra, name, families: catalogue, status, onRemoved: reload, signal, component: true });
   const removable = managed && item.removable;
   const button = removable
     ? el("button", { type: "button", class: "btn btn-secondary", "data-component": "remove", "aria-label": t("ui.components.remove_aria", { name }), text: t("ui.models.remove.button"), onclick: remover.remove })
     : null;
   if (removable) {
+    remover.bind(button);
     remover.resume();
   }
   const shared = managed && !removable && item.sharedWith.length > 0 ? el("span", { class: "muted", "data-component-shared": "", text: t("ui.components.shared", { names: formatList(item.sharedWith.map(componentName)) }) }) : null;
@@ -287,7 +332,7 @@ function componentRow(item, { managed, catalogue, reload, signal }) {
     "li",
     { class: "storage-row", "data-extra": item.extra },
     el("span", { class: "storage-name" }, el("span", { text: name }), el("span", { class: "muted", text: usedBy }), shared, detail, status),
-    button,
+    button ? el("span", { class: "remove-box" }, button, remover.cancel) : null,
   );
 }
 
@@ -343,8 +388,11 @@ export async function componentSections({ reload, signal }) {
   try {
     const [envs, families] = await Promise.all([api("/api/envs", { quiet: true }), api("/api/families", { quiet: true })]);
     const catalogue = families.families ?? [];
+    const lock = { blocks: [] };
+    const env = envBlock(envs.ml, { reload, signal, onBusy: (busy) => lockRows(lock, busy) });
     const available = availableBlock(envs.ml, catalogue, { nameOf: componentName, reload, signal });
-    return [envBlock(envs.ml, { reload, signal }), componentsBlock(envs.ml, catalogue, { reload, signal }), ...(available ? [available] : [])];
+    lock.blocks.push(componentsBlock(envs.ml, catalogue, { reload, signal }), ...(available ? [available] : []));
+    return [env, ...lock.blocks];
   } catch (failure) {
     if (!(failure instanceof ApiError)) {
       throw failure;
