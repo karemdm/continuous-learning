@@ -52,3 +52,11 @@ def test_on_a_phone_the_zoom_buttons_sit_under_the_map_and_not_over_its_points()
     phone = css[css.index("@media (max-width: 767px)") :]
     assert "  .cur-zoom { position: static; justify-content: flex-end; padding: var(--space-1); }" in phone
     assert "  .cur-zoom .popover { display: none; }" in phone
+
+
+def test_the_map_options_panel_is_wide_enough_for_the_clustering_names_and_fits_a_phone():
+    # at 18rem the select cut "k-means, number of clusters set by the app" short
+    css = read_static("css", "curation.css")
+    assert any(
+        "inline-size: min(22rem, calc(100vw - 2rem))" in body for body in css_rules(css, ".cur-options")
+    )

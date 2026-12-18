@@ -68,6 +68,17 @@ function syncClustering(select, countLabel, help) {
 }
 
 /**
+ * Give the name of a method in the select: a method that needs Install UMAP layout says so while it is off.
+ * @param {string} method - the method.
+ * @param {boolean} sklearn - whether scikit-learn is installed.
+ * @returns {string} the translated name.
+ */
+export function methodOption(method, sklearn) {
+  const name = methodTexts(method).name;
+  return methodAvailable(method, sklearn) ? name : t("ui.curation.map.cluster_method_locked", { name });
+}
+
+/**
  * Build the Clustering part of the Map options panel.
  * @param {Object|undefined} clustering - the `clustering` of the map answer: `method`, `k`, `chosen` and `sklearn`.
  * @param {Function} apply - called with the choice when Apply is pressed.
@@ -76,7 +87,12 @@ function syncClustering(select, countLabel, help) {
 export function clusteringPart(clustering, apply) {
   const info = clustering ?? { method: "auto", k: null, chosen: { method: "auto", k: null }, sklearn: false };
   const chosen = info.chosen ?? info;
-  const select = el("select", { class: "input cur-cluster-method", "aria-label": t("ui.curation.map.clustering") }, ...METHODS.map((method) => el("option", { value: method, text: methodTexts(method).name, disabled: !methodAvailable(method, info.sklearn) })));
+  const options = METHODS.map((method) => {
+    const disabled = !methodAvailable(method, info.sklearn);
+    return el("option", { value: method, text: methodOption(method, info.sklearn), disabled });
+  });
+  const label = t("ui.curation.map.clustering");
+  const select = el("select", { class: "input cur-cluster-method", "aria-label": label }, ...options);
   select.value = methodAvailable(chosen.method, info.sklearn) ? chosen.method : "auto";
   const count = el("input", { type: "number", class: "input cur-cluster-k", min: String(K_LOW), max: String(K_HIGH), value: String(chosen.k ?? DEFAULT_K) });
   const countLabel = el("label", { class: "cur-cluster-count" }, el("span", { text: t("ui.curation.map.cluster_count") }), count);
