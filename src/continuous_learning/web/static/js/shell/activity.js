@@ -10,7 +10,7 @@
 import { createPopover } from "../components/popover.js";
 import { api, codeText, quietly } from "./api.js";
 import { el } from "./dom.js";
-import { formatDate, formatDuration } from "./format.js";
+import { formatDate, formatDuration, formatNumber } from "./format.js";
 import { t } from "./i18n.js";
 import { modelsHref, projectHref } from "./routes.js";
 
@@ -24,8 +24,30 @@ export const FILTERS = { all: null, active: ACTIVE, done: ["done"], failed: ["fa
 export const FILTER_TEXTS = { all: "ui.activity.filter.all", active: "ui.activity.filter.active", done: "ui.activity.filter.done", failed: "ui.activity.filter.failed", versions: "ui.activity.filter.versions" };
 /** The text of the state of a finished job. */
 const STATE_TEXTS = { done: "ui.activity.state.done", failed: "ui.activity.state.failed", cancelled: "ui.activity.state.cancelled" };
-/** The jobs whose result is a page of the project, and that page. */
-const PAGES = { ml_train: "runs", learn_and_suggest: "runs", import_images: "data", export_dataset: "data", ml_predict: "data", ml_apply_model: "data", box_accept_likely: "data", mask_accept_likely: "data", ml_measure: "evaluate", ml_compare: "evaluate" };
+/** The page of the project where each kind of job shows: every row opens it, whatever the state of the job. */
+const PAGES = {
+  ml_train: "runs",
+  learn_and_suggest: "runs",
+  ml_export_model: "versions",
+  import_images: "data",
+  export_dataset: "data",
+  ml_predict: "data",
+  ml_apply_model: "data",
+  box_accept_likely: "data",
+  mask_accept_likely: "data",
+  text_search: "data",
+  ml_embed: "curation",
+  curation_map: "curation",
+  curation_health: "curation",
+  ml_sam_encode: "label",
+  ml_measure: "evaluate",
+  ml_compare: "evaluate",
+  export_project: "overview",
+  import_project: "overview",
+  example_download: "overview",
+};
+/** The jobs of the application, not of a project: their rows open the components of App settings. */
+const APP_KINDS = ["ml_install_extra", "ml_uninstall_extra", "ml_env_create", "ml_env_rebuild", "ml_env_delete"];
 
 /** @type {Array<Object>} the jobs, as the API gave them (newest first) */
 let jobs = [];
@@ -79,16 +101,25 @@ function rowPhase(job) {
 }
 
 /**
- * Give the address of what a finished job made: its run for a training, else the page of the project it changed.
- * @param {{id: string, kind: string, project: string|null, state: string}} job - the job of the API.
- * @returns {string|null} the address, or null for a job of the application or still running.
+ * Give the address where a job shows, so every row opens it: its run for a training, the page of the project it
+ * changed (running or ended), the project an import of a project made, the components of App settings for a job of
+ * the application.
+ * @param {{id: string, kind: string, project: string|null, state: string, result?: Object}} job - the job of the API.
+ * @returns {string|null} the address, or null for a kind with no page or a project not known.
  */
 export function jobHref(job) {
+  if (APP_KINDS.includes(job.kind)) {
+    return "#/settings/components";
+  }
   const page = PAGES[kindOf(job)];
-  if (!job.project || !page || ACTIVE.includes(job.state)) {
+  const project = job.project ?? job.result?.project ?? null;
+  if (!project || !page) {
     return null;
   }
-  return job.kind === "ml_train" ? modelsHref(job.project, "runs", { run: job.id }) : page === "runs" ? modelsHref(job.project, "runs") : projectHref(job.project, page);
+  if (page === "runs" || page === "versions") {
+    return modelsHref(project, page, job.kind === "ml_train" ? { run: job.id } : {});
+  }
+  return page === "curation" ? projectHref(project, "data", null, null, { tab: "curation" }) : projectHref(project, page);
 }
 
 /**
@@ -125,6 +156,23 @@ function importResult(job) {
 }
 
 /**
+ * Say what a finished export wrote: how many images and the folder, or the file of a whole project.
+ * @param {Object} job - the job of the API.
+ * @returns {string} the text, or "" for a job that is not a finished export.
+ */
+function exportResult(job) {
+  const result = job.result ?? {};
+  if (job.state !== "done" || !["export_dataset", "export_project"].includes(job.kind)) {
+    return "";
+  }
+  if (job.kind === "export_project") {
+    return result.file ? t("ui.activity.result.file", { file: result.file }) : "";
+  }
+  const folder = String(result.folder ?? "").split(/[\\/]/).filter(Boolean).at(-1) ?? "";
+  return t("ui.activity.result.exported", { count: result.counts?.images ?? 0, n: formatNumber(result.counts?.images ?? 0), folder });
+}
+
+/**
  * Say how long a finished job took.
  * @param {{state: string, started?: string|null, finished?: string|null}} job - the job of the API.
  * @returns {string} for example "2 s", or "" when it did not finish or the times are unknown.
@@ -148,6 +196,7 @@ export function jobRow(job) {
   const details = [
     rowPhase(job) ? el("span", { class: "activity-phase muted", text: rowPhase(job) }) : null,
     importResult(job) ? el("span", { class: "activity-phase", text: importResult(job) }) : null,
+    exportResult(job) ? el("span", { class: "activity-phase", text: exportResult(job), title: job.result.folder ?? null }) : null,
     rowDuration(job) ? el("span", { class: "activity-phase muted", text: rowDuration(job) }) : null,
     job.resumed > 0 && ACTIVE.includes(job.state) ? el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") }) : null,
     job.finished ? el("span", { class: "activity-phase muted", text: formatDate(job.finished) }) : null,

@@ -203,22 +203,43 @@ def test_with_nothing_running_the_button_opens_the_page_and_a_failed_read_keeps_
 
 
 @needs_node
-def test_the_address_of_what_a_job_made_depends_on_its_kind_and_state():
+def test_every_row_opens_where_its_job_shows_whatever_its_state():
     shown = dom_run(
         MODULE,
         """
         const of = (kind, state = "done", project = "p0001") => mod.jobHref({ id: "j9", kind, project, state });
-        return [of("ml_train"), of("learn_and_suggest"), of("ml_measure"), of("ml_train", "running"), of("ml_train", "done", null), of("unknown")];
+        return [of("ml_train"), of("learn_and_suggest"), of("ml_measure"), of("ml_train", "running"), of("ml_train", "done", null), of("unknown"),
+          of("ml_embed"), of("curation_map", "queued"), of("ml_install_extra", "done", null), of("ml_export_model"),
+          mod.jobHref({ id: "j9", kind: "import_project", project: null, state: "done", result: { project: "p0007" } })];
         """,
     )
     assert shown == [
         "#/p/p0001/models/runs?run=j9",
         "#/p/p0001/models/runs",
         "#/p/p0001/evaluate",
+        "#/p/p0001/models/runs?run=j9",  # a running training opens its run too
         None,
         None,
-        None,
+        "#/p/p0001/data?tab=curation",
+        "#/p/p0001/data?tab=curation",
+        "#/settings/components",  # a job of the application
+        "#/p/p0001/models/versions",
+        "#/p/p0007/overview",  # the project the import made
     ]
+
+
+def test_a_finished_export_says_how_many_images_it_wrote_and_where():
+    shown = dom_run(
+        MODULE,
+        """
+        const ended = (kind, result) => mod.jobRow({ id: "j9", kind, project: "p0001", state: "done", result });
+        const row = ended("export_dataset", { folder: "/out/coco", counts: { images: 126 } });
+        const archive = ended("export_project", { file: "Parts.zip" });
+        const said = (node) => node.querySelectorAll(".activity-phase").map((span) => [span.textContent, span.title]);
+        return [said(row)[0], said(archive)[0][0]];
+        """,
+    )
+    assert shown == [["ui.activity.result.exported", "/out/coco"], "ui.activity.result.file"]
 
 
 def test_every_state_and_filter_of_the_activity_has_a_text_in_both_languages():

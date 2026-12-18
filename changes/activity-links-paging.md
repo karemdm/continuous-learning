@@ -1,0 +1,1 @@
+- Activity: every row opens the page where its job shows, whatever its state; finished exports say how many images they wrote and where; the pager gains First and Last.
