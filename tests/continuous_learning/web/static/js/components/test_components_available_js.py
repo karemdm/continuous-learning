@@ -48,3 +48,27 @@ def test_an_available_component_shows_its_license_and_source_and_an_install_butt
     assert found["source"] == "https://example.org/g" and found["buttons"] == 1
     assert (found["licence"], found["label"]) == ("ui.components.licence", "ui.components.install_aria")
     assert found["none"] is None  # every component installed: no block at all
+
+
+@needs_node
+def test_used_by_leaves_out_the_families_that_cannot_run_here():
+    found = dom_run(MODULE, SETUP + "return mod.runnable(families).map((family) => family.id);")
+    assert found == ["f1", "f3", "f5"]
+
+
+@needs_node
+def test_available_rows_are_sorted_by_the_name_a_person_sees_and_laid_out_as_component_rows():
+    found = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const more = [...families, { id: "f6", name: { en: "Foxtrot" }, functionality: "detection", extra: "owl", status: "needs_extra", can_install: true, missing: ["x"] }];
+        const names = { rfdetr: "Zulu", owl: "Alpha" };
+        const block = mod.availableBlock(ml, more, { nameOf: (extra) => names[extra], reload: () => {}, signal: new AbortController().signal });
+        const rows = [...block.querySelectorAll(".storage-row")];
+        return { order: rows.map((row) => row.dataset.extra), layout: rows.every((row) => row.classList.contains("component-row")),
+          bold: rows.map((row) => row.querySelector(".component-name").textContent) };
+        """,
+    )
+    assert found["order"] == ["owl", "rfdetr"] and found["layout"]
+    assert found["bold"] == ["Alpha", "Zulu"]

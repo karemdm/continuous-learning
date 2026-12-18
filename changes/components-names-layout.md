@@ -1,0 +1,1 @@
+- Components have one naming rule (what they are, never a family name), are sorted by the name shown, leave families that cannot run here out of "Used by", and keep the action in a fixed column.

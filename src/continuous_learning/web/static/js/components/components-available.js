@@ -35,12 +35,21 @@ export function availableComponents(env, catalogue) {
 }
 
 /**
+ * Keep the families that can run here: one this device cannot run (`not_available`) is not counted in "Used by".
+ * @param {Array<Object>} families - families of the catalogue.
+ * @returns {Array<Object>} the others, in the same order.
+ */
+export function runnable(families) {
+  return families.filter((family) => family.status !== "not_available");
+}
+
+/**
  * Say which families use a component, short.
  * @param {Array<Object>} families - the families of the component.
  * @returns {string} "Used by: A, B" or "Used by: A, B, C and 2 more".
  */
 function usedBy(families) {
-  const names = families.map((family) => localized(family.name));
+  const names = runnable(families).map((family) => localized(family.name));
   const shown = names.slice(0, SHOWN_FAMILIES).join(", ");
   return names.length > SHOWN_FAMILIES
     ? t("ui.components.used_by_more", { names: shown, count: names.length - SHOWN_FAMILIES })
@@ -87,11 +96,11 @@ export function licenceLine(facts) {
  */
 function availableRow(item, env, { nameOf, reload, signal }) {
   const facts = componentFacts(env, item.extra);
-  const component = { name: nameOf(item.extra), licences: facts.licences, families: item.families.map((family) => localized(family.name)) };
+  const component = { name: nameOf(item.extra), licences: facts.licences, families: runnable(item.families).map((family) => localized(family.name)) };
   return el(
     "li",
-    { class: "storage-row", "data-extra": item.extra, "data-available": "" },
-    el("span", { class: "storage-name" }, el("span", { text: component.name }), el("span", { class: "muted", text: usedBy(item.families) }), licenceLine(facts)),
+    { class: "storage-row component-row", "data-extra": item.extra, "data-available": "" },
+    el("span", { class: "storage-name" }, el("span", { class: "component-name", text: component.name }), el("span", { class: "muted", text: usedBy(item.families) }), licenceLine(facts)),
     createInstallBox({ family: item.missing, onInstalled: reload, signal, component }),
   );
 }
@@ -101,10 +110,11 @@ function availableRow(item, env, { nameOf, reload, signal }) {
  * @param {Object} env - the `ml` part of `GET /api/envs`.
  * @param {Array<Object>} catalogue - the families of the catalogue.
  * @param {Object} options - see `availableRow`.
- * @returns {HTMLElement|null} the section, or null when every component is installed.
+ * @returns {HTMLElement|null} the section, its rows sorted by the name a person sees, or null when every component is
+ *   installed.
  */
 export function availableBlock(env, catalogue, options) {
-  const items = availableComponents(env, catalogue);
+  const items = availableComponents(env, catalogue).sort((a, b) => options.nameOf(a.extra).localeCompare(options.nameOf(b.extra)));
   if (items.length === 0) {
     return null;
   }
