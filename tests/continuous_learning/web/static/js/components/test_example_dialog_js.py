@@ -94,3 +94,12 @@ def test_every_job_has_its_cancelling_words():
     for lang in ("pt", "en"):
         for key in ("ui.example.progress", "ui.models.compare", "ui.evaluate.box.measure"):
             assert texts(lang)[f"{key}_cancelling" if key.endswith("measure") else f"{key}.cancelling"]
+
+
+def test_the_card_does_not_ask_for_consent_the_dialog_that_shows_the_size_does():
+    for language in ("en", "pt"):
+        words = texts(language)
+        assert words["ui.example.download"] != words["ui.example.consent.accept"]
+    assert (
+        "agree" not in texts("en")["ui.example.intro"] and "concordar" not in texts("pt")["ui.example.intro"]
+    )
