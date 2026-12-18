@@ -15,7 +15,7 @@ import { openResultsDialog } from "../results-dialog.js";
 import { openTrainingSetDialog } from "../training-set-dialog.js";
 import { createMenu } from "../menu.js";
 import { labeledEntry, labeledHint, showReport, startImport, startUpload } from "./data-import.js";
-import { DISMISSED_EXPORT_KEY } from "./data-state.js";
+import { dismissedExportKey } from "./data-state.js";
 
 /**
  * Follow an export until it ends; the card shows every state.
@@ -54,7 +54,7 @@ export function cancelExportJob(s, jobId) {
  * @param {string} jobId - the job.
  */
 export function dismissExport(s, jobId) {
-  writeSetting(DISMISSED_EXPORT_KEY, jobId);
+  writeSetting(dismissedExportKey(s.project.id), jobId);
   s.exportCard.hide();
 }
 

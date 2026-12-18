@@ -165,7 +165,7 @@ def test_the_ids_chip_says_how_many_images_the_link_names_and_can_be_cleared():
 def test_an_import_report_is_shown_until_the_person_leaves_the_data_page():
     library = read_data_page()
     assert 'signal.addEventListener("abort", () => {' in library
-    assert "writeSetting(DISMISSED_KEY, s.shownReport.report.jobId);" in library
+    assert "writeSetting(dismissedKey(s.project.id), s.shownReport.report.jobId);" in library
 
 
 def test_data_shows_no_lagging_counts_while_an_import_runs():

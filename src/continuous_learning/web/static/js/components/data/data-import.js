@@ -20,7 +20,7 @@ import { offerPairedMasks } from "./data-masks.js";
 import { paint, setBusy } from "./data-paint.js";
 import { readReview } from "./data-review.js";
 import { showTab } from "./data-scope.js";
-import { DISMISSED_KEY, landedKey } from "./data-state.js";
+import { dismissedKey, landedKey } from "./data-state.js";
 
 /**
  * Remember, when the person leaves the page, which import report was on screen: it is not there again at the next
@@ -30,7 +30,7 @@ import { DISMISSED_KEY, landedKey } from "./data-state.js";
 export function rememberReport(s) {
   s.signal.addEventListener("abort", () => {
     if (s.shownReport?.report.jobId) {
-      writeSetting(DISMISSED_KEY, s.shownReport.report.jobId);
+      writeSetting(dismissedKey(s.project.id), s.shownReport.report.jobId);
     }
   }, { once: true });
 }
@@ -42,7 +42,7 @@ export function rememberReport(s) {
  */
 function dismissReport(s, report) {
   if (report.jobId) {
-    writeSetting(DISMISSED_KEY, report.jobId);
+    writeSetting(dismissedKey(s.project.id), report.jobId);
   }
   showReport(s, null);
 }
