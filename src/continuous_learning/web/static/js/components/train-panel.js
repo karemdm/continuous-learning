@@ -471,7 +471,7 @@ async function train(s, agreed) {
   const choice = picker.choice();
   const weights = picker.family()?.variants.find((item) => item.id === choice.variant)?.weights ?? null;
   if (!agreed && weights && !weights.cached) {
-    if (!(await askConsent(weights, "ui.models.train.consent_accept", variantLabel(ctx.families, choice.family, choice.variant)))) {
+    if (!(await askConsent(weights, "ui.models.train.consent_accept", weights.label || variantLabel(ctx.families, choice.family, choice.variant)))) {
       return;
     }
     agreed = true;
@@ -488,7 +488,7 @@ async function train(s, agreed) {
     s.queued = false;
     if (cause instanceof ApiError && cause.code === "weights_consent_required") {
       paint(s);
-      if (await askConsent(cause.params, "ui.models.train.consent_accept", variantLabel(ctx.families, choice.family, choice.variant))) {
+      if (await askConsent(cause.params, "ui.models.train.consent_accept", cause.params?.label || variantLabel(ctx.families, choice.family, choice.variant))) {
         await train(s, true);
       }
       return;

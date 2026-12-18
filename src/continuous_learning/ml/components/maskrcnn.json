@@ -14,7 +14,7 @@
   "worker": "../workers/ins_finetune.py",
   "licence": {
     "code": "BSD-3-Clause",
-    "weights": "not stated by torchvision [Verify]",
+    "weights": "not stated by torchvision",
     "source": "https://github.com/pytorch/vision",
     "verified": false
   },
@@ -74,7 +74,7 @@
         "direct": "https://download.pytorch.org/models/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth",
         "sha256": "bf2d0c1efbc936eeee2bc95a48e80ebc86b891f61b0106485937fc29f9315fc0",
         "bytes": 178090079,
-        "licence": "not stated by torchvision [Verify]"
+        "licence": "not stated by torchvision"
       }
     }
   ]

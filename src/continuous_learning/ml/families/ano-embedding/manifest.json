@@ -78,8 +78,8 @@
         ],
         "default": 224,
         "x-label": {
-          "pt": "Tamanho",
-          "en": "Size"
+          "pt": "Tamanho da imagem",
+          "en": "Image size"
         },
         "x-help": {
           "pt": "Lado da imagem que a rede vê. 448 enxerga mais detalhe e custa várias vezes o tempo.",

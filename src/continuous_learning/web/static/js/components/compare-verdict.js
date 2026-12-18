@@ -86,6 +86,23 @@ function pValueText(value) {
 }
 
 /**
+ * Say what the McNemar test adds to the verdict of the macro-F1 interval. It counts right answers, not macro-F1, so
+ * it agrees only when p < 0.05 and it favours the same version; otherwise it does not confirm the difference, or,
+ * with no clear difference, it finds none either or a gap in right answers the interval does not show.
+ * @param {string} verdict - the verdict of the interval (`better` means B is better than A).
+ * @param {{b_only: number, a_only: number, p_value: number}} discordant - the images right for one version only.
+ * @returns {string} the key of the sentence.
+ */
+export function mcnemarKey(verdict, discordant) {
+  const found = discordant.p_value < 0.05;
+  if (verdict === "better" || verdict === "worse") {
+    const favoursB = discordant.b_only > discordant.a_only;
+    return found && favoursB === (verdict === "better") ? "ui.models.compare.mcnemar_agrees" : "ui.models.compare.mcnemar_not_confirmed";
+  }
+  return found ? "ui.models.compare.mcnemar_only_test" : "ui.models.compare.mcnemar_none";
+}
+
+/**
  * Make the line that says how many images kept to measure the comparison left out of both versions because each is
  * nearly the same as an example one of them learned from.
  * @param {Object} result - the answer of `GET .../models/compare` (`similar_to_example`).
@@ -142,7 +159,8 @@ function drawClassVerdict(result, families, cards, classes) {
   const tiles = el("div", { class: "metrics" }, side(result.a, cardOf(a)), side(result.b, cardOf(b)), tile(t("ui.models.compare.n"), formatNumber(result.n), t("ui.models.compare.groups", { groups: formatNumber(result.groups) })));
   const names = new Map(classes.map((item) => [item.id, item.name]));
   if (result.discordant) {
-    lines.push(el("p", { class: "muted", text: t("ui.models.compare.mcnemar", { a: formatNumber(result.discordant.a_only), b: formatNumber(result.discordant.b_only), an: a, bn: b, p: pValueText(result.discordant.p_value) }) }));
+    const counts = t("ui.models.compare.mcnemar", { a: formatNumber(result.discordant.a_only), b: formatNumber(result.discordant.b_only), an: a, bn: b, p: pValueText(result.discordant.p_value) });
+    lines.push(el("p", { class: "muted", text: `${counts} ${t(mcnemarKey(result.verdict, result.discordant))}` }));
   }
   const below = new Set(classesBelowFloor(result.classes, result.floor));
   const rows = result.classes.map((item) => el("tr", {}, el("td", { text: className(names, item.class) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: below.has(item.class) ? t("ui.models.compare.below", { floor: result.floor }) : "" })));

@@ -23,7 +23,7 @@
   ],
   "licence": {
     "code": "BSD-3-Clause",
-    "weights": "not stated by torchvision [Verify]",
+    "weights": "not stated by torchvision",
     "kind": "custom",
     "gated": false,
     "research_only": false,

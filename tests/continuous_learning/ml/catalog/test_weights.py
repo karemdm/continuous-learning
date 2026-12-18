@@ -19,6 +19,7 @@ from continuous_learning.ml.catalog.weights import (
     ensure_weights,
     is_cached,
     missing_weights,
+    model_name,
     require_code_consent,
     require_consent,
     require_consent_all,
@@ -279,3 +280,19 @@ def test_the_consent_names_the_components_as_the_person_knows_them(tmp_path):
         require_consent_all(tmp_path, parts, consent=False)
     label = raised.value.params["label"]
     assert label.count(" + ") == 1 and "dinov2" not in label and "vits14" not in label
+
+
+@pytest.mark.parametrize(
+    ("component", "variant", "name"),
+    [
+        ("siglip2", "vitb16", "SigLIP 2 ViT-B/16"),
+        ("dinov2", "vits14", "DINOv2 ViT-S/14"),
+        ("pe", None, "Perception Encoder Core ViT-T/16 384"),
+        ("bioclip", "bioclip-vitb16", "BioCLIP ViT-B/16"),
+        ("tips", "tipsv1-s14", "TIPS S/14"),
+    ],
+)
+def test_a_model_is_named_with_its_size_never_by_the_size_alone(component, variant, name):
+    found = Components().get(component)
+    chosen = next(item for item in found.variants if variant in (None, item.id))
+    assert model_name(found, chosen) == name

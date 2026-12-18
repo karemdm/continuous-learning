@@ -452,7 +452,7 @@ async function start(s, consent, again = false) {
       paint(s);
       const chosen = panelOptions(s);
       const weights = error.code === "weights_consent_required";
-      if (await (weights ? askConsent(error.params, "ui.learn.consent.accept", variantLabel(s.families, chosen.family, chosen.variant)) : askLearnAgain(error.params))) {
+      if (await (weights ? askConsent(error.params, "ui.learn.consent.accept", error.params?.label || variantLabel(s.families, chosen.family, chosen.variant)) : askLearnAgain(error.params))) {
         await start(s, consent || weights, again || !weights);
       }
       return;

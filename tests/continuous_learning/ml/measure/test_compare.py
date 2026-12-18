@@ -85,6 +85,7 @@ def test_exact_mcnemar_matches_hand_computed_values():
     assert cmp.mcnemar_exact(3, 3) == 1.0
     assert cmp.mcnemar_exact(2, 8) == pytest.approx(2 * 56 / 1024)
     assert cmp.mcnemar_exact(8, 2) == cmp.mcnemar_exact(2, 8)
+    assert cmp.mcnemar_exact(3, 11) == pytest.approx(2 * 470 / 2**14)  # 0.0574: not below 0.05
 
 
 def test_exact_mcnemar_holds_for_more_discordant_images_than_a_float_power_of_two_allows():
