@@ -6,6 +6,7 @@ import pytest
 
 from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.data.groups import save_groups
 from continuous_learning.data.media.exclusions import Exclusions
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation.roles import record_role_change
@@ -222,3 +223,10 @@ def test_measuring_again_takes_the_set_of_that_moment_as_its_basis(tmp_path):
     assert read_card(tmp_path, 1)["measure_not_comparable"] == ["exclusions"]
     write_measure(tmp_path, 1, {"summary": 1}, "2026-02-02T00:00:00+00:00")
     assert "measure_not_comparable" not in read_card(tmp_path, 1)
+
+
+def test_a_version_keeps_the_near_duplicate_groups_of_its_examples_and_images_kept_to_measure(tmp_path):
+    save_groups(tmp_path, "fp", 0.95, {"a" * 16: "g1", "c" * 16: "g1", "z" * 16: "g2"})
+    write_card(tmp_path, 1, {"type": "classification"}, ["a" * 16], ["c" * 16, "d" * 16])
+    near = json.loads((version_dir(tmp_path, 1) / "near.json").read_text(encoding="utf-8"))
+    assert near["groups"] == {"a" * 16: "g1", "c" * 16: "g1"}  # only its images; d is its own group

@@ -384,3 +384,17 @@ def test_the_current_version_of_examples_of_classification_suggests_again_for_ne
     assert ENGLISH["ui.models.predict.memory"] not in head_notes
     assert ENGLISH["ui.models.predict.button"] not in bank_buttons
     assert ENGLISH["ui.models.predict.memory"] in bank_notes
+
+
+@needs_node
+def test_a_fine_tune_without_a_likely_level_counts_its_checking_examples():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const card = { number: 12, type: "classification", approach: "finetune", support: { n: 80 }, split: { train: 64, validation: 16 },
+          head: { likely: { status: "too_few_examples", min_support: 30 } }, likely_level: { target: null, level: null } };
+        return mod.likelyUsedNote(card).textContent;
+        """,
+    )
+    assert "(16 " in shown and "80" not in shown

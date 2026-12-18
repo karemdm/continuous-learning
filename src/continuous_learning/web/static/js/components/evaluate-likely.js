@@ -14,7 +14,7 @@ import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { measureStatus } from "../shell/measure.js";
+import { measureStatus, setDiffersText } from "../shell/measure.js";
 import { showToast } from "../shell/toast.js";
 import { ANOMALY } from "../shell/types.js";
 import { drawLikelyChart } from "./likely-chart.js";
@@ -177,7 +177,8 @@ export function drawLikely(s, found) {
   if (found.status !== "measured") {
     return [drawUsed(s), el("p", { class: "muted", text: t("ui.likely.none") })].filter(Boolean);
   }
-  const measured = el("p", { class: "muted", text: t("ui.likely.measured", { count: found.n, shown: found.n }) });
+  const differs = s.type === "classification" ? setDiffersText(s.card?.measure, found.n) : "";
+  const measured = el("p", { class: "muted", text: [t("ui.likely.measured", { count: found.n, shown: found.n }), differs].filter(Boolean).join(" ") });
   return [el("p", { class: "likely-now-line", text: nowText(found, s.type) }), drawUsed(s), drawChosen(s), drawTarget(s, found), drawLikelyChart(found), measured].filter(Boolean);
 }
 

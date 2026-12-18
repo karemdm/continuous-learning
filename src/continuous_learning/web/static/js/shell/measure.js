@@ -298,3 +298,15 @@ export function anomalyLevelNotes(levels) {
   }
   return notes;
 }
+
+/**
+ * Say that a block of Evaluate measured other images than the card of its version: only a version made before it
+ * kept the images it measured reads the images and groups of now, so its n can differ from the card's.
+ * @param {Object|null|undefined} measure - the measure of the card (`n`, a number of images).
+ * @param {number} measured - the images the block measured.
+ * @returns {string} the sentence, or "" when both count the same images (or the card counts no images).
+ */
+export function setDiffersText(measure, measured) {
+  const n = measure?.n;
+  return typeof n === "number" && n !== measured ? t("ui.evaluate.set_differs", { n }) : "";
+}

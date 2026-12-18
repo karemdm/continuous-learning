@@ -37,6 +37,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.exclusions import excluded_in, exclusion_fingerprint
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation.roles import role_changed_at
@@ -48,6 +49,7 @@ MODELS_FOLDER = "models"
 CARD_FILE = "card.json"
 SUPPORT_FILE = "support.json"
 CHECK_FILE = "check.json"
+NEAR_FILE = "near.json"  # the near-duplicate groups of its examples and images kept to measure, as measured
 MEASURE_FILE = "measure.json"
 HEAD_FILE = "head.npz"
 RETIRED_FILE = "retired.json"
@@ -366,7 +368,22 @@ def write_card(
         )
     if check is not None:
         write_json(path.with_name(CHECK_FILE), {"format_version": FORMAT_VERSION, "ids": sorted(check)})
+        write_near(path.with_name(NEAR_FILE), project_dir, [*check, *(support_ids or [])])
     path.with_name(RESERVED_FILE).unlink(missing_ok=True)  # the version is finished
+
+
+def write_near(path: Path, project_dir: Path, ids: Sequence[str]) -> None:
+    """Keep the near-duplicate groups a version was measured with, so a later embedding does not change them.
+
+    Args:
+        path: the file (``near.json`` next to the card).
+        project_dir: the project folder (its groups now are the ones the learning just used).
+        ids: the images kept to measure and the examples of the version.
+    """
+    found = load_groups(project_dir)
+    by_image = {} if found is None else found.by_image
+    kept = {image_id: by_image[image_id] for image_id in sorted(set(ids)) if image_id in by_image}
+    write_json(path, {"format_version": FORMAT_VERSION, "groups": kept})
 
 
 def read_support(project_dir: Path, number: int) -> list[str] | None:

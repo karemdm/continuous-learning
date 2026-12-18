@@ -1,0 +1,3 @@
+- Every block of Evaluate reads the images a version was measured on: By group and the Likely curve keep the images kept to measure and the near-duplicate groups of when the version learned.
+- A learned class with no box kept to measure is listed at 0 and the version gets no headline mAP50; Train names such classes.
+- A fine-tune without a Likely level counts its checking examples, and the precision-recall curve says it pools every class.

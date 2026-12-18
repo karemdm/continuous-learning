@@ -141,3 +141,13 @@ def test_the_anomaly_card_says_how_the_threshold_was_chosen_and_when_no_answer_i
     assert found[4] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_no_likely"]
     assert found[5] == ["ui.models.card.anomaly_threshold", "ui.models.card.anomaly_overlap"]
     assert found[6] == ["ui.models.card.anomaly_threshold"]
+
+
+@needs_node
+def test_a_block_that_measured_other_images_than_the_card_says_so():
+    expression = (
+        "[setDiffersText({n: 101}, 133), setDiffersText({n: 101}, 101),"
+        " setDiffersText({n: {images: 31}}, 40), setDiffersText(null, 4)]"
+    )
+    found = node_json(("shell", "measure.js"), "setDiffersText", expression)
+    assert found == ["ui.evaluate.set_differs", "", "", ""]

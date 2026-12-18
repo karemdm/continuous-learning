@@ -242,12 +242,13 @@ function shownNote(card, suggesting) {
 
 /**
  * Say which Likely level a version used: the one of the target chosen on an earlier version, or its own (with the
- * reason when a target could not be used).
+ * reason when a target could not be used). A fine-tune counts its checking examples, the ones it sets the level on.
  * @param {Object} card - the version card.
  * @returns {HTMLElement|null} the line, or null for a card made before the level was kept.
  */
 export function likelyUsedNote(card) {
-  const own = card.head?.likely ? { ...card.head.likely, examples: card.support?.n ?? 0 } : null;
+  const checking = card.approach === "finetune" && typeof card.split?.validation === "number";  // a fine-tune sets it on its checking examples
+  const own = card.head?.likely ? { ...card.head.likely, examples: checking ? card.split.validation : card.support?.n ?? 0, checking } : null;
   const text = usedText(card.number, card.likely_level, card.type, own);
   return text ? el("p", { class: "muted likely-used", text }) : null;
 }

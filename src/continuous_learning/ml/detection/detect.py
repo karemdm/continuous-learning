@@ -373,6 +373,7 @@ def measure_version(run: DetectRun) -> None:
         run.groups,
         choice.score_threshold,
         list(run.by_image),
+        classes=list(run.support.classes),
     )
 
 

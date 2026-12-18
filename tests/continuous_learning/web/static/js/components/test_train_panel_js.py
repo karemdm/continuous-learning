@@ -320,3 +320,12 @@ def test_a_running_job_keeps_the_chooser_instead_of_the_short_start():
         """,
     )
     assert shown == [False, True]
+
+
+@needs_node
+def test_the_classes_with_examples_but_nothing_kept_to_measure_are_named():
+    classes = "[{id: 'c1', name: 'person'}, {id: 'c2', name: 'car'}, {id: 'c3', name: 'bus'}]"
+    expression = f"classesNotKept({classes}, {{c1: 30, c2: 12}}, {{c1: 31, c2: 0, c3: 0}})"
+    assert node_json(MODULE, "classesNotKept", expression) == ["car"]
+    for language in ("en", "pt"):
+        assert "{classes}" in texts(language)["ui.models.train.reference_missing"]

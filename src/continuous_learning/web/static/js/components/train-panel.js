@@ -13,7 +13,7 @@
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { BOXES_UNIT, OBJECTS_UNIT, deviceKind, licenceName, runsAsTraining, variantLabel } from "../shell/families.js";
-import { formatDuration, formatNumber } from "../shell/format.js";
+import { formatDuration, formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
@@ -245,6 +245,18 @@ function showInProgress(s) {
 }
 
 /**
+ * Name the classes that have examples but no image kept to measure: the version cannot measure them, so it gets no
+ * headline number until some are reserved.
+ * @param {Array<{id: string, name: string}>} classes - the classes of the type.
+ * @param {Object} examples - the examples per class id.
+ * @param {Object} [reference] - the images kept to measure per class id.
+ * @returns {Array<string>} the names, in the order of the classes.
+ */
+export function classesNotKept(classes, examples, reference = {}) {
+  return classes.filter((item) => (examples?.[item.id] ?? 0) > 0 && (reference?.[item.id] ?? 0) === 0).map((item) => item.name);
+}
+
+/**
  * Draw the examples the run learns from, the line of the reference and the images left out.
  * @param {Object} s - the state of the panel.
  * @param {Object} state - the learn state of the type.
@@ -262,7 +274,9 @@ function paintExamples(s, state, words, boxes, total) {
     examples.children[0].after(el("p", { class: "muted", text: state.new_since_last > 0 ? again : t(boxes ? "ui.models.train.again_none_images" : "ui.learn.again.none", { model: state.latest }) }));
   }
   const ref = ctx.reference;
-  s.reference.replaceChildren(...(ref && ref.total > 0 ? [t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) })] : [t("ui.models.train.no_reference"), " ", reserveLink()]));
+  const missing = ref && ref.total > 0 ? classesNotKept(s.project.classes, state.per_class, ref.per_class) : [];
+  const gap = missing.length > 0 ? [" ", t("ui.models.train.reference_missing", { count: missing.length, classes: formatList(missing) }), " ", reserveLink()] : [];
+  s.reference.replaceChildren(...(ref && ref.total > 0 ? [t("ui.models.train.reference", { count: ref.total, shown: formatNumber(ref.total) }), ...gap] : [t("ui.models.train.no_reference"), " ", reserveLink()]));
   s.leftOut.hidden = !(ctx.inProgress > 0);
   s.leftOut.replaceChildren(t("ui.models.train.in_progress", { count: ctx.inProgress, shown: formatNumber(ctx.inProgress) }), " ", el("button", { type: "button", class: "btn btn-link btn-sm", text: t("ui.models.train.in_progress_show"), onclick: () => showInProgress(s) }));
 }
