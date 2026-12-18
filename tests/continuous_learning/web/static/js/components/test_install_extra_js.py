@@ -295,3 +295,74 @@ def test_the_remove_button_is_named_and_follows_a_removal_already_running():
         "gone": 1,
         "status": "",
     }
+
+
+@needs_node
+def test_a_component_removal_speaks_of_the_component_turns_its_button_off_and_can_be_cancelled():
+    shown = dom_run(
+        MODULE,
+        _remove_page("")
+        + """
+        impact.current = 0;
+        let state = "running";
+        route = (method, path, body) => {
+          if (path === "/api/ml/uninstall" && body.consent === false) return { status: 409, data: { code: "uninstall_consent_required", params: impact } };
+          if (path === "/api/ml/uninstall") return { status: 200, data: { id: "r1" } };
+          if (path === "/api/jobs/r1/cancel") { state = "cancelled"; return { status: 200, data: {} }; }
+          if (path === "/api/jobs/r1") return { status: 200, data: { id: "r1", state } };
+          return { status: 200, data: { jobs: [] } };
+        };
+        const button = document.createElement("button");
+        const r = mod.createRemover({ extra: "ml", name: "Image", families: [family({ extra: "ml" })], status, onRemoved: () => {}, component: true });
+        r.bind(button);
+        const pending = r.remove();
+        await settle();
+        const body = document.querySelector("dialog .form > p").textContent;
+        const items = [...document.querySelectorAll(".learn-consent-facts li")].map((li) => li.textContent);
+        accept();
+        await settle();
+        const during = { disabled: button.disabled, cancel: !r.cancel.hidden };
+        r.cancel.click();
+        await pending;
+        return { body, items, during, after: { disabled: button.disabled, cancel: !r.cancel.hidden }, status: status.textContent,
+          cancelled: posts().includes("/api/jobs/r1/cancel") };
+        """,
+    )
+    assert shown["body"] == "ui.components.remove.body"
+    assert shown["items"][1:2] == ["ui.components.remove.curation"]
+    assert shown["items"][-1] == "ui.components.remove.again"
+    assert shown["during"] == {"disabled": True, "cancel": True}
+    assert shown["after"] == {"disabled": False, "cancel": False}
+    assert shown["status"] == "ui.models.remove.cancelled" and shown["cancelled"] is True
+
+
+@needs_node
+def test_an_install_shows_cancel_while_it_runs_and_ends_canceled():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        let state = "running";
+        route = (method, path) => {
+          if (path === "/api/envs") return { status: 200, data: { ml: { kind: "managed", can_install: true, extras: [] } } };
+          if (path === "/api/jobs") return { status: 200, data: { jobs: [] } };
+          if (path === "/api/ml/install") return { status: 200, data: { id: "j1" } };
+          if (path === "/api/jobs/j1/cancel") { state = "cancelled"; return { status: 200, data: {} }; }
+          if (path === "/api/jobs/j1") return { status: 200, data: { id: "j1", state } };
+          return { status: 200, data: {} };
+        };
+        const box = mod.createInstallBox({ family: family(), onInstalled: () => {} });
+        await settle();
+        const cancel = box.querySelector("[data-cancel-job]");
+        const before = cancel.hidden;
+        box.querySelector("button").click();
+        await settle();
+        accept();
+        await settle();
+        const during = !cancel.hidden;
+        cancel.click();
+        for (let i = 0; i < 80 && state === "cancelled" && !cancel.hidden; i += 1) await new Promise((done) => setTimeout(done, 25));
+        return { before, during, after: cancel.hidden, status: box.querySelector(".install-status").textContent };
+        """,
+    )
+    assert shown == {"before": True, "during": True, "after": True, "status": "ui.models.install.cancelled"}

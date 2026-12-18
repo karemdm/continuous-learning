@@ -271,7 +271,7 @@ def test_rebuilding_asks_first_and_cancelling_the_question_sends_nothing():
     )
     assert dom_run(MODULE, script) == {
         "title": "ui.components.env.rebuild.title",
-        "facts": 2,
+        "facts": 1,  # a rebuild installs the components again: no line about installing them later
         "posts": 0,
         "reloads": 0,
     }
@@ -337,6 +337,40 @@ def test_a_rebuild_that_was_already_running_is_followed_when_the_page_opens():
     """
     )
     assert dom_run(MODULE, script) == {"polled": True, "reloads": 1}
+
+
+@needs_node
+def test_while_the_environment_changes_the_rows_are_off_with_the_reason_and_cancel_shows():
+    script = (
+        SETUP
+        + """
+    ml = { ...ml, extras: [{ id: "ml", families: ["f1"], removable: true, shared_with: [] }] };
+    families = [...families,
+      { id: "f3", name: { en: "Gamma" }, extra: "sam", status: "needs_extra", can_install: true }];
+    jobs = [{ id: "e9", kind: "ml_env_rebuild", state: "running" }];
+    let state = "running";
+    job = (path) => {
+      state = path.endsWith("/cancel") ? "cancelled" : state;
+      return { id: "e9", state };
+    };
+    const { env, page } = await load();
+    for (let i = 0; i < 6; i += 1) await tick();
+    const rowButtons = () => [...page.querySelectorAll("[data-component], .install-box > button")]
+      .filter((b) => !b.hasAttribute("data-cancel-job"));
+    const cancel = env.querySelector("[data-cancel-job]");
+    const during = { off: rowButtons().map((b) => [b.disabled, b.title]), cancel: !cancel.hidden };
+    cancel.click();
+    for (let i = 0; i < 80 && !cancel.hidden; i += 1) await new Promise((done) => setTimeout(done, 25));
+    const status = env.querySelector(".install-status").textContent;
+    return { during, after: rowButtons().map((b) => b.disabled), status };
+    """
+    )
+    found = dom_run(MODULE, script)
+    assert found["during"] == {
+        "off": [[True, "ui.components.env_busy"], [True, "ui.components.env_busy"]],
+        "cancel": True,
+    }
+    assert found["after"] == [False, False] and found["status"] == "ui.components.env.cancelled"
 
 
 @needs_node
