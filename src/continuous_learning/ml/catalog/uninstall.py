@@ -41,7 +41,7 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.install import follow_pip
 from continuous_learning.ml.core.runner import mask_secrets
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
-from continuous_learning.ml.envs.envs import env_dir, forget_extra, managed_python, read_state
+from continuous_learning.ml.envs.envs import env_dir, forget_extra, managed_python, read_state, same_python
 from continuous_learning.ml.envs.files import safe_env_dir, stop_env_processes
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.ml.versions.versions import read_current
@@ -196,7 +196,7 @@ def check_uninstall(root: Path, setting: Path | None, python: Path, extra: str) 
     if extra not in EXTRA_REQUIREMENTS:
         raise InvalidRequest("extra")
     managed = managed_python(root)
-    if setting is not None or managed is None or managed != python:
+    if setting is not None or managed is None or not same_python(managed, python):
         raise MlEnvExternal
     if extra not in read_state(env_dir(root)).extras:
         raise InvalidRequest("extra")

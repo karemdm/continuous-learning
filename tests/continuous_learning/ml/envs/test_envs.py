@@ -34,6 +34,7 @@ from continuous_learning.ml.envs.envs import (
     removable_extras,
     resolve_ml_python,
     run_create,
+    same_python,
     submit_create,
     torch_index,
     venv_python,
@@ -173,6 +174,17 @@ def test_the_kind_of_environment(tmp_path):
     assert env_kind(python, None, tmp_path) == "managed"
     assert env_kind(SERVER, None, tmp_path) == "server"
     assert env_kind(python, python, tmp_path) == "external"
+
+
+def test_the_managed_environment_is_found_whatever_the_spelling_of_its_python(tmp_path, monkeypatch):
+    python = fake_venv(env_dir(tmp_path))
+    other = python.parent / ".." / python.parent.name / python.name
+    monkeypatch.chdir(tmp_path)
+    relative = python.relative_to(tmp_path)
+    assert env_kind(other, None, tmp_path) == "managed"
+    assert env_kind(relative, None, tmp_path) == "managed"
+    assert install_target(other, tmp_path).managed is True
+    assert not same_python(python, tmp_path / "missing")
 
 
 def test_only_a_venv_with_pip_receives_packages(tmp_path):
