@@ -1,0 +1,1 @@
+- CLI: a learn round whose family lacks its component names the component and where to install it in the app, instead of pointing to a button; the families listed after a wrong --family leave out the test ones unless the server offers them.

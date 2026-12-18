@@ -6,6 +6,7 @@ from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.runner import project_options, run_command
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.errors_ml import FamilyNotOfType
+from continuous_learning.ml.catalog.families import TEST_PREFIX
 
 DEFAULT_TYPE = "classification"
 TRAINED_FAMILIES = {  # boxes and shapes learn through a training job (``POST .../train``), with a family
@@ -78,10 +79,13 @@ def family_of(transport: Transport, annotation_type: str, family_id: str) -> dic
         The family as ``GET /api/families`` gives it.
 
     Raises:
-        FamilyNotOfType: if the type has no family with that id; the error lists the ones it has.
+        FamilyNotOfType: if the type has no family with that id; the error lists the ones it has. The test
+            families (``fake-*``) count only when the server offers them, as on the screens.
     """
     answer = transport.call("GET", f"/api/families?functionality={annotation_type}")
-    families = answer.get("families", []) if isinstance(answer, dict) else []
+    listed = answer.get("families", []) if isinstance(answer, dict) else []
+    tests = isinstance(answer, dict) and bool(answer.get("test_families"))
+    families = [item for item in listed if tests or not str(item.get("id", "")).startswith(TEST_PREFIX)]
     found = next((item for item in families if item.get("id") == family_id), None)
     if found is None:
         names = ", ".join(sorted(str(item.get("id")) for item in families))
