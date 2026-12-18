@@ -6,6 +6,7 @@
  * @module shell/image-filter
  */
 
+import { sectionHref } from "./current-project.js";
 import { readQuery, withQueryKey } from "./routes.js";
 
 /** The most classes one filter holds (the server refuses more with 422). */
@@ -290,6 +291,16 @@ let requestedReview = null;
  */
 export function requestReview(projectId, review) {
   requestedReview = { projectId, review };
+}
+
+/**
+ * Open one image on the Label screen: its task, every image listed and that one selected.
+ * @param {string} projectId - the project.
+ * @param {{id: string, task?: number|null}} image - the image.
+ */
+export function openImageInLabel(projectId, image) {
+  requestReview(projectId, { segment: null, level: null, includeReference: false, imageId: image.id });
+  window.location.hash = sectionHref("label", image.task ?? null);
 }
 
 /**
