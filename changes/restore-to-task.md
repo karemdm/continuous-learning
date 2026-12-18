@@ -1,0 +1,1 @@
+- Restoring images from the trash puts them back in the task and job they were in; images whose task is gone go together into one task named "Restored from trash".

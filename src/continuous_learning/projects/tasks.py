@@ -31,7 +31,7 @@ Rules:
 - A job has a state the person marks (``new``, ``in_progress``, ``done``; see ``task_edits.py``).
 """
 
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -58,12 +58,17 @@ from continuous_learning.projects.task_models import (
     check_job_size,
     clean_task_name,
     default_name,
+    into_job,
     job_of,
+    jobs_of,
     task_key,
     unique_name,
     with_task_images,
     without_task_images,
 )
+
+RESTORED_NAME = "Restored from trash"
+
 
 Dropper = Callable[[str, Sequence[str]], Sequence[str]]
 """Takes images out of a project (the project id and the image ids) and gives back the ids it took."""
@@ -457,6 +462,53 @@ class Tasks:
             kept = [task for task in kept if task.images]
             if len(kept) != len(state.tasks) or gone & state.placed:
                 self.save(project_id, state.next_id, tuple(kept))
+
+    def places(self, project_id: str, image_ids: Collection[str]) -> dict[str, tuple[int, str]]:
+        """Tell where each image is, so that the image trash can put it back there.
+
+        Args:
+            project_id: the project id.
+            image_ids: the images about to leave.
+
+        Returns:
+            By image id: its task id and an image of its job that stays (empty when the whole job leaves);
+            an image in no task is not listed.
+        """
+        found: dict[str, tuple[int, str]] = {}
+        with self.projects.lock(project_id):
+            for task in self.state(project_id).tasks:
+                for job in jobs_of(task):
+                    anchor = next((item for item in job.images if item not in image_ids), "")
+                    found.update((item, (task.id, anchor)) for item in job.images if item in image_ids)
+        return found
+
+    def put_back(
+        self, project_id: str, image_ids: Sequence[str], places: Mapping[str, tuple[int, str]]
+    ) -> None:
+        """Put restored images back in the job they were in (the end of the task when that job is gone).
+
+        Images whose task is gone (or that had none) go together into one new task named ``RESTORED_NAME``.
+
+        Args:
+            project_id: the project id.
+            image_ids: the images that are back in the project, in order.
+            places: where each image was when it left (``places``).
+        """
+        with self.projects.lock(project_id):
+            state = self.state(project_id, registering=image_ids)
+            tasks = {task.id: task for task in state.tasks}
+            homeless: list[str] = []
+            for item in (item for item in image_ids if item not in state.placed):
+                task_id, anchor = places.get(item, (0, ""))
+                if task_id in tasks:
+                    tasks[task_id] = into_job(tasks[task_id], anchor, [item])
+                else:
+                    homeless.append(item)
+            changed = tuple(tasks.values())
+            if homeless:
+                name = unique_name(RESTORED_NAME, changed)
+                changed = (*changed, Task(state.next_id, name, utc_now(), None, tuple(homeless)))
+            self.save(project_id, state.next_id + (1 if homeless else 0), changed)
 
     # -- inside ------------------------------------------------------------------------------------
     def _ensure_free(self, project_id: str, name: str, own_id: int | None = None) -> None:
