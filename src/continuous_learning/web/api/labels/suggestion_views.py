@@ -5,6 +5,7 @@ from typing import Any
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.review import standing_rejections
 from continuous_learning.labeling.classes.constants import (
@@ -30,6 +31,20 @@ from continuous_learning.web.api.labels.suggestion_schemas import (
 from continuous_learning.web.api.models.learn_schemas import NearOut, TopOut
 
 SCOPE_TYPES = BOX_TYPES | SHAPE_TYPES  # the types whose suggestions a scope can count, sample and accept
+SCOPE_NAMES = ", ".join(sorted(SCOPE_TYPES))  # what ``type_not_available`` names for another type
+
+
+def require_scope_type(annotation_type: str) -> None:
+    """Refuse a type whose suggestions are not boxes or shapes (a classification has no such scope).
+
+    Args:
+        annotation_type: the annotation type.
+
+    Raises:
+        TypeNotAvailable: if the type is not of boxes or of polygons and masks.
+    """
+    if annotation_type not in SCOPE_TYPES:
+        raise TypeNotAvailable(annotation_type, SCOPE_NAMES)
 
 
 def likely_of(project_dir: Path, number: int | None) -> BoxLikelyOut | None:
@@ -210,10 +225,12 @@ def scope_pool(
         ``[(image_id, suggestions)]``.
 
     Raises:
-        InvalidRequest: if the type is not of boxes or of masks, or ``job`` comes without ``task``.
+        TypeNotAvailable: if the type is not of boxes or of masks.
+        InvalidRequest: if ``job`` comes without ``task``.
     """
-    if annotation_type not in SCOPE_TYPES or (job is not None and task is None):
-        raise InvalidRequest("annotation_type" if annotation_type not in SCOPE_TYPES else "job")
+    require_scope_type(annotation_type)
+    if job is not None and task is None:
+        raise InvalidRequest("job")
     only = None if task is None else tasks.image_ids(project_id, task, job)
     if annotation_type in SHAPE_TYPES:
         return labels.pending_mask_suggestions(project_id, annotation_type, only)

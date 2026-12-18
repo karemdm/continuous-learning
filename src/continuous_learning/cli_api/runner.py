@@ -25,6 +25,12 @@ NEXT_STEP = {
         "en": "Run again with --download to download them.",
         "pt": "Rode de novo com --download para baixá-los.",
     },
+    "nothing_new": {
+        "en": "In the terminal: learn --again adds a copy of m{model} that suggests for the images added"
+        " since.",
+        "pt": "No terminal: learn --again adiciona uma cópia da m{model} que sugere para as imagens"
+        " adicionadas depois.",
+    },
 }
 # instead, when the licence of what is downloaded allows research and other non-commercial use only
 NON_COMMERCIAL_STEP = {
@@ -109,7 +115,8 @@ def fail(error: ApiError | AppError, language: str, as_json: bool) -> int:
                 key: line.format(url=params.get("licence_url", ""))
                 for key, line in NON_COMMERCIAL_STEP.items()
             }
-        print(f"{text}\n{step.get(language, step['en'])}" if step else text, file=sys.stderr)
+        line = step.get(language, step["en"]).format(**params) if step else ""
+        print(f"{text}\n{line}" if step else text, file=sys.stderr)
     return FAILED
 
 

@@ -140,8 +140,11 @@ def boxes_project(client, tmp_path, make_image):
 def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, make_image):
     pid, ids = boxes_project(client, tmp_path, make_image)
     base = f"/api/projects/{pid}{BOXES}"
-    refused = client.post(f"{base}/train", json={"device": "cpu"})
-    assert refused.status_code == 422 and refused.json()["code"] == "family_not_trainable"
+    refused = client.post(f"{base}/train", json={"family": "cls-finetune-timm", "device": "cpu"})
+    assert refused.status_code == 422 and refused.json()["code"] == "family_not_of_type"
+    assert "det-matching-ntt" in refused.json()["params"]["families"]  # names the families of the type
+    default = client.post(f"{base}/train", json={"device": "cpu"}).json()
+    assert default.get("code") not in ("family_not_of_type", "family_not_trainable"), default
     response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
     assert response.status_code == 202, response.json()
     job = poll(client, response.json()["id"])
@@ -208,7 +211,7 @@ def test_segmentation_learns_is_made_current_and_predicts_through_the_routes(cli
     before = client.get(f"{base}/models").json()
     assert before["models"] == [] and before["state"]["unit"] == "objects" and before["state"]["can_learn"]
     refused = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
-    assert refused.status_code == 422 and refused.json()["code"] == "family_not_trainable"
+    assert refused.status_code == 422 and refused.json()["code"] == "family_not_of_type"
     response = client.post(f"{base}/train", json={"family": "fake-instance", "device": "cpu"})
     assert response.status_code == 202, response.json()
     assert poll(client, response.json()["id"])["state"] == "done"

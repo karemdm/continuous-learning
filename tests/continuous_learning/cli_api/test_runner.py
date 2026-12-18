@@ -63,3 +63,10 @@ def test_a_non_commercial_licence_is_named_with_its_page_before_the_flag_that_ac
     last = capsys.readouterr().err.splitlines()[-1]
     assert "não comerciais (https://github.com/org/net/blob/abc/LICENSE.md)" in last
     assert last.endswith("--download para aceitá-la e baixá-los.")
+
+
+def test_nothing_new_names_what_to_run_in_the_terminal(capsys):
+    refusal = ApiError(409, "nothing_new", "Nothing new to learn.", {"model": 3})
+    assert fail(refusal, "en", False) == 1
+    last = capsys.readouterr().err.splitlines()[-1]
+    assert "learn --again" in last and "m3" in last  # not a button of the app

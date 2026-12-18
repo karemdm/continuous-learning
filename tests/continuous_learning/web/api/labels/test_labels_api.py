@@ -726,7 +726,10 @@ def test_the_summary_and_the_sample_of_suggested_boxes(client, pid, ids, boxes):
     assert {"image_id", "id", "class_id", "bbox"} <= set(first["boxes"][0])
     assert client.get(f"{types}/sample", params={"level": "likely", "n": 0}).status_code == 422
     assert client.get(f"{types}/sample", params={"level": "dont_know"}).status_code == 422
-    assert client.get(f"/api/projects/{pid}/types/classification/suggestions/summary").status_code == 422
+    flat = client.get(f"/api/projects/{pid}/types/classification/suggestions/summary")
+    assert (
+        flat.status_code == 422 and flat.json()["code"] == "type_not_available"
+    )  # not "check annotation_type"
     assert client.get(f"{types}/summary", params={"job": 1}).status_code == 422
 
 
@@ -736,7 +739,7 @@ def test_the_bound_of_a_checked_sample_follows_the_count_of_wrong_boxes(client, 
     assert client.get(f"{types}/bound", params={"checked": 30, "wrong": 1}).json()["k"] == 5
     assert client.get(f"{types}/bound", params={"checked": 3, "wrong": 4}).status_code == 422
     flat = f"/api/projects/{pid}/types/classification/suggestions/bound"
-    assert client.get(flat, params={"checked": 3}).status_code == 422
+    assert client.get(flat, params={"checked": 3}).json()["code"] == "type_not_available"
 
 
 def test_accept_likely_is_a_light_job_that_writes_a_batch_and_never_the_uncertain_boxes(
@@ -755,7 +758,7 @@ def test_accept_likely_is_a_light_job_that_writes_a_batch_and_never_the_uncertai
     assert [item["id"] for item in client.get(f"{types}/{ids[0]}").json()["boxes"]] == ["s1"]
     assert client.post(f"{types}/accept-likely", json={"job": 1}).status_code == 422
     flat = f"/api/projects/{pid}/types/classification/suggestions/accept-likely"
-    assert client.post(flat, json={}).status_code == 422
+    assert client.post(flat, json={}).json()["code"] == "type_not_available"
 
 
 def test_rejected_boxes_does_not_count_a_rejection_the_person_forgot(client, pid, ids, boxes):

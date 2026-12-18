@@ -17,7 +17,13 @@ from continuous_learning.core.errors_ml import RunNotFound
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.storage import utc_now
 from continuous_learning.core.system_folders import ensure_confirmed
-from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
+from continuous_learning.labeling.classes.constants import (
+    BOX_TYPES,
+    CLASSIFIER_TYPES,
+    OBJECT_TYPES,
+    SHAPE_TYPES,
+)
+from continuous_learning.ml.catalog.family_type import check_family_type, default_trainer
 from continuous_learning.ml.core.delete import delete_version, version_impact
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure
@@ -99,9 +105,14 @@ def train(
         202 with the queued ``ml_train`` job (its history per epoch is in ``GET .../runs``); 404
         ``project_not_found``, ``type_not_found`` or ``family_not_found``; 409 ``not_enough_examples``,
         ``weights_consent_required``, ``family_not_installed``, ``family_device_not_supported`` or
-        ``device_unavailable``; 422 ``family_not_trainable``, ``family_params_invalid``,
-        ``family_param_out_of_range`` or ``type_not_available``; 503 ``ml_python_unavailable``.
+        ``device_unavailable``; 422 ``family_not_of_type`` (a family of another type),
+        ``family_not_trainable``, ``family_params_invalid``, ``family_param_out_of_range`` or
+        ``type_not_available``; 503 ``ml_python_unavailable``. With no family the type trains with its
+        default trainer.
     """
+    family = body.family or default_trainer(annotation_type)
+    if annotation_type in CLASSIFIER_TYPES | OBJECT_TYPES:
+        check_family_type(families, family, annotation_type)  # a family of another type says so
     if annotation_type in SHAPE_TYPES:
         return job_out(
             segment.submit_train(
@@ -112,7 +123,7 @@ def train(
                 devices,
                 project_id,
                 annotation_type,
-                body.family,
+                family,
                 body.variant,
                 body.device,
                 body.params,
@@ -128,7 +139,7 @@ def train(
             devices,
             project_id,
             annotation_type,
-            body.family,
+            family,
             body.variant,
             body.device,
             body.params,
@@ -145,7 +156,7 @@ def train(
         devices,
         project_id,
         annotation_type,
-        body.family,
+        family,
         body.variant,
         body.device,
         body.params,

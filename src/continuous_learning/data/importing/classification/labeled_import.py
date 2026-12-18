@@ -175,10 +175,11 @@ def _label_all(
 
     Returns:
         The counts by outcome (``set``, ``replaced``, ``kept``, ``same`` for the images that teach;
-        ``in_import`` and ``unlabeled``, the images imported with no label; ``taught`` and ``reference``,
-        the split; ``to_label`` and ``pending``, the images that get a class and the ones a cancel left
-        without it), the conflicts (all of them), True when the job was cancelled before every image was
-        labelled and the ids of the classes that got an image.
+        ``in_import`` and ``unlabeled``, the images imported with no label; ``taught`` (the images whose
+        label is now the imported class) and ``reference``, the split; ``to_label`` and ``pending``, the
+        images that get a class and the ones a cancel left without it), the conflicts (all of them), True
+        when the job was cancelled before every image was labelled and the ids of the classes that got an
+        image.
     """
     tally: Counter[str] = Counter()
     chosen, conflicts, measured = _first_classes(images, plan, project_id, resolved, tally)
@@ -207,11 +208,11 @@ def _label_all(
             )
             used.add(item.class_id)
             continue
-        tally["taught"] += 1
         result = labels.import_class(
             project_id, image_id, item.class_id, plan.replace_existing, annotation_type=plan.annotation_type
         )
         tally[result.outcome] += 1
+        tally["taught"] += result.outcome != KEPT  # an image that kept its own label teaches nothing new
         if result.outcome != KEPT:
             used.add(item.class_id)
         if result.outcome in (KEPT, REPLACED) and result.previous is not None:
