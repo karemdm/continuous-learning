@@ -1,0 +1,1 @@
+- Map clusters with k-means keep the best of ten starts, so they follow the visible groups and no longer change with the seed.

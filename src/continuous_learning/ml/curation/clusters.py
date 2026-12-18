@@ -2,10 +2,10 @@
 
 The clusters are computed on the high-dimensional (PCA) vectors, not on the 2D points, so they are real
 groups of alike images and not artefacts of the picture. The number of clusters is the one between
-``K_MIN`` and ``K_MAX`` with the best mean silhouette on a sample of at most ``SAMPLE`` images; the start of
-k-means and the sample are seeded, so the same images give the same clusters. HDBSCAN and agglomerative
-(Ward) come from scikit-learn in a worker of the ML Python (``ml/workers/curation_cluster.py``);
-``join_noise`` turns its labels into clusters here.
+``K_MIN`` and ``K_MAX`` with the best mean silhouette on a sample of at most ``SAMPLE`` images. k-means keeps
+the best of ``STARTS`` starts; the starts and the sample are seeded, so the same images give the same
+clusters. HDBSCAN and agglomerative (Ward) come from scikit-learn in a worker of the ML Python
+(``ml/workers/curation_cluster.py``); ``join_noise`` turns its labels into clusters here.
 """
 
 import numpy as np
@@ -14,6 +14,7 @@ K_MIN = 4
 K_MAX = 30
 SAMPLE = 800
 ITERATIONS = 30
+STARTS = 10  # starts of k-means; the one with the lowest inertia is kept
 SEED = 0
 
 
@@ -30,18 +31,18 @@ def squared_distances(x: np.ndarray, centres: np.ndarray) -> np.ndarray:
     return np.asarray((x**2).sum(axis=1)[:, None] - 2.0 * x @ centres.T + (centres**2).sum(axis=1)[None, :])
 
 
-def kmeans(x: np.ndarray, k: int, seed: int = SEED) -> np.ndarray:
-    """Cluster points with k-means (k-means++ start, Lloyd steps).
+def kmeans_start(x: np.ndarray, k: int, rng: np.random.Generator) -> tuple[np.ndarray, float]:
+    """Run one start of k-means (k-means++ start, Lloyd steps).
 
     Args:
         x: ``(n, dim)`` float64.
         k: the number of clusters, at most ``n``.
-        seed: the seed of the start.
+        rng: the seeded generator.
 
     Returns:
-        The cluster of each point, ``(n,)`` ints in ``0..k-1``.
+        The cluster of each point, ``(n,)`` ints in ``0..k-1``, and the inertia (the sum of the squared
+        distances of the points to their centre).
     """
-    rng = np.random.default_rng(seed)
     centres = [x[rng.integers(len(x))]]
     for _ in range(1, k):
         nearest = np.maximum(squared_distances(x, np.array(centres)).min(axis=1), 0.0)
@@ -59,7 +60,32 @@ def kmeans(x: np.ndarray, k: int, seed: int = SEED) -> np.ndarray:
             members = x[assigned == number]
             if len(members):
                 middle[number] = members.mean(axis=0)
-    return assigned
+    distances = np.maximum(squared_distances(x, middle), 0.0)
+    return assigned, float(distances[np.arange(len(x)), assigned].sum())
+
+
+def kmeans(x: np.ndarray, k: int, seed: int = SEED, starts: int = STARTS) -> np.ndarray:
+    """Cluster points with k-means, keeping the best of several starts (the lowest inertia).
+
+    One start can merge two groups and split another depending on where it begins; the best of ``STARTS``
+    follows the groups the points show and hardly depends on the seed.
+
+    Args:
+        x: ``(n, dim)`` float64.
+        k: the number of clusters, at most ``n``.
+        seed: the seed of the starts.
+        starts: how many starts to try.
+
+    Returns:
+        The cluster of each point, ``(n,)`` ints in ``0..k-1``.
+    """
+    rng = np.random.default_rng(seed)
+    best, lowest = np.zeros(len(x), dtype=np.int64), np.inf
+    for _ in range(max(starts, 1)):
+        assigned, inertia = kmeans_start(x, k, rng)
+        if inertia < lowest:
+            best, lowest = assigned, inertia
+    return best
 
 
 def silhouette(x: np.ndarray, assigned: np.ndarray) -> float:
