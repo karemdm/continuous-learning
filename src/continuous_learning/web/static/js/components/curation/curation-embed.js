@@ -15,16 +15,25 @@ import { waitForJob } from "./curation-jobs.js";
 
 /**
  * Draw the one empty state of the map before the images are embedded: an icon, what the map shows, the button
- * that embeds the images and a note on the weights.
- * @param {Function} run - called when the button is pressed; it resolves when the job ended.
+ * that embeds the images and a note on the weights. When the job fails, the block says why and the button
+ * becomes a retry.
+ * @param {Function} run - called when the button is pressed; it resolves when the job ended, to the reason it
+ *   failed or null.
  * @returns {HTMLElement} the block.
  */
 export function embedBlock(run) {
   const button = el("button", { type: "button", class: "btn btn-primary cur-embed", text: t("ui.curation.embed_run") });
+  const failure = el("p", { class: "notice notice-error cur-embed-error", role: "alert", hidden: true });
   button.addEventListener("click", async () => {
     button.disabled = true;
+    failure.hidden = true;
     try {
-      await run();
+      const reason = await run();
+      if (reason) {
+        failure.textContent = t("ui.curation.embed_failed", { reason });
+        failure.hidden = false;
+        button.textContent = t("ui.retry");
+      }
     } finally {
       button.disabled = false;
     }
@@ -34,6 +43,7 @@ export function embedBlock(run) {
     { class: "empty cur-embed-block" },
     el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("layers")),
     el("p", { text: t("ui.curation.map.empty_lead") }),
+    failure,
     button,
     el("p", { class: "muted cur-embed-note", text: t("ui.curation.map.empty_note") }),
   );
@@ -71,17 +81,16 @@ async function queueEmbed(projectId, consent) {
 /**
  * Embed the images of a project and wait for the job.
  * @param {string} projectId - the project.
- * @returns {Promise<boolean>} true when the job ended well (the findings can be read again).
+ * @returns {Promise<{done: boolean, failed: (string|null)}>} `done` when the job ended well (the findings can be
+ *   read again); `failed`, the reason when the job failed.
  */
 export async function runEmbed(projectId) {
   const job = await queueEmbed(projectId, false);
   if (job === null) {
-    return false;
+    return { done: false, failed: null };
   }
   showToast(t("ui.curation.embed_started"), { kind: "ok" });
   const ended = await waitForJob(job.id);
-  if (ended?.state === "failed") {
-    showToast(codeText(ended.error_code ?? "unknown", ended.error_params ?? {}), { kind: "error" });
-  }
-  return ended?.state === "done";
+  const failed = ended?.state === "failed" ? codeText(ended.error_code ?? "unknown", ended.error_params ?? {}) : null;
+  return { done: ended?.state === "done", failed };
 }

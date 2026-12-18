@@ -437,17 +437,20 @@ async function runHealth(s) {
  * Embed the images of the project and read the findings again when the job ends well (a second press while the
  * job runs does nothing).
  * @param {Object} s - the state of the tab.
- * @returns {Promise<void>} resolves when the job ended and the tab is drawn.
+ * @returns {Promise<string|null>} resolves when the job ended and the tab is drawn: the reason the job failed, or
+ *   null.
  */
 async function embed(s) {
   if (s.embedding) {
-    return;
+    return null;
   }
   s.embedding = true;
   try {
-    if (await runEmbed(s.project.id)) {
+    const result = await runEmbed(s.project.id);
+    if (result.done) {
       await reload(s);
     }
+    return result.failed;
   } finally {
     s.embedding = false;
   }

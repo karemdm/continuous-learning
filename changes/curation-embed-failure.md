@@ -1,0 +1,1 @@
+- Curation says in place when embedding the images fails, with the reason and a button to try again.
