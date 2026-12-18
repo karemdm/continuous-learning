@@ -100,3 +100,12 @@ def test_the_storage_intro_does_not_promise_that_nothing_is_deleted_while_the_tr
         intro = words["ui.storage.intro"]
         assert "never" not in intro and "nunca" not in intro
         assert words["ui.storage.trash.title"] in intro
+
+
+def test_the_selection_bar_of_data_comes_after_the_grid_and_sticks_to_the_bottom():
+    """A bar above the grid pushed the tiles down on the first tick, so a quick second click hit the bar."""
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert page.index('id="data-grid"') < page.index('id="selection-bar"')
+    css = read_static("css", "data.css")
+    bar = css[css.index(".selection-bar {") :][:200]
+    assert "inset-block-end:" in bar and "inset-block-start" not in bar
