@@ -53,6 +53,9 @@ LOGGER = logging.getLogger(__name__)
 INSTALL = "ml_install_extra"
 TAIL_LINES = 40  # the last lines pip printed, kept for the log
 COLLECTING = "Collecting "
+INSTALLING = "Installing collected packages"
+DOWNLOAD_PHASE = "pip_download"  # pip collects and downloads: how long it takes is not known ahead
+INSTALL_PHASE = "pip_install"  # pip writes the packages it collected
 CACHE_FOLDER = ("cache", "pip")  # under the home of the application
 POLL_SECONDS = 0.25  # how often the job looks at the cancel and at pip
 INSTALL_TIMEOUT = 3600.0  # seconds pip may run before the job gives up
@@ -122,18 +125,23 @@ def pip_environment(environ: Mapping[str, str]) -> dict[str, str]:
     return {name: value for name, value in environ.items() if not name.upper().startswith("PIP_")}
 
 
-def read_output(process: "subprocess.Popen[str]", tail: deque[str], collected: list[int]) -> None:
+def read_output(
+    process: "subprocess.Popen[str]", tail: deque[str], collected: list[int], installing: list[int]
+) -> None:
     """Read what pip prints, in its own thread, so a silent pip never blocks the job.
 
     Args:
         process: pip.
         tail: receives the last lines.
         collected: receives one item per ``Collecting`` line.
+        installing: receives one item once pip starts writing what it collected.
     """
     for line in process.stdout or ():
         tail.append(line.rstrip())
         if line.startswith(COLLECTING):
             collected.append(1)
+        elif line.startswith(INSTALLING):
+            installing.append(1)
 
 
 def failure_cause(tail: Sequence[str]) -> str:
@@ -174,15 +182,24 @@ class PipRun:
 
 
 def follow_pip(
-    command: Sequence[str], context: JobContext, steps: int, timeout: float | None = None
+    command: Sequence[str],
+    context: JobContext,
+    steps: int,
+    timeout: float | None = None,
+    phase: str | None = DOWNLOAD_PHASE,
 ) -> PipRun:
-    """Run a pip command, report a step per ``Collecting`` line and stop it on a cancel or after ``timeout``.
+    """Run a pip command, report its step and stop it on a cancel or after ``timeout``.
+
+    The progress names the step (downloading, then installing) without a share done: the ``Collecting``
+    lines say how many packages pip found so far, not how much of the work is left, so a percent would read
+    as almost finished while the largest download is still ahead.
 
     Args:
         command: the command (the Python, ``-m pip`` and its arguments).
         context: the job context (progress and cancel).
-        steps: the steps the progress counts first.
+        steps: the steps counted first; each ``Collecting`` line adds one.
         timeout: the seconds pip may run; None gives ``INSTALL_TIMEOUT``.
+        phase: the step reported while pip collects; None for a pip command that installs nothing (a removal).
 
     Returns:
         How it ended.
@@ -193,8 +210,9 @@ def follow_pip(
     limit = INSTALL_TIMEOUT if timeout is None else timeout
     tail: deque[str] = deque(maxlen=TAIL_LINES)
     collected: list[int] = []
+    installing: list[int] = []
     total = steps
-    context.progress(0, total, "steps")
+    context.progress(0, 0, "steps", phase)
     process = subprocess.Popen(
         command,
         stdout=subprocess.PIPE,
@@ -205,21 +223,22 @@ def follow_pip(
         env=pip_environment(os.environ),
         creationflags=CREATION_FLAGS,
     )
-    reader = threading.Thread(target=read_output, args=(process, tail, collected), daemon=True)
+    reader = threading.Thread(target=read_output, args=(process, tail, collected, installing), daemon=True)
     reader.start()
     cancelled = timed_out = False
     waited = 0.0
-    reported = 0
+    reported = phase
     while not (cancelled or timed_out):
         try:
             process.wait(POLL_SECONDS)
             break
         except subprocess.TimeoutExpired:
             waited += POLL_SECONDS
-        if len(collected) != reported:
-            reported = len(collected)
-            total = max(total, reported + 1)
-            context.progress(reported, total, "steps")
+        total = max(total, len(collected) + 1)
+        step = INSTALL_PHASE if installing else phase
+        if step != reported:
+            reported = step
+            context.progress(0, 0, "steps", step)
         cancelled = context.cancelled()
         timed_out = waited >= limit
         if cancelled or timed_out:

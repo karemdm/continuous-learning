@@ -29,6 +29,8 @@ const words = {
   "ui.activity.result.duplicates.other": "{count} duplicates",
   "ui.activity.cancel": "Cancel", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
   "error.disk_full": "Disk is full", "error.unknown": "Unexpected {code}",
+  "ui.activity.kind.ml_install_extra": "Install of {name}", "ui.components.name.sam": "SAM 2.1",
+  "error.extra_install_offline": "No connection for {component}",
 };
 let jobs = [];
 const calls = [];
@@ -270,3 +272,19 @@ def test_the_runs_the_picker_the_dialogs_and_the_comparison_show_names_and_not_i
 def test_the_step_of_a_job_is_a_second_line_in_the_style_sheet():
     css = read_static("css", "shell.css")
     assert ".activity-phase {" in css and ".activity-bar {" in css and ".activity-error {" in css
+
+
+@needs_node
+def test_a_component_job_names_the_component_and_its_error_names_it_too():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const failed = job({ kind: "ml_install_extra", project: null, state: "failed", params: { extra: "sam" },
+          error_code: "extra_install_offline", error_params: { component: { en: "SAM 2.1", pt: "SAM 2.1" } } });
+        const unknown = job({ kind: "ml_install_extra", project: null, params: { extra: "custom" } });
+        return [failed, unknown].map((item) => mod.jobRow(item).querySelector(".activity-kind").textContent);
+        """,
+    )
+    assert shown[0].startswith("Install of SAM 2.1") and "No connection for SAM 2.1" in shown[0]
+    assert shown[1].startswith("Install of custom")

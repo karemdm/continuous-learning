@@ -59,7 +59,7 @@ class Context:
     def __init__(self):
         self.steps = []
 
-    def progress(self, done, total, unit="items"):
+    def progress(self, done, total, unit="items", phase=None):
         self.steps.append((done, total, unit))
 
     def cancelled(self):
@@ -73,7 +73,7 @@ class FollowPip:
         self.runs = list(runs)
         self.commands = []
 
-    def __call__(self, command, context, steps, timeout=0):
+    def __call__(self, command, context, steps, timeout=0, phase="pip_download"):
         self.commands.append(list(command))
         found = self.runs.pop(0)
         if isinstance(found, Exception):
@@ -202,7 +202,7 @@ def test_a_pip_that_keeps_failing_is_an_error_without_its_text(tmp_path, managed
     devices = Devices(managed)
     with pytest.raises(ExtraUninstallFailed) as caught:
         run_uninstall(tmp_path, devices, "sam", Context())
-    assert caught.value.params == {"extra": "sam"} and "secret" not in str(caught.value.params)
+    assert caught.value.params["extra"] == "sam" and "secret" not in str(caught.value.params)
     assert read_state(env_dir(tmp_path)).extras == ("ml", "sam") and devices.refreshed == 1
 
 

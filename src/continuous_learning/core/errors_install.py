@@ -2,7 +2,23 @@
 
 from collections.abc import Sequence
 
-from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors import LANGUAGES, AppError, texts
+
+
+def component_names(extras: str) -> dict[str, str]:
+    """Name the components of extras as the interface shows them, in each language.
+
+    Args:
+        extras: one extra (``seggpt``) or several joined by a comma (``ml, sam``).
+
+    Returns:
+        ``{"pt": ..., "en": ...}`` with the names joined by a comma; an extra with no name keeps its id.
+    """
+    ids = [extra.strip() for extra in extras.split(",") if extra.strip()]
+    return {
+        lang: ", ".join(texts(lang).get(f"ui.components.name.{extra}", extra) for extra in ids)
+        for lang in LANGUAGES
+    }
 
 
 class ExportNotInstalled(AppError):
@@ -45,7 +61,7 @@ class ExtraInstallFailed(AppError):
 
     def __init__(self, extra: str, reason: str, cause: str = "") -> None:
         code = f"extra_install_{cause}" if cause else "extra_install_failed"
-        super().__init__(code, {"extra": extra, "reason": reason})
+        super().__init__(code, {"extra": extra, "component": component_names(extra), "reason": reason})
 
 
 class MlEnvBusy(AppError):
@@ -107,7 +123,7 @@ class ExtraUninstallFailed(AppError):
     """Removing the packages of an extra failed; the detail stays in the log."""
 
     def __init__(self, extra: str) -> None:
-        super().__init__("extra_uninstall_failed", {"extra": extra})
+        super().__init__("extra_uninstall_failed", {"extra": extra, "component": component_names(extra)})
 
 
 class WeightsDownloadFailed(AppError):

@@ -11,7 +11,7 @@ import { createPopover } from "../components/popover.js";
 import { api, codeText, quietly } from "./api.js";
 import { el } from "./dom.js";
 import { formatDate, formatDuration, formatNumber } from "./format.js";
-import { t } from "./i18n.js";
+import { hasText, t } from "./i18n.js";
 import { modelsHref, projectHref } from "./routes.js";
 
 const EVERY_MS = 3000;
@@ -74,13 +74,25 @@ function kindOf(job) {
 }
 
 /**
+ * Name the component a job installs or removes, as Settings > Components names it.
+ * @param {{params?: Object}} job - the job of the API.
+ * @returns {{name: string}} the name of the component (its id when it has no text), for the `{name}` of the kind.
+ */
+function componentParams(job) {
+  const extra = String(job.params?.extra ?? "");
+  const key = `ui.components.name.${extra}`;
+  return { name: hasText(key) ? t(key) : extra };
+}
+
+/**
  * Give the name of the job as the person knows it.
  * @param {{kind: string, params?: Object}} job - the job of the API.
- * @returns {string} the translated kind, or the kind itself when it has no text.
+ * @returns {string} the translated kind ("Install of SAM 2.1" names the component), or the kind itself when it has no
+ *   text.
  */
 function jobName(job) {
   const kindKey = `ui.activity.kind.${kindOf(job)}`;
-  const kindText = t(kindKey);
+  const kindText = t(kindKey, componentParams(job));
   return kindText === kindKey ? kindOf(job) : kindText;
 }
 

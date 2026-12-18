@@ -113,7 +113,7 @@ def job_line(job: dict[str, Any]) -> str:
         The id, the project (``-`` for none), the state, the created time and the activity with its progress.
     """
     state = STATE_WORDS.get(job["state"], job["state"])
-    activity = progress_line(job) if job["state"] == "running" else kind_name(job["kind"])
+    activity = progress_line(job) if job["state"] == "running" else kind_name(job["kind"], job.get("params"))
     return "  ".join([job["id"], job.get("project") or "-", state, job["created"], activity])
 
 
