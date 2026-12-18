@@ -107,7 +107,15 @@ from continuous_learning.web.api.projects import (
     templates_api,
     types_api,
 )
-from continuous_learning.web.api.system import browse_api, cleanup_api, envs_api, jobs_api, ml_api, trash_api
+from continuous_learning.web.api.system import (
+    browse_api,
+    cleanup_api,
+    envs_api,
+    jobs_api,
+    ml_api,
+    server_api,
+    trash_api,
+)
 from continuous_learning.web.guard import LocalOnly
 from continuous_learning.web.headers import SecurityHeaders
 
@@ -349,6 +357,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(cleanup_api.router)
     app.include_router(cleanup_api.storage_router)
     app.include_router(trash_api.router)
+    app.include_router(server_api.router)
     app.include_router(pages.router)
     # the versioned address goes first: ``/static`` would take it as a file named ``v/...``
     app.mount(

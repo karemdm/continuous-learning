@@ -10,10 +10,11 @@ import json
 import sys
 from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
 
 from continuous_learning.cli_api.jobs import job_failed
 from continuous_learning.cli_api.transport import ApiError, Transport, connect
-from continuous_learning.core.config import load_settings, parse_port
+from continuous_learning.core.config import load_settings, parse_port, parse_workspace
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import ServerNotListening, WorkspaceInUse
 
@@ -71,11 +72,29 @@ def port_option(value: str) -> int:
         raise argparse.ArgumentTypeError(error.translate()) from error
 
 
+def home_option(value: str) -> Path:
+    """Validate ``--home``.
+
+    Args:
+        value: the text of the data folder; ``~`` is expanded.
+
+    Returns:
+        The absolute path of the folder.
+
+    Raises:
+        argparse.ArgumentTypeError: if the text is empty or cannot be a path.
+    """
+    try:
+        return parse_workspace(value)
+    except AppError as error:
+        raise argparse.ArgumentTypeError(error.translate()) from error
+
+
 def common_options() -> argparse.ArgumentParser:
     """Build the options every API command takes.
 
     Returns:
-        A parser to pass as ``parents=``: ``--json`` and ``--port``.
+        A parser to pass as ``parents=``: ``--json``, ``--port`` and ``--home``.
     """
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--json", action="store_true", help="print the answer as JSON")
@@ -85,6 +104,12 @@ def common_options() -> argparse.ArgumentParser:
         default=None,
         help="port of the server (default: 8095 or CONTINUOUS_LEARNING_PORT); with none there, it runs"
         " the app itself, unless another instance holds the workspace",
+    )
+    common.add_argument(
+        "--home",
+        type=home_option,
+        default=None,
+        help="data folder (default: ~/.continuous-learning or CONTINUOUS_LEARNING_HOME)",
     )
     return common
 

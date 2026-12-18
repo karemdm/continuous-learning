@@ -102,6 +102,13 @@ class ServerOtherWorkspace(AppError):
         super().__init__("server_other_workspace", {"port": port})
 
 
+class ServerNotRunning(AppError):
+    """Nothing of this application answers on the port a command was given."""
+
+    def __init__(self, port: int) -> None:
+        super().__init__("server_not_running", {"port": port})
+
+
 class ProjectNotFound(AppError):
     """There is no project with the id."""
 

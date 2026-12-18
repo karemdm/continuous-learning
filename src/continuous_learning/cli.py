@@ -1,6 +1,7 @@
 """Command line: ``continuous-learning`` (also ``cl``)."""
 
 import argparse
+import os
 import sys
 import threading
 import webbrowser
@@ -18,11 +19,12 @@ from continuous_learning.cli_api import (
     learn_cmd,
     notes_cmd,
     projects_cmd,
+    stop_cmd,
     trash_cmd,
     versions_cmd,
 )
-from continuous_learning.cli_api.runner import port_option
-from continuous_learning.core.config import DEFAULT_HOST, load_settings
+from continuous_learning.cli_api.runner import home_option, port_option
+from continuous_learning.core.config import DEFAULT_HOST, ENV_HOME, load_settings
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.logs import LEVELS, setup_logging
 from continuous_learning.core.storage import JsonObject
@@ -44,6 +46,7 @@ OPEN_DELAY = 1.0  # seconds to let the server start before the browser is opened
 MAX_BENCH_IMAGES = 100_000
 ALL_INTERFACES = "0.0.0.0"  # only inside a container, whose port the host maps to its own loopback
 BIND_HOSTS: tuple[str, ...] = (DEFAULT_HOST, ALL_INTERFACES)
+HOME_HELP = "data folder for this run (default: ~/.continuous-learning or CONTINUOUS_LEARNING_HOME)"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -68,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_HOST,
         help=f"address to listen on (default: {DEFAULT_HOST}; {ALL_INTERFACES} only inside a container)",
     )
+    serve.add_argument("--home", type=home_option, default=None, help=HOME_HELP)
     serve.add_argument("--open", dest="open_browser", action="store_true", help="open the browser when ready")
     serve.add_argument(
         "--log-level",
@@ -95,6 +99,8 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument(
         "--download", action="store_true", help="agree to download the weights when they are not cached"
     )
+    bench.add_argument("--home", type=home_option, default=None, help=HOME_HELP)
+    stop_cmd.add_parser(commands)
     projects_cmd.add_parser(commands)
     import_cmd.add_parser(commands)
     learn_cmd.add_parser(commands)
@@ -161,13 +167,11 @@ def serve(
         opener = threading.Timer(OPEN_DELAY, webbrowser.open, args=(url,))
         opener.daemon = True
         opener.start()
-    uvicorn.run(
-        create_app(settings, warm_probe=True),
-        host=bind,
-        port=settings.port,
-        log_level=settings.log_level,
-        log_config=None,
-    )
+    app = create_app(settings, warm_probe=True)
+    config = uvicorn.Config(app, host=bind, port=settings.port, log_level=settings.log_level, log_config=None)
+    server = uvicorn.Server(config)
+    app.state.server = server  # the stop route asks it to exit (web/api/system/server_api.py)
+    server.run()
     return 0
 
 
@@ -263,6 +267,19 @@ def bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def apply_home(args: argparse.Namespace) -> None:
+    """Make ``--home`` the data folder of this run, as ``CONTINUOUS_LEARNING_HOME`` would.
+
+    The variable is set in this process, so the settings and the workers it starts read the same folder.
+
+    Args:
+        args: the parsed options; a command without ``--home``, or with none given, changes nothing.
+    """
+    home = getattr(args, "home", None)
+    if home is not None:
+        os.environ[ENV_HOME] = str(home)
+
+
 def utf8_output() -> None:
     """Write stdout and stderr in UTF-8, so the quotes and accents of the texts survive a pipe on Windows.
 
@@ -287,10 +304,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     utf8_output()
     parser = build_parser()
     args = parser.parse_args(argv)
+    apply_home(args)
     if args.command == "serve":
         return serve(args.port, args.open_browser, args.log_level, args.host)
     if args.command == "bench":
         return bench(args)
+    if args.command == "stop":
+        return stop_cmd.run(args)
     if args.command == "projects":
         return projects_cmd.run(args)
     if args.command == "import":
