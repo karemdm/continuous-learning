@@ -265,7 +265,7 @@ way, labeled images out of the images a person can label, that is all the images
 description, dates, and **Edit name and description**), **Annotation types** (two parts: **In this project**, a table with
 classes, labeled and a bar, and apart, under **Types you can add**, a quiet list of dashed rows with a short hint and
 **Add this type**, so an addable type never reads as a second type of the project; only types that exist can be
-added, the ones that arrive later are not listed; **Add this type** acts at once, with no confirmation, because an empty type is as easy to remove as it was to add, and a type with labels asks before it goes), **Classes**, **Drawing issues** (only when the project has a boxes or masks type: the thresholds of
+added, the ones that arrive later are not listed; **Add this type** acts at once, with no confirmation, because an empty type is as easy to remove as it was to add, and a type with labels asks before it goes), **Classes**, **Geometry issues** (only when the project has a boxes or masks type: the thresholds of
 the checks of 4.1 that its types read, each with its default written under it, "Very small object, under this % of
 the image" 0.05 %, then for boxes "Boxes of one class that overlap more than" 0.9, and for masks "Tiny piece of a mask, under this many pixels" 16 and "Mask in tiny pieces, from this
 many pieces" 5; **Save** and **Back to the defaults**;
@@ -451,8 +451,8 @@ and boxes that teach, the ones kept to measure, the images marked complete, the 
 and why: no area, outside the image, polygon...), the ones that kept their boxes and the images not found. Nothing is
 checked in the dialog beyond what the preview shows; a box with no area or outside the image is clamped or refused when
 the import runs and is listed in the report. The report of a boxes or masks import (COCO, YOLO, CVAT, Pascal VOC, LabelMe) also counts the
-**Drawing issues** of the imported objects (the checks of 4.1, with the thresholds of Settings), by kind, with **Show
-the n images** (Data with the Drawing issues chip on); the objects are imported as they are.
+**Geometry issues** of the imported objects (the checks of 4.1, with the thresholds of Settings), by kind, with **Show
+the n images** (Data with the Geometry issues chip on); the objects are imported as they are.
 
 **Import images with polygons or masks** (the same button in a segmentation project): the same two dialogs, with a fourth
 format, **LabelMe** (a folder with one JSON per image, or one file: the polygons are the regions; rectangles, circles, lines
@@ -835,9 +835,9 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   (n)**, **Checked (n)** and **Not checked (n)** (counts of the type worked on; Checked and Not checked take each
   other's place, Flagged adds to them); they count in "Filters (n)", compose (AND) with the other filters and are
   cleared by **Show everything**; an empty result offers **Clear the flagged and checked filter**. On a boxes or
-  masks type a fourth chip, **Drawing issues (n)** with a warning icon, keeps the images with an object that fails a
+  masks type a fourth chip, **Geometry issues (n)** with a warning icon, keeps the images with an object that fails a
   geometry check and was not ignored (see **Geometry checks** below; `geometry_issues=true`); its empty result offers
-  **Clear the Drawing issues filter**. The selection bar
+  **Clear the Geometry issues filter**. The selection bar
   has **Flag** (icon only on phones) before Remove: a dialog with what a flag is, the note box (filled with the note
   the selected images share) and **Flag**, with **Unflag n** when some of them are flagged; Enter in the note flags.
   The viewer shows, above the tags, the note box with **Flag**, or "Flagged: note" with **Unflag**. A change shows on
@@ -884,9 +884,9 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   the object with the Select tool, ready to move, resize or delete), **Ignore this** (remembered per object, with
   **Undo** in a toast) and an X that hides the strip for this image. The object is outlined on the image in the
   warning color, `--warn-on-canvas` (the other box of a pair dashed). Nothing blocks saving and no label changes by itself; a save reads
-  the checks again. The row of the review segments ends with **Drawing issues (n)**, a toggle that lists only the images
-  with an issue (it lets the segments go, pressed again it goes back to Labeled); an empty list says "No drawing
-  issue here" with **Show the labeled images**. At 375 px the strip sits under the image and its toolbar, the actions take their own row and Fix,
+  the checks again. The row of the review segments ends with **Geometry issues (n)**, a toggle that lists only the images
+  with an issue (it lets the segments go; pressed again it goes back to the list and the image it left); an empty
+  list says "No geometry issue here" with **Show the labeled images**. At 375 px the strip sits under the image and its toolbar, the actions take their own row and Fix,
   Ignore this and the X are 44 px.
 - **Suggestion on the image** (built): a dashed outline around the image (`--suggest-on-canvas`); the chip with
   the class and the level is shown ONCE, in the answer bar under the name, never again over the image. The screen keeps

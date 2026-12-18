@@ -1,6 +1,6 @@
 /**
  * The chip of a box or a shape on the image: its class name, its place in the Boxes or Shapes list ("#2")
- * and its source, in the class colour. The place is the one the list and the drawing issues use, so
+ * and its source, in the class colour. The place is the one the list and the geometry issues use, so
  * "person #2" on the image is the "person #2" of the list.
  * @module components/shape-chip
  */
