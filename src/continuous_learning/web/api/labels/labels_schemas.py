@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
-from continuous_learning.labeling.shapes.geometry import MASK_TO_POLYGON_TOLERANCE, POINTS_MAX
+from continuous_learning.labeling.shapes.geometry import POINTS_MAX
 from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX
 from continuous_learning.labeling.shapes.shapes import HOLES_MAX, TOLERANCE_MAX
 from continuous_learning.web.api.projects.projects_api import Strict
@@ -183,7 +183,7 @@ class ShapeConvert(Strict):
 
     rev: int = Field(ge=0)
     to: Literal["polygon", "mask"]
-    tolerance: float = Field(default=MASK_TO_POLYGON_TOLERANCE, ge=0, le=TOLERANCE_MAX)
+    tolerance: float | None = Field(default=None, ge=0, le=TOLERANCE_MAX)  # None: by the size of the shape
 
 
 class RegionsOut(BaseModel):

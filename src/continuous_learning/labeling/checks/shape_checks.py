@@ -7,90 +7,15 @@ mask is read as its pixels (``labeling/shapes/mask_files.py`` keeps the PNG). Ea
 from collections.abc import Sequence
 
 import numpy as np
-from numpy.typing import NDArray
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.checks.issues import ISLANDS, SELF_INTERSECTION, TINY, Issue, Limits
-from continuous_learning.labeling.shapes.geometry import Mask, Point, Polygon, polygon_to_mask, ring_area
+from continuous_learning.labeling.shapes.crossing import crossings
+from continuous_learning.labeling.shapes.geometry import Mask, Polygon, polygon_to_mask, ring_area
 from continuous_learning.labeling.shapes.mask_parts import part_sizes
 from continuous_learning.labeling.shapes.shapes import POLYGON, polygon_of
 
 DIGITS = 6
-Edges = NDArray[np.float64]
-
-
-def orientation(first: Edges, second: Edges, third: Edges) -> Edges:
-    """Give the side a point is on of the line through two points (the cross product).
-
-    Args:
-        first: ``(n, 2)`` start of each line.
-        second: ``(n, 2)`` end of each line.
-        third: ``(n, 2)`` the point.
-
-    Returns:
-        Positive on one side, negative on the other, 0 on the line.
-    """
-    return (second[:, 0] - first[:, 0]) * (third[:, 1] - first[:, 1]) - (second[:, 1] - first[:, 1]) * (
-        third[:, 0] - first[:, 0]
-    )
-
-
-def on_segment(first: Edges, second: Edges, third: Edges) -> NDArray[np.bool_]:
-    """Tell whether points that lie on the line of a segment are within its ends.
-
-    Args:
-        first: ``(n, 2)`` start of each segment.
-        second: ``(n, 2)`` end of each segment.
-        third: ``(n, 2)`` the points.
-
-    Returns:
-        Booleans: True when the point is inside the bounding box of the segment.
-    """
-    inside_x = (np.minimum(first[:, 0], second[:, 0]) <= third[:, 0]) & (
-        third[:, 0] <= np.maximum(first[:, 0], second[:, 0])
-    )
-    inside_y = (np.minimum(first[:, 1], second[:, 1]) <= third[:, 1]) & (
-        third[:, 1] <= np.maximum(first[:, 1], second[:, 1])
-    )
-    return inside_x & inside_y
-
-
-def crossings(ring: Sequence[Point]) -> int:
-    """Count the pairs of edges of a ring that cross or touch each other (edges that share a vertex do not).
-
-    Args:
-        ring: the vertices in order (the last one joins the first), in any unit.
-
-    Returns:
-        The number of pairs; 0 for a simple ring and for fewer than four vertices.
-    """
-    points = np.asarray(ring, dtype=np.float64).reshape(-1, 2)
-    count = len(points)
-    if count < 4:
-        return 0
-    starts, ends = points, np.roll(points, -1, axis=0)
-    total = 0
-    for edge in range(count - 2):
-        last = count - 1 if edge == 0 else count
-        others = np.arange(edge + 2, last)
-        if not len(others):
-            continue
-        first = np.repeat(starts[edge : edge + 1], len(others), axis=0)
-        second = np.repeat(ends[edge : edge + 1], len(others), axis=0)
-        other_start, other_end = starts[others], ends[others]
-        d1 = orientation(other_start, other_end, first)
-        d2 = orientation(other_start, other_end, second)
-        d3 = orientation(first, second, other_start)
-        d4 = orientation(first, second, other_end)
-        proper = (d1 * d2 < 0) & (d3 * d4 < 0)
-        touching = (
-            ((d1 == 0) & on_segment(other_start, other_end, first))
-            | ((d2 == 0) & on_segment(other_start, other_end, second))
-            | ((d3 == 0) & on_segment(first, second, other_start))
-            | ((d4 == 0) & on_segment(first, second, other_end))
-        )
-        total += int(np.count_nonzero(proper | touching))
-    return total
 
 
 def polygon_share(polygon: Polygon) -> float:

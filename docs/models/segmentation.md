@@ -31,7 +31,11 @@ The type keeps its block `types.segmentation` in the label file of the image, wi
 
 Each object also has its class id and provenance; `bbox` and `area` of a mask are relative to the image. The server converts a
 polygon to a mask (pixel centres, even-odd rule) and a mask to polygons (outer border and holes, simplified with a
-tolerance in pixels, 0.5 by default, at most 20); a mask in several parts gives one polygon per part. The regions
+tolerance in pixels, at most 20); a mask in several parts gives one polygon per part. Without a tolerance, each
+outline gets one by its size: 1% of the square root of its area, from 1 to 8 px, lowered step by step while the
+polygon would fill less than 97% of the pixels (IoU) it was traced from. The result never crosses itself nor
+touches its holes: where two pixels of a part meet only by a corner, the outline is cut off by a quarter of a
+pixel there (the pixels it fills stay the same), and a tolerance that makes the outline cross is lowered too. The regions
 of a class are read as the union of every object of the class, the later object winning where two classes
 overlap. Mask files are written before the label, under a name that changes with the content, and the
 files no label points to are removed after each write.
@@ -382,7 +386,7 @@ score of the object; a part of a region gets the mean probability under its own 
 *Correct* adds it as `corrected` with another class, with pixels the person edited, or both; *Reject* keeps it in
 `rejected_suggestions` and never makes a label. A mask becomes one object; a region is answered as one unit
 and becomes one object per connected part (two pixels that share an edge are in the same part). Each object is a
-polygon traced from the pixels (tolerance 0.5 px, holes kept), so its vertices can be edited like those of a polygon a
+polygon traced from the pixels (tolerance by its size as above, holes kept), so its vertices can be edited like those of a polygon a
 person drew; a part with too many vertices or holes for a polygon stays a mask. When the person
 edited the pixels, a tiny piece the eraser cut off a larger part (under a thousandth of the image) is dropped, not saved as an
 object; when only such pieces are left, nothing is left and the answer is refused (`shape_degenerate`). Every object

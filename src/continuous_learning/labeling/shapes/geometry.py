@@ -5,6 +5,11 @@ units and belongs to a polygon when its centre ``(col + 0.5, row + 0.5)`` is ins
 (so a hole is a ring inside the outer ring). ``mask_to_polygons`` follows the edges of the pixels, so the
 polygons of a mask fill exactly that mask again before ``simplify`` removes the vertices closer than the
 tolerance to the outline (Douglas-Peucker). Pixels that touch only by a corner are separate parts.
+
+A traced polygon is meant to be edited vertex by vertex, so by default each ring is simplified with a
+tolerance that grows with its size (``ring_tolerance``), and the result never crosses itself: a vertex the
+outline passes twice (two pixels of the part that touch by a corner) is cut off by a hair (``unpinch``), and
+when simplifying makes the rings cross, the tolerance is halved until they do not (``simple_rings``).
 """
 
 import math
@@ -15,6 +20,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
+from continuous_learning.labeling.shapes.crossing import rings_cross
 
 DIGITS = 6  # relative coordinates are rounded to 1e-6, as boxes are
 
@@ -22,7 +28,13 @@ DIGITS = 6  # relative coordinates are rounded to 1e-6, as boxes are
 POINTS_MAX = 10_000  # vertices of one ring
 
 
-MASK_TO_POLYGON_TOLERANCE = 0.5  # pixels: the default of ``mask_to_polygons``
+TOLERANCE_SHARE = 0.01  # the tolerance of a traced ring: this share of the square root of its area
+TOLERANCE_LEAST = 1.0  # pixels: the smallest tolerance of a traced ring (a small object)
+TOLERANCE_MOST = 8.0  # pixels: the largest tolerance of a traced ring (an object filling the image)
+TOLERANCE_FLOOR = 0.5  # pixels: below this, a ring that keeps crossing is left as traced
+TOLERANCE_STEP = math.sqrt(2)  # the tolerance is divided by this while the simplified rings will not do
+FILL_LEAST = 0.97  # the least IoU of the rings simplified with the tolerance of each ring and the traced ones
+PINCH_CUT = 0.25  # pixels: how far ``unpinch`` moves a shared vertex along each of its edges
 
 
 Point = tuple[float, float]
@@ -320,27 +332,120 @@ def hole_point(ring: Ring) -> Point:
     return (x0 + 0.5 * step_x + 0.5 * step_y, y0 + 0.5 * step_y - 0.5 * step_x)
 
 
-def mask_to_polygons(
-    mask: Mask, tolerance: float = MASK_TO_POLYGON_TOLERANCE, *, relative: bool = True
-) -> list[Polygon]:
-    """Turn a mask into polygons with holes: one per part (pixels joined by a side), largest first.
+def ring_tolerance(ring: Ring) -> float:
+    """Give the tolerance a traced ring is simplified with: larger for a larger ring.
+
+    Args:
+        ring: the vertices in pixels.
+
+    Returns:
+        ``TOLERANCE_SHARE`` of the square root of its area, from ``TOLERANCE_LEAST`` to ``TOLERANCE_MOST``.
+    """
+    size = math.sqrt(abs(ring_area(ring)))
+    return min(max(TOLERANCE_SHARE * size, TOLERANCE_LEAST), TOLERANCE_MOST)
+
+
+def unpinch(rings: Sequence[Ring]) -> list[Ring]:
+    """Cut off each vertex the rings of a traced polygon pass more than once, so no two edges touch.
+
+    Two pixels of a part that touch only by a corner make the outline (or the outline and a hole) pass twice
+    through that corner, each time round the corner of one of the two pixels. Each pass replaces the corner
+    by two vertices ``PINCH_CUT`` along its edges: the cut takes a sliver of the pixel and leaves its centre,
+    so the rings fill the same pixels.
+
+    Args:
+        rings: the rings of ``trace`` that make one polygon (the outer ring and its holes), in pixels.
+
+    Returns:
+        The rings, with each shared vertex cut off.
+    """
+    seen: dict[Point, int] = {}
+    for ring in rings:
+        for point in ring:
+            seen[point] = seen.get(point, 0) + 1
+    if all(count == 1 for count in seen.values()):
+        return list(rings)
+    found: list[Ring] = []
+    for ring in rings:
+        points: list[Point] = []
+        for index, point in enumerate(ring):
+            if seen[point] == 1:
+                points.append(point)
+                continue
+            for other in (ring[index - 1], ring[(index + 1) % len(ring)]):
+                gap = math.hypot(other[0] - point[0], other[1] - point[1])
+                share = PINCH_CUT / gap
+                points.append(
+                    (point[0] + share * (other[0] - point[0]), point[1] + share * (other[1] - point[1]))
+                )
+        found.append(tuple(points))
+    return found
+
+
+def fill_ratio(rings: Sequence[Ring], traced: Sequence[Ring]) -> float:
+    """Give how closely simplified rings fill the pixels of the rings they were simplified from (IoU).
+
+    Args:
+        rings: the simplified rings, in pixels.
+        traced: the rings as traced, in pixels.
+
+    Returns:
+        The pixels both fill over the pixels either fills (1 when neither fills a pixel).
+    """
+    points = np.concatenate([np.asarray(ring, dtype=np.float64).reshape(-1, 2) for ring in (*rings, *traced)])
+    left, top = np.floor(points.min(axis=0))
+    right, bottom = np.ceil(points.max(axis=0))
+    size = int(right - left), int(bottom - top)
+    shifted = [[(x - left, y - top) for x, y in ring] for ring in rings]
+    reference = [[(x - left, y - top) for x, y in ring] for ring in traced]
+    filled = rasterize(shifted, *size)
+    wanted = rasterize(reference, *size)
+    union = int(np.count_nonzero(filled | wanted))
+    return int(np.count_nonzero(filled & wanted)) / union if union else 1.0
+
+
+def simple_rings(rings: Sequence[Ring], tolerance: float | None) -> tuple[list[Ring], float]:
+    """Simplify the rings of a polygon so that they do not cross, lowering the tolerance while they do.
+
+    With the tolerance of each ring (None), the tolerance is also lowered while the rings fill less than
+    ``FILL_LEAST`` of the pixels they were traced from (a small object loses its shape at a pixel).
+
+    Args:
+        rings: the outer ring and its holes, in pixels, not crossing each other (``unpinch``).
+        tolerance: the tolerance in pixels; None for the tolerance of each ring (``ring_tolerance``).
+
+    Returns:
+        The simplified rings and the tolerance of the outer ring, in pixels; the rings as they were and 0 when
+        no tolerance down to ``TOLERANCE_FLOOR`` will do.
+    """
+    tolerances = [ring_tolerance(ring) if tolerance is None else tolerance for ring in rings]
+    scale = 1.0
+    while max(tolerances) * scale >= TOLERANCE_FLOOR:
+        simplified = [simplify(ring, value * scale) for ring, value in zip(rings, tolerances, strict=True)]
+        close = tolerance is not None or fill_ratio(simplified, rings) >= FILL_LEAST
+        if close and not rings_cross(simplified):
+            return simplified, tolerances[0] * scale
+        scale /= TOLERANCE_STEP
+    return list(rings), 0.0
+
+
+def traced_rings(mask: Mask) -> list[list[Ring]]:
+    """Trace a mask and group its rings by polygon: an outer ring and the holes inside it, largest first.
 
     Args:
         mask: ``(height, width)`` booleans.
-        tolerance: the tolerance of ``simplify``, in pixels.
-        relative: True to give the vertices relative to the image (rounded to 1e-6), False in pixels.
 
     Returns:
-        The polygons; empty for a mask with no pixel set.
+        For each part (pixels joined by a side), its outer ring then its holes, in pixels, as ``trace`` gives
+        them; empty for a mask with no pixel set.
     """
-    height, width = mask.shape
     outers: list[Ring] = []
     holes: list[Ring] = []
     for ring in trace(mask):
         (outers if ring_area(ring) > 0 else holes).append(ring)
     areas = [ring_area(ring) for ring in outers]
     bounds = np.array([[*np.min(ring, axis=0), *np.max(ring, axis=0)] for ring in outers]).reshape(-1, 4)
-    owned: list[list[Ring]] = [[] for _ in outers]
+    owned: list[list[Ring]] = [[ring] for ring in outers]
     for hole in holes:
         point = hole_point(hole)
         near = np.flatnonzero(
@@ -352,14 +457,43 @@ def mask_to_polygons(
         around = [int(index) for index in near if inside(point, outers[index])]
         if around:
             owned[min(around, key=lambda index: areas[index])].append(hole)
-    found: list[tuple[float, Polygon]] = []
-    for index, ring in enumerate(outers):
-        rings = [simplify(item, tolerance) for item in (ring, *owned[index])]
+    order = sorted(range(len(outers)), key=lambda index: -areas[index])
+    return [owned[index] for index in order]
+
+
+def relative_rings(rings: Sequence[Ring], width: int, height: int) -> list[Ring]:
+    """Give rings in pixels relative to the image, rounded to 1e-6.
+
+    Args:
+        rings: the rings in pixels.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+
+    Returns:
+        The rings, each vertex divided by the size of the image.
+    """
+    return [tuple((round(x / width, DIGITS), round(y / height, DIGITS)) for x, y in ring) for ring in rings]
+
+
+def mask_to_polygons(mask: Mask, tolerance: float | None = None, *, relative: bool = True) -> list[Polygon]:
+    """Turn a mask into polygons with holes: one per part (pixels joined by a side), largest first.
+
+    Args:
+        mask: ``(height, width)`` booleans.
+        tolerance: the tolerance of ``simplify`` in pixels; None (the default) for a tolerance that grows with
+            the size of each ring. Above 0, or None, the rings do not cross (``simple_rings``); 0 keeps the
+            edges of the pixels as traced.
+        relative: True to give the vertices relative to the image (rounded to 1e-6), False in pixels.
+
+    Returns:
+        The polygons; empty for a mask with no pixel set.
+    """
+    height, width = mask.shape
+    found: list[Polygon] = []
+    for rings in traced_rings(mask):
+        if tolerance is None or tolerance > 0:
+            rings, _ = simple_rings(unpinch(rings), tolerance)
         if relative:
-            rings = [
-                tuple((round(x / width, DIGITS), round(y / height, DIGITS)) for x, y in item)
-                for item in rings
-            ]
-        found.append((areas[index], Polygon(rings[0], tuple(rings[1:]))))
-    found.sort(key=lambda item: -item[0])
-    return [polygon for _, polygon in found]
+            rings = relative_rings(rings, width, height)
+        found.append(Polygon(rings[0], tuple(rings[1:])))
+    return found

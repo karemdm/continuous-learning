@@ -5,6 +5,7 @@ import pytest
 
 from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
 from continuous_learning.labeling.shapes import geometry as shapes_module
+from continuous_learning.labeling.shapes.crossing import rings_cross
 from continuous_learning.labeling.shapes.geometry import (
     clean_ring,
     inside,
@@ -12,8 +13,11 @@ from continuous_learning.labeling.shapes.geometry import (
     polygon_to_mask,
     rasterize,
     ring_area,
+    ring_tolerance,
+    simple_rings,
     simplify,
     trace,
+    unpinch,
 )
 from continuous_learning.labeling.shapes.mask_pixels import iou
 
@@ -50,15 +54,15 @@ def fill(polygons):
 def test_mask_to_polygon_to_mask_keeps_the_pixels(name):
     mask = FIXTURES[name]
     assert np.array_equal(fill(mask_to_polygons(mask, 0)), mask)
-    assert iou(fill(mask_to_polygons(mask)), mask) > 0.98  # the default tolerance
+    assert iou(fill(mask_to_polygons(mask)), mask) >= 0.97  # the tolerance by size
 
 
 @pytest.mark.parametrize("name", sorted(FIXTURES))
-def test_polygon_to_mask_to_polygon_round_trip_keeps_iou_above_0_98(name):
+def test_polygon_to_mask_to_polygon_round_trip_keeps_iou_above_0_97(name):
     first = mask_to_polygons(FIXTURES[name])
     painted = fill(first)
     again = fill(mask_to_polygons(painted))
-    assert iou(painted, again) > 0.98
+    assert iou(painted, again) >= 0.97
 
 
 def test_a_ring_has_one_hole_and_parts_are_largest_first():
@@ -146,3 +150,71 @@ def test_clean_ring_refuses_too_many_points(monkeypatch):
     monkeypatch.setattr(shapes_module, "POINTS_MAX", 3)
     with pytest.raises(ShapeInvalid):
         clean_ring([[0, 0], [1, 0], [1, 1], [0, 1]], 0, WIDTH, HEIGHT)
+
+
+def pinched(hole):
+    """A 5 x 5 block with two unset pixels that touch by a corner: inside it (a hole) or one at its border."""
+    mask = np.zeros((7, 7), dtype=bool)
+    mask[1:6, 1:6] = True
+    mask[2, 2] = False
+    mask[3, 3] = mask[5, 5] = False
+    if hole:
+        mask[5, 5] = True
+    else:
+        mask[3, 3] = True
+        mask[4, 4] = False
+    return mask
+
+
+@pytest.mark.parametrize("hole", [True, False])
+def test_a_vertex_the_outline_passes_twice_is_cut_off_and_the_pixels_stay_the_same(hole):
+    (polygon,) = mask_to_polygons(pinched(hole), 0, relative=False)
+    assert rings_cross([polygon.points, *polygon.holes])  # as traced, two edges meet at the corner
+    rings = unpinch([polygon.points, *polygon.holes])
+    assert not rings_cross(rings)
+    assert np.array_equal(rasterize(rings, 7, 7), pinched(hole))
+    square = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+    assert unpinch([square]) == [square]  # nothing shared, nothing changed
+
+
+@pytest.mark.parametrize("tolerance", [None, 0.5, 3.0])
+def test_traced_polygons_never_cross_and_keep_their_holes(tolerance):
+    for mask in (pinched(True), pinched(False), FIXTURES["ring"], FIXTURES["band"]):
+        for polygon in mask_to_polygons(mask, tolerance, relative=False):
+            assert not rings_cross([polygon.points, *polygon.holes])
+    (polygon,) = mask_to_polygons(pinched(True), tolerance, relative=False)
+    assert len(polygon.holes) == 1
+    assert np.array_equal(rasterize([polygon.points, *polygon.holes], 7, 7), pinched(True))
+    (ring,) = mask_to_polygons(FIXTURES["ring"], tolerance)
+    assert len(ring.holes) == 1
+
+
+def test_a_large_object_gets_few_points_by_its_size_and_stays_close_to_the_mask():
+    rows, cols = np.mgrid[:600, :800]
+    blob = (cols - 400) ** 2 / 300**2 + (rows - 300) ** 2 / 220**2 < 1
+    blob |= (np.abs(cols - 400) < 6) & (rows < 120)  # a thin part
+    (polygon,) = mask_to_polygons(blob, relative=False)
+    (traced,) = mask_to_polygons(blob, 0, relative=False)
+    assert len(traced.points) > 500
+    assert len(polygon.points) < 60
+    filled = rasterize([polygon.points], 800, 600)
+    assert iou(filled, blob) >= 0.97
+    assert ring_tolerance(polygon.points) > ring_tolerance(((0, 0), (20, 0), (20, 20), (0, 20))) == 1.0
+
+
+def test_a_tolerance_that_makes_a_hole_cross_the_outline_is_lowered():
+    outer = (
+        (0.0, 0.0),
+        (100.0, 0.0),
+        (100.0, 100.0),
+        (60.0, 100.0),
+        (50.0, 110.0),
+        (40.0, 100.0),
+        (0.0, 100.0),
+    )
+    hole = ((47.0, 97.0), (47.0, 103.0), (53.0, 103.0), (53.0, 97.0))
+    assert rings_cross([simplify(outer, 12.0), hole])
+    (kept, _), tolerance = simple_rings([outer, hole], 12.0)
+    assert (50.0, 110.0) in kept
+    assert tolerance < 10.0
+    assert simple_rings([outer, hole], 0.1) == ([outer, hole], 0.0)  # below the floor: as they were

@@ -19,7 +19,6 @@ from continuous_learning.labeling.classes.label_index import (
 from continuous_learning.labeling.classes.records import LabelFile, LabelRecord, stamp_of
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.shapes.geometry import (
-    MASK_TO_POLYGON_TOLERANCE,
     Mask,
     mask_to_polygons,
     polygon_to_mask,
@@ -105,7 +104,7 @@ class ShapeLabels(LabelStore):
         to: str,
         *,
         annotation_type: str,
-        tolerance: float = MASK_TO_POLYGON_TOLERANCE,
+        tolerance: float | None = None,
     ) -> LabelRecord:
         """Turn a polygon into a mask, or a mask into polygons, keeping its class, place and provenance rule.
 
@@ -120,7 +119,8 @@ class ShapeLabels(LabelStore):
             rev: the revision of the label in the annotation type that the client saw.
             to: ``mask`` or ``polygon``.
             annotation_type: the annotation type; its label must be a set of polygons and masks.
-            tolerance: for a mask, how far (in pixels) a vertex may be left out of the outline.
+            tolerance: for a mask, how far (in pixels) a vertex may be left out of the outline; None for a
+                tolerance by the size of each ring (``mask_to_polygons``).
 
         Returns:
             The label as written; the same label when the object is already of that kind.
