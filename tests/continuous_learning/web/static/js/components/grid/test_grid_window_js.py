@@ -76,3 +76,34 @@ def test_the_empty_rows_above_and_below_are_padding_so_the_scroll_bar_is_the_one
     assert shown[2] is True
     # the rows not drawn below (250 rows of 100 px) are padding, so the bar spans the whole list
     assert shown[0].split(" ")[1] != "0px"
+
+
+@needs_node
+def test_the_ids_of_every_match_are_read_in_pages_of_five_hundred_with_the_filter_and_scope():
+    shown = dom_run(
+        MODULE,
+        """
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          const offset = Number(/offset=(\\d+)/.exec(url)[1]);
+          asked.push(decodeURIComponent(url));
+          const items = Array.from({ length: Math.min(500, 1344 - offset) }, (_, at) => ({ id: `i${offset + at}` }));
+          return { ok: true, status: 200, json: async () => ({ items, total: 1344 }), headers: new Headers() };
+        };
+        const s = { signal: { aborted: false }, generation: 0, filter: {}, projectId: "p1", total: 1344,
+          scope: { type: "classification", tag: ["a", "b"] } };
+        const ids = await mod.readMatchingIds(s);
+        const stale = { ...s, generation: 0 };
+        const pending = mod.readMatchingIds(stale);
+        stale.generation = 1;  // the list changed while the pages were coming
+        return { count: ids.length, first: ids[0], last: ids.at(-1), unique: new Set(ids).size, asked, stale: await pending };
+        """,
+    )
+    assert (shown["count"], shown["first"], shown["last"], shown["unique"]) == (1344, "i0", "i1343", 1344)
+    assert [url.split("&")[0].split("?")[1] for url in shown["asked"][:3]] == [
+        "offset=0",
+        "offset=500",
+        "offset=1000",
+    ]
+    assert "limit=500" in shown["asked"][0] and "tag=a&tag=b" in shown["asked"][0]
+    assert shown["stale"] is None

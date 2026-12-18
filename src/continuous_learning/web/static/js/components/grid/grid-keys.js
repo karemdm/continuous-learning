@@ -5,7 +5,7 @@
  * @module components/grid/grid-keys
  */
 
-import { cellAt, ensureImage, measure, scrollToIndex, syncTabStop } from "./grid-window.js";
+import { cellAt, ensureImage, measure, readMatchingIds, scrollToIndex, syncTabStop } from "./grid-window.js";
 
 /**
  * Give the images read so far, in order (the pages not read yet are left out).
@@ -88,6 +88,18 @@ function toggle(s, index) {
 export function selectEverything(s, ids = loadedImages(s).map((image) => image.id)) {
   s.selected = new Set(ids);
   paintSelection(s);
+}
+
+/**
+ * Select every image the filter matches, including the pages not read yet.
+ * @param {Object} s - the state of the grid.
+ * @returns {Promise<void>} resolves when they are selected (the selection stays as it was when they cannot be read).
+ */
+export async function selectMatching(s) {
+  const ids = await readMatchingIds(s);
+  if (ids !== null) {
+    selectEverything(s, ids);
+  }
 }
 
 /**
@@ -214,7 +226,11 @@ export async function onGridKey(s, event) {
     s.onOpen(index);
   } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
     event.preventDefault();
-    selectEverything(s);
+    if (s.total > s.loaded && s.selected.size >= s.loaded) {
+      selectMatching(s);  // the shown ones are all selected already: the next Ctrl+A takes every match
+    } else {
+      selectEverything(s);
+    }
   } else if (event.key === "Escape" && s.selected.size > 0) {
     clearSelection(s);
   }

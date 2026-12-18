@@ -417,6 +417,32 @@ class LabelQueries(BoxLabels):
             entries = self._index(project_id, annotation_type).entries
             return {image_id for image_id, entry in entries.items() if entry.labeled and image_id in known}
 
+    def ids_of_classes(self, project_id: str, annotation_type: str, class_ids: Collection[str]) -> set[str]:
+        """Give the ids of the images labeled with one of some classes (from the index: no file is read).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            class_ids: the class ids; an image counts when it has any of them (its class, or a box of one).
+
+        Returns:
+            The ids of the images of the project with one of the classes; an unknown class matches nothing.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.active(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            return {
+                image_id
+                for image_id, entry in entries.items()
+                if image_id in known and has_any_class(entry, class_ids)
+            }
+
     def revisions(self, project_id: str, annotation_type: str, started: bool = False) -> dict[str, int]:
         """Give the ``rev`` of the label of every labelled image in an annotation type (from the index).
 

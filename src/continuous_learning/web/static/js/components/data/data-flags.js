@@ -78,13 +78,13 @@ export function paintFlagsLanguage(s) {
 }
 
 /**
- * Read the counts of the chips again.
+ * Read the counts of the chips again, for the classes chosen in the filter.
  * @param {Object} s - the state of the page.
  * @returns {Promise<void>} resolves when they are drawn.
  */
 export async function readCounts(s) {
   try {
-    s.markCounts = await readMarks(s.project.id, s.project.type);
+    s.markCounts = await readMarks(s.project.id, s.project.type, s.filter.classIds ?? []);
   } catch {
     s.markCounts = null;  // the chips keep their names without a count
   }

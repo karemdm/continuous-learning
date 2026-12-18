@@ -33,6 +33,7 @@ let selected = [];
 const grid = document.createElement("div");
 const s = {
   project: { id: "p1", type: "detection" },
+  filter: { kind: "all", classIds: [] },
   q: (selector) => root.querySelector(selector),
   legend: { element: legend },
   marks: { flagged: false, checked: null, issues: false, notes: false },

@@ -190,3 +190,22 @@ def test_opening_the_same_view_in_label_asks_for_the_segment_and_goes_there_with
     assert shown["hash"].startswith("#/p/p1/label/3/5") and "class=c2" in shown["hash"]
     assert shown["asked"] == {"segment": "review", "level": "likely", "includeReference": False}
     assert shown["again"] is None
+
+
+@needs_node
+def test_choosing_a_class_counts_the_flag_and_check_chips_for_that_class_only():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        mod.onFilterChange(s, { kind: "class", classIds: ["c1", "c 2"] });
+        await tick();
+        mod.showFilter(s);
+        await tick();
+        return urls.filter((url) => url.includes("/marks"));
+        """,
+    )
+    assert shown == [
+        "/api/projects/p1/types/classification/marks?class_id=c1&class_id=c%202",
+        "/api/projects/p1/types/classification/marks?class_id=c1&class_id=c%202",
+    ]

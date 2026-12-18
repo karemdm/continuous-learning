@@ -130,7 +130,17 @@ export function paint(s) {
  */
 export function allShownSelected(s) {
   const { loaded, selected } = s.info;
-  return loaded > 0 && selected === loaded;
+  return loaded > 0 && selected >= loaded;
+}
+
+/**
+ * Tell whether the button can select every matching image: the ones shown are all selected and the list has more
+ * (a long list is read a page at a time).
+ * @param {Object} s - the state of the page.
+ * @returns {boolean} true when "Select all N matching" is the next step.
+ */
+export function canSelectMatching(s) {
+  return allShownSelected(s) && s.info.hasMore && s.info.selected < s.info.total;
 }
 
 /**
@@ -141,10 +151,14 @@ function paintSelection(s) {
   const q = s.q;
   const { loaded, selected } = s.info;
   const selectAll = q("#select-all");  // with every shown image selected it hides: the selection bar clears
-  selectAll.textContent = t("ui.data.selection.select_all", { count: formatNumber(loaded) });
+  const matching = canSelectMatching(s);
+  selectAll.dataset.mode = matching ? "matching" : "shown";
+  selectAll.textContent = matching
+    ? t("ui.data.selection.select_matching", { count: formatNumber(s.info.total) })
+    : t("ui.data.selection.select_all", { count: formatNumber(loaded) });
   selectAll.title = t("ui.data.select_hint");
   selectAll.disabled = loaded === 0;
-  selectAll.hidden = allShownSelected(s);
+  selectAll.hidden = allShownSelected(s) && !matching;
   q("#selection-count").textContent = selected > 0 ? t("ui.data.selection.count", { count: selected }) : "";
   q("#selection-bar").hidden = selected === 0;
   q("#selection-open").hidden = selected !== 1;

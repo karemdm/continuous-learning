@@ -72,10 +72,12 @@ export async function sendFlag(projectId, change, failure, onSaved) {
  * Count the flagged images and the labeled images of a type that are checked or not.
  * @param {string} projectId - the project id.
  * @param {string} type - the annotation type.
+ * @param {string[]} [classIds=[]] - count only the images of these classes (the class filter on screen).
  * @returns {Promise<{flagged: number, labeled: number, checked: number, not_checked: number}>} the counts.
  */
-export async function readMarks(projectId, type) {
-  return api(`/api/projects/${projectId}/types/${type}/marks`, { quiet: true });
+export async function readMarks(projectId, type, classIds = []) {
+  const query = classIds.map((id) => `class_id=${encodeURIComponent(id)}`).join("&");
+  return api(`/api/projects/${projectId}/types/${type}/marks${query ? `?${query}` : ""}`, { quiet: true });
 }
 
 /**

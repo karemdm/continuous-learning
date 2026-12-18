@@ -12,6 +12,9 @@ import { buildCell, markCell, pendingCell } from "./grid-cells.js";
 
 /** The images asked of the server at once. */
 export const PAGE_SIZE = 120;
+
+/** Images asked at once when the ids of every matching image are read (the most the list route gives). */
+const IDS_PAGE = 500;
 /** The rows drawn above and below the screen, so a short scroll shows boxes at once. */
 const SPARE_ROWS = 3;
 
@@ -215,6 +218,34 @@ function fillPending(s) {
     }
   }
   syncTabStop(s);
+}
+
+/**
+ * Read the ids of every image the filter and the scope match, not only the pages on screen.
+ * @param {Object} s - the state of the grid.
+ * @returns {Promise<string[]|null>} the ids in list order, or null when the list changed or a request failed
+ *   (nothing is selected then).
+ */
+export async function readMatchingIds(s) {
+  const mine = s.generation;
+  const extra = new URLSearchParams(Object.entries(s.scope).flatMap(([key, value]) => [value].flat().map((one) => [key, one]))).toString();
+  const ids = [];
+  try {
+    for (let offset = 0; offset === 0 || offset < s.total; offset += IDS_PAGE) {
+      const path = `/api/projects/${s.projectId}/images?offset=${offset}&limit=${IDS_PAGE}&${filterQuery(s.filter)}${extra ? `&${extra}` : ""}`;
+      const data = await api(path, { quiet: true });
+      if (mine !== s.generation || s.signal.aborted) {
+        return null;
+      }
+      ids.push(...data.items.map((image) => image.id));
+      if (data.items.length === 0) {
+        break;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return ids;
 }
 
 /**

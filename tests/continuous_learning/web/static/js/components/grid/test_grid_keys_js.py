@@ -87,3 +87,29 @@ def test_select_everything_takes_the_images_read_unless_a_list_of_ids_is_given()
         """,
     )
     assert shown == [7, ["i3", "i100"]]
+
+
+@needs_node
+def test_ctrl_a_selects_the_images_shown_and_pressed_again_every_match():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        globalThis.fetch = async (url) => {
+          const offset = Number(/offset=(\\d+)/.exec(url)[1]);
+          const items = Array.from({ length: Math.min(500, 500 - offset) }, (_, at) => ({ id: `i${offset + at}` }));
+          return { ok: true, status: 200, json: async () => ({ items, total: 500 }), headers: new Headers() };
+        };
+        const s = make();
+        s.loaded = loaded.length;
+        const cell = cellAtIndex(0);
+        list.append(cell);
+        const press = () => mod.onGridKey(s, { key: "a", ctrlKey: true, target: cell, preventDefault() {} });
+        press();
+        const first = s.selected.size;
+        press();
+        await new Promise((done) => setTimeout(done, 20));
+        return [first, s.selected.size];
+        """,
+    )
+    assert shown == [7, 500]
