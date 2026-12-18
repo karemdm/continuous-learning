@@ -1,0 +1,1 @@
+- The Export menu of Data opens inside the window, aligned to the right edge of its button, with every item readable.
