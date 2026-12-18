@@ -9,7 +9,9 @@ files the removed suggestions pointed at go with them (``LabelStore._store`` pru
 
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 
+from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.projects.project_models import require_type
 
@@ -54,6 +56,32 @@ def every_model(model: object) -> bool:
     """
     del model
     return True
+
+
+def of_models(chosen: ModelTest, item: JsonObject) -> bool:
+    """Tell whether a suggestion comes from one of the chosen versions.
+
+    Args:
+        chosen: tells, from the ``model`` of a suggestion, whether it is removed.
+        item: the suggestion.
+
+    Returns:
+        True when ``chosen`` takes its ``model``.
+    """
+    return chosen(item.get("model"))
+
+
+def of_class(class_id: str, item: JsonObject) -> bool:
+    """Tell whether a suggestion names a class.
+
+    Args:
+        class_id: the class id.
+        item: the suggestion (a class of the whole image, a box, a mask or a region).
+
+    Returns:
+        True when its ``class`` is ``class_id``.
+    """
+    return item.get("class") == class_id
 
 
 class SuggestionDrops(LabelStore):
@@ -129,13 +157,50 @@ class SuggestionDrops(LabelStore):
             DamagedFile: if a label file cannot be read.
             WriteFailed: if a file stays locked by another program.
         """
+        return self._drop_where(project_id, annotation_type, partial(of_models, chosen))
+
+    def drop_class(self, project_id: str, class_id: str, annotation_type: str) -> int:
+        """Remove what still points at a class that is being deleted: its references and pending suggestions.
+
+        An image whose only suggestion named the class goes back to the images to label.
+
+        Args:
+            project_id: the project id.
+            class_id: the class id.
+            annotation_type: the annotation type of the class.
+
+        Returns:
+            How many images lost a reference or a suggestion.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if a label file cannot be read.
+            WriteFailed: if a file stays locked by another program.
+        """
+        dropped = self.drop_references(project_id, class_id, annotation_type)
+        return dropped + self._drop_where(project_id, annotation_type, partial(of_class, class_id))
+
+    def _drop_where(self, project_id: str, annotation_type: str, gone: Callable[[JsonObject], bool]) -> int:
+        """Remove the pending suggestions that a test takes; labels never change.
+
+        Each image is one write under the lock of the project. The other suggestions of an image stay.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            gone: tells, from a suggestion, whether it is removed.
+
+        Returns:
+            How many images lost a suggestion.
+        """
         require_type(self.projects.get(project_id), annotation_type)
         changed = 0
         for image_id in self._with_suggestions(project_id, annotation_type):
             with self.projects.lock(project_id):
                 stored = self._read(project_id, image_id)
                 current = stored.record(annotation_type)
-                kept = tuple(item for item in current.suggestions if not chosen(item.get("model")))
+                kept = tuple(item for item in current.suggestions if not gone(item))
                 if len(kept) == len(current.suggestions):
                     continue
                 self._store(
