@@ -29,11 +29,11 @@ globalThis.fetch = async (url, init = {}) => {
 };
 const settle = async () => { for (let i = 0; i < 10; i += 1) await tick(); };
 const family = (id, approach, functionality = "classification") => ({ id, group: "dino", approach, functionality, name: { en: id }, variants: [{ id: "s", label: "S" }], defaults: { cpu: { variant: "s", params: { epochs: 10 } } }, params: { properties: {} }, licence: { weights: "apache-2.0", code: "apache-2.0" }, recommended_for: ["cpu"] });
-const panelOf = async ({ type = "classification", families = [family("cls-ft", "finetune")], per_class = { c1: 5, c2: 5 }, unit = "examples", runs = [], current = null, inProgress = 0 } = {}) => {
+const panelOf = async ({ type = "classification", families = [family("cls-ft", "finetune")], per_class = { c1: 5, c2: 5 }, unit = "examples", runs = [], current = null, inProgress = 0, derived = null } = {}) => {
   const feed = { runs: () => runs, subscribe() {}, watch: () => () => {}, refresh: async () => {} };
   const ctx = { project: { id: "p0001", type, classes: [{ id: "c1", name: "cat", color: "#f00" }, { id: "c2", name: "dog", color: "#00f" }] }, base: `/api/projects/p0001/types/${type}`,
     signal: new AbortController().signal, feed, devices: { auto: "cpu", ml_python: { ok: true } }, families,
-    info: () => ({ state: { per_class, unit, support: 4, latest: null, auto: null, new_since_last: 0 }, models: [], current }),
+    info: () => ({ state: { per_class, unit, support: 4, latest: null, auto: null, new_since_last: 0, derived }, models: [], current }),
     reload: async () => {}, openVersion() {}, openRuns() {}, restart() {}, reference: null, inProgress };
   const panel = mod.createTrainPanel(ctx);
   document.body.append(panel.element);
@@ -190,6 +190,22 @@ def test_train_waits_for_examples():
         """,
     )
     assert shown == [False, True, "ui.models.train.no_examples"]
+
+
+
+@needs_node
+def test_a_derived_family_says_what_it_makes_and_promises_no_charts():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const derived = { ...family("det-derived-regions", "derived", "detection"), operations: { fit: { where: "worker" } } };
+        const { panel, start } = await panelOf({ type: "detection", unit: "boxes", families: [derived], derived: { available: true, reason: null, model: 1 } });
+        return [start.textContent, panel.element.textContent.includes("ui.models.train.run_empty_derived"), panel.element.textContent.split("ui.models.train.run_empty").length - 1];
+        """,
+    )
+    assert shown[0].endswith("ui.models.train.start_derived_boxes")
+    assert shown[1:] == [True, 1]
 
 
 def test_no_card_shows_what_was_measured_on_this_machine():

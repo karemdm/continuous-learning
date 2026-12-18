@@ -318,13 +318,33 @@ function paint(s) {
   learn.button.hidden = fine(s);
   start.disabled = blocked || total === 0;  // nothing to learn from: no weights question, the card says why
   start.title = total === 0 ? noExamples(s, words) : "";
-  start.querySelector("span").textContent = t(words.start, { count: total, shown: formatNumber(total) });
+  start.querySelector("span").textContent = startText(s, family, words, total);
   drawPace(s, boxes ? state.support : total);
   s.boxAuto.update(boxes && fine(s) ? state.auto ?? null : null);
   s.boxAuto.refreshTexts();
   learn.refreshTexts();
   s.error.textContent = s.failure;
   paintRun(s);
+}
+
+/**
+ * Word the Train button: a derived family learns nothing from the examples (they only give the classes and the
+ * measure), so its button says what it makes and from which version.
+ * @param {Object} s - the state of the panel.
+ * @param {Object|null} family - the family chosen.
+ * @param {Object} words - the words of the unit of the examples.
+ * @param {number} total - the examples counted.
+ * @returns {string} the text of the button.
+ */
+function startText(s, family, words, total) {
+  if (family?.approach !== "derived") {
+    return t(words.start, { count: total, shown: formatNumber(total) });
+  }
+  if (words === OBJECT_WORDS) {
+    return t("ui.models.train.start_derived_masks");
+  }
+  const model = s.ctx.info().state.derived?.model;
+  return model != null ? t("ui.models.train.start_derived_boxes", { model }) : t("ui.models.train.start_derived_boxes_source");
 }
 
 /**
@@ -335,7 +355,8 @@ function paint(s) {
 function emptyRun(s) {
   const runs = s.feed.runs();
   const others = runs.filter((item) => item.family !== s.picker.family()?.id).length;
-  const text = others > 0 && others === runs.length ? t("ui.models.train.run_empty_others", { count: others, n: others }) : t("ui.models.train.run_empty");
+  const derived = s.picker.family()?.approach === "derived";
+  const text = others > 0 && others === runs.length ? t("ui.models.train.run_empty_others", { count: others, n: others }) : t(derived ? "ui.models.train.run_empty_derived" : "ui.models.train.run_empty");
   return [el("p", { class: "muted", text }), el("button", { type: "button", class: "btn btn-link", text: t("ui.models.train.all_runs"), onclick: () => s.ctx.openRuns() })];
 }
 

@@ -161,3 +161,18 @@ def test_the_families_of_boxes_and_shapes_are_one_list_without_backbone_groups()
         """,
     )
     assert shown == [3, 6, 6]
+
+
+@needs_node
+def test_a_family_with_one_way_and_no_network_has_a_size_step_of_one_line():
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const derived = { ...fam("det-derived-regions", null, "detection"), approach: "derived", variants: [{ id: "components", label: "Connected components", params_m: 0 }], defaults: { cpu: { variant: "components", params: {} } }, params: { properties: {} } };
+        const picker = build("detection", [derived]);
+        const text = picker.element.textContent;
+        return [text.includes("ui.models.picker.size_none"), text.includes("ui.models.picker.size_hint"), text.includes("ui.models.picker.size_params"), picker.element.querySelectorAll("input[name=pick-size]").length];
+        """,
+    )
+    assert shown == [True, False, False, 0]
