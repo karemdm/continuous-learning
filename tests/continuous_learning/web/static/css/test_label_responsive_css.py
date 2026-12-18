@@ -13,10 +13,18 @@ def test_the_label_queue_slides_over_the_sticky_image_on_a_phone():
 
 def test_the_bar_button_has_a_touch_target_and_sits_with_undo_and_redo_on_a_phone():
     responsive = read_static("css", "label-responsive.css")
-    assert ".label-toolbar > #label-copy" in read_static("css", "label.css")
+    assert "#label-copy-split" in read_static("css", "label.css")
     assert ".label-note .btn { min-block-size: var(--hit-min); }" in responsive
     build = read_static("js", "components", "boxes", "box-build.js")
-    assert "s.redo.after(buildCopyButton(s), buildCopyPick(s));" in build
+    assert 'el("div", { class: "copy-split", id: "label-copy-split" });' in build
+    assert "copy.append(buildCopyButton(s), buildCopyPick(s));" in build
+
+
+def test_copy_previous_and_its_arrow_read_as_one_control():
+    css = read_static("css", "label.css")
+    assert ".copy-split { display: inline-flex; }" in css
+    assert ".copy-split:not(:has(> :not([hidden]))) { display: none; }" in css
+    assert "#label-copy-split, #label-clear) { order: 3; }" in css
 
 
 def test_the_shapes_editor_lowers_the_picture_floor_so_the_image_bar_fits():
@@ -25,6 +33,15 @@ def test_the_shapes_editor_lowers_the_picture_floor_so_the_image_bar_fits():
     shapes = ".label-app:has(.label-stage > .poly-options) { --picture-min: max(320px, 52dvh); }"
     assert shapes in css
     assert css.index(".label-app { --picture-min: max(320px, 60dvh); }") < css.index(shapes)
+
+
+def test_check_labels_lowers_the_picture_floor_so_the_bottom_bar_stays_in_the_window():
+    css = read_static("css", "label-responsive.css")
+    checking = ".label-app:has(.label-check:not([hidden]))"
+    assert checking + " { --picture-min: max(320px, 48dvh); }" in css
+    both = checking + ":has(.label-stage > .poly-options) { --picture-min: max(320px, 40dvh); }"
+    assert both in css
+    assert css.index(".label-app:has(.label-stage > .poly-options)") < css.index(checking)
 
 
 def test_a_phone_folds_the_label_header_and_docks_the_classes_above_the_bottom_bar():

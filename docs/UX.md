@@ -139,7 +139,7 @@ App settings. On Label the letters search the classes, so the sequences do not w
 when the one-key shortcuts are off), opens a dialog with one search box over the **commands** of the screen on display
 and the **projects**. A command is a shortcut or a keyless action of the registry (`shell/hotkeys.js`, one list for the
 `?` dialog, the palette and the handlers): Go to Overview, Data, Label, Models, Evaluate, Projects, Settings, App
-settings, Help, Keyboard shortcuts, and on Label **Copy previous** (`Shift + D`) and **Copy some** (`Shift + S`). The
+settings, Help, Keyboard shortcuts, and on Label **Copy previous** (`Shift + D`) and **Choose what to copy** (`Shift + S`). The
 actions of the page are commands too: **Learn and suggest** (Data, Label, Models; the main learn button has this name in every type, and the notices that point to it use it too), and on Data the items of **Import**
 and **Export** (an import waits while another runs; a command that the page cannot do now says why, as its button
 does). Inside a project the palette also lists its **classes** (a class opens Data with that class) and, from two
@@ -151,7 +151,7 @@ the focus returns to where it was, and it leaves the page when it closes. It nev
 another dialog. The texts are `ui.palette.*`.
 
 **Change keys** (App settings > Shortcuts, `shell/keymap-settings.js`): one row per shortcut with one key (the `g`
-sequences change their second key; Ctrl + K, `?`, Copy previous and Copy some too), showing its keys, **Change** and
+sequences change their second key; Ctrl + K, `?`, Copy previous and Choose what to copy too), showing its keys, **Change** and
 **Reset**, and **Reset all keys** under the list. **Change** waits for the next key (Esc or Tab cancels; Enter, Space
 and Esc cannot be given), matches the **physical key** (`event.code`, so it works on ABNT2 and other layouts), works at
 once in the `?` dialog, the palette and the handlers, and is kept in this browser (`cl.keymap`). A key another command
@@ -975,13 +975,13 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   The shortcut never fires in a text field. A segmentation type has the same button, key and rules, and says shapes
   where boxes say boxes: polygons are copied from the state of the earlier image, and each mask is read from its stored
   PNG onto the grid of this image, so its pixels are saved with the copy (an image of another size stretches it).
-  **Copy some** (a 44 px square with a sliders icon on a phone, after Copy previous, shown only while Copy previous
-  works) opens a dialog for the objects of the image the copy comes from: a **Class** select (All classes, or one
+  **Choose what to copy** (a small down arrow joined to Copy previous, one split control, shown only while Copy
+  previous works) opens a dialog for the objects of the image the copy comes from: a **Class** select (All classes, or one
   class with its count; picking one ticks that class alone) over a list with one tick box per object (`1. cat`, and
   `, polygon` or `, mask` in a segmentation type, 44 px rows on a phone, a long list scrolls inside the dialog) and
   the line `3 of 8 selected`. **Copy selected** stages only the ticked objects exactly as the full copy is (selected,
   not saved, one Undo, Keep copy); with none ticked the dialog stays open and says so. On a phone the empty menu of
-  more actions gives its place to Copy some, so Mark complete keeps the row.
+  more actions gives its place to the arrow, so Mark complete keeps the row.
 - **Canvas**: the image sits on the neutral dark `--canvas` in both themes.
 - **Phones** (built for classify and review): the image takes 46% of the height (375 x 812: 373 px) with the name line
   (position and save state), the current label and the rail floating over it, the tools under it and the classes under

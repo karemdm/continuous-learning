@@ -115,7 +115,6 @@
   .shape-eye, .shape-actions { opacity: 1; }
   .shape-eye, .shape-actions > .btn { inline-size: var(--hit-min); min-inline-size: var(--hit-min); }
 }
-.canvas[data-tool="pan"] { cursor: grab; }
 .shape-footer { display: grid; gap: var(--space-2); padding-block-start: var(--space-2); border-block-start: 1px solid var(--border); }
 .shape-footer[hidden] { display: none; }
 .shape-state { display: flex; align-items: center; gap: var(--space-1_5); margin: 0; font-size: var(--text-base); }

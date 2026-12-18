@@ -34,7 +34,6 @@ export function wireButtons(s) {
   q(s, "#label-fit").addEventListener("click", () => s.canvas.fit());
   q(s, "#label-undo").addEventListener("click", () => undo(s));
   q(s, "#label-clear").addEventListener("click", () => clearLabel(s));
-  q(s, "#label-queue-close").addEventListener("click", () => setQueueOpen(s, false));
   s.auto = q(s, "#label-advance");
   s.auto.checked = s.autoAdvance;
   s.auto.addEventListener("change", () => {

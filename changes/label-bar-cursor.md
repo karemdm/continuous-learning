@@ -1,0 +1,1 @@
+- Label: Copy previous and the choice of what to copy are one split control (Shift+D and Shift+S); the image list has one Hide/Show control in the tool rail; Check labels keeps the bottom bar in a 1440 x 900 window; boxes and shapes no longer show the zoom cursor over the image.

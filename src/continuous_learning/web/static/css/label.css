@@ -88,7 +88,6 @@
 }
 .label-queue[hidden] { display: none; }
 .label-queue-head { display: flex; align-items: center; gap: var(--space-2); }
-.label-queue-head .btn { margin-inline-start: auto; }
 .label-queue-count { margin: 0; font-size: var(--text-base); font-variant-numeric: tabular-nums; }
 .label-queue .filter-bar { gap: var(--space-1); flex-wrap: wrap; }
 .label-queue .show-select { flex: 1 1 0; min-inline-size: 0; padding-inline: var(--space-2); font-size: var(--text-base); }
@@ -309,6 +308,8 @@
   cursor: zoom-in;
 }
 .canvas.is-zoomed { cursor: grab; }
+.canvas[data-tool] { cursor: default; }  /* boxes and shapes: a click selects or draws, it never zooms */
+.canvas[data-tool="pan"] { cursor: grab; }
 
 .canvas-stage { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
 /* the layers share the frame that the fitted image covers; labels, suggestions, heatmap and handles are drawn in
@@ -340,6 +341,13 @@
 .label-complete { min-block-size: var(--control-md); white-space: nowrap; flex: none; }
 .label-short { display: none; }
 #label-copy[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }  /* off but focusable: a click says why */
+/* Copy previous and its arrow (choose what to copy) read as one control */
+.copy-split { display: inline-flex; }
+.copy-split:not(:has(> :not([hidden]))) { display: none; }
+.copy-split > #label-copy:has(+ :not([hidden])) { border-start-end-radius: 0; border-end-end-radius: 0; }
+.copy-split > #label-copy-pick {
+  margin-inline-start: -1px; border-start-start-radius: 0; border-end-start-radius: 0;
+}
 .copy-pick-list { display: grid; gap: var(--space-1); max-block-size: 40dvh; overflow-y: auto; }  /* the objects of the previous image to tick: a long list scrolls inside the dialog */
 .copy-pick-list .check { min-block-size: var(--hit-min); }  /* one 44 px row on a phone */
 .label-toolbar { container-type: inline-size; }
@@ -385,7 +393,7 @@
   .label-toolbar > * { order: 1; }
   .label-toolbar > .label-goto-cluster { order: 0; flex: 1 0 100%; justify-content: space-between; }
   .label-toolbar > .toolbar-break { order: 2; flex: 0 0 100%; block-size: 0; }
-  .label-toolbar > #label-undo, .label-toolbar > #label-redo, .label-toolbar > #label-copy, .label-toolbar > #label-copy-pick, .label-toolbar > #label-clear { order: 3; }
+  .label-toolbar > :is(#label-undo, #label-redo, #label-copy-split, #label-clear) { order: 3; }
   .label-toolbar > #label-errors { order: 4; }
   .label-toolbar > .label-complete { order: 5; margin-inline-start: auto; min-block-size: var(--control-lg); }
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

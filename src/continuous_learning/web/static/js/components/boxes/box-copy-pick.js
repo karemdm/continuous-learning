@@ -1,10 +1,11 @@
 /**
- * Copy only some of the objects of the previous labeled image (docs/UX.md 4.1): the button "Copy some" next to
- * "Copy previous" opens a dialog that lists the objects of the image the copy comes from, with a class filter. The
- * person ticks the objects to copy, or picks one class (which ticks that class alone), and the copy is staged exactly
- * as a full one is (`box-copy.js`): selected, not saved until an edit, a mark or Keep copy, one Undo takes it back.
- * The button is offered only while the copy works (an image to measure, an image that has objects, or no earlier
- * image with objects never offers a choice).
+ * Copy only some of the objects of the previous labeled image (docs/UX.md 4.1): the arrow joined to "Copy
+ * previous" (one split control, "Choose what to copy") opens a dialog that lists the objects of the image
+ * the copy comes from, with a class filter. The person ticks the objects to copy, or picks one class (which
+ * ticks that class alone), and the copy is staged exactly as a full one is (`box-copy.js`): selected, not
+ * saved until an edit, a mark or Keep copy, one Undo takes it back. The arrow is offered only while the
+ * copy works (an image to measure, an image that has objects, or no earlier image with objects never offers
+ * a choice).
  * @module components/boxes/box-copy-pick
  */
 
@@ -18,17 +19,18 @@ import { showToast } from "../../shell/toast.js";
 import { copyPrevious, copyView } from "./box-copy.js";
 
 /**
- * Build the button of the bottom bar (its texts are written by `paintCopyPick`).
+ * Build the arrow of the copy control (its name is written by `paintCopyPick`).
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {HTMLElement} the button.
  */
 export function buildCopyPick(s) {
-  s.copyPick = el("button", { type: "button", class: "btn btn-secondary", id: "label-copy-pick", hidden: true, onclick: () => openCopyPick(s) }, icon("sliders"), el("span"));
+  const options = { type: "button", class: "btn btn-secondary btn-icon", id: "label-copy-pick" };
+  s.copyPick = el("button", { ...options, hidden: true, onclick: () => openCopyPick(s) }, icon("down"));
   return s.copyPick;
 }
 
 /**
- * Draw the button: shown while the copy works, named for the image it copies from.
+ * Draw the arrow: shown while the copy works, named for what it does and the image it copies from.
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function paintCopyPick(s) {
@@ -39,15 +41,16 @@ export function paintCopyPick(s) {
   const offered = !view.hidden && view.reason === null;
   s.copyPick.hidden = !offered;
   if (offered) {
+    const label = t("ui.boxes.copy.pick.arrow");
+    s.copyPick.title = label;
     const hint = s.say("ui.boxes.copy.pick.hint", { name: view.source.name });
-    s.copyPick.querySelector("span").textContent = s.say("ui.boxes.copy.pick.label");
-    s.copyPick.title = hint;
-    s.copyPick.setAttribute("aria-label", hint);
+    s.copyPick.setAttribute("aria-label", `${label}. ${hint}`);
   }
 }
 
 /**
- * The shortcut of "Copy some", listed in the `?` dialog and the command palette (Shift + S; a plain S picks the SAM tool).
+ * The shortcut of "Choose what to copy", listed in the `?` dialog and the command palette (Shift + S; a plain S
+ * picks the SAM tool).
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Object} the shortcut, for `registerScopedHotkeys`.
  */
@@ -151,7 +154,7 @@ function copyTicked(s, rows, status) {
 }
 
 /**
- * Open the dialog that picks what to copy, and copy it (the "Copy some" button).
+ * Open the dialog that picks what to copy, and copy it (the arrow of "Copy previous").
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Promise<void>} resolves when the dialog is open (or the reason there is none is said).
  */

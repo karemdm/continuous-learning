@@ -314,7 +314,7 @@ COPY_KEYS = (
     "ui.boxes.copy.info.other",
     "ui.boxes.copy.pending",
     "ui.boxes.keys.copy",
-    "ui.boxes.copy.pick.label",
+    "ui.boxes.copy.pick.arrow",
     "ui.boxes.copy.pick.hint",
     "ui.boxes.copy.pick.title",
     "ui.boxes.copy.pick.intro",

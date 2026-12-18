@@ -100,11 +100,14 @@ def test_the_button_is_offered_only_while_the_copy_itself_works():
         const s = make();
         mod.buildCopyPick(s);
         mod.paintCopyPick(s);
-        const offered = [s.copyPick.hidden, s.copyPick.getAttribute("aria-label")];
+        const offered = [s.copyPick.hidden, s.copyPick.title, s.copyPick.getAttribute("aria-label")];
         const empty = make({ session: { ...s.session, state: () => ({ boxes: [{ id: "x" }], absent: [] }) } });
         empty.copyPick = s.copyPick;
         mod.paintCopyPick(empty);
         return [offered, s.copyPick.hidden];
         """,
     )
-    assert shown == [[False, "ui.boxes.copy.pick.hint"], True]
+    assert shown == [
+        [False, "ui.boxes.copy.pick.arrow", "ui.boxes.copy.pick.arrow. ui.boxes.copy.pick.hint"],
+        True,
+    ]
