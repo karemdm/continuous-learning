@@ -4,6 +4,7 @@
  * @module components/curation/curation-api
  */
 
+import { readSetting, writeSetting } from "../../shell/store.js";
 import { api } from "../../shell/api.js";
 
 /**
@@ -115,4 +116,35 @@ export function sendToReview(projectId, type, ids) {
  */
 export function switchRole(projectId, type, ids, role, confirm) {
   return api(`/api/projects/${projectId}/curation/role`, { method: "POST", body: { ids, type, role, confirm }, quiet: true });
+}
+
+/**
+ * Give the key under which the number of diverse picks asked for is kept, per project and type.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @returns {string} the key.
+ */
+function picksKey(projectId, type) {
+  return `curation_picks.${projectId}.${type}`;
+}
+
+/**
+ * Read how many diverse picks were asked for last, so the picks come back after a reload.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @returns {number|null} the number, or null when none was asked for in this project and type.
+ */
+export function savedPickCount(projectId, type) {
+  const count = Number(readSetting(picksKey(projectId, type)));
+  return Number.isInteger(count) && count > 0 ? count : null;
+}
+
+/**
+ * Keep how many diverse picks were asked for.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {number} count - the number.
+ */
+export function savePickCount(projectId, type, count) {
+  writeSetting(picksKey(projectId, type), String(count));
 }

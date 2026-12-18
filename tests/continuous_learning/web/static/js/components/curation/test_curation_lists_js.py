@@ -159,3 +159,27 @@ def test_excluded_images_can_be_restored_one_by_one_within_the_scope():
     assert shown["calls"] == [["restore", ["b"]]]
     assert shown["empty"] == "ui.curation.none_excluded"
     assert shown["missing"] == "ui.curation.unavailable"
+
+
+@needs_node
+def test_picks_explain_their_scale_and_say_the_distance_to_what_came_before_them():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const picks = { ready: true, taught: 0, picks: [{ id: "a", name: "a.png", distance: 1 },
+          { id: "b", name: "b.png", distance: 0.4 }] };
+        const drawn = mod.drawPicks(state({}, { picks }), act);
+        return { scale: drawn.querySelector(".cur-picks-scale").textContent,
+                 styled: drawn.querySelector("input").classList.contains("input"),
+                 lines: [mod.pickDistanceText(1, 0, false), mod.pickDistanceText(0.4, 1, false),
+                         mod.pickDistanceText(0.4, 0, true)] };
+        """,
+    )
+    assert shown["scale"] == "ui.curation.picks_scale"
+    assert shown["styled"] is True
+    assert shown["lines"] == [
+        "ui.curation.pick_first",
+        "ui.curation.pick_distance_picks",
+        "ui.curation.pick_distance",
+    ]

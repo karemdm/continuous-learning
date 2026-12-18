@@ -118,3 +118,18 @@ def test_an_action_that_the_server_refuses_throws_without_a_toast():
         """,
     )
     assert shown == {"code": "boom", "toasts": 0}
+
+
+@needs_node
+def test_the_number_of_picks_asked_for_is_kept_per_project_and_type():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const before = mod.savedPickCount("p1", "classification");
+        mod.savePickCount("p1", "classification", 30);
+        return { before, after: mod.savedPickCount("p1", "classification"),
+                 other: mod.savedPickCount("p1", "detection") };
+        """,
+    )
+    assert shown == {"before": None, "after": 30, "other": None}

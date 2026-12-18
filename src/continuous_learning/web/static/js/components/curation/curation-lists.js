@@ -178,7 +178,8 @@ export function drawHealth(s, check, act) {
  * @returns {HTMLElement} the panel body.
  */
 export function drawPicks(s, act) {
-  const count = el("input", { type: "number", min: "1", max: "500", value: String(s.pickCount ?? 20), "aria-label": t("ui.curation.picks_count") });
+  const value = String(s.pickCount ?? 20);
+  const count = el("input", { type: "number", class: "input", min: "1", max: "500", value });
   const form = el("div", { class: "cur-pick-form" }, el("label", {}, el("span", { text: t("ui.curation.picks_count") }), count), el("button", { type: "button", class: "btn btn-primary", text: t("ui.curation.picks_run"), onclick: () => act.pick(Math.max(1, Math.min(500, Number(count.value) || 20))) }));
   const picks = s.picks;
   if (picks === null) {
@@ -189,7 +190,28 @@ export function drawPicks(s, act) {
   }
   const ids = picks.picks.map((item) => item.id);
   const all = small(t("ui.curation.select_all", { count: ids.length }), () => act.select(ids));
-  return el("div", {}, form, all, el("ul", { class: "cur-rows" }, ...picks.picks.map((item) => row(item.id, item.name, t("ui.curation.pick_distance", { value: formatDecimal(item.distance, 2) }), small(t("ui.curation.select"), () => act.select([item.id]))))));
+  const scale = el("p", { class: "muted cur-picks-scale", text: t("ui.curation.picks_scale") });
+  const rows = picks.picks.map((item, index) => {
+    const text = pickDistanceText(item.distance, index, picks.taught > 0);
+    return row(item.id, item.name, text, small(t("ui.curation.select"), () => act.select([item.id])));
+  });
+  return el("div", {}, form, scale, all, el("ul", { class: "cur-rows" }, ...rows));
+}
+
+/**
+ * Say how far a pick is from what came before it: the taught images and the earlier picks, or only the
+ * earlier picks when nothing is taught (the first pick then has nothing to be far from).
+ * @param {number} distance - the cosine distance when it was picked.
+ * @param {number} index - its place among the picks, from 0.
+ * @param {boolean} taught - whether some images are taught.
+ * @returns {string} the translated line.
+ */
+export function pickDistanceText(distance, index, taught) {
+  const value = formatDecimal(distance, 2);
+  if (taught) {
+    return t("ui.curation.pick_distance", { value });
+  }
+  return index === 0 ? t("ui.curation.pick_first") : t("ui.curation.pick_distance_picks", { value });
 }
 
 /**

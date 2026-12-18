@@ -18,7 +18,7 @@ import { createMapSection } from "./curation-map.js";
 import { createRegionsPanel } from "./curation-regions.js";
 import { readRegions } from "./map-api.js";
 import { moveHandle } from "./regions-edit.js";
-import { readCuration, readPicks, startHealth } from "./curation-api.js";
+import { readCuration, readPicks, savePickCount, savedPickCount, startHealth } from "./curation-api.js";
 import { runEmbed } from "./curation-embed.js";
 import { decorateFinding, emptySelection, gridLineText } from "./curation-findings-view.js";
 import { drawGroups } from "./curation-groups.js";
@@ -259,8 +259,29 @@ async function reload(s) {
     return;
   }
   s.parts = parts;
-  await Promise.all([refreshSelection(s), reloadRegions(s), s.map.load()]);
+  await Promise.all([refreshSelection(s), reloadRegions(s), s.map.load(), refreshPicks(s)]);
   paint(s);
+}
+
+/**
+ * Read the diverse picks again when some were asked for (also before a reload of the page), so they stay
+ * until the images change and leave out the images labeled since.
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<void>} resolves when read (the picks stay as they were when the server cannot answer).
+ */
+async function refreshPicks(s) {
+  const count = s.pickCount ?? savedPickCount(s.project.id, s.project.type);
+  if (count === null) {
+    return;
+  }
+  s.pickCount = count;
+  try {
+    s.picks = await readPicks(s.project.id, s.project.type, count, s.task);
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+  }
 }
 
 /**
@@ -482,6 +503,7 @@ function setLimit(s, name, value) {
  */
 async function pick(s, count) {
   s.pickCount = count;
+  savePickCount(s.project.id, s.project.type, count);
   try {
     s.picks = await readPicks(s.project.id, s.project.type, count, s.task);
   } catch (error) {
