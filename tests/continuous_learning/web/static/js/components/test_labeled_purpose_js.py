@@ -71,3 +71,13 @@ def test_teaching_from_a_few_with_more_examples_than_images_keeps_nothing_and_th
 def test_each_purpose_radio_is_named_by_its_title_and_not_by_its_value():
     script = read_static("js", "components", "labeled-purpose.js")
     assert 'card.input.setAttribute("aria-label", t(TITLE[card.value]));' in script
+
+
+@needs_node
+def test_a_number_of_one_example_does_not_advise_lowering_it():
+    expression = "[1, 2].map((n) => purposeNote('teach_some', true, n))"
+    shown = node_json(("components", "labeled-purpose.js"), "purposeNote", expression)
+    assert shown == ["ui.labeled.purpose.keep_none_one", "ui.labeled.purpose.keep_none"]
+    assert node_json(
+        ("components", "labeled-purpose.js"), "purposeNote", "purposeNote('teach_some', false, 1)"
+    ) == ("ui.labeled.purpose.hidden_note")

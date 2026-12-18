@@ -80,7 +80,8 @@ function exportItems(s) {
   if (!BOX_TYPES.has(s.project.type) && !SHAPE_TYPES.has(s.project.type)) {
     return [exportItem(s, "ui.export.menu.folders", "folders"), exportItem(s, "ui.export.menu.csv", "csv"), trainingSet, results];
   }
-  const items = [exportItem(s, "ui.export.menu.coco", "coco"), exportItem(s, "ui.export.menu.yolo", "yolo"), exportItem(s, "ui.export.menu.cvat", "cvat")];
+  const yolo = SHAPE_TYPES.has(s.project.type) ? "ui.export.menu.yolo_seg" : "ui.export.menu.yolo";
+  const items = [exportItem(s, "ui.export.menu.coco", "coco"), exportItem(s, yolo, "yolo"), exportItem(s, "ui.export.menu.cvat", "cvat")];
   if (BOX_TYPES.has(s.project.type)) {
     items.push(exportItem(s, "ui.export.menu.voc", "voc"));
   }

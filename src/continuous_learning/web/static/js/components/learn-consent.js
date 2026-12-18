@@ -79,7 +79,7 @@ function openConsent(params, accept, name, what, resolve) {
     body: el(
       "div",
       { class: "form" },
-      el("p", { text: consentText(what, "body", { name: name || `${params.component} ${params.variant}` }) }),
+      el("p", { text: consentText(what, "body", { name: name || params.label || `${params.component} ${params.variant}` }) }),
       el("ul", { class: "learn-consent-facts" }, ...consentFacts(params, what)),
       ...state.licence.nodes,
     ),
@@ -94,7 +94,7 @@ function openConsent(params, accept, name, what, resolve) {
  *   `non_commercial`, the licence must be accepted: `licence-accept.js`) or, for an example, `{source}`.
  * @param {string} [accept] - the text key of the button that agrees ("Download and learn" by default).
  * @param {string} [name] - the name of what is downloaded as the person knows it (the family size label, the name of
- *   the example); the internal component and variant are written when it is empty.
+ *   the example); the name the server sent (`params.label`) is written when it is empty, and the ids when there is none.
  * @param {string} [what] - what is downloaded, `weights` or `example`: it picks the texts (`ui.<area>.consent.title`,
  *   `body`, `licence`, `where`, `private` and, when `params.source` is given, `source`).
  * @returns {Promise<boolean>} true when the person agreed.

@@ -92,3 +92,24 @@ def test_the_menus_offer_the_imports_and_the_exports_of_the_type_and_wait_during
     assert "ui.export.menu.voc" in shown["exportLabels"]
     assert "ui.export.menu.folders" not in shown["exportLabels"]
     assert shown["disabled"] is True
+
+
+@needs_node
+def test_the_yolo_export_of_polygons_is_named_as_the_import_names_it():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const labels = {};
+        for (const type of ["detection", "segmentation"]) {
+          mod.paintMenus(make(type));
+          labels[type] = items(exportsHolder).map((item) => item.textContent);
+        }
+        return labels;
+        """,
+    )
+    assert "ui.export.menu.yolo" in shown["detection"] and "ui.export.menu.yolo_seg" not in shown["detection"]
+    assert (
+        "ui.export.menu.yolo_seg" in shown["segmentation"]
+        and "ui.export.menu.yolo" not in shown["segmentation"]
+    )

@@ -196,10 +196,13 @@ class WeightsConsentRequired(AppError):
     """The weights (or the model code) of a component are not downloaded and need the person's consent.
 
     ``licence_url`` is set when the licence allows research and other non-commercial use only: the interface
-    then shows it and asks the person to accept it before the download.
+    then shows it and asks the person to accept it before the download. ``label`` is the name the person knows
+    (``DINOv2 ViT-S/14``) and the question uses it instead of the ids.
     """
 
-    def __init__(self, component: str, variant: str, size: int, licence: str, licence_url: str = "") -> None:
+    def __init__(
+        self, component: str, variant: str, size: int, licence: str, licence_url: str = "", label: str = ""
+    ) -> None:
         params: dict[str, object] = {
             "component": component,
             "variant": variant,
@@ -207,6 +210,8 @@ class WeightsConsentRequired(AppError):
             "mb": round(size / 1_000_000),
             "licence": licence,
         }
+        if label:
+            params["label"] = label
         if licence_url:
             params.update(non_commercial=True, licence_url=licence_url)
         super().__init__("weights_consent_required", params)

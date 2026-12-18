@@ -94,7 +94,7 @@ def test_the_dialog_shows_the_facts_the_level_choice_and_a_row_for_each_name():
           summary: document.querySelector(".labeled-summary").textContent };
         """,
     )
-    assert shown["facts"] == "ui.labeled.facts.folder" and shown["rows"] == 2
+    assert shown["facts"] == "ui.labeled.facts.plain" and shown["rows"] == 2
     assert shown["options"] == ["file:1", "file:2"] and shown["level"] == "file:1"
     assert shown["summary"].startswith("ui.labeled.summary")
 
@@ -215,3 +215,21 @@ def test_a_prefix_the_names_share_is_offered_and_stripping_it_reads_the_preview_
     )
     assert shown["before"] == {"hidden": False, "label": "ui.labeled.prefix.strip"}
     assert shown["strip"] is True and shown["after"] == "ui.labeled.prefix.keep"
+
+
+@needs_node
+def test_a_class_folder_preview_says_masks_only_when_the_folder_has_some():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const facts = (total) => {
+          open(folderState(), folder({ total_masks: total }));
+          const text = document.querySelector(".labeled-facts").textContent;
+          document.querySelector("dialog").querySelector(".dialog-foot button").click();
+          return text;
+        };
+        return [facts(0), facts(3)];
+        """,
+    )
+    assert shown == ["ui.labeled.facts.plain", "ui.labeled.facts.folder"]

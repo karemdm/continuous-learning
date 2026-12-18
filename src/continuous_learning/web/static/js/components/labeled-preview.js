@@ -353,8 +353,9 @@ function paint(s, keepSettings = false) {
   if (!keepSettings || state.kind === "csv") {
     paintSettings(s);
   }
+  const folderFacts = data.total_masks > 0 ? "ui.labeled.facts.folder" : "ui.labeled.facts.plain";
   s.facts.textContent = state.kind === "folder"
-    ? t("ui.labeled.facts.folder", { count: data.groups.length, images: formatNumber(data.total_images), masks: formatNumber(data.total_masks), unclassified: formatNumber(data.unclassified), ignored: formatNumber(data.ignored) })
+    ? t(folderFacts, { count: data.groups.length, images: formatNumber(data.total_images), masks: formatNumber(data.total_masks), unclassified: formatNumber(data.unclassified), ignored: formatNumber(data.ignored) })
     : t("ui.labeled.facts.csv", { count: data.groups.length, images: formatNumber(data.total_images), rows: formatNumber(data.rows), unclassified: formatNumber(data.unclassified) });
   s.unclassifiedRow.hidden = data.unclassified === 0;
   s.unclassifiedRow.lastElementChild.textContent = t(UNCLASSIFIED_TEXT[state.kind], { count: data.unclassified });
