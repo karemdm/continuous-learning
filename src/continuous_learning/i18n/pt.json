@@ -1488,6 +1488,8 @@
   "ui.learn.phase.suggest": "Sugerindo",
   "ui.learn.phase.stopping": "Parando",
   "ui.learn.progress": "{done} de {total}",
+  "ui.learn.progress_steps": "Passo {done} de {total}",
+  "ui.learn.progress_steps_left": "Passo {done} de {total} · cerca de {left} restantes",
   "ui.learn.done": "A versão m{model} está pronta. As sugestões estão nas imagens.",
   "ui.learn.cancelled": "Cancelado. Nenhum rótulo seu foi alterado.",
   "ui.learn.result.start": "Versão m{model}: aprendeu com {examples} {examples:exemplo|exemplos} ({head})",

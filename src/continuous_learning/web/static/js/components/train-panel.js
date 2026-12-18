@@ -387,7 +387,9 @@ function emptyRun(s) {
  */
 function paintWorking(s, found) {
   const running = found !== null && found.state === "running";
-  s.working.hidden = !(running || (s.queued && found === null));
+  // a learning by example says its step on its own card: the row would say it a second time
+  const byExample = found !== null && !runsAsTraining(s.ctx.families.find((item) => item.id === found.family));
+  s.working.hidden = byExample || !(running || (s.queued && found === null));
   s.workingJob = running ? found.job : s.watched;
   s.workingCancel.hidden = s.workingJob === null;
   s.workingCancel.disabled = s.stopping;

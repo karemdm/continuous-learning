@@ -18,7 +18,7 @@ import { createInstallBox } from "./install-extra.js";
 import { askConsent } from "./learn-consent.js";
 import { createVersionSwitch, paintFold } from "./learn-fold.js";
 import { registerLearnCommand } from "./learn-command.js";
-import { EMBED, againText, learnLabel, learnedText, missingText, phaseKey, resultLine } from "./learn-texts.js";
+import { EMBED, againText, learnLabel, learnedText, missingText, phaseKey, resultLine, stepsText } from "./learn-texts.js";
 import { openTrain, trainKey } from "./learn-train.js";
 import { familyToInstall, modelNote, panelOptions } from "./train-choice.js";
 import { el } from "../shell/dom.js";
@@ -292,12 +292,29 @@ function paintPhase(s) {
   if (download && total > 0) {
     s.numbers.textContent = t("ui.learn.download.progress", { percent: formatPercent(job.progress.done / total) });
   } else {
-    s.numbers.textContent = job.state === "running" && total > 0 ? t("ui.learn.progress", { done: formatNumber(job.progress.done), total: formatNumber(total) }) : "";
+    s.numbers.textContent = job.state === "running" && total > 0 ? progressText(s, job.progress) : "";
   }
   if (s.phase.spoken !== text) {
     s.live.textContent = text;
     s.phase.spoken = text;
   }
+}
+
+/**
+ * Write the numbers of the step that runs: the steps of a training with the time left, else "31 of 200".
+ * @param {Object} s - the state of the panel (`phase.first` remembers when the steps were first seen).
+ * @param {{done: number, total: number, unit?: string}} progress - the progress of the job.
+ * @returns {string} the text.
+ */
+function progressText(s, progress) {
+  if (progress.unit !== "steps") {
+    return t("ui.learn.progress", { done: formatNumber(progress.done), total: formatNumber(progress.total) });
+  }
+  const first = s.phase.first;
+  if (!first || progress.done < first.done) {
+    s.phase.first = { at: Date.now(), done: progress.done };
+  }
+  return stepsText(progress, s.phase.first, Date.now());
 }
 
 /**
@@ -404,7 +421,7 @@ async function changed(s) {
  * @param {boolean} [draw=false] - also draw its title and numbers.
  */
 function setPhase(s, job, draw = false) {
-  s.phase = { job, spoken: s.phase?.spoken ?? "" };
+  s.phase = { job, spoken: s.phase?.spoken ?? "", first: s.phase?.job?.id === job.id ? s.phase.first ?? null : null };
   if (draw) {
     paintPhase(s);
   }

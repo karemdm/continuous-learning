@@ -39,7 +39,7 @@
     "type": "object",
     "properties": {
       "steps": {
-        "type": "integer", "minimum": 100, "maximum": 70000, "default": 2000,
+        "type": "integer", "minimum": 100, "maximum": 70000, "default": 2000, "x-default-by-device": {"cpu": 200},
         "x-label": {"pt": "Passos de treino", "en": "Training steps"},
         "x-help": {
           "pt": "Quantas vezes a rede aluna se corrige, uma imagem por passo. Mais passos separam melhor o normal do defeito e demoram mais; 70000 é o do artigo.",

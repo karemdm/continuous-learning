@@ -1,0 +1,1 @@
+- EfficientAD starts with fewer steps where learning is slow, and its progress says the step and the time left.
