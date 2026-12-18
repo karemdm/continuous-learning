@@ -365,7 +365,20 @@ function paintWorking(s, found) {
 }
 
 /**
- * Draw the card of the run that goes on (or the sentence that says there is none).
+ * Give the words of a learning: a fine-tuning trains, a family that learns by example learns (it trains nothing).
+ * @param {Object|null|undefined} family - the family chosen or of the run.
+ * @returns {{title: string, consent: string}} the keys of the title of the run card and of the download button.
+ */
+export function learnWords(family) {
+  if (family?.approach === "finetune") {
+    return { title: "ui.models.train.run_title", consent: "ui.models.train.consent_accept" };
+  }
+  return { title: "ui.models.train.run_title_learn", consent: "ui.learn.consent.accept" };
+}
+
+/**
+ * Draw the card of the run that goes on, or the sentence that says there is none (its Cancel is the one by the
+ * Train button).
  * @param {Object} s - the state of the panel.
  */
 function paintRun(s) {
@@ -376,12 +389,12 @@ function paintRun(s) {
     run.replaceChildren();
     return;
   }
-  const title = el("h2", { text: t("ui.models.train.run_title") });
+  const family = found ? ctx.families.find((item) => item.id === found.family) : s.picker.family();
+  const title = el("h2", { text: t(learnWords(family).title) });
   if (found) {
-    const family = ctx.families.find((item) => item.id === found.family);
     const card = found.model ? ctx.info().models.find((item) => item.number === found.model) ?? null : null;
     const reason = found.state === "cancelled" ? t("ui.models.runs.cancelled_note") : "";  // the same sentence as the Runs list
-    run.replaceChildren(title, ...(reason ? [el("p", { class: "muted", role: "status", text: reason })] : []), drawRunDetail(found, { family, now: Date.now(), view: s.view, stopping: s.stopping, onCancel: () => cancel(s, found.job), onOpenModel: ctx.openVersion, hasModel: () => found.model_exists !== false, card, dataHref: reserveHref() }));
+    run.replaceChildren(title, ...(reason ? [el("p", { class: "muted", role: "status", text: reason })] : []), drawRunDetail(found, { family, now: Date.now(), view: s.view, stopping: s.stopping, onCancel: null, onOpenModel: ctx.openVersion, hasModel: () => found.model_exists !== false, card, dataHref: reserveHref() }));
   } else if (s.queued) {
     run.replaceChildren(title, el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
   } else {
@@ -485,7 +498,7 @@ async function train(s, agreed) {
   const choice = picker.choice();
   const weights = picker.family()?.variants.find((item) => item.id === choice.variant)?.weights ?? null;
   if (!agreed && weights && !weights.cached) {
-    if (!(await askConsent(weights, "ui.models.train.consent_accept", weights.label || variantLabel(ctx.families, choice.family, choice.variant)))) {
+    if (!(await askConsent(weights, learnWords(picker.family()).consent, weights.label || variantLabel(ctx.families, choice.family, choice.variant)))) {
       return;
     }
     agreed = true;
@@ -502,7 +515,7 @@ async function train(s, agreed) {
     s.queued = false;
     if (cause instanceof ApiError && cause.code === "weights_consent_required") {
       paint(s);
-      if (await askConsent(cause.params, "ui.models.train.consent_accept", cause.params?.label || variantLabel(ctx.families, choice.family, choice.variant))) {
+      if (await askConsent(cause.params, learnWords(picker.family()).consent, cause.params?.label || variantLabel(ctx.families, choice.family, choice.variant))) {
         await train(s, true);
       }
       return;

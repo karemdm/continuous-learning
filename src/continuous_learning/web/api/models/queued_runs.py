@@ -117,3 +117,25 @@ def forget_attempt(row: dict[str, Any]) -> dict[str, Any]:
         The row as the new attempt starts it: no epoch done, none counted, no step reached.
     """
     return {**row, "history": [], "epochs": 0, "step": None}
+
+
+def live_progress(jobs: list[Job]) -> dict[str, dict[str, Any]]:
+    """Give how far each running learning is, as the Runs list reads it next to the run.
+
+    A run by example has no epoch: the count of the job (images read, matched or predicted) and its time left
+    are what its card can show while it runs.
+
+    Args:
+        jobs: the jobs of the project.
+
+    Returns:
+        By job id of a running job, ``progress`` (``{done, total, phase}``) and ``eta_seconds`` (or None).
+    """
+    return {
+        job.id: {
+            "progress": {"done": job.done, "total": job.total, "phase": job.phase},
+            "eta_seconds": job.eta_seconds,
+        }
+        for job in jobs
+        if job.state == RUNNING
+    }

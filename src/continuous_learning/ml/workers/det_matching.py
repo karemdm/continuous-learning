@@ -67,6 +67,8 @@ SUPPORT_FILE = "support.boxes.jsonl"
 PHASE_MASKS = "masks"
 PHASE_EMBEDDINGS = "embeddings"
 PHASE_MATCHING = "matching"
+PHASE_PREDICT = "predict"  # the images to suggest for and those kept to measure, after the examples are read
+PREDICT_PHASES = (PHASE_PREDICT, PHASE_PREDICT)
 MAX_NEGATIVES = 4000  # negatives kept in the references (a seeded sample beyond)
 MIN_SCORE = 0.01  # boxes below this score are not written
 SELF_CHECK_SIZE = (48, 64)
@@ -415,7 +417,9 @@ class Family:
         validation = self.predict_file(
             bank, list(self.inputs.get("validation") or []), VALIDATION_FILE, session
         )
-        predicted = self.predict_file(bank, list(self.inputs.get("predict") or []), BOXES_FILE, session)
+        predicted = self.predict_file(
+            bank, list(self.inputs.get("predict") or []), BOXES_FILE, session, PREDICT_PHASES
+        )
         return {
             "trained": not session.cancelled(),
             "exemplars": int(bank.vectors.shape[0]),
@@ -467,7 +471,9 @@ class Family:
         started = time.monotonic()
         weights = Path(str(self.inputs["weights"]))  # either file of the artefact names it
         bank = _det_references.read_bank(weights)
-        result = self.predict_file(bank, list(self.inputs.get("predict") or []), BOXES_FILE, session)
+        result = self.predict_file(
+            bank, list(self.inputs.get("predict") or []), BOXES_FILE, session, PREDICT_PHASES
+        )
         return {**result, "cache_hits": self.hits, "predict_seconds": round(time.monotonic() - started, 3)}
 
     def guided(self, item: dict[str, Any], exemplars: np.ndarray) -> dict[str, np.ndarray]:
@@ -519,7 +525,12 @@ class Family:
         return both
 
     def predict_file(
-        self, bank: _matching.Bank, items: list[dict[str, Any]], name: str, session: Any
+        self,
+        bank: _matching.Bank,
+        items: list[dict[str, Any]],
+        name: str,
+        session: Any,
+        phases: tuple[str, str] = (PHASE_MASKS, PHASE_MATCHING),
     ) -> dict[str, Any]:
         """Predict images into one ``boxes.jsonl`` file, one line per image that could be read.
 
@@ -528,6 +539,8 @@ class Family:
             items: ``[{id, path}]``.
             name: the file name in the output folder.
             session: the protocol session.
+            phases: the phases its progress names, once the masks of an image are found and once it is
+                matched (the checking pass of a fit names both steps; the images to suggest for: ``predict``).
 
         Returns:
             ``{predicted, skipped}``.
@@ -540,7 +553,7 @@ class Family:
                 if session.cancelled():
                     break
                 found = self.regions(item, session)
-                session.progress(PHASE_MASKS, number + 1, len(items))
+                session.progress(phases[0], number + 1, len(items))
                 if found is None:
                     skipped.append(str(item["id"]))
                     continue
@@ -557,7 +570,7 @@ class Family:
                 ]
                 out.write(json.dumps({"image_id": item["id"], "boxes": boxes}) + "\n")
                 predicted += 1
-                session.progress(PHASE_MATCHING, number + 1, len(items))
+                session.progress(phases[1], number + 1, len(items))
         return {"predicted": predicted, "skipped": skipped}
 
     def self_check(self, session: Any) -> dict[str, Any]:

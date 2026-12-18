@@ -11,9 +11,9 @@
  */
 
 import { el } from "../shell/dom.js";
-import { bestEpoch, localized, secondsLeft } from "../shell/families.js";
+import { bestEpoch, localized, nameWithSize, secondsLeft } from "../shell/families.js";
 import { formatDate, formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
+import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { isUnscored, measureStatus } from "../shell/measure.js";
 import { drawCurves, metricOf } from "./run-chart.js";
@@ -148,13 +148,45 @@ export function tile(label, value, note = "") {
 }
 
 /**
- * Tell whether a run is a detection training (its log names steps instead of epochs). A run of the type is one
- * before its first step too, so the card never shows the Epoch and Loss tiles of a run that has none.
+ * Tell whether a run goes by steps instead of epochs (a learning by example). A detection run of a family that is
+ * not a fine-tuning is one before its first step too, so its card never shows the Epoch and Loss tiles; a
+ * fine-tuning of detection has epochs, a loss and curves like the other types.
  * @param {Object} run - a run of `GET .../runs`.
- * @returns {boolean} true when the run is of the type detection or its log has a `step`.
+ * @param {Object|null} [family] - the family of the run.
+ * @returns {boolean} true when its log has a `step`, or it is a detection run without epochs and not a fine-tuning.
  */
-export function isBoxRun(run) {
-  return run.type === "detection" || typeof run.step === "string";
+export function isBoxRun(run, family = null) {
+  if (typeof run.step === "string") {
+    return true;
+  }
+  return run.type === "detection" && family?.approach !== "finetune" && (run.history ?? []).length === 0;
+}
+
+/**
+ * Name the family and the size of a run once (a size already in the name of the family is not repeated).
+ * @param {Object} run - a run (`family`, `variant`).
+ * @param {Object|undefined} family - its family.
+ * @returns {string} for example "Fine-tuning DINOv2 ViT-B/14" or "Linear probe · ViT-S/14".
+ */
+export function runTitle(run, family) {
+  return nameWithSize(localized(family?.name) || run.family, family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant ?? "");
+}
+
+/**
+ * Say how far a running learning by example is: the images done of all, in the phase it names, and the time left.
+ * @param {Object} run - a run with the `progress` and `eta_seconds` of its job.
+ * @returns {string} for example "Suggesting for the images: 2 of 31 images · up to about 30 min left", or "".
+ */
+export function boxProgress(run) {
+  const progress = run.progress;
+  if (run.state !== "running" || !progress || !(progress.total > 0)) {
+    return "";
+  }
+  const count = t("ui.models.boxrun.count", { done: progress.done, total: progress.total });
+  const phaseKey = `ui.activity.phase.${progress.phase}`;
+  const phase = progress.phase && hasText(phaseKey) ? t(phaseKey) : "";
+  const left = typeof run.eta_seconds === "number" ? t("ui.models.run.left", { time: formatDuration(run.eta_seconds) }) : "";
+  return [phase ? `${phase}: ${count}` : count, left].filter(Boolean).join(" · ");
 }
 
 /**
@@ -246,10 +278,12 @@ export function boxRunLine(card, name) {
  * @returns {HTMLElement} the card.
  */
 function drawBoxRun(run, { family, stopping, onCancel, onOpenModel = null, hasModel = () => true, card = null, dataHref = null }) {
-  const name = `${localized(family?.name) || run.family} · ${family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant}`;
+  const name = runTitle(run, family);
   const cancel = run.state === "running" && onCancel ? el("button", { type: "button", class: "btn btn-secondary", disabled: stopping, onclick: onCancel }, icon("stop"), el("span", { text: stopping ? t("ui.models.run.stopping") : t("ui.models.run.cancel") })) : null;
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state)), cancel);
   const steps = el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, icon(STEP_MARK[item.state]), el("span", { text: t(`ui.models.boxrun.step.${run.type === "segmentation" && item.step === "finding" ? "finding_masks" : item.step}`) }), item.state === "current" || item.state === "stopped" ? el("span", { class: "sr-only", text: t(`ui.models.boxrun.state.${item.state}`) }) : null)));
+  const progress = boxProgress(run);
+  const counted = progress ? el("p", { class: "muted box-run-progress", role: "status", text: progress }) : null;
   let line = null;
   if (card) {
     const said = boxRunLine(card, localized(family?.name) || run.family);
@@ -258,7 +292,7 @@ function drawBoxRun(run, { family, stopping, onCancel, onOpenModel = null, hasMo
   const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
   const rows = paramRows(run, family);
   const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
-  return el("section", { class: "run-card", "aria-label": name }, head, ...restartedNote(run), steps, line, ...warningNotes(run.warned), facts, params);
+  return el("section", { class: "run-card", "aria-label": name }, head, ...restartedNote(run), steps, counted, line, ...warningNotes(run.warned), facts, params);
 }
 
 /**
@@ -277,7 +311,7 @@ function drawBoxRun(run, { family, stopping, onCancel, onOpenModel = null, hasMo
  * @returns {HTMLElement} the card.
  */
 export function drawRunDetail(run, options) {
-  if (isBoxRun(run)) {
+  if (isBoxRun(run, options.family)) {
     return drawBoxRun(run, options);
   }
   const { family, now, view, stopping, onCancel, onOpenModel = null, hasModel = () => true } = options;
@@ -288,7 +322,7 @@ export function drawRunDetail(run, options) {
   const last = history[history.length - 1];
   const left = run.state === "running" ? secondsLeft(run, now) : null;
   const bestRow = history.find((row) => row.epoch === best);
-  const name = `${localized(family?.name) || run.family} · ${family?.variants.find((item) => item.id === run.variant)?.label ?? run.variant}`;
+  const name = runTitle(run, family);
   const status = run.state === "running" ? (history.length === 0 ? t("ui.models.run.preparing") : left === null ? t("ui.models.run.finishing") : t("ui.models.run.left", { time: formatDuration(left) })) : "";
   const cancel = run.state === "running" && onCancel ? el("button", { type: "button", class: "btn btn-secondary", disabled: stopping, onclick: onCancel }, icon("stop"), el("span", { text: stopping ? t("ui.models.run.stopping") : t("ui.models.run.cancel") })) : null;
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state), status ? el("span", { class: "muted", text: status }) : null), cancel);

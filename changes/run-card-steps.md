@@ -1,0 +1,1 @@
+- Run cards: one Cancel, the size named once, each number once; a detection fine-tuning shows its epochs and curves; a learning by example shows its count and time left and says Learn.

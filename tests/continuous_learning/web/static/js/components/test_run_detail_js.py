@@ -70,6 +70,37 @@ def test_a_detection_run_card_never_draws_the_epoch_and_loss_tiles():
 
 
 @needs_node
+def test_a_detection_fine_tuning_has_the_card_of_epochs_with_its_curves():
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + """
+        const tune = { approach: "finetune", name: { en: "Fine-tuning" }, variants: [] };
+        const history = [{ epoch: 1, loss: 0.5, map50: 0.2 }];
+        const cards = [draw(run({ type: "detection", state: "running" }), { family: tune }), draw(run({ type: "detection", state: "running", history }))];
+        return cards.map((card) => [count(card, ".box-steps"), count(card, ".metrics")]);
+        """,
+    )
+    assert shown == [[0, 1], [0, 1]]
+
+
+@needs_node
+def test_a_run_names_its_size_once_and_a_run_by_example_says_how_far_it_is():
+    names = "runTitle, boxProgress"
+    family = "{name: {en: 'Fine-tuning DINOv2 ViT-B/14'}, variants: [{id: 'b', label: 'DINOv2 ViT-B/14'}]}"
+    probe = "{name: {en: 'Linear probe'}, variants: [{id: 's', label: 'ViT-S/14'}]}"
+    running = "{state: 'running', progress: {done: 2, total: 31, phase: 'predict'}, eta_seconds: 1818}"
+    expression = (
+        f"[runTitle({{family: 'f', variant: 'b'}}, {family}), runTitle({{family: 'p', variant: 's'}}, {probe}),"
+        f" boxProgress({running}), boxProgress({{state: 'running', progress: {{done: 0, total: 0}}}}),"
+        " boxProgress({state: 'done', progress: {done: 31, total: 31}})]"
+    )
+    tuned, probed, counted, unknown, done = node_json(MODULE, names, expression)
+    assert tuned == "Fine-tuning DINOv2 ViT-B/14" and probed == "Linear probe · ViT-S/14"
+    assert counted == "ui.models.boxrun.count · ui.models.run.left" and unknown == "" and done == ""
+
+
+@needs_node
 def test_a_fine_tuning_calls_its_split_the_checking_examples_and_says_they_are_not_the_measure():
     """One word for the examples set aside while it trains, never "validation"."""
     shown = dom_run(

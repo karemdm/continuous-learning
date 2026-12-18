@@ -150,4 +150,4 @@ def test_the_export_and_train_panels_check_the_path_and_the_consent_before_start
     )  # the Start button stays enabled
     train = read_static("js", "components", "train-panel.js")
     assert "!agreed && weights && !weights.cached" in train
-    assert 'askConsent(weights, "ui.models.train.consent_accept", weights.label || variantLabel(' in train
+    assert "askConsent(weights, learnWords(picker.family()).consent, weights.label || variantLabel(" in train

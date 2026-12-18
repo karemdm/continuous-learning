@@ -109,6 +109,25 @@ export function measureCell(run) {
 }
 
 /**
+ * Write what goes under the reference measure of a run in its card, where the value is the tile: the 95% interval
+ * and n, or why there is no value.
+ * @param {Object} run - a run (`measure`, `state`, `model`).
+ * @returns {string} "95% interval 0.74–0.89 · n 240", the words of `measureCell` without a value, or "".
+ */
+export function measureNote(run) {
+  const primary = primaryOf(run.measure);
+  const text = measureCell(run);
+  if (text === "–") {
+    return "";
+  }
+  if (run.model_exists === false || measureStatus(run.measure) !== "measured" || !primary.estimate) {
+    return text;
+  }
+  const { low, high } = primary.estimate;
+  return t("ui.models.runs.interval_note", { low: formatDecimal(low), high: formatDecimal(high), n: formatNumber(primary.n) });
+}
+
+/**
  * Write the examples a run learned from: images, and boxes for a type of boxes.
  * @param {Object} run - a run (`support`).
  * @returns {string} "320 images" or "320 images · 1,840 boxes", "–" when unknown.

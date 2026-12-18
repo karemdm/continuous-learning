@@ -116,3 +116,16 @@ def test_a_run_of_the_anomaly_type_shows_the_image_auroc_not_the_macro_f1():
     assert primary["key"] == "ui.models.compare.auroc" and primary["n"] == 14
     assert primary["estimate"]["value"] == 0.91
     assert other == "ui.evaluate.macro"
+
+
+@needs_node
+def test_the_note_under_a_measure_tile_gives_the_interval_and_n_without_the_value():
+    measured = "{state: 'done', model: 2, measure: {status: 'measured', primary: 'macro_f1', n: 133, macro_f1: {value: 0.62, low: 0.52, high: 0.7}}}"
+    expression = (
+        f"[measureNote({measured}), measureNote({{state: 'done', model: 2, measure: {{status: 'not_enough_data'}}}}),"
+        " measureNote({state: 'running', model: null})]"
+    )
+    interval, short, nothing = node_json(MODULE, "measureNote", expression)
+    assert (
+        interval == "ui.models.runs.interval_note" and short == "ui.models.runs.not_enough" and nothing == ""
+    )
