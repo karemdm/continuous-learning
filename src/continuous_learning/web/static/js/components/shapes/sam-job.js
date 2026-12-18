@@ -5,9 +5,13 @@
 
 import { errorText, quietly } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
+import { componentInstallBox, componentName } from "../components-available.js";
 import { ENDED, POLL_MS, SLOW_MS } from "./sam-config.js";
 import { decodeBody } from "./sam-helpers.js";
-import { active, paint } from "./sam-paint.js";
+import { active, paint, paintEngines } from "./sam-paint.js";
+
+/** The refusal of a network whose component is not installed: the strip names it and offers to install it. */
+const NEEDS_COMPONENT = "component_not_installed";
 
 /**
  * Ask the server to prepare the image on screen (and the next one), and follow the encoder until it is done.
@@ -113,13 +117,54 @@ async function poll(s, target) {
 }
 
 /**
+ * Say which component the network needs, with its Install button in the strip (no Try again: trying cannot help).
+ * @param {Object} s - the state of the editor.
+ * @param {string} extra - the component that is not installed.
+ */
+function offerInstall(s, extra) {
+  s.status = "missing";
+  s.failure = t("ui.sam.needs_component", { name: componentName(extra) });
+  s.installSlot.replaceChildren();
+  paint(s);
+  componentInstallBox(extra, { onInstalled: () => afterInstall(s) }).then((box) => box && s.status === "missing" && s.installSlot.replaceChildren(box));
+}
+
+/**
+ * Prepare the image again once the component is installed, and mark the networks that are installed now.
+ * @param {Object} s - the state of the editor.
+ */
+function afterInstall(s) {
+  s.status = "idle";
+  s.failure = null;
+  s.installSlot.replaceChildren();
+  if (s.service.engines) {
+    quietly(s.service.engines().then((list) => repaintEngines(s, list)));
+  }
+  prepare(s, false);
+}
+
+/**
+ * Draw the picker again with the networks the server lists now.
+ * @param {Object} s - the state of the editor.
+ * @param {Array<Object>|null} list - the networks.
+ */
+function repaintEngines(s, list) {
+  s.engines = list ?? s.engines;
+  paintEngines(s);
+}
+
+/**
  * Show that the image could not be prepared or decoded.
  * @param {Object} s - the state of the editor.
  * @param {Object} error - the refusal of the API.
  */
 function fail(s, error) {
-  s.status = "failed";
   s.job = null;
+  if (error?.code === NEEDS_COMPONENT && error.params?.extra) {
+    offerInstall(s, String(error.params.extra));
+    return;
+  }
+  s.status = "failed";
   s.failure = error?.code ? `${t("ui.sam.failed")} ${errorText(error)}` : t("ui.sam.failed");
   paint(s);
 }

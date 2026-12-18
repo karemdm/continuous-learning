@@ -147,6 +147,19 @@ def test_the_engine_picker_shows_a_button_per_network_with_its_licence_and_the_o
 
 
 @needs_node
+def test_a_network_whose_component_is_not_installed_is_marked_in_the_picker():
+    found = run("""
+    const s = await build();
+    s.engines = [{ component: "sam21", licence: "Apache", installed: true },
+      { component: "samhq", licence: "Apache", installed: false }];
+    mod.paintEngines(s);
+    return s.enginePicker.children.map((button) => [button.classList.contains("is-missing"),
+      button.children.length, button.title.endsWith("ui.sam.engine.not_installed")]);
+    """)
+    assert found == [[False, 2, False], [True, 3, True]]
+
+
+@needs_node
 def test_switching_the_engine_keeps_it_cancels_the_job_and_prepares_the_image_again():
     found = run("""
     const { readSetting } = await import(URLS.store);

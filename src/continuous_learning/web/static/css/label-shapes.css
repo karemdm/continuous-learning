@@ -72,6 +72,10 @@
 .sam-engines .segmented-btn { display: inline-flex; align-items: center; gap: var(--space-1); }
 .sam-engine-licence { font-size: var(--text-xs, 0.75rem); color: var(--text-2); border: 1px solid var(--border); border-radius: 999px; padding-inline: var(--space-1); }
 .sam-engine-licence.is-restricted { color: var(--warning-text, var(--text-1)); border-color: var(--warning, var(--border)); }
+.sam-engine-missing { font-size: var(--text-xs, 0.75rem); color: var(--text-2); font-style: italic; }
+.sam-engine.is-missing > span:first-child { color: var(--text-2); }
+.sam-install { display: inline-flex; align-items: center; }
+.sam-install[hidden] { display: none; }
 /* On a narrow screen the networks stack, so a name and its licence chip never run past the edge */
 .sam-engine-licence { white-space: nowrap; }
 @media (max-width: 30rem) {

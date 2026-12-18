@@ -24,19 +24,28 @@ export function active(s) {
 }
 
 /**
+ * Write one button of the picker: the name of the network, the licence of its weights as a chip, and "Not installed"
+ * when the ML environment lacks its component (choosing it then offers the install).
+ * @param {Object} s - the state of the editor.
+ * @param {Object} item - a network of `GET /api/ml/sam/engines`.
+ * @returns {HTMLElement} the button.
+ */
+function engineButton(s, item) {
+  const missing = item.installed === false;
+  const chip = el("span", { class: `sam-engine-licence${item.research_only ? " is-restricted" : ""}`, text: item.licence });
+  const note = missing ? el("span", { class: "sam-engine-missing", text: t("ui.sam.engine.not_installed") }) : null;
+  const title = [`${t("ui.sam.engine.licence")} ${item.licence}`, ...(missing ? [t("ui.sam.engine.not_installed")] : [])].join(" · ");
+  return el("button", { type: "button", class: `segmented-btn sam-engine${missing ? " is-missing" : ""}`, "data-engine": item.component, "aria-pressed": String(item.component === s.engine), title }, el("span", { text: t(`ui.sam.engine.${item.component}`) }), chip, note);
+}
+
+/**
  * Write the picker of the network: one button per network with the licence of its weights as a chip.
  * @param {Object} s - the state of the editor.
  */
 export function paintEngines(s) {
   s.enginePicker.hidden = s.engines.length < 2;
   s.enginePicker.setAttribute("aria-label", t("ui.sam.engine.label"));
-  s.enginePicker.replaceChildren(
-    ...s.engines.map((item) => {
-      const chip = el("span", { class: `sam-engine-licence${item.research_only ? " is-restricted" : ""}`, text: item.licence });
-      const button = el("button", { type: "button", class: "segmented-btn sam-engine", "data-engine": item.component, "aria-pressed": String(item.component === s.engine), title: `${t("ui.sam.engine.licence")} ${item.licence}` }, el("span", { text: t(`ui.sam.engine.${item.component}`) }), chip);
-      return button;
-    }),
-  );
+  s.enginePicker.replaceChildren(...s.engines.map((item) => engineButton(s, item)));
 }
 
 /**
@@ -86,7 +95,8 @@ export function paintOptions(s) {
   s.strip.title = text;
   s.strip.hidden = text === "";
   s.strip.classList.toggle("is-error", s.failure !== null);
-  s.retryButton.hidden = s.status !== "failed";
+  s.retryButton.hidden = s.status !== "failed";  // a missing component is installed, not tried again
+  s.installSlot.hidden = s.status !== "missing";
   s.regionButton.hidden = !s.host.hasRegion();
   s.regionButton.textContent = t("ui.sam.region.use");
   s.regionButton.title = t("ui.sam.region.hint");

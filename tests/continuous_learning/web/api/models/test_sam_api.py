@@ -62,6 +62,8 @@ def test_the_engines_list_both_networks_with_the_licence_of_their_weights(client
     assert [item["licence"] for item in engines] == ["Apache-2.0", "MIT", "Apache-2.0"]
     assert [item["default"] for item in engines] == [True, False, False]
     assert not any(item["research_only"] for item in engines)
+    assert [item["extra"] for item in engines] == ["sam", "mobilesam", "samhq"]
+    assert all(isinstance(item["installed"], bool) for item in engines)
 
 
 def test_the_fast_mode_state_and_every_route_refuse_a_component_that_is_not_a_click_network(
