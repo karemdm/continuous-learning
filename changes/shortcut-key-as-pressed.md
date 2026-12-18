@@ -1,0 +1,1 @@
+- Settings > Shortcuts keeps a new key as it is pressed, with or without Shift (F2 alone opens the shortcut list after choosing F2), says before the key is pressed when the first key of a sequence or Ctrl / ⌘ stays, and writes named keys as they are written elsewhere ("g F4").

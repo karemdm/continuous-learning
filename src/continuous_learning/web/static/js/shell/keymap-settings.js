@@ -1,13 +1,14 @@
 /**
  * Settings > Shortcuts: change the key of a command, see when another command has the key, and reset one key or all.
- * A person picks Change, presses the key they want (the physical key, so it works on every layout) and the new key
- * works at once (`setKey` in `hotkeys.js`). Esc or Tab cancels; a key another command has (also a fixed key of the Label page), or a reserved one, is
+ * A person picks Change, presses the key they want (the physical key, so it works on every layout, with Shift as it
+ * is pressed) and the new key works at once (`setKey` in `hotkeys.js`). Ctrl / ⌘ and the first key of a sequence
+ * ("g" of "g d") stay, and the line under the list says so before the key is pressed. Esc or Tab cancels; a key another command has (also a fixed key of the Label page), or a reserved one, is
  * refused with a line under its row that names the command, and the row keeps waiting for another key. The keys are kept in the browser.
  * @module shell/keymap-settings
  */
 
 import { el } from "./dom.js";
-import { findConflict, listRemappable, resetKeys, setKey, RESERVED_CODES } from "./hotkeys.js";
+import { findConflict, keyLabel, listRemappable, resetKeys, setKey, RESERVED_CODES } from "./hotkeys.js";
 import { t } from "./i18n.js";
 
 /** Pressing only these keys does not choose a key. */
@@ -50,10 +51,11 @@ function takeKey(k, event) {
   event.preventDefault();
   event.stopPropagation();
   const cancel = event.code === "Escape";
+  const shift = Boolean(event.shiftKey);
   const reserved = !cancel && RESERVED_CODES.has(event.code);
-  const conflict = cancel || reserved ? null : findConflict(id, event.code);
+  const conflict = cancel || reserved ? null : findConflict(id, event.code, shift);
   if (reserved || conflict) {
-    refuse(k, id, conflict ? t(conflict.page ? "ui.keymap.conflict_page" : "ui.keymap.conflict", { key: event.code.replace(/^(Key|Digit)/, ""), command: conflict.title }) : t("ui.keymap.reserved"));
+    refuse(k, id, conflict ? t(conflict.page ? "ui.keymap.conflict_page" : "ui.keymap.conflict", { key: keyLabel(id, event.code, shift), command: conflict.title }) : t("ui.keymap.reserved"));
     return;
   }
   disarm(k);
@@ -61,7 +63,7 @@ function takeKey(k, event) {
   if (cancel) {
     say(k, "");
   } else {
-    setKey(id, event.code);
+    setKey(id, event.code, shift);
     const now = k.items().find((entry) => entry.id === id);
     say(k, t("ui.keymap.saved", { command: item.title, key: now.keys }));
   }
@@ -82,6 +84,19 @@ function refuse(k, id, text) {
 }
 
 /**
+ * Say what to press for a command: a key, the key after the first key of its sequence, or the key that goes with
+ * Ctrl / ⌘ (those parts stay).
+ * @param {{prefix: string, mod: boolean}|undefined} item - the command (see `listRemappable`).
+ * @returns {string} the sentence.
+ */
+function pressText(item) {
+  if (item?.prefix) {
+    return t("ui.keymap.press_after", { key: item.prefix });
+  }
+  return t(item?.mod ? "ui.keymap.press_mod" : "ui.keymap.press");
+}
+
+/**
  * Start waiting for the key of a command.
  * @param {Object} k - the state of the list.
  * @param {string} id - the command.
@@ -91,7 +106,7 @@ function arm(k, id) {
   k.notice = null;
   k.waiting = id;
   document.addEventListener("keydown", k.onKey, true);
-  say(k, t("ui.keymap.press"));
+  say(k, pressText(k.items().find((entry) => entry.id === id)));
   draw(k);
   k.list.querySelector(`[data-change="${id}"]`)?.focus();
 }

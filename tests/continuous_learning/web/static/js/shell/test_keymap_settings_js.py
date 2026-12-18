@@ -21,8 +21,8 @@ const row = (index) => rows()[index];
 const buttons = (index) => row(index).querySelectorAll("button");
 const status = () => host.querySelector(".keymap-status").textContent;
 const keys = (index) => row(index).querySelector("kbd").textContent;
-const press = (code) => document.dispatchEvent({
-  type: "keydown", code, preventDefault() {}, stopPropagation() {},
+const press = (code, shiftKey = false) => document.dispatchEvent({
+  type: "keydown", code, shiftKey, preventDefault() {}, stopPropagation() {},
 });
 const remap = (index, code) => { buttons(index)[0].click(); press(code); };
 """.replace("HOTKEYS_URL", HOTKEYS)
@@ -73,7 +73,7 @@ return {
     assert seen["keys"] == ";"
     assert seen["status"] == "ui.keymap.saved"
     assert seen["changed"] is True
-    assert seen["stored"] == '{"t_one":"Semicolon"}'
+    assert seen["stored"] == '{"t_one":{"code":"Semicolon","shift":false}}'
     assert seen["other"] == "W"
 
 
@@ -168,3 +168,33 @@ return { before, redrawn, detached: host.querySelector("p.muted").textContent };
 """,
     )
     assert seen == {"before": "ui.keymap.intro", "redrawn": "ui.keymap.intro", "detached": "stale"}
+
+
+@needs_node
+def test_the_key_is_kept_as_pressed_and_a_sequence_or_ctrl_says_what_stays():
+    seen = dom_run(
+        MODULE,
+        PAGE.replace(
+            '{ id: "t_two", codes: ["KeyW"], label: "W", description: () => "Two" },',
+            '{ id: "t_two", codes: ["Slash"], shift: true, label: "?", description: () => "Help" },\n'
+            '  { id: "t_seq", codes: ["KeyD"], after: "KeyG", label: "g d", description: () => "Data" },\n'
+            '  { id: "t_mod", codes: ["KeyK"], mod: true, label: "Ctrl / ⌘ + K", description: () => "Find" },',
+        )
+        + """
+remap(1, "F2");
+const plain = keys(1);
+buttons(1)[0].click(); press("F3", true);
+const shifted = keys(1);
+buttons(2)[0].click();
+const after = status();
+press("F4");
+const sequence = keys(2);
+buttons(3)[0].click();
+return { plain, shifted, after, sequence, mod: status(), stored: JSON.parse(localStorage.getItem("cl.keymap")) };
+""",
+    )
+    assert seen["plain"] == "F2"  # Shift of the old key is not kept: F2 alone opens the list
+    assert seen["shifted"] == "Shift + F3"
+    assert (seen["after"], seen["sequence"]) == ("ui.keymap.press_after", "g F4")
+    assert seen["mod"] == "ui.keymap.press_mod"
+    assert seen["stored"] == {"t_two": {"code": "F3", "shift": True}, "t_seq": {"code": "F4", "shift": False}}
