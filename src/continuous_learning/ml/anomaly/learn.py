@@ -232,7 +232,7 @@ def run_learn(
             images, labels, python, project_id, annotation_type, choice, limits, context, consent, log, folder
         )
     except AppError as error:
-        log.write(state=FAILED, finished=utc_now(), error=error.code)
+        log.write(state=FAILED, finished=utc_now(), error=error.code, error_params=error.public_params)
         raise
     finally:
         shutil.rmtree(folder, ignore_errors=True)

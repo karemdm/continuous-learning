@@ -30,6 +30,7 @@ import { askConsent } from "./learn-consent.js";
 import { createLearnPanel } from "./learn-panel.js";
 import { createModelPicker } from "./model-picker.js";
 import { reserveHref, reserveLink } from "./reserve-link.js";
+import { runReason } from "./run-cells.js";
 import { drawRunDetail, stepStatus } from "./run-detail.js";
 import { briefText, createTrainBrief, startsBrief } from "./train-brief.js";
 import { placeChoice, saveTrainChoice, startQuery } from "./train-choice.js";
@@ -112,7 +113,7 @@ export function createTrainPanel(ctx) {
  */
 function createState(ctx) {
   const { project, base, signal, feed, devices } = ctx;
-  return { ctx, project, base, signal, feed, devices, auto: devices.auto, usable: devices.ml_python.ok, device: "auto", watched: null, stopWatching: null, stopping: false, failure: "", queued: false, view: { open: false }, asked: null, learn: null };
+  return { ctx, project, base, signal, feed, devices, auto: devices.auto, usable: devices.ml_python.ok, device: "auto", watched: null, stopWatching: null, stopping: false, failure: "", failedShown: null, queued: false, view: { open: false }, asked: null, learn: null };
 }
 
 /**
@@ -405,6 +406,7 @@ export function learnWords(family) {
 function paintRun(s) {
   const { ctx, run } = s;
   const found = shownRun(s);
+  offerFailure(s);
   paintWorking(s, found);
   if (!fine(s) && found === null) {
     run.replaceChildren();
@@ -414,13 +416,30 @@ function paintRun(s) {
   const title = el("h2", { text: t(learnWords(family).title) });
   if (found) {
     const card = found.model ? ctx.info().models.find((item) => item.number === found.model) ?? null : null;
-    const reason = found.state === "cancelled" ? t("ui.models.runs.cancelled_note") : "";  // the same sentence as the Runs list
+    const reason = runReason(found);  // the same sentence as the Runs list
     run.replaceChildren(title, ...(reason ? [el("p", { class: "muted", role: "status", text: reason })] : []), drawRunDetail(found, { family, now: Date.now(), view: s.view, stopping: s.stopping, onCancel: null, onOpenModel: ctx.openVersion, hasModel: () => found.model_exists !== false, card, dataHref: reserveHref() }));
   } else if (s.queued) {
     run.replaceChildren(title, el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
   } else {
     run.replaceChildren(title, ...emptyRun(s));
   }
+}
+
+/**
+ * Show on the card of a learning by example (anomaly, memory) the newest run when it failed: it has no run card
+ * of its own, so without this Train would only offer to learn again with no word of the failure.
+ * @param {Object} s - the state of the panel.
+ */
+function offerFailure(s) {
+  if (fine(s)) {
+    return;
+  }
+  const newest = s.feed.runs().find((item) => item.state !== "queued");
+  if (newest?.state !== "failed" || newest.job === s.failedShown) {
+    return;
+  }
+  s.failedShown = newest.job;
+  s.learn.showFailure(runReason(newest), newest.error ?? "");
 }
 
 /**

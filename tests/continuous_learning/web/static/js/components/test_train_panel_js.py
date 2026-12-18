@@ -207,6 +207,21 @@ def test_a_derived_family_says_what_it_makes_and_promises_no_charts():
     assert shown[1:] == [True, 1]
 
 
+@needs_node
+def test_a_learning_by_example_that_failed_away_from_train_shows_its_failure_once_with_try_again():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const failed = { job: "j9", kind: "memory", state: "failed", error: "weights_download_failed", error_params: { component: "DINOv2 with registers" } };
+        const { panel } = await panelOf({ families: [family("cls-mem", "memory")], runs: [failed] });
+        const card = panel.element.querySelector(".learn-failure");
+        return [card.hidden, card.textContent.includes("ui.models.runs.failed"), card.querySelectorAll("button").length];
+        """,
+    )
+    assert shown == [False, True, 2]  # Try again and Close
+
+
 def test_no_card_shows_what_was_measured_on_this_machine():
     """No time or size measured here; a comparison that cannot run says which versions."""
     assert "durationOf" not in read_static("js", "components", "run-list.js")

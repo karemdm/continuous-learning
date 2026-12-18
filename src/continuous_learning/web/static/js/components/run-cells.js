@@ -45,7 +45,7 @@ const PRIMARY_KEYS = { macro_f1: "ui.evaluate.macro", map50: "ui.evaluate.box.ma
  */
 export function primaryOf(measure, produces = []) {
   const output = measure?.output ?? ["region_probs", "instance_masks"].find((name) => produces.includes(name));
-  const guessed = output === "region_probs" ? "miou" : output === "instance_masks" || produces.includes("boxes") ? "map50" : "macro_f1";
+  const guessed = output === "region_probs" ? "miou" : output === "instance_masks" || produces.includes("boxes") ? "map50" : produces.includes("anomaly_maps") ? "auroc" : "macro_f1";
   const primary = measure?.primary ?? guessed;
   const key = primary === "map50" && output === "instance_masks" ? "ui.evaluate.mask.map" : (PRIMARY_KEYS[primary] ?? "ui.evaluate.macro");
   return { estimate: measure?.[primary] ?? null, n: measureN(measure), key };
@@ -155,5 +155,5 @@ export function runReason(run) {
   if (run.state !== "failed") {
     return "";
   }
-  return run.error === "interrupted" ? t("ui.models.runs.interrupted") : t("ui.models.runs.failed", { reason: codeText(run.error ?? "unknown", {}) });
+  return run.error === "interrupted" ? t("ui.models.runs.interrupted") : t("ui.models.runs.failed", { reason: codeText(run.error ?? "unknown", run.error_params ?? {}) });
 }

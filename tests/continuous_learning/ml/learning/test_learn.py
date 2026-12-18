@@ -527,6 +527,7 @@ def test_every_learning_from_examples_writes_its_run_from_the_start(stack, monke
         "not_enough_examples",
         None,
     )
+    assert latest["error_params"] == {"classes": 1, "minimum": 2, "per_class": 2}  # the message is whole
 
 
 def broken_fit(*_):

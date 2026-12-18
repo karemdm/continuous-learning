@@ -228,7 +228,9 @@ def ensure_weights(
         raise
     except (OSError, urllib.error.URLError) as error:
         part.unlink(missing_ok=True)
-        raise WeightsDownloadFailed(component.id, str(getattr(error, "reason", error))) from error
+        raise WeightsDownloadFailed(
+            model_name(component, variant), str(getattr(error, "reason", error))
+        ) from error
     if received != weights.bytes or sha256 != weights.sha256:
         part.unlink(missing_ok=True)
         found = sha256 if received == weights.bytes else f"{received} bytes"
@@ -351,7 +353,9 @@ def ensure_code(
             raise
         except (OSError, urllib.error.URLError) as error:
             part.unlink(missing_ok=True)
-            raise WeightsDownloadFailed(component.id, str(getattr(error, "reason", error))) from error
+            raise WeightsDownloadFailed(
+                component.name.get("en", component.id), str(getattr(error, "reason", error))
+            ) from error
         if received != item.bytes or sha256 != item.sha256:
             part.unlink(missing_ok=True)
             found = sha256 if received == item.bytes else f"{received} bytes"

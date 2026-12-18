@@ -318,7 +318,7 @@ def fit_worker(run: DetectRun) -> bool:
         run.held_out = predicted(run.out, SUPPORT_FILE, classes, images, pid, run.split.train)
         run.boxes = predicted(run.out, BOXES_FILE, classes, images, pid, [*run.targets, *run.checks])
     except AppError as error:
-        run.log.write(state="failed", finished=utc_now(), error=error.code)
+        run.log.write(state="failed", finished=utc_now(), error=error.code, error_params=error.public_params)
         raise
     finally:
         keep_sam_cache(run.root, run.choice, list(run.by_image))
