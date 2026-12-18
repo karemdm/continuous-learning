@@ -1,0 +1,1 @@
+- Data: the flag, check and open note counts follow the class filter, a long list offers "Select all N matching" (and a second Ctrl+A takes every match, not only the page read), and the search scope reads "In names" so it is not taken for a sort.

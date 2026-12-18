@@ -4,9 +4,12 @@ A flag ("fix later") and a check (a second look confirmed the label) never chang
 measures, so these routes are allowed while a job uses the project. See ``data/media/image_marks.py``.
 """
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from continuous_learning.labeling.classes.filters import class_filter
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, MarksDep, NotesDep
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
 from continuous_learning.web.api.images.images_trash_api import IdsOut
@@ -120,7 +123,12 @@ def remove_checked(
 
 @router.get(TYPE_PATH + "/marks")
 def count_marks(
-    project_id: str, annotation_type: str, labels: LabelsDep, marks: MarksDep, notes: NotesDep
+    project_id: str,
+    annotation_type: str,
+    labels: LabelsDep,
+    marks: MarksDep,
+    notes: NotesDep,
+    class_id: Annotated[list[str] | None, Query()] = None,
 ) -> MarkCountsOut:
     """Count the flagged images, the labelled images of a type that are checked or not, and the noted images.
 
@@ -130,12 +138,19 @@ def count_marks(
         labels: the label store.
         marks: the mark store.
         notes: the note store (``open_notes`` counts the images with an open note in the type).
+        class_id: only the images of these classes (labelled with one, or with a box of one; repeat it for
+            several; 422 ``invalid_request`` above 50), as the list of images filters them, so the counts
+            agree with the images shown; absent counts every image.
 
     Returns:
         The counts (the excluded images are left out); 404 ``project_not_found`` or ``type_not_found``.
     """
     revisions = labels.revisions(project_id, annotation_type)
     listed = labels.images.active(project_id)
+    wanted = class_filter(class_id)
+    if wanted:
+        listed = {item: listed[item] for item in labels.ids_of_classes(project_id, annotation_type, wanted)}
+        revisions = {item: rev for item, rev in revisions.items() if item in listed}
     checked = len(marks.checked(project_id, annotation_type, revisions))
     flagged = sum(1 for image in marks.flags(project_id) if image in listed)
     noted = sum(1 for image in notes.open_images(project_id, annotation_type) if image in listed)

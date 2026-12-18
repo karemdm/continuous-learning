@@ -166,3 +166,28 @@ def test_an_empty_list_says_why_and_offers_the_way_out_of_each_filter():
     assert shown["checks"] == "ui.checks.nomatch"
     assert shown["search"] == ["ui.data.search_empty", "ui.data.search_clear"]
     assert shown["shown"] is True
+
+
+@needs_node
+def test_a_long_list_offers_every_match_once_the_images_shown_are_all_selected():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const out = [];
+        const cases = [[1344, 120, 5], [1344, 120, 120], [1344, 120, 1344], [120, 120, 120]];
+        for (const [total, loaded, selected] of cases) {
+          s.info = { ...s.info, total, loaded, selected, hasMore: loaded < total };
+          mod.paint(s);
+          const button = root.querySelector("#select-all");
+          out.push([button.dataset.mode, button.hidden, button.textContent]);
+        }
+        return out;
+        """,
+    )
+    assert shown == [
+        ["shown", False, "ui.data.selection.select_all"],
+        ["matching", False, "ui.data.selection.select_matching"],
+        ["shown", True, "ui.data.selection.select_all"],  # every match is selected
+        ["shown", True, "ui.data.selection.select_all"],  # a short list has no more to take
+    ]

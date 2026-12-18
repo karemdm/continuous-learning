@@ -80,3 +80,31 @@ def test_an_unknown_type_or_project_is_a_404(client, pid, ids):
     assert client.post(f"/api/projects/{pid}/types/nope/checked/add", json={"ids": ids}).status_code == 404
     assert client.get("/api/projects/nope/types/classification/marks").status_code == 404
     assert client.post("/api/projects/nope/flags/remove", json={"ids": ids}).status_code == 404
+
+
+def test_the_counts_follow_the_class_filter_like_the_list_of_images(client, pid, ids):
+    assert label(client, pid, ids[0], "c001").status_code == 200
+    assert label(client, pid, ids[1], "c002").status_code == 200
+    base = f"/api/projects/{pid}"
+    client.post(f"{base}/flags/add", json={"ids": ids[:2]})
+    client.post(f"{base}/types/classification/checked/add", json={"ids": ids[:1]})
+    url = f"{base}/types/classification/marks"
+    assert client.get(url).json() == {
+        "flagged": 2,
+        "labeled": 2,
+        "checked": 1,
+        "not_checked": 1,
+        "open_notes": 0,
+    }
+    assert client.get(url + "?class_id=c001").json() == {
+        "flagged": 1,
+        "labeled": 1,
+        "checked": 1,
+        "not_checked": 0,
+        "open_notes": 0,
+    }
+    both = client.get(url + "?class_id=c001&class_id=c002").json()
+    assert both["labeled"] == 2 and both["flagged"] == 2
+    assert client.get(url + "?class_id=nope").json()["labeled"] == 0
+    many = "&".join(f"class_id=c{number:03d}" for number in range(60))
+    assert client.get(url + "?" + many).status_code == 422

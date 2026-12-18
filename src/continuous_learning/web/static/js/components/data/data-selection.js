@@ -214,7 +214,7 @@ export function wireSelection(s) {
   q("#selection-label").addEventListener("click", () => labelSelected(s));
   q("#selection-reserve").addEventListener("click", () => startReserveSelected({ project, images: grid.selectedImages(), onDone: () => afterReserve(s) }));
   q("#selection-promote").addEventListener("click", () => startPromote({ project, images: grid.selectedImages(), onDone: () => afterPromote(s) }));
-  q("#select-all").addEventListener("click", () => grid.selectAll());
+  q("#select-all").addEventListener("click", (event) => (event.currentTarget.dataset.mode === "matching" ? grid.selectMatching() : grid.selectAll()));
   q("#selection-clear").addEventListener("click", () => grid.clearSelection());
   q("#selection-open").addEventListener("click", () => openSelected(s));
   q("#selection-remove").addEventListener("click", () => confirmRemove(s));

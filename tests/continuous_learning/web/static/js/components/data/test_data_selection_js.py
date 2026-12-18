@@ -177,3 +177,21 @@ def test_using_references_as_examples_reads_the_chips_and_the_review_counts_agai
     )
     assert shown["marks"] is True and shown["summary"] is True
     assert "grid.reload" in shown["names"] and "referenceBar.reload" in shown["names"]
+
+
+@needs_node
+def test_the_select_all_button_takes_every_match_when_the_images_shown_are_all_selected():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.grid.selectMatching = () => calls.push(["grid.selectMatching"]);
+        const all = root.querySelector("#select-all");
+        all.dataset.mode = "shown";
+        all.click();
+        all.dataset.mode = "matching";
+        all.click();
+        return calls.filter((c) => c[0].startsWith("grid.select")).map((c) => c[0]);
+        """,
+    )
+    assert shown == ["grid.selectAll", "grid.selectMatching"]

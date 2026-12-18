@@ -14,7 +14,7 @@ import { openTrain } from "../learn-train.js";
 import { startReserveShare } from "../reserve-dialog.js";
 import { readLabelSummary } from "../review-scope.js";
 import { NO_TAGS } from "../tag-filter.js";
-import { clearMarks } from "./data-flags.js";
+import { clearMarks, readCounts } from "./data-flags.js";
 import { paint } from "./data-paint.js";
 import { FILTER_SEGMENTS, gridScope } from "./data-state.js";
 
@@ -73,6 +73,7 @@ export function showFilter(s) {
   paint(s);
   s.grid.reload(s.filter);
   readReview(s);
+  readCounts(s);  // Flagged, Checked and Not checked count the classes chosen
 }
 
 /**
@@ -114,6 +115,7 @@ export function onFilterChange(s, next) {
   paint(s);
   s.grid.reload(s.filter);
   readReview(s);  // the counts of the segments are of the classes chosen
+  readCounts(s);  // and so are the ones of the marks
 }
 
 /**
