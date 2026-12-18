@@ -302,6 +302,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .keymap { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
 .keymap-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .keymap-name { flex: 1 1 12rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.keymap-notice { flex-basis: 100%; margin: 0; }
 .keymap-status { min-block-size: 1.5em; margin: 0; }
 @media (max-width: 767px), (pointer: coarse) { .keymap-row .btn { min-block-size: 44px; } }
 

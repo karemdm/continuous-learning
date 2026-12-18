@@ -233,6 +233,15 @@ async function renderRoute(moveFocus) {
 }
 
 /**
+ * Tell whether a project is open: its commands (go to Data, Label...) are offered only then, not on the Projects page,
+ * where they would open the project used last without saying so.
+ * @returns {boolean} true on a page of a project, of the application Settings or of Activity once a project is known.
+ */
+function inProject() {
+  return parseHash(window.location.hash).kind !== "projects" && lastProjectId() !== null;
+}
+
+/**
  * Go to a section of the current project (used by the shortcuts).
  * @param {string} section - one of the sections.
  */
@@ -269,7 +278,7 @@ function registerShortcuts() {
   });
   registerHotkey({
     id: "shortcuts.show",
-    title: () => t("ui.hotkeys.title"),
+    title: () => t("ui.hotkeys.show_list"),
     codes: ["Slash"],
     shift: true,
     byKey: true,
@@ -283,22 +292,23 @@ function registerShortcuts() {
       after: "KeyG",
       codes: [code],
       label: `g ${code.slice(-1).toLowerCase()}`,
+      when: inProject,
       description: () => t("ui.hotkeys.goto", { area: t(`area.${section}`) }),
       handler: () => goTo(section),
     });
   }
   const keyless = [
     ["go.projects", () => t("ui.hotkeys.goto", { area: t("area.projects") }), () => { window.location.hash = "#/projects"; }],
-    ["go.project_settings", () => t("ui.hotkeys.goto", { area: t("area.settings") }), () => goTo("settings")],
+    ["go.project_settings", () => t("ui.hotkeys.goto", { area: t("area.settings") }), () => goTo("settings"), inProject],
     ["go.activity", () => t("ui.hotkeys.goto", { area: t("ui.activity.label") }), () => { window.location.hash = "#/activity"; }],
     ["project.new", () => t("ui.projects.new"), newProject],
-    ["project.import", () => t("ui.data.import"), () => goTo("data")],
-    ["project.learn", () => t("ui.learn.button"), () => goTo("models")],
+    ["project.import", () => t("ui.data.import"), () => goTo("data"), inProject],
+    ["project.learn", () => t("ui.learn.button"), () => goTo("models"), inProject],
     ["go.app_settings", () => t("ui.hotkeys.goto", { area: t("ui.nav.app_settings") }), () => { window.location.hash = "#/settings"; }],
     ["help.open", () => t("ui.help.title"), showHelp],
   ];
-  for (const [id, description, handler] of keyless) {
-    registerHotkey({ id, label: "", description, handler });
+  for (const [id, description, handler, when = null] of keyless) {
+    registerHotkey({ id, label: "", description, handler, when });
   }
   declareHotkeys(LABEL_KEYS);  // the keys of Label are known to Settings before Label is opened (listed last)
 }
