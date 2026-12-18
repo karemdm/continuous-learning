@@ -45,7 +45,8 @@ await i18n.setLanguage("en", false);
 const root = document.createElement("div");
 document.body.append(root);
 const make = (tag, id) => { const node = document.createElement(tag); node.setAttribute("id", id); root.append(node); return node; };
-for (const [tag, id] of [["div", "activity-page-filters"], ["select", "activity-page-project"], ["ul", "activity-page-list"], ["nav", "activity-pager"], ["span", "activity-page-range"], ["button", "activity-page-prev"], ["button", "activity-page-next"]]) make(tag, id);
+for (const [tag, id] of [["div", "activity-page-filters"], ["select", "activity-page-project"], ["ul", "activity-page-list"], ["nav", "activity-pager"], ["span", "activity-page-range"], ["button", "activity-page-prev"], ["button", "activity-page-next"],
+  ["button", "activity-page-first"], ["button", "activity-page-last"]]) make(tag, id);
 const settle = async () => { for (let n = 0; n < 8; n += 1) await tick(); };
 const $ = (id) => root.querySelector(`#${id}`);
 const chip = (name) => root.querySelector(`[data-activity-filter="${name}"]`);
@@ -92,9 +93,15 @@ def test_the_page_lists_the_jobs_a_page_at_a_time_and_the_filters_go_back_to_the
         $("activity-page-next").click();
         await settle();
         const last = { rows: rows().length, next: $("activity-page-next").disabled };
+        $("activity-page-first").click();
+        await settle();
+        const back = { href: addresses.at(-1), first: $("activity-page-first").disabled };
+        $("activity-page-last").click();
+        await settle();
+        const end = { href: addresses.at(-1), last: $("activity-page-last").disabled };
         chip("done").click();
         await settle();
-        return { first, second, last, done: { href: addresses.at(-1), pressed: chip("done").getAttribute("aria-pressed"), asked: calls.at(-1) } };
+        return { first, second, last, back, end, done: { href: addresses.at(-1), pressed: chip("done").getAttribute("aria-pressed"), asked: calls.at(-1) } };
         """,
     )
     assert shown["first"]["rows"] == 25 and shown["first"]["range"] == "1-25 of 60" and shown["first"]["prev"]
@@ -102,6 +109,8 @@ def test_the_page_lists_the_jobs_a_page_at_a_time_and_the_filters_go_back_to_the
     assert "Boards" in shown["first"]["project"]  # the row names the project, not its id
     assert shown["second"] == {"range": "26-50 of 60", "href": "#/activity?page=2"}
     assert shown["last"] == {"rows": 10, "next": True}
+    assert shown["back"] == {"href": "#/activity", "first": True}  # First and Last jump to the ends
+    assert shown["end"] == {"href": "#/activity?page=3", "last": True}
     assert shown["done"] == {
         "href": "#/activity?show=done",
         "pressed": "true",

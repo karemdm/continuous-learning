@@ -1,7 +1,7 @@
 /**
  * The Activity page (`#/activity`): every job of the queue and its history, a page at a time, with the chips of the
  * top-bar panel (All, Running, Done, Failed or canceled, Versions) and a project filter. The rows are the ones of the
- * panel (`shell/activity.js`): what and which step, the project, the state and time, and a link to what a job made.
+ * panel (`shell/activity.js`): what and which step, the project, the state and time, and a link to where each job shows.
  *
  * The jobs come from `GET /api/jobs` with `limit`, `offset`, `state` and `project`, so a long history is read one page
  * at a time; the page is read again every few seconds while it is visible. The chip Versions lists the history of the
@@ -75,7 +75,7 @@ function showMessage(s, key) {
 }
 
 /**
- * Draw the pager: the range shown and the buttons, off at the ends.
+ * Draw the pager: the range shown and the buttons (First, Previous, Next, Last), off at the ends.
  * @param {Object} s - the state of the page.
  * @param {number} shown - the rows on this page.
  * @param {number} total - the rows in all.
@@ -83,8 +83,9 @@ function showMessage(s, key) {
 function drawPager(s, shown, total) {
   const first = (s.choice.page - 1) * PAGE_SIZE;
   s.range.textContent = total > 0 ? t("ui.activity.page.range", { first: formatNumber(first + 1), last: formatNumber(first + shown), total: formatNumber(total) }) : "";
-  s.prev.disabled = s.choice.page <= 1;
-  s.next.disabled = first + shown >= total;
+  s.lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  s.prev.disabled = s.first.disabled = s.choice.page <= 1;
+  s.next.disabled = s.last.disabled = first + shown >= total;
   s.pager.hidden = total <= PAGE_SIZE && s.choice.page === 1;
 }
 
@@ -200,13 +201,18 @@ export function showActivityPage(root) {
     list: root.querySelector("#activity-page-list"),
     pager: root.querySelector("#activity-pager"),
     range: root.querySelector("#activity-page-range"),
+    first: root.querySelector("#activity-page-first"),
     prev: root.querySelector("#activity-page-prev"),
     next: root.querySelector("#activity-page-next"),
+    last: root.querySelector("#activity-page-last"),
+    lastPage: 1,
   };
   s.chips.replaceChildren(...Object.keys(FILTERS).map((name) => el("button", { type: "button", class: "chip", "data-activity-filter": name, text: t(FILTER_TEXTS[name]), onclick: () => choose(s, { show: name }) })));
   s.select.addEventListener("change", () => choose(s, { project: s.select.value }));
   s.prev.addEventListener("click", () => choose(s, { page: s.choice.page - 1 }));
   s.next.addEventListener("click", () => choose(s, { page: s.choice.page + 1 }));
+  s.first.addEventListener("click", () => choose(s, { page: 1 }));
+  s.last.addEventListener("click", () => choose(s, { page: s.lastPage }));
   fillProjects(s);
   showMessage(s, "ui.loading");
   api("/api/projects", { quiet: true })
