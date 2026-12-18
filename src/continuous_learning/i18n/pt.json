@@ -3150,7 +3150,7 @@
   "ui.models.picker.way_memory_help": "Aprende pelos seus exemplos; o modelo de imagem em si não muda.",
   "ui.models.picker.way_finetune_help": "Fine-tuning ajusta o próprio modelo de imagem aos seus exemplos: demora mais para aprender e pode ser mais preciso.",
   "ui.models.picker.no_way": "Nenhuma rede desta família aprende assim.",
-  "ui.storage.intro": "Só se remove o que o app consegue instalar de novo ou refazer. Rótulos, versões, imagens e datasets nunca são apagados.",
+  "ui.storage.intro": "Os caches e downloads limpos aqui são refeitos ou baixados de novo quando preciso. Rótulos, versões, imagens e datasets só são apagados com o projeto: apagar um projeto o envia para a Lixeira, e esvaziar a Lixeira o apaga de vez.",
   "ui.storage.busy": "Há um job em andamento ({reason}). Espere terminar para limpar os caches.",
   "ui.storage.holds.one": "Tem {shown} arquivo que você pode limpar.",
   "ui.storage.holds.other": "Tem {shown} arquivos que você pode limpar.",

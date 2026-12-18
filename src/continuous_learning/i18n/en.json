@@ -3150,7 +3150,7 @@
   "ui.models.picker.way_memory_help": "Learns from your examples; the image model itself stays as it is.",
   "ui.models.picker.way_finetune_help": "Fine-tuning adjusts the image model itself to your examples: it takes longer to learn and can be more accurate.",
   "ui.models.picker.no_way": "No network learns this way in this family.",
-  "ui.storage.intro": "Only what the app can install again or rebuild is removed here. Labels, versions, images and datasets are never deleted.",
+  "ui.storage.intro": "The caches and downloads cleared here are rebuilt or downloaded again when needed. Labels, versions, images and datasets are deleted only with their project: deleting a project moves it to the Trash, and emptying the Trash deletes it for good.",
   "ui.storage.busy": "A job is running ({reason}). Wait for it to finish to clear the caches.",
   "ui.storage.empty": "Nothing in the cache.",
   "ui.storage.holds.one": "It holds {shown} file you can clear.",

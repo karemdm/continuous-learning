@@ -92,3 +92,11 @@ def test_the_first_screen_names_the_four_types_and_that_images_stay_local():
         assert "comput" not in line.lower()  # no machine named on screen
         for key in ("ui.onboarding.step_two.body", "ui.onboarding.step_three.body"):
             assert "sort" not in words[key] and "organizar" not in words[key]
+
+
+def test_the_storage_intro_does_not_promise_that_nothing_is_deleted_while_the_trash_can_delete_projects():
+    for language in ("en", "pt"):
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        intro = words["ui.storage.intro"]
+        assert "never" not in intro and "nunca" not in intro
+        assert words["ui.storage.trash.title"] in intro
