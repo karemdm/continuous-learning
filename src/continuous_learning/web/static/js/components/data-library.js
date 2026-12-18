@@ -11,7 +11,8 @@
  *
  * The page is one state object (`data/data-state.js`) that module-level functions read and write: `data/data-build.js`
  * builds the widgets, and `data-paint.js`, `data-scope.js`, `data-review.js`, `data-import.js`, `data-menus.js`,
- * `data-selection.js`, `data-tags.js`, `data-task-move.js`, `data-flags.js`, `data-views.js`, `data-controls.js`, `data-drop.js` and `data-open.js` (all in `data/`) hold what the page does.
+ * `data-selection.js`, `data-tags.js`, `data-task-move.js`, `data-flags.js`, `data-views.js`, `data-controls.js`,
+ * `data-drop.js`, `data-open.js` and `data-return.js` (all in `data/`) hold what the page does.
  * @module components/data-library
  */
 
@@ -22,6 +23,7 @@ import { rememberReport } from "./data/data-import.js";
 import { registerDataActions, wireImportButtons } from "./data/data-menus.js";
 import { openPage } from "./data/data-open.js";
 import { wireSelection } from "./data/data-selection.js";
+import { putPlace, revealPlace, takePlace } from "./data/data-return.js";
 import { createState } from "./data/data-state.js";
 import { buildFlags } from "./data/data-flags.js";
 import { buildTags } from "./data/data-tags.js";
@@ -53,5 +55,12 @@ export async function mountLibrary(root, project, signal) {
   wireDrop(s);
   document.addEventListener("cl:language", () => paintLanguage(s), { signal });
   await restoreView(s);  // `?view=`: the filters of a saved view, before the first list is read
+  const place = takePlace(project.id);  // back from an image opened in Label: the same filters, that image in view
+  if (place !== null) {
+    putPlace(s, place);
+  }
   await openPage(s);
+  if (place !== null) {
+    await revealPlace(s, place);
+  }
 }

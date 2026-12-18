@@ -67,6 +67,7 @@ export function createImageGrid({ projectId, scope = {}, classes = [], signal, o
     imageAt: (index) => s.images[index] ?? null,
     activeIndex: () => s.activeIndex,
     focusIndex: (index) => setActive(s, index, true),
+    reveal: (index) => reveal(s, index),
     setSize: (rem) => setSize(s, rem),
     refresh: () => refresh(s),
   };
@@ -250,6 +251,16 @@ async function markNew(s, index, scroll) {
     scrollToIndex(s, index, "center");
     setActive(s, index, true);
   }
+}
+
+/**
+ * Bring a loaded image to the middle of the screen and focus it (an image opened elsewhere, on the way back).
+ * @param {Object} s - the state of the grid.
+ * @param {number} index - its position.
+ */
+function reveal(s, index) {
+  scrollToIndex(s, index, "center");
+  setActive(s, index, true);
 }
 
 /**
