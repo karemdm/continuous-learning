@@ -53,6 +53,7 @@
 .label-scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .label-scope-state { white-space: nowrap; }
 .label-scope-state.is-done { border-color: var(--ok); background: var(--ok-soft); }
+.label-scope-finish { white-space: nowrap; }
 .label-scope-finish[hidden] { display: none; }
 @media (max-width: 1099px) { .label-head:has(.label-scope-host:not([hidden])) { flex-wrap: wrap; } .label-head:has(.label-scope-host:not([hidden])) .label-progress { flex-basis: 18rem; } }
 /* the strip wraps to a second row (at any width) before the progress text meets the job picker or the Learn button:
