@@ -4,8 +4,11 @@ The local-only guard (``web/guard.py``) runs before it, as before every route: o
 ``127.0.0.1`` or ``localhost`` on the port of the server passes, and a page of another site cannot send it.
 The server is asked to exit as with Ctrl+C: the running job goes back to the queue and the workspace is
 released by the lifespan. The command line puts the uvicorn server in ``app.state.server``; an app run
-without it (inside a command or a test) has nothing to stop and says so.
+without it (inside a command or a test) has nothing to stop and says so. The answer names the process of the
+server, so the ``stop`` command can wait for it to end.
 """
+
+import os
 
 from fastapi import APIRouter, Request, status
 from pydantic import BaseModel
@@ -14,9 +17,10 @@ router = APIRouter(prefix="/api/server")
 
 
 class StopOut(BaseModel):
-    """Answer of ``POST /api/server/stop``: whether the server was asked to exit."""
+    """Answer of ``POST /api/server/stop``: whether the server was asked to exit, and its process id."""
 
     stopping: bool
+    pid: int | None = None
 
 
 @router.post("/stop", status_code=status.HTTP_202_ACCEPTED)
@@ -27,10 +31,11 @@ def stop_server(request: Request) -> StopOut:
         request: the request; its app holds the uvicorn server when the command line runs it.
 
     Returns:
-        ``stopping`` true when the server was asked to exit, false when this app runs without one.
+        ``stopping`` true with the ``pid`` of the server when it was asked to exit, false when this app runs
+        without one.
     """
     server = getattr(request.app.state, "server", None)
     if server is None:
         return StopOut(stopping=False)
     server.should_exit = True
-    return StopOut(stopping=True)
+    return StopOut(stopping=True, pid=os.getpid())

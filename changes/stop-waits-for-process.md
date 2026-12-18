@@ -1,0 +1,1 @@
+- `stop` waits until the server process has ended (and ends the workers it left), so the log files and the data folder are free when it says the app stopped; a browser tab left open no longer keeps the server from exiting.
