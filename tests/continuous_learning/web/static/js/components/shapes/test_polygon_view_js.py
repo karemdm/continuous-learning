@@ -87,7 +87,7 @@ def test_draw_shapes_paints_one_group_per_visible_shape_in_the_class_colour():
 
 
 @needs_node
-def test_a_selected_polygon_gets_a_ring_and_its_holes_a_hatch_while_others_stay_plain():
+def test_a_selected_polygon_keeps_one_frame_and_its_holes_a_hatch_while_others_stay_plain():
     shown = dom_run(
         MODULE,
         SETUP
@@ -110,7 +110,7 @@ def test_a_selected_polygon_gets_a_ring_and_its_holes_a_hatch_while_others_stay_
     assert shown["before"] == {"plain": 0, "holes": 0}
     assert shown["selected"] == "poly-shape is-selected"
     assert shown["other"] == "poly-shape"
-    assert shown["paths"][:3] == ["poly-ring-white", "poly-ring-selected", "poly-ring-black"]
+    assert shown["paths"][:4] == ["poly-fill", "poly-white", "poly-black", "poly-line"]  # no ring around the outline
     assert shown["paths"].count("poly-hole") == 1
     assert shown["hole"].startswith("fill: url(#poly-hatch-")
     assert shown["outer"].count("M") == 2  # the outer ring and the hole share one path

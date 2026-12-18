@@ -92,9 +92,19 @@ class LabelEntry:
         """Tell whether the image has a label in the annotation type.
 
         Returns:
-            True when it has a class, at least one object, the ``complete`` mark or a class marked absent.
+            True when it has a class or the ``complete`` mark (Complete, or No object when it has no object).
+            An image with objects or absent classes that nobody marked complete is in progress, not labeled.
         """
-        return self.class_id is not None or self.objects > 0 or self.complete or bool(self.absent)
+        return self.class_id is not None or self.complete
+
+    @property
+    def started(self) -> bool:
+        """Tell whether the image holds any work in the annotation type, finished or not.
+
+        Returns:
+            True when it is labeled or in progress (it has an object or a class marked absent).
+        """
+        return self.labeled or self.objects > 0 or bool(self.absent)
 
     def boxes_of(self, class_id: str) -> int:
         """Count the boxes of one class on the image.

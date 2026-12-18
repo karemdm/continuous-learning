@@ -487,10 +487,10 @@ def test_every_two_tone_hatch_pairs_its_line_with_black_at_3_to_1():
         found = re.search(rf"--hatch-{name}:\s*repeating-linear-gradient\(([^;]*)\);", css)
         assert found and f"var(--{line})" in found.group(1) and "var(--handle-ring)" in found.group(1), name
         assert ratio(COLOURS[line][0], COLOURS["handle-ring"][0]) >= 3, name
-    # the polygon editor draws the hole with the same pair and the selected ring between black and white
+    # the polygon editor draws the hole with the same pair and the selected polygon as one frame
     overlays = (CSS_DIR / "overlays.css").read_text(encoding="utf-8")
     assert ".poly-hatch-white { fill: var(--handle-fill); }" in overlays
-    assert ".poly-ring-selected { stroke: var(--selected-on-canvas);" in overlays
+    assert "poly-ring" not in overlays  # a selected polygon is one frame, like a selected box
     selected = COLOURS["selected-on-canvas"][0]
     assert ratio(selected, COLOURS["handle-ring"][0]) >= 3
     # the class line of a polygon has 3:1 against the black or the white of its sandwich

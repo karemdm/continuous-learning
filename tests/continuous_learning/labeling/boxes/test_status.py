@@ -64,11 +64,12 @@ def test_an_image_without_a_label_file_is_to_label():
     assert box_status(None) == TO_LABEL
 
 
-def test_every_combination_is_in_exactly_one_state_and_labeled_is_everything_but_to_label():
+def test_every_combination_is_in_one_state_labeled_is_complete_and_started_is_not_to_label():
     for boxes, complete, absent in itertools.product((0, 1, 3), (False, True), ((), ("c002",))):
         item = entry(boxes, complete, absent)
         assert box_status(item) in STATUSES
-        assert item.labeled == (box_status(item) != TO_LABEL)
+        assert item.labeled == (box_status(item) in (COMPLETE, NO_OBJECT))
+        assert item.started == (box_status(item) != TO_LABEL)
         assert sum(has_status(item, [state]) for state in STATUSES) == 1
 
 
@@ -109,7 +110,7 @@ def test_the_buckets_add_up_to_the_scope_for_random_entries(include_reference):
     ] + [None, None]
     states = status_counts(entries, include_reference)
     review = review_counts(entries, include_reference)
-    assert states.in_progress + states.complete + states.no_object == review.labeled
-    assert states.to_label == review.to_label and states.kept == review.kept
-    assert states.to_label + review.to_review + review.labeled + review.kept == review.total == len(entries)
+    assert states.complete + states.no_object == review.labeled  # an image in progress is still to label
+    assert states.to_label + states.in_progress == review.to_label and states.kept == review.kept
+    assert review.to_label + review.to_review + review.labeled + review.kept == review.total == len(entries)
     assert isinstance(states, StatusCounts)

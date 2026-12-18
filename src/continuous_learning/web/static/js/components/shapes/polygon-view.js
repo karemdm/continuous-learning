@@ -46,16 +46,12 @@ function chip(s, shape, item) {
 }
 
 /**
- * Draw the lines of a path: the selected ring when asked, the fill, then the white, black and class lines.
- * @param {Object} s - the state of the editor.
+ * Draw the lines of a path: the fill, then the white, black and class lines. A selected shape has the same lines,
+ * a little thicker (the style sheet), so it shows one frame like a selected box and not a ring around an outline.
  * @param {SVGElement} group - the group of the shape.
  * @param {string} d - the path data.
- * @param {boolean} ring - draw the selected ring too.
  */
-function outline(s, group, d, ring) {
-  if (ring) {
-    group.append(svg("path", { class: "poly-ring-white", d }), svg("path", { class: "poly-ring-selected", d }), svg("path", { class: "poly-ring-black", d }));
-  }
+function outline(group, d) {
   group.append(svg("path", { class: "poly-fill", d, "fill-rule": "evenodd" }), svg("path", { class: "poly-white", d }), svg("path", { class: "poly-black", d }), svg("path", { class: "poly-line", d }));
 }
 
@@ -75,7 +71,7 @@ function drawShape(s, shape) {
   const apart = s.isolatedClass !== null && shape.class_id !== s.isolatedClass;
   group.classList.toggle("is-dimmed", (s.hoverId !== null && !hovered && !selected) || (apart && !selected && !hovered));
   if (shape.kind === "polygon") {
-    outline(s, group, ringsOf(shape).map((ring) => ringPath(ring, s.size)).join(""), selected);
+    outline(group, ringsOf(shape).map((ring) => ringPath(ring, s.size)).join(""));
     if (selected) {
       for (const hole of shape.holes ?? []) {
         group.append(svg("path", { class: "poly-hole", d: ringPath(hole, s.size), style: `fill: url(#poly-hatch-${s.uid})` }));

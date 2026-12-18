@@ -80,7 +80,7 @@ class SuggestionDrops(LabelStore):
                 for image_id in known
                 if (entry := entries.get(image_id)) is not None
                 and (entry.suggested is not None or entry.level is not None)
-                and not (unlabeled_only and entry.labeled)
+                and not (unlabeled_only and entry.started)
             ]
 
     def suggested_by(self, project_id: str, annotation_type: str, chosen: ModelTest) -> list[str]:

@@ -78,6 +78,7 @@ export function paintSave(s, state, error) {
   const holder = s.q("#label-save");
   holder.dataset.state = state;
   if (state === "error") {
+    holder.hidden = false;  // a failed write shows even before an image is on screen
     const text = error?.status === 0 ? t("ui.label.save.offline") : t("ui.label.save.failed", { reason: error ? errorText(error) : "" });
     const gone = error?.code === "project_not_found";
     const action = canRetry(error)

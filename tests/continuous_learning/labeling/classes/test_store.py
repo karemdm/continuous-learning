@@ -327,7 +327,7 @@ def test_label_files_round_trip_and_bad_type_blocks_are_damaged(labels, pid, ids
     data = stored.to_json()
     assert data["format_version"] == 2 and data["rev"] == 0 and data["types"]["x"]["state"] == "labeled"
     assert LabelFile.from_json(ids[0], data).record("x") == record
-    assert record.entry().objects == 1 and record.entry().labeled
+    assert record.entry().objects == 1 and record.entry().started and not record.entry().labeled
     for bad in ({"classification": data["types"]["x"]}, ["x"]):
         path = labels.path_of(pid, ids[0])
         path.parent.mkdir(parents=True, exist_ok=True)

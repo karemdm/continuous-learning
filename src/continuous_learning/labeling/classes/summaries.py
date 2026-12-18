@@ -152,13 +152,13 @@ def is_image_id(text: str) -> bool:
 
 
 def is_labeled(entry: LabelEntry | None) -> bool:
-    """Tell whether an entry has a label (a class or objects).
+    """Tell whether an entry has a label (a class, or the ``complete`` mark).
 
     Args:
         entry: the entry of the index, or None for an image without a label file.
 
     Returns:
-        True when there is a class or an object.
+        True when there is a class or the image is marked complete.
     """
     return entry is not None and entry.labeled
 

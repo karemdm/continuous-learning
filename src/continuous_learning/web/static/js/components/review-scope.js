@@ -5,7 +5,7 @@
  */
 
 import { api } from "../shell/api.js";
-import { ALL, CHECKING, withClassIds } from "../shell/image-filter.js";
+import { ALL, CHECKING, withClassIds, statusSegment } from "../shell/image-filter.js";
 import { writeSetting } from "../shell/store.js";
 import { checkFilter } from "./label-check.js";
 import { scopeQuery } from "./scope-bar.js";
@@ -77,12 +77,13 @@ export function askedFilter(s, asked) {
 /**
  * Give the segment of the review filter that shows a filter of the queue.
  * @param {{kind: string}} filter - the filter of the queue.
- * @returns {string|null} `labeled` for the states of boxes, null for every image (with or without classes) and for
- *   "Check labels", else the kind of the filter.
+ * @returns {string|null} `labeled` for the states Complete and No object, `to_label` for In progress (an image in
+ *   progress is still to label), null for every image (with or without classes) and for "Check labels", else the kind
+ *   of the filter.
  */
 export function reviewSegment(filter) {
   if (filter.kind === "status") {
-    return "labeled";
+    return statusSegment(filter);
   }
   return filter.kind === "all" || filter.kind === "class" || filter.kind === CHECKING ? null : filter.kind;
 }

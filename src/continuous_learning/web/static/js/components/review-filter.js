@@ -25,7 +25,6 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { CHECK } from "../shell/image-filter.js";
-import { readSetting, writeSetting } from "../shell/store.js";
 import { createPopover } from "./popover.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { paintOrder } from "./review-order.js";
@@ -36,9 +35,11 @@ import { paintSource, show } from "./review-source.js";
 export const SEGMENTS = ["to_label", "review", "labeled"];
 /** The level chips, in the order they are drawn (the queue itself is ordered Uncertain, Don't know, Likely). */
 const LEVEL_CHIPS = ["likely", "uncertain", "dont_know"];
-/** The states under "Labeled" for a type of boxes, in the order they are drawn (the first chip, All, has none). */
-const STATUS_CHIPS = ["in_progress", "complete", "no_object"];
-const NOTE_KEY = "status_note_dismissed";
+/**
+ * The states under "Labeled" for a type of objects, in the order they are drawn (the first chip, All, has none). An
+ * image in progress is not labeled: it stays in "To label".
+ */
+const STATUS_CHIPS = ["complete", "no_object"];
 /** The count of the summary block for each segment. */
 const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "labeled" };
 
@@ -47,7 +48,7 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @property {"to_label"|"review"|"labeled"|null} segment - the segment shown, or null for everything (or a class).
  * @property {string|null} level - the level of "Suggestions to review", or null for all of them.
  * @property {boolean} includeReference - true to include the images held back because they are kept to measure.
- * @property {"in_progress"|"complete"|"no_object"|null} status - under "Labeled" of a type of boxes: the state shown,
+ * @property {"complete"|"no_object"|null} status - under "Labeled" of a type of objects: the state shown,
  *   or null for all of them.
  * @property {"default"|"useful"} order - the order of "To label" and "Suggestions to review" (with `ordering`).
  */
@@ -57,8 +58,7 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @param {Object} options - how it works.
  * @param {Function} options.onChange - called with the new `ReviewState` when the person changes it.
  * @param {Function} [options.onEverything] - called when the person presses "Show everything" (no link without it).
- * @param {boolean} [options.boxes=false] - a type of boxes: "Labeled" opens a row of states (All, In progress, Complete,
- *   No object) with counts (`status` of the summary), and "Suggestions to review" has the chip Check after the levels
+ * @param {boolean} [options.boxes=false] - a type of objects: "Labeled" opens a row of states (All, Complete, No object) with counts (`status` of the summary), and "Suggestions to review" has the chip Check after the levels
  *   (the images marked as having no object where a version found a box, `check` of the summary).
  * @param {Function} [options.onShow] - called when the person presses Show on the line of a newer version; it returns a
  *   promise that rejects when the new suggestions could not be loaded.
@@ -130,9 +130,6 @@ function buildElements(s) {
   s.learnNote = el("p", { class: "muted review-learn-first", id: "review-learn-first" }, s.learnText, " ", s.learnLink);
   s.levels = el("div", { class: "review-levels", role: "group" });
   s.statuses = el("div", { class: "review-statuses", role: "group" });
-  s.noteText = el("span");
-  s.noteClose = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => dismissNote(s) });
-  s.statusNote = el("p", { class: "muted review-status-note" }, s.noteText, " ", s.noteClose);
   s.include = el("input", { type: "checkbox", class: "review-include-box" });
   s.includeText = el("span");
   s.includeHelp = el("span", { class: "muted review-include-help sr-only" });
@@ -154,7 +151,7 @@ function buildElements(s) {
   // model line is the tooltip of the segment unless a newer one is offered
   const upper = el("div", { class: "review-row review-row-upper" }, s.segments, s.orderBox, s.includeRow, s.everything);
   const lower = el("div", { class: "review-row review-row-lower" }, s.levels, s.statuses);
-  s.element = el("div", { class: "review-filter" }, upper, s.learnNote, lower, s.likelyNote, s.statusNote, s.source, s.live);
+  s.element = el("div", { class: "review-filter" }, upper, s.learnNote, lower, s.likelyNote, s.source, s.live);
 }
 
 /**
@@ -313,15 +310,6 @@ function checkChip(s) {
 }
 
 /**
- * Hide the note about what the states teach, for good in this browser.
- * @param {Object} s - the state of the filter.
- */
-function dismissNote(s) {
-  writeSetting(NOTE_KEY, "yes");
-  paint(s);
-}
-
-/**
  * Choose a state under "Labeled" and say how many images it has to a screen reader.
  * @param {Object} s - the state of the filter.
  * @param {string|null} status - the state, or null for all of them.
@@ -372,9 +360,6 @@ function paintChips(s, reviewing) {
   s.statuses.hidden = !states;
   s.statuses.setAttribute("aria-label", t("ui.status.group"));
   s.statuses.replaceChildren(...(states ? [statusChip(s, null), ...STATUS_CHIPS.map((status) => statusChip(s, status))] : []));
-  s.statusNote.hidden = !states || readSetting(NOTE_KEY, "no") === "yes";
-  s.noteText.textContent = t("ui.status.note");
-  s.noteClose.textContent = t("ui.status.dismiss");
 }
 
 /**

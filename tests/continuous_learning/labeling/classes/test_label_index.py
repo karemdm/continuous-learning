@@ -156,9 +156,9 @@ def test_a_row_with_objects_has_a_seventh_cell():
     entry = LabelEntry(A, 2, None, None, 3)
     text = encode_row(entry, (1, 2))
     assert text == "1|2|2||||3" and decode_row(A, text) == (entry, (1, 2))
-    assert (
-        entry.labeled and not LabelEntry(A, 1, None, None).labeled and LabelEntry(A, 1, "c1", "human").labeled
-    )
+    assert entry.started and not entry.labeled  # objects not marked complete are in progress
+    assert not LabelEntry(A, 1, None, None).started and LabelEntry(A, 1, "c1", "human").labeled
+    assert LabelEntry(A, 1, None, None, complete=True).labeled  # No object: complete with no object
 
 
 def test_a_row_with_a_reference_has_two_more_cells_and_one_without_is_unchanged():
@@ -193,7 +193,8 @@ def test_a_row_with_boxes_complete_or_absent_has_three_more_cells():
     assert text == "1|2|3||||3|||||c002:2;c003:1|1|c004" and decode_row(A, text) == (entry, (1, 2))
     empty_complete = LabelEntry(A, 1, None, None, complete=True)
     assert decode_row(A, encode_row(empty_complete, (5, 6))) == (empty_complete, (5, 6))
-    assert empty_complete.labeled and LabelEntry(A, 1, None, None, absent=("c001",)).labeled
+    only_absent = LabelEntry(A, 1, None, None, absent=("c001",))
+    assert empty_complete.labeled and only_absent.started and not only_absent.labeled
     assert entry.boxes_of("c002") == 2 and entry.boxes_of("c009") == 0
     with pytest.raises(ValueError):
         decode_row(A, "1|2|3||||3|||||c002|1|")

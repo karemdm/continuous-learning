@@ -9,9 +9,9 @@ Each image is in exactly one state, from its entry of the light index (never a l
 4. anything else (boxes, or a class marked absent, but not marked complete): **in_progress** (objects may be
    missing, so it is never read as background).
 
-Only ``complete`` turns missing boxes into background. The labelled images of the export (``entry.labeled``)
-are in_progress + complete + no_object. A class marked absent is a per-class mark, not a state of the image:
-an image with only absent marks is in progress. The review queue splits ``to_label`` further (images with a
+Only ``complete`` turns missing boxes into background. The labelled images (``entry.labeled``: the counts,
+the export) are complete + no_object; an image in progress is still work to do (``entry.started``). A class
+marked absent is a per-class mark, not a state of the image: an image with only absent marks is in progress. The review queue splits ``to_label`` further (images with a
 suggestion to review, see ``review.py``). An image kept to measure is not work to do: it is in no state, so
 the five buckets To label, Suggestions to review, In progress, Complete and No object, with the images kept
 to measure, add up to the images in scope. The browser has the same table
@@ -29,6 +29,8 @@ IN_PROGRESS = "in_progress"
 COMPLETE = "complete"
 NO_OBJECT = "no_object"
 STATUSES: tuple[str, ...] = (TO_LABEL, IN_PROGRESS, COMPLETE, NO_OBJECT)
+# the states that are not labeled: an image kept to measure in one of them is in no state
+UNFINISHED: tuple[str, ...] = (TO_LABEL, IN_PROGRESS)
 
 
 @dataclass(frozen=True)
@@ -82,7 +84,7 @@ def has_status(entry: LabelEntry | None, wanted: Iterable[str], include_referenc
         measure is in none unless asked for.
     """
     state = box_status(entry)
-    if state not in set(wanted) or (state == TO_LABEL and is_kept(entry, include_reference)):
+    if state not in set(wanted) or (state in UNFINISHED and is_kept(entry, include_reference)):
         return False
     return not is_pending(entry, (), include_reference)
 
@@ -102,7 +104,7 @@ def status_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
     kept = 0
     for entry in entries:
         state = box_status(entry)
-        if state == TO_LABEL and is_kept(entry, include_reference):
+        if state in UNFINISHED and is_kept(entry, include_reference):
             kept += 1
             continue
         if is_pending(entry, (), include_reference):

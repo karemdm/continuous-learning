@@ -375,8 +375,8 @@ def box(class_id, bbox, box_id=None, source=HUMAN):
 def test_counts_per_class_filters_and_class_use_read_the_boxes(labels, classes, boxes_project):
     pid, ids = boxes_project
     two = [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c002", [0.5, 0.5, 0.4, 0.4])]
-    labels.set_boxes(pid, ids[0], [*two, box("c003", [0.0, 0.0, 0.5, 0.5])], 0)
-    labels.set_boxes(pid, ids[1], [box("c002", [0.2, 0.2, 0.5, 0.5])], 0)
+    labels.set_boxes(pid, ids[0], [*two, box("c003", [0.0, 0.0, 0.5, 0.5])], 0, complete=True)
+    labels.set_boxes(pid, ids[1], [box("c002", [0.2, 0.2, 0.5, 0.5])], 0, complete=True)
     summary = labels.summary(pid, annotation_type="detection")
     assert summary.per_class == {"c002": 2, "c003": 1}
     assert summary.boxes_per_class == {"c002": 3, "c003": 1}
@@ -423,7 +423,7 @@ def test_a_box_drawn_beside_a_pending_suggestion_never_makes_the_image_labeled(l
     """A box drawn on an image in review made it labeled while its suggestion waited."""
     pid, ids = boxes_project
     labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX, UNSURE_BOX))])
-    labels.set_boxes(pid, ids[0], [box("c002", [0.5, 0.0, 0.5, 0.5])], 0)
+    labels.set_boxes(pid, ids[0], [box("c002", [0.5, 0.0, 0.5, 0.5])], 0, complete=True)
     summary = labels.summary(pid, annotation_type="detection")
     assert (summary.labeled, summary.unlabeled) == (0, summary.total_images)
     assert summary.per_class["c002"] == 1  # the drawn box still counts for its class

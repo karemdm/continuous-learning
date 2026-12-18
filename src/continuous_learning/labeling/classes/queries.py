@@ -404,7 +404,7 @@ class LabelQueries(BoxLabels):
             annotation_type: the annotation type.
 
         Returns:
-            The ids of the images of the project with a class or at least one object in the annotation type.
+            The ids of the images of the project labeled in the annotation type (a class, or marked complete).
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -425,7 +425,7 @@ class LabelQueries(BoxLabels):
             annotation_type: the annotation type.
 
         Returns:
-            The revision, by id, of the images of the project with a label in the annotation type.
+            The revision, by id, of the images of the project labeled in the annotation type (not in progress).
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -551,14 +551,14 @@ class LabelQueries(BoxLabels):
             )
 
     def count_labeled(self, project_id: str, annotation_type: str) -> int:
-        """Count the images that have a label in an annotation type (what removing the type would delete).
+        """Count the images with work in an annotation type, in progress too (what removing the type deletes).
 
         Args:
             project_id: the project id.
             annotation_type: the annotation type.
 
         Returns:
-            The number of images of the project with a class or objects in the annotation type.
+            The number of images of the project labeled or in progress in the annotation type.
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -569,7 +569,7 @@ class LabelQueries(BoxLabels):
         known = self.images.active(project_id)
         with self.projects.lock(project_id):
             entries = self._index(project_id, annotation_type).entries
-            return sum(1 for image_id, entry in entries.items() if entry.labeled and image_id in known)
+            return sum(1 for image_id, entry in entries.items() if entry.started and image_id in known)
 
     def type_in_use(self, project_id: str, annotation_type: str) -> bool:
         """Tell whether an annotation type holds work: a label, a reference or a suggestion on any image.
@@ -591,7 +591,7 @@ class LabelQueries(BoxLabels):
         with self.projects.lock(project_id):
             found = self._index(project_id, annotation_type).entries.values()
             return any(
-                entry.labeled or entry.reference is not None or entry.suggested is not None for entry in found
+                entry.started or entry.reference is not None or entry.suggested is not None for entry in found
             )
 
     def count_for(self, project_id: str, image_ids: Collection[str]) -> LabelCounts:
@@ -616,7 +616,7 @@ class LabelQueries(BoxLabels):
             for annotation_type in project.types:
                 entries = self._index(project_id, annotation_type).entries
                 found = [entries[image_id] for image_id in wanted if image_id in entries]
-                labels += sum(1 for entry in found if entry.labeled)
+                labels += sum(1 for entry in found if entry.started)
                 references += sum(1 for entry in found if entry.reference is not None)
                 suggestions += sum(1 for entry in found if entry.suggested is not None)
         return LabelCounts(labels, references, suggestions)
