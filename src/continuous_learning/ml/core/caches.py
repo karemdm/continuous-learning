@@ -16,7 +16,7 @@ Only folders inside the home are cleared: each folder is resolved and must stay 
 must not be a symbolic link or a junction (``CacheNotClearable``); a link found inside a folder is removed as
 a link and never followed. The cache of ``pip`` of the person (outside the home) is never touched. Nothing is
 cleared while a job is queued or running (``CacheBusy``). The report names the folder of each kind and the
-trash (``paths``); no answer carries a size.
+trash (``paths``) and how many files each folder cache holds (``files``); no answer carries a size.
 """
 
 import os
@@ -114,6 +114,28 @@ def has_content(root: Path, kind: str) -> bool:
     return False
 
 
+def content_files(root: Path, kind: str) -> int:
+    """Count the files a folder cache holds; a link is one file, never followed.
+
+    Args:
+        root: the home of the application.
+        kind: ``pip``, ``hub``, ``embeddings``, ``thumbs``, ``runs`` or ``trash``.
+
+    Returns:
+        The number of files in its plain folders (0 when none exists).
+    """
+    total = 0
+    for relative in FOLDERS[kind]:
+        try:
+            folder = safe_folder(root, relative)
+        except CacheNotClearable:
+            continue
+        if folder is None:
+            continue
+        total += sum(len(names) for _, _, names in os.walk(folder))
+    return total
+
+
 def empty_folder(folder: Path) -> None:
     """Delete what a cache folder holds and keep the folder; a link inside is removed, never followed.
 
@@ -148,7 +170,7 @@ def folder_paths(root: Path) -> dict[str, list[str]]:
 
 
 def report(scheduler: Scheduler, root: Path, images: Images, families: Families) -> JsonObject:
-    """Say which caches hold something, without sizes or paths.
+    """Say which caches hold something and how many files, without sizes.
 
     Args:
         scheduler: the job queue.
@@ -159,7 +181,7 @@ def report(scheduler: Scheduler, root: Path, images: Images, families: Families)
     Returns:
         ``busy`` (the kinds of the active jobs, or None); ``weights``: ``used`` and ``unused`` (how many
         files); ``caches``: for ``pip``, ``hub``, ``embeddings``, ``thumbs``, ``runs`` and ``trash``, whether
-        each ``has_content``.
+        each ``has_content``; ``files``: how many files each of them holds (``content_files``, never a size).
     """
     files = cleanup.weights_files(root, images, families)
     return {
@@ -169,6 +191,7 @@ def report(scheduler: Scheduler, root: Path, images: Images, families: Families)
             "unused": sum(1 for item in files if not item.used),
         },
         "caches": {kind: has_content(root, kind) for kind in FOLDERS},
+        "files": {kind: content_files(root, kind) for kind in FOLDERS},
         "paths": folder_paths(root),
     }
 

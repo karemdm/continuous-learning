@@ -10,7 +10,7 @@ SETUP = """
 const asked = [];
 const answers = {
   "/api/cache": { busy: null, weights: { files: [{ network: "RF-DETR", used: true, revision: "abcdef0123456789", versions: [{ project_name: "Parts", type: "detection", number: 2 }] }] }, embeddings: { vectors: 0, projects: [] } },
-  "/api/storage": { caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, paths: Object.fromEntries(["weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
+  "/api/storage": { caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, files: { runs: 3 }, paths: Object.fromEntries(["weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
   "/api/storage/settings": { clear_weights_after_learning: false },
 };
 globalThis.fetch = async (url, init = {}) => {

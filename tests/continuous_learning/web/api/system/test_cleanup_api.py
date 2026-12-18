@@ -87,14 +87,15 @@ def test_nothing_is_cleared_while_a_job_runs(client, tmp_path, make_image):
     assert client.post("/api/cache/embeddings/clear", json={}).status_code == 200
 
 
-def test_the_storage_report_names_the_folders_and_has_no_size(client):
+def test_the_storage_report_names_the_folders_and_counts_their_files(client):
     data = client.get("/api/storage").json()
-    assert set(data) == {"busy", "weights", "caches", "paths"}
+    assert set(data) == {"busy", "weights", "caches", "files", "paths"}
+    assert set(data["files"]) == set(data["caches"])
+    assert "bytes" not in str(data)  # a count of files, never a size
     assert set(data["caches"]) == {"pip", "hub", "embeddings", "thumbs", "runs", "trash"}
     assert set(data["paths"]) == {"weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"}
     root = str(client.app.state.workspace.root)
     assert all(path.startswith(root) for paths in data["paths"].values() for path in paths)
-    assert "bytes" not in str(data)
 
 
 def test_a_kind_clears_only_its_own_cache(client):
@@ -103,6 +104,7 @@ def test_a_kind_clears_only_its_own_cache(client):
         (root / "cache" / name).mkdir(parents=True)
         (root / "cache" / name / "f.bin").write_bytes(b"x")
     assert client.get("/api/storage").json()["caches"]["pip"] is True
+    assert client.get("/api/storage").json()["files"]["thumbs"] == 1  # f.bin
     answer = client.post("/api/storage/pip/clear")
     assert answer.status_code == 200 and answer.json() == {"kind": "pip"}
     assert client.get("/api/storage").json()["caches"] == {

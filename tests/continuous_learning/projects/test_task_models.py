@@ -191,6 +191,19 @@ def test_job_counts_count_the_reference_images_of_each_job_apart():
     ]
 
 
+def test_a_job_nobody_marked_takes_its_state_from_its_progress():
+    task = make(count=25, job_size=10)
+    labeled = {image_id(n) for n in range(1, 11)} | {image_id(11)}
+    counts = job_counts(task, labeled, {image_id(25)})
+    assert [c.state for c in counts] == ["done", "in_progress", "new"]
+    kept = job_counts(
+        task, set(), {image_id(n) for n in range(21, 26)}
+    )  # a job of references only is no work
+    assert kept[2].state == "new"
+    marked = with_job_state(task, 1, "in_progress")  # what a person marked wins
+    assert job_counts(marked, labeled)[0].state == "in_progress"
+
+
 def test_the_jobs_of_50000_images_are_counted_from_a_set_in_a_blink():
     task = make(count=50_000, job_size=100)
     labeled = {image_id(n) for n in range(1, 50_001, 3)}

@@ -4,12 +4,13 @@
  * weights no version uses, the install cache, the model library caches, the embeddings of one project or of all,
  * the thumbnails), and the setting that clears the weights no version needs after each learning. Every clear asks first and is refused by the server while a job runs. Each block names its
  * folder; the trash of deleted projects comes last, with Empty the trash and a link to the Trash page
- * (`trash-page.js`). Nothing here shows a size.
+ * (`trash-page.js`). A folder cache says how many files it holds; nothing here shows a size.
  * @module components/storage-card
  */
 
 import { ApiError, api, errorText, reasonText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
+import { formatNumber } from "../shell/format.js";
 import { clear, el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
@@ -271,9 +272,10 @@ function autoClearRow(on) {
  * @param {boolean} busy - whether a job runs.
  * @param {Function} reload - read the lists again.
  * @param {string[]} paths - the folders of the cache.
+ * @param {number} [files=0] - how many files it holds (`files` of `GET /api/storage`).
  * @returns {HTMLElement} the block.
  */
-function folderBlock(kind, hasContent, busy, reload, paths) {
+function folderBlock(kind, hasContent, busy, reload, paths, files = 0) {
   const button = el("button", {
     type: "button",
     class: "btn btn-secondary",
@@ -296,7 +298,7 @@ function folderBlock(kind, hasContent, busy, reload, paths) {
     el("div", { class: "storage-head" }, el("h4", { text: t(`ui.storage.kind.${kind}.title`) }), button),
     el("p", { class: "muted", text: t(`ui.storage.kind.${kind}.help`) }),
     pathLine(paths),
-    el("p", { class: hasContent ? "muted" : "storage-empty", text: t(hasContent ? "ui.storage.holds" : "ui.storage.empty") }),
+    el("p", { class: hasContent ? "muted" : "storage-empty", text: hasContent ? t("ui.storage.holds", { count: files, shown: formatNumber(files) }) : t("ui.storage.empty") }),
   );
 }
 
@@ -374,10 +376,10 @@ async function loadStorage(state) {
     el("p", { class: "muted", text: t("ui.storage.caches.help") }),
     weightsBlock(report.weights, busy, reload, storage.paths.weights),
     autoClearRow(settings.clear_weights_after_learning),
-    ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, reload, storage.paths[kind])),
+    ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, reload, storage.paths[kind], storage.files?.[kind])),
     embeddingsBlock(report.embeddings, busy, reload, storage.paths.embeddings),
-    folderBlock("thumbs", storage.caches.thumbs, busy, reload, storage.paths.thumbs),
-    folderBlock("runs", storage.caches.runs, busy, reload, storage.paths.runs),
+    folderBlock("thumbs", storage.caches.thumbs, busy, reload, storage.paths.thumbs, storage.files?.thumbs),
+    folderBlock("runs", storage.caches.runs, busy, reload, storage.paths.runs, storage.files?.runs),
     trashBlock(storage.caches.trash, busy, reload, storage.paths.trash),
   );
 }

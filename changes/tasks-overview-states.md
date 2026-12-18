@@ -1,0 +1,1 @@
+- Tasks and Overview: a job with every image labeled shows Finished, task and job rows share the same Label button and "N of M labeled" text, Overview hides links next to zero counts, the next-step text names the Learn and suggest button, and Storage tells how many files each folder holds.

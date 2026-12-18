@@ -12,7 +12,7 @@
 
 import { ApiError, api, errorText, report } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
+import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelableImages, progressFraction, progressSentence } from "../shell/progress.js";
@@ -213,14 +213,19 @@ function jobRow(s, task, job) {
         text: t("ui.tasks.job.show"),
         onclick: () => s.onShow(task, job.n),
       }),
-      el("button", {
-        type: "button",
-        class: "btn btn-primary btn-sm",
-        "data-key": `label-${task.id}-${job.n}`,
-        "aria-label": t("ui.tasks.job.label_named", { task: task.name, job: job.n }),
-        text: t("ui.tasks.job.label"),
-        onclick: () => labelJob(task.id, job.n),
-      }),
+      // the same Label button as the row of its task: the name says which job
+      el(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-secondary btn-sm",
+          "data-key": `label-${task.id}-${job.n}`,
+          "aria-label": t("ui.tasks.job.label_named", { task: task.name, job: job.n }),
+          onclick: () => labelJob(task.id, job.n),
+        },
+        icon("tag"),
+        t("ui.project.tasks.label"),
+      ),
       el(
         "button",
         {
@@ -323,7 +328,7 @@ function taskRow(s, task) {
     el("th", { scope: "row", class: "task-cell" }, toggle, ...badgesOf(task)),
     el("td", { class: "num", text: formatNumber(task.images) }),
     el("td", { class: "num", title: size.slice(3) || null, text: formatNumber(task.jobs) }),
-    progressCell(task.labeled, work, formatPercent(progressFraction(task.labeled, work)), task.name),
+    progressCell(task.labeled, work, t("ui.tasks.job.count", { labeled: formatNumber(task.labeled), total: formatNumber(work) }), task.name),
     el("td", { class: "muted", text: formatDate(task.created) }),
     el(
       "td",
