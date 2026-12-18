@@ -56,12 +56,16 @@ class Scan:
             there is none (a file too near the root, an empty cell).
         ignored: files left out by the reader because they are not images (counted only).
         missing: names of the files a CSV listed that were not found (empty for a folder).
+        measure: the positions of the candidates an export of this app kept to measure (``reference/<class>/``
+            or ``reference_class`` in its ``labels.csv``): they are imported as kept to measure, whatever the
+            labels of the rest are for.
     """
 
     candidates: list[Candidate]
     keys: list[str | None]
     ignored: int = 0
     missing: list[str] = field(default_factory=list)
+    measure: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -75,6 +79,7 @@ class PreviewGroup:
         masks: masks that go with them.
         example: the file name of the first image, to recognise the group.
         suggestion: the proposed mapping.
+        kept_to_measure: the images of the name an export of this app kept to measure (``Scan.measure``).
     """
 
     name: str
@@ -83,6 +88,7 @@ class PreviewGroup:
     masks: int
     example: str
     suggestion: Suggestion
+    kept_to_measure: int = 0
 
 
 @dataclass(frozen=True)
@@ -101,6 +107,7 @@ class Preview:
         missing_count: how many were not found.
         masks_unsure: files named like the mask of a photo that the import will not keep as masks (not a mask
             by content, another size, several possible photos): they count as images, as in the result.
+        kept_to_measure: the images with a class an export of this app kept to measure (``Scan.measure``).
     """
 
     groups: list[PreviewGroup]
@@ -113,6 +120,7 @@ class Preview:
     missing: list[str]
     missing_count: int
     masks_unsure: int = 0
+    kept_to_measure: int = 0
 
 
 @dataclass(frozen=True)
@@ -163,11 +171,12 @@ class LabeledPlan:
         replace_existing: True to replace a different class an image already has.
         detect_masks: keep masks with their photos.
         created: names of the classes created for this import.
-        created_ids: the ids of those classes, in the same order (the import drops the ones no image got).
         annotation_type: the annotation type the classes and labels belong to.
         purpose: what the labels are for: ``teach_some``, ``measure_all`` or ``teach_all``.
         per_class: images per class that teach, for ``teach_some``.
         seed: the seed of the draw of the images that teach.
+        created_ids: the ids of those classes, in the same order (the import drops the ones no image got).
+        measure: the positions of the candidates kept to measure by the export they come from.
     """
 
     candidates: list[Candidate]
@@ -183,6 +192,7 @@ class LabeledPlan:
     per_class: int = DEFAULT_PER_CLASS
     seed: int = 0
     created_ids: tuple[str, ...] = ()
+    measure: frozenset[int] = frozenset()
 
 
 @dataclass
@@ -194,12 +204,14 @@ class _Tally:
         images: images counted.
         masks: masks counted.
         example: file name of the first image.
+        kept: images kept to measure by the export they come from.
     """
 
     name: str
     images: int = 0
     masks: int = 0
     example: str = ""
+    kept: int = 0
 
 
 def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int]:
@@ -228,6 +240,7 @@ def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int]:
             entry.masks += 1
             continue
         entry.images += 1
+        entry.kept += position in scan.measure
         entry.example = entry.example or scan.candidates[position].name
     return tallies, unclassified
 
@@ -267,6 +280,7 @@ def build_preview(
                 entry.masks,
                 entry.example,
                 suggest_class(classes, entry.name, label),
+                entry.kept,
             )
         )
     return Preview(
@@ -280,6 +294,7 @@ def build_preview(
         missing=scan.missing[:MISSING_KEPT],
         missing_count=len(scan.missing),
         masks_unsure=unsure,
+        kept_to_measure=sum(item.kept_to_measure for item in groups),
     )
 
 
@@ -389,6 +404,7 @@ def build_plan(
     """
     candidates: list[Candidate] = []
     class_ids: list[str] = []
+    measure: set[int] = set()
     skipped = 0
     keys = list(scan.keys)
     if detect_masks:
@@ -396,13 +412,15 @@ def build_plan(
         found = find_pairs([(item.group, item.name) for item in scan.candidates])
         for mask, image in found.masks.items():
             keys[mask] = keys[image] if keys[image] is not None else keys[mask]
-    for candidate, key in zip(scan.candidates, keys, strict=True):
+    for position, (candidate, key) in enumerate(zip(scan.candidates, keys, strict=True)):
         class_id = NO_CLASS if key is None and import_unclassified else None
         if key is not None:
             class_id = resolved.by_name.get(normalize_name(key))
         if class_id is None:
             skipped += 1
             continue
+        if position in scan.measure:
+            measure.add(len(candidates))
         candidates.append(candidate)
         class_ids.append(class_id)
     return LabeledPlan(
@@ -419,4 +437,5 @@ def build_plan(
         per_class,
         seed,
         resolved.created_ids,
+        frozenset(measure),
     )

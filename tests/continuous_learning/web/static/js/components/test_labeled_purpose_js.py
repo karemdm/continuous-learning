@@ -81,3 +81,13 @@ def test_a_number_of_one_example_does_not_advise_lowering_it():
     assert node_json(
         ("components", "labeled-purpose.js"), "purposeNote", "purposeNote('teach_some', false, 1)"
     ) == ("ui.labeled.purpose.hidden_note")
+
+
+@needs_node
+def test_the_images_an_export_kept_to_measure_never_teach_whatever_the_purpose():
+    crack = "{key: 'id:c001', name: 'Crack', images: 6, kept: 2}"
+    totals = f"[{crack}, {{key: 'id:c002', name: 'Free', images: 3}}]"
+    expression = f"[splitCounts({totals}, 'teach_all', 10), splitCounts({totals}, 'teach_some', 3)]"
+    everything, some = node_json(("components", "labeled-purpose.js"), "splitCounts", expression)
+    assert (everything["taught"], everything["reference"]) == (7, 2)
+    assert [(row["taught"], row["reference"]) for row in some["rows"]] == [(3, 3), (3, 0)]

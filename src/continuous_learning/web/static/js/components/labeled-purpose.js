@@ -119,7 +119,8 @@ export function planSets(sets, perClass, names) {
 
 /**
  * Split the images of each class between teaching and measuring.
- * @param {Array<{key: string, name: string, images: number}>} totals - the labelled images of each class.
+ * @param {Array<{key: string, name: string, images: number, kept?: number}>} totals - the labelled images of each class;
+ *   `kept` of them were kept to measure by the export they come from: they measure whatever the purpose.
  * @param {string} purpose - `teach_some`, `measure_all` or `teach_all`.
  * @param {number} perClass - images per class that teach, for `teach_some`.
  * @param {number} [limit] - the images the import labels, when an image can have several classes (boxes): the sum
@@ -151,7 +152,8 @@ export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKe
   }
   const rows = totals.map((item) => {
     const only = purpose === "teach_some" && teachKeys !== null && !teachKeys.has(item.key);
-    const taught = purpose === "teach_all" ? item.images : purpose === "measure_all" || only ? 0 : Math.min(perClass, item.images);
+    const free = item.images - (item.kept ?? 0);
+    const taught = purpose === "teach_all" ? free : purpose === "measure_all" || only ? 0 : Math.min(perClass, free);
     return { key: item.key, name: item.name, taught, reference: item.images - taught };
   });
   const all = Math.min(limit, rows.reduce((sum, row) => sum + row.taught + row.reference, 0));

@@ -26,7 +26,9 @@ project ``teach_some`` draws from the Normal images only: the model learns what 
 image of a defect class is kept to measure. The draw is
 ``reference_split.choose_taught``: reproducible from a seed (the one of the project unless the request
 gives one), which the result records, and independent of the order of the files, so importing the same
-dataset again keeps the choice. An image taught by the import has no reference.
+dataset again keeps the choice. An image taught by the import has no reference. The images an export of this
+app kept to measure (``LabeledPlan.measure``) are kept to measure whatever the purpose, and never drawn to
+teach, so a project rebuilt from its own export does not learn from the images that measured it.
 
 A name can also be imported with no label (``unlabeled``): an export names the folder of its images without a
 class ``_unlabeled`` and the preview suggests that, as for ``Unlabeled``, ``Unknown`` or ``no label`` in any
@@ -44,7 +46,8 @@ them), ``classes_created``, ``classes_empty`` (new classes not kept because no i
 of the class kept another class or was listed twice), ``skipped`` (files with no class or in an ignored
 name), ``conflicts`` (up to 200, each ``{image, from, to, kept}``), ``conflicts_omitted``, ``missing``,
 ``missing_omitted`` and ``missing_count`` (CSV rows whose file was not found), and the split:
-``purpose``, ``per_class``, ``seed``, ``taught`` (images that teach) and ``reference`` (kept to measure).
+``purpose``, ``per_class``, ``seed``, ``taught`` (images that teach) and ``reference`` (kept to measure),
+of which ``kept_by_export`` were kept to measure by the export they come from.
 """
 
 from collections import Counter
@@ -113,7 +116,7 @@ def _conflict(image: str, before: str, after: str, kept: bool) -> JsonObject:
 
 def _first_classes(
     images: Images, plan: LabeledPlan, project_id: str, resolved: dict[int, str], tally: Counter[str]
-) -> tuple[dict[str, Labelled], list[JsonObject]]:
+) -> tuple[dict[str, Labelled], list[JsonObject], set[str]]:
     """Find the class of each image of the import (the first class wins when the same bytes came twice).
 
     Args:
@@ -124,7 +127,8 @@ def _first_classes(
         tally: the counts by outcome; ``unlabeled`` and ``in_import`` are counted here.
 
     Returns:
-        The labelled images by id, in the order of the files, and the conflicts between two classes.
+        The labelled images by id, in the order of the files, the conflicts between two classes and the ids of
+        the images the export kept to measure.
     """
     names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
     records = images.load(project_id)
@@ -132,6 +136,7 @@ def _first_classes(
     by_image = near.by_image if near is not None else None
     chosen: dict[str, Labelled] = {}
     conflicts: list[JsonObject] = []
+    measured: set[str] = set()
     for position in sorted(resolved):
         image_id, class_id = resolved[position], plan.class_ids[position]
         if class_id == NO_CLASS:
@@ -139,13 +144,15 @@ def _first_classes(
         elif image_id not in chosen:
             group = group_of(image_id, plan.candidates[position].group, by_image)
             chosen[image_id] = Labelled(image_id, class_id, group)
+            if position in plan.measure:
+                measured.add(image_id)
         elif chosen[image_id].class_id != class_id:
             tally["in_import"] += 1
             record = records.get(image_id)
             label = record.name if record is not None else image_id
             before, after = names.get(chosen[image_id].class_id, ""), names.get(class_id, "")
             conflicts.append(_conflict(label, before, after, True))
-    return chosen, conflicts
+    return chosen, conflicts, measured
 
 
 def _label_all(
@@ -174,10 +181,10 @@ def _label_all(
         labelled and the ids of the classes that got an image.
     """
     tally: Counter[str] = Counter()
-    chosen, conflicts = _first_classes(images, plan, project_id, resolved, tally)
+    chosen, conflicts, measured = _first_classes(images, plan, project_id, resolved, tally)
     tally["to_label"] = len(chosen)
     classes = images.projects.get(project_id).classes_of(plan.annotation_type)
-    teachable = list(chosen.values())
+    teachable = [item for item in chosen.values() if item.image_id not in measured]
     if plan.annotation_type == ANOMALY and plan.purpose == TEACH_SOME:
         # the anomaly type learns from Normal images only: every image of a defect class is kept to measure
         normal = {item.id for item in classes if item.reserved}
@@ -194,6 +201,7 @@ def _label_all(
         context.progress(done, len(chosen), "labels", LABELS)
         if image_id not in taught:
             tally["reference"] += 1
+            tally["kept_by_export"] += image_id in measured
             labels.import_reference(
                 project_id, image_id, item.class_id, via, annotation_type=plan.annotation_type
             )
@@ -291,6 +299,7 @@ def run_import_labeled(
         "purpose": plan.purpose,
         "per_class": plan.per_class,
         "seed": plan.seed,
+        "kept_by_export": tally["kept_by_export"],
         "classes_created": [name for name in plan.created if name not in empty],
         "classes_empty": empty,
         "skipped": plan.skipped,

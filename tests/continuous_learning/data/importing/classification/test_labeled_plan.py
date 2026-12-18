@@ -542,3 +542,11 @@ def test_the_classes_are_set_with_the_labels_unit_so_the_banner_does_not_stay_at
     assert scheduler.wait(job.id, WAIT).state == "done"
     assert seen and {unit for unit, _, _ in seen} == {"labels"}
     assert {total for _, _, total in seen} == {2}
+
+
+def test_the_images_kept_to_measure_by_an_export_are_counted_and_follow_their_files_into_the_plan(tmp_path):
+    files = [Candidate(tmp_path / name, name, str(tmp_path)) for name in ("a.jpg", "b.jpg", "c.jpg")]
+    scan = Scan(files, ["Skip", "A", "A"], measure=frozenset({0, 2}))
+    assert build_preview(scan, [], False).kept_to_measure == 2
+    plan = build_plan(scan, Resolved({"a": "c001", "skip": None}, ()), False, False)
+    assert [item.name for item in plan.candidates] == ["b.jpg", "c.jpg"] and plan.measure == frozenset({1})

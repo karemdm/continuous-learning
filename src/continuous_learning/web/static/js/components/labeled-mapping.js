@@ -98,11 +98,12 @@ function targetOf(choice, byId) {
 
 /**
  * Count the images that will get each class.
- * @param {Array<{name: string, images: number}>} groups - the names found.
+ * @param {Array<{name: string, images: number, kept_to_measure?: number}>} groups - the names found.
  * @param {Map<string, {action: string, classId: string|null, newName: string}>} choices - the choice of each name.
  * @param {Array<{id: string, name: string}>} classes - the classes the project has now.
- * @returns {Array<{key: string, name: string, images: number}>} one item per class that gets images, in the order of
- *   the names: names mapped to the same class (or to new classes with the same name) are added up.
+ * @returns {Array<{key: string, name: string, images: number, kept: number}>} one item per class that gets images, in
+ *   the order of the names: names mapped to the same class (or to new classes with the same name) are added up;
+ *   `kept` are the images an export of this app kept to measure.
  */
 function classTotals(groups, choices, classes) {
   const byId = new Map(classes.map((item) => [item.id, item.name]));
@@ -110,8 +111,9 @@ function classTotals(groups, choices, classes) {
   for (const group of groups) {
     const target = targetOf(choices.get(group.name), byId);
     if (target) {
-      const item = found.get(target.key) ?? { ...target, images: 0 };
+      const item = found.get(target.key) ?? { ...target, images: 0, kept: 0 };
       item.images += group.images;
+      item.kept += group.kept_to_measure ?? 0;
       found.set(target.key, item);
     }
   }
