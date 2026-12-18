@@ -157,3 +157,34 @@ export async function runEmbed(projectId, onProgress = null) {
   const failed = ended?.state === "failed" ? codeText(ended.error_code ?? "unknown", ended.error_params ?? {}) : null;
   return { done: ended?.state === "done", failed };
 }
+
+/**
+ * Embed the images of the project and read the tab again when the job ends well. A block drawn again while
+ * the job runs (a change of check redraws the map) joins the same run and shows its progress from then on.
+ * @param {Object} s - the state of the tab (`embedding` holds the run, `embedProgress` the block drawn last).
+ * @param {Function} onProgress - shows the progress of the job in the block drawn last.
+ * @param {Function} reload - reads the tab again; resolves when it is drawn.
+ * @returns {Promise<string|null>} resolves once the job ended and the tab is drawn: why the job failed,
+ *   or null.
+ */
+export function joinEmbed(s, onProgress, reload) {
+  s.embedProgress = onProgress;
+  s.embedding ??= embedAndReload(s, reload).finally(() => {
+    s.embedding = null;
+  });
+  return s.embedding;
+}
+
+/**
+ * Run the embed job, sending its progress to the block drawn last, and read the tab again when it ends well.
+ * @param {Object} s - the state of the tab.
+ * @param {Function} reload - reads the tab again.
+ * @returns {Promise<string|null>} the reason the job failed, or null.
+ */
+async function embedAndReload(s, reload) {
+  const result = await runEmbed(s.project.id, (job) => s.embedProgress?.(job));
+  if (result.done) {
+    await reload();
+  }
+  return result.failed;
+}

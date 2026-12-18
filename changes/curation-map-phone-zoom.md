@@ -1,0 +1,1 @@
+- Curation map on a phone: the zoom buttons sit in a row under the map instead of over its points.

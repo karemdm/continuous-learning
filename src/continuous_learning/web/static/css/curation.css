@@ -210,7 +210,11 @@
 
 @media (max-width: 767px) {
   .cur-tools, .cur-mapgroup .cur-fit, .cur-switch-long { display: none; }
-  .cur-switch-short { display: inline; }  /* drawing is for desktop and tablet: a phone has Select only, and Fit floats on the map */
+  .cur-switch-short { display: inline; }  /* drawing is for desktop and tablet: a phone has Select only */
+  /* the zoom buttons sit in a row under the small map, never over its points; the keys need a keyboard */
+  .cur-zoom { position: static; justify-content: flex-end; padding: var(--space-1); }
+  .cur-zoom { border-block-start: 1px solid var(--border); }
+  .cur-zoom .popover { display: none; }
   /* every tap target of the tab is at least 44 px (--hit-min) on a phone */
   .curation .btn, .curation select.input, .cur-region-color { min-block-size: var(--hit-min); }
   .curation .btn-icon, .cur-region-color { min-inline-size: var(--hit-min); }
