@@ -190,23 +190,23 @@ def test_the_option_strip_is_hidden_unless_the_tool_is_active():
 
 
 @needs_node
-def test_the_option_strip_marks_the_mode_and_what_is_kept_as_pressed():
+def test_the_option_strip_marks_the_mode_as_pressed():
     found = run("""
     const s = await build();
-    s.mode = "box"; s.keep = "polygon";
+    s.mode = "box";
     mod.paintOptions(s);
-    const pressed = () => [s.pointsButton, s.boxButton, s.keepMask, s.keepPolygon]
+    const pressed = () => [s.pointsButton, s.boxButton]
       .map((button) => button.getAttribute("aria-pressed"));
     const first = pressed();
-    s.mode = "points"; s.keep = "mask";
+    s.mode = "points";
     mod.paintOptions(s);
-    return [first, pressed(), s.pointsButton.textContent, s.keepPolygon.textContent];
+    return [first, pressed(), s.pointsButton.textContent, s.boxButton.textContent];
     """)
     assert found == [
-        ["false", "true", "false", "true"],
-        ["true", "false", "true", "false"],
+        ["false", "true"],
+        ["true", "false"],
         "ui.sam.mode.points",
-        "ui.sam.keep.polygon",
+        "ui.sam.mode.box",
     ]
 
 

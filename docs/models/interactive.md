@@ -23,9 +23,9 @@ runs in a warm worker in `serve` mode while the annotation view is open.
   An image not encoded yet is refused with `sam_not_prepared` (409); a decode that fails with
   `sam_decode_failed` (422).
 - **Outline** (`POST /api/projects/{id}/ml/sam/outline`, body `{image_id, png}`, a candidate as a base64 PNG at the size
-  of the image): traces the mask into polygons, one per part and largest first, each `{points, holes}` relative to
-  the image and following the edges of the pixels (no simplification). The screen asks for it when the person keeps
-  a candidate as a polygon. Nothing is saved; a PNG that cannot be read is refused with `mask_invalid` (422).
+  of the image): traces the mask into polygons, one per part and largest first (specks left out, as for an accepted
+  suggestion), each `{points, holes}` relative to the image and following the edges of the pixels (no
+  simplification). The screen asks for it when the person accepts a candidate. Nothing is saved; a PNG that cannot be read is refused with `mask_invalid` (422).
 - **Warm worker**: one per variant and device, started by the first decode (the network loads once) and kept
   with the last two embeddings in memory. It stops when the annotation view closes (`POST /api/ml/sam/close`),
   after 10 minutes without a click, and when the server stops; a worker that died is started again by the next
@@ -103,8 +103,8 @@ included. `bench --family int-samhq` records the same measures as `int-sam21`, u
 | `int-samhq` | SAM-HQ Light (ViT-Tiny), ViT-B, ViT-L, ViT-H | Apache-2.0 code and weights [Fact] | Light HQ-SAM about 10 M [Estimate] | Tiny / all | not measured | fine edges, one mask; [card](../../src/continuous_learning/ml/families/int-samhq/README.md) | available (experimental) |
 | `int-mobilesam` | MobileSAM vit_t | Apache-2.0 code, MIT weights card [Fact] | 9.66 M [Fact] | vit_t / all | encoder and decoder of the original SAM format | fast mode, same protocol; [card](../../src/continuous_learning/ml/families/int-mobilesam/README.md) | available |
 
-Parameters: `variant`, `multimask` (on: three candidates, the person picks). An accepted mask stays a mask; the
-labels API converts a mask to a polygon with a tolerance when one is needed.
+Parameters: `variant`, `multimask` (on: three candidates, the person picks). An accepted candidate becomes polygons, one per
+separate part, the same rule as an accepted suggestion.
 
 **Recommended**: GPU `int-sam21` small; CPU `int-sam21` tiny, with `int-mobilesam` as the fast mode (the switch of the S tool).
 

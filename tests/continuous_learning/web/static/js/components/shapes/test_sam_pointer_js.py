@@ -122,6 +122,21 @@ def test_a_click_adds_a_positive_point_at_the_relative_position_and_decodes_it()
 
 
 @needs_node
+def test_a_press_moves_the_focus_to_the_canvas_so_enter_accepts_the_candidate():
+    found = run("""
+    const focused = [];
+    const frame = document.createElement("div");
+    frame.focus = (options) => focused.push(options);
+    const s = ready(await build({ frame }));
+    mod.listenSam(s);
+    s.surface.dispatchEvent(ev("pointerdown", 100, 50));
+    s.surface.dispatchEvent(ev("pointerup", 100, 50));
+    return focused;
+    """)
+    assert found == [{"preventScroll": True}]
+
+
+@needs_node
 def test_the_right_button_the_alt_key_and_the_sign_button_add_a_negative_point():
     found = run("""
     const out = [];

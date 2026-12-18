@@ -206,6 +206,16 @@ def test_outline_traces_a_candidate_into_polygons_without_saving_anything(
     assert len(holed) == 1 and len(holed[0]["holes"]) == 1 and len(holed[0]["holes"][0]) == 4
 
 
+def test_outline_leaves_out_the_specks_of_a_candidate(client, monkeypatch, tmp_path, make_image):
+    project, (first, _) = ready_app(client, monkeypatch, tmp_path, make_image)
+    png = mask_png([(6, 5, 30, 15), (36, 25, 54, 35), (58, 38, 59, 39)])  # the last is one pixel
+    polygons = client.post(
+        f"/api/projects/{project}/ml/sam/outline", json={"image_id": first, "png": png}
+    ).json()["polygons"]
+    assert len(polygons) == 2
+    assert all(max(point[0] for point in item["points"]) < 58 / 60 for item in polygons)
+
+
 def test_the_fine_edges_network_has_its_own_cache(client, monkeypatch, tmp_path, make_image):
     project, (first, _) = ready_app(client, monkeypatch, tmp_path, make_image)
     probe(client, monkeypatch, {"torch": True, "segment_anything_hq": True})

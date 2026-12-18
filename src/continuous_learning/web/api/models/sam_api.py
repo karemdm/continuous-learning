@@ -20,6 +20,7 @@ from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import SamNotPrepared
 from continuous_learning.labeling.shapes.geometry import mask_to_polygons
+from continuous_learning.labeling.shapes.mask_parts import kept_parts
 from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX, decode_png
 from continuous_learning.ml.catalog.weights import is_cached, require_consent, weights_path
 from continuous_learning.ml.core.bench import measured
@@ -277,7 +278,7 @@ class SamOutlinePolygon(BaseModel):
 
 
 class SamOutlineOut(BaseModel):
-    """Answer of ``outline``: one polygon per part, largest first, following the edges of the pixels."""
+    """Answer of ``outline``: one polygon per part, largest first, specks left out, following the pixels."""
 
     polygons: list[SamOutlinePolygon]
 
@@ -423,8 +424,9 @@ def sam_decode(
 def sam_outline(project_id: str, body: SamOutlineIn, images: ImagesDep) -> SamOutlineOut:
     """Trace a candidate mask as polygons, so click-to-segment can keep it as a polygon.
 
-    Nothing is saved. The outline follows the edges of the pixels (no simplification): the screen simplifies
-    it with the tolerance the person chooses.
+    Nothing is saved. Each separate part of the mask is its own polygon, as for an accepted suggestion, and
+    the specks (``kept_parts``) are left out. The outline follows the edges of the pixels (no
+    simplification): the screen simplifies it with the tolerance the person chooses.
 
     Args:
         project_id: the project.
@@ -447,7 +449,7 @@ def sam_outline(project_id: str, body: SamOutlineIn, images: ImagesDep) -> SamOu
     except (binascii.Error, ValueError) as error:
         raise InvalidRequest("png") from error
     mask = decode_png(data, record.width, record.height)
-    polygons = mask_to_polygons(mask, 0.0) if mask.any() else []
+    polygons = [polygon for part in kept_parts(mask) for polygon in mask_to_polygons(part, 0.0)]
     return SamOutlineOut(
         polygons=[
             SamOutlinePolygon(

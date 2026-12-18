@@ -108,16 +108,15 @@ def test_build_makes_the_option_strip_hidden_with_its_controls_in_order():
     found = run("""
     const s = await build();
     return [s.options.hidden, s.options.children.map((node) => node.className.split(" ").at(-1)),
-      s.pointsButton.dataset.mode, s.boxButton.dataset.mode, s.keepMask.dataset.keep,
-      s.keepPolygon.dataset.keep,
+      s.pointsButton.dataset.mode, s.boxButton.dataset.mode,
       s.signButton.getAttribute("aria-pressed"), s.acceptButton.disabled, s.discardButton.disabled,
       s.strip.hidden, s.retryButton.hidden, s.regionButton.hidden, s.enginePicker.hidden];
     """)
     assert found == [
         True,
-        ["sam-modes", "sam-keeps", "sam-engines", "sam-sign", "sam-accept", "sam-discard", "sam-strip",
+        ["sam-modes", "sam-engines", "sam-sign", "sam-accept", "sam-discard", "sam-strip",
          "sam-retry", "sam-region"],
-        "points", "box", "mask", "polygon", "false", True, True, True, True, True, True,
+        "points", "box", "false", True, True, True, True, True, True,
     ]  # fmt: skip
 
 
@@ -145,19 +144,6 @@ def test_clicking_a_mode_button_sets_the_mode_keeps_it_and_presses_it():
       s.pointsButton.getAttribute("aria-pressed")];
     """)
     assert found == ["box", "box", "true", "false"]
-
-
-@needs_node
-def test_clicking_a_keep_button_sets_what_an_accepted_mask_becomes_and_keeps_it():
-    found = run("""
-    const { readSetting } = await import(URLS.store);
-    const s = await build();
-    mod.wireSamOptions(s);
-    s.keepPolygon.click();
-    return [s.keep, readSetting("sam_keep"), s.keepPolygon.getAttribute("aria-pressed"),
-      s.keepMask.getAttribute("aria-pressed")];
-    """)
-    assert found == ["polygon", "polygon", "true", "false"]
 
 
 @needs_node
@@ -215,12 +201,13 @@ def test_the_accept_and_discard_buttons_keep_or_drop_the_candidate():
     s.candidates = [{ area: 0.1, bits: bitsOf(0, 0, 3, 3) }];
     s.points = [{ point: [0.5, 0.5], positive: true }];
     s.acceptButton.click();
+    await settle();
     const kept = [log.commits.length, s.points.length];
     s.points = [{ point: [0.5, 0.5], positive: true }];
     s.discardButton.click();
     return [kept, s.points.length, log.say];
     """)
-    assert found == [[1, 0], 0, ["ui.sam.accepted", "ui.sam.discarded"]]
+    assert found == [[1, 0], 0, ["ui.sam.accepted_polygon", "ui.sam.discarded"]]
 
 
 @needs_node

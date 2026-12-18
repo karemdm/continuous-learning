@@ -1,20 +1,19 @@
 /**
- * Keeping a candidate of click-to-segment as a mask or as a polygon.
+ * Keeping a candidate of click-to-segment as polygons, one per separate part.
  * @module components/shapes/sam-keep
  */
 
 import { errorText } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
-import { bitsExtent } from "./mask-pixels.js";
 import { idsFrom, polygonsOf } from "./sam-helpers.js";
 import { clearPrompts } from "./sam-job.js";
 import { paint, paintOptions } from "./sam-paint.js";
 
 /**
- * Keep the current candidate as a mask or a polygon of the person (the setting "Keep as"); the tool stays for the
- * next object.
+ * Keep the current candidate as polygons of the person, one per separate part, as an accepted suggestion; the
+ * tool stays for the next object.
  * @param {Object} s - the state of the editor.
- * @returns {boolean} true when it was kept, or its polygon is being traced.
+ * @returns {boolean} true when its polygons are being traced.
  */
 export function accept(s) {
   const item = s.candidates[s.chosen];
@@ -25,22 +24,14 @@ export function accept(s) {
     }
     return false;
   }
-  if (s.keep === "polygon") {
-    keepAsPolygon(s, item, classId);
-    return true;
-  }
-  const made = { id: s.host.newId(), kind: "mask", class_id: classId, source: "human", bits: item.bits, ...bitsExtent(item.bits) };
-  const list = [...s.host.shapes(), made];
-  const select = made.id;
-  clearPrompts(s);
-  s.host.commit(list, "mask", select);
-  s.host.say("ui.sam.accepted", {});
+  keepAsPolygon(s, item, classId);
   return true;
 }
 
 /**
- * Keep a candidate as polygons: the server traces its outline, the polygons are simplified with the default
- * tolerance (one per part of the mask) and added as new objects of the person. The candidate stays if it fails.
+ * Keep a candidate as polygons: the server traces its outline (one per part of the mask, specks left out), the
+ * polygons are simplified with the default tolerance and added as new objects of the person, the first one
+ * selected. The candidate stays if it fails.
  * @param {Object} s - the state of the editor.
  * @param {Object} item - the candidate.
  * @param {string} classId - the class of the new polygons.
@@ -77,5 +68,5 @@ async function keepAsPolygon(s, item, classId) {
   const list = [...s.host.shapes(), ...made];
   clearPrompts(s);
   s.host.commit(list, "polygon", made[0].id);
-  s.host.say("ui.sam.accepted_polygon", {});
+  s.host.say("ui.sam.accepted_polygon", { count: made.length });
 }

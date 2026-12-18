@@ -114,12 +114,12 @@ def test_a_fresh_state_starts_on_select_with_no_image_prompt_or_candidate():
 
 
 @needs_node
-def test_a_fresh_state_uses_points_keeps_masks_and_the_default_engine():
+def test_a_fresh_state_uses_points_and_the_default_engine():
     found = run("""
     const s = mod.createState(makeHost());
-    return [s.mode, s.keep, s.engine];
+    return [s.mode, s.engine];
     """)
-    assert found == ["points", "mask", "sam21"]
+    assert found == ["points", "sam21"]
 
 
 @needs_node
@@ -127,24 +127,22 @@ def test_the_kept_settings_come_back_in_a_new_state():
     found = run("""
     const { writeSetting } = await import(URLS.store);
     writeSetting("sam_mode", "box");
-    writeSetting("sam_keep", "polygon");
     writeSetting("sam_engine", "mobilesam");
     const s = mod.createState(makeHost());
-    return [s.mode, s.keep, s.engine];
+    return [s.mode, s.engine];
     """)
-    assert found == ["box", "polygon", "mobilesam"]
+    assert found == ["box", "mobilesam"]
 
 
 @needs_node
-def test_a_kept_mode_or_keep_that_is_not_known_falls_back_to_the_default():
+def test_a_kept_mode_that_is_not_known_falls_back_to_the_default():
     found = run("""
     const { writeSetting } = await import(URLS.store);
     writeSetting("sam_mode", "lasso");
-    writeSetting("sam_keep", "svg");
     const s = mod.createState(makeHost());
-    return [s.mode, s.keep];
+    return s.mode;
     """)
-    assert found == ["points", "mask"]
+    assert found == "points"
 
 
 @needs_node

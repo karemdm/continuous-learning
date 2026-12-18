@@ -74,11 +74,6 @@ export function paintOptions(s) {
   s.pointsButton.setAttribute("aria-pressed", String(s.mode === "points"));
   s.boxButton.setAttribute("aria-pressed", String(s.mode === "box"));
   s.modes.setAttribute("aria-label", t("ui.sam.mode.label"));
-  s.keepMask.textContent = t("ui.sam.keep.mask");
-  s.keepPolygon.textContent = t("ui.sam.keep.polygon");
-  s.keepMask.setAttribute("aria-pressed", String(s.keep === "mask"));
-  s.keepPolygon.setAttribute("aria-pressed", String(s.keep === "polygon"));
-  s.keeps.setAttribute("aria-label", t("ui.sam.keep.label"));
   s.signButton.hidden = !s.host.coarse();
   s.signButton.textContent = t(s.negative ? "ui.sam.sign.negative" : "ui.sam.sign.positive");
   s.signButton.setAttribute("aria-pressed", String(s.negative));
