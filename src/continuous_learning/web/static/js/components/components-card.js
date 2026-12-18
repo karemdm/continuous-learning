@@ -14,7 +14,7 @@ import { formatList } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
-import { availableBlock, componentFacts, licenceLine, runnable } from "./components-available.js";
+import { availableBlock, componentFacts, componentName, licenceLine, runnable } from "./components-available.js";
 import { createRemover, needsEnv } from "./install-extra.js";
 
 const REBUILD = "rebuild";
@@ -28,8 +28,6 @@ const HELP_KEYS = {
   external: "ui.components.help_fixed",
 };
 
-/** Names of the extras for a person; an extra that is not here shows under its own id. */
-const KNOWN_EXTRAS = ["ml", "sam", "mobilesam", "samhq", "onnx", "dfine", "deimv2", "owl", "seggpt", "rfdetr", "segtrain", "segformer", "maskrcnn", "openclip"];
 /** The heading of each functionality in the details of a component. */
 const KIND_KEYS = {
   anomaly: "ui.components.kind.anomaly",
@@ -45,15 +43,6 @@ const ACTIONS = {
   [REBUILD]: { method: "POST", path: "/api/envs/ml/rebuild" },
   [DELETE]: { method: "DELETE", path: "/api/envs/ml" },
 };
-
-/**
- * Give the name a person sees for an extra.
- * @param {string} extra - the extra id.
- * @returns {string} the plain name, or the id when the extra has none.
- */
-function componentName(extra) {
-  return KNOWN_EXTRAS.includes(extra) ? t(`ui.components.name.${extra}`) : extra;
-}
 
 /**
  * Tell whether a component line matches what was typed.

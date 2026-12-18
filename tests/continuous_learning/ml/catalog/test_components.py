@@ -457,6 +457,7 @@ def test_check_installed_refuses_a_missing_module_or_a_silent_python():
     check_installed(component, probe({"torch": "2", "timm": "1"}))
     with pytest.raises(ComponentNotInstalled) as raised:
         check_installed(component, probe({"torch": "2", "timm": None}))
-    assert raised.value.params == {"component": "dinov2", "extra": "ml", "missing": "timm"}
+    assert raised.value.params["missing"] == "timm" and raised.value.params["extra"] == "ml"
+    assert raised.value.params["name"]["en"] == "PyTorch image models (timm)"
     with pytest.raises(MlPythonUnavailable):
         check_installed(component, probe({}, ok=False))

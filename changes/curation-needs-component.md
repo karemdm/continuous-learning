@@ -1,0 +1,1 @@
+- Curation: when the map needs a component that is not installed, it names the component and offers its Install button in place, then embeds the images once installed; the error of a missing component names it and points to App settings > Components.

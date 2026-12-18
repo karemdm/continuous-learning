@@ -56,7 +56,7 @@ def test_every_component_of_the_catalogue_has_a_name_in_both_languages():
     extras = {json.loads(path.read_text(encoding="utf-8")).get("extra", "") for path in manifests} - {""}
     assert extras
     listed = re.search(
-        r"const KNOWN_EXTRAS = \[(.*?)\];", (JS / "components" / "components-card.js").read_text("utf-8")
+        r"const KNOWN_EXTRAS = \[(.*?)\];", (JS / "components" / "components-available.js").read_text("utf-8")
     )
     assert listed and not extras - set(re.findall(r'"([^"]+)"', listed.group(1)))
     for lang in ("pt", "en"):
