@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from continuous_learning.labeling.shapes.crossing import rings_cross
 from continuous_learning.ml.catalog.components import COMPONENTS_DIR, Components
 from continuous_learning.ml.core.bench import record
 from continuous_learning.ml.envs.devices import Probe, core_cpu
@@ -204,6 +205,22 @@ def test_outline_traces_a_candidate_into_polygons_without_saving_anything(
     ring = mask_png([(6, 5, 54, 35)], holes=[(20, 15, 30, 25)])
     holed = client.post(url, json={"image_id": first, "png": ring}).json()["polygons"]
     assert len(holed) == 1 and len(holed[0]["holes"]) == 1 and len(holed[0]["holes"][0]) == 4
+    assert holed[0]["outline"] == [holed[0]["points"], *holed[0]["holes"]] and holed[0]["tolerance"] == 1.0
+
+
+def test_outline_cuts_off_a_corner_the_outline_passes_twice_and_keeps_the_traced_outline(
+    client, monkeypatch, tmp_path, make_image
+):
+    project, (first, _) = ready_app(client, monkeypatch, tmp_path, make_image)
+    holes = [(10, 10, 15, 15), (15, 15, 30, 35)]  # the first hole meets the outside by a corner
+    pinched = mask_png([(6, 5, 30, 35)], holes=holes)
+    (polygon,) = client.post(
+        f"/api/projects/{project}/ml/sam/outline", json={"image_id": first, "png": pinched}
+    ).json()["polygons"]
+    assert not rings_cross([polygon["points"], *polygon["holes"]])
+    assert not rings_cross(polygon["outline"])
+    cut = [round(15.25 / 60, 6), 15 / 40]  # a quarter of a pixel from the shared corner
+    assert cut in polygon["outline"][0]
 
 
 def test_outline_leaves_out_the_specks_of_a_candidate(client, monkeypatch, tmp_path, make_image):
