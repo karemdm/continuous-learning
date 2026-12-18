@@ -74,6 +74,8 @@ def test_label_header_and_train_show_the_goal_as_a_quiet_line_and_the_pace_is_an
             assert key in words, (language, key)
         for key in ("ui.goal.pace", "ui.goal.days_left.one", "ui.goal.days_left.other"):
             assert "estim" in words[key], (language, key)
+        # the pace divides by calendar days, the days without labeling included
+        assert {"en": "calendar", "pt": "corrido"}[language] in words["ui.goal.pace"]
 
 
 def test_the_first_screen_names_the_four_types_and_that_images_stay_local():

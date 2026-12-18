@@ -27,18 +27,21 @@ const links = (host) => host.querySelectorAll(".goal-list .btn").map((link) => [
 
 
 @needs_node
-def test_the_anomaly_goal_counts_the_normal_images_only():
+def test_the_anomaly_goal_counts_the_normal_images_and_lists_the_defects_without_a_goal():
     shown = dom_run(
         MODULE,
         SETUP
         + """
         const host = document.createElement("section");
         const both = [{ id: "n", name: "Normal", color: "#00ff00", reserved: true }, { id: "d", name: "Defect", color: "#ff0000" }];
-        mod.drawGoalCard(host, { project: { id: "p1", type: "anomaly" }, classes: both, counts: { n: 10, d: 0 }, goal: 10, pace: null, unlabeled: 0 });
-        return [host.querySelectorAll(".goal-list .goal-row").length, host.querySelectorAll(".goal-list .goal-name-text")[0].textContent];
+        mod.drawGoalCard(host, { project: { id: "p1", type: "anomaly" }, classes: both, counts: { n: 10, d: 4 }, goal: 10, pace: null, unlabeled: 0 });
+        const defect = host.querySelector(".goal-defect");
+        return [host.querySelectorAll(".goal-list .goal-row").length, host.querySelectorAll(".goal-list .goal-name-text")[0].textContent,
+          defect.querySelector(".goal-name-text").textContent, defect.querySelector(".goal-count").textContent, defect.querySelector(".goal-note").textContent,
+          host.querySelector(".goal-project .goal-count").textContent, defect.querySelectorAll("[role=progressbar]").length];
         """,
     )
-    assert shown == [1, "Normal"]
+    assert shown == [2, "Normal", "Defect", "ui.goal.labeled", "ui.goal.no_goal", "ui.goal.of", 0]
 
 
 @needs_node
