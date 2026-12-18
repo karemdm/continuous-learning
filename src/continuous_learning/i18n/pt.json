@@ -2778,6 +2778,7 @@
   "ui.export.written": "O que é gravado",
   "ui.boximport.clipped": "Caixas fora da imagem são recortadas ({count})",
   "ui.shapeimport.clipped": "Formas fora da imagem são recortadas ({count})",
+  "ui.shapeimport.specks": "Pedaços minúsculos das máscaras (menos de 0,1% da imagem) ficam de fora ({count}); o maior pedaço de cada classe é sempre mantido",
   "ui.boximport.advanced": "Avançado: {task}, {jobs}, {conflicts}",
   "ui.boximport.advanced.task_new": "uma task nova",
   "ui.boximport.advanced.one_job": "um job",

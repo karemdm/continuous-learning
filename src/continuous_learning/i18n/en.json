@@ -2778,6 +2778,7 @@
   "ui.export.written": "What is written",
   "ui.boximport.clipped": "Boxes outside the image are clipped ({count})",
   "ui.shapeimport.clipped": "Shapes outside the image are clipped ({count})",
+  "ui.shapeimport.specks": "Tiny pieces of the masks (under 0.1% of the image) are left out ({count}); the largest piece of each class is always kept",
   "ui.boximport.advanced": "Advanced: {task}, {jobs}, {conflicts}",
   "ui.boximport.advanced.task_new": "a new task",
   "ui.boximport.advanced.one_job": "one job",
