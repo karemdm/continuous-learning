@@ -1,0 +1,40 @@
+# The app in a container: the server and its core packages. The models are installed by the app itself, when a
+# family is installed from the interface, into an ML environment it makes inside its home folder (/data), so they
+# survive a new image. Build: docker build -t continuous-learning . (compose.yaml does it too).
+
+FROM python:3.12-slim AS build
+# the version of the package; the release workflow passes the version of the tag
+ARG VERSION=0.0.0+docker
+WORKDIR /src
+COPY . .
+RUN SETUPTOOLS_SCM_PRETEND_VERSION="${VERSION}" \
+    python -m pip wheel --no-cache-dir --no-deps --wheel-dir /wheels .
+
+FROM python:3.12-slim
+LABEL org.opencontainers.image.title="continuous-learning" \
+      org.opencontainers.image.description="Local web platform for few-shot and continual learning" \
+      org.opencontainers.image.source="https://github.com/karemdm/continuous-learning" \
+      org.opencontainers.image.licenses="Apache-2.0"
+# git: some model families install their packages from a pinned git commit
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y git \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /wheels /tmp/wheels
+COPY constraints.txt /tmp/constraints.txt
+RUN python -m pip install --no-cache-dir --disable-pip-version-check -c /tmp/constraints.txt /tmp/wheels/*.whl \
+    && rm -rf /tmp/wheels /tmp/constraints.txt
+RUN useradd --create-home --uid 1000 app \
+    && mkdir /data \
+    && chown app:app /data
+USER app
+ENV CONTINUOUS_LEARNING_HOME=/data \
+    CONTINUOUS_LEARNING_PORT=8095 \
+    PYTHONUNBUFFERED=1
+VOLUME ["/data"]
+EXPOSE 8095
+# the guard of the server accepts only the Host names 127.0.0.1 and localhost with its own port: publish the
+# port on the same number of the loopback of the host (compose.yaml does)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['CONTINUOUS_LEARNING_PORT'] + '/api/health', timeout=4)"
+ENTRYPOINT ["continuous-learning"]
+CMD ["serve", "--host", "0.0.0.0"]

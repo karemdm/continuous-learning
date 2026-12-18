@@ -1,0 +1,20 @@
+# docker compose up -d, then open http://127.0.0.1:8095. The data stays in the volume "data" (the home folder
+# of the app: projects, images, versions, weights and the ML environment), so it survives a new image.
+# CL_PORT=8100 docker compose up -d uses another port; the port is the same inside and outside, as the server
+# accepts only its own port in the Host header.
+services:
+  continuous-learning:
+    image: ghcr.io/karemdm/continuous-learning:latest
+    build: .
+    hostname: continuous-learning  # fixed, so the workspace lock of a stopped container is recognised
+    init: true  # reaps the worker processes of the models
+    restart: unless-stopped
+    environment:
+      CONTINUOUS_LEARNING_PORT: ${CL_PORT:-8095}
+    ports:
+      - "127.0.0.1:${CL_PORT:-8095}:${CL_PORT:-8095}"  # the host only, never the network
+    volumes:
+      - data:/data
+
+volumes:
+  data:

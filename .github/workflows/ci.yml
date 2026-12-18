@@ -178,6 +178,27 @@ jobs:
           (cd "$RUNNER_TEMP" && exec clean/bin/continuous-learning serve --port 8765) &
           python tools/dev/check_package.py serve http://127.0.0.1:8765
 
+  docker:
+    # the image of compose.yaml builds and its server answers, so the Dockerfile follows the package
+    name: docker image (build and health)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -t continuous-learning:ci .
+      - name: Start the container and wait for its health check
+        run: |
+          docker run -d --name cl-ci -p 127.0.0.1:8095:8095 continuous-learning:ci
+          for _ in $(seq 60); do
+            if curl -fsS http://127.0.0.1:8095/api/health; then docker rm -f cl-ci; exit 0; fi
+            sleep 2
+          done
+          docker logs cl-ci
+          exit 1
+
   latest:
     # Weekly (or on demand): the newest release of every dependency, without constraints.txt, so a release that
     # breaks the app fails here before a person installs it. Update constraints.txt when it passes with new versions.
