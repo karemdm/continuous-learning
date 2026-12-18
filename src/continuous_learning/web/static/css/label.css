@@ -361,7 +361,7 @@
   .label-toolbar { grid-row: 6; margin-block-start: var(--space-2); flex-wrap: wrap; justify-content: flex-start; }
 }
 @container (max-width: 760px) {  /* the bar is narrow (a tablet, a phone, the queue open): the short word */
-  .label-full { display: none; }
+  .label-long { display: none; }  /* the long text of Mark complete; Full screen stays */
   .label-short { display: inline; }
 }
 /* one row while it fits: the gaps take the free room and shrink first; a bar too narrow for its buttons wraps
@@ -377,11 +377,11 @@
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
 }
-/* a bar of a narrow stage (the queue and the side panel open at 1440 px) keeps one row: the first and last
-   image buttons give way, Home and End and the number box still reach them */
+/* a bar of a narrow stage (the queue and the side panel open at 1440 px) keeps one row with Full screen: the first
+   and last image buttons and the zoom readout give way; Home and End, the number box and Fit still do their work */
 @media (min-width: 768px) {
   @container (max-width: 699px) {
-    .label-toolbar #label-first, .label-toolbar #label-last { display: none; }
+    .label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }
   }
 }
 

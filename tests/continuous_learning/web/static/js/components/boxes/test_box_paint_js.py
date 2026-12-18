@@ -209,7 +209,7 @@ BUTTONS = """
 const span = (cls = "") => node("span", cls ? { class: cls } : {});
 const clear = node("button", { id: "label-clear" }, span());
 root.append(clear);
-const complete = node("button", { class: "btn btn-primary" }, span("label-full"), span("label-short"));
+const complete = node("button", { class: "btn btn-primary" }, span("label-long"), span("label-short"));
 const withButtons = (boxes, state) => make({
   redo: node("button", {}, span()),
   fillButton: node("button", {}, span()),
@@ -254,7 +254,7 @@ def test_the_complete_button_follows_whether_the_image_is_marked_complete():
           complete.getAttribute("aria-pressed"),
           complete.classList.contains("btn-primary"),
           complete.classList.contains("btn-secondary"),
-          complete.querySelector(".label-full").textContent,
+          complete.querySelector(".label-long").textContent,
         ];
         mod.paintButtons(withButtons([{ id: "b1" }], { complete: false }));
         const open = read();
