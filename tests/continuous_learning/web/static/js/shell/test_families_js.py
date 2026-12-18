@@ -233,3 +233,13 @@ def test_a_recorded_variant_is_found_by_its_backbone_and_the_size_is_written_onc
     found = node_json(("shell", "families.js"), "findVariant, nameWithSize", expression)
     assert found[:2] == ["convnext-t", "b"] and found[2:4] == [None, None]
     assert found[4:] == ["DINOv2 memory · ViT-S/14", "DINOv2 ViT-B/14 fine-tuning", "Memory"]
+
+
+@needs_node
+def test_a_parameter_is_in_use_only_when_every_value_it_needs_is_chosen():
+    spec = "{'x-only-with': {method: 'last_blocks'}}"
+    expression = (
+        f"[paramInUse({spec}, {{method: 'lora'}}), paramInUse({spec}, {{method: 'last_blocks'}}),"
+        " paramInUse({}, {})]"
+    )
+    assert node_json(("shell", "families.js"), "paramInUse", expression) == [False, True, True]

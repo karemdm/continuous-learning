@@ -68,6 +68,7 @@
       "symmetries": {
         "type": "integer", "enum": [4, 8], "default": 4,
         "x-label": {"pt": "Cópias giradas na média", "en": "Turned copies averaged"},
+        "x-only-with": {"no_orientation": true},
         "x-enum-labels": {
           "4": {"pt": "4: as 4 rotações", "en": "4: the 4 rotations"},
           "8": {"pt": "8: rotações e imagens espelhadas", "en": "8: rotations and mirror images"}

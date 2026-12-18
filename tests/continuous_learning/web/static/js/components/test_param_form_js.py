@@ -149,3 +149,27 @@ def test_reset_puts_the_defaults_of_another_device_back_but_keeps_what_the_perso
         "rate": "0.9",
         "note": "ui.models.param.default",
     }
+
+
+@needs_node
+def test_a_parameter_used_only_with_another_value_is_disabled_until_that_value_is_chosen():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const linked = { properties: {
+          turned: { type: "boolean", default: false },
+          copies: { type: "integer", enum: [4, 8], default: 4, "x-only-with": { turned: true } },
+        } };
+        const form = mod.createParamForm({ schema: linked, defaults: {}, idPrefix: "l", onChange: () => {} });
+        const box = form.element.querySelector("#l-turned");
+        const copies = form.element.querySelector("#l-copies");
+        const before = copies.disabled;
+        box.checked = true;
+        box.dispatchEvent(new Event("input"));
+        const on = copies.disabled;
+        form.reset({});
+        return { before, on, reset: copies.disabled };
+        """,
+    )
+    assert shown == {"before": True, "on": False, "reset": False}
