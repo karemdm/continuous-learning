@@ -159,6 +159,7 @@ class ShapeScan:
         ambiguous: the images listed whose name matches more than one file (none was taken).
         orphans: label files of a YOLO folder with no image next to them.
         unreadable: the LabelMe files that cannot be read, relative to the folder.
+        background: images of a YOLO folder with no label file: background images, imported with no shape.
     """
 
     format: str
@@ -170,6 +171,7 @@ class ShapeScan:
     ambiguous: list[str] = field(default_factory=list)
     orphans: int = 0
     unreadable: list[str] = field(default_factory=list)
+    background: int = 0
 
 
 @dataclass

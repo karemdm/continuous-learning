@@ -111,7 +111,7 @@ class BoxScan:
         images: the images listed by the file that exist, in a stable order.
         names: the class names the source declares (may include a class with no box).
         missing: the images the file lists whose file was not found (or is not an image), by name.
-        unlisted: images found next to a YOLO label folder that have no label file (not imported).
+        unlisted: images of a folder chosen as YOLO that has no label file at all (not imported).
         names_file: the file the class names of a YOLO folder were read from, or None.
         ambiguous: the images the file lists whose name matches more than one file under the folders searched
             (so none was taken); the person picks the folder in the "image folder" field.
@@ -120,6 +120,7 @@ class BoxScan:
         unreadable: the label files of a YOLO folder that are not text or too large (name relative to the
             folder); their images are imported with no box, counted as refused (``box_unreadable``).
         unlisted_boxes: annotations of a COCO file that name an image the file does not list (left out).
+        background: images of a YOLO folder with no label file: background images, imported with no box.
     """
 
     format: str
@@ -133,6 +134,7 @@ class BoxScan:
     polygons: int = 0
     unreadable: list[str] = field(default_factory=list)
     unlisted_boxes: int = 0
+    background: int = 0
 
     @property
     def flags(self) -> dict[str, int]:

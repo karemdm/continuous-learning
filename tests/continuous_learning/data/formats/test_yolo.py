@@ -105,20 +105,29 @@ def test_a_yolo_folder_gives_boxes_empty_files_and_what_was_left_out(tmp_path, m
     root = tmp_path / "set"
     build(root, make_image)
     scan = scan_yolo(root)
-    assert scan.format == "yolo" and scan.names == ["Crack", "Free"] and scan.unlisted == 1
+    assert scan.format == "yolo" and scan.names == ["Crack", "Free"]
+    assert (scan.unlisted, scan.background) == (0, 1)
     assert scan.names_file == str(root / "classes.txt")
-    a, b, c = scan.images
-    assert [item.candidate.name for item in scan.images] == ["a.jpg", "b.jpg", "c.jpg"]
+    a, b, c, d = scan.images
+    assert [item.candidate.name for item in scan.images] == ["a.jpg", "b.jpg", "c.jpg", "d.jpg"]
     assert [box.name for box in a.boxes] == ["Crack", "Free"]
-    assert b.boxes == []
+    assert b.boxes == [] and (d.boxes, d.refused) == ([], [])  # d has no label file: a background image
     assert (c.boxes, c.refused) == ([], ["box_shape", "box_invalid"])
+
+
+def test_a_folder_with_no_label_file_at_all_imports_nothing(tmp_path, make_image):
+    for number, name in enumerate("ab"):
+        make_image(tmp_path / f"{name}.jpg", seed=number, size=SIZE)
+    boxes, shapes = scan_yolo(tmp_path), scan_yolo_shapes(tmp_path)
+    assert (boxes.images, boxes.unlisted, boxes.background) == ([], 2, 0)
+    assert (shapes.images, shapes.unlisted, shapes.background) == ([], 2, 0)
 
 
 def test_choosing_the_images_folder_finds_the_sibling_labels(tmp_path, make_image):
     root = tmp_path / "set"
     build(root, make_image)
     scan = scan_yolo(root / "images")
-    assert [item.candidate.name for item in scan.images] == ["a.jpg", "b.jpg", "c.jpg"]
+    assert [item.candidate.name for item in scan.images] == ["a.jpg", "b.jpg", "c.jpg", "d.jpg"]
     assert scan.names == ["Crack", "Free"]  # classes.txt is in the parent folder
 
 
@@ -188,10 +197,12 @@ def test_a_folder_gives_the_images_with_a_label_file(tmp_path, make_image):
     (root / "labels" / "z.txt").write_text("", encoding="utf-8")
     (root / "classes.txt").write_text("Cell\n", encoding="utf-8")
     scan = scan_yolo_shapes(root)
-    assert scan.format == "yolo" and scan.names == ["Cell"] and scan.unlisted == 1 and scan.orphans == 1
-    a, b = scan.images
+    assert scan.format == "yolo" and scan.names == ["Cell"] and scan.orphans == 1
+    assert (scan.unlisted, scan.background) == (0, 1)
+    a, b, c = scan.images
     assert [shape.name for shape in a.shapes] == ["Cell"] and a.refused == [SHAPE_KIND]
     assert b.shapes == [] and b.size == SIZE
+    assert c.shapes == [] and c.size == SIZE  # no label file: a background image
 
 
 def test_a_labels_folder_reads_the_images_of_the_images_folder(tmp_path, make_image):
@@ -204,5 +215,5 @@ def test_a_labels_folder_reads_the_images_of_the_images_folder(tmp_path, make_im
     alone = scan_yolo_shapes(labels)
     assert (alone.images, alone.orphans) == ([], 2)  # no image under the labels folder
     scan = scan_yolo_shapes(labels, images)
-    assert [item.candidate.name for item in scan.images] == ["a.jpg"]
-    assert (scan.unlisted, scan.orphans, len(scan.images[0].shapes)) == (1, 1, 1)
+    assert [item.candidate.name for item in scan.images] == ["a.jpg", "b.jpg"]
+    assert (scan.unlisted, scan.background, scan.orphans, len(scan.images[0].shapes)) == (0, 1, 1, 1)
