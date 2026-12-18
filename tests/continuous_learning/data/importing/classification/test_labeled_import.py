@@ -12,6 +12,7 @@ from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.media.image_collect import check_folder, hash_file
 from continuous_learning.data.media.images import Images
+from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -150,6 +151,19 @@ def test_the_images_an_export_kept_to_measure_stay_kept_to_measure_whatever_the_
     assert (labels["taught"], labels["reference"], labels["kept_by_export"]) == (7, 2, 2)
     summary = stack[2].summary(pid)
     assert (summary.labeled, summary.reference.total) == (7, 2)
+
+
+def test_the_tags_an_export_wrote_come_back_on_its_images(stack, pid, tmp_path, dataset):
+    root = dataset.build(tmp_path / "export" / "images", {"Crack": 2, "Free": 1}).parent
+    (root / "manifest.json").write_text('{"files": []}', encoding="utf-8")
+    rows = "file,class_name,tags\nimages/Crack/0.jpg,Crack,night;Blurry\nimages/Free/0.jpg,Free,night\n"
+    (root / "labels.csv").write_text(rows, encoding="utf-8")
+    found = scan_folder(check_folder(str(root)))
+    assert sorted(found.scan.tags.values()) == [("night",), ("night", "Blurry")]
+    purpose_run(stack, pid, found.scan, "teach_all")
+    tagged = Tags(stack[0]).of_images(pid)
+    assert sorted(len(names) for names in tagged.values()) == [1, 2]
+    assert dict(Tags(stack[0]).counts(pid)) == {"Blurry": 1, "night": 2}
 
 
 def test_an_image_that_kept_its_own_label_is_not_counted_as_taught_by_the_import(

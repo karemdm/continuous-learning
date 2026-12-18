@@ -59,6 +59,7 @@ class Scan:
         measure: the positions of the candidates an export of this app kept to measure (``reference/<class>/``
             or ``reference_class`` in its ``labels.csv``): they are imported as kept to measure, whatever the
             labels of the rest are for.
+        tags: the tags of the candidates, by position, that an export of this app wrote in its ``labels.csv``.
     """
 
     candidates: list[Candidate]
@@ -66,6 +67,7 @@ class Scan:
     ignored: int = 0
     missing: list[str] = field(default_factory=list)
     measure: frozenset[int] = frozenset()
+    tags: dict[int, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -177,6 +179,7 @@ class LabeledPlan:
         seed: the seed of the draw of the images that teach.
         created_ids: the ids of those classes, in the same order (the import drops the ones no image got).
         measure: the positions of the candidates kept to measure by the export they come from.
+        tags: the tags of the candidates, by position, from the export they come from.
     """
 
     candidates: list[Candidate]
@@ -193,6 +196,7 @@ class LabeledPlan:
     seed: int = 0
     created_ids: tuple[str, ...] = ()
     measure: frozenset[int] = frozenset()
+    tags: dict[int, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass
@@ -405,6 +409,7 @@ def build_plan(
     candidates: list[Candidate] = []
     class_ids: list[str] = []
     measure: set[int] = set()
+    tags: dict[int, tuple[str, ...]] = {}
     skipped = 0
     keys = list(scan.keys)
     if detect_masks:
@@ -421,6 +426,8 @@ def build_plan(
             continue
         if position in scan.measure:
             measure.add(len(candidates))
+        if position in scan.tags:
+            tags[len(candidates)] = scan.tags[position]
         candidates.append(candidate)
         class_ids.append(class_id)
     return LabeledPlan(
@@ -438,4 +445,5 @@ def build_plan(
         seed,
         resolved.created_ids,
         frozenset(measure),
+        tags,
     )

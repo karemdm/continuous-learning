@@ -15,7 +15,8 @@ in a column of a CSV. Both readers (``labeled_folder.py``, ``labeled_csv.py``) t
    provenance: a person chose the mapping, so the label is a person's; ``via`` records where it came from).
    An image that already has a different class keeps it unless the person chose to replace it; every such
    conflict is listed in the report, and so is an image that the import itself puts in two classes (the first
-   wins, the same bytes found in two class folders).
+   wins, the same bytes found in two class folders). The tags an export of this app wrote come back on the
+   images (``LabeledPlan.tags``).
 
 **What the labels are for.** The apply also says what the labels of the dataset are for (``purpose``):
 ``teach_some`` (the default: ``per_class`` images of each class, drawn at random and spread over the groups
@@ -55,6 +56,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 
+from continuous_learning.core.errors_data import TagNameEmpty, TagNameSeparator, TagNameTooLong
 from continuous_learning.core.phases import IMAGES, LABELS, stage_progress
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
@@ -90,6 +92,7 @@ from continuous_learning.data.importing.reference_split import (
     group_of,
 )
 from continuous_learning.data.media.images import Images
+from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.classes.constants import KEPT, REPLACED
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
@@ -251,6 +254,28 @@ def _drop_empty_classes(images: Images, project_id: str, plan: LabeledPlan, used
     return list(empty.values())
 
 
+def _put_tags(images: Images, project_id: str, plan: LabeledPlan, resolved: dict[int, str]) -> None:
+    """Put back on the imported images the tags their export wrote; a tag that is not a valid name is dropped.
+
+    Args:
+        images: the image store (for the projects).
+        project_id: the project id.
+        plan: the plan, with the tags by candidate position.
+        resolved: image id by candidate position, from the report of the import.
+    """
+    by_tag: dict[str, list[str]] = {}
+    for position, names in plan.tags.items():
+        if (image_id := resolved.get(position)) is not None:
+            for name in names:
+                by_tag.setdefault(name, []).append(image_id)
+    store = Tags(images.projects)
+    for name, image_ids in by_tag.items():
+        try:
+            store.add(project_id, image_ids, name)
+        except (TagNameEmpty, TagNameTooLong, TagNameSeparator):
+            continue
+
+
 def run_import_labeled(
     images: Images,
     labels: Labels,
@@ -290,6 +315,7 @@ def run_import_labeled(
         partial(place_in_task, project_id, target),
     )
     tally, conflicts, stopped, used = _label_all(images, labels, project_id, plan, report.resolved, context)
+    _put_tags(images, project_id, plan, report.resolved)
     report.cancelled = report.cancelled or stopped
     empty = [] if report.cancelled else _drop_empty_classes(images, project_id, plan, used)
     result = report_result(report)

@@ -1,0 +1,1 @@
+- Import: re-importing a classification export (class folders or CSV) puts back the tags of its images.

@@ -13,6 +13,7 @@ from continuous_learning.data.importing.classification.labeled_csv import (
     check_csv,
     column_key,
     detect_delimiter,
+    export_tags,
     guess_columns,
     read_header,
     resolve_path,
@@ -194,3 +195,12 @@ def test_a_row_an_export_kept_to_measure_takes_its_reference_class_and_is_listed
     found = scan_csv(write_csv(photos / "labels.csv", text), None, None)
     assert found.scan.keys == ["Crack", "Crack", None]
     assert found.scan.measure == frozenset({1})
+
+
+def test_the_tags_column_of_an_export_gives_the_tags_of_each_row(photos):
+    text = "file,class_name,tags\npics/0.jpg,Crack,night; dusk ;night\npics/1.jpg,Free,\n"
+    found = scan_csv(write_csv(photos / "labels.csv", text), None, None)
+    assert found.scan.tags == {0: ("night", "dusk")}
+    assert export_tags(photos / "labels.csv") == {"pics/0.jpg": ("night", "dusk")}
+    assert export_tags(write_csv(photos / "plain.csv", "file,class_name\npics/0.jpg,Crack\n")) == {}
+    assert export_tags(photos / "gone.csv") == {}

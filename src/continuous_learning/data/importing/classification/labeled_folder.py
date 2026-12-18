@@ -21,7 +21,8 @@ their images; with the flat layout there is no class folder and the classes are 
 then the better source. Choosing the ``images`` folder of an export is recognised too (its masks are next
 to it, not in it). The images an export kept to measure (``reference/<class>/``, their masks under
 ``masks/reference/<class>/``, see ``held_back.py``) keep that split: the scan lists them in ``Scan.measure``
-and they are imported as kept to measure, whatever the labels of the rest are for.
+and they are imported as kept to measure, whatever the labels of the rest are for. The tags the export wrote
+in its ``labels.csv`` come back too (``Scan.tags``).
 """
 
 import json
@@ -31,8 +32,10 @@ from pathlib import Path
 
 from continuous_learning.data.export.held_back import REFERENCE_FOLDER, REFERENCE_MASKS
 from continuous_learning.data.export.plan import CSV, CSV_FILE, FOLDERS, IMAGES_FOLDER, MANIFEST_FILE
+from continuous_learning.data.importing.classification.labeled_csv import export_tags
 from continuous_learning.data.importing.classification.labeled_plan import Scan
 from continuous_learning.data.media.image_collect import collect
+from continuous_learning.projects.image_records import Candidate
 
 ROOT = "root"
 FILE = "file"
@@ -225,8 +228,35 @@ def scan_folder(folder: Path, anchor: str | None = None, level: int | None = Non
         raise ValueError("the level needs an anchor of ANCHORS and a number from 1")
     keys = [class_name(relative[item.group], anchor, level or 1) for item in found.candidates]
     measure = _kept_to_measure([relative[item.group] for item in found.candidates], export)
-    scan = Scan(found.candidates, keys, found.ignored, measure=measure)
+    tags = _tags_of(found.candidates, export)
+    scan = Scan(found.candidates, keys, found.ignored, measure=measure, tags=tags)
     return FolderScan(scan, anchor, level or 1, levels, suggested, export)
+
+
+def _tags_of(candidates: Sequence[Candidate], export: ExportInfo | None) -> dict[int, tuple[str, ...]]:
+    """Find the tags an export of this app wrote for its files.
+
+    Args:
+        candidates: the files found.
+        export: what ``detect_export`` found, or None.
+
+    Returns:
+        The tags by position of the file; none when the folder is not an export or its CSV has no tags.
+    """
+    if export is None:
+        return {}
+    written = export_tags(export.csv)
+    if not written:
+        return {}
+    tags: dict[int, tuple[str, ...]] = {}
+    for position, item in enumerate(candidates):
+        try:
+            name = Path(item.path).relative_to(export.root).as_posix()
+        except ValueError:
+            continue
+        if name in written:
+            tags[position] = written[name]
+    return tags
 
 
 def _kept_to_measure(folders: Sequence[tuple[str, ...]], export: ExportInfo | None) -> frozenset[int]:
