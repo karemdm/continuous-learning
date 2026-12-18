@@ -197,11 +197,12 @@ button.draw-class:hover { background: var(--surface-2); }
   min-block-size: 0;
 }
 .label-stage.is-draw > .poly-options:not(:has(:is(button, input, label):not([hidden]):not([hidden] *))) { display: none; }
-.label-stage.is-draw .poly-options :is(.segmented-btn, .btn, .poly-option, .poly-field, .brush-field, .brush-size-field) { min-block-size: 44px; }
-.label-stage.is-draw .poly-options :is(.brush-size-field, .brush-unit, .brush-holes) { display: none; }  /* the counter over the image says the size; Fill holes is in the more menu */
+.label-stage.is-draw .poly-options :is(.segmented-btn, .btn, .poly-option, .poly-field, .brush-field) {
+  min-block-size: 44px;
+}
+.label-stage.is-draw .poly-options .brush-holes { display: none; }  /* Fill holes is in the more menu */
 .label-stage.is-draw .poly-options .brush-field { flex: 1 1 10rem; }
 .label-stage.is-draw .poly-options .brush-size-slider { flex: 1; min-inline-size: 0; block-size: 44px; }
 .label-stage.is-draw .poly-options input[type="checkbox"] { inline-size: 24px; block-size: 24px; }
-.label-stage.is-draw .poly-options .brush-presets .segmented-btn { min-inline-size: 44px; }
 .label-stage.is-draw .poly-options .sam-strip { flex: 1 1 100%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-clamp: 2; }  /* a message takes a line of its own, two lines at most */
 .label-stage.is-draw .poly-hud .btn { min-block-size: 44px; }

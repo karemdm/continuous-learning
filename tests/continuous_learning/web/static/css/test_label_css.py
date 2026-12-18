@@ -154,7 +154,7 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
     # the icon-only buttons keep a title
     assert 'data-i18n-title="ui.label.undo_hint"' in page and 'data-i18n-title="ui.label.clear"' in page
     box = read_box_screen()
-    assert 's.redo.title = s.say("ui.boxes.redo");' in box
+    assert 's.redo.title = s.say("ui.boxes.redo_hint");' in box
     assert 'class: "btn btn-secondary label-complete"' in box
     # the fill step stays visible next to the Layers icon
     assert "`${formatNumber(s.fill)}%`" in box

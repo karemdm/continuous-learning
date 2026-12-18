@@ -85,43 +85,23 @@ def test_building_puts_the_ring_the_leader_and_the_string_on_the_surface():
 
 
 @needs_node
-def test_the_option_strip_has_the_two_tools_and_one_button_for_each_preset():
+def test_the_option_strip_sets_the_size_with_one_slider_and_shows_its_value():
     found = run("""
+    s.sizeSlider.value = "1000";
+    s.sizeSlider.dispatchEvent(new Event("input", { bubbles: true }));
     return [
-      s.options.querySelectorAll(".brush-mode").map((b) => b.dataset.tool),
-      s.options.querySelectorAll(".brush-preset").map((b) => b.dataset.preset),
-      s.brushButton.getAttribute("aria-pressed"), s.eraserButton.getAttribute("aria-pressed"),
-      s.sizeSlider.getAttribute("max"), s.sizeField.getAttribute("max"),
+      s.options.querySelectorAll("button, input").map((c) => c.className),
+      s.sizeSlider.getAttribute("max"), s.size, s.sizeValue.textContent,
     ];
     """)
-    assert found == [["brush", "eraser"], ["S", "M", "L"], "true", "false", "1000", "300"]
-
-
-@needs_node
-def test_the_tool_buttons_choose_the_tool_and_show_the_strip():
-    found = run("""
-    s.eraserButton.click();
-    const pressed = s.eraserButton.getAttribute("aria-pressed");
-    const eraser = [s.tool, s.options.hidden, s.surface.dataset.tool, pressed];
-    s.brushButton.click();
-    return [eraser, [s.tool, s.brushButton.getAttribute("aria-pressed")], log.huds];
-    """)
-    assert found == [["eraser", False, "eraser", "true"], ["brush", "true"], 2]
-
-
-@needs_node
-def test_the_size_field_and_a_preset_change_the_size_and_keep_it():
-    found = run("""
-    s.sizeField.value = "50";
-    s.sizeField.dispatchEvent(new Event("change", { bubbles: true }));
-    const typed = [s.size, localStorage.getItem("cl_brush_size") ?? null];
-    s.sizeField.value = "oops";
-    s.sizeField.dispatchEvent(new Event("change", { bubbles: true }));
-    const kept = s.size;
-    s.presets.querySelector('[data-preset="L"]').click();
-    return [typed[0], kept, s.size, s.sizeField.value];
-    """)
-    assert found == [50, 50, 64, "64"]
+    # the left toolbar picks the brush or the eraser: no tool buttons, no number field, no presets
+    controls = [
+        "brush-size-slider",
+        "brush-smooth-slider",
+        "brush-finger",
+        "btn btn-secondary btn-sm brush-holes",
+    ]
+    assert found == [controls, "1000", 300, "ui.brush.size_value"]
 
 
 @needs_node

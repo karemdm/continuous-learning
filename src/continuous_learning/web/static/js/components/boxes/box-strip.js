@@ -39,13 +39,14 @@ export function imageState(s, state) {
 
 /**
  * Give the one-time hint on how to draw the first boxes of a project (it is gone after the first drawn box).
+ * A segmentation type has none: the band under the image already tells the keys of the tool in hand.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {Object|undefined} current - the class a new box gets.
  * @param {boolean} [first=false] - true on an image with no box yet: the short sentence that stays on a narrow strip.
  * @returns {HTMLElement|null} the hint, or null once it was seen.
  */
 export function firstBoxHint(s, current, first = false) {
-  if (readSetting(s.hintKey) === "seen") {
+  if (s.shaped || readSetting(s.hintKey) === "seen") {
     return null;
   }
   return first ? el("span", { class: "muted current-how current-first", text: s.say("ui.boxes.hint_first") }) : el("span", { class: "muted current-how", text: s.say("ui.boxes.hint", { name: current?.name ?? "" }) });

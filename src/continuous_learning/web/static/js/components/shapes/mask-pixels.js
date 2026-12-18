@@ -27,8 +27,6 @@ export const SLIDER_STEPS = 1000;
 /** Smooth strokes: 0 (off) to 10. */
 export const SMOOTH_MAX = 10;
 export const SMOOTH_DEFAULT = 3;
-/** The presets S, M and L, in screen pixels (each is finger-friendly whatever the zoom). */
-export const PRESETS = { S: 16, M: 32, L: 64 };
 let serial = 0;
 
 /**
@@ -369,16 +367,6 @@ export function sizeOfSlider(step) {
  */
 export function sliderOfSize(size) {
   return Math.round((SLIDER_STEPS * Math.log(Math.max(SIZE_MIN, size) / SIZE_MIN)) / Math.log(SIZE_MAX / SIZE_MIN));
-}
-
-/**
- * Give the size of a preset at the zoom now.
- * @param {"S"|"M"|"L"} name - the preset.
- * @param {number} screenPerPixel - screen pixels per pixel of the image.
- * @returns {number} the size, pixels of the image.
- */
-export function presetSize(name, screenPerPixel) {
-  return Math.min(SIZE_MAX, Math.max(SIZE_MIN, Math.round(PRESETS[name] / screenPerPixel)));
 }
 
 /**

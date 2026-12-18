@@ -111,8 +111,8 @@
 .brush-field { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
 .brush-size-slider { inline-size: clamp(6rem, 12vw, 10rem); }
 .brush-smooth-slider { inline-size: clamp(4rem, 8vw, 7rem); }
-.brush-size-field { inline-size: 4.5rem; }
-.brush-unit, .brush-smooth-value { color: var(--text-2); font-family: var(--mono); }
+.brush-size-value, .brush-smooth-value { color: var(--text-2); font-family: var(--mono); }
+.brush-size-value { min-inline-size: 6ch; }  /* 300 px: the slider does not move while the value grows */
 .brush-reduced { color: var(--text-2); font-size: var(--text-sm); }
 .poly-hud-done { margin-inline-start: auto; }
 @media (pointer: fine) and (min-width: 768px) { .brush-finger-option { display: none; } }

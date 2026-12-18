@@ -63,14 +63,18 @@ def test_the_first_box_hint_is_shown_until_it_was_seen_and_has_a_short_form():
         const s = make();
         const long = mod.firstBoxHint(s, CAT);
         const short = mod.firstBoxHint(s, undefined, true);
+        const shaped = mod.firstBoxHint(make({ shaped: true }), CAT, true);
         localStorage.setItem("cl.hint_boxes", "seen");
         return {
           long: [long.className, long.textContent],
           short: [short.className, short.textContent],
+          shaped,
           seen: mod.firstBoxHint(s, CAT),
         };
         """,
     )
+    # a segmentation type has no hint in the strip: the band under the image tells the keys of the tool
+    assert shown["shaped"] is None
     assert shown["long"] == ["muted current-how", "ui.boxes.hint"]
     assert shown["short"] == ["muted current-how current-first", "ui.boxes.hint_first"]
     assert shown["seen"] is None

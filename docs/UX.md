@@ -987,7 +987,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   (position and save state), the current label and the rail floating over it, the tools under it and the classes under
   those (four visible without scrolling). *Draw* mode is a full-screen canvas with a bottom tool bar and classes in a
   bottom sheet. On the segmentation types the options of the tool in use sit in a row over the bottom bar (polygon:
-  New shape, Cut a hole and Snap to edges; brush and eraser: the size slider with S, M and L, and Paint under the finger;
+  New shape, Cut a hole and Snap to edges; brush and eraser: the size slider with its value, and Paint under the finger;
   click-to-segment: Points or Box, Accept and Discard), all 44 px targets; Fill holes is in the "more"
   menu. A finger paints with the ring 56 px above it (below it within 56 px of the top of the canvas); two fingers
   pinch and pan and never draw.
@@ -1186,6 +1186,7 @@ or a double click closes; fewer than three vertices never close ("A polygon need
 `Backspace` removes the last vertex and `Esc` drops the polygon being drawn. A vertex near a vertex of
 another polygon snaps to it (a ring shows where); with **Snap to edges** on, it also snaps to the nearest point of an
 edge; `Ctrl` held turns snapping off. A vertex within a few screen pixels of the border goes onto the border. A HUD
+is the one hint of the tool (the strip above the image has no how-to sentence in a segmentation type): it
 says what the keys do, counts the points and, while drawing, offers **Remove last** and **Close** (the ways without a
 keyboard or a double click). From 768 px it is a band under the image with the room of three lines, so the image never
 moves and the sentence is never cut by a button; on a phone it floats at the top of the image and only the counter
@@ -1207,21 +1208,21 @@ and its holes the two-tone hatch (`--hatch-hole`). Hover and selection raise the
 `--mask-select-boost`. On a phone the draw mode works the same with taps.
 
 **Brush and eraser** (built, `shapes/mask-brush.js`, `shapes/mask-layer.js`, `shapes/mask-pixels.js`): `R` picks the brush and `E`
-toggles the eraser; the right mouse button erases too. The size is in image pixels: a log slider 1–300, a number
-field, `[` `]` (15 %, Shift 50 %) and the presets S/M/L, kept between 4 and 400 screen pixels; no hardness, and
+toggles the eraser (the left toolbar is the one place to pick them); the right mouse button erases too. The size is
+in image pixels: one log slider 1–300 with its value next to it, and `[` `]` (15 %, Shift 50 %, kept between 4 and 400
+screen pixels); no hardness, and
 "Smooth strokes" 0–10 (default 3) steadies the line: while painting, the ring stays where the brush paints and a dashed line joins it to the pointer it trails (masks keep the edges painted). A click stamps, Shift+click
 draws a straight line from the last stamp, Alt+click fills inside a closed outline (the HUD says so only with the
 brush), `Shift+F` fills the holes of the mask and `O` and `H` work as for every shape. The first stroke makes a
 mask, a stroke that touches the selected mask extends it, and a stroke apart from it is a new object of the same class
 with its own box (a toast says so). Holding Shift while dragging adds the stroke to the selected mask anyway, for an
-object seen in pieces (a Shift+click still draws the straight line); its box spans every piece and its row in the list says "2 pieces". Done or `Esc` ends the object. One undo step per stroke; the save goes 800 ms after the last stroke, as a 1-bit PNG
+object seen in pieces (a Shift+click still draws the straight line); its box spans every piece and its row in the list says "2 pieces". **New object (Esc)** or `Esc` ends the object. One undo step per stroke; the save goes 800 ms after the last stroke, as a 1-bit PNG
 at the size of the image. Masks are drawn on a canvas under the polygons, on a working grid of at most 4096 × 4096
 pixels: a bigger image paints at reduced detail (the strip says so when the grid is under half the image) and is
 saved at full size. Digits change the class between strokes, never during one; the HUD says "Brush: X" or "Selected
-mask: X" and the size. Without a mouse, with the canvas focused, the arrows move the ring and `Enter` lowers or lifts
+mask: X" (the size is only next to its slider). Without a mouse, with the canvas focused, the arrows move the ring and `Enter` lowers or lifts
 the pen (the first `Esc` lifts it, the second ends the object). On a phone the ring sits 56 px above the finger
-(below it near the top) with a line between them, or under the finger with "Paint under the finger"; the presets
-are 16/32/64 screen pixels, a second finger cancels the stroke, a pen ignores the palm, and the first pick of the
+(below it near the top) with a line between them, or under the finger with "Paint under the finger"; a second finger cancels the stroke, a pen ignores the palm, and the first pick of the
 brush says that painting is easier on a tablet or a computer. The mask is the truth; the polygon is one way to edit
 it.
 **Polygon option strip, Convert to mask and Simplify**: with a polygon selected the strip adds "Convert to mask"
@@ -2115,7 +2116,7 @@ arrive.
   `.is-reference`), so a later screen only fills in the text.
 - **Brush cursor** (built, `.brush-ring` in `overlays.css`): the ring is the size of the brush, 1 px white, 2 px
   class colour and 1 px black, with a dot in the middle; the eraser ring is white and black with a minus sign; under
-  4 screen pixels it becomes a 12 px cross. The size in image pixels is in the HUD.
+  4 screen pixels it becomes a 12 px cross. The size in image pixels is next to the size slider.
 
 ---
 

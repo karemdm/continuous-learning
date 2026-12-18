@@ -6,7 +6,7 @@
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { writeSetting } from "../../shell/store.js";
-import { PRESET_TEXTS, REDUCED_SCALE, SIZE_KEY } from "./brush-config.js";
+import { REDUCED_SCALE, SIZE_KEY } from "./brush-config.js";
 import { finish } from "./brush-stroke.js";
 import { clampSize, paintInto, RING_MIN_PX, SIZE_MAX, SIZE_MIN, sliderOfSize } from "./mask-pixels.js";
 
@@ -26,7 +26,7 @@ export function screenPerPixel(s) {
  * Change the size of the brush, keep it and show it.
  * @param {Object} s - the state of the editor.
  * @param {number} next - the size asked for, pixels of the image.
- * @param {boolean} clamp - keep the ring between 4 and 400 screen pixels (keys and presets).
+ * @param {boolean} clamp - keep the ring between 4 and 400 screen pixels (the keys).
  */
 export function setSize(s, next, clamp) {
   const kept = Math.min(SIZE_MAX, Math.max(SIZE_MIN, Math.round(next)));
@@ -42,12 +42,8 @@ export function setSize(s, next, clamp) {
  * @param {Object} s - the state of the editor.
  */
 export function paintOptions(s) {
-  s.brushButton.setAttribute("aria-pressed", String(s.tool === "brush"));
-  s.eraserButton.setAttribute("aria-pressed", String(s.tool === "eraser"));
   s.sizeSlider.value = String(sliderOfSize(s.size));
-  if (document.activeElement !== s.sizeField) {
-    s.sizeField.value = String(s.size);
-  }
+  s.sizeValue.textContent = t("ui.brush.size_value", { size: formatNumber(s.size) });
   s.smoothSlider.value = String(s.smooth);
   s.smoothValue.textContent = formatNumber(s.smooth);
   s.fingerBox.checked = s.underFinger;
@@ -176,19 +172,9 @@ export function setTool(s, next) {
  * @param {Object} s - the state of the editor.
  */
 export function refresh(s) {
-  s.brushButton.textContent = t("ui.brush.tool.brush");
-  s.eraserButton.textContent = t("ui.brush.tool.eraser");
-  s.brushButton.title = t("ui.brush.tool.brush_hint");
-  s.eraserButton.title = t("ui.brush.tool.eraser_hint");
-  s.modes.setAttribute("aria-label", t("ui.brush.tool"));
   s.sizeLabel.querySelector(".brush-field-name").textContent = t("ui.brush.size");
+  s.sizeLabel.title = t("ui.brush.size_hint");
   s.sizeSlider.setAttribute("aria-label", t("ui.brush.size"));
-  s.sizeField.setAttribute("aria-label", t("ui.brush.size_px"));
-  s.sizeField.title = t("ui.brush.size_hint");
-  s.presets.setAttribute("aria-label", t("ui.brush.presets"));
-  for (const button of s.presets.querySelectorAll(".brush-preset")) {
-    button.title = t(PRESET_TEXTS[button.dataset.preset]);
-  }
   s.smoothLabel.querySelector(".brush-field-name").textContent = t("ui.brush.smooth");
   s.smoothLabel.title = t("ui.brush.smooth_hint");
   s.smoothSlider.setAttribute("aria-label", t("ui.brush.smooth"));

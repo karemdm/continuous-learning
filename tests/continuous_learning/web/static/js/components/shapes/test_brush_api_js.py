@@ -122,9 +122,10 @@ def test_the_counter_adds_the_pen_state_when_focused_and_the_alt_hint_only_off_t
     api.penToggle();
     const up = api.hud(true).count;
     return [idle.includes("alt_hint"), down.includes("pen_down"), unfocused.includes("pen_down"),
-      up.includes("pen_up")];
+      up.includes("pen_up"), idle.includes("size_value")];
     """)
-    assert found == [True, True, False, True]
+    # the size is written next to its slider, never again in the counter
+    assert found == [True, True, False, True, False]
     coarse = run(
         'api.setTool("brush"); return api.hud(false).count.includes("alt_hint");', "{ coarse: () => true }"
     )
@@ -140,7 +141,7 @@ def test_resizing_steps_the_size_in_the_wanted_direction_and_keeps_it():
     api.resize(true, true);
     const big = api.size();
     api.resize(false, false);
-    return [start, grown, big, api.size(), s.sizeField.value === String(api.size())];
+    return [start, grown, big, api.size(), s.sizeValue.textContent === "ui.brush.size_value"];
     """)
     start, grown, big, shrunk, field = found
     assert start < grown < big

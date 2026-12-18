@@ -5,7 +5,6 @@ from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 
 MODULE = ("components", "shapes", "brush-config.js")
 STORE_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "store.js").as_uri())
-PIXELS_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "shapes", "mask-pixels.js").as_uri())
 
 
 @needs_node
@@ -21,17 +20,12 @@ def test_the_timings_and_distances_are_positive_numbers_and_the_reduced_scale_is
 
 
 @needs_node
-def test_every_preset_of_the_pixels_has_a_tooltip_key_and_the_setting_keys_differ():
-    script = f"""
-    const {{ PRESETS }} = await import({PIXELS_URL});
+def test_the_setting_keys_differ():
+    script = """
     const keys = [mod.SIZE_KEY, mod.SMOOTH_KEY, mod.FINGER_KEY];
-    return {{
-      same: Object.keys(mod.PRESET_TEXTS).sort().join() === Object.keys(PRESETS).sort().join(),
-      texts: Object.values(mod.PRESET_TEXTS).every((key) => key.startsWith("ui.brush.preset.")),
-      distinct: new Set(keys).size === keys.length && keys.every((key) => typeof key === "string" && key),
-    }};
+    return new Set(keys).size === keys.length && keys.every((key) => typeof key === "string" && key);
     """
-    assert dom_run(MODULE, script) == {"same": True, "texts": True, "distinct": True}
+    assert dom_run(MODULE, script) is True
 
 
 @needs_node

@@ -3,7 +3,6 @@
  * @module components/shapes/brush-api
  */
 
-import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { placeRing, refresh, setSize, setTool } from "./brush-ring.js";
 import { begin, cancel, extend, fillHolesOfTarget, finish } from "./brush-stroke.js";
@@ -22,10 +21,10 @@ function brushHud(s, focused) {
   const name = item ? (digit === null ? item.name : `${item.name} (${digit})`) : "";
   const eraser = chosen?.kind === "polygon" ? "ui.brush.hud.eraser_polygon" : "ui.brush.hud.eraser";
   const key = s.tool === "eraser" ? eraser : chosen?.kind === "mask" ? "ui.brush.hud.extend" : "ui.brush.hud.brush";
-  const sizeText = t("ui.brush.size_value", { size: formatNumber(s.size) });
   const penText = focused && (s.pen || s.byKeys) ? t(s.pen ? "ui.brush.pen_down" : "ui.brush.pen_up") : "";
   const altText = s.tool === "brush" && !s.host.coarse() ? t("ui.brush.alt_hint") : "";
-  return { key, params: { name, size: sizeText }, count: [sizeText, penText, altText].filter(Boolean).join(" · ") };
+  // the size is written once, next to its slider: the counter keeps the pen and the Alt hint
+  return { key, params: { name }, count: [penText, altText].filter(Boolean).join(" · ") };
 }
 
 /**
