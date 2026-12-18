@@ -190,3 +190,10 @@ def test_a_second_upload_is_refused_while_an_import_is_queued_and_its_files_are_
     assert list((client.app.state.workspace.root / "tmp").glob("upload-*")) == []
     gate.set()
     assert wait_for(client, first.json()["id"])["state"] == "done"
+
+
+def test_a_path_pasted_with_quotes_around_it_is_imported(client, pid, folder):
+    # Windows Explorer "Copy as path" puts double quotes around the path
+    response = import_folder(client, pid, f' "{folder}"\n')
+    assert response.status_code == 202, response.text
+    assert wait_for(client, response.json()["id"])["result"]["counts"]["added"] == 4

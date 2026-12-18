@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.projects.image_records import IMAGE_ACTIVE
 from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.typed_path import TypedPath
 
 LevelName = Literal["likely", "uncertain", "dont_know"]
 
@@ -135,7 +136,7 @@ class RemovedOut(BaseModel):
 class FolderImport(Strict):
     """Body of ``POST /api/projects/{id}/images/import-folder``."""
 
-    path: str = Field(min_length=1)
+    path: TypedPath
     detect_masks: bool = True
     confirmed: bool = False
     task_name: str | None = None

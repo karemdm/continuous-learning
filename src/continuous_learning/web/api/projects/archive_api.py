@@ -10,7 +10,6 @@ of a newer format, is refused before anything is queued. Both answer 202 with th
 from pathlib import Path
 
 from fastapi import APIRouter, status
-from pydantic import Field
 
 from continuous_learning.archive.jobs import submit_export, submit_import
 from continuous_learning.archive.preview import free_target, weights_preview
@@ -22,6 +21,7 @@ from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.web.api.deps import FamiliesDep, ProjectsDep, SchedulerDep
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.typed_path import TypedPath
 
 router = APIRouter(prefix="/api")
 
@@ -29,7 +29,7 @@ router = APIRouter(prefix="/api")
 class ArchiveExportBody(Strict):
     """Body of ``POST /api/projects/{id}/archive``."""
 
-    folder: str = Field(min_length=1)
+    folder: TypedPath
     images: bool = False
     weights: bool = False
     confirmed: bool = False
@@ -38,7 +38,7 @@ class ArchiveExportBody(Strict):
 class ArchiveImportBody(Strict):
     """Body of ``POST /api/archives/import``."""
 
-    path: str = Field(min_length=1)
+    path: TypedPath
 
 
 def archive_folder(typed: str, workspace_root: Path) -> Path:

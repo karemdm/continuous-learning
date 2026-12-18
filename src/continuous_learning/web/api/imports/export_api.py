@@ -34,6 +34,7 @@ from continuous_learning.web.api.deps import (
 )
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.typed_path import TypedPath
 
 router = APIRouter(prefix="/api")
 
@@ -45,7 +46,7 @@ SEED_MAX = 2**32 - 1
 class ExportBody(Strict):
     """Body of ``POST /api/projects/{id}/export``."""
 
-    folder: str = Field(min_length=1)
+    folder: TypedPath
     scope: Literal["all", "labeled", "selected"] = "all"
     ids: list[str] = Field(default_factory=list, max_length=IDS_MAX)
     layout: Literal["folders", "csv"] = "folders"
@@ -165,7 +166,7 @@ def preview_training_split(
 class TrainingSetBody(SplitPreviewBody):
     """Body of ``POST /api/projects/{id}/export/training-set``."""
 
-    folder: str = Field(min_length=1)
+    folder: TypedPath
     confirmed: bool = False
     format: Literal["coco", "yolo", "masks"] | None = None
     output: Literal["semantic", "instance"] = "semantic"
@@ -226,7 +227,7 @@ def export_training_set(
 class VersionDataBody(Strict):
     """Body of ``POST /api/projects/{id}/types/{type}/models/{number}/export-data``."""
 
-    folder: str = Field(min_length=1)
+    folder: TypedPath
     confirmed: bool = False
     format: Literal["coco", "yolo", "masks"] | None = None
     output: Literal["semantic", "instance"] = "semantic"
