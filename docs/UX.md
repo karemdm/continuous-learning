@@ -987,7 +987,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   (position and save state), the current label and the rail floating over it, the tools under it and the classes under
   those (four visible without scrolling). *Draw* mode is a full-screen canvas with a bottom tool bar and classes in a
   bottom sheet. On the segmentation types the options of the tool in use sit in a row over the bottom bar (polygon:
-  Add, Cut and Snap to edges; brush and eraser: the size slider with S, M and L, and Paint under the finger;
+  New shape, Cut a hole and Snap to edges; brush and eraser: the size slider with S, M and L, and Paint under the finger;
   click-to-segment: Points or Box, Accept and Discard), all 44 px targets; Fill holes is in the "more"
   menu. A finger paints with the ring 56 px above it (below it within 56 px of the top of the canvas); two fingers
   pinch and pan and never draw.
@@ -1191,7 +1191,7 @@ keyboard or a double click). From 768 px it is a band under the image with the r
 moves and the sentence is never cut by a button; on a phone it floats at the top of the image and only the counter
 and the two buttons show.
 The option strip under the header (two rows high from 768 px on a window at least 1000 px tall, so changing the tool
-never moves or rescales the image; on a shorter window it is one row and gives that room to the picture) has **Add | Cut** (`M`) and **Snap to edges**: in Cut, the next polygon drawn
+never moves or rescales the image; on a shorter window it is one row and gives that room to the picture) has **New shape | Cut a hole** (`M`) and **Snap to edges**: in Cut a hole, the next polygon drawn
 inside a polygon (the selected one, or the one under its first point, which is then selected; with none there the
 message comes before any point is drawn) becomes a hole of it (a hole that crosses the outline or another hole is refused with a
 message), then the mode goes back to Add. With Select (`V`): a click picks the smallest shape under the pointer and
@@ -1234,13 +1234,14 @@ controls are 28 px high (36 on touch) and reachable with Tab.
 Alt+click a negative one (a `−` in a diamond); the markers use the black and white ring, never the colours of
 success or danger, and a click on a marker removes it. Dragging more than 4 px draws a box prompt (2 px
 `--prompt-box` line in the same sandwich); "Points | Box" in the option strip picks what a drag means and a phone
-gets a "+/-" toggle for the next tap, back to "+" after each mask. The candidates (Part, Piece, Whole) show as 64 px
+gets a "+/-" toggle for the next tap, back to "+" after each mask. The candidates (Small, Medium, Large, each with a tooltip that says what it covers) show as 64 px
 thumbnails beside the prompts (a strip at the bottom on a phone); `,` and `.` walk them and "Best guess" marks one only
 when every candidate has a predicted IoU, never the number. `Enter` or Accept keeps the candidate as polygons of
 the person, the same rule as an accepted suggestion: one new object per separate part (specks left out), simplified
 with a tolerance of 0.5 px, the first one selected, without touching the others; Simplify then starts from the
 traced outline. A press on the image moves the focus to the canvas, so `Enter` accepts even right after a click on
-a button. "Network: SAM 2.1 | MobileSAM (fast)" in the option strip (each button with the licence of its weights as
+a button. The pointer is a crosshair over the image, for points and boxes alike, and shows busy only while
+the network prepares the image, computes a slow mask or traces the polygons. "Network: SAM 2.1 | MobileSAM (fast)" in the option strip (each button with the licence of its weights as
 a chip; switching prepares the image again and keeps the points),
 `Esc` or Discard drops the prompts, `Backspace` removes the last prompt and the tool stays for the next object. A
 mask over 80% of the image shows a strip that suggests a negative click or the brush. The image is encoded once

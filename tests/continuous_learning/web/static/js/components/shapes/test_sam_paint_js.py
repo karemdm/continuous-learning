@@ -200,14 +200,37 @@ def test_the_option_strip_marks_the_mode_as_pressed():
     const first = pressed();
     s.mode = "points";
     mod.paintOptions(s);
-    return [first, pressed(), s.pointsButton.textContent, s.boxButton.textContent];
+    return [first, pressed(), s.pointsButton.textContent, s.boxButton.textContent, s.pointsButton.title,
+      s.boxButton.title];
     """)
     assert found == [
         ["false", "true"],
         ["true", "false"],
         "ui.sam.mode.points",
         "ui.sam.mode.box",
+        "ui.sam.mode.points_hint",
+        "ui.sam.mode.box_hint",
     ]
+
+
+@needs_node
+def test_the_surface_shows_busy_only_while_the_network_works():
+    found = run("""
+    const s = await build();
+    const busy = () => { mod.paintOptions(s); return s.surface.classList.contains("is-sam-busy"); };
+    const idle = busy();
+    s.status = "preparing";
+    const preparing = busy();
+    s.status = "ready"; s.slow = true;
+    const slow = busy();
+    s.slow = false; s.tracing = true;
+    const tracing = busy();
+    s.tracing = false;
+    const done = busy();
+    s.status = "preparing"; s.tool = "select";
+    return [idle, preparing, slow, tracing, done, busy()];
+    """)
+    assert found == [False, True, True, True, False, False]
 
 
 @needs_node
@@ -430,16 +453,16 @@ def test_the_candidate_list_shows_one_button_per_candidate_with_the_best_marked(
       hint: s.popoverHint.textContent,
       buttons: s.popoverList.children.map((button) => [button.dataset.index,
         button.getAttribute("aria-checked"), button.children[1].textContent,
-        button.children.length, button.children[0].width]) };
+        button.children.length, button.children[0].width, button.title]) };
     """)
     assert found == {
         "hidden": False,
         "label": "ui.sam.candidates",
         "hint": "ui.sam.candidates_hint",
         "buttons": [
-            ["0", "false", "1 ui.sam.candidate.part", 2, 64],
-            ["1", "false", "2 ui.sam.candidate.piece", 3, 64],
-            ["2", "true", "3 ui.sam.candidate.whole", 2, 64],
+            ["0", "false", "1 ui.sam.candidate.part", 2, 64, "ui.sam.candidate.part_hint"],
+            ["1", "false", "2 ui.sam.candidate.piece", 3, 64, "ui.sam.candidate.piece_hint"],
+            ["2", "true", "3 ui.sam.candidate.whole", 2, 64, "ui.sam.candidate.whole_hint"],
         ],
     }
 

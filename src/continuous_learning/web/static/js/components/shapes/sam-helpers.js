@@ -6,7 +6,7 @@
 import { formatNumber } from "../../shell/format.js";
 import { simplifyOutline, TOLERANCE_DEFAULT } from "./polygon-convert.js";
 import { withRings } from "./polygon-geometry.js";
-import { DEFAULT_ENGINE, DRAG_PX, NAMES, WIDE_SHARE } from "./sam-config.js";
+import { DEFAULT_ENGINE, DRAG_PX, HINTS, NAMES, WIDE_SHARE } from "./sam-config.js";
 
 /**
  * Tell whether a pointer moved far enough to be a drag.
@@ -37,6 +37,16 @@ export function relativeBox(a, b) {
  */
 export function candidateKey(index, count) {
   return count === NAMES.length ? NAMES[index] : "ui.sam.candidate.single";
+}
+
+/**
+ * Give the text key of the tooltip of a candidate: what it covers.
+ * @param {number} index - its place, smallest first.
+ * @param {number} count - how many candidates there are.
+ * @returns {string} one of `HINTS`, or the tooltip of a lone mask.
+ */
+export function candidateHint(index, count) {
+  return count === HINTS.length ? HINTS[index] : "ui.sam.candidate.single_hint";
 }
 
 /**

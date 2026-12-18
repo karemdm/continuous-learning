@@ -1,0 +1,1 @@
+- Click-to-segment: the pointer is a crosshair over the image and shows busy only while the network works; the candidates read Small, Medium and Large with a tooltip each, Points and Box say what they do, the polygon modes read New shape and Cut a hole, and a selected mask shows one frame instead of three rings.

@@ -83,14 +83,12 @@ function drawShape(s, shape) {
     }
     return group;
   }
-  if (selected || hovered) {  // the pixels are on the mask layer; the SVG has the lines around the box
+  // the pixels are on the mask layer; the SVG has one frame around the box, a little stronger when selected
+  if (selected || hovered) {
     const [x, y, w, h] = shape.bbox;
     const box = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
     const d = ringPath(box, s.size);
-    group.append(svg("path", { class: "poly-white", d }), svg("path", { class: "poly-black", d }), svg("path", { class: "poly-line", d }));
-    if (selected) {
-      group.prepend(svg("path", { class: "poly-ring-white", d }), svg("path", { class: "poly-ring-selected", d }), svg("path", { class: "poly-ring-black", d }));
-    }
+    group.append(svg("path", { class: "poly-white", d }), svg("path", { class: "poly-black", d }), svg("path", { class: "poly-line poly-frame", d }));
   }
   return group;
 }

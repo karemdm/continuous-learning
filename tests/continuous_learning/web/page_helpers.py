@@ -255,7 +255,9 @@ MASK_NAMES = (
 )
 
 
-SAM_NAMES = "candidateKey, decodeBody, isDrag, isWide, preparingText, relativeBox, stepCandidate"
+SAM_NAMES = (
+    "candidateHint, candidateKey, decodeBody, isDrag, isWide, preparingText, relativeBox, stepCandidate"
+)
 
 
 CONVERT_NAMES = "polygonBits, simplifyOutline, simplifyRing"
