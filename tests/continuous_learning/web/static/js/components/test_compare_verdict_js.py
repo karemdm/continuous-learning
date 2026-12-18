@@ -117,3 +117,23 @@ def test_the_mcnemar_line_says_it_confirms_the_verdict_only_when_it_does():
         "none",
         "only_test",
     ]
+
+
+@needs_node
+def test_compare_never_counts_groups_when_the_near_duplicate_groups_were_not_computed():
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + """
+        const regions = (computed) => ({
+          primary: "miou", verdict: "better", a: side(1, { miou: 0.4 }), b: side(2, { miou: 0.5 }), floor: 5,
+          n: { images: 31, instances: 0, pixels: 900 }, groups: 31, difference: { value: 0.1, low: 0.01, high: 0.2 },
+          classes: [], groups_computed: computed,
+        });
+        const note = (computed) => mod.drawVerdict(regions(computed), [], [], [], "p1").querySelectorAll(".metric-note").map((n) => n.textContent);
+        return { off: note(false), on: note(true) };
+        """,
+    )
+    assert any("ui.models.compare.groups_each_image" in text for text in shown["off"])
+    assert not any(text.endswith("ui.models.compare.groups") for text in shown["off"])
+    assert any(text.endswith("ui.models.compare.groups") for text in shown["on"])

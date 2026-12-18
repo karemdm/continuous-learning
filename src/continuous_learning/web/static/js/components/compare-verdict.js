@@ -156,7 +156,7 @@ function drawClassVerdict(result, families, cards, classes) {
     ? tile(`m${item.model} · ${t("ui.evaluate.macro")}`, "–", versionName(card, families))
     : tile(`m${item.model} · ${t("ui.evaluate.macro")}`, formatDecimal(item.macro_f1.value), `${t("ui.models.measure.interval", { low: formatDecimal(item.macro_f1.low), high: formatDecimal(item.macro_f1.high) })} · ${t("ui.evaluate.accuracy")} ${formatDecimal(item.accuracy.value)} · ${versionName(card, families)}`));
   const cardOf = (number) => cards.find((card) => card.number === number) ?? { family: "" };
-  const tiles = el("div", { class: "metrics" }, side(result.a, cardOf(a)), side(result.b, cardOf(b)), tile(t("ui.models.compare.n"), formatNumber(result.n), t("ui.models.compare.groups", { groups: formatNumber(result.groups) })));
+  const tiles = el("div", { class: "metrics" }, side(result.a, cardOf(a)), side(result.b, cardOf(b)), tile(t("ui.models.compare.n"), formatNumber(result.n), groupsNote(result)));
   const names = new Map(classes.map((item) => [item.id, item.name]));
   if (result.discordant) {
     const counts = t("ui.models.compare.mcnemar", { a: formatNumber(result.discordant.a_only), b: formatNumber(result.discordant.b_only), an: a, bn: b, p: pValueText(result.discordant.p_value) });
@@ -189,7 +189,7 @@ function drawAnomalyVerdict(result, families, cards) {
   }
   const cardOf = (number) => cards.find((card) => card.number === number) ?? { family: "" };
   const side = (item) => tile(`m${item.model} · ${t("ui.models.compare.auroc")}`, item.auroc === null ? "–" : formatDecimal(item.auroc), versionName(cardOf(item.model), families));
-  const tiles = el("div", { class: "metrics" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n), t("ui.models.compare.groups", { groups: formatNumber(result.groups) })));
+  const tiles = el("div", { class: "metrics" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n), groupsNote(result)));
   const rows = result.sides.map((item) => el("tr", {}, el("td", { text: t(SIDE_TEXT[item.side]) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: item.n < result.floor ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
   const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.sides") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.sides") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.side") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
   if (result.verdict === "not_enough_data") {
@@ -233,6 +233,19 @@ function differenceBar(estimate, scale, ticks = true) {
  */
 function differenceWords(estimate) {
   return t("ui.models.compare.bar_text", { d: signedValue(estimate.value), lo: signedValue(estimate.low), hi: signedValue(estimate.high) });
+}
+
+/**
+ * Say how many near-duplicate groups the comparison drew from, or that each image is its own group when the groups
+ * of the project were never computed (a count of groups would then read as if groups had been found).
+ * @param {Object} result - the comparison.
+ * @returns {string} the note.
+ */
+function groupsNote(result) {
+  if (result.groups_computed === false) {
+    return t("ui.models.compare.groups_each_image");
+  }
+  return t("ui.models.compare.groups", { groups: formatNumber(result.groups) });
 }
 
 /**
@@ -370,7 +383,7 @@ function drawBoxVerdict(result, families, cards, classes, projectId) {
   parts.push(el("div", { class: "compare-chip-row" }, noticeChips(result), notCovered(projectId)));
   const cardOf = (number) => cards.find((card) => card.number === number) ?? { family: "" };
   const side = (item) => tile(`m${item.model} · ${words.metric ? t(words.metric) : "mAP50"}`, item[words.side] === null ? "–" : formatDecimal(item[words.side]), versionName(cardOf(item.model), families));
-  const tiles = el("div", { class: "metrics compare-tiles" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n.images), t(words.note, { count: formatNumber(result.n[words.count]), groups: formatNumber(result.groups) })));
+  const tiles = el("div", { class: "metrics compare-tiles" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n.images), `${t(words.note, { count: formatNumber(result.n[words.count]) })} · ${groupsNote(result)}`));
   parts.push(el("div", { class: "compare-columns" }, tiles, differenceCard(result, scale)));
   parts.push(similarLine(result), leftOutLine(result));
   parts.push(el("p", { class: "muted compare-line", text: t("ui.models.compare.never") }));
