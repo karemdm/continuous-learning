@@ -135,13 +135,15 @@ export function isTypingTarget(target) {
  * @param {Function} [binding.match] - instead of `codes`: gets the event and says whether it is this shortcut.
  * @param {string} [binding.after] - the `event.code` of the first key of a sequence (for example "KeyG"); `codes`
  *   then name the second key.
+ * @param {Function} [binding.when] - says whether the shortcut is available now; when it is not, the key does nothing and the
+ *   shortcut is left out of the lists (for example the shortcuts of a project on the Projects page).
  * @param {string} binding.label - what to show as the key, for example "1" or "?".
  * @param {Function} binding.description - returns the translated meaning (called each time it is listed).
  * @param {Function} binding.handler - what to do; gets the key event.
  * @returns {Object} the normalised binding.
  */
-function makeBinding({ id = null, title = null, codes = [], shift = false, byKey = false, mod = false, match = null, after = null, label, description, handler }) {
-  const item = { id, title, codes, shift, byKey, mod, match, after, label, description, handler };
+function makeBinding({ id = null, title = null, codes = [], shift = false, byKey = false, mod = false, match = null, after = null, when = null, label, description, handler }) {
+  const item = { id, title, codes, shift, byKey, mod, match, after, when, label, description, handler };
   if (isRemappable(item)) {
     known.set(id, { id, title, codes, shift, mod, after, label, description });
     applyKeymap(item);
@@ -183,6 +185,15 @@ export function registerScopedHotkeys(list, signal) {
 }
 
 /**
+ * Tell whether a shortcut can be used now (it has no `when`, or its `when` says yes).
+ * @param {Object} item - a binding.
+ * @returns {boolean} true when the key does something now and the shortcut is listed.
+ */
+function isAvailable(item) {
+  return item.when === null || item.when();
+}
+
+/**
  * Tell whether a shortcut of the page on screen takes the keys of a global one (so the global one does nothing here).
  * @param {Object} item - a global binding.
  * @returns {boolean} true when every key of the binding is taken by a shortcut of the page.
@@ -204,7 +215,7 @@ function isShadowed(item) {
  */
 export function listHotkeys() {
   return [...scoped, ...bindings.filter((item) => !isShadowed(item))]
-    .filter((item) => item.label !== "")
+    .filter((item) => isAvailable(item) && item.label !== "")
     .map((item) => ({ label: item.label, description: item.description() }));
 }
 
@@ -216,7 +227,7 @@ export function listHotkeys() {
  */
 export function listCommands() {
   return [...scoped, ...bindings.filter((item) => !isShadowed(item))]
-    .filter((item) => item.id !== null)
+    .filter((item) => item.id !== null && isAvailable(item))
     .map((item) => ({ id: item.id, title: (item.title ?? item.description)(), keys: item.label, run: () => item.handler(null) }));
 }
 
@@ -306,7 +317,7 @@ function onKeydown(event) {
   }
   const sequence = Date.now() < armedUntil;
   armedUntil = 0;
-  const all = [...scoped, ...bindings];
+  const all = [...scoped, ...bindings].filter(isAvailable);
   const match = all.find((item) => (item.after === null || sequence) && matches(item, event));
   if (match && !sequence && match.after === null && startsSequence(event)) {
     event.preventDefault();

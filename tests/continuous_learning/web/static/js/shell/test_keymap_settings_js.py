@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
@@ -83,15 +84,22 @@ def test_a_key_another_command_has_is_refused_and_so_is_a_fixed_label_key():
         PAGE
         + """
 remap(0, "KeyW");
-const command = { status: status(), keys: keys(0) };
-remap(0, "KeyD");
+const command = { status: status(), keys: keys(0), notice: row(0).querySelector(".keymap-notice").textContent };
+press("KeyD");
 const page = { status: status(), keys: keys(0) };
-return { command, page, stored: localStorage.getItem("cl.keymap") };
+const saved = localStorage.getItem("cl.keymap");
+press("Semicolon");  // the row still waits: the next key is taken without clicking Change again
+return { command, page, stored: saved, after: keys(0), cleared: row(0).querySelector(".keymap-notice") === null };
 """,
     )
-    assert seen["command"] == {"status": "ui.keymap.conflict", "keys": "Q"}
-    assert seen["page"] == {"status": "ui.keymap.conflict_page", "keys": "Q"}
+    assert seen["command"] == {
+        "status": "ui.keymap.conflict",
+        "keys": "ui.keymap.press",
+        "notice": "ui.keymap.conflict",
+    }
+    assert seen["page"] == {"status": "ui.keymap.conflict_page", "keys": "ui.keymap.press"}
     assert seen["stored"] in (None, "{}")
+    assert seen["after"] == ";" and seen["cleared"]
 
 
 @needs_node
@@ -111,7 +119,7 @@ return { escape, reserved, tab, after: keys(0) };
 """,
     )
     assert seen["escape"] == {"status": "", "keys": "Q"}
-    assert seen["reserved"] == {"status": "ui.keymap.reserved", "keys": "Q"}
+    assert seen["reserved"] == {"status": "ui.keymap.reserved", "keys": "ui.keymap.press"}
     assert seen["tab"]["keys"] == "Q"
     assert seen["after"] == "Q"
 

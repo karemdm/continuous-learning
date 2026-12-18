@@ -2,7 +2,7 @@
  * Settings > Shortcuts: change the key of a command, see when another command has the key, and reset one key or all.
  * A person picks Change, presses the key they want (the physical key, so it works on every layout) and the new key
  * works at once (`setKey` in `hotkeys.js`). Esc or Tab cancels; a key another command has (also a fixed key of the Label page), or a reserved one, is
- * refused with a line that names the command. The keys are kept in the browser.
+ * refused with a line under its row that names the command, and the row keeps waiting for another key. The keys are kept in the browser.
  * @module shell/keymap-settings
  */
 
@@ -49,19 +49,36 @@ function takeKey(k, event) {
   }
   event.preventDefault();
   event.stopPropagation();
+  const cancel = event.code === "Escape";
+  const reserved = !cancel && RESERVED_CODES.has(event.code);
+  const conflict = cancel || reserved ? null : findConflict(id, event.code);
+  if (reserved || conflict) {
+    refuse(k, id, conflict ? t(conflict.page ? "ui.keymap.conflict_page" : "ui.keymap.conflict", { key: event.code.replace(/^(Key|Digit)/, ""), command: conflict.title }) : t("ui.keymap.reserved"));
+    return;
+  }
   disarm(k);
-  if (event.code === "Escape") {
+  k.notice = null;
+  if (cancel) {
     say(k, "");
-  } else if (RESERVED_CODES.has(event.code)) {
-    say(k, t("ui.keymap.reserved"));
   } else {
-    const conflict = findConflict(id, event.code);
     setKey(id, event.code);
     const now = k.items().find((entry) => entry.id === id);
-    say(k, conflict ? t(conflict.page ? "ui.keymap.conflict_page" : "ui.keymap.conflict", { key: event.code.replace(/^(Key|Digit)/, ""), command: conflict.title }) : t("ui.keymap.saved", { command: item.title, key: now.keys }));
+    say(k, t("ui.keymap.saved", { command: item.title, key: now.keys }));
   }
   draw(k);
   k.list.querySelector(`[data-change="${id}"]`)?.focus();
+}
+
+/**
+ * Refuse a key: say why next to the row and keep waiting, so the next key is taken without clicking Change again.
+ * @param {Object} k - the state of the list.
+ * @param {string} id - the command that waits for a key.
+ * @param {string} text - why the key cannot be used.
+ */
+function refuse(k, id, text) {
+  k.notice = { id, text };
+  say(k, text);
+  draw(k);
 }
 
 /**
@@ -71,6 +88,7 @@ function takeKey(k, event) {
  */
 function arm(k, id) {
   disarm(k);
+  k.notice = null;
   k.waiting = id;
   document.addEventListener("keydown", k.onKey, true);
   say(k, t("ui.keymap.press"));
@@ -86,6 +104,7 @@ function arm(k, id) {
  */
 function rowFor(k, item) {
   const waiting = k.waiting === item.id;
+  const notice = k.notice?.id === item.id ? el("p", { class: "field-error keymap-notice", text: k.notice.text }) : null;
   return el(
     "li",
     { class: "keymap-row" },
@@ -93,6 +112,7 @@ function rowFor(k, item) {
     el("kbd", { text: waiting ? t("ui.keymap.press") : item.keys }),
     el("button", { type: "button", class: "btn btn-secondary", "data-change": item.id, "aria-pressed": String(waiting), "aria-label": t("ui.keymap.change_for", { command: item.title }), text: t("ui.keymap.change"), onclick: () => arm(k, item.id) }),
     el("button", { type: "button", class: "btn btn-ghost", disabled: !item.changed, "aria-label": t("ui.keymap.reset_for", { command: item.title }), text: t("ui.keymap.reset"), onclick: () => reset(k, item.id) }),
+    notice,
   );
 }
 
@@ -103,6 +123,7 @@ function rowFor(k, item) {
  */
 function reset(k, id) {
   disarm(k);
+  k.notice = null;
   resetKeys(id);
   say(k, t(id === undefined ? "ui.keymap.reset_all_done" : "ui.keymap.reset_done"));
   draw(k);
@@ -125,7 +146,7 @@ function draw(k) {
  * @param {HTMLElement} host - where to draw it (in the Shortcuts card of the application Settings).
  */
 export function showKeymap(host) {
-  const k = { items: listRemappable, waiting: null, onKey: null };
+  const k = { items: listRemappable, waiting: null, notice: null, onKey: null };
   k.intro = el("p", { class: "muted" });
   k.list = el("ul", { class: "keymap" });
   k.status = el("p", { class: "muted keymap-status", role: "status" });

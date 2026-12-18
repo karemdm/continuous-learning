@@ -215,3 +215,34 @@ console.log(JSON.stringify({{
         "page": True,
         "shift_s_free": ["label.type"],
     }
+
+
+@needs_node
+def test_a_shortcut_that_is_not_available_does_nothing_and_is_not_listed():
+    url = STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()
+    script = f"""
+let listener = null;
+globalThis.HTMLElement = class {{}};
+globalThis.document = {{ addEventListener: (name, fn) => {{ listener = fn; }}, querySelector: () => null }};
+const {{ initHotkeys, registerHotkey, listHotkeys, listCommands }} = await import("{url}");
+const seen = [];
+let open = false;
+registerHotkey({{ id: "go.data", after: "KeyG", codes: ["KeyD"], label: "g d", when: () => open, description: () => "Data", handler: () => seen.push("data") }});
+registerHotkey({{ id: "project.import", label: "", when: () => open, description: () => "Import", handler: () => seen.push("import") }});
+initHotkeys();
+const press = (code) => listener({{ code, key: "", target: null, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, defaultPrevented: false, preventDefault() {{}} }});
+const before = {{ keys: listHotkeys().length, commands: listCommands().length }};
+press("KeyG"); press("KeyD");
+open = true;
+press("KeyG"); press("KeyD");
+console.log(JSON.stringify({{ before, seen, keys: listHotkeys().length, commands: listCommands().length }}));
+"""  # noqa: E501 (JavaScript lines)
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
+    )
+    assert json.loads(done.stdout) == {
+        "before": {"keys": 0, "commands": 0},
+        "seen": ["data"],
+        "keys": 1,
+        "commands": 2,
+    }
