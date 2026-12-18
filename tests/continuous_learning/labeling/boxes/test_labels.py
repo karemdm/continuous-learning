@@ -147,6 +147,15 @@ def test_imported_boxes_keep_or_replace_what_the_image_has(labels, boxes_project
     assert empty.outcome == "set" and labels.get(pid, ids[1], annotation_type="detection").complete
 
 
+def test_boxes_imported_again_with_the_rounding_of_a_format_are_the_same(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.import_boxes(pid, ids[0], [box("c002", [0.0, 0.0, 0.5, 0.5])], True, False)
+    rounded = labels.import_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.45, 0.55])], True, False)
+    assert rounded.outcome == "same"
+    moved = labels.import_boxes(pid, ids[0], [box("c002", [0.5, 0.0, 0.5, 0.5])], True, False)
+    assert moved.outcome == "kept"
+
+
 def test_a_box_reference_is_kept_apart_and_a_person_who_saves_boxes_sees_it(labels, boxes_project):
     pid, ids = boxes_project
     mine = [box("c002", [0.1, 0.1, 0.5, 0.5])]
@@ -176,7 +185,7 @@ def test_a_box_reference_is_not_kept_for_an_image_taught_the_same_boxes(labels, 
     labels.import_boxes(pid, ids[0], sample, False, False)
     assert labels.import_box_reference(pid, ids[0], sample, False, "measure_some").outcome == "same"
     assert labels.get(pid, ids[0], annotation_type="detection").reference is None
-    labels.set_boxes(pid, ids[1], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0)  # a person drew this one
+    labels.set_boxes(pid, ids[1], [box("c002", [0.5, 0.0, 0.5, 0.5])], 0)  # a person drew this one
     labels.import_box_reference(pid, ids[1], sample, False, "measure_some")
     pair = labels.get(pid, ids[1], annotation_type="detection").reference
     assert pair is not None and pair.seen_at is not None
