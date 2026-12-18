@@ -1,0 +1,1 @@
+- The delete hint of the annotator now points to the trash at the top of the Boxes or Shapes tab, which deletes every box or shape of the image.
