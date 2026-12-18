@@ -19,6 +19,16 @@ def test_kmeans_recovers_separated_blobs_and_the_silhouette_is_high():
     assert silhouette(x, np.zeros(len(x), dtype=np.int64)) == 0.0
 
 
+def test_kmeans_finds_the_same_ten_groups_whatever_the_seed():
+    rng = np.random.default_rng(1)
+    centres = rng.normal(size=(10, 20)) * 3
+    x = np.concatenate([centre + rng.normal(size=(20, 20)) * 0.5 for centre in centres])
+    truth = np.repeat(np.arange(10), 20)
+    for seed in range(6):  # one start mixes two groups for seeds 0, 3 and 5
+        assigned = kmeans(x, 10, seed)
+        assert all(len(np.unique(truth[assigned == number])) == 1 for number in range(10))
+
+
 def test_the_number_of_clusters_follows_the_data_and_the_biggest_comes_first():
     x, truth = blobs(per=20, centres=((0, 0), (10, 0), (0, 10), (10, 10), (20, 20), (-10, 10)))
     labels = cluster(x)
