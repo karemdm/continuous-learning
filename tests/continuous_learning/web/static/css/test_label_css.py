@@ -352,11 +352,12 @@ def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_to
     assert "body.is-drawing:has(.draw-tool-panel:not([hidden])) .toasts { visibility: hidden; }" in draw
 
 
-def test_the_stage_of_shapes_is_not_sticky_on_a_phone_so_the_tabs_stay_in_reach():
-    """The tall stage of a segmentation project covered the Classes, Shapes and Info tabs."""
+def test_the_stage_of_boxes_and_shapes_is_not_sticky_on_a_phone_so_the_tabs_stay_in_reach():
+    """The tall stage of detection or segmentation covered the Classes, Boxes, Shapes and Info tabs."""
     label = read_label_css()
-    assert ".label-stage:has(> .poly-options) { position: static; }" in label
-    assert ".label-stage { position: sticky; inset-block-start: 0;" in label  # the others keep it
+    assert '.label-app:not([data-kind="classes"]) .label-stage { position: static; }' in label
+    assert ".label-stage:has(> .poly-options) { position: static; }" not in label
+    assert ".label-stage { position: sticky; inset-block-start: 0;" in label  # classes of the whole image
 
 
 def test_the_option_strip_of_shapes_keeps_one_height_so_a_change_of_tool_does_not_move_the_image():
