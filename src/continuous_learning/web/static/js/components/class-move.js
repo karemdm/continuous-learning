@@ -102,7 +102,7 @@ async function moveToClass(s, target) {
  * @param {{id: string, name: string}} options.from - the class to empty.
  * @param {number} options.count - how many images (in a type of objects, boxes or shapes) have it (for the texts).
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes of the project.
- * @param {Object<string, number>} options.counts - images per class id.
+ * @param {Object<string, number>} options.counts - images (in a type of objects, boxes or shapes) per class id.
  * @param {Function} options.onDone - called after the move (even a partial one), to ask about the delete again.
  */
 export function chooseClassToMoveTo({ projectId, type = CLASSIFICATION, from, count, classes, counts, onDone }) {
