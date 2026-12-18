@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from continuous_learning import __version__
 from continuous_learning.core.errors import texts
 from continuous_learning.core.logs import log_file
+from continuous_learning.core.workspace import workspace_key
 from continuous_learning.ml.core import purge
 from continuous_learning.projects.project_models import (
     CLASS_DESCRIPTION_MAX,
@@ -47,11 +48,16 @@ class Strict(BaseModel):
 
 
 class HealthOut(BaseModel):
-    """Answer of ``GET /api/health``: ``log_file`` is the log of the server, null before it writes one."""
+    """Answer of ``GET /api/health``: ``log_file`` is the log of the server, null before it writes one.
+
+    ``workspace`` is the key of the data folder the server works on, so a command can tell whether it is its
+    own without the path being shown.
+    """
 
     status: str
     version: str
     log_file: str | None = None
+    workspace: str | None = None
 
 
 class ClassOut(BaseModel):
@@ -210,10 +216,16 @@ def health(request: Request) -> HealthOut:
         request: the request.
 
     Returns:
-        The status, the version and the log file (null when there is none yet).
+        The status, the version, the log file (null when there is none yet) and the key of the data folder.
     """
-    path = log_file(request.app.state.settings.workspace)
-    return HealthOut(status="ok", version=__version__, log_file=str(path) if path.is_file() else None)
+    workspace = request.app.state.settings.workspace
+    path = log_file(workspace)
+    return HealthOut(
+        status="ok",
+        version=__version__,
+        log_file=str(path) if path.is_file() else None,
+        workspace=workspace_key(workspace),
+    )
 
 
 @router.get("/projects")

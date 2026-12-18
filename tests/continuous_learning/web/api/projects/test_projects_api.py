@@ -3,6 +3,7 @@ import os
 import pytest
 
 from continuous_learning import __version__
+from continuous_learning.core.workspace import workspace_key
 
 
 def create(client, name="Flowers", **extra):
@@ -14,7 +15,8 @@ def create(client, name="Flowers", **extra):
 def test_health(client):
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": __version__, "log_file": None}
+    key = workspace_key(client.app.state.settings.workspace)
+    assert response.json() == {"status": "ok", "version": __version__, "log_file": None, "workspace": key}
 
 
 def test_health_names_the_log_file_once_it_exists(client):

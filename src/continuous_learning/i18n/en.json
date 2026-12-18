@@ -11,6 +11,7 @@
   "error.invalid_workspace": "The data folder “{value}” is not a valid folder path. Choose another folder.",
   "error.workspace_in_use": "The app is already open in another window or process. Close it and try again.",
   "error.server_not_listening": "Nothing answers on port {port}, but the app is open with this data folder on another port. Give that port in --port, or close the app.",
+  "error.server_other_workspace": "The app on port {port} is open with another data folder. Give the port of the app open with this data folder in --port, or close that app.",
   "error.project_not_found": "This project does not exist. It may have been deleted.",
   "error.import_in_progress": "The project “{project}” already has an import queued or running. A project takes one import at a time: wait for it to finish, or cancel it, and try again.",
   "ui.reason.import": "an import is running",

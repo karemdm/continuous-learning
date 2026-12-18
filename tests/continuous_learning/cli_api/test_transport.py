@@ -2,6 +2,7 @@ import json
 import socket
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 import uvicorn
@@ -74,16 +75,37 @@ def test_only_one_instance_holds_the_workspace(settings):
     assert info.value.code == "workspace_in_use"
 
 
-def test_with_a_server_the_command_is_its_client(settings):
+def start_server(settings: Settings) -> tuple[uvicorn.Server, threading.Thread]:
     config = uvicorn.Config(create_app(settings), host=settings.host, port=settings.port, log_level="error")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
+    for _ in range(100):
+        if server_runs(settings):
+            break
+        time.sleep(0.1)
+    return server, thread
+
+
+def test_a_server_of_another_data_folder_is_refused_and_left_alone(settings, tmp_path):
+    server, thread = start_server(settings)
+    other = replace(settings, workspace=tmp_path / "other")
     try:
-        for _ in range(100):
-            if server_runs(settings):
-                break
-            time.sleep(0.1)
+        with pytest.raises(AppError) as info, connect(other):
+            pass
+        with connect(settings) as api:
+            assert api.call("GET", "/api/projects")["projects"] == []
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
+    assert info.value.code == "server_other_workspace"
+    assert info.value.params == {"port": settings.port}
+    assert not other.workspace.exists()
+
+
+def test_with_a_server_the_command_is_its_client(settings):
+    server, thread = start_server(settings)
+    try:
         with connect(settings) as api:
             assert isinstance(api, HttpTransport)
             api.call("POST", "/api/projects", {"name": "Remote"})

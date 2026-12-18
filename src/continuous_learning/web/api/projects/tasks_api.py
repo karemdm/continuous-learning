@@ -8,8 +8,8 @@ existing tasks (the state of a job) are in ``task_edits_api.py``.
 A task is made by an import, so ``POST .../tasks`` is an upload that names the task (the same as
 ``POST .../images/upload``); the other imports name it with ``task_name`` and ``job_size``. The progress of a
 task and of its jobs is the number of images with a label in one annotation type (``?type=``; when not given,
-the type other routes take, ``default_type``), counted in the label index. The jobs of the queue are ``/api/jobs``, a
-different thing.
+the type other routes take, ``default_type``), counted in the label index. The jobs of the queue are
+``/api/jobs``, a different thing.
 """
 
 from collections.abc import Collection, Mapping

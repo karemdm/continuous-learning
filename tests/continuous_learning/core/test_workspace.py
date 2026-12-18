@@ -9,7 +9,7 @@ import pytest
 
 from continuous_learning.core import workspace as ws
 from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion, WorkspaceInUse
-from continuous_learning.core.workspace import LockInfo, Workspace
+from continuous_learning.core.workspace import LockInfo, Workspace, workspace_key
 
 
 def write_lock(root, pid, host=None, started=0.0):
@@ -139,3 +139,10 @@ def test_newer_workspace_file_is_refused(tmp_path):
 
 def test_is_alive_when_the_process_exists_with_the_same_start():
     assert ws.is_alive(ws.current_lock_info())
+
+
+def test_the_key_of_a_workspace_tells_folders_apart_and_hides_the_path(tmp_path):
+    key = workspace_key(tmp_path / "home")
+    assert key == workspace_key(tmp_path / "x" / ".." / "home")
+    assert key != workspace_key(tmp_path / "other")
+    assert "home" not in key and len(key) == 16

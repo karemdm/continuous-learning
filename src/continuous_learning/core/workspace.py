@@ -7,6 +7,7 @@ orphan
 (a crash or a power loss) and is taken over; a lock of a live process refuses the second instance.
 """
 
+import hashlib
 import json
 import os
 import socket
@@ -24,6 +25,19 @@ WORKSPACE_FILE = "workspace.json"
 LOCK_FILE = "workspace.lock"
 FORMAT_VERSION = 1
 START_TOLERANCE = 2.0  # seconds; the process start time is read twice and may differ by rounding
+
+
+def workspace_key(root: Path) -> str:
+    """Give a short key of a workspace folder that tells two folders apart without showing the path.
+
+    Args:
+        root: the workspace folder.
+
+    Returns:
+        The hex digest of the resolved path, with the case of the file system folded.
+    """
+    text = os.path.normcase(str(root.expanduser().resolve()))
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 @dataclass(frozen=True)
