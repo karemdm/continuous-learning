@@ -7,8 +7,6 @@ route (``GET .../tasks/{tid}/jobs``) gives the state of every job.
 the tasks they were in).
 """
 
-from typing import Annotated
-
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 

@@ -95,6 +95,13 @@ class ServerNotListening(AppError):
         super().__init__("server_not_listening", {"port": port, "pid": pid, "host": host})
 
 
+class ServerOtherWorkspace(AppError):
+    """The server on the port a command was given works on another data folder than the command."""
+
+    def __init__(self, port: int) -> None:
+        super().__init__("server_other_workspace", {"port": port})
+
+
 class ProjectNotFound(AppError):
     """There is no project with the id."""
 

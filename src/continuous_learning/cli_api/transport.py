@@ -18,6 +18,9 @@ from fastapi import FastAPI
 
 from continuous_learning.core.config import Settings
 from continuous_learning.core.errors import Params
+from continuous_learning.core.errors_projects import ServerOtherWorkspace
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.core.workspace import workspace_key
 from continuous_learning.web.app import create_app
 
 PROBE_SECONDS = 1.0  # how long to wait for a server that may not run
@@ -241,6 +244,25 @@ class InProcessTransport:
         return exchange
 
 
+def health_of(settings: Settings) -> JsonObject | None:
+    """Ask the server on the port of the settings how it is.
+
+    Args:
+        settings: the host and the port.
+
+    Returns:
+        The answer of ``/api/health`` if it says ``ok``, else None (nothing or something else answers).
+    """
+    try:
+        with urllib.request.urlopen(
+            f"http://{settings.host}:{settings.port}{HEALTH}", timeout=PROBE_SECONDS
+        ) as answer:
+            data = json.loads(answer.read())
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and data.get("status") == "ok" else None
+
+
 def server_runs(settings: Settings) -> bool:
     """Tell whether this application answers on the port of the settings.
 
@@ -250,13 +272,7 @@ def server_runs(settings: Settings) -> bool:
     Returns:
         True if ``/api/health`` answers ``ok``.
     """
-    try:
-        with urllib.request.urlopen(
-            f"http://{settings.host}:{settings.port}{HEALTH}", timeout=PROBE_SECONDS
-        ) as answer:
-            return bool(json.loads(answer.read()).get("status") == "ok")
-    except (OSError, ValueError, AttributeError):
-        return False
+    return health_of(settings) is not None
 
 
 @contextmanager
@@ -270,9 +286,15 @@ def connect(settings: Settings) -> Iterator[Transport]:
         The transport.
 
     Raises:
-        AppError: ``WorkspaceInUse`` (from the lifespan) if no server answers and the workspace is held.
+        AppError: ``ServerOtherWorkspace`` if the server on the port works on another data folder;
+            ``WorkspaceInUse`` (from the lifespan) if no server answers and the workspace is held.
     """
-    if server_runs(settings):
+    health = health_of(settings)
+    if health is not None:
+        served = health.get("workspace")
+        # a server that does not tell its folder is trusted, as before
+        if served is not None and served != workspace_key(settings.workspace):
+            raise ServerOtherWorkspace(settings.port)
         yield HttpTransport(settings)
         return
     app = create_app(settings)

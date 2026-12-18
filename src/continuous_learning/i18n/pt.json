@@ -11,6 +11,7 @@
   "error.invalid_workspace": "A pasta de dados “{value}” não é um caminho de pasta válido. Escolha outra pasta.",
   "error.workspace_in_use": "O app já está aberto em outra janela ou processo. Feche-o e tente de novo.",
   "error.server_not_listening": "Nada responde na porta {port}, mas o app está aberto com esta pasta de dados em outra porta. Informe essa porta em --port ou feche o app.",
+  "error.server_other_workspace": "O app na porta {port} está aberto com outra pasta de dados. Informe em --port a porta do app aberto com esta pasta de dados ou feche esse app.",
   "error.project_not_found": "Este projeto não existe. Ele pode ter sido apagado.",
   "error.import_in_progress": "O projeto “{project}” já tem uma importação na fila ou em andamento. Um projeto aceita uma importação por vez: aguarde terminar, ou cancele, e tente de novo.",
   "ui.reason.import": "há uma importação em andamento",
