@@ -13,6 +13,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.config import Settings
+from continuous_learning.ml.catalog.extras import sharing_extras
 from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.uninstall import extra_impact, submit_uninstall
 from continuous_learning.ml.envs.devices import Probe
@@ -22,6 +23,7 @@ from continuous_learning.ml.envs.envs import (
     env_dir,
     env_kind,
     read_state,
+    removable_extras,
     submit_create,
 )
 from continuous_learning.ml.envs.rebuild import DELETE, REBUILD, submit_change
@@ -32,10 +34,17 @@ router = APIRouter(prefix="/api")
 
 
 class ExtraOut(BaseModel):
-    """An extra installed in the ML environment and the families that use it."""
+    """An extra installed in the ML environment and the families that use it.
+
+    ``removable`` tells whether the application can remove it (the managed environment recorded it and it has
+    a package of its own); ``shared_with`` names, when it cannot, the recorded extras that also use its
+    packages.
+    """
 
     id: str
     families: list[str]
+    removable: bool = False
+    shared_with: list[str] = []
 
 
 class MlEnvOut(BaseModel):
@@ -116,17 +125,33 @@ def found_extras(users: dict[str, list[Family]], probe: Probe) -> list[str]:
     )
 
 
-def extras_out(extras: Sequence[str], users: dict[str, list[Family]]) -> list[ExtraOut]:
+def extras_out(
+    extras: Sequence[str],
+    users: dict[str, list[Family]],
+    recorded: Sequence[str] = (),
+    removable: frozenset[str] = frozenset(),
+) -> list[ExtraOut]:
     """Describe the installed extras with the families that use each one.
 
     Args:
         extras: the installed extras.
         users: the families of each extra.
+        recorded: the extras the managed environment recorded (empty for any other environment).
+        removable: those of them the application can remove.
 
     Returns:
-        One entry per extra, its family ids sorted.
+        One entry per extra, its family ids sorted; one that cannot be removed names the recorded extras that
+        share its packages.
     """
-    return [ExtraOut(id=extra, families=sorted(f.id for f in users.get(extra, []))) for extra in extras]
+    return [
+        ExtraOut(
+            id=extra,
+            families=sorted(f.id for f in users.get(extra, [])),
+            removable=extra in removable,
+            shared_with=[] if extra in removable else sharing_extras(extra, recorded),
+        )
+        for extra in extras
+    ]
 
 
 @router.get("/envs")
@@ -140,21 +165,24 @@ def list_envs(request: Request, devices: DevicesDep, families: FamiliesDep) -> E
 
     Returns:
         The kind of the environment, its Python version, whether the application can add packages to it and
-        the extras installed with the families that use each one: those the managed environment records, or
-        what the probe finds in any other environment.
+        the extras installed with the families that use each one: those the managed environment records and
+        those the probe finds (an extra whose packages came with another one included), each with whether it
+        can be removed.
     """
     settings: Settings = request.app.state.settings
     root = request.app.state.workspace.root
     probe = devices.get()
     kind = env_kind(devices.python, settings.ml_python, root)
     users = families_by_extra(families)
-    extras = list(read_state(env_dir(root)).extras) if kind == MANAGED else found_extras(users, probe)
+    recorded = read_state(env_dir(root)).extras if kind == MANAGED else ()
+    extras = sorted({*recorded, *found_extras(users, probe)})
+    removable = removable_extras(settings.ml_python, root, devices.python)
     return EnvsOut(
         ml=MlEnvOut(
             kind=kind,
             python=probe.python_version,
             can_install=can_receive_packages(devices.python),
-            extras=extras_out(extras, users),
+            extras=extras_out(extras, users, recorded, removable),
         )
     )
 

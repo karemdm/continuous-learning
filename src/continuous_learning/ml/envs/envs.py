@@ -34,6 +34,7 @@ from pathlib import Path
 from continuous_learning.core.errors_install import InstallConsentRequired, MlEnvCreateFailed, MlEnvExternal
 from continuous_learning.core.scheduler import Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml.catalog.extras import removable_packages
 from continuous_learning.ml.core.runner import CREATION_FLAGS
 from continuous_learning.ml.envs.devices import CPU, CUDA, DeviceProbe, Probe
 
@@ -353,11 +354,14 @@ def removable_extras(setting: Path | None, root: Path, python: Path) -> frozense
         python: the ML Python in use.
 
     Returns:
-        The extras the managed environment recorded when it is the ML Python; none for any other environment.
+        The extras the managed environment recorded when it is the ML Python and whose removal uninstalls a
+        package (one whose packages all serve other recorded extras would remove nothing); none for any other
+        environment.
     """
     if env_kind(python, setting, root) != MANAGED:
         return frozenset()
-    return frozenset(read_state(env_dir(root)).extras)
+    recorded = read_state(env_dir(root)).extras
+    return frozenset(extra for extra in recorded if removable_packages(extra, recorded))
 
 
 def install_target(python: Path, root: Path) -> InstallTarget:

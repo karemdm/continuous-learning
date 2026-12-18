@@ -1,0 +1,1 @@
+- Settings > Components: Installed lists every component whose families work in the environment, also one whose packages came with another component, so each component is always in Installed or Available. A component whose packages are all used by another installed one has no Remove (removing it would remove nothing); its row says which component to remove first.

@@ -148,6 +148,26 @@ def test_each_component_row_names_the_families_that_use_it_and_unknown_extras_sh
 
 
 @needs_node
+def test_only_a_removable_component_has_remove_and_one_sharing_its_packages_says_with_which():
+    script = (
+        SETUP
+        + """
+    ml = { kind: "managed", python: "3", extras: [
+      { id: "ml", families: ["f1"], removable: false, shared_with: ["mobilesam"] },
+      { id: "mobilesam", families: ["f2"], removable: true, shared_with: [] }] };
+    const { page } = await load();
+    return rows(page).map((row) => [row.dataset.extra,
+      row.querySelector('[data-component="remove"]') !== null,
+      row.querySelector("[data-component-shared]")?.textContent ?? null]);
+    """
+    )
+    assert dom_run(MODULE, script) == [
+        ["ml", False, "ui.components.shared"],
+        ["mobilesam", True, None],
+    ]
+
+
+@needs_node
 def test_the_details_of_a_component_group_its_families_by_what_they_do():
     script = (
         SETUP

@@ -419,3 +419,9 @@ def test_only_the_managed_environment_has_removable_extras(tmp_path):
     assert removable_extras(None, tmp_path, python) == {"sam"}
     assert removable_extras(Path("elsewhere"), tmp_path, python) == frozenset()
     assert removable_extras(None, tmp_path, SERVER) == frozenset()
+
+
+def test_an_extra_whose_packages_all_serve_another_recorded_one_is_not_removable(tmp_path):
+    python = fake_venv(env_dir(tmp_path))
+    write_state(env_dir(tmp_path), EnvState(("ml", "mobilesam"), "cpu"))
+    assert removable_extras(None, tmp_path, python) == {"mobilesam"}
