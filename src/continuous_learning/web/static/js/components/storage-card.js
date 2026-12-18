@@ -2,9 +2,10 @@
  * The "Components and caches" card of the application Settings: the environment of the models and the installed
  * components (`components-card.js`), then the caches and the buttons that clear what the app can rebuild (the
  * weights no version uses, the install cache, the model library caches, the embeddings of one project or of all,
- * the thumbnails), and the setting that clears the weights no version needs after each learning. Every clear asks first and is refused by the server while a job runs. Each block names its
- * folder; the trash of deleted projects comes last, with Empty the trash and a link to the Trash page
- * (`trash-page.js`). A folder cache says how many files it holds; nothing here shows a size.
+ * the thumbnails), and the setting that clears the weights no version needs after each learning. Every clear asks
+ * first and is refused by the server while a job runs. Each block keeps its folder behind a Copy path button; the
+ * trash of deleted projects comes last, with how many projects it holds, Empty the trash and a link to the Trash
+ * tab (`trash-page.js`). A folder cache says how many files it holds; nothing here shows a size.
  * @module components/storage-card
  */
 
@@ -42,12 +43,32 @@ function line(name, detail, action, mark = "") {
 }
 
 /**
- * Name the folder (or folders) of a cache.
+ * Copy the folder (or folders, one per line) of a cache and say so.
+ * @param {string[]} paths - the absolute paths.
+ */
+function copyPaths(paths) {
+  const said = () => showToast(t("ui.storage.copied"), { kind: "ok" });
+  navigator.clipboard?.writeText(paths.join("\n")).then(said, () => undefined);
+}
+
+/**
+ * Build the Copy path button of a cache: the folder stays out of sight, for whoever needs it.
+ * @param {string[]} paths - the absolute paths.
+ * @returns {HTMLElement} the button.
+ */
+function pathButton(paths) {
+  const title = paths.join("\n");
+  const label = t("ui.storage.copy_path");
+  return el("button", { type: "button", class: "btn btn-tertiary", "data-storage-path": "", title, text: label, onclick: () => copyPaths(paths) });
+}
+
+/**
+ * Build the line under a cache with its Copy path button.
  * @param {string[]} paths - the absolute paths.
  * @returns {HTMLElement} the line.
  */
 function pathLine(paths) {
-  return el("p", { class: "muted storage-path", "data-storage-path": "", text: t("ui.storage.path", { path: paths.join(", ") }) });
+  return el("div", { class: "storage-links" }, pathButton(paths));
 }
 
 /**
@@ -148,11 +169,11 @@ function embeddingsBlock(data, busy, reload, paths) {
     { class: "storage-block", "data-storage-block": "embeddings" },
     el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.embeddings.title") }), all),
     el("p", { class: "muted", text: t("ui.storage.embeddings.help") }),
-    pathLine(paths),
     data.vectors === 0
       ? el("p", { class: "storage-empty", text: t("ui.storage.empty") })
       : el("p", { class: "storage-total", text: t("ui.storage.vectors", { count: data.vectors }) }),
     list,
+    pathLine(paths),
   );
 }
 
@@ -230,11 +251,11 @@ function weightsBlock(data, busy, reload, paths) {
     { class: "storage-block", "data-storage-block": "weights" },
     el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.weights.title") }), el("div", { class: "storage-actions" }, verifyButton(busy || data.files.length === 0, reload), button)),
     el("p", { class: "muted", text: t("ui.storage.weights.help") }),
-    pathLine(paths),
     data.files.length === 0
       ? el("p", { class: "storage-empty", text: t("ui.storage.weights.empty") })
       : el("p", { class: "storage-total", text: t("ui.storage.weights.counts", { used: data.files.length - unused.length, unused: unused.length }) }),
     list,
+    pathLine(paths),
   );
 }
 
@@ -297,20 +318,21 @@ function folderBlock(kind, hasContent, busy, reload, paths, files = 0) {
     { class: "storage-block", "data-storage-block": kind },
     el("div", { class: "storage-head" }, el("h4", { text: t(`ui.storage.kind.${kind}.title`) }), button),
     el("p", { class: "muted", text: t(`ui.storage.kind.${kind}.help`) }),
-    pathLine(paths),
     el("p", { class: hasContent ? "muted" : "storage-empty", text: hasContent ? t("ui.storage.holds", { count: files, shown: formatNumber(files) }) : t("ui.storage.empty") }),
+    pathLine(paths),
   );
 }
 
 /**
  * Draw the block of the trash: the deleted projects stay there until they are restored or deleted for good.
- * @param {boolean} hasContent - whether the trash holds anything.
+ * @param {number} count - how many deleted projects it holds.
+ * @param {boolean} hasContent - whether the trash folder holds anything.
  * @param {boolean} busy - whether a job runs.
  * @param {Function} reload - read the lists again.
  * @param {string[]} paths - the trash folder.
  * @returns {HTMLElement} the block.
  */
-function trashBlock(hasContent, busy, reload, paths) {
+function trashBlock(count, hasContent, busy, reload, paths) {
   const button = el("button", {
     type: "button",
     class: "btn btn-secondary",
@@ -332,9 +354,15 @@ function trashBlock(hasContent, busy, reload, paths) {
     { class: "storage-block", "data-storage-block": "trash" },
     el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.trash.title") }), button),
     el("p", { class: "muted", text: t("ui.storage.trash.help") }),
-    pathLine(paths),
-    hasContent ? null : el("p", { class: "storage-empty", text: t("ui.trash.none") }),
-    el("p", {}, el("a", { href: "#/settings/trash", "data-storage": "open-trash", text: t("ui.storage.trash.open") })),
+    count === 0
+      ? el("p", { class: "storage-empty", text: t("ui.trash.none") })
+      : el("p", { class: "storage-total", text: t(`ui.trash.count.${count === 1 ? "one" : "other"}`, { count: formatNumber(count) }) }),
+    el(
+      "div",
+      { class: "storage-links" },
+      el("a", { href: "#/settings/trash", "data-storage": "open-trash", text: t("ui.storage.trash.open") }),
+      pathButton(paths),
+    ),
   );
 }
 
@@ -350,8 +378,9 @@ async function loadStorage(state) {
   let report;
   let storage;
   let settings;
+  let trash;
   try {
-    [report, storage, settings] = await Promise.all([api("/api/cache", { quiet: true }), api("/api/storage", { quiet: true }), api("/api/storage/settings", { quiet: true })]);
+    [report, storage, settings, trash] = await Promise.all(["/api/cache", "/api/storage", "/api/storage/settings", "/api/trash"].map((path) => api(path, { quiet: true })));
   } catch (failure) {
     if (!(failure instanceof ApiError)) {
       throw failure;
@@ -380,7 +409,7 @@ async function loadStorage(state) {
     embeddingsBlock(report.embeddings, busy, reload, storage.paths.embeddings),
     folderBlock("thumbs", storage.caches.thumbs, busy, reload, storage.paths.thumbs, storage.files?.thumbs),
     folderBlock("runs", storage.caches.runs, busy, reload, storage.paths.runs, storage.files?.runs),
-    trashBlock(storage.caches.trash, busy, reload, storage.paths.trash),
+    trashBlock(trash.projects.length, storage.caches.trash, busy, reload, storage.paths.trash),
   );
 }
 

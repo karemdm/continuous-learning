@@ -345,6 +345,11 @@ function nameMatches(form) {
   return form.typed.input.value.trim().normalize("NFC") === form.project.name.normalize("NFC");
 }
 
+/** Open the trash of deleted projects, in App settings (the action of the toast after a delete). */
+function openTrash() {
+  window.location.hash = "#/settings/trash";
+}
+
 /**
  * Delete the project.
  * @param {Object} form - `project`, `purge`, `typed`, `general` and `onDeleted`.
@@ -367,7 +372,8 @@ async function removeProject(form) {
     general.textContent = errorText(error);
     return false;
   }
-  showToast(t("ui.project.deleted", { name: project.name }), { kind: "ok" });
+  const toTrash = purge.input.checked ? {} : { actionLabel: t("ui.storage.trash.open"), onAction: openTrash };
+  showToast(t("ui.project.deleted", { name: project.name }), { kind: "ok", ...toTrash });
   window.setTimeout(() => form.onDeleted(project), 0);
   return undefined;
 }
