@@ -95,7 +95,7 @@ function buildMap(s) {
     onPick: (ids, additive) => pickFromMap(s, ids, additive),
     onDraft: (ids) => draftFromMap(s, ids),
     onEdit: (index, world) => editFromMap(s, index, world),
-    onEmbed: () => embed(s),
+    onEmbed: (onProgress) => embed(s, onProgress),
     onClusters: () => paintSummary(s),
     onOpenGroup: (group) => openGroup(s, group),
   });
@@ -434,26 +434,32 @@ async function runHealth(s) {
 }
 
 /**
- * Embed the images of the project and read the findings again when the job ends well (a second press while the
- * job runs does nothing).
+ * Embed the images of the project and read the findings again when the job ends well. A block drawn again while
+ * the job runs (a change of check redraws the map) joins the same run and shows its progress from then on.
  * @param {Object} s - the state of the tab.
+ * @param {Function} onProgress - shows the progress of the job in the block drawn last.
  * @returns {Promise<string|null>} resolves when the job ended and the tab is drawn: the reason the job failed, or
  *   null.
  */
-async function embed(s) {
-  if (s.embedding) {
-    return null;
+function embed(s, onProgress) {
+  s.embedProgress = onProgress;
+  s.embedding ??= embedAndReload(s).finally(() => {
+    s.embedding = null;
+  });
+  return s.embedding;
+}
+
+/**
+ * Run the embed job, sending its progress to the block drawn last, and read the tab again when it ends well.
+ * @param {Object} s - the state of the tab.
+ * @returns {Promise<string|null>} the reason the job failed, or null.
+ */
+async function embedAndReload(s) {
+  const result = await runEmbed(s.project.id, (job) => s.embedProgress?.(job));
+  if (result.done) {
+    await reload(s);
   }
-  s.embedding = true;
-  try {
-    const result = await runEmbed(s.project.id);
-    if (result.done) {
-      await reload(s);
-    }
-    return result.failed;
-  } finally {
-    s.embedding = false;
-  }
+  return result.failed;
 }
 
 /**

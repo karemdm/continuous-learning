@@ -13,38 +13,95 @@ import { showToast } from "../../shell/toast.js";
 import { askConsent } from "../learn-consent.js";
 import { waitForJob } from "./curation-jobs.js";
 
+/** The kind of the embed job in the queue. */
+const EMBED_KIND = "ml_embed";
+
+/**
+ * Say where an embed job is: waiting for another job, downloading the weights, or how many images are done.
+ * @param {Object} job - the job as the queue gives it (`state` and `progress`).
+ * @returns {string} the translated line.
+ */
+export function embedProgressText(job) {
+  const { done = 0, total = 0, phase = null } = job.progress ?? {};
+  if (job.state === "queued") {
+    return t("ui.curation.embed_queued");
+  }
+  if (phase === "download") {
+    return t("ui.curation.embed_downloading");
+  }
+  return total > 0 ? t("ui.curation.embed_progress", { done, total }) : t("ui.curation.embed_started");
+}
+
+/**
+ * Run the embed job from the block: the button stays off and the line under it follows the job until it ends;
+ * when it fails the block says why and the button becomes a retry.
+ * @param {Object} parts - the button, the progress line and the failure notice of the block.
+ * @param {Function} run - starts the job (or joins the one that runs) and resolves when it ended, to the reason
+ *   it failed or null; it is given the function that shows the progress.
+ * @returns {Promise<void>} resolves when the job ended.
+ */
+async function startEmbed(parts, run) {
+  const { button, status, failure } = parts;
+  button.disabled = true;
+  failure.hidden = true;
+  status.textContent = t("ui.curation.embed_started");
+  status.hidden = false;
+  try {
+    const reason = await run((job) => {
+      status.textContent = embedProgressText(job);
+    });
+    if (reason) {
+      failure.textContent = t("ui.curation.embed_failed", { reason });
+      failure.hidden = false;
+      button.textContent = t("ui.retry");
+    }
+  } finally {
+    button.disabled = false;
+    status.hidden = true;
+  }
+}
+
+/**
+ * Find the embed job of a project that is queued or runs, so a block drawn again (after a reload, or a change of
+ * check) follows it instead of offering to start another one.
+ * @param {string} projectId - the project.
+ * @returns {Promise<Object|null>} the job, or null when none is queued or runs (or the queue cannot be read).
+ */
+export async function findEmbedJob(projectId) {
+  const query = `project=${encodeURIComponent(projectId)}&kind=${EMBED_KIND}&state=queued&state=running`;
+  try {
+    const { jobs } = await api(`/api/jobs?${query}`, { quiet: true });
+    return jobs[0] ?? null;
+  } catch {
+    return null;  // the button stays as it is: pressing it joins the job the server already runs
+  }
+}
+
 /**
  * Draw the one empty state of the map before the images are embedded: an icon, what the map shows, the button
- * that embeds the images and a note on the weights. When the job fails, the block says why and the button
- * becomes a retry.
- * @param {Function} run - called when the button is pressed; it resolves when the job ended, to the reason it
- *   failed or null.
+ * that embeds the images and a note on the weights. While the job runs (also one started before the block was
+ * drawn) the button is off and a line says how far it is.
+ * @param {Function} run - starts the job, or joins the one that runs; it is given the function that shows the
+ *   progress and resolves when the job ended, to the reason it failed or null.
+ * @param {string} projectId - the project, to find a job that already runs.
  * @returns {HTMLElement} the block.
  */
-export function embedBlock(run) {
-  const button = el("button", { type: "button", class: "btn btn-primary cur-embed", text: t("ui.curation.embed_run") });
-  const failure = el("p", { class: "notice notice-error cur-embed-error", role: "alert", hidden: true });
-  button.addEventListener("click", async () => {
-    button.disabled = true;
-    failure.hidden = true;
-    try {
-      const reason = await run();
-      if (reason) {
-        failure.textContent = t("ui.curation.embed_failed", { reason });
-        failure.hidden = false;
-        button.textContent = t("ui.retry");
-      }
-    } finally {
-      button.disabled = false;
-    }
-  });
+export function embedBlock(run, projectId) {
+  const parts = {
+    button: el("button", { type: "button", class: "btn btn-primary cur-embed", text: t("ui.curation.embed_run") }),
+    status: el("p", { class: "muted cur-embed-progress", role: "status", hidden: true }),
+    failure: el("p", { class: "notice notice-error cur-embed-error", role: "alert", hidden: true }),
+  };
+  parts.button.addEventListener("click", () => startEmbed(parts, run));
+  findEmbedJob(projectId).then((job) => job && !parts.button.disabled && startEmbed(parts, run));
   return el(
     "div",
     { class: "empty cur-embed-block" },
     el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("layers")),
     el("p", { text: t("ui.curation.map.empty_lead") }),
-    failure,
-    button,
+    parts.failure,
+    parts.button,
+    parts.status,
     el("p", { class: "muted cur-embed-note", text: t("ui.curation.map.empty_note") }),
   );
 }
@@ -79,18 +136,24 @@ async function queueEmbed(projectId, consent) {
 }
 
 /**
- * Embed the images of a project and wait for the job.
+ * Embed the images of a project and wait for the job; a job that is already queued or runs is followed instead
+ * of queueing another one.
  * @param {string} projectId - the project.
+ * @param {Function} [onProgress] - called with the job at each poll while it is queued or runs.
  * @returns {Promise<{done: boolean, failed: (string|null)}>} `done` when the job ended well (the findings can be
  *   read again); `failed`, the reason when the job failed.
  */
-export async function runEmbed(projectId) {
-  const job = await queueEmbed(projectId, false);
+export async function runEmbed(projectId, onProgress = null) {
+  const running = await findEmbedJob(projectId);
+  const job = running ?? (await queueEmbed(projectId, false));
   if (job === null) {
     return { done: false, failed: null };
   }
-  showToast(t("ui.curation.embed_started"), { kind: "ok" });
-  const ended = await waitForJob(job.id);
+  if (running === null) {
+    showToast(t("ui.curation.embed_started"), { kind: "ok" });
+  }
+  onProgress?.(job);
+  const ended = await waitForJob(job.id, onProgress);
   const failed = ended?.state === "failed" ? codeText(ended.error_code ?? "unknown", ended.error_params ?? {}) : null;
   return { done: ended?.state === "done", failed };
 }

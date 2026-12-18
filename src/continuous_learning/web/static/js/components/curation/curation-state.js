@@ -48,7 +48,8 @@ export function createState({ project, classes, getTasks, getTotal, signal }) {
     summary: null,
     gallery: null,
     generation: 0,
-    embedding: false,
+    embedding: null,  // the run of the embed job while it runs: every block drawn meanwhile joins it
+    embedProgress: null,
   };
 }
 

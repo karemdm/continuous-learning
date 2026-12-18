@@ -54,8 +54,9 @@ export function mapHeight(width, viewport, around = 0) {
  * @param {Function} options.onPick - called with `(ids, additive)` when points or a cluster are picked.
  * @param {Function} options.onDraft - called with the ids inside a drawn shape.
  * @param {Function} options.onEdit - called with `(index, world)` while a handle of a region moves.
- * @param {Function} options.onEmbed - called when the button of the "not embedded" state is pressed; it resolves
- *   when the embed job ended, to the reason it failed or null.
+ * @param {Function} options.onEmbed - called when the button of the "not embedded" state is pressed, or when
+ *   that state finds the job already running, with the function that shows its progress; it resolves when the
+ *   embed job ended, to the reason it failed or null.
  * @param {Function} [options.onClusters] - called when the Show clusters switch changes.
  * @param {Function} [options.onOpenGroup] - called with `{kind: "cluster", id}` to show a cluster in the gallery
  *   (a double click on a cluster, Enter on its button).
@@ -242,7 +243,7 @@ function repaint(m) {
  */
 function paintMessage(m) {
   if (m.data?.reason === "not_embedded") {
-    m.message.replaceChildren(embedBlock(m.onEmbed));
+    m.message.replaceChildren(embedBlock(m.onEmbed, m.project.id));
     return;
   }
   m.message.textContent = messageFor(m.data);
