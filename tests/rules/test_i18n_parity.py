@@ -169,6 +169,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.review.segment.",
         "ui.review.order.",
         "ui.review.reason.",
+        "ui.review.level_hint.",  # ui.review.level_hint.<all or a level> (review-filter.js)
         "ui.status.",
         "ui.sam.engine.",  # ui.sam.engine.<component> (mask-sam.js)
         "ui.components.name.",  # ui.components.name.<extra>

@@ -275,6 +275,7 @@ function levelChip(s, level) {
       class: `chip chip-level ${level === null ? "is-all" : `is-${level}`}`,
       "aria-pressed": String(s.state.level === level),
       "aria-label": value === null ? word : t("ui.review.level_count", { level: word, count: formatNumber(value) }),
+      title: t(`ui.review.level_hint.${level ?? "all"}`),
       "data-level": level ?? "all",
       onclick: () => change(s, { level }),
     },
