@@ -267,6 +267,13 @@
     </div>
     <div id="data-text-status"></div>
     <div id="data-reference"></div>
+    {#- an empty list: one sentence and the one button that helps -#}
+    <div class="library-nomatch" id="library-nomatch" hidden>
+      <p class="muted" id="library-nomatch-text" role="status"></p>
+      <button type="button" class="btn btn-primary" id="library-nomatch-action"></button>
+    </div>
+    <div id="data-grid"></div>
+    {#- after the grid, held at the bottom of the window: selecting never moves the tiles -#}
     <div class="selection-bar" id="selection-bar" role="region" aria-label="{{ t['ui.data.selection.label'] }}"
          data-i18n-aria-label="ui.data.selection.label" hidden>
       <p class="selection-count" id="selection-count" role="status"></p>
@@ -291,12 +298,6 @@
       <button type="button" class="btn btn-ghost btn-sm" id="selection-clear" hidden
               data-i18n="ui.data.selection.clear">{{ t["ui.data.selection.clear"] }}</button>
     </div>
-    {#- an empty list: one sentence and the one button that helps -#}
-    <div class="library-nomatch" id="library-nomatch" hidden>
-      <p class="muted" id="library-nomatch-text" role="status"></p>
-      <button type="button" class="btn btn-primary" id="library-nomatch-action"></button>
-    </div>
-    <div id="data-grid"></div>
   </section>
 
   <input type="file" id="file-input" multiple hidden accept=".jpg,.jpeg,.png,.bmp,.tif,.tiff,.webp">

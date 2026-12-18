@@ -261,8 +261,8 @@
 .size-control > button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--brand); font-weight: var(--weight-medium); }  /* no width change */
 
 .selection-bar {
-  position: sticky;
-  inset-block-start: 0;
+  position: sticky;  /* after the grid and held at the bottom of the window, so the tiles never move */
+  inset-block-end: var(--space-2);
   z-index: 10;
   display: flex;
   flex-wrap: wrap;
@@ -273,6 +273,7 @@
   border: 1px solid var(--brand);
   border-radius: var(--radius-md);
   background: var(--brand-soft);
+  box-shadow: var(--elev-2);
 }
 .selection-bar[hidden] { display: none; }
 .selection-count { flex: 1; min-inline-size: 8rem; margin: 0; font-size: var(--text-base); font-weight: var(--weight-medium); }
