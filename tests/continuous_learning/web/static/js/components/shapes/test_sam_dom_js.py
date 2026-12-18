@@ -109,12 +109,14 @@ def test_build_makes_the_option_strip_hidden_with_its_controls_in_order():
     const s = await build();
     return [s.options.hidden, s.options.children.map((node) => node.className.split(" ").at(-1)),
       s.signButton.getAttribute("aria-pressed"), s.acceptButton.disabled, s.discardButton.disabled,
-      s.strip.hidden, s.retryButton.hidden, s.regionButton.hidden, s.enginePicker.hidden];
+      s.strip.hidden, s.retryButton.hidden, s.regionButton.hidden, s.enginePicker.hidden,
+      s.installSlot.hidden];
     """)
     assert found == [
         True,
-        ["sam-engines", "sam-sign", "sam-accept", "sam-discard", "sam-strip", "sam-retry", "sam-region"],
-        "false", True, True, True, True, True, True,
+        ["sam-engines", "sam-sign", "sam-accept", "sam-discard", "sam-strip", "sam-install", "sam-retry",
+         "sam-region"],
+        "false", True, True, True, True, True, True, True,
     ]  # fmt: skip
 
 

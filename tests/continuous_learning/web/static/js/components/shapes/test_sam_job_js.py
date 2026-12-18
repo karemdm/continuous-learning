@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
@@ -547,3 +548,30 @@ def test_add_prompt_prepares_an_image_that_is_idle_or_failed():
     return [log.prepares.map((call) => call.ids[0]), idle.status, failed.status];
     """)
     assert found == [["i1", "i2"], "ready", "ready"]
+
+
+@needs_node
+def test_a_missing_component_is_named_with_its_install_button_and_no_try_again():
+    found = run("""
+    const answer = (body) => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => body });
+    globalThis.fetch = async (url) => answer(url === "/api/envs"
+      ? { ml: { kind: "managed", extras: [], components: [] } }
+      : { families: [{ id: "int-sam21", name: { en: "Click" }, extra: "sam", status: "needs_extra", can_install: true,
+          missing: ["sam2"], licence: { code: "Apache-2.0" } }] });
+    const s = await build();
+    s.imageId = "i1";
+    s.service.prepare = async () => {
+      throw Object.assign(new Error("missing"), { code: "component_not_installed", params: { extra: "sam" } });
+    };
+    await mod.prepare(s, false);
+    for (let n = 0; n < 6; n += 1) await settle();
+    return { status: s.status, failure: s.failure, retry: s.retryButton.hidden, slot: s.installSlot.hidden,
+      install: s.installSlot.querySelectorAll(".install-box button").length > 0 };
+    """)
+    assert found == {
+        "status": "missing",
+        "failure": "ui.sam.needs_component",
+        "retry": True,
+        "slot": False,
+        "install": True,
+    }

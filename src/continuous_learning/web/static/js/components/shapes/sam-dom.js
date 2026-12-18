@@ -28,7 +28,8 @@ export function buildSamDom(s) {
   s.strip = el("span", { class: "sam-strip", role: "status", hidden: true });
   s.retryButton = el("button", { type: "button", class: "btn btn-secondary btn-sm sam-retry", hidden: true });
   s.regionButton = el("button", { type: "button", class: "btn btn-link btn-sm sam-region", hidden: true });
-  s.options = el("div", { class: "sam-options", hidden: true }, s.enginePicker, s.signButton, s.acceptButton, s.discardButton, s.strip, s.retryButton, s.regionButton);
+  s.installSlot = el("span", { class: "sam-install", "data-sam-install": "", hidden: true });
+  s.options = el("div", { class: "sam-options", hidden: true }, s.enginePicker, s.signButton, s.acceptButton, s.discardButton, s.strip, s.installSlot, s.retryButton, s.regionButton);
   s.pillText = el("span", { class: "sam-pill-text" });
   s.pillCancel = el("button", { type: "button", class: "btn btn-ghost btn-sm sam-pill-cancel" });
   s.pillRuns = el("button", { type: "button", class: "btn btn-ghost btn-sm sam-pill-runs", hidden: true });

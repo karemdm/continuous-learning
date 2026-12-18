@@ -99,7 +99,11 @@ class SamOut(BaseModel):
 
 
 class SamEngineOut(BaseModel):
-    """A network click-to-segment can run: its component, name, licence and the family that measures it."""
+    """A network click-to-segment can run: its component, name, licence and the family that measures it.
+
+    ``extra`` is the component of the app that installs what it needs; ``installed`` is whether the ML Python
+    has it, so the picker can mark the others.
+    """
 
     component: str
     label: str
@@ -107,6 +111,8 @@ class SamEngineOut(BaseModel):
     licence: str
     research_only: bool
     default: bool
+    extra: str
+    installed: bool
 
 
 class SamEngineListOut(BaseModel):
@@ -116,15 +122,18 @@ class SamEngineListOut(BaseModel):
 
 
 @router.get("/ml/sam/engines")
-def sam_engines(components: ComponentsDep) -> SamEngineListOut:
+def sam_engines(components: ComponentsDep, devices: DevicesDep) -> SamEngineListOut:
     """List the networks of click-to-segment (the switch of the S tool), the default first.
 
     Args:
         components: the component catalogue.
+        devices: the device probe (which networks the ML Python can run).
 
     Returns:
-        One entry per network with the licence of its weights, shown next to its name in the picker.
+        One entry per network with the licence of its weights, shown next to its name in the picker, and
+        whether it is installed.
     """
+    probe = devices.get()
     engines = []
     for family, component_id in INTERACTIVE_FAMILIES.items():
         component = components.get(component_id)
@@ -136,6 +145,8 @@ def sam_engines(components: ComponentsDep) -> SamEngineListOut:
                 licence=str(component.licence.get("weights", "")),
                 research_only=bool(component.licence.get("research_only", False)),
                 default=component.id == DEFAULT_COMPONENT,
+                extra=component.extra,
+                installed=probe.ok and not probe.missing(component.requires),
             )
         )
     return SamEngineListOut(engines=engines)
