@@ -95,8 +95,8 @@
 @media (min-width: 1280px) {
   .review-filter { container: review / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
   .review-row-upper, .review-row-lower:has(> :not([hidden])) { display: contents; }
-  .review-filter > .review-status-note, .review-filter > .review-learn-first { flex: 1 1 100%; }
-  .review-filter > .review-status-note[hidden], .review-filter > .review-learn-first[hidden] { display: none; }
+  .review-filter > .review-learn-first { flex: 1 1 100%; }
+  .review-filter > .review-learn-first[hidden] { display: none; }
   .review-row-lower .review-include { flex: 1 1 auto; }
   .review-row-lower > * { order: 1; }  /* the levels follow the order menu; Show everything ends the row */
   .review-everything { order: 2; }
@@ -104,7 +104,7 @@
   .review-source { flex: 1 1 14rem; min-inline-size: 0; }
   .review-source-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .review-source > .btn { flex: none; }
-  .review-filter > .review-status-note, .review-filter > .review-learn-first { order: 3; }
+  .review-filter > .review-learn-first { order: 3; }
 }
 /* with the sidebar open the row is about 1000 px: the short name of the segment and a menu without its visible word
    make the four parts fit; the word Order stays the accessible name of the menu */

@@ -109,7 +109,7 @@ def to_suggest(entries: Mapping[str, LabelEntry | None]) -> list[str]:
     Returns:
         Their ids.
     """
-    return [image_id for image_id, entry in entries.items() if entry is None or not entry.labeled]
+    return [image_id for image_id, entry in entries.items() if entry is None or not entry.started]
 
 
 def to_check(entries: Mapping[str, LabelEntry | None]) -> list[str]:

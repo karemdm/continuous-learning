@@ -199,10 +199,9 @@
 .review-learn-first[hidden] { display: none; }
 .review-name-short { display: none; }  /* phones: the short word, so the segment is one line */
 .review-count { color: var(--text-2); font-variant-numeric: tabular-nums; }
-.review-statuses[hidden], .review-status-note[hidden], .review-include[hidden], .review-source[hidden] { display: none; }
+.review-statuses[hidden], .review-include[hidden], .review-source[hidden] { display: none; }
 .review-statuses { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
 .review-statuses .chip-status { min-block-size: var(--control-row); }
-.review-status-note { margin: 0; font-size: var(--text-sm); }
 .review-include { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--text-base); }
 .review-include > span:not(.review-include-help) { flex: 1 1 0; min-inline-size: 0; }  /* the text wraps beside the checkbox instead of dropping under it */
 .review-include-help { font-size: var(--text-sm); }

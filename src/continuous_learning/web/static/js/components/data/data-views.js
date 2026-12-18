@@ -10,7 +10,7 @@
 import { ApiError, api, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
-import { ALL, withClassIds } from "../../shell/image-filter.js";
+import { ALL, withClassIds, statusSegment } from "../../shell/image-filter.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { readQuery, withQueryKey } from "../../shell/routes.js";
@@ -40,12 +40,12 @@ function viewsPath(projectId) {
  * Give what the page is filtered by now, in the shape a view keeps.
  * @param {Object} s - the state of the page.
  * @returns {{kind: string, class_ids: string[], level: string|null, include_reference: boolean, tags: string[], tag_mode: string, search: string}}
- *   the filter; one state of the labeled images (`status`) is kept as Labeled.
+ *   the filter; a filter by states (`status`) is kept as its segment (In progress as To label).
  */
 export function filterOfPage(s) {
   const { filter } = s;
   return {
-    kind: filter.kind === "status" ? "labeled" : filter.kind,
+    kind: filter.kind === "status" ? statusSegment(filter) : filter.kind,
     class_ids: [...(filter.classIds ?? [])],
     level: filter.level ?? null,
     include_reference: Boolean(filter.includeReference),
@@ -83,7 +83,7 @@ export function sameViewFilter(first, second) {
 function pageFilter(s, filter) {
   const classIds = filter.class_ids.filter((id) => s.classes.some((item) => item.id === id));
   if (FILTER_SEGMENTS.has(filter.kind) || filter.kind === "level") {
-    return { kind: filter.kind === "status" ? "labeled" : filter.kind, classIds, level: filter.level ?? null, includeReference: filter.include_reference };
+    return { kind: filter.kind === "status" ? statusSegment(filter) : filter.kind, classIds, level: filter.level ?? null, includeReference: filter.include_reference };
   }
   if (filter.kind === "all" || filter.kind === "class") {
     return withClassIds(ALL, classIds);

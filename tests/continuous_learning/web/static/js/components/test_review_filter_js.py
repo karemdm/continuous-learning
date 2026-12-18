@@ -160,3 +160,19 @@ def test_suggestions_to_review_say_why_no_box_is_likely_and_how_the_level_is_set
     )
     assert shown["few"] == [False, "ui.boxreview.likely.too_few ui.review.likely_rule"]
     assert shown["elsewhere"] is True and shown["calibrated"] is True
+
+
+@needs_node
+def test_labeled_of_a_type_of_objects_offers_all_complete_and_no_object_and_no_note():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const { filter, segment } = make({ boxes: true });
+        filter.setCounts({ to_label: 3, to_review: 0, labeled: 5, status: { in_progress: 3, complete: 4, no_object: 1 } });
+        segment("labeled").click();
+        const chips = [...filter.element.querySelectorAll(".chip-status")];
+        return [chips.map((chip) => chip.dataset.status), chips[0].querySelector(".review-count").textContent, filter.element.querySelector(".review-status-note")];
+        """,
+    )
+    assert shown == [["all", "complete", "no_object"], "5", None]  # an image in progress is to label, not labeled

@@ -8,7 +8,7 @@
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
-import { ALL, withClassIds } from "../../shell/image-filter.js";
+import { ALL, withClassIds, statusSegment } from "../../shell/image-filter.js";
 import { WHOLE } from "../scope-bar.js";
 import { CHIPS, chipPressed, setMarks, toggleChip } from "./data-flags.js";
 import { applyReview, showFilter } from "./data-review.js";
@@ -36,7 +36,7 @@ function viewChips(s) {
   const found = [];
   const { filter } = s;
   if (FILTER_SEGMENTS.has(filter.kind) && window.matchMedia(PHONE).matches) {
-    const segment = filter.kind === "status" ? "labeled" : filter.kind;
+    const segment = filter.kind === "status" ? statusSegment(filter) : filter.kind;
     found.push({ text: t(`ui.review.segment.${segment}`), remove: () => withoutSegment(s) });
   }
   if (s.scope.task !== null) {

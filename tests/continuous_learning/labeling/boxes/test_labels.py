@@ -59,7 +59,8 @@ def test_complete_and_absent_are_stored_in_the_block_and_counted(labels, boxes_p
     block = json.loads(labels.path_of(pid, ids[1]).read_text(encoding="utf-8"))["types"]["detection"]
     assert block["complete"] is True and block["objects"] == [] and block["state"] == "labeled"
     summary = labels.summary(pid, annotation_type="detection")
-    assert (summary.labeled, summary.unlabeled, summary.complete) == (3, 1, 2)
+    # Complete and No object are labeled; the image with only a class marked absent is in progress, still to label
+    assert (summary.labeled, summary.unlabeled, summary.complete) == (2, 2, 2)
     assert labels.get(pid, ids[2], annotation_type="detection").absent == ("c003",)
     with pytest.raises(AbsentHasBoxes) as caught:
         labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5], "o1")], 1, absent=["c002"])

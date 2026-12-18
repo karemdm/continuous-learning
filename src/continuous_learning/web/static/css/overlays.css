@@ -242,7 +242,7 @@
 /* ---------- the polygon editor (components/shapes/polygon-editor.js) ----------
    The shapes are an SVG in pixels of the image; --u is one screen pixel in those units, so every line keeps its
    width in screen pixels at any zoom. A line is the class colour between a black and a white line (the outline
-   sandwich); the selected ring is --selected-on-canvas in the same sandwich, outside the outline. */
+   sandwich); a selected shape keeps the same sandwich, thicker: one frame, no ring around it. */
 
 .poly-surface {
   --k: calc(1px / var(--zoom, 1));
@@ -264,10 +264,10 @@
 .poly-white { stroke: var(--handle-fill); stroke-width: calc(var(--u) * 7); }
 .poly-black { stroke: var(--handle-ring); stroke-width: calc(var(--u) * 5); }
 .poly-line { stroke: var(--c); stroke-width: calc(var(--u) * 3); }
-.poly-ring-white { stroke: var(--handle-fill); stroke-width: calc(var(--u) * 15); }
-.poly-ring-selected { stroke: var(--selected-on-canvas); stroke-width: calc(var(--u) * 13); }
-.poly-ring-black { stroke: var(--handle-ring); stroke-width: calc(var(--u) * 9); }
-.poly-shape.is-selected > .poly-frame { stroke-width: calc(var(--u) * 4); }  /* a selected mask: one frame, no ring */
+/* a selected polygon or mask: one thicker frame, no separate ring */
+.poly-shape.is-selected .poly-white { stroke-width: calc(var(--u) * 9); }
+.poly-shape.is-selected .poly-black { stroke-width: calc(var(--u) * 7); }
+.poly-shape.is-selected .poly-line { stroke-width: calc(var(--u) * 5); }
 .poly-shape.is-hovered path.poly-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-hover-boost)); }
 .poly-shape.is-selected path.poly-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-select-boost)); }
 .poly-shape.is-dimmed { opacity: var(--overlay-dim); }

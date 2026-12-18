@@ -140,6 +140,16 @@ export function boxStatus(boxes, complete, absent = 0) {
 }
 
 /**
+ * Give the segment of the review that holds a filter by states: an image in progress is still to label, Complete and
+ * No object are labeled.
+ * @param {ImageFilter} filter - a filter of the kind `status`.
+ * @returns {"to_label"|"labeled"} the segment.
+ */
+export function statusSegment(filter) {
+  return (filter.status ?? []).includes("in_progress") ? "to_label" : "labeled";
+}
+
+/**
  * Tell whether an image of a type of boxes still belongs in a list narrowed by states (after a write: a box was
  * drawn, the image was marked complete or marked as having no object).
  * @param {ImageFilter} filter - the filter.

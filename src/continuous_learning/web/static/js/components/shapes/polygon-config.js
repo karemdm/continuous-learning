@@ -34,13 +34,10 @@ export const CHIP_MIN_HEIGHT = 24;
 
 export const CHIP_ROOM = 22;
 
-export const RING_ROOM = 13;
+export const RING_ROOM = 5;
 
 /** The stacked strokes of an outline, in screen pixels: white halo, black line, class colour (each centred). */
 const OUTLINE = { white: 7, black: 5, line: 3 };
-
-/** The selected ring: a 2 px `--selected-on-canvas` band between a black line inside and a white line outside. */
-const RING = { white: 15, selected: 13, black: 9 };
 
 /** The fill added to a hovered or a selected mask (`--mask-hover-boost`, `--mask-select-boost`), and the opacity of
  * a dimmed one (`--overlay-dim`). */

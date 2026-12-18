@@ -5,7 +5,7 @@
 
 import { api } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
-import { withClassIds } from "../../shell/image-filter.js";
+import { withClassIds, statusSegment } from "../../shell/image-filter.js";
 import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { openBoxBatch } from "../box-batch.js";
@@ -223,7 +223,7 @@ export async function createClass(s, name) {
  * @param {Object} next - the parts of the review filter to change (`segment`, `level`, `status`, `includeReference`).
  */
 export function chooseReview(s, next) {
-  const state = { segment: s.filter.kind === "status" ? "labeled" : s.filter.kind, level: s.filter.level ?? null, status: null, includeReference: s.includeHeld, order: s.order, ...next };
+  const state = { segment: s.filter.kind === "status" ? statusSegment(s.filter) : s.filter.kind, level: s.filter.level ?? null, status: null, includeReference: s.includeHeld, order: s.order, ...next };
   s.reviewFilter.set(state);
   applyReview(s, state);
 }

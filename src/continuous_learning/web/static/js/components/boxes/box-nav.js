@@ -57,6 +57,7 @@ export function showImage(s, index, image) {
   s.q("#label-name").textContent = image ? image.name : "";
   s.q("#label-name").title = image ? image.name : "";
   s.q("#label-sep").hidden = !image;
+  s.q("#label-save").hidden = !image;  // nothing is saved before an image is on screen
   s.q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
   s.selectedId = null;
   s.editor.setBoxes([]);
