@@ -179,6 +179,7 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.boxbatch.",  # ui.<boxbatch or maskbatch>.<words of the batch dialog> (box-batch.js)
         "ui.maskbatch.",
         "ui.jobs.state.",  # ui.jobs.state.<state of a job> (task-list.js)
+        "ui.hotkeys.group.",  # ui.hotkeys.group.<group of a shortcut> (shortcuts-dialog.js)
     )
     unused = sorted(
         key

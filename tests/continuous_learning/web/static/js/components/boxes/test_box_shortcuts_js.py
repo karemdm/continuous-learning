@@ -105,7 +105,7 @@ def test_the_arrows_nudge_the_selected_box_by_one_pixel_and_ten_with_shift():
 
 
 @needs_node
-def test_e_toggles_the_error_layer_only_outside_review_and_not_in_a_segmentation_type():
+def test_w_toggles_the_error_layer_while_reviewing_and_in_a_segmentation_type_too():
     shown = dom_run(
         MODULE,
         SETUP
@@ -115,16 +115,53 @@ def test_e_toggles_the_error_layer_only_outside_review_and_not_in_a_segmentation
           errorLayer: { button: { hidden: false }, toggle: () => toggled.push("errors") },
           ...over,
         });
-        const hold = (s, extra = {}) => mod.keydownHeld(s, { code: "KeyE", key: "e", repeat: false,
+        const hold = (s, extra = {}) => mod.keydownHeld(s, { code: "KeyW", key: "w", repeat: false,
           target: document.body, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...extra });
         hold(parts({}));
         hold(parts({ review: { active: () => true } }));
         hold(parts({ shaped: true }));
         hold(parts({ errorLayer: { button: { hidden: true }, toggle: () => toggled.push("hidden") } }));
+        hold(parts({}), { code: "KeyE", key: "e" });
         return toggled;
         """,
     )
-    assert shown == ["errors"]
+    # E corrects a suggestion and is the eraser: Compare never takes it
+    assert shown == ["errors", "errors", "errors"]
+
+
+@needs_node
+def test_the_label_shortcuts_are_grouped_and_a_detection_type_lists_no_brush_key():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const groups = (shaped) => {
+          const controller = new AbortController();
+          mod.registerKeys(make({ shaped, signal: controller.signal, errorLayer: { button: { hidden: false } } }));
+          const rows = hotkeys.listHotkeys();
+          controller.abort();
+          return rows;
+        };
+        const boxes = groups(false);
+        const shapes = groups(true);
+        const of = (rows, label) => rows.filter((row) => row.label === label).map((row) => row.group);
+        return {
+          missing: [...boxes, ...shapes].filter((row) => row.group === null).map((row) => row.label),
+          boxGroups: [...new Set(boxes.map((row) => row.group))].sort(),
+          shapeGroups: [...new Set(shapes.map((row) => row.group))].sort(),
+          enter: of(shapes, "Enter"),
+          w: of(boxes, "W"),
+          tools: shapes.filter((row) => row.group === "tools").map((row) => row.label),
+        };
+        """,
+    )
+    assert shown["missing"] == []
+    assert "brush" not in shown["boxGroups"] and "segment" not in shown["boxGroups"]
+    assert "boxes" in shown["boxGroups"] and "shapes" not in shown["boxGroups"]
+    assert {"shapes", "brush", "segment", "suggestions"} <= set(shown["shapeGroups"])
+    assert shown["w"] == ["view"]
+    assert set(shown["tools"]) == {"S", "R", "E", "V", "P"}
+    assert {"brush", "segment", "shapes"} <= set(shown["enter"])
 
 
 @needs_node

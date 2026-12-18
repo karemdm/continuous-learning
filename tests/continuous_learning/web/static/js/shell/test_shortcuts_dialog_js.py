@@ -61,3 +61,48 @@ def test_the_shortcuts_dialog_is_written_again_when_the_language_changes():
         """,
     )
     assert shown == {"title": "Atalhos", "meaning": "Demonstração", "close": "Fechar", "label": "Fechar"}
+
+
+@needs_node
+def test_the_shortcuts_are_grouped_in_order_with_one_row_per_key_in_a_group():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const parts = mod.groupShortcuts([
+          { label: "Enter", description: "Close the polygon", group: "shapes" },
+          { label: "?", description: "Show this list", group: null },
+          { label: "Enter", description: "Accept", group: "suggestions" },
+          { label: "Enter", description: "Add a square", group: "shapes" },
+          { label: "Enter", description: "Add a square", group: "shapes" },
+          { label: "Z", description: "Odd", group: "unknown" },
+        ]);
+        words["ui.hotkeys.group.general"] = "General";
+        words["ui.hotkeys.group.shapes"] = "Shapes";
+        await i18n.setLanguage("en", false);
+        hotkeys.registerHotkey({ codes: ["KeyQ"], label: "Q", group: "shapes", description: () => "Shape key", handler() {} });
+        mod.showShortcuts();
+        const dialog = document.body.querySelector("dialog");
+        return {
+          parts: parts.map((part) => [part.group, part.rows.map((row) => [row.label, row.meanings])]),
+          titles: dialog.querySelectorAll(".shortcuts-title").map((node) => node.textContent),
+        };
+        """,
+    )
+    assert shown["parts"] == [
+        ["general", [["?", ["Show this list"]]]],
+        ["shapes", [["Enter", ["Close the polygon", "Add a square"]]]],
+        ["suggestions", [["Enter", ["Accept"]]]],
+        ["unknown", [["Z", ["Odd"]]]],
+    ]
+    assert shown["titles"] == ["General", "Shapes"]
+
+
+def test_every_group_of_the_list_has_a_title_in_each_language():
+    source = STATIC_DIR.joinpath("js", "shell", "shortcuts-dialog.js").read_text(encoding="utf-8")
+    block = source[source.index("export const SHORTCUT_GROUPS = [") : source.index("];")]
+    groups = [part.strip(' "\n,') for part in block.split("[", 1)[1].split(",") if part.strip(' "\n,')]
+    assert "general" in groups and "suggestions" in groups
+    for lang in ("en", "pt"):
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert all(f"ui.hotkeys.group.{group}" in words for group in groups), lang

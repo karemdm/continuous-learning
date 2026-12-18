@@ -53,6 +53,17 @@ export function firstBoxHint(s, current, first = false) {
 }
 
 /**
+ * Write the line that tells the keys of the image to a screen reader: the keys of the suggestion while one is
+ * selected (A or Enter accept, E correct, X reject), the keys of drawing the rest of the time.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+export function paintCanvasKeys(s) {
+  if (s.canvasKeys) {
+    s.canvasKeys.textContent = s.say(s.review?.active() === true ? "ui.boxes.review_keys" : "ui.boxes.canvas_keys");
+  }
+}
+
+/**
  * Draw the strip above the image: the state and count, the selected box, the suggested box with its answers, or the
  * image kept to measure.
  * @param {Object} s - the state of the screen (`createState`).
@@ -75,6 +86,7 @@ export function paintStrip(s) {
   paintCheckNote(s, box || !image || (held && !s.review.revealed(image.id)) ? null : s.review.selected());
   paintCopy(s);  // the button of the bar and the line that says a copy is not saved yet
   paintCopyPick(s);
+  paintCanvasKeys(s);
   if (!image) {
     holder.replaceChildren();
     s.info.update(null);

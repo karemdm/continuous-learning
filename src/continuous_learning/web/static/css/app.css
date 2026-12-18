@@ -347,6 +347,8 @@ span.chip, .badge {
 .shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); align-items: center; margin: 0; }
 .shortcuts dt { justify-self: start; }
 .shortcuts dd { margin: 0; }
+.shortcuts-group + .shortcuts-group { margin-block-start: var(--space-4); }
+.shortcuts-title { margin: 0 0 var(--space-2); font-size: var(--text-md); font-weight: var(--weight-strong); }
 
 /* the help of the top bar: short sections with a small heading, prose capped for reading */
 .help-body { max-inline-size: 72ch; }

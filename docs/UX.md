@@ -1121,7 +1121,12 @@ label: it changes no count of Overview, no support and no export.
   a class with the same picker. Recorded as `human` with `via: batch`. A quiet note: "Labeling a selection is fast;
   check that the images really are the same class." Projects of boxes and classes only; segmentation has no grid labelling.
 - The `?` dialog lists only the shortcuts that work on the page on screen: on Label the letters search the classes, so
-  "g d Go to Data" and the other `g` sequences are not listed there (they work on the other pages).
+  "g d Go to Data" and the other `g` sequences are not listed there (they work on the other pages). On the Label of
+  boxes and shapes the list is grouped (General, Images, Classes, Tools, Boxes or Shapes, Brush and eraser, Click to
+  segment, Suggestions, View), only with the keys of the type on screen; within a group a key has one row, its
+  meanings in each mode side by side. **Compare with mN** over the image is `W`, a key no other Label action uses.
+  The keys line that a screen reader reads with the image follows the mode: with a suggestion selected it gives A or
+  Enter accept, E correct and X reject.
 - Under the file name Label shows "Image 1 of 1,346 · 1,888 × 1,272 px": position and dimensions are separated by a
   middle dot, so "1.346 1.888" is never read as one number in pt.
 - After the model exists, the panel shows **"Looks like"**: the 3 nearest labelled examples.

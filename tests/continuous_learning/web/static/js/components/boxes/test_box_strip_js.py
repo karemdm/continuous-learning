@@ -81,6 +81,28 @@ def test_the_first_box_hint_is_shown_until_it_was_seen_and_has_a_short_form():
 
 
 @needs_node
+def test_the_keys_line_of_the_image_follows_the_mode():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const lines = [false, true].map((active) => {
+          const s = make({ canvasKeys: document.createElement("p"), review: { active: () => active } });
+          mod.paintCanvasKeys(s);
+          return s.canvasKeys.textContent;
+        });
+        mod.paintCanvasKeys(make({ review: { active: () => true } }));
+        // the line is first written while the screen is built, before the review exists
+        const early = make({ canvasKeys: document.createElement("p"), review: null });
+        mod.paintCanvasKeys(early);
+        lines.push(early.canvasKeys.textContent);
+        return lines;
+        """,
+    )
+    assert shown == ["ui.boxes.canvas_keys", "ui.boxes.review_keys", "ui.boxes.canvas_keys"]
+
+
+@needs_node
 def test_the_check_note_appears_for_a_flagged_box_and_goes_when_it_is_gone():
     shown = dom_run(
         MODULE,

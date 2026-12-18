@@ -215,7 +215,8 @@ export function drawingKeys(s) {
 export function segmentKeys(s) {
   const sam = s.editor.sam;
   return [
-    { ...pageKey("box.sam"), description: () => t("ui.sam.keys.tool"), handler: () => setTool(s, "segment") },
+    { ...pageKey("box.sam"), group: "tools", description: () => t("ui.sam.keys.tool"),
+      handler: () => setTool(s, "segment") },
     { match: (event) => isEnter(event) && !event.shiftKey && sam.hasCandidates() && !isTypingTarget(event.target), label: "Enter", description: () => t("ui.sam.keys.accept"), handler: () => sam.accept() },
     { ...keyMatch("box.sam_remove_last", () => sam.busy()), description: () => t("ui.sam.keys.remove_last"), handler: () => sam.removeLast() },
     { ...keyMatch("box.candidates", () => sam.active()), description: () => t("ui.sam.keys.candidates"), handler: (event) => sam.walk(event.code === "Period" ? 1 : -1) },
@@ -231,8 +232,10 @@ export function segmentKeys(s) {
 export function brushKeys(s) {
   const brush = s.editor.brush;
   return [
-    { ...pageKey("box.brush"), description: () => t("ui.brush.keys.brush"), handler: () => setTool(s, "brush") },
-    { ...keyMatch("box.eraser", () => !s.review.active()), description: () => t("ui.brush.keys.eraser"), handler: () => setTool(s, s.editor.tool() === "eraser" ? "brush" : "eraser") },
+    { ...pageKey("box.brush"), group: "tools", description: () => t("ui.brush.keys.brush"),
+      handler: () => setTool(s, "brush") },
+    { ...keyMatch("box.eraser", () => !s.review.active()), group: "tools",
+      description: () => t("ui.brush.keys.eraser"), handler: () => setTool(s, s.editor.tool() === "eraser" ? "brush" : "eraser") },
     // by the character typed: on a Brazilian keyboard `[` and `]` are not where the US keys are
     { ...keyMatch("box.brush_size", () => brush.active()), description: () => t("ui.brush.keys.size"), handler: (event) => brush.resize(event.key === "]" || event.key === "}", event.shiftKey) },
     { ...pageKey("box.holes"), description: () => t("ui.brush.keys.holes"), handler: () => brush.fillHoles() },
@@ -265,7 +268,8 @@ export function fixKeys(s) {
  */
 export function polygonKeys(s) {
   return [
-    { ...pageKey("box.polygon"), description: () => t("ui.shapes.keys.polygon"), handler: () => setTool(s, "polygon") },
+    { ...pageKey("box.polygon"), group: "tools", description: () => t("ui.shapes.keys.polygon"),
+      handler: () => setTool(s, "polygon") },
     { ...pageKey("box.mode"), description: () => t("ui.shapes.keys.mode"), handler: () => toggleMode(s) },
     { ...pageKey("box.points"), description: () => t("ui.shapes.keys.points"), handler: (event) => walkPoint(s, event) },
   ];
@@ -291,53 +295,98 @@ export function fixing(s) {
 }
 
 /**
- * Register the shortcuts of the screen (the more specific ones of a segmentation type come first).
+ * Put shortcuts in a group of the shortcuts list (`shortcuts-dialog.js`); one that names its own group
+ * keeps it.
+ * @param {string} group - the group.
+ * @param {Object[]} list - the shortcuts.
+ * @returns {Object[]} the shortcuts, each with its group.
+ */
+function inGroup(group, list) {
+  return list.map((item) => ({ group, ...item }));
+}
+
+/**
+ * Register the shortcuts of the screen (the more specific ones of a segmentation type come first), each in
+ * its group of the shortcuts list.
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function registerKeys(s) {
+  const shapes = s.shaped ? "shapes" : "boxes";
   registerScopedHotkeys(
     [
-      ...(s.shaped ? fixKeys(s) : []),
-      ...(s.shaped ? [...segmentKeys(s), ...brushKeys(s), ...drawingKeys(s)] : []),
-      { ...keyMatch("box.accept_all", () => s.review.acceptable() > 0), description: () => s.say("ui.boxes.keys.review_accept_all"), handler: () => s.threshold.askAcceptAll() },
-      { ...pageKey("box.threshold_less"), description: () => s.say("ui.boxes.keys.threshold"), handler: () => s.threshold.step(-1) },
-      { ...pageKey("box.threshold_more"), description: () => s.say("ui.boxes.keys.threshold_more"), handler: () => s.threshold.step(1) },
-      { match: (event) => s.review.active() && (keyIs("label.accept", event) || (isEnter(event) && !event.shiftKey && enter(s) === "accept")), label: "A / Enter", description: () => s.say("ui.boxes.keys.review_accept"), handler: () => answerSuggestion(s, false) },
-      { ...keyMatch("box.correct", () => s.review.active()), description: () => s.say("ui.boxes.keys.review_correct"), handler: () => s.review.setEditing(!s.review.editing()) },
-      { ...keyMatch("box.reject", () => s.review.active()), description: () => s.say("ui.boxes.keys.review_reject"), handler: () => answerSuggestion(s, true) },
-      { ...pageKey("box.select"), description: () => s.say("ui.boxes.keys.select"), handler: () => setTool(s, "select") },
-      ...(s.shaped ? polygonKeys(s) : [{ ...pageKey("box.box"), description: () => s.say("ui.boxes.keys.box"), handler: () => setTool(s, "box") }]),
+      ...(s.shaped ? inGroup("suggestions", fixKeys(s)) : []),
+      ...(s.shaped ? [...inGroup("segment", segmentKeys(s)), ...inGroup("brush", brushKeys(s))] : []),
+      ...(s.shaped ? inGroup(shapes, drawingKeys(s)) : []),
+      ...inGroup("suggestions", [
+        { ...keyMatch("box.accept_all", () => s.review.acceptable() > 0), description: () => s.say("ui.boxes.keys.review_accept_all"), handler: () => s.threshold.askAcceptAll() },
+        { ...pageKey("box.threshold_less"), description: () => s.say("ui.boxes.keys.threshold"), handler: () => s.threshold.step(-1) },
+        { ...pageKey("box.threshold_more"), description: () => s.say("ui.boxes.keys.threshold_more"), handler: () => s.threshold.step(1) },
+        { match: (event) => s.review.active() && (keyIs("label.accept", event) || (isEnter(event) && !event.shiftKey && enter(s) === "accept")), label: "A / Enter", description: () => s.say("ui.boxes.keys.review_accept"), handler: () => answerSuggestion(s, false) },
+        { ...keyMatch("box.correct", () => s.review.active()), description: () => s.say("ui.boxes.keys.review_correct"), handler: () => s.review.setEditing(!s.review.editing()) },
+        { ...keyMatch("box.reject", () => s.review.active()), description: () => s.say("ui.boxes.keys.review_reject"), handler: () => answerSuggestion(s, true) },
+      ]),
+      ...inGroup("tools", [
+        { ...pageKey("box.select"), description: () => s.say("ui.boxes.keys.select"), handler: () => setTool(s, "select") },
+      ]),
+      ...(s.shaped ? inGroup(shapes, polygonKeys(s)) : inGroup("tools", [{ ...pageKey("box.box"), description: () => s.say("ui.boxes.keys.box"), handler: () => setTool(s, "box") }])),
       // the behaviour of H (tap to hide or show every shape, hold to peek) is in the key listeners below; this row only lists it
-      { ...pageKey("box.hide"), description: () => s.say("ui.boxes.keys.hide_all"), handler: listedOnly },
-      { ...pageKey("box.class"), description: () => s.say("ui.boxes.keys.class"), handler: (event) => pickClassKey(s, event) },
-      { ...pageKey("label.search"), description: () => t("ui.label.keys.search"), handler: () => s.picker.focusSearch() },
-      { match: (event) => isEnter(event) && !event.shiftKey && enter(s) === "add", label: "Enter", description: () => s.say("ui.boxes.keys.add"), handler: () => s.editor.addAtCentre(visible(s)) },
-      { ...keyMatch("box.nudge", (event) => !event.ctrlKey && (s.editor.selected() !== null || s.review.editing())), description: () => s.say("ui.boxes.keys.nudge"), handler: (event) => nudgeKey(s, event) },
-      { ...keyMatch("box.resize", () => !s.shaped && (s.editor.selected() !== null || s.review.editing())), description: () => s.say("ui.boxes.keys.resize"), handler: (event) => resizeKey(s, event) },
-      { ...pageKey("label.previous"), description: () => t("ui.label.keys.previous"), handler: () => s.queue.move(-1) },
-      { ...pageKey("label.next"), description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
-      { ...pageKey("label.first"), description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
-      { ...pageKey("label.last"), description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
-      { match: (event) => event.code === "Tab" && canWalk(s, event), label: "Tab", description: () => s.say("ui.boxes.keys.walk"), handler: (event) => walkKey(s, event) },
-      { ...pageKey("box.delete"), description: () => s.say("ui.boxes.keys.delete"), handler: () => deleteSelection(s) },
-      { ...pageKey("label.undo"), description: () => t("ui.label.keys.undo"), handler: () => travel(s, true) },
-      { ...pageKey("box.redo"), match: (event) => keyIs("box.redo", event) || keyIs("box.redo_y", event), description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
-      { codes: ["Escape"], label: "Esc", description: () => s.say("ui.boxes.keys.escape"), handler: () => escapeKey(s) },
-      { ...keyMatch("label.confirm", () => isChecking(s)), description: () => s.say("ui.boxes.keys.confirm"), handler: () => confirmCheck(s) },
-      copyKey(s),
-      copyPickKey(s),
-      flagKey(s),
-      noteKey(s),
-      ...FLAG_NAMES.map((name) => flagToggle(s, name)),
-      { ...pageKey("box.fill"), description: () => s.say("ui.boxes.keys.fill"), handler: () => cycleFill(s) },
-      { ...keyMatch("label.newer", () => s.reviewFilter.newer() !== null), description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },
-      { ...pageKey("box.not_here"), description: () => s.say("ui.boxes.keys.not_here"), handler: () => toggleAbsent(s, s.currentId) },
-      { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: "Ctrl / ⌘ + Enter", description: () => s.say("ui.boxes.keys.complete"), handler: () => toggleComplete(s, true) },
-      { ...pageKey("box.type"), description: () => s.say("ui.boxes.keys.type"), handler: () => nextType(s) },
-      { ...pageKey("label.zoom_in"), description: () => t("ui.label.keys.zoom_in"), handler: () => s.canvas.zoomBy(1) },
-      { ...pageKey("label.zoom_out"), description: () => t("ui.label.keys.zoom_out"), handler: () => s.canvas.zoomBy(-1) },
-      { ...pageKey("box.fit"), description: () => t("ui.label.keys.fit"), handler: () => s.canvas.fit() },
-      { ...pageKey("box.full"), description: () => t("ui.label.keys.full"), handler: () => toggleFull() },
+      ...inGroup("view", [
+        { ...pageKey("box.hide"), description: () => s.say("ui.boxes.keys.hide_all"), handler: listedOnly },
+      ]),
+      ...inGroup("classes", [
+        { ...pageKey("box.class"), description: () => s.say("ui.boxes.keys.class"), handler: (event) => pickClassKey(s, event) },
+        { ...pageKey("label.search"), description: () => t("ui.label.keys.search"), handler: () => s.picker.focusSearch() },
+      ]),
+      ...inGroup(shapes, [
+        { match: (event) => isEnter(event) && !event.shiftKey && enter(s) === "add", label: "Enter", description: () => s.say("ui.boxes.keys.add"), handler: () => s.editor.addAtCentre(visible(s)) },
+        { ...keyMatch("box.nudge", (event) => !event.ctrlKey && (s.editor.selected() !== null || s.review.editing())), description: () => s.say("ui.boxes.keys.nudge"), handler: (event) => nudgeKey(s, event) },
+        ...(s.shaped ? [] : [{ ...keyMatch("box.resize", () => !s.shaped && (s.editor.selected() !== null || s.review.editing())), description: () => s.say("ui.boxes.keys.resize"), handler: (event) => resizeKey(s, event) }]),
+      ]),
+      ...inGroup("images", [
+        { ...pageKey("label.previous"), description: () => t("ui.label.keys.previous"), handler: () => s.queue.move(-1) },
+        { ...pageKey("label.next"), description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
+        { ...pageKey("label.first"), description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
+        { ...pageKey("label.last"), description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
+      ]),
+      ...inGroup(shapes, [
+        { match: (event) => event.code === "Tab" && canWalk(s, event), label: "Tab", description: () => s.say("ui.boxes.keys.walk"), handler: (event) => walkKey(s, event) },
+        { ...pageKey("box.delete"), description: () => s.say("ui.boxes.keys.delete"), handler: () => deleteSelection(s) },
+      ]),
+      ...inGroup("general", [
+        { ...pageKey("label.undo"), description: () => t("ui.label.keys.undo"), handler: () => travel(s, true) },
+        { ...pageKey("box.redo"), match: (event) => keyIs("box.redo", event) || keyIs("box.redo_y", event), description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
+        { codes: ["Escape"], label: "Esc", description: () => s.say("ui.boxes.keys.escape"), handler: () => escapeKey(s) },
+      ]),
+      ...inGroup("images", [
+        { ...keyMatch("label.confirm", () => isChecking(s)), description: () => s.say("ui.boxes.keys.confirm"), handler: () => confirmCheck(s) },
+        copyKey(s),
+        copyPickKey(s),
+        flagKey(s),
+        noteKey(s),
+      ]),
+      ...inGroup(shapes, FLAG_NAMES.map((name) => flagToggle(s, name))),
+      ...inGroup("view", [
+        { ...pageKey("box.fill"), description: () => s.say("ui.boxes.keys.fill"), handler: () => cycleFill(s) },
+      ]),
+      ...inGroup("suggestions", [
+        { ...keyMatch("label.newer", () => s.reviewFilter.newer() !== null), description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },
+      ]),
+      ...inGroup("classes", [
+        { ...pageKey("box.not_here"), description: () => s.say("ui.boxes.keys.not_here"), handler: () => toggleAbsent(s, s.currentId) },
+      ]),
+      ...inGroup("images", [
+        { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: "Ctrl / ⌘ + Enter", description: () => s.say("ui.boxes.keys.complete"), handler: () => toggleComplete(s, true) },
+        { ...pageKey("box.type"), description: () => s.say("ui.boxes.keys.type"), handler: () => nextType(s) },
+      ]),
+      ...inGroup("view", [
+        { ...pageKey("label.zoom_in"), description: () => t("ui.label.keys.zoom_in"), handler: () => s.canvas.zoomBy(1) },
+        { ...pageKey("label.zoom_out"), description: () => t("ui.label.keys.zoom_out"), handler: () => s.canvas.zoomBy(-1) },
+        { ...pageKey("box.fit"), description: () => t("ui.label.keys.fit"), handler: () => s.canvas.fit() },
+        // W (Compare with the model) is handled by the key listeners below; this row only lists it
+        { ...pageKey("box.errors"), when: () => !s.errorLayer.button.hidden, description: () => s.say("ui.boxes.keys.errors"),
+          handler: listedOnly },
+        { ...pageKey("box.full"), description: () => t("ui.label.keys.full"), handler: () => toggleFull() },
+      ]),
     ],
     s.signal,
   );
@@ -380,7 +429,7 @@ export function keydownHeld(s, event) {
       s.toolBeforeSpace = s.editor.tool();
       setTool(s, "pan");
     }
-  } else if (keyIs("box.errors", event) && !s.shaped && !event.repeat && !s.review.active() && !s.errorLayer.button.hidden) {
+  } else if (keyIs("box.errors", event) && !event.repeat && !s.errorLayer.button.hidden) {
     s.errorLayer.toggle();
   } else if (keyIs("box.hide", event) && !event.repeat) {
     s.hideKey = { was: s.shapes.allHidden(), at: Date.now() };
