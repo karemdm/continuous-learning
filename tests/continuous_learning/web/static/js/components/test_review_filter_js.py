@@ -175,4 +175,8 @@ def test_labeled_of_a_type_of_objects_offers_all_complete_and_no_object_and_no_n
         return [chips.map((chip) => chip.dataset.status), chips[0].querySelector(".review-count").textContent, filter.element.querySelector(".review-status-note")];
         """,
     )
-    assert shown == [["all", "complete", "no_object"], "5", None]  # an image in progress is to label, not labeled
+    assert shown == [
+        ["all", "complete", "no_object"],
+        "5",
+        None,
+    ]  # an image in progress is to label, not labeled

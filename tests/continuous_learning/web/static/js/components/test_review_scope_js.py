@@ -24,7 +24,7 @@ def test_open_in_label_of_the_viewer_opens_that_image_among_every_image_of_its_t
         '   .concat([reviewSegment({kind: "status", status: ["in_progress"]})]),'
         ' askedImage({segment: null, imageId: "i1"}), askedImage(null)]',
     )
-    assert first == "all" and review == ["labeled", None, None, "review", "to_label"]  # in progress is to label
+    assert first == "all" and review == ["labeled", None, None, "review", "to_label"]  # in progress: to label
     assert image == {"id": "i1", "index": 0} and none is None
     lightbox = read_static("js", "components", "lightbox.js")
     assert 'hidden: !openInLabel, text: t("ui.data.lightbox.open_in_label")' in lightbox

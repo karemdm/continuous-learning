@@ -425,7 +425,7 @@ class LabelQueries(BoxLabels):
             annotation_type: the annotation type.
 
         Returns:
-            The revision, by id, of the images of the project labeled in the annotation type (not in progress).
+            The revision, by id, of the labeled images of the project in the annotation type.
 
         Raises:
             ProjectNotFound: if there is no such project.
