@@ -33,7 +33,7 @@ function startAdd(state) {
   if (state.offerMasks) {
     writeSetting(MASKS_KEY, state.masks.checked ? "on" : "off");
   }
-  const values = { ...state.fields.values(), detect_masks: state.offerMasks && state.masks.checked };
+  const values = { ...state.fields.values(), detect_masks: !state.offerMasks || state.masks.checked };  // not asked: masks stay apart
   window.setTimeout(() => state.onStart(values), 0);
   return undefined;
 }

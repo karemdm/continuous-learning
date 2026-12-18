@@ -100,7 +100,7 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
     type: project.type,
     kind: readSetting(KIND_KEY, "folder") === "csv" ? "csv" : "folder",
     path: "",
-    detectMasks: offersMasks(project) && readSetting(MASKS_KEY, "on") !== "off",  // a project without segmentation is not asked
+    detectMasks: !offersMasks(project) || readSetting(MASKS_KEY, "on") !== "off",  // not asked: masks stay apart
     stripPrefix: false,
   };
   state.path = readSetting(PATH_KEYS[state.kind], "") ?? "";

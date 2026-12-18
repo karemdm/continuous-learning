@@ -100,7 +100,7 @@ def test_the_mask_choice_can_be_turned_off_or_left_out_of_the_dialog():
         return [started.map((v) => v.detect_masks), offered, localStorage.getItem("cl.import_folder_masks")];
         """
     )
-    assert dom_run(MODULE, code) == [[False, False], None, "off"]
+    assert dom_run(MODULE, code) == [[False, True], None, "off"]  # not asked: the masks stay apart
 
 
 @needs_node
