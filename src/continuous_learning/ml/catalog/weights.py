@@ -143,6 +143,11 @@ def consent_error(
         size + sum(code_bytes(workspace_root, component) for component in coded),
         ", ".join(dict.fromkeys(licences)),
         terms.licence_url() if terms else "",
+        " + ".join(
+            f"{component.name.get('en', component.id)} {variant.label}"
+            for component, variant in parts
+            if component.id in named
+        ),
     )
 
 

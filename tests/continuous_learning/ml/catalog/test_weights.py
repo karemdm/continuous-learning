@@ -271,3 +271,11 @@ def test_a_download_that_would_not_fit_is_refused_before_any_byte(tmp_path, comp
     with pytest.raises(DiskSpaceLow):
         ensure_weights(tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, hub)
     assert not (tmp_path / "ws" / "cache" / "weights").exists()
+
+
+def test_the_consent_names_the_components_as_the_person_knows_them(tmp_path):
+    parts = variant_parts(Components(), Families().get("det-matching-ntt").variants[0])
+    with pytest.raises(WeightsConsentRequired) as raised:
+        require_consent_all(tmp_path, parts, consent=False)
+    label = raised.value.params["label"]
+    assert label.count(" + ") == 1 and "dinov2" not in label and "vits14" not in label

@@ -160,6 +160,23 @@ export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKe
 }
 
 /**
+ * Pick the note under the choices.
+ * @param {string} purpose - the purpose chosen.
+ * @param {boolean} keepsNone - true when the number picked leaves nothing to measure.
+ * @param {number} perClass - the examples per class picked: at 1 there is nothing left to lower.
+ * @returns {string} the text of the note.
+ */
+export function purposeNote(purpose, keepsNone, perClass) {
+  if (purpose === "teach_all") {
+    return t("ui.labeled.purpose.teach_all.warning");
+  }
+  if (keepsNone) {
+    return t(perClass <= 1 ? "ui.labeled.purpose.keep_none_one" : "ui.labeled.purpose.keep_none");
+  }
+  return t("ui.labeled.purpose.hidden_note");
+}
+
+/**
  * Write the texts and the counts for the current choice.
  * @param {Object} c - the choice, the counts and the elements of the chooser.
  */
@@ -176,7 +193,7 @@ function paintPurpose(c) {
   numberField.hidden = purpose !== "teach_some";
   const split = splitCounts(c.totals, purpose, c.perClass, c.limit, c.teachKeys, c.sets);
   const keepsNone = purpose === "teach_some" && split.reference === 0 && split.taught > 0;  // the number picked leaves nothing to measure
-  note.textContent = purpose === "teach_all" ? t("ui.labeled.purpose.teach_all.warning") : keepsNone ? t("ui.labeled.purpose.keep_none") : t("ui.labeled.purpose.hidden_note");
+  note.textContent = purposeNote(purpose, keepsNone, c.perClass);
   total.textContent = t("ui.labeled.purpose.total", {
     taught: t("ui.labeled.purpose.teach_count", { count: split.taught }),
     reference: t("ui.labeled.purpose.keep_count", { count: split.reference }),

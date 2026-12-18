@@ -1,0 +1,1 @@
+- Data: the preview of a class folder import no longer says "0 masks", the examples-per-class advice does not ask to lower a value of 1, the pt text of "Use as examples" fits one image, the segmentation export is named "YOLO-seg" like the import, and the download question names the model as the person knows it instead of "dinov2 vits14".
