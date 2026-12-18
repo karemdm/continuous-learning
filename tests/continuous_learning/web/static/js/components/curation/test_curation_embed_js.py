@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
@@ -197,3 +198,36 @@ def test_a_second_block_joins_the_run_of_the_first_and_takes_its_progress():
         """,
     )
     assert shown == {"same": True, "reloads": 1, "first": 0, "second": 1, "left": None}
+
+
+@needs_node
+def test_a_missing_component_is_named_in_the_block_with_its_install_button_and_no_toast():
+    shown = dom_run(
+        MODULE,
+        """
+        const answer = (status, body) => ({ status, ok: status < 400, headers: { get: () => null }, json: async () => body });
+        const ml = { kind: "managed", extras: [], components: [{ id: "ml", licences: ["Apache-2.0"], source: "" }] };
+        const families = [{ id: "f1", name: { en: "Net" }, extra: "ml", status: "needs_extra", can_install: true, missing: ["torch"], licence: { code: "Apache-2.0" } }];
+        globalThis.fetch = async (url, options = {}) => {
+          if (options.method === "POST") return answer(409, { code: "component_not_installed", params: { extra: "ml", component: "dinov2" } });
+          if (url === "/api/envs") return answer(200, { ml });
+          if (url === "/api/families") return answer(200, { families });
+          return answer(200, { jobs: [] });
+        };
+        const s = { project: { id: "p1" }, embedding: null, embedProgress: null };
+        const block = mod.embedBlock((onProgress) => mod.joinEmbed(s, onProgress, async () => {}), "p1");
+        await tick();
+        block.querySelector("button.cur-embed").click();
+        for (let n = 0; n < 8; n += 1) await tick();
+        const needs = block.querySelector("[data-needs-component]");
+        return { hidden: needs.hidden, text: needs.querySelector("p").textContent, install: needs.querySelectorAll(".install-box button").length > 0,
+          alert: block.querySelector("[role=alert]").hidden, toasts: document.querySelectorAll(".toast").length };
+        """,
+    )
+    assert shown == {
+        "hidden": False,
+        "text": "ui.curation.needs_component",
+        "install": True,
+        "alert": True,
+        "toasts": 0,
+    }

@@ -5,6 +5,7 @@
  * @module components/components-available
  */
 
+import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { localized } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
@@ -12,6 +13,17 @@ import { createInstallBox } from "./install-extra.js";
 
 /** The families shown in a line before "and N more". */
 const SHOWN_FAMILIES = 3;
+/** Names of the extras for a person; an extra that is not here shows under its own id. */
+const KNOWN_EXTRAS = ["ml", "sam", "mobilesam", "samhq", "onnx", "dfine", "deimv2", "owl", "seggpt", "rfdetr", "segtrain", "segformer", "maskrcnn", "openclip"];
+
+/**
+ * Give the name a person sees for an extra.
+ * @param {string} extra - the extra id.
+ * @returns {string} the plain name, or the id when the extra has none.
+ */
+export function componentName(extra) {
+  return KNOWN_EXTRAS.includes(extra) ? t(`ui.components.name.${extra}`) : extra;
+}
 
 /**
  * Pick the components that are not installed, with the families that need each one.
@@ -85,6 +97,39 @@ export function licenceLine(facts) {
 }
 
 /**
+ * Describe a component for its install dialog: its name, the licences of what it installs and the families that
+ * use it here.
+ * @param {{extra: string, families: Array<Object>}} item - see `availableComponents`.
+ * @param {{licences: Array<string>}} facts - see `componentFacts`.
+ * @param {Function} nameOf - gives the name a person sees for a component.
+ * @returns {{name: string, licences: Array<string>, families: Array<string>}} the `component` of `createInstallBox`.
+ */
+function installedAs(item, facts, nameOf) {
+  return { name: nameOf(item.extra), licences: facts.licences, families: runnable(item.families).map((family) => localized(family.name)) };
+}
+
+/**
+ * Make the Install button of one component where something needs it (the same dialog and job as Settings >
+ * Components).
+ * @param {string} extra - the component.
+ * @param {Object} options - how it works.
+ * @param {Function} options.onInstalled - called when the installation ended and the component is ready.
+ * @param {AbortSignal} [options.signal] - stops following the job when the page is left.
+ * @returns {Promise<HTMLElement|null>} the install box, or null when the component is installed, no family needs
+ *   it or the components cannot be read.
+ */
+export async function componentInstallBox(extra, { onInstalled, signal }) {
+  try {
+    const [envs, families] = await Promise.all([api("/api/envs", { quiet: true }), api("/api/families", { quiet: true })]);
+    const item = availableComponents(envs.ml, families.families ?? []).find((found) => found.extra === extra);
+    const component = item ? installedAs(item, componentFacts(envs.ml, extra), componentName) : null;
+    return component ? createInstallBox({ family: item.missing, onInstalled, signal, component }) : null;
+  } catch {
+    return null;  // the line above the box still names the component
+  }
+}
+
+/**
  * Draw one component that is not installed.
  * @param {{extra: string, families: Array<Object>, missing: Object}} item - see `availableComponents`.
  * @param {Object} env - the `ml` part of `GET /api/envs` (the licences and source of the component).
@@ -96,7 +141,7 @@ export function licenceLine(facts) {
  */
 function availableRow(item, env, { nameOf, reload, signal }) {
   const facts = componentFacts(env, item.extra);
-  const component = { name: nameOf(item.extra), licences: facts.licences, families: runnable(item.families).map((family) => localized(family.name)) };
+  const component = installedAs(item, facts, nameOf);
   return el(
     "li",
     { class: "storage-row component-row", "data-extra": item.extra, "data-available": "" },

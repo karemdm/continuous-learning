@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 
 from continuous_learning.core.errors import AppError, Params
+from continuous_learning.core.errors_install import component_names
 
 
 class WorkerCrashed(AppError):
@@ -188,7 +189,12 @@ class ComponentNotInstalled(AppError):
     def __init__(self, component: str, extra: str, missing: Sequence[str]) -> None:
         super().__init__(
             "component_not_installed",
-            {"component": component, "extra": extra, "missing": ", ".join(missing)},
+            {
+                "component": component,
+                "extra": extra,
+                "name": component_names(extra),
+                "missing": ", ".join(missing),
+            },
         )
 
 
