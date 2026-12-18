@@ -17,7 +17,7 @@ import { sectionHref, setCurrentProject } from "../shell/current-project.js";
 import { BOX_TYPES, SHAPE_TYPES, typePath } from "../shell/types.js";
 import { describeClass } from "./class-describe.js";
 import { listenToDrag } from "./class-drag.js";
-import { chooseClassToMoveTo, objectNoun } from "./class-move.js";
+import { chooseClassToMoveTo, moveWords } from "./class-move.js";
 import { classRow } from "./class-row.js";
 import { chooseColor } from "./color-dialog.js";
 
@@ -323,7 +323,7 @@ async function remove(s, item) {
   const used = used_by[item.id] ?? 0;
   const kept = kept_by[item.id] ?? 0;
   if (used > 0) {
-    const objects = objectNoun(s.project.type) !== "";  // the list of classes then counts boxes or shapes too
+    const { objects } = moveWords(s.project.type);  // the list of classes then counts boxes or shapes too
     askToMove(s, item, { used, kept, objects: objects_by[item.id] ?? 0 }, objects ? objects_by : used_by);
   } else {
     confirmDelete(s, item, kept);
@@ -353,19 +353,19 @@ function showImages(s, item) {
  */
 function askToMove(s, item, { used, kept, objects }, counts) {
   const { project, classes } = s;
-  const noun = objectNoun(project.type);  // a type of objects counts and moves its boxes or shapes
-  const count = noun ? objects : used;
+  const words = moveWords(project.type);  // a type of objects counts and moves its boxes or shapes
+  const count = words.objects ? objects : used;
   const actions = [{ label: t("ui.class.in_use_show"), kind: "secondary", onClick: () => showImages(s, item) }];
   if (classes.length > 1) {
     actions.push({
-      label: t(`ui.class.in_use_move${noun}`, { count }),
+      label: t(words.move, { count }),
       kind: "primary",
       onClick: () => chooseClassToMoveTo({ projectId: project.id, type: project.type, from: item, count, classes, counts, onDone: () => remove(s, item) }),
     });
   }
   openDialog({
     title: t("ui.class.in_use_title", { name: item.name }),
-    body: el("div", { class: "form" }, el("p", { text: t(`ui.class.in_use_body${noun}`, { name: item.name, count }) }), ...keptNote(item, kept)),
+    body: el("div", { class: "form" }, el("p", { text: t(words.body, { name: item.name, count }) }), ...keptNote(item, kept)),
     actions,
   });
 }
