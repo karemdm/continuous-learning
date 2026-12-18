@@ -577,3 +577,17 @@ def test_tasks_and_jobs_count_the_open_notes_of_their_images(client, two):
     jobs = client.get(f"/api/projects/{two}/tasks/1/jobs").json()["jobs"]
     assert [job["notes"] for job in jobs] == [2, 0, 0]
     assert [task["notes"] for task in tasks_of(client, two)] == [2, 0]
+
+
+def test_the_tasks_and_jobs_of_a_project_without_classification_count_in_its_own_type(
+    client, tmp_path, dataset
+):
+    boxes = client.post("/api/projects", json={"name": "Boxes", "types": ["detection"]}).json()["id"]
+    import_folder(client, boxes, make_folder(tmp_path, dataset, "a", 3))
+    listed = client.get(f"/api/projects/{boxes}/tasks")
+    assert listed.status_code == 200, listed.text
+    assert [task["images"] for task in listed.json()["tasks"]] == [3]
+    jobs = client.get(f"/api/projects/{boxes}/tasks/1/jobs")
+    assert jobs.status_code == 200 and jobs.json()["type"] == "detection"
+    assert client.get(f"/api/projects/{boxes}/tasks/1").status_code == 200
+    assert client.get("/api/projects/p9999/tasks").json()["code"] == "project_not_found"

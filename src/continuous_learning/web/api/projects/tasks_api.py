@@ -7,20 +7,20 @@ existing tasks (the state of a job) are in ``task_edits_api.py``.
 
 A task is made by an import, so ``POST .../tasks`` is an upload that names the task (the same as
 ``POST .../images/upload``); the other imports name it with ``task_name`` and ``job_size``. The progress of a
-task and of its jobs is the number of images with a label in one annotation type (``?type=``,
-``classification`` when not given), counted in the label index. The jobs of the queue are ``/api/jobs``, a
+task and of its jobs is the number of images with a label in one annotation type (``?type=``; when not given,
+the type other routes take, ``default_type``), counted in the label index. The jobs of the queue are ``/api/jobs``, a
 different thing.
 """
 
 from collections.abc import Collection, Mapping
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from pydantic import BaseModel
 
 from continuous_learning.data.media.image_trash_file import read_trash
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.project_models import CLASSIFICATION
+from continuous_learning.projects.project_models import default_type
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_models import (
     STALE_UPLOAD_SECONDS,
@@ -45,7 +45,27 @@ from continuous_learning.web.api.system.jobs_api import JobOut
 
 router = APIRouter(prefix="/api")
 
-TypeQuery = Annotated[str, Query(alias="type")]
+TypeQuery = Annotated[str | None, Query(alias="type")]
+
+
+def annotation_type_of(project_id: str, projects: ProjectsDep, annotation_type: TypeQuery = None) -> str:
+    """Give the annotation type a task route counts in: the one asked for, else the default of the project.
+
+    Args:
+        project_id: the project id.
+        projects: the project store.
+        annotation_type: the query parameter ``type``, or None.
+
+    Returns:
+        ``type`` when given, else ``classification`` when the project has it, else its first type.
+
+    Raises:
+        ProjectNotFound: (404) if ``type`` is not given and there is no such project.
+    """
+    return annotation_type or default_type(projects.get(project_id))
+
+
+ProjectTypeDep = Annotated[str, Depends(annotation_type_of)]
 
 
 class TaskOut(BaseModel):
@@ -193,7 +213,7 @@ def list_tasks(
     tasks: TasksDep,
     labels: LabelsDep,
     notes: NotesDep,
-    annotation_type: TypeQuery = CLASSIFICATION,
+    annotation_type: ProjectTypeDep,
 ) -> TaskListOut:
     """List the tasks of a project; the first read of a project made before tasks existed makes ``Task 1``.
 
@@ -205,7 +225,7 @@ def list_tasks(
         labels: the label store.
         notes: the note store.
         annotation_type: the query parameter ``type``: whose labels give ``labeled`` and whose open notes
-            give ``notes`` (``classification``).
+            give ``notes`` (the default type of the project when not given).
 
     Returns:
         The tasks in creation order, each with its image, job, labelled and open note counts.
@@ -262,7 +282,7 @@ def get_task(
     task_id: int,
     tasks: TasksDep,
     labels: LabelsDep,
-    annotation_type: TypeQuery = CLASSIFICATION,
+    annotation_type: ProjectTypeDep,
 ) -> TaskOut:
     """Read one task.
 
@@ -291,7 +311,7 @@ def patch_task(
     body: TaskPatch,
     tasks: TasksDep,
     labels: LabelsDep,
-    annotation_type: TypeQuery = CLASSIFICATION,
+    annotation_type: ProjectTypeDep,
 ) -> TaskOut:
     """Rename a task, or close it (``open: false``, which ends a batched upload).
 
@@ -443,7 +463,7 @@ def list_task_jobs(
     labels: LabelsDep,
     projects: ProjectsDep,
     notes: NotesDep,
-    annotation_type: TypeQuery = CLASSIFICATION,
+    annotation_type: ProjectTypeDep,
 ) -> JobListOut:
     """List the jobs of a task with their progress in an annotation type (from the label index).
 

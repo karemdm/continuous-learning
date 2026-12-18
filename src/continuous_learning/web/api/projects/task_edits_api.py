@@ -9,15 +9,14 @@ the tasks they were in).
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
-from continuous_learning.projects.project_models import CLASSIFICATION
 from continuous_learning.projects.task_edits import TaskEdits
 from continuous_learning.projects.task_models import JobState, job_state
 from continuous_learning.web.api.deps import LabelsDep, TasksDep
 from continuous_learning.web.api.projects.projects_api import Strict
-from continuous_learning.web.api.projects.tasks_api import TaskOut, task_out
+from continuous_learning.web.api.projects.tasks_api import ProjectTypeDep, TaskOut, task_out
 
 router = APIRouter(prefix="/api")
 
@@ -80,7 +79,7 @@ def create_task_from_images(
     body: TaskFromImages,
     tasks: TasksDep,
     labels: LabelsDep,
-    annotation_type: Annotated[str, Query(alias="type")] = CLASSIFICATION,
+    annotation_type: ProjectTypeDep,
 ) -> TaskOut:
     """Make a task of images the project already has (a selection, a filter result, a saved view).
 
@@ -117,7 +116,7 @@ def move_images_to_task(
     body: ImagesIn,
     tasks: TasksDep,
     labels: LabelsDep,
-    annotation_type: Annotated[str, Query(alias="type")] = CLASSIFICATION,
+    annotation_type: ProjectTypeDep,
 ) -> TaskOut:
     """Move images to the end of a task; they leave the tasks they were in (a task left empty is removed).
 
