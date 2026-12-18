@@ -394,6 +394,10 @@ def test_an_install_from_a_component_row_speaks_of_the_component_its_families_an
         "label": "ui.components.install_aria",
         "title": "ui.components.install.title",
         "body": "ui.components.install.body",
-        "items": ["ui.components.install.families_more", "ui.components.install.licence", "ui.models.install.job"],
+        "items": [
+            "ui.components.install.families_more",
+            "ui.components.install.licence",
+            "ui.models.install.job",
+        ],
         "plain": "ui.models.install.named",
     }

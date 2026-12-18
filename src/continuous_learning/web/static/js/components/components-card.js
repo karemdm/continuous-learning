@@ -14,7 +14,7 @@ import { formatList } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
-import { availableBlock, componentFacts, licenceLine } from "./components-available.js";
+import { availableBlock, componentFacts, licenceLine, runnable } from "./components-available.js";
 import { createRemover, needsEnv } from "./install-extra.js";
 
 const REBUILD = "rebuild";
@@ -306,7 +306,7 @@ function envBlock(env, { reload, signal, onBusy = () => undefined }) {
  */
 function componentRow(item, { managed, catalogue, reload, signal, facts }) {
   const name = componentName(item.extra);
-  const names = item.families.map((family) => localized(family.name));
+  const names = runnable(item.families).map((family) => localized(family.name));
   const status = el("span", { class: "install-status", role: "status" });
   const shown = names.slice(0, SHOWN_FAMILIES).join(", ");
   const usedBy =
@@ -331,8 +331,8 @@ function componentRow(item, { managed, catalogue, reload, signal, facts }) {
   const shared = managed && !removable && item.sharedWith.length > 0 ? el("span", { class: "muted", "data-component-shared": "", text: t("ui.components.shared", { names: formatList(item.sharedWith.map(componentName)) }) }) : null;
   return el(
     "li",
-    { class: "storage-row", "data-extra": item.extra },
-    el("span", { class: "storage-name" }, el("span", { text: name }), el("span", { class: "muted", text: usedBy }), shared, licenceLine(facts), detail, status),
+    { class: "storage-row component-row", "data-extra": item.extra },
+    el("span", { class: "storage-name" }, el("span", { class: "component-name", text: name }), el("span", { class: "muted", text: usedBy }), shared, licenceLine(facts), detail, status),
     button ? el("span", { class: "remove-box" }, button, remover.cancel) : null,
   );
 }
@@ -352,7 +352,7 @@ function componentsBlock(env, catalogue, { reload, signal }) {
     families: catalogue.filter((family) => extra.families.includes(family.id)),
     removable: Boolean(extra.removable),
     sharedWith: extra.shared_with ?? [],
-  }));
+  })).sort((a, b) => componentName(a.extra).localeCompare(componentName(b.extra)));
   const list = el("ul", { class: "storage-list", "data-component-list": "" });
   const empty = el("p", { class: "storage-empty", text: t("ui.components.empty") });
   const none = el("p", { class: "storage-empty", hidden: true, role: "status", text: t("ui.components.no_match") });

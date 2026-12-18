@@ -134,7 +134,7 @@ def test_an_environment_that_runs_with_the_app_gives_its_own_reason_for_no_remov
 
 
 @needs_node
-def test_each_component_row_names_the_families_that_use_it_and_unknown_extras_show_their_id():
+def test_each_component_row_names_the_families_that_use_it_sorted_by_name_and_unknown_extras_show_their_id():
     script = (
         SETUP
         + """
@@ -149,10 +149,10 @@ def test_each_component_row_names_the_families_that_use_it_and_unknown_extras_sh
     """
     )
     found = dom_run(MODULE, script)
-    assert found == [
-        ["sam", ["ui.components.name.sam", "ui.components.used_by"]],
+    assert found == [  # sorted by the name shown
         ["custom", ["custom", "ui.components.nobody"]],
         ["onnx", ["ui.components.name.onnx", "ui.components.used_by_more"]],
+        ["sam", ["ui.components.name.sam", "ui.components.used_by"]],
     ]
 
 
