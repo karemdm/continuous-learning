@@ -149,6 +149,22 @@ def test_the_next_step_takes_the_version_the_suggestions_come_from_as_in_use():
 
 
 @needs_node
+def test_a_version_that_learned_from_every_image_kept_to_measure_is_not_said_measured_on_none():
+    found = run("""
+    const left = { ...card(1), measure: { status: "none", n: 0, similar_to_example: 3 } };
+    serve({ models: [left], suggesting: 1, total: 8 });
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    const next = root.querySelector(".evaluate-next-host").textContent;
+    const text = root.textContent;
+    return [text.includes("ui.evaluate.model_left_out"), text.includes("ui.evaluate.model_on"),
+      next.includes("ui.evaluate.next.reserve_other")];
+    """)
+    assert found == [True, False, True]
+
+
+@needs_node
 def test_a_failure_to_read_the_models_is_shown_in_the_page_in_place_of_the_loading_shape():
     found = run("""
     serve({ models: [card(1)] });

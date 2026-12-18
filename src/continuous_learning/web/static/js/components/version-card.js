@@ -13,7 +13,7 @@ import { formatDate, formatDecimal, formatNumber, formatPercent } from "../shell
 import { t } from "../shell/i18n.js";
 import { sectionHref } from "../shell/current-project.js";
 import { icon } from "../shell/icons.js";
-import { anomalyLevelNotes, levelCounts, measureStatus, rangeText, similarText } from "../shell/measure.js";
+import { allLeftOut, anomalyLevelNotes, levelCounts, measureStatus, noMeasureText, rangeText, similarText } from "../shell/measure.js";
 import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
 import { createMenu } from "./menu.js";
@@ -105,7 +105,7 @@ function shapeN(measure) {
 export function shapeMeasureTiles(measure) {
   const status = measureStatus(measure);
   if (status === "none") {
-    return el("p", { class: "muted" }, t("ui.models.measure.none"), " ", reserveLink());
+    return el("p", { class: "muted" }, noMeasureText(measure, "ui.models.measure.none"), " ", reserveLink());
   }
   if (status === "not_enough_data") {
     return el("p", { class: "notice-inline", text: t(measure.output === "region_probs" ? "ui.models.measure.not_enough_regions" : "ui.models.measure.not_enough_masks", { floor: measure.floor }) });
@@ -132,7 +132,7 @@ function boxN(n) {
 function boxMeasureTiles(measure) {
   const status = measureStatus(measure);
   if (status === "none") {
-    return el("p", { class: "muted" }, t("ui.models.measure.none"), " ", reserveLink());
+    return el("p", { class: "muted" }, noMeasureText(measure, "ui.models.measure.none"), " ", reserveLink());
   }
   if (status === "not_enough_data") {
     return el("p", { class: "notice-inline", text: t("ui.models.measure.not_enough_boxes", { n: boxN(measure.n), floor: measure.floor }) });
@@ -193,7 +193,7 @@ export function measureTiles(card) {
   const measure = card.measure ?? { status: "none", n: 0 };
   const status = measureStatus(measure);
   if (status === "none") {
-    return el("p", { class: "muted" }, t("ui.models.measure.none"), " ", reserveLink());
+    return el("p", { class: "muted" }, noMeasureText(measure, "ui.models.measure.none"), " ", reserveLink());
   }
   if (status === "not_enough_data") {
     return el("p", { class: "notice-inline", text: t("ui.models.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor }) });
@@ -220,10 +220,10 @@ export function measureTiles(card) {
 /**
  * Make the line that says how many images kept to measure the measure left out as nearly the same as an example.
  * @param {Object|undefined} measure - the measure of a card (`similar_to_example`).
- * @returns {HTMLElement|null} the line, or null when none was left out.
+ * @returns {HTMLElement|null} the line, or null when none was left out (or all were: the sentence of no measure says it).
  */
 export function similarNote(measure) {
-  const text = similarText(measure);
+  const text = allLeftOut(measure) ? "" : similarText(measure);
   return text ? el("p", { class: "muted similar-note", text }) : null;
 }
 
@@ -350,7 +350,8 @@ export function isAnomalyCard(card) {
  * Write the reference macro-F1 of a version for a table cell (mAP50 for a version of boxes, the image AUROC
  * for an anomaly version).
  * @param {Object} card - a version card.
- * @returns {string} the value with its interval and n (images), "Not enough data (n)" or "No reference".
+ * @returns {string} the value with its interval and n (images), "Not enough data (n)", "Learned from the images kept to
+ *   measure (n)" or "No reference".
  */
 export function referenceCell(card) {
   const measure = card.measure ?? { status: "none" };
@@ -370,6 +371,9 @@ export function referenceCell(card) {
   }
   if (status === "not_enough_data" && isAnomalyCard(card)) {
     return t("ui.models.versions.not_enough_anomaly", { normal: formatNumber(measure.normal ?? 0), abnormal: formatNumber(measure.abnormal ?? 0), floor: formatNumber(measure.floor ?? 0) });
+  }
+  if (allLeftOut(measure)) {
+    return t("ui.models.versions.left_out", { count: measure.similar_to_example, shown: formatNumber(measure.similar_to_example) });
   }
   return status === "not_enough_data" ? t("ui.models.versions.not_enough", { n }) : t("ui.models.versions.no_reference");
 }

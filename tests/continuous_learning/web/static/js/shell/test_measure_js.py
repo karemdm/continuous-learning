@@ -72,6 +72,19 @@ def test_images_kept_but_none_scored_is_told_apart_from_no_images_kept():
 
 
 @needs_node
+def test_a_version_that_learned_from_every_image_kept_to_measure_says_so_instead_of_none_kept():
+    gone = "{status: 'none', n: {images: 0}, similar_to_example: 3}"
+    expression = (
+        f"[allLeftOut({gone}), allLeftOut({{status: 'none'}}),"
+        " allLeftOut({status: 'measured', similar_to_example: 2}),"
+        f" allLeftOut(undefined), noMeasureText({gone}, 'ui.models.measure.none'),"
+        " noMeasureText({status: 'none'}, 'ui.models.measure.none')]"
+    )
+    found = node_json(("shell", "measure.js"), "allLeftOut, noMeasureText", expression)
+    assert found == [True, False, False, False, "ui.evaluate.all_left_out", "ui.models.measure.none"]
+
+
+@needs_node
 def test_the_learning_curve_uses_only_measured_versions_ordered_by_examples_per_class():
     cards = (
         "[{number: 1, support: {n: 120, per_class: {a: 60, b: 60}}, measure: {status: 'measured', macro_f1: {value: 0.6, low: 0.5, high: 0.7}}},"  # noqa: E501 (JavaScript)

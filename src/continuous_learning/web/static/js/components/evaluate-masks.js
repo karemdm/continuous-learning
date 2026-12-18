@@ -12,7 +12,7 @@ import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { isUnscored, leftOutText, measureStatus } from "../shell/measure.js";
+import { isUnscored, leftOutText, measureStatus, noMeasureText } from "../shell/measure.js";
 import { boxRange, referenceLeft } from "./evaluate-boxes.js";
 import { classChip } from "./class-chip.js";
 import { classOf, intervalHow } from "./evaluate-measure.js";
@@ -313,7 +313,7 @@ export function drawMaskMeasure(card, classes, { base, dataHref, reference = nul
     return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.evaluate.mask.unscored", { images: formatNumber(measure.n.images) }) }));
   }
   if (measureStatus(measure) === "none") {
-    return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: t("ui.models.boxrun.no_reference") }), el("a", { class: "btn btn-secondary btn-sm", href: dataHref, text: t("ui.models.boxrun.reserve") }));
+    return el("div", { class: "eval-measure" }, el("p", { class: "muted", text: noMeasureText(measure, "ui.models.boxrun.no_reference") }), el("a", { class: "btn btn-secondary btn-sm", href: dataHref, text: t("ui.models.boxrun.reserve") }));
   }
   const subset = measure.subset ?? { total: measure.n.images, used: measure.n.images };
   const source = t(subset.used < subset.total ? "ui.evaluate.mask.source_sample" : "ui.evaluate.mask.source", { total: formatNumber(subset.total), used: formatNumber(subset.used) });

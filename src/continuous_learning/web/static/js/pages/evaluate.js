@@ -33,7 +33,7 @@ import { icon } from "../shell/icons.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
-import { curvePoints, isUnscored, measureStatus } from "../shell/measure.js";
+import { allLeftOut, curvePoints, isUnscored, measureStatus } from "../shell/measure.js";
 import { modelsHref, projectHref } from "../shell/routes.js";
 import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, typePath, withTypes } from "../shell/types.js";
 
@@ -118,7 +118,7 @@ function drawNext(project, card, suggesting, cards) {
   const step = evaluateNext({ status, shown: card.number, current: suggesting, measured, missed });
   // the sentence, the address and the button of each step
   const target = {
-    reserve: ["ui.evaluate.next.reserve", reserveHref(), "ui.evaluate.next.open_data"],
+    reserve: [allLeftOut(card.measure) ? "ui.evaluate.next.reserve_other" : "ui.evaluate.next.reserve", reserveHref(), "ui.evaluate.next.open_data"],
     missed: ["ui.evaluate.next.missed", projectHref(project.id, "label"), "ui.next.open_label"],
     current: ["ui.evaluate.next.current", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
     label: ["ui.evaluate.next.label", projectHref(project.id, "label"), "ui.next.open_label"],
@@ -162,6 +162,18 @@ function openErrors(s, card, classId = "") {
 }
 
 /**
+ * Write the line under the title: what the version shown was measured on, or that it learned from every image kept to
+ * measure (rather than "measured on 0 images").
+ * @param {Object} card - the version shown.
+ * @param {string} key - the line of a measured version.
+ * @param {Object} params - its parameters.
+ * @returns {string} the line.
+ */
+function subtitle(card, key, params) {
+  return allLeftOut(card.measure) ? t("ui.evaluate.model_left_out", { model: card.number }) : t(key, params);
+}
+
+/**
  * Draw the measure of the version picked.
  * @param {Object} s - the state of the sections.
  */
@@ -177,20 +189,20 @@ function paintMeasure(s) {
   showGroups(groups, card);
   if (s.shapes) {
     const kept = { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) };
-    s.subtitle.textContent = isUnscored(card.measure) ? t("ui.evaluate.mask.model_unscored", kept) : t("ui.evaluate.mask.model_on", kept);
+    s.subtitle.textContent = isUnscored(card.measure) ? t("ui.evaluate.mask.model_unscored", kept) : subtitle(card, "ui.evaluate.mask.model_on", kept);
     s.errorsHost.replaceChildren();
     s.measure.replaceChildren(drawMaskMeasure(card, project.classes, { base: data.base, dataHref: s.dataHref, reference: data.reference?.total ?? null, onMeasure: () => remeasure(s, card), leaveOut: data.leaveOut }));
     return;
   }
   if (s.boxes) {
-    s.subtitle.textContent = t("ui.evaluate.box.model_on", { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) });
+    s.subtitle.textContent = subtitle(card, "ui.evaluate.box.model_on", { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) });
     s.errorsHost.replaceChildren();
     s.errorsButton.onclick = () => openErrors(s, card);
     s.errorsButton.hidden = measureStatus(card.measure ?? { status: "none" }) === "none";
     s.measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref: s.dataHref, onErrors: (classId) => openErrors(s, card, classId), onMeasure: () => remeasure(s, card), leaveOut: data.leaveOut }));
     return;
   }
-  s.subtitle.textContent = t("ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 });
+  s.subtitle.textContent = subtitle(card, "ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 });
   showLikely(likely, card);
   if (threshold) {
     showThreshold(threshold, card);
