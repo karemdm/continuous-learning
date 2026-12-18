@@ -2,16 +2,18 @@
 
 A learning from examples is the same as a version when that version is the newest one of the type made
 with the same family and head, and its support fingerprint (the extractor, the examples with their classes
-and the excluded images) is the one of the labels now. Learning then would add a copy of it, so a person's
-learning is refused with ``nothing_new`` unless they ask to learn again on purpose.
+and the excluded images) is the one of the labels now, and no image was kept to measure since it was made (a
+version is measured when it learns, so new images kept to measure make the new version worth having). Learning
+then would add a copy of it, so a person's learning is refused with ``nothing_new`` unless they ask to learn
+again on purpose.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 
 from continuous_learning.core.errors_ml import NothingNew
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.versions.models import list_cards
+from continuous_learning.ml.versions.models import list_cards, read_check
 from continuous_learning.ml.versions.versions import list_runs
 
 HEAD_AUTO = "auto"
@@ -80,7 +82,30 @@ def same_version(
     return None
 
 
-def refuse_copy(project_dir: Path, annotation_type: str, family: str, head: str, support_fp: str) -> None:
+def kept_since(project_dir: Path, number: int, kept: Collection[str]) -> bool:
+    """Tell whether an image is kept to measure now that a version was not measured on.
+
+    Args:
+        project_dir: the project folder.
+        number: the version.
+        kept: the images kept to measure now.
+
+    Returns:
+        True when one of ``kept`` is not among the images the version kept to measure (False for a version
+        made before it kept them).
+    """
+    check = read_check(project_dir, number)
+    return check is not None and not set(kept) <= set(check)
+
+
+def refuse_copy(
+    project_dir: Path,
+    annotation_type: str,
+    family: str,
+    head: str,
+    support_fp: str,
+    kept: Collection[str] = (),
+) -> None:
     """Refuse a learning that would only add a copy of a version.
 
     Args:
@@ -89,6 +114,7 @@ def refuse_copy(project_dir: Path, annotation_type: str, family: str, head: str,
         family: the family of the learning.
         head: the head asked for.
         support_fp: the support fingerprint of the labels now.
+        kept: the images kept to measure now.
 
     Raises:
         NothingNew: if the newest version of that family and head learned from the same support.
@@ -97,5 +123,5 @@ def refuse_copy(project_dir: Path, annotation_type: str, family: str, head: str,
     if not cards:
         return
     found = same_version(cards, asked_heads(project_dir, annotation_type), family, head, support_fp)
-    if found is not None:
+    if found is not None and not kept_since(project_dir, found, kept):
         raise NothingNew(found)

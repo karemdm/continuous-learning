@@ -453,7 +453,8 @@ def _refuse_same_support(
     project_dir = images.projects.path_of(project_id)
     support = labels.support(project_id, annotation_type=annotation_type)
     fingerprint = support_fingerprint(extractor.fingerprint, support, excluded_in(project_dir))
-    refuse_copy(project_dir, annotation_type, family_id, head, fingerprint)
+    kept = labels.reference_ids(project_id, annotation_type)
+    refuse_copy(project_dir, annotation_type, family_id, head, fingerprint, kept)
 
 
 def _embed_then_learn(

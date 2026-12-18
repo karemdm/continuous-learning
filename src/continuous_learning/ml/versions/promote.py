@@ -4,8 +4,10 @@
 queues the light job ``ml_apply_model`` that writes them as the suggestions of the images nobody labelled (an
 image labelled since keeps its label: ``Labels.suggest_many`` never touches one; for boxes
 ``Labels.suggest_boxes_many`` writes suggestions of kind ``box``). Images added after the version was made
-get no answer from it; the prediction job answers for them (``ml/learning/finetune.py`` for a fine-tuned
-version, ``ml/learning/memory_predict.py`` for a version of examples).
+get no answer from it: the pending suggestions of other versions are removed once its answers are written,
+so every suggestion left comes from the current version (Label never names a version that did not make what it
+shows), and the prediction job answers for those images (``ml/learning/finetune.py`` for a fine-tuned version,
+``ml/learning/memory_predict.py`` for a version of examples).
 
 A version of polygons and masks keeps no pixels in its answers (``ml/segmentation/segment.py`` writes the
 masks as files of suggestions while its version is the live one), so making it current queues its prediction
@@ -22,6 +24,7 @@ from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
+from continuous_learning.labeling.classes.drop import is_model
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.envs.devices import DeviceProbe
@@ -52,6 +55,20 @@ def answers_of(answers: dict[str, JsonObject], context: JobContext) -> Iterator[
     context.progress(len(answers), len(answers), "items", SUGGEST)
 
 
+def from_another(number: int, model: object) -> bool:
+    """Tell whether a suggestion comes from another version than the current one.
+
+    Args:
+        number: the current version.
+        model: the ``model`` of the suggestion.
+
+    Returns:
+        True when a version other than ``number`` wrote it (a suggestion of no version, an imported one for
+        instance, stays).
+    """
+    return isinstance(model, int) and not isinstance(model, bool) and not is_model(number, model)
+
+
 def run_apply(
     images: Images, labels: Labels, project_id: str, annotation_type: str, number: int, context: JobContext
 ) -> JsonObject:
@@ -66,15 +83,19 @@ def run_apply(
         context: the job context.
 
     Returns:
-        ``{model, suggested, cancelled}``; nothing is written when another version became current meanwhile.
+        ``{model, suggested, cleared, cancelled}`` (``cleared``: the images that lost a suggestion of another
+        version); nothing is written when another version became current meanwhile.
     """
     project_dir = images.projects.path_of(project_id)
     answers = read_answers(project_dir, number) or {}
     if not writes_suggestions(project_dir, annotation_type, number):
-        return {"model": number, "suggested": 0, "cancelled": False}
+        return {"model": number, "suggested": 0, "cleared": 0, "cancelled": False}
     write = labels.suggest_boxes_many if annotation_type in BOX_TYPES else labels.suggest_many
     written = write(project_id, answers_of(answers, context), annotation_type=annotation_type)
-    return {"model": number, "suggested": written, "cancelled": context.cancelled()}
+    if context.cancelled() or not writes_suggestions(project_dir, annotation_type, number):
+        return {"model": number, "suggested": written, "cleared": 0, "cancelled": context.cancelled()}
+    cleared = labels.drop_suggestions(project_id, annotation_type, partial(from_another, number))
+    return {"model": number, "suggested": written, "cleared": cleared, "cancelled": False}
 
 
 def predict_masks(
