@@ -38,3 +38,24 @@ export function progressSentence(labeled, total) {
 export function labelableImages(images, references = 0) {
   return Math.max(0, images - references);
 }
+
+/**
+ * Say that every labeled image counts, the ones that teach the model and the ones that only measure it, as one
+ * sentence the same on every screen: "60 labeled: 30 teach, 30 only measure".
+ * @param {number} images - all the images.
+ * @param {number} labeled - images a person labeled (they teach the model).
+ * @param {number} references - images that keep a reference label (they only measure the model).
+ * @returns {string|null} the sentence, or null when no image only measures (the plain progress says it all).
+ */
+export function labeledSummary(images, labeled, references) {
+  if (references <= 0) {
+    return null;
+  }
+  const total = labeled + references;
+  return t(total >= images ? "ui.labeled.summary.all" : "ui.labeled.summary.part", {
+    total: formatNumber(total),
+    images: formatNumber(images),
+    teach: formatNumber(labeled),
+    measure: formatNumber(references),
+  });
+}

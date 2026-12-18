@@ -32,7 +32,7 @@ import { changeTypeDialog } from "./change-type-dialog.js";
 import { addType, drawTypes, tableHead } from "./project-types.js";
 import { sectionHref } from "../shell/current-project.js";
 import { modelsHref } from "../shell/routes.js";
-import { labelableImages, progressFraction } from "../shell/progress.js";
+import { labelableImages, labeledSummary, progressFraction } from "../shell/progress.js";
 
 /** The steps whose sentence has a version for the types of boxes and of shapes (`ui.next.<step>.text_boxes`, `.text_shapes`). */
 const BOX_STEP_TEXTS = new Set(["classes", "label", "ready", "done"]);
@@ -91,8 +91,8 @@ export function pickNextStep({ classes, images, labeled, references = 0, toRevie
  * @param {HTMLElement|null} [bar] - a progress bar under the number.
  * @returns {HTMLElement} the tile (a `<div>` with a `dt` and a `dd`, to sit in a `dl`).
  */
-function metric(label, value, bar = null) {
-  return el("div", { class: "metric" }, el("dt", { class: "metric-label", text: label }), el("dd", { class: "metric-value" }, value, bar));
+function metric(label, value, bar = null, note = null) {
+  return el("div", { class: "metric" }, el("dt", { class: "metric-label", text: label }), el("dd", { class: "metric-value" }, value, bar, note === null ? null : el("span", { class: "metric-note muted", text: note })));
 }
 
 /** The one button of each step but "classes": the address it opens, its icon (null: none) and its words (`ui.next.<step>.action`). */
@@ -171,6 +171,7 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses }) {
     total: formatNumber(work),
     all: formatNumber(counts.images),
     references: formatNumber(counts.references),
+    summary: labeledSummary(counts.images, counts.labeled, counts.references) ?? "",
     left: formatNumber(Math.max(0, work - counts.labeled)),
     percent: formatPercent(progressFraction(counts.labeled, work)),
     review: formatNumber(counts.toReview ?? 0),
@@ -194,6 +195,23 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses }) {
 }
 
 /**
+ * Build the tile of the labeled images: the ones a person can label out of the ones that can be, or, when some
+ * images only measure the model, every labeled image out of all and how they split.
+ * @param {Object} counts - `images`, `labeled` and `references`.
+ * @param {number} work - the images a person can label.
+ * @returns {HTMLElement} the tile.
+ */
+function labeledMetric(counts, work) {
+  const label = t("ui.next.stat.labeled");
+  if (counts.references <= 0) {
+    return metric(label, `${formatNumber(counts.labeled)} / ${formatNumber(work)}`, progressBar(counts.labeled, work));
+  }
+  const total = counts.labeled + counts.references;
+  const split = t("ui.next.stat.labeled_split", { teach: formatNumber(counts.labeled), measure: formatNumber(counts.references) });
+  return metric(label, `${formatNumber(total)} / ${formatNumber(counts.images)}`, progressBar(total, counts.images), split);
+}
+
+/**
  * Draw the numbers of the project (three, and the complete images for a type of boxes).
  * @param {HTMLElement} host - the `dl` to fill.
  * @param {Object} counts - `images`, `labeled`, `references`, `classes`, `tasks` and `complete` (null for a type
@@ -204,11 +222,7 @@ function drawMetrics(host, counts) {
   host.hidden = false;
   host.replaceChildren(
     metric(t("ui.next.stat.images"), formatNumber(counts.images)),
-    metric(
-      t("ui.next.stat.labeled"),
-      `${formatNumber(counts.labeled)} / ${formatNumber(work)}`,
-      progressBar(counts.labeled, work),
-    ),
+    labeledMetric(counts, work),
     metric(t("ui.next.stat.classes"), formatNumber(counts.classes)),
     ...(counts.complete === null ? [] : [metric(t("ui.next.stat.complete"), formatNumber(counts.complete))]),
   );
@@ -242,7 +256,7 @@ function taskRow(task, projectId) {
       "td",
       { class: "cell-progress" },
       progressBar(task.labeled, work, task.name),
-      el("span", { class: "progress-text", text: t("ui.tasks.job.count", { labeled: formatNumber(task.labeled), total: formatNumber(work) }) }),
+      el("span", { class: "progress-text", text: labeledSummary(task.images, task.labeled, task.references ?? 0) ?? t("ui.tasks.job.count", { labeled: formatNumber(task.labeled), total: formatNumber(work) }) }),
     ),
     el(
       "td",
@@ -411,6 +425,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   drawTypes(types, {
     project,
     images: labelableImages(images, references),
+    references,
     catalogue,
     onAdd: (type) => addType(project.id, type, onTypeAdded),
     onChange: (type) => changeTypeDialog(project, type, onTypeAdded),

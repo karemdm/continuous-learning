@@ -40,11 +40,25 @@ def test_the_projects_list_counts_progress_without_the_images_kept_to_measure():
         return row.querySelector(".cell-labeled").textContent;
         """,
     )
-    # "240 of 240 · 60 kept to measure", never a bare percentage next to the 300 images
-    assert shown == "ui.projects.labeled_of · ui.data.count.references"
+    # "300 labeled: 240 teach, 60 only measure", never a bare percentage next to the 300 images
+    assert shown == "ui.labeled.summary.all"
     assert '"/api/project-cards"' in read_static(
         "js", "pages", "projects.js"
     )  # the route counts the references of the first type
+
+
+@needs_node
+def test_the_tile_says_the_same_sentence_as_the_list_for_images_kept_to_measure():
+    shown = dom_run(
+        MODULE,
+        CARD
+        + """
+        const tile = mod.projectCard(project, actions).textContent;
+        const plain = mod.projectCard({ ...project, references: 0 }, actions).textContent;
+        return { split: tile.includes("ui.projects.tile_meta_split"), plain: plain.includes("ui.projects.tile_meta") };
+        """,
+    )
+    assert shown == {"split": True, "plain": True}
 
 
 @needs_node
