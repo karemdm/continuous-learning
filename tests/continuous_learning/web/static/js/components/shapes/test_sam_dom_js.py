@@ -280,6 +280,26 @@ def test_a_mouse_click_on_a_candidate_gives_the_keys_back_to_the_canvas_and_a_ke
 
 
 @needs_node
+def test_a_press_on_the_candidates_or_the_pill_never_reaches_the_canvas_around():
+    found = run("""
+    const frame = document.createElement("div");
+    const reached = [];
+    for (const type of ["pointerdown", "dblclick"]) {
+      frame.addEventListener(type, () => reached.push(type));
+    }
+    const s = await build({ frame });
+    const types = ["pointerdown", "dblclick"];
+    const presses = [s.popoverList, s.pillCancel].flatMap((node) => types.map((type) => {
+      node.dispatchEvent(new Event(type, { bubbles: true }));
+      return reached.length;
+    }));
+    frame.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    return [presses, reached];
+    """)
+    assert found == [[0, 0, 0, 0], ["pointerdown"]]
+
+
+@needs_node
 def test_load_engines_keeps_the_networks_the_server_offers_and_draws_the_picker():
     found = run("""
     const s = await build();
