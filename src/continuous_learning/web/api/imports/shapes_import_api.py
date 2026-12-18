@@ -87,6 +87,7 @@ class ShapePreviewOut(BaseModel):
     unreadable_count: int = 0
     clipped: int = 0
     specks: int = 0
+    background: int = 0
 
 
 class ShapeTarget(BoxTarget):

@@ -5,8 +5,9 @@ It holds boxes (``class cx cy w h``) and polygons (YOLO-seg, ``class x1 y1 x2 y2
 **Reading** (``scan_yolo`` and ``scan_yolo_shapes``). The folder is walked for images. The label file of an
 image is the ``.txt`` with the same name next to it, or in the ``labels`` folder that mirrors the ``images``
 folder (the layout of Ultralytics and of this app's export); choosing the ``images`` folder itself works too.
-An image with no label file is not imported (``unlisted``); one whose label file is empty is imported with
-no object. The class names come from ``classes.txt`` or ``obj.names`` (one name per line) or from the
+An image with no label file is a background image, as in YOLO: it is imported with no object, like one
+whose label file is empty (``background``); only a folder with no label file at all leaves its images out
+(``unlisted``). The class names come from ``classes.txt`` or ``obj.names`` (one name per line) or from the
 ``names`` of a ``data.yaml`` or ``dataset.yaml``, looked for in the folder, its ``labels`` folder and its
 parent; without any, a class is named by its number, and when names are known a class number past them is
 refused (``box_category_unknown``).
@@ -266,7 +267,7 @@ def parse_line(line: str, names: list[str], polygons_as_boxes: bool = False) -> 
 
 
 def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
-    """Read a YOLO folder: the images that have a label file, with their boxes.
+    """Read a YOLO folder: the images with their boxes (none for an image without a label file).
 
     Args:
         root: the folder (it holds the images and labels, or ``images`` and ``labels``).
@@ -279,8 +280,9 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
     """
     names, names_file = read_names([root, root / LABELS, root.parent])
     items: list[ImageBoxes] = []
-    unlisted = labels_seen = polygons = 0
+    labels_seen = polygons = 0
     unreadable: list[str] = []
+    background: list[ImageBoxes] = []
     for folder, subfolders, files in os.walk(root):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
         for file_name in sorted(files):
@@ -290,10 +292,11 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
             if file_name.startswith("._") or image.suffix.lower() not in EXTENSIONS:
                 continue
             label = next((item for item in label_path(image, root) if item.is_file()), None)
-            if label is None:
-                unlisted += 1
-                continue
             entry = ImageBoxes(Candidate(image, image.name, str(image.parent)))
+            if label is None:
+                background.append(entry)
+                items.append(entry)
+                continue
             try:
                 lines = read_lines(label)
             except BoxFileNotReadable:
@@ -309,17 +312,20 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
                 else:
                     entry.boxes.append(made)
             items.append(entry)
-    orphans = max(0, labels_seen - len(items))
+    orphans = max(0, labels_seen - len(items) + len(background))
+    if len(items) == len(background):  # no image has a label file: not a YOLO folder, nothing is background
+        return BoxScan(YOLO, [], names, [], len(background), names_file, orphans=orphans, polygons=polygons)
     return BoxScan(
         YOLO,
         items,
         names,
         [],
-        unlisted,
+        0,
         names_file,
         orphans=orphans,
         polygons=polygons,
         unreadable=unreadable,
+        background=len(background),
     )
 
 
@@ -388,7 +394,7 @@ def count_label_files(root: Path, names_file: str | None) -> int:
 
 
 def scan_yolo_shapes(root: Path, images_folder: Path | None = None) -> ShapeScan:
-    """Read a YOLO-seg folder: the images that have a label file, with their polygons.
+    """Read a YOLO-seg folder: the images with their polygons (none for an image without a label file).
 
     Args:
         root: the folder (it holds the images and labels, or ``images`` and ``labels``), or the folder of the
@@ -405,6 +411,7 @@ def scan_yolo_shapes(root: Path, images_folder: Path | None = None) -> ShapeScan
     names, names_file = read_names([root, root / LABELS, root.parent])
     items: list[ImageShapes] = []
     unlisted = 0
+    background: list[ImageShapes] = []
     labels_seen = count_label_files(root, names_file)
     for folder, subfolders, files in os.walk(images_root):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
@@ -414,19 +421,27 @@ def scan_yolo_shapes(root: Path, images_folder: Path | None = None) -> ShapeScan
                 continue
             found = seg_label_paths(image, root, images_root)
             label = next((item for item in found if item.is_file()), None)
-            size = image_size(image) if label is not None else None
-            if label is None or size is None:
+            size = image_size(image)
+            if size is None:
                 unlisted += 1
                 continue
             entry = ImageShapes(Candidate(image, image.name, str(image.parent)), size)
+            items.append(entry)
+            if label is None:
+                background.append(entry)
+                continue
             for position, line in enumerate(read_lines(label)):
                 made = parse_seg_line(line, names, position)
                 if isinstance(made, str):
                     entry.refused.append(made)
                 else:
                     entry.shapes.append(made)
-            items.append(entry)
-    return ShapeScan(YOLO, items, names, [], unlisted, names_file, orphans=max(0, labels_seen - len(items)))
+    orphans = max(0, labels_seen - len(items) + len(background))
+    if len(items) == len(background):  # no image has a label file: not a YOLO folder, nothing is background
+        return ShapeScan(YOLO, [], names, [], unlisted + len(background), names_file, orphans=orphans)
+    return ShapeScan(
+        YOLO, items, names, [], unlisted, names_file, orphans=orphans, background=len(background)
+    )
 
 
 def yolo_line(class_number: int, bbox: tuple[float, float, float, float]) -> str:

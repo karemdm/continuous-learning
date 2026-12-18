@@ -69,3 +69,19 @@ def test_a_yolo_folder_with_only_polygons_is_first_read_with_the_polygons_turned
         """,
     )
     assert shown == [True, 30, False, [False, True, False]]
+
+
+@needs_node
+def test_the_background_images_of_a_yolo_folder_get_a_note_only_when_there_are_some():
+    shown = dom_run(
+        MODULE,
+        """
+        const base = { kind: "boxes", format: "yolo", refused: {}, complete: 0, images: 4, unlisted: 0, flags: {}, clipped: 0, names_file: "classes.txt" };
+        const texts = (data) => mod.notes(data, true).map((note) => note.textContent);
+        return { some: texts({ ...base, background: 2 }), none: texts({ ...base, background: 0 }) };
+        """,
+    )
+    assert "ui.boximport.background" in shown["some"]
+    assert "ui.boximport.background" not in shown["none"]
+    for lang in ("en", "pt"):
+        assert texts(lang)["ui.boximport.background.other"], lang

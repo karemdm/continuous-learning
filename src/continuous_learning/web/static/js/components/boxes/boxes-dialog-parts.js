@@ -299,6 +299,9 @@ export function notes(data, listed) {
   if (data.unlisted > 0) {
     found.push(el("p", { class: "muted", role: "status", text: text("unlisted", { count: data.unlisted }) }));
   }
+  if (data.background > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.background", { count: data.background }) }));
+  }
   const marks = flagMarks(data.flags);
   if (marks !== "") {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.flagged", { marks }) }));

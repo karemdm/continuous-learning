@@ -101,7 +101,7 @@ class BoxPreview:
         strip_prefix: True when the suggestions were made with the prefix removed.
         missing: the images listed that were not found, up to ``MISSING_KEPT``.
         missing_count: how many were not found.
-        unlisted: images of a YOLO folder with no label file (not imported).
+        unlisted: images of a folder chosen as YOLO that has no label file at all (not imported).
         names: the class names the source declares.
         names_file: the file a YOLO folder took its names from, or None.
         clipped: boxes that start or end outside the image and would be cut to it when applied.
@@ -116,6 +116,7 @@ class BoxPreview:
         sets: the images by the set of names they show (the empty set: the images of No object), for the count
             of what teaches (``reference_split.plan_sets``, which the apply uses).
         flags: the boxes the source marks with each flag (``occluded``, ``truncated``, ``difficult``).
+        background: images of a YOLO folder with no label file, imported with no box (counted in ``images``).
     """
 
     format: str
@@ -143,6 +144,7 @@ class BoxPreview:
     unlisted_boxes: int = 0
     sets: list[NameSet] = field(default_factory=list)
     flags: dict[str, int] = field(default_factory=dict)
+    background: int = 0
 
 
 @dataclass(frozen=True)
@@ -505,6 +507,7 @@ def build_box_preview(
         unlisted_boxes=scan.unlisted_boxes,
         sets=name_sets(keys_by_image, [str(item[0]) for item in names.values()], empty),
         flags=scan.flags,
+        background=scan.background,
     )
 
 

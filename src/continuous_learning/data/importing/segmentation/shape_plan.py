@@ -111,6 +111,7 @@ class ShapePreview:
         specks: tiny pieces of the values of mask files that are left out (``without_specks``).
         sets: the images by the set of names they show (the empty set: the images of No object), for the count
             of what teaches (``reference_split.plan_sets``, which the apply uses).
+        background: images of a YOLO folder with no label file, imported with no shape (in ``images``).
     """
 
     format: str
@@ -138,6 +139,7 @@ class ShapePreview:
     unreadable_count: int = 0
     clipped: int = 0
     specks: int = 0
+    background: int = 0
 
 
 @dataclass(frozen=True)
@@ -541,6 +543,7 @@ def build_shape_preview(
         clipped=clipped,
         specks=specks,
         sets=name_sets(keys_by_image, [str(item[0]) for item in names.values()], empty),
+        background=scan.background,
     )
 
 
