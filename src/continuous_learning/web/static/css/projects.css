@@ -178,12 +178,13 @@ textarea.input { resize: vertical; }
 
 /* ---------- Projects: a table by default, tiles as the other view ---------- */
 
-.projects-table .project-row-name { font-weight: var(--weight-medium); max-inline-size: 28rem; }
-.projects-table .project-row-name a { color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.projects-table .project-row-name { font-weight: var(--weight-medium); max-inline-size: 28rem; min-inline-size: 9rem; }
+.projects-table .project-row-name a { color: var(--text); text-decoration: none; overflow-wrap: break-word; }
 .projects-table .project-row-name a:hover { color: var(--brand); text-decoration: underline; }
 .project-row-desc { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-regular); font-size: var(--text-sm); }
 .project-row-summary { display: none; }
 .projects-table td { white-space: nowrap; }
+.projects-table td.cell-labeled { white-space: normal; min-inline-size: 7rem; }
 .projects-table .col-actions { inline-size: 1%; text-align: end; }
 .table .menu .btn-icon, .project-card .menu .btn-icon { min-block-size: var(--control-sm); min-inline-size: var(--control-sm); border-color: transparent; background: transparent; }
 .table .menu .btn-icon:hover, .project-card .menu .btn-icon:hover { background: var(--surface-3); }

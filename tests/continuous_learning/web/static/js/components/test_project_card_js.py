@@ -21,7 +21,7 @@ const toasts = document.createElement("div");
 toasts.id = "toasts";
 document.body.append(toasts);
 const picked = [];
-const actions = Object.fromEntries(["open", "rename", "describe", "changeType", "saveTemplate", "exportArchive", "remove"]
+const actions = Object.fromEntries(["open", "edit", "changeType", "saveTemplate", "exportArchive", "remove"]
   .map((name) => [name, (project) => picked.push([name, project.id])]));
 const project = { id: "p1", name: "Cats", classes: [], images: 300, references: 60, updated: "2026-12-01T10:00:00+00:00",
   type: "classification", typeList: [{ id: "classification", labeled: 240 }] };
@@ -142,3 +142,20 @@ def test_a_project_shows_its_id_and_a_tag_with_the_colour_and_icon_of_each_type(
     )
     expected = {"id": "p1", "tags": [["detection", True, True], ["anomaly", True, True]]}
     assert shown["row"] == expected and shown["tile"] == expected
+
+
+@needs_node
+def test_the_menu_has_one_edit_entry_and_offers_change_type_only_while_a_type_is_missing():
+    shown = dom_run(
+        MODULE,
+        CARD
+        + """
+        const labels = (item) => mod.projectRow(item, actions).querySelectorAll('[role="menuitem"]').map((entry) => entry.textContent);
+        const every = ["classification", "detection", "segmentation", "anomaly"].map((id) => ({ id, labeled: 0 }));
+        return { some: labels(project), all: labels({ ...project, typeList: every }), empty: mod.projectRow({ ...project, images: 0, references: 0, typeList: [{ id: "classification", labeled: 0 }] }, actions).querySelector(".cell-labeled").textContent };
+        """,
+    )
+    assert "ui.project.edit" in shown["some"] and "ui.project.menu.change_type" in shown["some"]
+    assert "ui.project.edit" in shown["all"] and "ui.project.menu.change_type" not in shown["all"]
+    assert shown["some"].count("ui.project.edit") == 1 and not any("rename" in item for item in shown["some"])
+    assert shown["empty"] == "0 · 0%"

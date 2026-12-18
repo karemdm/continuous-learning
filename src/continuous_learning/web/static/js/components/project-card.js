@@ -41,7 +41,7 @@ function labeledShare(project) {
 /**
  * Tell how much of a project is labeled.
  * @param {Object} project - the project, with `images` (null when the count could not be read).
- * @returns {string} for example "16 · 50%", or "0" when there are no images, or "–" when it is unknown.
+ * @returns {string} for example "16 · 50%", or "0 · 0%" when there are no images, or "–" when it is unknown.
  */
 function labeledText(project) {
   if (project.images === null || project.images === undefined) {
@@ -53,7 +53,7 @@ function labeledText(project) {
     const labelable = labelableImages(project.images, references);
     return `${t("ui.projects.labeled_of", { labeled: formatNumber(labeled), total: formatNumber(labelable) })} · ${t("ui.data.count.references", { number: formatNumber(references) })}`;
   }
-  return project.images === 0 ? formatNumber(0) : `${formatNumber(labeled)} · ${formatPercent(labeledShare(project))}`;
+  return `${formatNumber(labeled)} · ${formatPercent(labeledShare(project))}`;
 }
 
 /**
@@ -61,22 +61,22 @@ function labeledText(project) {
  * @param {Object} project - the project.
  * @param {Object} actions - what the items do; each takes the project.
  * @param {Function} actions.open - open the project page.
- * @param {Function} actions.rename - open the dialog to rename it.
- * @param {Function} actions.describe - open the dialog to edit the description.
- * @param {Function} actions.changeType - open the dialog to change an annotation type.
+ * @param {Function} actions.edit - open the dialog to edit its name and description.
+ * @param {Function} actions.changeType - open the dialog to change an annotation type (offered only while the
+ *   project lacks a type: with every type there is nothing to change to).
  * @param {Function} actions.exportArchive - open the dialog to export the whole project into one file.
  * @param {Function} actions.saveTemplate - open the dialog to save its classes and settings as a template.
  * @param {Function} actions.remove - open the confirmation to delete it.
  * @returns {HTMLElement} the menu.
  */
 function projectMenu(project, actions) {
+  const canChange = project.typeList.length < Object.keys(TYPE_ICONS).length;
   return createMenu({
     label: t("ui.project.actions", { name: project.name }),
     items: [
       { label: t("ui.project.menu.open"), icon: "open", onSelect: () => actions.open(project) },
-      { label: t("ui.project.menu.rename"), icon: "edit", onSelect: () => actions.rename(project) },
-      { label: t("ui.project.menu.describe"), icon: "tasks", onSelect: () => actions.describe(project) },
-      { label: t("ui.project.menu.change_type"), icon: "sliders", onSelect: () => actions.changeType(project) },
+      { label: t("ui.project.edit"), icon: "edit", onSelect: () => actions.edit(project) },
+      ...(canChange ? [{ label: t("ui.project.menu.change_type"), icon: "sliders", onSelect: () => actions.changeType(project) }] : []),
       { label: t("ui.project.menu.save_template"), icon: "layers", onSelect: () => actions.saveTemplate(project) },
       { label: t("ui.project.menu.export_archive"), icon: "download", onSelect: () => actions.exportArchive(project) },
       { label: t("ui.project.menu.delete"), icon: "trash", danger: true, onSelect: () => actions.remove(project) },
