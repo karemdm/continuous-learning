@@ -163,18 +163,18 @@
     {#- phones: five places at the bottom; "More" opens the rest. Inside a project the bar shows the sections; outside
         it shows Projects and the settings of the application. -#}
     <nav class="bottombar" id="bottombar" aria-label="{{ t['ui.nav.bottom'] }}" data-i18n-aria-label="ui.nav.bottom">
-      <a class="nav-item" href="#/projects" data-nav="projects" data-area="projects" data-outside>
+      <a class="nav-item" href="#/projects" data-nav="projects" data-area="projects" data-outside aria-label="{{ t['area.projects'] }}" data-i18n-aria-label="area.projects">
         {{ icon("projects") }}<span data-i18n="area.projects">{{ t["area.projects"] }}</span>
       </a>
       {%- for section in ("overview", "data", "label", "models") %}
-      <a class="nav-item" href="#/projects" data-nav="{{ section }}" data-area="{{ section }}" data-section="{{ section }}" data-inside>
+      <a class="nav-item" href="#/projects" data-nav="{{ section }}" data-area="{{ section }}" data-section="{{ section }}" data-inside aria-label="{{ t['area.' ~ section] }}" data-i18n-aria-label="area.{{ section }}">
         {{ icon(section) }}<span data-i18n="area.{{ section }}">{{ t["area." ~ section] }}</span>
       </a>
       {%- endfor %}
-      <a class="nav-item" href="#/activity" data-nav="activity" data-area="activity" data-outside>
+      <a class="nav-item" href="#/activity" data-nav="activity" data-area="activity" data-outside aria-label="{{ t['ui.activity.label'] }}" data-i18n-aria-label="ui.activity.label">
         {{ icon("activity") }}<span data-i18n="ui.activity.label">{{ t["ui.activity.label"] }}</span>
       </a>
-      <a class="nav-item" href="#/settings" data-nav="app-settings" data-area="settings" data-outside>
+      <a class="nav-item" href="#/settings" data-nav="app-settings" data-area="settings" data-outside aria-label="{{ t['area.settings'] }}" data-i18n-aria-label="area.settings">
         {{ icon("app_settings") }}<span data-i18n="area.settings">{{ t["area.settings"] }}</span>
       </a>
       <div class="popover bottom-more" id="bottom-more" data-inside>
@@ -183,13 +183,13 @@
         </button>
         <div class="popover-panel more-panel" id="more-panel" hidden>
           {%- for section in ("evaluate", "settings") %}
-          <a class="menu-item popover-item" href="#/projects" data-nav="{{ section }}" data-section="{{ section }}">
+          <a class="menu-item popover-item" href="#/projects" data-nav="{{ section }}" data-section="{{ section }}" aria-label="{{ t['area.' ~ section] }}" data-i18n-aria-label="area.{{ section }}">
             {{ icon(section) }}<span data-i18n="area.{{ section }}">{{ t["area." ~ section] }}</span>
           </a>
           {%- endfor %}
-          <a class="menu-item popover-item" href="#/projects" data-nav="projects">{{ icon("projects") }}<span data-i18n="area.projects">{{ t["area.projects"] }}</span></a>
-          <a class="menu-item popover-item" href="#/activity" data-nav="activity">{{ icon("activity") }}<span data-i18n="ui.activity.label">{{ t["ui.activity.label"] }}</span></a>
-          <a class="menu-item popover-item" href="#/settings" data-nav="app-settings">{{ icon("app_settings") }}<span data-i18n="ui.nav.app_settings">{{ t["ui.nav.app_settings"] }}</span></a>
+          <a class="menu-item popover-item" href="#/projects" data-nav="projects" aria-label="{{ t['area.projects'] }}" data-i18n-aria-label="area.projects">{{ icon("projects") }}<span data-i18n="area.projects">{{ t["area.projects"] }}</span></a>
+          <a class="menu-item popover-item" href="#/activity" data-nav="activity" aria-label="{{ t['ui.activity.label'] }}" data-i18n-aria-label="ui.activity.label">{{ icon("activity") }}<span data-i18n="ui.activity.label">{{ t["ui.activity.label"] }}</span></a>
+          <a class="menu-item popover-item" href="#/settings" data-nav="app-settings" aria-label="{{ t['ui.nav.app_settings'] }}" data-i18n-aria-label="ui.nav.app_settings">{{ icon("app_settings") }}<span data-i18n="ui.nav.app_settings">{{ t["ui.nav.app_settings"] }}</span></a>
         </div>
       </div>
     </nav>

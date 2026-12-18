@@ -428,3 +428,13 @@ def test_the_build_changes_when_a_static_file_changes(monkeypatch, tmp_path):
     assert pages.static_build() == first
     (tmp_path / "a.js").write_text("three", encoding="utf-8")
     assert pages.static_build() != first
+
+
+def test_every_link_of_the_side_menu_and_the_phone_bar_is_named_by_its_text_and_not_by_a_value(client):
+    page = client.get("/").text
+    bottom = page[
+        page.index('<nav class="bottombar"') : page.index("</nav>", page.index('<nav class="bottombar"'))
+    ]
+    links = re.findall(r"<a [^>]*>", bottom)
+    assert links and all("aria-label=" in link and "data-i18n-aria-label=" in link for link in links)
+    assert 'id="label-advance" aria-label=' in page

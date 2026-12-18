@@ -301,6 +301,7 @@ export function refresh(s) {
   s.cutButton.title = t("ui.shapes.mode.cut_hint");
   s.modes.setAttribute("aria-label", t("ui.shapes.mode"));
   s.snapLabel.querySelector("span").textContent = t("ui.shapes.snap_edges");
+  s.snapBox.setAttribute("aria-label", t("ui.shapes.snap_edges"));  // named by its text, never by its value
   s.convertButton.textContent = t("ui.shapes.convert");
   s.convertButton.title = t("ui.shapes.convert_hint");
   s.simplifyLabel.querySelector(".poly-field-name").textContent = t("ui.shapes.simplify");

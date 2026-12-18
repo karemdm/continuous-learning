@@ -226,6 +226,7 @@ function segmentButton(s, segment) {
       role: "radio",
       class: `review-segment is-${segment}`,
       "aria-checked": String(chosen),
+      "aria-label": value === null ? t(`ui.review.segment.${segment}`) : `${t(`ui.review.segment.${segment}`)} ${formatNumber(value)}`,
       tabindex: chosen || disabled || (s.state.segment === null && segment === "to_label") ? "0" : "-1",  // the one that is off stays reachable: it says why
       "aria-disabled": disabled ? "true" : null,
       "aria-describedby": disabled ? "review-learn-first" : null,
