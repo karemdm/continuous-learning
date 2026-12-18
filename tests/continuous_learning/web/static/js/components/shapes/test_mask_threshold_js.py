@@ -183,3 +183,25 @@ def test_step_moves_one_cutoff_with_scores_stops_at_the_ends_and_does_nothing_wi
         ],
         [0.4, 0.6, 0.8, 0.8, 0.6, 0.4, 0, 0],
     ]
+
+
+@needs_node
+def test_the_note_names_the_version_of_the_suggestions_when_it_is_not_the_one_of_the_header():
+    found = run("""
+    tally(1, 2, 0);
+    const note = bar.element.querySelector(".threshold-note");
+    bar.setScored(true);
+    const quiet = note.hidden;
+    bar.setSource(1);
+    const named = [note.hidden, note.textContent];
+    bar.setScored(false);
+    const both = note.textContent;
+    bar.setSource(null);
+    return [quiet, named, both, note.textContent];
+    """)
+    assert found == [
+        True,
+        [False, "ui.maskreview.source"],
+        "ui.maskreview.source ui.maskreview.no_scores",
+        "ui.maskreview.no_scores",
+    ]

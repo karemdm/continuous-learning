@@ -96,23 +96,6 @@ def rejected_count(record: LabelRecord) -> int:
     return sum(len(standing_mask_rejections(record.rejected_suggestions, kind)) for kind in KINDS)
 
 
-def provides_scores_of(project_dir: Path, record: LabelRecord) -> bool | None:
-    """Tell whether the version that wrote the suggestions gives real scores.
-
-    Args:
-        project_dir: the project folder.
-        record: the label of the image in the segmentation type.
-
-    Returns:
-        The ``provides_scores`` of the card of the version of the first suggestion, or None when the image has
-        no suggestion or the card cannot be read.
-    """
-    first = next((item for item in record.suggestions if item.get("kind") in KINDS), None)
-    if first is None or not isinstance(first.get("model"), int):
-        return None
-    return version_gives_scores(project_dir, int(first["model"]))
-
-
 def version_gives_scores(project_dir: Path, number: int | None) -> bool | None:
     """Tell whether a version of segmentation gives real scores (a soft mask) or only hard masks.
 
@@ -121,14 +104,18 @@ def version_gives_scores(project_dir: Path, number: int | None) -> bool | None:
         number: the version, or None.
 
     Returns:
-        The ``provides_scores`` of its card, or None without a version or when the card cannot be read.
+        True for a version of objects (every mask keeps the score it was found with), else the
+        ``provides_scores`` of its card; None without a version or when the card cannot be read.
     """
     if number is None:
         return None
     try:
-        found = read_card(project_dir, number).get("provides_scores")
+        card = read_card(project_dir, number)
     except (DamagedFile, OSError):
         return None
+    if card.get("output") == "instance_masks":
+        return True
+    found = card.get("provides_scores")
     return found if isinstance(found, bool) else None
 
 

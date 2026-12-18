@@ -28,7 +28,7 @@ const LEVELS = ["likely", "uncertain"];
  * @returns {Object} the state.
  */
 function createState(options) {
-  const s = { ...options, key: `mask_threshold_${options.projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, asking: false, seen: "", scopeSteps: false, batchCount: 0, askFrom: null };
+  const s = { ...options, key: `mask_threshold_${options.projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, source: null, asking: false, seen: "", scopeSteps: false, batchCount: 0, askFrom: null };
   // scopeSteps: true once the scope gave its cutoffs, the scores of the image no longer set the steps
   buildEnds(s);
   s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
@@ -103,8 +103,9 @@ function paintActions(s) {
  */
 function paint(s) {
   const { tally, scored } = s;
-  s.note.hidden = scored || tally.total === 0;
-  s.note.textContent = t("ui.maskreview.no_scores");
+  const notes = [s.source === null ? "" : t("ui.maskreview.source", { model: s.source }), scored ? "" : t("ui.maskreview.no_scores")];
+  s.note.textContent = notes.filter(Boolean).join(" ");
+  s.note.hidden = s.note.textContent === "" || tally.total === 0;
   const text = t("ui.maskreview.threshold.count", { count: tally.total, shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
   paintLine(s, text);
   const hidden = scored && tally.total > 0 && tally.shown === 0;
@@ -208,6 +209,18 @@ function setScored(s, on) {
 }
 
 /**
+ * Name the version the suggestions of the image on screen come from, when it is not the one of the header.
+ * @param {Object} s - the state of the bar.
+ * @param {number|null} model - the version, or null when it is the one of the header.
+ */
+function setSource(s, model) {
+  if (s.source !== model) {
+    s.source = model;
+    paint(s);
+  }
+}
+
+/**
  * Take the scores of the suggestions of the image on screen: they are the steps of the slider (the lowest step
  * shows every suggestion) until the scope gives its cutoffs (`setSteps`). The place is kept while the scores stay
  * the same.
@@ -258,7 +271,8 @@ function step(s, direction) {
  * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
  * @returns {Object} the bar, with the same face as `createBoxThreshold`: `element`, `actions`, `dock()`, `setSteps`,
  *   `setBatch`, `setTally`, `value()`, `levels()`, `step(direction)`, `askAcceptAll()`, `asking()` and `refresh()`, plus
- *   `setScored(on)` and `setScores(scores)` (the steps of the image on screen, used until the scope gives its own).
+ *   `setScored(on)`, `setSource(model)` (the version of the suggestions of the image, when not the one of the header)
+ *   and `setScores(scores)` (the steps of the image on screen, used until the scope gives its own).
  */
 export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch }) {
   const s = createState({ projectId, onChange, onAcceptAll, onBatch });
@@ -271,6 +285,7 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch 
     setSteps: (thresholds) => setSteps(s, thresholds),
     setBatch: (count) => setBatch(s, count),
     setScored: (on) => setScored(s, on),
+    setSource: (model) => setSource(s, model),
     setScores: (scores) => setScores(s, scores),
     setTally: (next) => setTally(s, next),
     value: () => (s.scored ? s.steps[s.place] : 0),

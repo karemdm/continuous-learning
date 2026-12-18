@@ -187,7 +187,9 @@ export function paintShapes(s) {
  */
 export function paintThreshold(s) {
   if (s.shaped) {
-    s.threshold.setScored(s.review.scored() || s.scopeScored);
+    const own = s.review.model();  // the slider and the note follow the version of the suggestions on screen
+    s.threshold.setScored(own === null ? s.scopeScored : s.review.scored());
+    s.threshold.setSource(own !== null && s.loadedModel !== null && own !== s.loadedModel ? own : null);
     s.threshold.setScores(s.review.scores());
     if (s.threshold.value() !== s.appliedThreshold) {
       s.appliedThreshold = s.threshold.value();
