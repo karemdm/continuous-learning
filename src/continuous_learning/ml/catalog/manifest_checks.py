@@ -3,7 +3,8 @@
 ``require``, ``subset`` and ``texts`` read one field of a manifest and raise ``ManifestError`` when it breaks
 the contract. ``validate_params`` checks the parameters schema against the subset of JSON Schema the families
 use (``integer``, ``number``, ``boolean``, ``string`` with ``enum``, ``minimum``, ``maximum``, ``default``)
-plus the ``x-`` keywords; ``value_fits`` tells whether one value is allowed by the schema of a parameter.
+plus the ``x-`` keywords (``x-only-with`` names the values of other parameters a parameter is used with);
+``value_fits`` tells whether one value is allowed by the schema of a parameter.
 """
 
 from collections.abc import Iterable
@@ -32,6 +33,7 @@ PARAM_KEYS = frozenset(
         "x-fingerprint",
         "x-tuned",
         "x-enum-labels",
+        "x-only-with",
     }
 )
 FINGERPRINTS = frozenset({"extractor", "config"})
@@ -212,4 +214,25 @@ def validate_params(schema: Any) -> dict[str, Any]:
         raise ManifestError("params.properties", "is not an object")
     for name, spec in properties.items():
         validate_param(name, spec)
+        _only_with(name, spec, properties)
     return dict(schema)
+
+
+def _only_with(name: str, spec: dict[str, Any], properties: dict[str, Any]) -> None:
+    """Check that a parameter used only with some values of others names parameters and values that exist.
+
+    Args:
+        name: the parameter.
+        spec: its schema (``x-only-with`` is ``{other parameter: the value it needs}``).
+        properties: every parameter of the schema.
+
+    Raises:
+        ManifestError: if it is not an object, or names itself, an unknown parameter or a value not allowed.
+    """
+    where = f"params.{name}.x-only-with"
+    needs = spec.get("x-only-with", {})
+    if not isinstance(needs, dict):
+        raise ManifestError(where, "is not an object")
+    for other, value in needs.items():
+        if other == name or other not in properties or not value_fits(properties[other], value):
+            raise ManifestError(f"{where}.{other}", "unknown parameter or value not allowed")

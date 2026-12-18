@@ -69,3 +69,14 @@ def test_validate_params_needs_an_object_schema():
     assert validate_params(schema) == schema
     with pytest.raises(ManifestError, match="params"):
         validate_params({"type": "array"})
+
+
+def test_a_parameter_used_only_with_another_names_a_parameter_and_a_value_that_exist():
+    method = {"type": "string", "enum": ["lora", "last_blocks"], "default": "lora", "x-label": LABEL}
+    blocks = {"type": "integer", "default": 2, "x-label": LABEL, "x-only-with": {"method": "last_blocks"}}
+    schema = {"type": "object", "properties": {"method": method, "blocks": blocks}}
+    assert validate_params(schema) == schema
+    for needs in ({"method": "other"}, {"gone": True}, {"blocks": 2}, ["method"]):
+        bad = {"type": "object", "properties": {"method": method, "blocks": {**blocks, "x-only-with": needs}}}
+        with pytest.raises(ManifestError, match="x-only-with"):
+            validate_params(bad)

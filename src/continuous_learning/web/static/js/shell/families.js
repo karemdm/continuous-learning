@@ -154,6 +154,17 @@ export function splitParams(schema) {
 }
 
 /**
+ * Tell whether a parameter is used with the values the other parameters have now: one with `x-only-with` (as the
+ * trained blocks, used only with the Last blocks method) is not used until each parameter it names has its value.
+ * @param {Object} spec - the spec of the parameter.
+ * @param {Object} values - the typed values of the form, by name.
+ * @returns {boolean} true when the parameter changes the result.
+ */
+export function paramInUse(spec, values) {
+  return Object.entries(spec["x-only-with"] ?? {}).every(([name, value]) => values[name] === value);
+}
+
+/**
  * Check one value against the spec of its parameter.
  * @param {Object} spec - the spec (`type`, `minimum`, `maximum`, `enum`).
  * @param {*} value - what the person typed or chose (a number, a string or a boolean).

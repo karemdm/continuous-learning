@@ -50,7 +50,8 @@
       "lora_rank": {
         "type": "integer", "enum": [4, 8, 16], "default": 8,
         "x-label": {"pt": "Tamanho do LoRA", "en": "LoRA size"},
-        "x-help": {"pt": "O tamanho das correções do LoRA (o posto): maior aprende mais e cabe menos na memória.", "en": "The size of the LoRA corrections (the rank): larger learns more and needs more memory."},
+        "x-only-with": {"method": "lora"},
+        "x-help": {"pt": "Com o método LoRA: o tamanho das correções (o posto); maior aprende mais e cabe menos na memória.", "en": "With the LoRA method: the size of the corrections (the rank); larger learns more and needs more memory."},
         "x-advanced": true
       },
       "epochs": {
@@ -71,6 +72,7 @@
       "unfrozen_blocks": {
         "type": "integer", "minimum": 0, "maximum": 12, "default": 2,
         "x-label": {"pt": "Blocos treinados", "en": "Trained blocks"},
+        "x-only-with": {"method": "last_blocks"},
         "x-help": {"pt": "Com o método Últimos blocos: os últimos blocos da rede que são ajustados (0: só o head; 12: tudo).", "en": "With the Last blocks method: the last blocks of the network that are adjusted (0: the head only; 12: everything)."},
         "x-advanced": true
       },

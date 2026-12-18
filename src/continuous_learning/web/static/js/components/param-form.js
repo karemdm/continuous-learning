@@ -3,12 +3,13 @@
  * checkbox for each parameter, with the label, the help and the text of each choice (`x-enum-labels`) in the
  * language of the interface. The advanced parameters are folded in a "More options" section. Each field shows the
  * value its default is on the chosen device and says what is wrong with a value next to it, so a request with a
- * bad value is never sent.
+ * bad value is never sent. A parameter used only with a value of another (`x-only-with`) is disabled until that
+ * value is chosen; its help says which.
  * @module components/param-form
  */
 
 import { el } from "../shell/dom.js";
-import { localized, optionLabel, paramProblem, splitParams, typedValue } from "../shell/families.js";
+import { localized, optionLabel, paramInUse, paramProblem, splitParams, typedValue } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 
 const PROBLEM_TEXT = {
@@ -67,6 +68,7 @@ function field(s, [name, spec]) {
   input.addEventListener("input", () => {
     s.touched.add(name);
     show(s, name);
+    follow(s);
     s.onChange();
   });
   const label = el("label", { class: spec.type === "boolean" ? "check" : "field-label param-label", for: id }, spec.type === "boolean" ? input : null, el("span", { text: localized(spec["x-label"]) || name }));
@@ -74,6 +76,26 @@ function field(s, [name, spec]) {
   s.fields.set(name, { spec, input, error, note });
   show(s, name);
   return row;
+}
+
+/**
+ * Disable each parameter whose `x-only-with` is not met by the values chosen now, and enable it again when it is.
+ * @param {Object} s - the state of the form.
+ */
+function follow(s) {
+  const values = currentValues(s);
+  for (const { spec, input } of s.fields.values()) {
+    input.disabled = !paramInUse(spec, values);
+  }
+}
+
+/**
+ * Read the typed values of the form.
+ * @param {Object} s - the state of the form.
+ * @returns {Object} the values by name.
+ */
+function currentValues(s) {
+  return Object.fromEntries([...s.fields].map(([name, { spec, input }]) => [name, typedValue(spec, raw(input))]));
 }
 
 /**
@@ -131,6 +153,7 @@ function reset(s, next) {
     }
     show(s, name);
   }
+  follow(s);
 }
 
 /**
@@ -149,9 +172,10 @@ export function createParamForm({ schema, defaults, idPrefix, onChange }) {
   const s = { idPrefix, onChange, advanced, fields: new Map(), touched: new Set(), current: defaults };
   s.folded = el("details", { class: "param-more" }, el("summary", { text: t("ui.models.param.more") }), el("div", { class: "param-grid" }, ...advanced.map((entry) => field(s, entry))));
   const element = el("div", { class: "param-form" }, el("div", { class: "param-grid" }, ...basic.map((entry) => field(s, entry))), advanced.length > 0 ? s.folded : null);
+  follow(s);
   return {
     element,
-    values: () => Object.fromEntries([...s.fields].map(([name, { spec, input }]) => [name, typedValue(spec, raw(input))])),
+    values: () => currentValues(s),
     valid: () => valid(s),
     reset: (next) => reset(s, next),
   };
