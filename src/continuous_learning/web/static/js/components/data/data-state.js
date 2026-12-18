@@ -64,6 +64,25 @@ export function landedKey(projectId) {
 export const DISMISSED_KEY = "dismissed_import";
 export const LANDED_KEY = "landed_import";  // the last import whose images the page already opened on
 export const DISMISSED_EXPORT_KEY = "dismissed_export";
+
+/**
+ * Give the key of the last import report the person dismissed, one per project: with one key for every project, a
+ * report dismissed in one project would show again when the other was opened in between.
+ * @param {string} projectId - the project.
+ * @returns {string} the key of the setting.
+ */
+export function dismissedKey(projectId) {
+  return `${DISMISSED_KEY}_${projectId}`;
+}
+
+/**
+ * Give the key of the last export report the person dismissed, one per project.
+ * @param {string} projectId - the project.
+ * @returns {string} the key of the setting.
+ */
+export function dismissedExportKey(projectId) {
+  return `${DISMISSED_EXPORT_KEY}_${projectId}`;
+}
 /** How long after the page opens the counts of the header are read once more (a save of the page before may land late). */
 export const COUNTS_RECHECK_MS = 1500;
 export const SHOW_REFERENCE_KEY = "show_reference";  // off by default: seeing the answers would bias the person

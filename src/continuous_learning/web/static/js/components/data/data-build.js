@@ -32,7 +32,7 @@ import { applyReview, onEverything, onFilterChange, onLearned, onModelState, ope
 import { onReferenceToggle, onSearch, onTasks, setIds, showScope } from "./data-scope.js";
 import { markQuery } from "../image-flags.js";
 import { markDecorate } from "./data-flags.js";
-import { openAt } from "./data-selection.js";
+import { afterTasksChanged, openAt } from "./data-selection.js";
 import { FILTER_SEGMENTS, referenceQuery } from "./data-state.js";
 
 /**
@@ -93,7 +93,7 @@ export function buildTop(s) {
     signal,
     onShow: (task, job) => showScope(s, { task: task.id, job }, true),
     onExport: (task) => openExport(s, undefined, [], task),
-    onChanged: () => s.grid.reload(s.filter),
+    onChanged: () => afterTasksChanged(s),
     onTasks: (next) => onTasks(s, next),
   });
   q("#data-tasks").append(s.taskPanel.element);

@@ -192,6 +192,18 @@ function afterRestore(s) {
 }
 
 /**
+ * Read the page again after a task or a job was deleted (its images went to the trash; the task list reads itself).
+ * @param {Object} s - the state of the page.
+ */
+export function afterTasksChanged(s) {
+  s.grid.reload(s.filter);
+  readReview(s);  // the chips To label / To review / Labeled count the images that are left
+  s.referenceBar.reload();  // the images kept to measure that went with them
+  s.learn.refresh();
+  readCounts(s);
+}
+
+/**
  * Wire the buttons of the selection bar.
  * @param {Object} s - the state of the page.
  */

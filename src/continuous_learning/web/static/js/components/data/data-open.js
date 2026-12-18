@@ -12,7 +12,7 @@ import { findImports, reportOfLast, trackJob } from "../import-session.js";
 import { follow, showReport, startImport } from "./data-import.js";
 import { paint } from "./data-paint.js";
 import { readReview, reserveShare } from "./data-review.js";
-import { COUNTS_RECHECK_MS, DISMISSED_EXPORT_KEY, DISMISSED_KEY, gridScope, landedKey } from "./data-state.js";
+import { COUNTS_RECHECK_MS, dismissedExportKey, dismissedKey, gridScope, landedKey } from "./data-state.js";
 
 /**
  * Show the last export, or follow the one that runs; only the newest result keeps its details open.
@@ -22,7 +22,7 @@ async function showExports(s) {
   const exports = await findExports(s.project.id);
   if (exports.running) {
     followExport(exports.running, s.exportCard, s.signal);
-  } else if (exports.last && exports.last.id !== readSetting(DISMISSED_EXPORT_KEY, "")) {
+  } else if (exports.last && exports.last.id !== readSetting(dismissedExportKey(s.project.id), "")) {
     s.exportCard.update(exports.last);
     if (s.shownReport && (exports.last.finished ?? "") > (s.shownReport.report.finished ?? "")) {  // only the newest result is open
       showReport(s, s.shownReport.report, s.shownReport.skipped, true);
@@ -61,7 +61,7 @@ async function findJobs(s) {
     }
     if (running) {
       follow(s, trackJob(running, { onChange: s.progress.update, signal: s.signal }));
-    } else if (last && last.id !== readSetting(DISMISSED_KEY, "")) {
+    } else if (last && last.id !== readSetting(dismissedKey(s.project.id), "")) {
       showReport(s, reportOfLast(last, finished));
       landOnImages(s, last);
     }

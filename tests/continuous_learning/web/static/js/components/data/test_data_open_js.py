@@ -106,10 +106,25 @@ def test_a_dismissed_import_shows_no_report_and_does_not_move_the_tab():
         MODULE,
         PAGE
         + """
-        localStorage.setItem("cl.dismissed_import", "j1");
+        localStorage.setItem("cl.dismissed_import_p1", "j1");
         jobs = [ended("j1")];
         await mod.openPage(s);
         return { tab: s.tab, report: s.shownReport, reads: asked("/labels/summary") };
         """,
     )
     assert shown == {"tab": "tasks", "report": None, "reads": True}
+
+
+@needs_node
+def test_a_report_dismissed_in_another_project_does_not_hide_this_one_and_not_the_other_way_round():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        localStorage.setItem("cl.dismissed_import_p2", "j1");
+        jobs = [ended("j1")];
+        await mod.openPage(s);
+        return { shown: s.shownReport !== null };
+        """,
+    )
+    assert shown == {"shown": True}
