@@ -1,5 +1,4 @@
 # ruff: noqa: E501 (lines of JavaScript)
-import re
 
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
@@ -11,8 +10,8 @@ MODULE = ("components", "learn-consent.js")
 
 
 @needs_node
-def test_the_download_consent_dialog_says_how_big_the_download_is():
-    """Weights and examples both show the size; an unknown size is not written."""
+def test_the_download_consent_dialog_never_says_how_big_the_download_is():
+    """Weights and examples show the licence, the source and where it is kept, never a size."""
     shown = dom_run(
         MODULE,
         """
@@ -27,15 +26,10 @@ def test_the_download_consent_dialog_says_how_big_the_download_is():
         """,
     )
     weights, unknown, example = shown
-    assert "ui.learn.consent.size" in weights and "ui.learn.consent.size" not in unknown
-    assert "ui.example.consent.size" in example and "ui.example.consent.source" in example
-
-
-def test_the_size_of_the_download_has_no_hardware_or_timing_word():
+    assert weights == unknown and not any("size" in item for item in [*weights, *example])
+    assert "ui.example.consent.source" in example
     for lang in ("pt", "en"):
-        for area in ("learn", "example"):
-            text = texts(lang)[f"ui.{area}.consent.size"]
-            assert "{size}" in text and not re.search(r"GPU|CPU|second|segundo|minut|hour|hora", text)
+        assert not [key for key in texts(lang) if key.endswith(".consent.size")]
 
 
 @needs_node

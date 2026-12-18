@@ -61,21 +61,20 @@ def test_a_list_joins_its_names_with_and_or_or_as_the_language_writes_it():
 
 
 @needs_node
-def test_numbers_sizes_and_durations_are_written_in_the_language_of_the_interface():
+def test_numbers_and_durations_are_written_in_the_language_of_the_interface():
     shown = dom_run(
         MODULE,
         SETUP
         + """
         await i18n.setLanguage("en", false);
-        const en = [mod.formatNumber(5000), mod.formatSize(85_000_000), mod.formatSize(1_200_000_000),
-          mod.formatDuration(40), mod.formatDuration(180), mod.formatPercent(0.3)];
+        const en = [mod.formatNumber(5000), mod.formatDuration(40), mod.formatDuration(180),
+          mod.formatPercent(0.3)];
         await i18n.setLanguage("pt", false);
-        return { en, pt: [mod.formatNumber(5000), mod.formatSize(1_200_000_000)] };
+        return { en, pt: [mod.formatNumber(5000)] };
         """,
     )
-    assert shown["en"][:3] == ["5,000", "85 MB", "1.2 GB"]
-    assert shown["en"][5] == "30%"
-    assert shown["pt"] == ["5.000", "1,2 GB"]
+    assert shown["en"][0] == "5,000" and shown["en"][3] == "30%"
+    assert shown["pt"] == ["5.000"]
 
 
 @needs_node
