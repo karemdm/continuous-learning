@@ -235,7 +235,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.tasks = tasks
         app.state.image_trash = ImageTrash(images, tasks)
         app.state.labels = labels
-        app.state.classes = Classes(projects, labels.count_class, labels.drop_references)
+        app.state.classes = Classes(projects, labels.count_class, labels.drop_class)
         app.state.types = AnnotationTypes(projects, labels, partial(count_versions, projects))
         families = Families()
         app.state.families = families
