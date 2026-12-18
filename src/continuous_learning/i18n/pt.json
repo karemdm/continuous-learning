@@ -449,6 +449,8 @@
   "ui.class.delete": "Apagar a classe {name}",
   "ui.class.delete_title": "Apagar a classe “{name}”?",
   "ui.class.delete_body": "A classe “{name}” será removida do projeto. Isso não pode ser desfeito.",
+  "ui.class.delete_kept.one": "{count} imagem reservada para medir tem a classe “{name}”. Apagar a classe remove esse rótulo da imagem; ela continua no projeto.",
+  "ui.class.delete_kept.other": "{count} imagens reservadas para medir têm a classe “{name}”. Apagar a classe remove esse rótulo delas; as imagens continuam no projeto.",
   "ui.class.delete_confirm": "Apagar classe",
   "ui.class.describe": "Descrever a classe {name}",
   "ui.class.description_title": "Descrição da classe “{name}”",

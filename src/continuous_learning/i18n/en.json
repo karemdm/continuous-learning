@@ -449,6 +449,8 @@
   "ui.class.delete": "Delete class {name}",
   "ui.class.delete_title": "Delete class “{name}”?",
   "ui.class.delete_body": "The class “{name}” will be removed from the project. This cannot be undone.",
+  "ui.class.delete_kept.one": "{count} image kept to measure has the class “{name}”. Deleting the class removes that label from it; the image stays in the project.",
+  "ui.class.delete_kept.other": "{count} images kept to measure have the class “{name}”. Deleting the class removes that label from them; the images stay in the project.",
   "ui.class.delete_confirm": "Delete class",
   "ui.class.describe": "Describe class {name}",
   "ui.class.description_title": "Description of class “{name}”",

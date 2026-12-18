@@ -1,4 +1,4 @@
-"""Removing the pending suggestions of some model versions, for every annotation type.
+"""Removing the pending suggestions of some model versions, and the references of a class that is deleted.
 
 A pending suggestion is an item of ``suggestions`` in the block of an annotation type: a class of the whole
 image, a box, a mask or a region, each with the ``model`` (the version) that wrote it. Removing them never
@@ -57,7 +57,7 @@ def every_model(model: object) -> bool:
 
 
 class SuggestionDrops(LabelStore):
-    """Removing the pending suggestions of some model versions, for every annotation type."""
+    """Removing the pending suggestions of some model versions, and the references of a deleted class."""
 
     def _with_suggestions(
         self, project_id: str, annotation_type: str, unlabeled_only: bool = False
@@ -141,5 +141,42 @@ class SuggestionDrops(LabelStore):
                 self._store(
                     project_id, stored.with_record(replace(current, suggestions=kept)), annotation_type
                 )
+                changed += 1
+        return changed
+
+    def drop_references(self, project_id: str, class_id: str, annotation_type: str) -> int:
+        """Remove the reference labels (kept to measure) that carry a class (it is being deleted).
+
+        Args:
+            project_id: the project id.
+            class_id: the class id.
+            annotation_type: the annotation type of the class.
+
+        Returns:
+            How many images lost their reference.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if a label file cannot be read.
+            WriteFailed: if a file stays locked by another program.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            waiting = [
+                image_id
+                for image_id in known
+                if (entry := entries.get(image_id)) is not None and entry.reference == class_id
+            ]
+        changed = 0
+        for image_id in waiting:
+            with self.projects.lock(project_id):
+                stored = self._read(project_id, image_id)
+                current = stored.record(annotation_type)
+                if current.reference is None or current.reference.class_id != class_id:
+                    continue
+                self._store(project_id, stored.with_record(replace(current, reference=None)), annotation_type)
                 changed += 1
         return changed

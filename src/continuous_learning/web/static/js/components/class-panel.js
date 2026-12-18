@@ -307,8 +307,11 @@ async function move(s, item, delta) {
  */
 async function remove(s, item) {
   let used_by = {};
+  let kept_by = {};
   try {
-    ({ per_class: used_by } = await api(`${typePath(s.project.id, s.project.type)}/labels/summary`, { quiet: true }));
+    const summary = await api(`${typePath(s.project.id, s.project.type)}/labels/summary`, { quiet: true });
+    used_by = summary.per_class;
+    kept_by = summary.reference?.per_class ?? {};
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
@@ -316,10 +319,11 @@ async function remove(s, item) {
     // not known: the confirmation below still works, and the server refuses a class in use
   }
   const used = used_by[item.id] ?? 0;
+  const kept = kept_by[item.id] ?? 0;
   if (used > 0) {
-    askToMove(s, item, used, used_by);
+    askToMove(s, item, { used, kept }, used_by);
   } else {
-    confirmDelete(s, item);
+    confirmDelete(s, item, kept);
   }
 }
 
@@ -339,10 +343,10 @@ function showImages(s, item) {
  * Data, or label them all with another class (no need to load them) and then delete.
  * @param {Object} s - the state of the panel.
  * @param {{id: string, name: string}} item - the class.
- * @param {number} used - how many images have it.
+ * @param {{used: number, kept: number}} counts_of - how many images teach with it and how many are kept to measure.
  * @param {Object<string, number>} counts - images per class id (shown in the list of classes to move to).
  */
-function askToMove(s, item, used, counts) {
+function askToMove(s, item, { used, kept }, counts) {
   const { project, classes } = s;
   const actions = [{ label: t("ui.class.in_use_show"), kind: "secondary", onClick: () => showImages(s, item) }];
   if (classes.length > 1) {
@@ -354,9 +358,19 @@ function askToMove(s, item, used, counts) {
   }
   openDialog({
     title: t("ui.class.in_use_title", { name: item.name }),
-    body: el("div", { class: "form" }, el("p", { text: t("ui.class.in_use_body", { name: item.name, count: used }) })),
+    body: el("div", { class: "form" }, el("p", { text: t("ui.class.in_use_body", { name: item.name, count: used }) }), ...keptNote(item, kept)),
     actions,
   });
+}
+
+/**
+ * Say how many images kept to measure have a class (their label goes with the class).
+ * @param {{name: string}} item - the class.
+ * @param {number} kept - how many images kept to measure have it.
+ * @returns {HTMLElement[]} the note, or nothing when no image kept to measure has the class.
+ */
+function keptNote(item, kept) {
+  return kept > 0 ? [el("p", { text: t("ui.class.delete_kept", { name: item.name, count: kept }) })] : [];
 }
 
 /**
@@ -387,12 +401,13 @@ async function deleteClass(s, item, dialog) {
  * Ask before deleting a class that no image has.
  * @param {Object} s - the state of the panel.
  * @param {{id: string, name: string}} item - the class.
+ * @param {number} [kept] - how many images kept to measure have it (their label goes with the class).
  */
-function confirmDelete(s, item) {
+function confirmDelete(s, item, kept = 0) {
   const dialog = { problem: el("p", { class: "field-error", role: "alert" }), deleted: false };
   openDialog({
     title: t("ui.class.delete_title", { name: item.name }),
-    body: el("div", { class: "form" }, el("p", { text: t("ui.class.delete_body", { name: item.name }) }), dialog.problem),
+    body: el("div", { class: "form" }, el("p", { text: t("ui.class.delete_body", { name: item.name }) }), ...keptNote(item, kept), dialog.problem),
     onClose: () => dialog.deleted && s.nameInput.focus(),  // the button that opened the dialog is gone: continue at the add form
     actions: [{ label: t("ui.class.delete_confirm"), kind: "danger", onClick: () => deleteClass(s, item, dialog) }],
   });

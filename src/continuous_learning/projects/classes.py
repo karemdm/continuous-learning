@@ -60,6 +60,24 @@ COLOR_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
 LabelCounter = Callable[[str, str, str], int]
 
 
+# Removes the reference labels of a class: (project id, class id, annotation type) -> how many were removed.
+ReferenceDropper = Callable[[str, str, str], int]
+
+
+def no_references(project_id: str, class_id: str, annotation_type: str) -> int:
+    """Drop the references of a class when there is no label store yet.
+
+    Args:
+        project_id: the project id.
+        class_id: the class id.
+        annotation_type: the annotation type of the class.
+
+    Returns:
+        Always 0.
+    """
+    return 0
+
+
 def no_labels(project_id: str, class_id: str, annotation_type: str) -> int:
     """Count the labels of a class when there is no label store yet.
 
@@ -172,11 +190,18 @@ class Classes:
     Attributes:
         projects: the project store the classes are saved through.
         count_labels: gives the number of labels of a class; a class with labels cannot be deleted.
+        drop_references: removes the labels of a class kept to measure when the class is deleted.
     """
 
-    def __init__(self, projects: Projects, count_labels: LabelCounter = no_labels) -> None:
+    def __init__(
+        self,
+        projects: Projects,
+        count_labels: LabelCounter = no_labels,
+        drop_references: ReferenceDropper = no_references,
+    ) -> None:
         self.projects = projects
         self.count_labels = count_labels
+        self.drop_references = drop_references
 
     def add(
         self, project_id: str, name: str, color: str | None = None, *, annotation_type: str = CLASSIFICATION
@@ -321,7 +346,7 @@ class Classes:
         return project.classes_of(annotation_type)
 
     def delete(self, project_id: str, class_id: str, *, annotation_type: str = CLASSIFICATION) -> None:
-        """Delete a class. Its id is not given to another class.
+        """Delete a class. Its id is not given to another class; the images kept to measure lose that label.
 
         Args:
             project_id: the project id.
@@ -337,6 +362,7 @@ class Classes:
             ClassReserved: if the class is the reserved Normal.
         """
         self.projects.update(project_id, partial(self._without, annotation_type, class_id))
+        self.drop_references(project_id, class_id, annotation_type)
 
     @staticmethod
     def _with_new(annotation_type: str, name: str, color: str | None, project: Project) -> Project:

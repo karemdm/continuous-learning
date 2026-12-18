@@ -102,3 +102,16 @@ def test_suggested_masks_go_with_their_files(labels, projects, classes):
     assert labels.drop_suggestions(pid, SEGMENTATION, partial(is_model, 2)) == 1
     assert labels.get(pid, ids[0], annotation_type=SEGMENTATION).suggestions == ()
     assert not folder.exists()
+
+
+def test_the_references_of_a_class_go_and_the_others_stay(labels, pid, ids):
+    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    labels.import_reference(pid, ids[1], "c001", "measure_some")
+    labels.import_reference(pid, ids[2], "c002", "measure_some")
+    labels.set_class(pid, ids[1], "c002", 0)  # a person labelled it: it left the evaluation, the pair stays
+    assert labels.drop_references(pid, "c001", "classification") == 2
+    assert labels.get(pid, ids[0]).reference is None and labels.get(pid, ids[1]).reference is None
+    assert labels.get(pid, ids[1]).class_label.class_id == "c002"
+    assert labels.get(pid, ids[2]).reference.class_id == "c002"
+    assert labels.summary(pid).reference.per_class == {"c001": 0, "c002": 1}
+    assert labels.drop_references(pid, "c001", "classification") == 0
