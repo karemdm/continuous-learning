@@ -1,0 +1,1 @@
+- A job set to New in Data > Tasks stays New after a reload, even when all its images are labeled, so a finished job can be opened again.
