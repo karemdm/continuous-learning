@@ -1,0 +1,1 @@
+- The export dialog of a project of classes no longer asks for the layout a second time: the title says it and Choose another format changes it.
