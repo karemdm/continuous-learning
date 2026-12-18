@@ -137,13 +137,16 @@ export function isTypingTarget(target) {
  *   then name the second key.
  * @param {Function} [binding.when] - says whether the shortcut is available now; when it is not, the key does nothing and the
  *   shortcut is left out of the lists (for example the shortcuts of a project on the Projects page).
+ * @param {string} [binding.group] - the group of the shortcuts list (`SHORTCUT_GROUPS` of
+ *   `shortcuts-dialog.js`); default: the general one.
  * @param {string} binding.label - what to show as the key, for example "1" or "?".
  * @param {Function} binding.description - returns the translated meaning (called each time it is listed).
  * @param {Function} binding.handler - what to do; gets the key event.
  * @returns {Object} the normalised binding.
  */
-function makeBinding({ id = null, title = null, codes = [], shift = false, byKey = false, mod = false, match = null, after = null, when = null, label, description, handler }) {
-  const item = { id, title, codes, shift, byKey, mod, match, after, when, label, description, handler };
+function makeBinding({ id = null, title = null, codes = [], shift = false, byKey = false, mod = false, match = null, after = null, when = null, group = null, label, description, handler }) {
+  const item = { id, title, codes, shift, byKey, mod, match, after, when, group };
+  Object.assign(item, { label, description, handler });
   if (isRemappable(item)) {
     known.set(id, { id, title, codes, shift, mod, after, label, description });
     applyKeymap(item);
@@ -211,12 +214,13 @@ function isShadowed(item) {
 /**
  * List the shortcuts that work on the page on screen: the page's own and the global ones it does not take over
  * (on the Label screen the digits label, so "1 Go to Projects" is not listed there).
- * @returns {Array<{label: string, description: string}>} the key and its translated meaning.
+ * @returns {Array<{label: string, description: string, group: string|null}>} the key, its translated
+ *   meaning and its group (null: the general one).
  */
 export function listHotkeys() {
   return [...scoped, ...bindings.filter((item) => !isShadowed(item))]
     .filter((item) => isAvailable(item) && item.label !== "")
-    .map((item) => ({ label: item.label, description: item.description() }));
+    .map((item) => ({ label: item.label, description: item.description(), group: item.group }));
 }
 
 /**

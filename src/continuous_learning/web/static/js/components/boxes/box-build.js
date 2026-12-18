@@ -51,7 +51,7 @@ import { askConflict, changed, removeAllBoxes, reviewSaved, saved, toggleAbsent,
 import { canLeave, chooseClass, cycleFill, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
 import { announce, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom, placeActions } from "./box-paint.js";
 import { AUTO_KEY, HELP_NOTE, QUEUE_KEY } from "./box-state.js";
-import { paintStrip } from "./box-strip.js";
+import { paintCanvasKeys, paintStrip } from "./box-strip.js";
 
 const TAB_KEY = "label_box_tab";
 const QUEUE_OPEN_FROM = "(min-width: 1600px)";
@@ -396,7 +396,7 @@ export function wireButtons(s) {
  */
 function paintCanvasName(s) {
   s.canvas.element.setAttribute("aria-label", s.say("ui.boxes.canvas"));
-  s.canvasKeys.textContent = s.say("ui.boxes.canvas_keys");
+  paintCanvasKeys(s);
 }
 
 /**

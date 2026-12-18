@@ -1,0 +1,1 @@
+- Label: the keyboard shortcuts list is grouped by what the keys act on, with one row per key in each group; Compare with the model is W, and the keys line of the image follows the mode while a suggestion is selected.

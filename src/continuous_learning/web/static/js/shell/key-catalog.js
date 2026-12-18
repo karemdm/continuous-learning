@@ -77,7 +77,9 @@ export const LABEL_PAGE_KEYS = [
   fixed("box.sam_remove_last", "Backspace", "ui.sam.keys.remove_last", { codes: ["Backspace"], shift: null }),
   fixed("box.draw_remove_last", "Backspace", "ui.shapes.keys.remove_last", { codes: ["Backspace"], shift: null }),
   fixed("box.brush", "R", "ui.brush.keys.brush", { codes: ["KeyR"] }),
-  fixed("box.errors", "E", "ui.boxes.keys.errors", { codes: ["KeyE"] }),
+  // W: no other Label action uses it, so Compare works while a suggestion is selected (E corrects it) and
+  // beside the eraser (E) of a segmentation type
+  fixed("box.errors", "W", "ui.boxes.keys.errors", { codes: ["KeyW"] }),
   fixed("box.eraser", "E", "ui.brush.keys.eraser", { codes: ["KeyE"] }),
   fixed("box.brush_size", "[ / ]", "ui.brush.keys.size", { codes: ["BracketLeft", "BracketRight"], shift: null, chars: ["[", "]", "{", "}"] }),
   fixed("box.holes", "Shift + F", "ui.brush.keys.holes", { codes: ["KeyF"], shift: true }),
