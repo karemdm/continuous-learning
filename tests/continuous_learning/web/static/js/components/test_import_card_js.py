@@ -153,3 +153,22 @@ def test_the_screen_reader_line_changes_only_when_the_phase_changes():
         """,
     )
     assert shown == {"samePhase": "marker", "newPhase": "ui.data.import.title.scanning"}
+
+
+@needs_node
+def test_the_count_of_the_labels_is_not_the_count_of_the_images_it_follows():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        card.update(state({ done: 132, total: 132 }));
+        const images = q(".import-line").textContent;
+        card.update(state({ stage: "labeling", unit: "labels", done: 6, total: 60 }));
+        return { images, labels: q(".import-line").textContent, bar: q(".import-bar").value };
+        """,
+    )
+    assert shown == {
+        "images": "ui.data.import.progress",
+        "labels": "ui.data.import.labeling_progress",
+        "bar": 100,
+    }

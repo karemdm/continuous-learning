@@ -71,6 +71,9 @@ function progressOf(state) {
   if (state.total === 0) {
     return { fraction: null, line: "" };
   }
+  if (state.stage === "labeling") {  // every image is added: the bar stays full and the labels have their own count
+    return { fraction: 1, line: t("ui.data.import.labeling_progress", { done: state.done, total: state.total, count: state.total }) };
+  }
   return {
     fraction: state.done / state.total,
     line: t("ui.data.import.progress", { done: state.done, total: state.total, count: state.total }),
