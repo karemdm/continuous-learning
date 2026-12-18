@@ -139,16 +139,20 @@ class InstallExtraIn(BaseModel):
     consent: bool = False
 
 
-def variant_weights(root: Path, components: Components, variant: dict[str, Any]) -> dict[str, Any] | None:
+def variant_weights(
+    root: Path, components: Components, variant: dict[str, Any], backbone: str | None = None
+) -> dict[str, Any] | None:
     """Tell whether the pretrained weights (and the model code) of a variant of a family are downloaded.
 
     The page reads this before it sends a training, so that it asks for the consent itself instead of getting
-    the ``weights_consent_required`` answer.
+    the ``weights_consent_required`` answer, and drops the notice of the first download once they are here.
 
     Args:
         root: the workspace.
         components: the component catalogue.
         variant: the variant of the family (its ``component_variant`` names the component variant).
+        backbone: the first component of the family, for a variant that names none (``cls-memory-dinov2``
+            runs the variant of the same id of ``dinov2``), or None.
 
     Returns:
         The component and variant ids, whether the weights are cached, their size and licence (as
@@ -157,7 +161,8 @@ def variant_weights(root: Path, components: Components, variant: dict[str, Any])
     if variant.get("component_variants"):
         return parts_weights(root, components, variant)
     try:
-        component, component_variant = components.find(str(variant.get("component_variant", "")))
+        named = variant.get("component_variant") or (f"{backbone}:{variant.get('id')}" if backbone else "")
+        component, component_variant = components.find(str(named))
     except ComponentNotFound:
         return None
     if component_variant is None or component_variant.weights is None:
@@ -315,7 +320,10 @@ def _variants(family: Family, projects: Projects, components: Components) -> lis
         The variants as the manifest gives them, each with a ``weights`` entry (None when it has none).
     """
     root = projects.workspace.root
-    return [{**item, "weights": variant_weights(root, components, item)} for item in family.variants]
+    backbone = family.components[0] if family.components else None
+    return [
+        {**item, "weights": variant_weights(root, components, item, backbone)} for item in family.variants
+    ]
 
 
 @router.get("/families")

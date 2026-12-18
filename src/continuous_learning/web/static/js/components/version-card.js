@@ -8,7 +8,7 @@
 
 import { headName } from "./learn-texts.js";
 import { el } from "../shell/dom.js";
-import { FINETUNE, localized } from "../shell/families.js";
+import { FINETUNE, findVariant, localized, nameWithSize } from "../shell/families.js";
 import { formatDate, formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { sectionHref } from "../shell/current-project.js";
@@ -16,7 +16,6 @@ import { icon } from "../shell/icons.js";
 import { anomalyLevelNotes, levelCounts, measureStatus, rangeText, similarText } from "../shell/measure.js";
 import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
-import { createMenu } from "./menu.js";
 import { examplesList } from "./example-chips.js";
 import { usedText } from "./likely-choice.js";
 import { reserveLink } from "./reserve-link.js";
@@ -48,9 +47,8 @@ export function versionName(card, families) {
   const variant = card.variant ?? card.extractor?.variant ?? "";
   // a memory family whose variants name a backbone (cls-memory-timm) records the variant of that backbone
   const backbone = card.extractor ? `${card.extractor.component}:${card.extractor.variant}` : null;
-  const found = family?.variants.find((item) => item.id === variant) ?? family?.variants.find((item) => item.component_variant === backbone);
-  const label = found?.label ?? variant;
-  return [localized(family?.name) || card.family, label].filter(Boolean).join(" · ");
+  const found = family?.variants.find((item) => item.component_variant === backbone) ?? findVariant(family, variant);
+  return nameWithSize(localized(family?.name) || card.family, found?.label ?? variant);
 }
 
 /**
@@ -249,7 +247,8 @@ function shownNote(card, suggesting) {
  * @returns {HTMLElement|null} the line, or null for a card made before the level was kept.
  */
 export function likelyUsedNote(card) {
-  const text = usedText(card.number, card.likely_level, card.type);
+  const own = card.head?.likely ? { ...card.head.likely, examples: card.support?.n ?? 0 } : null;
+  const text = usedText(card.number, card.likely_level, card.type, own);
   return text ? el("p", { class: "muted likely-used", text }) : null;
 }
 
@@ -295,8 +294,10 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   if (!canCompare) {
     buttons.push(el("span", { id: reasonId, class: "sr-only", text: t("ui.models.compare.needs_two") }));
   }
+  // the only place a version is deleted: a visible button, not a menu of one item
+  buttons.push(el("button", { type: "button", class: "btn btn-secondary btn-danger-outline", "aria-label": t("ui.models.versions.delete_named", { model: card.number }), onclick: () => actions.remove(card.number) }, icon("trash"), el("span", { text: t("ui.models.delete.button") })));
   const runLink = card.run?.job && actions.openRun ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => actions.openRun(card.run.job) }) : null;
-  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), runLink, isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, (isCurrent || suggesting === card.number) && card.data_changed === true ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.data_changed_help"), text: t("ui.models.versions.data_changed") }) : null, shapes && card.output ? el("span", { class: "badge", text: t(card.output === "region_probs" ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }) : null, card.source_stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_help"), text: t("ui.models.versions.stale") }) : null, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null, card.needs_reinstall ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.needs_reinstall_help"), text: t("ui.models.versions.needs_reinstall") }) : null, createMenu({ label: t("ui.models.versions.actions", { model: card.number }), items: [{ label: t("ui.models.delete.button"), icon: "trash", danger: true, onSelect: () => actions.remove(card.number) }] })), el("div", { class: "card-actions" }, ...buttons));
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), runLink, isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, (isCurrent || suggesting === card.number) && card.data_changed === true ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.data_changed_help"), text: t("ui.models.versions.data_changed") }) : null, shapes && card.output ? el("span", { class: "badge", text: t(card.output === "region_probs" ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }) : null, card.source_stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_help"), text: t("ui.models.versions.stale") }) : null, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null, card.needs_reinstall ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.needs_reinstall_help"), text: t("ui.models.versions.needs_reinstall") }) : null), el("div", { class: "card-actions" }, ...buttons));
   const note = card.source && card.approach === "derived" && !shapes ? el("p", { class: "muted version-source", text: [t(card.source.type === "anomaly" ? "ui.models.versions.follows_anomaly" : "ui.models.versions.follows", { model: card.source.model }), isCurrent ? t("ui.models.predict.derived") : ""].filter(Boolean).join(" ") }) : isCurrent && !answers ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : card.output === "region_probs" && card.provides_scores === false ? el("p", { class: "muted", text: t("ui.models.output.no_scores") }) : null;
   const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;
   const suggested = card.suggested ? suggestedLevels(card.suggested) : "";

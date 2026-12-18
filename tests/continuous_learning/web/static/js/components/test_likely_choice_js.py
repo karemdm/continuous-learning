@@ -43,7 +43,11 @@ def test_a_version_says_which_likely_level_it_used_and_why_it_kept_its_own():
         f"[usedText(4, {used}, 'classification'), usedText(4, {used}, 'anomaly'),"
         " usedText(4, {source: 'own', target: 0.95, from_model: 3, reason: 'unreachable'}, 'classification'),"
         " usedText(4, {source: 'own', target: 0.95, from_model: 3, reason: 'not_enough_data'}, 'anomaly'),"
-        " usedText(4, {source: 'own', target: null}, 'classification'), usedText(4, undefined, 'anomaly')]",
+        " usedText(4, {source: 'own', target: null}, 'classification'), usedText(4, undefined, 'anomaly'),"
+        " usedText(4, {target: null, level: null}, 'classification', {status: 'too_few_examples', min_support: 30}),"
+        " usedText(4, {target: null, level: null}, 'classification', {status: 'too_few_examples'}),"
+        " usedText(4, {target: null, level: null}, 'classification', {status: 'unreachable'}),"
+        " usedText(4, {target: null, level: 0.4}, 'classification', {status: 'calibrated'})]",
     )
     assert found == [
         "ui.likely.used_target",
@@ -52,11 +56,16 @@ def test_a_version_says_which_likely_level_it_used_and_why_it_kept_its_own():
         "ui.likely.used_short",
         "ui.likely.used_own",
         "",
+        "ui.likely.none_few",  # a version with no level says why instead of "kept its own level"
+        "ui.likely.none_few_plain",
+        "ui.likely.none_unreachable",
+        "ui.likely.used_own",
     ]
     for language in ("en", "pt"):
         words = texts(language)
         for key in ("used_target", "used_target_anomaly", "used_unreachable", "used_short"):
             assert "{target}" in words[f"ui.likely.{key}"] and "{from}" in words[f"ui.likely.{key}"]
+        assert "{min}" in words["ui.likely.none_few"] and "{n}" in words["ui.likely.none_few_plain"]
 
 
 @needs_node

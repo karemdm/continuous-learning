@@ -533,6 +533,27 @@ def best_of(history: list[JsonObject]) -> float | None:
     return max(values) if values else None
 
 
+def clear_deleted_runs(project_dir: Path, annotation_type: str, numbers: Collection[int]) -> int:
+    """Remove the logs of the runs whose version was deleted since (their measure went with it).
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        numbers: the versions of the type that still exist.
+
+    Returns:
+        How many logs were removed.
+    """
+    gone = [
+        run
+        for run in list_runs(project_dir, annotation_type)
+        if isinstance(run.get("model"), int) and run["model"] not in numbers
+    ]
+    for run in gone:
+        run_path(project_dir, str(run.get("job"))).unlink(missing_ok=True)
+    return len(gone)
+
+
 def run_summary(run: JsonObject, cards: dict[int, JsonObject]) -> JsonObject:
     """Give the row of a run: the log without its history, with what its version measured and suggested.
 

@@ -77,17 +77,24 @@ export function measureTd(run) {
   if (text === t("ui.models.runs.not_measured")) {
     return el("td", { class: "num muted", title: t("ui.models.runs.not_measured_why"), text: "–" });
   }
+  if (text === t("ui.models.runs.measure_gone")) {
+    return el("td", { class: "num muted", title: t("ui.models.runs.measure_gone_why"), text: "–" });
+  }
   return el("td", { class: "num", text });
 }
 
 /**
  * Write the reference measure of a run for a cell: value, 95% interval and n, or why there is none.
  * @param {Object} run - a run (`measure`, `state`).
- * @returns {string} "0.82 (0.74–0.89) · n 240", "Not enough data", "Not measured" or "–" without a version.
+ * @returns {string} "0.82 (0.74–0.89) · n 240", "Not enough data", "Not measured", "Version deleted" or "–" without
+ *   a version.
  */
 export function measureCell(run) {
   if (run.state !== "done" || !run.model) {
     return "–";
+  }
+  if (run.model_exists === false) {
+    return t("ui.models.runs.measure_gone");  // the measure was kept in the card of the version, deleted since
   }
   const status = measureStatus(run.measure);
   if (status === "not_enough_data") {

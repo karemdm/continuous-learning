@@ -218,3 +218,18 @@ def test_a_choice_of_a_family_shows_the_text_its_manifest_gives_it():
     expression = f"[optionLabel({spec}, 4), optionLabel({spec}, 8), optionLabel({{enum: ['a']}}, 'a')]"
     labels = node_json(("shell", "families.js"), "optionLabel", expression)
     assert labels == ["four", "8", "a"]
+
+
+@needs_node
+def test_a_recorded_variant_is_found_by_its_backbone_and_the_size_is_written_once():
+    family = (
+        "{variants: [{id: 'convnext-t', label: 'ConvNeXt-T', component_variant: 'convnext:tiny'}, {id: 'b'}]}"
+    )
+    expression = (
+        f"[findVariant({family}, 'tiny')?.id, findVariant({family}, 'b')?.id, findVariant({family}, 'x'),"
+        " findVariant(undefined, 'b'), nameWithSize('DINOv2 memory', 'ViT-S/14'),"
+        " nameWithSize('DINOv2 ViT-B/14 fine-tuning', 'ViT-B/14'), nameWithSize('Memory', '')]"
+    )
+    found = node_json(("shell", "families.js"), "findVariant, nameWithSize", expression)
+    assert found[:2] == ["convnext-t", "b"] and found[2:4] == [None, None]
+    assert found[4:] == ["DINOv2 memory · ViT-S/14", "DINOv2 ViT-B/14 fine-tuning", "Memory"]

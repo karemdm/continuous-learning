@@ -287,7 +287,9 @@ function paint(s) {
   if (!s.usable) {
     s.problem.firstElementChild.textContent = codeText(devices.ml_python.error_code ?? "ml_python_unavailable", devices.ml_python.error_params ?? {});
   }
-  s.consent.textContent = family && family.variants.length > 0 && family.licence?.weights !== "none" ? t("ui.models.train.consent", { licence: licenceName(family.licence?.weights), code: licenceName(family.licence?.code) }) : "";
+  const weights = family?.variants.find((item) => item.id === s.picker.choice().variant)?.weights;
+  // the notice of the first download goes once the weights of the size chosen are on disk
+  s.consent.textContent = family && family.variants.length > 0 && family.licence?.weights !== "none" && weights?.cached !== true ? t("ui.models.train.consent", { licence: licenceName(family.licence?.weights), code: licenceName(family.licence?.code) }) : "";
   const going = s.queued || Boolean(s.learn.running) || s.feed.runs().some((item) => item.state === "running");
   if (going && s.layout.classList.contains("is-brief")) {
     showBrief(s, false);  // a job goes on: the page keeps the layout of every project, with the chooser

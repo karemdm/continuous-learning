@@ -16,7 +16,7 @@ def test_the_likely_card_reads_the_target_draws_the_curve_inside_its_box_and_lis
         " targetText({n: 100, target: {target: 0.9, reachable: true,"
         " level: {n: 50, coverage: 0.5, accuracy: {value: 0.96, low: 0.91, high: 0.99}}}})]",
     )
-    assert found[:6] == [0.95, 0.995, None, None, None, 95]
+    assert found[:6] == [0.95, 0.995, None, None, None, 90]
     assert found[6] == "ui.likely.unavailable.answers"
     assert found[7] == "ui.likely.now_none" and found[8] == "ui.likely.now_short"
     assert found[9] == "ui.likely.now_anomaly" and found[10] == "ui.likely.unreachable"

@@ -1,6 +1,7 @@
 """What ``model.json`` says next to an exported ``model.onnx``: one description per kind of version.
 
-Every description has ``format_version``, the file, the opset, the input, the outputs, the classes (id and
+Every description has ``format_version``, the file, the opset, the input, the outputs (always a list under
+``outputs``, one item per output of the file, so one reader takes every kind), the classes (id and
 name, in the order of the outputs), the preprocessing, the check of the worker and the card of the version; a
 kind adds what a program needs to read its outputs (the head and the levels of a memory version, the
 postprocessing of a detector or of a version of regions, and the windows of a fine-tuned version of regions
@@ -18,7 +19,7 @@ from continuous_learning.ml.embeddings.embed import Extractor
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.segmentation.mask_predictions import DEFAULT_REGION_THRESHOLD
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # 2: one ``outputs`` list for every kind (1 had ``output`` for some kinds)
 HASH_CHUNK = 1 << 20
 STRETCH = (
     "each plane stretched to the original image, bilinear with pixel centres aligned (align_corners false) "
@@ -57,7 +58,7 @@ def model_description(
             "shape": ["N", 3, component["size"], component["size"]],
             "dtype": "float32",
         },
-        "output": {"name": "logits", "shape": ["N", len(card["classes"])], "then": "softmax"},
+        "outputs": [{"name": "logits", "shape": ["N", len(card["classes"])], "then": "softmax"}],
         "classes": [{"id": class_id, "name": names.get(class_id, class_id)} for class_id in card["classes"]],
         "preprocessing": {
             "decode": "8-bit RGB after the EXIF orientation",
@@ -208,12 +209,14 @@ def region_description(
         "file": "model.onnx",
         "opset": check.get("opset"),
         "input": {"name": "image", "shape": ["N", 3, size, size], "dtype": "float32"},
-        "output": {
-            "name": "probs",
-            "shape": ["N", len(classes), *grid],
-            "meaning": "probability of each class on the patch grid, the background left out; the threshold "
-            "each class chose on the examples is moved to 0.5",
-        },
+        "outputs": [
+            {
+                "name": "probs",
+                "shape": ["N", len(classes), *grid],
+                "meaning": "probability of each class on the patch grid, the background left out; the "
+                "threshold each class chose on the examples is moved to 0.5",
+            }
+        ],
         "head": params.get("head"),
         "classes": [{"id": class_id, "name": names.get(class_id, class_id)} for class_id in classes],
         "preprocessing": {
@@ -293,12 +296,14 @@ def finetuned_region_description(
         "file": "model.onnx",
         "opset": check.get("opset"),
         "input": {"name": "image", "shape": ["N", 3, size, size], "dtype": "float32"},
-        "output": {
-            "name": "probs",
-            "shape": ["N", len(classes) + 1, size, size],
-            "meaning": "the softmax over the planes, on the pixels of the input: plane 0 is the background "
-            "and plane i + 1 the class i of classes",
-        },
+        "outputs": [
+            {
+                "name": "probs",
+                "shape": ["N", len(classes) + 1, size, size],
+                "meaning": "the softmax over the planes, on the pixels of the input: plane 0 is the "
+                "background and plane i + 1 the class i of classes",
+            }
+        ],
         "classes": [{"id": class_id, "name": names.get(class_id, class_id)} for class_id in classes],
         "preprocessing": {
             "decode": "8-bit RGB after the EXIF orientation",

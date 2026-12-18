@@ -56,6 +56,8 @@ def test_families_say_for_each_variant_whether_its_weights_are_on_this_computer(
         ("efficientnet", "b0"),
     ]
     assert timm["defaults"]["cpu"]["variant"] == "convnext-t"
+    dinov2 = next(item for item in families if item["id"] == "cls-memory-dinov2")
+    assert {variant["weights"]["component"] for variant in dinov2["variants"]} == {"dinov2"}
 
 
 def test_families_lists_the_fake_family_with_its_schema(client):
