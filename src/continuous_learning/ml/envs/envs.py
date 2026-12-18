@@ -144,6 +144,23 @@ def resolve_ml_python(setting: Path | None, root: Path, server: Path) -> Path:
     return managed_python(root) or server
 
 
+def same_python(first: Path, second: Path) -> bool:
+    """Tell whether two paths name the same interpreter, whatever their spelling.
+
+    Args:
+        first: a path (it may be relative, a Windows short name or go through a link).
+        second: another path.
+
+    Returns:
+        True when both name the same file on disk; when one of them cannot be read, whether their resolved
+        forms are equal.
+    """
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return first.resolve() == second.resolve()
+
+
 def env_kind(python: Path, setting: Path | None, root: Path) -> str:
     """Tell which kind of environment the ML Python is.
 
@@ -159,7 +176,7 @@ def env_kind(python: Path, setting: Path | None, root: Path) -> str:
     if setting is not None:
         return EXTERNAL
     managed = managed_python(root)
-    return MANAGED if managed is not None and managed == python else SERVER
+    return MANAGED if managed is not None and same_python(managed, python) else SERVER
 
 
 def venv_root(python: Path) -> Path | None:
@@ -356,7 +373,8 @@ def install_target(python: Path, root: Path) -> InstallTarget:
     Raises:
         MlEnvExternal: if the ML Python is not a venv with pip.
     """
-    if managed_python(root) == python:
+    managed = managed_python(root)
+    if managed is not None and same_python(managed, python):
         state = read_state(env_dir(root))
         return InstallTarget(python, True, index_url(state.torch_index), state.extras)
     if not can_receive_packages(python):
