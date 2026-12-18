@@ -1,0 +1,1 @@
+- Compare no longer counts near-duplicate groups that were never computed: it says each image is its own group. The en note on what the range does not cover now says plainly that no clear difference does not mean the two versions are the same.

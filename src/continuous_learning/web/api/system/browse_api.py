@@ -32,7 +32,9 @@ class BrowseOut(BaseModel):
 
 @router.get("/browse")
 def browse_folder(
-    path: OptionalTypedPath = "", files: Literal["csv", "json", "xml", "zip"] | None = None, drives: bool = False
+    path: OptionalTypedPath = "",
+    files: Literal["csv", "json", "xml", "zip"] | None = None,
+    drives: bool = False,
 ) -> BrowseOut:
     """List the subfolders of one folder, and its files of one kind when asked.
 
