@@ -6,7 +6,8 @@
  * uploaded). A path the server refuses (`folder_not_found`,
  * `folder_not_readable`) is written under the field, and the dialog stays open so the path can be fixed.
  * A checkbox, on by default and remembered, asks the server to keep segmentation masks next to their photos
- * with the photos instead of importing them as images. The new images make a task: the name (a suggestion is
+ * with the photos instead of importing them as images; a project without masks is not asked and the masks are
+ * kept apart all the same, as the command line does. The new images make a task: the name (a suggestion is
  * filled in) and the images per job are asked here too.
  * @module components/folder-dialog
  */
@@ -58,7 +59,7 @@ async function startImport({ projectId, offerMasks, input, error, masks, fields,
   try {
     const job = await api(`/api/projects/${projectId}/images/import-folder`, {
       method: "POST",
-      body: { path, detect_masks: offerMasks && masks.checked, confirmed: warning.confirmed(path), ...fields.values() },
+      body: { path, detect_masks: !offerMasks || masks.checked, confirmed: warning.confirmed(path), ...fields.values() },
       quiet: true,
     });
     fields.remember();

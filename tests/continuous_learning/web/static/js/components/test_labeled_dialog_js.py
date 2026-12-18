@@ -40,7 +40,7 @@ def test_a_project_without_segmentation_is_not_asked_about_masks_when_it_imports
         return [await ask({ id: "p1", type: "classification" }), await ask({ id: "p2", type: "anomaly" })];
         """,
     )
-    assert shown == [[True, False], [False, True]]
+    assert shown == [[True, True], [False, True]]  # not asked: the masks stay apart all the same
 
 
 @needs_node

@@ -65,7 +65,7 @@ def test_a_path_is_sent_with_the_task_fields_and_the_choices_are_remembered():
 
 
 @needs_node
-def test_a_project_without_masks_never_asks_for_them():
+def test_a_project_without_masks_never_asks_for_them_and_keeps_them_apart_as_the_cli_does():
     shown = dom_run(
         MODULE,
         PAGE
@@ -76,7 +76,7 @@ def test_a_project_without_masks_never_asks_for_them():
         return { box: document.querySelector("#folder-masks"), sent: requests[0].body.detect_masks };
         """,
     )
-    assert shown == {"box": None, "sent": False}
+    assert shown == {"box": None, "sent": True}  # a mask beside its photo is never imported as an image
 
 
 @needs_node
