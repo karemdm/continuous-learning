@@ -116,6 +116,7 @@ export function createState({ root, project, signal, scope, restart }) {
     autoAdvance: true,
     markedId: null,  // the image marked complete just before the next one opened: Undo goes back to it
     copies: new Map(),  // image id -> `{name, ids}`: the objects copied onto it from the previous image (`box-copy.js`)
+    lastSource: null,  // `{id, name, boxes}`: the last image given objects here (`box-copy.js`)
     copyButton: null,
     copyPick: null,  // the arrow "Choose what to copy" (`box-copy-pick.js`)
     firstLoad: true,  // until the first list is in: the image area shows a quiet placeholder, not the empty state

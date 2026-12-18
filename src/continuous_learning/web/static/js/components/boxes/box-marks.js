@@ -13,7 +13,7 @@ import { openConflict } from "../conflict-dialog.js";
 import { countLater } from "../geometry-filter.js";
 import { readIssues } from "../geometry-strip.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
-import { keepCopy, undoCopy } from "./box-copy.js";
+import { keepCopy, noteSource, undoCopy } from "./box-copy.js";
 import { refreshSummary } from "./box-data.js";
 import { framePixels } from "./box-editor-view.js";
 import { announce, currentState, paintCurrent, paintHelp, paintShapes } from "./box-paint.js";
@@ -342,6 +342,7 @@ export function changed(s, boxes, kind) {
   uncheck(s, image.id);
   s.session.change(image.id, { ...state, boxes, absent });
   s.queue.setBoxes(image.id, { boxes: boxes.length, complete: state.complete });
+  noteSource(s, image, boxes.length);
   leftMeasure(s, image.id, boxes.length);
   if (kind === "add") {
     writeSetting(s.hintKey, "seen");
@@ -378,6 +379,7 @@ export function saved(s, imageId, state) {
   s.queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete });
   leftMeasure(s, imageId, state.boxes.length);
   if (s.queue.current()?.id === imageId) {
+    noteSource(s, s.queue.current(), state.boxes.length);  // an accepted suggestion gives boxes too
     readIssues(s, imageId);  // the geometry checks read the label as saved
   }
   countLater(s);
