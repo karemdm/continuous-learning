@@ -18,7 +18,8 @@ with an empty file are skipped; a row with an empty class has no class (it is co
 Segmentation masks are not looked for in a CSV: every listed file is an image. The ``labels.csv`` of an
 export of this app gives an image kept to measure no class and its class in ``reference_class``: such a row
 takes that class and is listed in ``Scan.measure``, so it is imported as kept to measure, whatever the labels
-of the rest are for.
+of the rest are for. Its ``tags`` column (the tags of an image joined by ``;``) gives the tags the import puts
+back on the images (``Scan.tags``); ``export_tags`` reads the same column for an export with class folders.
 """
 
 import csv
@@ -29,6 +30,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import (
     ColumnMissing,
     CsvNotText,
@@ -37,7 +39,7 @@ from continuous_learning.core.errors_data import (
     TableNotReadable,
     TooFewColumns,
 )
-from continuous_learning.data.export.plan import REFERENCE_COLUMN
+from continuous_learning.data.export.plan import REFERENCE_COLUMN, TAGS_COLUMN, TAGS_SEPARATOR
 from continuous_learning.data.importing.classification.labeled_plan import Scan
 from continuous_learning.projects.image_records import Candidate
 
@@ -323,9 +325,11 @@ def scan_csv(
         raise TooFewColumns(header.columns)
     file_at, class_at = _position(header, file_name), _position(header, class_name)
     reference_at = header.columns.index(REFERENCE_COLUMN) if REFERENCE_COLUMN in header.columns else None
+    tags_at = header.columns.index(TAGS_COLUMN) if TAGS_COLUMN in header.columns else None
     candidates: list[Candidate] = []
     keys: list[str | None] = []
     measure: set[int] = set()
+    tags: dict[int, tuple[str, ...]] = {}
     missing: list[str] = []
     rows = 0
     try:
@@ -347,10 +351,12 @@ def scan_csv(
                 name = _cell(row, class_at)
                 if not name and (name := _cell(row, reference_at)):
                     measure.add(len(keys))
+                if found_tags := split_tags(_cell(row, tags_at)):
+                    tags[len(keys)] = found_tags
                 keys.append(name or None)
     except csv.Error as error:
         raise TableNotReadable(str(path)) from error
-    scan = Scan(candidates, keys, 0, missing, frozenset(measure))
+    scan = Scan(candidates, keys, 0, missing, frozenset(measure), tags)
     return CsvScan(scan, header, file_name, class_name, rows, found)
 
 
@@ -365,3 +371,43 @@ def _cell(row: list[str], position: int | None) -> str:
         The text, or an empty text when the column is missing or the row is shorter.
     """
     return row[position].strip() if position is not None and position < len(row) else ""
+
+
+def split_tags(cell: str) -> tuple[str, ...]:
+    """Read the tags of one image from the ``tags`` cell of an export.
+
+    Args:
+        cell: the cell (the tags joined by ``;``).
+
+    Returns:
+        The tags, trimmed, without empty ones or repeats, in their order.
+    """
+    return tuple(dict.fromkeys(part.strip() for part in cell.split(TAGS_SEPARATOR) if part.strip()))
+
+
+def export_tags(path: Path, file_column: str = "file") -> dict[str, tuple[str, ...]]:
+    """Read the tags an export of this app wrote in its ``labels.csv``.
+
+    Args:
+        path: the ``labels.csv``.
+        file_column: the column with the path of the image from the export folder.
+
+    Returns:
+        The tags by the path of the file (as written, with ``/``); empty when the file has no tags column or
+        cannot be read (the images are then imported without tags).
+    """
+    try:
+        header = read_header(path)
+        if TAGS_COLUMN not in header.columns or file_column not in header.columns:
+            return {}
+        file_at, tags_at = header.columns.index(file_column), header.columns.index(TAGS_COLUMN)
+        found: dict[str, tuple[str, ...]] = {}
+        with read_text(path) as handle:
+            reader = csv.reader(handle, delimiter=header.delimiter)
+            next(reader, None)
+            for row in reader:
+                if (name := _cell(row, file_at)) and (tags := split_tags(_cell(row, tags_at))):
+                    found[name.replace("\\", "/")] = tags
+    except (AppError, csv.Error, OSError):
+        return {}
+    return found
