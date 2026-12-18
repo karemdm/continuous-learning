@@ -1,0 +1,1 @@
+- Masks from boxes say, before learning and in Evaluate, that they are measured only on the images kept to measure that the detection version answered, how many those are, and why the others have no answer: they teach the detection version.
