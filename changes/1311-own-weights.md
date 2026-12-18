@@ -1,1 +1,0 @@
-- Fine-tuned detection and segmentation versions now predict, measure and export with their own weights, so the pretrained weight they started from can be cleared with the unused ones; a new training downloads it again.

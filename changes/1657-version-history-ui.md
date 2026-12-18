@@ -1,1 +1,0 @@
-- Models > Versions shows the note of each version under its title and in the table, with Add note / Edit note, and Activity has a Versions chip with the history of the versions of the project open.

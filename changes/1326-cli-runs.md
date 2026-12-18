@@ -1,1 +1,0 @@
-- Command line: `import` (images, a labeled folder, boxes), `learn`, `measure` and `export` run from the terminal through the same routes and jobs as the app, with progress on stderr, `--json` and an exit code of 1 when a job fails (#1326).

@@ -1,1 +1,0 @@
-- The folder picker and the hint of the folder import also read a path pasted with quotes around it.

@@ -1,1 +1,0 @@
-- CI: pull requests run the quick tests marked `ml`; main runs them all, with the pinned test weights kept in the Actions cache, and the test that downloads real weights is marked `network`.

@@ -1,1 +1,0 @@
-- Segmentation runs name their own measure while running (not macro-F1), and the chart of an RF-DETR segmentation run says mask AP50, not box mAP50.

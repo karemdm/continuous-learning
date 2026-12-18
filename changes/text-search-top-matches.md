@@ -1,1 +1,0 @@
-- Search by content: in Curation only the best matches become the selection, the model names show in full, and the texts say "model" instead of "backbone".

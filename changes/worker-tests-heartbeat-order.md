@@ -1,1 +1,0 @@
-- Tests: the worker tests no longer fail when a heartbeat line comes before hello on a slow machine.

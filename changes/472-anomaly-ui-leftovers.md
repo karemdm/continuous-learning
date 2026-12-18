@@ -1,1 +1,0 @@
-- Anomaly: on a phone the map legend sits under the image, the result line names what each family keeps (patch bank, distribution, trained network, sentences and windows), and a family that needs no Normal image learns with "Learn from the sentences alone" (#472).

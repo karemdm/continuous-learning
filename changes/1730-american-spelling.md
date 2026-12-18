@@ -1,1 +1,0 @@
-- en uses American spelling everywhere ("canceled", "color", "license", "recognize"), as "labeled" already did, and a glossary rule test catches British spellings in en.

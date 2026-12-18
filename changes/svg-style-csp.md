@@ -1,1 +1,0 @@
-- Polygons and holes in Segmentation Label take their class colour again: the SVG helper now sets styles through the CSSOM, which the page security policy allows.

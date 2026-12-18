@@ -1,1 +1,0 @@
-- Internal: the modules of ml/anomaly, ml/learning, ml/detection, ml/segmentation, ml/measure, ml/envs and ml/versions drop the prefix that repeats their package (#952).

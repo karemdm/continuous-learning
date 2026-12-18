@@ -1,1 +1,0 @@
-- Settings > Components has an Available list next to the Installed one, with the families that use each component, its license, its source and Install; a family that needs a component names it in Models, and "Others" in the details is replaced by what the families do.

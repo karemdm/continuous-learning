@@ -1,1 +1,0 @@
-- Settings can stop a job of a model after a number of minutes, and a job that runs out of memory says so in plain words.

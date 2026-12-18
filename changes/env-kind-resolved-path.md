@@ -1,1 +1,0 @@
-- Settings > Components: after Rebuild the environment stays "Managed by the app" with Rebuild, Delete and Remove, also when the home folder is given in another spelling (a Windows short name, a relative path).

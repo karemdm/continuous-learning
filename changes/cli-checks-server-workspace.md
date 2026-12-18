@@ -1,1 +1,0 @@
-- A command refuses the app on its port when that app is open with another data folder, instead of changing the data of that folder.

@@ -1,1 +1,0 @@
-- Anomaly: the result line names what Dinomaly and MuSc keep, and the licence chip of MuSc reads "MIT / commercial" in both languages (#467, #469).

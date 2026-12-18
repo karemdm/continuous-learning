@@ -1,1 +1,0 @@
-- A weight or example download stops at its expected size and follows a redirect only over https to the hub, its CDN or the hosts the catalogue downloads from.

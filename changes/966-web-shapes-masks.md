@@ -1,1 +1,0 @@
-- The brush, click-to-segment and the mask review are split into modules of `web/static/js/components/shapes/` around one state object each; behaviour and look are unchanged.

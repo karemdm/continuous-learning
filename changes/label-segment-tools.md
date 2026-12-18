@@ -1,1 +1,0 @@
-- Click to segment: no spinner behind the download question, no Points / Box toggle (a click adds a point and a drag a box), the footer counts points and the box in words, and `[` and `]` move the suggestion slider on any keyboard layout.

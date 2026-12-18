@@ -1,1 +1,0 @@
-- A shortcut that is a two-key sequence (for example "g d") can again be remapped to a letter: only a shortcut of a single key press clashes with the class search on Label (#1502).

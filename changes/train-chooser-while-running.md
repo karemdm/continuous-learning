@@ -1,1 +1,0 @@
-- Models > Train keeps the family list while a learn is running, so detection projects show the same layout, and the short start now uses the full page width.

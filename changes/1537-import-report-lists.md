@@ -1,1 +1,0 @@
-- The import report now lists the duplicate and the ignored files with the reason, as it does for the refused ones, and the "See refused files" button no longer overlaps its tile on a narrow window.

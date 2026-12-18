@@ -1,1 +1,0 @@
-- After "Export to ONNX" the dialog shows that it is working and then names the folder and the two files (and says the file was checked); the message no longer only says that the version was exported (#1189).

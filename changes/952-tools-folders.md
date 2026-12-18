@@ -1,1 +1,0 @@
-- Internal: the development tools are grouped by use, `tools/dev` and `tools/eval/<task>`; the evaluations run with `python -m tools.eval.<task>.<name>` (#952).

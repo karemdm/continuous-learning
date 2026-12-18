@@ -1,1 +1,0 @@
-- The Installed components help in App settings says an environment that runs with the app cannot be removed here because it runs with the app, not because the app does not manage it.

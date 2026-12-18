@@ -1,1 +1,0 @@
-- Every new version keeps on its card the app version, the versions of the main packages of the ML Python and the pinned weights it started from, and the dialog that exports the data of a version says that the labels are the current ones.

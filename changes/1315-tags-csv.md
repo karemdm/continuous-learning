@@ -1,1 +1,0 @@
-- The CSV export (`labels.csv`) gets a `tags` column when some exported image has a tag (the tags of an image joined by `;`); COCO, YOLO and CVAT exports ignore tags.

@@ -1,1 +1,0 @@
-- The polygon editor is split into modules under `web/static/js/components/shapes/` (state, elements, drawing, edits, pointer and API), and the mask and polygon modules moved to that folder; behaviour and look are unchanged.

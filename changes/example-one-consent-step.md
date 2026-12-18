@@ -1,1 +1,0 @@
-- The example project has one consent step: the card is a picker ("Use this example") and the dialog that follows shows the size, license and source before anything is downloaded; the import card says "Classes set on 6 of 60 images" for the labels instead of a count that goes back from the images.

@@ -1,1 +1,0 @@
-- One rule for taking things away, written in docs/UX.md: Delete/Apagar destroys data ("Delete all boxes"), Remove/Remover keeps it elsewhere ("Remover o rótulo", never "Tirar"), Move to trash for images ("Move 3 images to trash"), Clear for caches.

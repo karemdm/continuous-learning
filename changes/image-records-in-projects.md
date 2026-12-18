@@ -1,1 +1,0 @@
-- The record of an image in the index of a project lives with the projects (`projects/image_records.py`), so the projects and the labels no longer import the data package for it.

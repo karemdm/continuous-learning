@@ -1,1 +1,0 @@
-- Ticking an image in Data no longer pushes the grid down: the selection bar sits after the grid and stays at the bottom of the window.

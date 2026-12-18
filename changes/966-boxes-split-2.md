@@ -1,1 +1,0 @@
-- The box editor, the review of suggested boxes and the box import dialogs are split into modules of functions over one state object each, in `web/static/js/components/boxes/`; behaviour and look are unchanged.

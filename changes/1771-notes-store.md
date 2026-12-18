@@ -1,1 +1,0 @@
-- Annotators can leave notes on an image or on one of its shapes and resolve them later; the API lists, writes and resolves them, and `notes list` lists them from the terminal.

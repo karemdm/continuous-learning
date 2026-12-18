@@ -1,1 +1,0 @@
-- Settings > Components names the SegFormer component in pt and en instead of showing its id.

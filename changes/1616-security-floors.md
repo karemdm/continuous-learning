@@ -1,1 +1,0 @@
-- The minimum versions of the dependencies (setuptools for the build, torch, torchvision, Pillow, Starlette, python-multipart, Jinja2, h11, onnx, scikit-learn) and the tested filelock now start at the first release without known vulnerabilities, and CI audits the installed packages.

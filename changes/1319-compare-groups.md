@@ -1,1 +1,0 @@
-- Models > Compare has a **Compare by group** section under the verdict: the two versions measured by tag, import batch or, for boxes and masks, object size on the images both answered, with each interval and **Better in**, **Worse in** or **No clear difference** per group (closes #1319).

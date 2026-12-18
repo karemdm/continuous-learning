@@ -1,1 +1,0 @@
-- An exported image with an EXIF turn or mirror is written upright without the tag, so its pixels match the boxes, shapes and sizes of every format.

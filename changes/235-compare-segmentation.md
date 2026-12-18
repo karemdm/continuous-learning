@@ -1,1 +1,0 @@
-- Compare works for segmentation versions: the paired group bootstrap on the mask mAP50 of separate objects or on the mIoU of the class of each pixel, with per-class differences, "Not enough data" and the verdict that never promotes a version (#235).

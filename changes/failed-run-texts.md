@@ -1,1 +1,0 @@
-- A failed run names the model whose weights could not be downloaded, instead of showing a placeholder. An anomaly run shows the image AUROC, never macro-F1, and Train shows the failure of the last learning by example with Try again.

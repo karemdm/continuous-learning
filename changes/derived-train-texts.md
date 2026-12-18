@@ -1,1 +1,0 @@
-- Train no longer shows a parameter count or a size choice for a family with one way of working and no network, such as Boxes from maps. A derived family names what its button makes ("Make boxes from m1") and no longer promises training charts.

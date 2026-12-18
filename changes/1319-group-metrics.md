@@ -1,1 +1,0 @@
-- The measure of a version can be split by tag, import batch or, for boxes and masks, object size (`GET .../models/{n}/groups?by=`): per group `n`, the metric of the type with its interval, "not enough data" below the floor, and `much_worse` when a group is clearly below the rest, on the images kept to measure only (part of #1319).

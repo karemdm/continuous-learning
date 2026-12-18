@@ -1,1 +1,0 @@
-- Data > Export > Results writes the model's answers for all images, a task or the selection, with their level and score.

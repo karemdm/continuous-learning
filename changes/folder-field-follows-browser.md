@@ -1,1 +1,0 @@
-- Folder picker: the Folder field follows the folder being browsed, so it always shows what will be imported.

@@ -1,1 +1,0 @@
-- Models > Train: a way-of-learning filter that hides the chosen family now chooses one it shows (the recommended one and its size), so what is shown selected is what runs.

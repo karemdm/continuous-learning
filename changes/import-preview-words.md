@@ -1,1 +1,0 @@
-- The Projects list says what a share is about (for example 9 of 9, 15 kept to measure) and the new-classes sentence of an import ends with one stop.

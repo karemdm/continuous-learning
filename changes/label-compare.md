@@ -1,1 +1,0 @@
-- Compare with a version works for a version learned with the automatic score threshold, says so when the comparison cannot be read, and is no longer offered in segmentation, where only boxes are compared.

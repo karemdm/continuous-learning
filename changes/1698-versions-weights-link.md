@@ -1,1 +1,0 @@
-- Models > Versions no longer repeats the weights cleanup of App settings: it shows one line with a link to App settings when downloaded weights are used by no version.

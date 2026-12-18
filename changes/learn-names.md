@@ -1,1 +1,0 @@
-- The main learn button is named Learn and suggest in every type, the detection side tab is Boxes, and undoing Complete reads Mark in progress.

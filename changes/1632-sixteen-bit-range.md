@@ -1,1 +1,0 @@
-- 16-bit and float images (12-bit X-ray or industrial pictures) are no longer almost black: the thumbnail, the picture in Label and the input of the models use the range of the pixels (0.5 to 99.5 percentiles), and TIFF pictures show in Label.

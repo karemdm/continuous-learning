@@ -1,1 +1,0 @@
-- Label: Flag is a yes/no mark for a review pass and the text goes in a Note (pt "Sinalizar", no longer "Marcada" like "Marcada como completa"); the new note field takes the whole width of the panel; ignored drawing issues stay listed on the strip with Show ignored and Show again.

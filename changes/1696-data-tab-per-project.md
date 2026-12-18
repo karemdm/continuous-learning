@@ -1,1 +1,0 @@
-- Data remembers its tab (Tasks, Images, Curation) per project, and the import it last opened on per project; a project never opened in Data starts on Images.

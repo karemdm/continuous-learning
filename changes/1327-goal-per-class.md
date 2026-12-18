@@ -1,1 +1,0 @@
-- Overview has a new card, Progress: for each class the labeled images, a goal (10 per class, you can change it), a bar and how many are missing; the classes under the goal link to Label on that class.

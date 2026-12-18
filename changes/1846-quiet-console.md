@@ -1,1 +1,0 @@
-- The terminal of `serve` shows only the start and stop lines, the warnings and the errors; the line of each request stays in `logs/app.log` (or shows with `--log-level debug`). The Projects page reads every project with its counts in one request instead of three per project.

@@ -1,1 +1,0 @@
-- Data export: a training set of boxes written as train, val and test in COCO (annotations.json per part) or YOLO (images and labels per part, with data.yaml), with the same manifest and hashes.

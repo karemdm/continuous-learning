@@ -1,1 +1,0 @@
-- App settings tabs are in the address (for example #/settings/storage), the Components help only tells to remove where Remove exists, and every cache row says what it holds.

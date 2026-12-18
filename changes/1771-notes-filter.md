@@ -1,1 +1,0 @@
-- Data has an “Open notes” filter chip, with its count, that keeps the images with a note still to resolve.

@@ -1,1 +1,0 @@
-- Label: a box tells its position as well as its size to a screen reader, in its name, in the Shapes list and after each move or resize by keyboard; the spoken line no longer keeps the old language after a switch.

@@ -1,1 +1,0 @@
-- Keep opentelemetry-api below 1.46, the version that breaks FastAPI's telemetry.

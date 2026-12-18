@@ -1,1 +1,0 @@
-- Label: Tab no longer traps the keyboard on the image; it walks the boxes (or suggestions) and, at the last one (the first, with Shift), moves on to the next control (#1511).

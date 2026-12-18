@@ -1,1 +1,0 @@
-- A failed training, export or other job no longer leaves its run folder behind; folders left from before are removed at start, and Settings lists the job working files with the caches so they can be cleared.

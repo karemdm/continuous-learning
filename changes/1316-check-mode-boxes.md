@@ -1,1 +1,0 @@
-- Check labels covers boxes, masks and anomaly: C confirms after the last edit is written, a label change clears Checked at once, and Overview links straight into the check pass.

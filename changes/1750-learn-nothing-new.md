@@ -1,1 +1,0 @@
-- Learning with nothing new (no label changed since the newest version of the same family and settings) no longer adds a copy: the app asks first, with "Learn again anyway", and `learn` says so and exits with an error unless `--again` is given.

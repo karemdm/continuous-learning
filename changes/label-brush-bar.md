@@ -1,1 +1,0 @@
-- Segmentation: one hint per tool, in the band under the image; the brush strip has one size slider with its value (the left toolbar picks brush or eraser), and its end button reads "New object (Esc)".

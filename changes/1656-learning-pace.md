@@ -1,1 +1,0 @@
-- App settings has a learning pace: Balanced, the default, leaves the app responsive while a version learns; Fastest gives the learning everything.

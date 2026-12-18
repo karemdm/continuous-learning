@@ -1,1 +1,0 @@
-- Internal: the API routes are grouped in folders by area (projects, images, labels, imports, models, system) (#952, #967).

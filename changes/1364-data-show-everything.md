@@ -1,1 +1,0 @@
-- Data: Show everything brings every image back and clears the filters, the segment on screen pressed again shows everything, and Back returns to the segment before.

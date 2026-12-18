@@ -1,4 +1,0 @@
-- Views on Data is now Saved filters (pt: Filtros salvos). Its tooltip says what it does, its panel starts with what a saved filter keeps, and with none yet it says how to make one.
-- The Tags filter and the Tags button of the selection have a tooltip; the Tags panel starts with what a tag is, and with no tag yet it says to select images to tag them.
-- The Regions help of Curation says a region can become a tag to use in the filters.
-- On a phone the Tags and Saved filters panels open under the filter row, inside the screen.

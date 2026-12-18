@@ -1,1 +1,0 @@
-- Curation diverse picks: a line explains the distance, the rows say what each distance is measured from (also when nothing is taught), the picks come back after a reload and the number field has the style of the other inputs.

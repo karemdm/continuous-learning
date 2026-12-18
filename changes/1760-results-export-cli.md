@@ -1,1 +1,0 @@
-- `continuous-learning export --results` writes the model's answers (with `--task` and `--tag`), and `--run-on FOLDER` imports a folder into a new task, answers it and exports its answers in one step.

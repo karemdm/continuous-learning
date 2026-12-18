@@ -1,1 +1,0 @@
-- Train no longer shows a Device field or sentences about the hardware: the server picks the device. The class colour button shows only the swatch until a colour is chosen, an anomaly version says its threshold was set from the Normal images, and the activity says it is checking the model.

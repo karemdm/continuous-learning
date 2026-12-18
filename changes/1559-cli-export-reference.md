@@ -1,1 +1,0 @@
-- The `export` command has `--reference` to also export the boxes kept to measure, like the checkbox in the app.

@@ -1,1 +1,0 @@
-- Internal: the measure and compare modules live in `ml/measure`, and the three long comparison functions give their class rows and their answer to helpers (#952, #963).

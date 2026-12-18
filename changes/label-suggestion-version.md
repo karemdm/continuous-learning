@@ -1,1 +1,0 @@
-- Label: the masks of a version of objects carry their scores, so the slider is offered; when the suggestions of an image come from an older version than the header, the bar names it and the slider and note follow that version.

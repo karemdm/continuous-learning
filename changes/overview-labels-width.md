@@ -1,1 +1,0 @@
-- Overview: the Labels card takes the whole row, as the Progress card, when it is the only card on its row.

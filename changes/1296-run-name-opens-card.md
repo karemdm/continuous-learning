@@ -1,1 +1,0 @@
-- In Models > Runs, clicking the name of a run opens its card: it is selected, brought into view and its title takes the focus.

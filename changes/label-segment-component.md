@@ -1,1 +1,0 @@
-- Label > Click to segment: a network whose component is not installed is marked Not installed in the picker; choosing it names the component in the bar with its Install button (no Try again), and the image is prepared once installed.

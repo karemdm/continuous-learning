@@ -1,1 +1,0 @@
-- Label has an Instructions button that shows the labeling instructions of the project and opens them by itself on the first visit and after they change; a class with a description shows it in its tooltip in the class list.

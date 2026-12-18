@@ -1,1 +1,0 @@
-- On a phone the Data header keeps one row: Import, Export and a "more" menu with Trash and Learn.

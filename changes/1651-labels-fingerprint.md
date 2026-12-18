@@ -1,1 +1,0 @@
-- The data fingerprint of a version of boxes or masks now follows the class and place of every box and mask, so two versions trained on different labels no longer share it.

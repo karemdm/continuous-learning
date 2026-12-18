@@ -1,1 +1,0 @@
-- Comments and docstrings no longer cite issue numbers, and two rules keep it so: no issue number in a comment, and a mirror test file for every script of the interface.

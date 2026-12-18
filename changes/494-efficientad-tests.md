@@ -1,1 +1,0 @@
-- Anomaly: tests for the EfficientAD networks and losses (#494).

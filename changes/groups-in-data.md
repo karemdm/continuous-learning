@@ -1,1 +1,0 @@
-- The near-duplicate groups of a project live with the data (`data/groups.py`), so the data package no longer imports the ML package for them.

@@ -1,1 +1,0 @@
-- An option that only works with another one (turned copies, LoRA size, trained blocks) is disabled until that option is chosen.

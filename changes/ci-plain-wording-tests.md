@@ -1,1 +1,0 @@
-- The test suite passes again in CI: the tests expect the plain-word error texts, the app address refusal, the parameter ranges without parentheses, and boxes clipped to the image.

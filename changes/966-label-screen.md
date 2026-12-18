@@ -1,1 +1,0 @@
-- The Label screen (`label-screen.js`, one closure of 1400 lines) is split into modules in `web/static/js/components/label/` around one state object; behaviour and look are unchanged.

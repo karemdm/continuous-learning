@@ -1,1 +1,0 @@
-- Data > Curation before the images are embedded shows one empty state where the map goes, with a single Embed the images button; the map toolbar, the Regions panel and the semantic search wait for the embeddings, and the checks that need them point to the map.

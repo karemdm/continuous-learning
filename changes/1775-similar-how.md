@@ -1,1 +1,0 @@
-- Curation > Similar says how the images are found (cosine similarity of their image embeddings at 0.90 or more, near-copies left out), and says what was compared when nothing is found.

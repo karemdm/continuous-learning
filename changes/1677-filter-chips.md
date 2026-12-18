@@ -1,1 +1,0 @@
-- Data > Images shows each filter in use as a chip beside the Filters button, with an x that takes only that filter away, and a short sentence beside "Keep some to measure…" says how many images are kept to measure.

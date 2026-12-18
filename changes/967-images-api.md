@@ -1,1 +1,0 @@
-- Internal: the image routes are split by area (import routes), with their models and views in their own modules (#952, #967).

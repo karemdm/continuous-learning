@@ -1,1 +1,0 @@
-- Models (detection): the DETR fine-tuning worker keeps its engines and its box measures in two neighbour modules (#965).

@@ -1,1 +1,0 @@
-- The example project keeps 132 images with no near-copies of each other: 20 teach, 40 are kept to measure and 72 come with no label, so the first learning leaves suggestions to review and no leak warning.

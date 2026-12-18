@@ -1,1 +1,0 @@
-- The tooltip of the Label progress line and of the class counts in classification and anomaly projects speaks of classes, no longer of boxes and "complete" (#1217).

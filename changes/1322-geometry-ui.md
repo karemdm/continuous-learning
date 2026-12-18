@@ -1,1 +1,0 @@
-- Geometry checks in the app: a strip under the boxes and masks editor with Fix and Ignore this, an Issues filter in Label, a Geometry issues chip in Data, the count in the COCO, YOLO and CVAT import reports, and the thresholds in the project Settings.

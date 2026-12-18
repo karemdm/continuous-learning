@@ -1,1 +1,0 @@
-- Click-to-segment: Enter accepts the candidate right after a click on the image, and an accepted candidate becomes editable polygons, one per separate part (specks left out), the same rule as an accepted suggestion; the "Keep as: Mask | Polygon" switch is gone.

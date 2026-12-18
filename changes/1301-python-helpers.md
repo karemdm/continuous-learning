@@ -1,3 +1,0 @@
-- `kill_tree` is defined once, in `ml/core/runner.py`; the install of an extra calls it with the pid of pip.
-- The YOLO `label_path` is defined once, in `data/formats/boxes.py`, for boxes and shapes.
-- `ACCEPTED = 202` is defined once, in `web/api/deps.py`, and every route that starts a job imports it from there.

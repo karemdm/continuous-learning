@@ -1,1 +1,0 @@
-- Delete all boxes (or shapes), in the "..." menu of the editor, now asks first and names how many go; Undo still follows it. The toolbar keeps only the delete of the selected object (#1769).

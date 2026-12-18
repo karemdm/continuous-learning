@@ -1,1 +1,0 @@
-- Filters of the Data page can be saved as views with a name, listed, renamed and deleted through the API (#1315).

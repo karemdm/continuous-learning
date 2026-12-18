@@ -1,1 +1,0 @@
-- The image grid of Data and of the map selection keeps only the rows on screen in the page and reads the images by pages as they near the screen, so tens of thousands of images scroll smoothly; the count says the whole list and a bar jumps to a position.

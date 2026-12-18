@@ -1,1 +1,0 @@
-- Importing boxes the project already has, with the rounding of another format (within a pixel), counts them as the same: no conflicts and no boxes imported.

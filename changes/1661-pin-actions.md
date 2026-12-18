@@ -1,1 +1,0 @@
-- CI: every GitHub Action is pinned to a commit SHA and the CI token can only read the repository.

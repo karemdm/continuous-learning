@@ -1,1 +1,0 @@
-- Internal: the data modules live in `data/formats`, `data/media` and `data/export`; the image store is split into its records, collecting helpers, store and ingest parts, and the dataset export into planning, manifest, files and the job (#952, #965).

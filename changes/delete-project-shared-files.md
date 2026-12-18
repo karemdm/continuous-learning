@@ -1,1 +1,0 @@
-- The Delete project dialog says when other projects use some or all of its images, whose files then stay.

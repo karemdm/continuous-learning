@@ -1,1 +1,0 @@
-- A whole project can be written into one archive (`.zip`): a manifest (format version, app version, counts), classes, labels with their provenance, the images kept to measure, tags, versions and run logs. Local paths and the user name are left out, and an existing file is never overwritten.

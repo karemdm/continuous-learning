@@ -1,1 +1,0 @@
-- New anomaly family ano-embedding: the DINOv3 class token of the whole image, nearest Normal image, for defects of position and layout that the patch families miss (experimental).

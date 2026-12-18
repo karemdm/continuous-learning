@@ -1,1 +1,0 @@
-- Overview > Progress counts the Normal images only for an anomaly project, so the defect images no longer ask for a goal.

@@ -1,1 +1,0 @@
-- The Label header keeps Learn at the top right for every type: why it is disabled is one short line before it, whole in its tooltip.

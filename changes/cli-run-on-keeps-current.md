@@ -1,1 +1,0 @@
-- `export --results --run-on` keeps the current version: a learn round adds a version to the history, writes its answers for the export and makes the previous version current again.

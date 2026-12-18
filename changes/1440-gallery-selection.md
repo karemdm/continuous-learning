@@ -1,1 +1,0 @@
-- Curation gallery: a cluster or region opens with all its images ticked, so the bar count matches what is shown; Space takes one image out of the group or puts it back, and the bar acts on the ticked images.

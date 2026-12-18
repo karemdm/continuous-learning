@@ -1,1 +1,0 @@
-- Data: the Flagged, Checked, Not checked and Open notes chips and the Flag button follow a change of language at once, with no reload.

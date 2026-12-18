@@ -1,1 +1,0 @@
-- Visually hidden labels (the library scope caption, the quiet review source line, the draw button names) share one rule in app.css with `.sr-only` instead of repeating it in each stylesheet.

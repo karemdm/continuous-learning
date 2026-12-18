@@ -1,1 +1,0 @@
-- Click-to-segment no longer waits behind queued training or prediction jobs: its image encoding runs before them on its device, the pill says how many jobs it still waits for with a link to Runs, and the first mask says the network is loading.

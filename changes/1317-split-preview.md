@@ -1,1 +1,0 @@
-- Data export: a training set split into train, validation and test (stratified by class, near-copies and import batches kept in one part, fixed seed), with a preview of the images per part and class that warns when a class has fewer than 3 images in a part.

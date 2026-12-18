@@ -1,1 +1,0 @@
-- Smooth scroll in Runs, the progress bar of Check labels and the Learn-again switch now follow the reduced motion setting of the system.

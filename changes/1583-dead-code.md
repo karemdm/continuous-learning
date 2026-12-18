@@ -1,1 +1,0 @@
-- Removed code nothing used: an unused polygon helper, image filter helpers, a list of image states, a text search helper and a CSS class.

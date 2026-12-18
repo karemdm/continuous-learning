@@ -1,1 +1,0 @@
-- Anomaly: the picker line of MuSc says it compares each image with the others of the set, no labels needed (#469).

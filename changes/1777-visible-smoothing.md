@@ -1,1 +1,0 @@
-- Smooth strokes is visible while painting: the ring stays where the brush paints and a dashed line joins it to the pointer it trails; its help says what it does. Fill holes stays one step of Undo (#1777).

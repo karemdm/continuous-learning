@@ -1,1 +1,0 @@
-- Nothing changes for people: the steps that read the near-duplicate groups and the support lines of a training are now shared by the detection, segmentation and classification trainings.

@@ -1,1 +1,0 @@
-- Anomaly: EfficientAD leaves out at least 5 Normal images (at most half) to choose the threshold from, so 10 Normal images are enough to get suggestions and maps (#494).

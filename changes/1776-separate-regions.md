@@ -1,1 +1,0 @@
-- Painting apart from the selected mask makes a new object of the same class; hold Shift to add the stroke to the selected mask, whose row then counts its pieces.

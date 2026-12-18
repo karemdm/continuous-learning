@@ -1,1 +1,0 @@
-- Command line: `continuous-learning projects list` and `projects create` call the API from the terminal (the running server, or the app started for the command), with `--json`, `--port` and exit codes; Settings shows the address of the API (#1326).

@@ -1,1 +1,0 @@
-- Data > Tasks: the menu of the last task or job opens over the table, so Delete task and Delete job are always visible.

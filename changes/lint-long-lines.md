@@ -1,1 +1,0 @@
-- Two lines of the parameter range and results export changes are wrapped to the line limit.

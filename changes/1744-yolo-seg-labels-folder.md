@@ -1,1 +1,0 @@
-- `import shapes --format yolo` reads a labels folder together with `--images-folder`, and a YOLO-seg folder with no labelled image is refused with a clear message instead of finishing with nothing imported.

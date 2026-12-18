@@ -1,1 +1,0 @@
-- The export of the data of a version lives with the versions (`ml/versions/version_set.py`), so the data package no longer reads model versions.

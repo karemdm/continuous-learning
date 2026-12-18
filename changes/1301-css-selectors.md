@@ -1,2 +1,0 @@
-- Each of these selectors is defined in one stylesheet, with its `@media` variants next to it: `.btn-link` in `app.css`; `.label-classes` in `label-panel.css`; `.label-toolbar`, `.label-work`, `.label-name` and `.queue-item` in `label.css`; `.review-filter`, `.review-order`, `.review-order-select` and `.review-levels .chip-level` in `label-side.css`; `.class-add` in `projects.css`; `.facts` in `models.css`.
-- The `.facts` rules of `projects.css` are removed: they were fully overridden by `models.css`, so no computed style changes.

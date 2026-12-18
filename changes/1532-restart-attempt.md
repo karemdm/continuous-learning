@@ -1,1 +1,0 @@
-- After the app restarts, a fine-tuning that goes again shows no epochs of the first attempt (the status line says "Preparing" until the new one starts), and a stopped run that was restarted no longer says it still makes one version.
