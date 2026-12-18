@@ -122,22 +122,6 @@ def test_removing_images_moves_them_to_the_trash_and_refreshes_the_chips():
 
 
 @needs_node
-def test_deleting_a_task_or_a_job_reads_the_chips_the_banner_and_the_counts_again():
-    shown = dom_run(
-        MODULE,
-        PAGE
-        + """
-        mod.afterTasksChanged(s);
-        await settle();
-        return { names: calls.map((c) => c[0]), summary: asked("/labels/summary") };
-        """,
-    )
-    for step in ("grid.reload", "referenceBar.reload", "learn.refresh"):
-        assert step in shown["names"]
-    assert shown["summary"] is True
-
-
-@needs_node
 def test_choosing_to_delete_for_good_changes_the_button_and_the_request():
     shown = dom_run(
         MODULE,

@@ -210,3 +210,35 @@ def test_choosing_a_class_counts_the_flag_and_check_chips_for_that_class_only():
         "/api/projects/p1/types/classification/marks?class_id=c1&class_id=c%202",
         "/api/projects/p1/types/classification/marks?class_id=c1&class_id=c%202",
     ]
+
+
+@needs_node
+def test_refreshing_after_an_action_reads_the_tasks_the_chips_and_the_counts_again():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.taskPanel.reload = log("taskPanel.reload");
+        s.referenceBar = { reload: log("referenceBar.reload") };
+        s.learn.refresh = log("learn.refresh");
+        mod.refreshData(s);
+        await tick();
+        const full = calls.map((c) => c[0]);
+        calls.length = 0;
+        mod.refreshData(s, false);
+        await tick();
+        return { full, kept: calls.map((c) => c[0]), urls };
+        """,
+    )
+    steps = (
+        "grid.reload",
+        "taskPanel.reload",
+        "reviewFilter.setCounts",
+        "referenceBar.reload",
+        "learn.refresh",
+    )
+    for step in steps:
+        assert step in shown["full"]
+    assert "grid.reload" not in shown["kept"]
+    assert "taskPanel.reload" in shown["kept"]
+    assert any("/marks" in url for url in shown["urls"])

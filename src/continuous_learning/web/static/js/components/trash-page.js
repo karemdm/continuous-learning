@@ -12,6 +12,7 @@ import { clear, el } from "../shell/dom.js";
 import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
+import { SHOWN_EVENT } from "./settings-sections.js";
 
 /**
  * Ask before deleting for good, then call the server; a refusal stays in the dialog.
@@ -160,6 +161,7 @@ export async function showTrash(page) {
   const state = { body: page.querySelector("[data-trash-body]") };
   state.redraw = () => redrawTrash(state);
   document.addEventListener("cl:language", state.redraw);
+  state.body.closest("[data-settings-panel]")?.addEventListener(SHOWN_EVENT, () => drawTrash(state.body));  // Storage may have emptied it
   await drawTrash(state.body);
 }
 

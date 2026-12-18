@@ -17,10 +17,10 @@ import { createLabelOverlay } from "../label-overlay.js";
 import { openLightbox } from "../lightbox.js";
 import { startPromote } from "../reference-promote.js";
 import { startReserveSelected } from "../reserve-dialog.js";
-import { lightboxFlag, readCounts, stackParts } from "./data-flags.js";
+import { lightboxFlag, stackParts } from "./data-flags.js";
 import { openExport } from "./data-menus.js";
 import { keepPlace } from "./data-return.js";
-import { afterReserve, readReview } from "./data-review.js";
+import { refreshData } from "./data-review.js";
 import { lightboxTags } from "./data-tags.js";
 import { openTrash } from "./data-trash.js";
 
@@ -101,11 +101,7 @@ async function removeImages(s, ids, failure, forGood) {
       ? await api(`/api/projects/${s.project.id}/images?purge=true`, { method: "DELETE", body: { ids }, quiet: true })
       : await api(`/api/projects/${s.project.id}/images/trash`, { method: "POST", body: { ids }, quiet: true }).then((moved) => ({ removed: moved.ids }));
     s.grid.removeIds(answer.removed);
-    s.taskPanel.reload();
-    readReview(s);  // the chips To label / To review / Labeled count the images that are left
-    s.referenceBar.reload();  // a removed image leaves the images kept to measure
-    s.learn.refresh();
-    readCounts(s);  // the counts of Flagged / Checked leave the removed images out
+    refreshData(s, false);  // the counts leave the removed images out
     window.setTimeout(() => s.grid.state().loaded > 0 && s.grid.focusIndex(s.grid.activeIndex()), 0);  // the button that opened this is gone
     showToast(t(forGood ? "ui.data.remove.done" : "ui.data.trash.moved", { count: answer.removed.length }), { kind: "ok" });
     return undefined;
@@ -158,17 +154,13 @@ function confirmRemove(s) {
  * @param {string} classId - the class they got.
  */
 function afterLabeled(s, ids, classId) {
-  s.taskPanel.reload();
   const { filter } = s;
   const inClasses = (filter.classIds ?? []).length === 0 || filter.classIds.includes(classId);
   const stays = inClasses && (filter.kind === "all" || filter.kind === "labeled" || filter.kind === "class");
   if (!stays) {
     s.grid.removeIds(ids);  // they no longer match the filter on screen: a validated image leaves at once
   }
-  readReview(s);
-  s.referenceBar.reload();  // a labelled reference image leaves the evaluation
-  s.learn.refresh();
-  readCounts(s);  // a new label is not checked yet
+  refreshData(s, false);  // a labelled reference image leaves the evaluation; a new label is not checked yet
 }
 
 /**
@@ -189,57 +181,20 @@ function labelSelected(s) {
 }
 
 /**
- * Read the page again after images were promoted to the labelled set.
- * @param {Object} s - the state of the page.
- */
-function afterPromote(s) {
-  s.grid.reload(s.filter);
-  readReview(s);  // the chips Labeled / Not checked count the examples just made
-  s.referenceBar.reload();
-  s.taskPanel.reload();
-  s.learn.refresh();
-  readCounts(s);
-}
-
-/**
- * Read the page again after images came back from the trash.
- * @param {Object} s - the state of the page.
- */
-function afterRestore(s) {
-  s.grid.reload(s.filter);
-  s.taskPanel.reload();
-  readReview(s);
-  s.referenceBar.reload();
-  s.learn.refresh();
-}
-
-/**
- * Read the page again after a task or a job was deleted (its images went to the trash; the task list reads itself).
- * @param {Object} s - the state of the page.
- */
-export function afterTasksChanged(s) {
-  s.grid.reload(s.filter);
-  readReview(s);  // the chips To label / To review / Labeled count the images that are left
-  s.referenceBar.reload();  // the images kept to measure that went with them
-  s.learn.refresh();
-  readCounts(s);
-}
-
-/**
  * Wire the buttons of the selection bar.
  * @param {Object} s - the state of the page.
  */
 export function wireSelection(s) {
   const { q, grid, project } = s;
   q("#selection-label").addEventListener("click", () => labelSelected(s));
-  q("#selection-reserve").addEventListener("click", () => startReserveSelected({ project, images: grid.selectedImages(), onDone: () => afterReserve(s) }));
-  q("#selection-promote").addEventListener("click", () => startPromote({ project, images: grid.selectedImages(), onDone: () => afterPromote(s) }));
+  q("#selection-reserve").addEventListener("click", () => startReserveSelected({ project, images: grid.selectedImages(), onDone: () => refreshData(s) }));
+  q("#selection-promote").addEventListener("click", () => startPromote({ project, images: grid.selectedImages(), onDone: () => refreshData(s) }));
   q("#select-all").addEventListener("click", (event) => (event.currentTarget.dataset.mode === "matching" ? grid.selectMatching() : grid.selectAll()));
   q("#selection-clear").addEventListener("click", () => grid.clearSelection());
   q("#selection-view").addEventListener("click", () => viewSelected(s));
   q("#selection-open").addEventListener("click", () => openSelected(s));
   q("#selection-remove").addEventListener("click", () => confirmRemove(s));
-  q("#data-trash").addEventListener("click", () => openTrash(s, () => afterRestore(s)));
-  q("#data-empty-trash").addEventListener("click", () => openTrash(s, () => afterRestore(s)));
+  q("#data-trash").addEventListener("click", () => openTrash(s, () => refreshData(s)));
+  q("#data-empty-trash").addEventListener("click", () => openTrash(s, () => refreshData(s)));
   q("#selection-export").addEventListener("click", () => openExport(s, undefined, grid.selectedIds()));
 }

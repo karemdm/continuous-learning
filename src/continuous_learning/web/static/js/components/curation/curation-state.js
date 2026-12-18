@@ -17,6 +17,9 @@ export const LIMIT_ISSUES = { min_side: "tiny", max_aspect: "odd_shape", min_con
 export const DEFAULT_LIMITS = { min_side: 64, max_aspect: 4, min_contrast: 0.02, dark: 0.08, bright: 0.92, min_sharpness: 25 };
 export const SELECTION_GRID_MAX = 500;  // the image list takes this many ids at once
 
+/** Do nothing: the hook a caller leaves out. */
+function ignore() {}
+
 /**
  * Make the state of the tab.
  * @param {Object} options - what the tab works on.
@@ -24,15 +27,17 @@ export const SELECTION_GRID_MAX = 500;  // the image list takes this many ids at
  * @param {Array<{id: string, name: string, color: string}>} options.classes - its classes.
  * @param {Function} options.getTasks - gives the tasks of the project (`{id, name}`).
  * @param {Function} options.getTotal - gives how many images the project has.
+ * @param {Function} [options.onChanged] - called after an action of the tab changed images.
  * @param {AbortSignal} options.signal - aborting it stops the loading.
  * @returns {Object} the state.
  */
-export function createState({ project, classes, getTasks, getTotal, signal }) {
+export function createState({ project, classes, getTasks, getTotal, onChanged = ignore, signal }) {
   return {
     project,
     classes,
     getTasks,
     getTotal,
+    onChanged,
     signal,
     visible: false,
     loaded: false,

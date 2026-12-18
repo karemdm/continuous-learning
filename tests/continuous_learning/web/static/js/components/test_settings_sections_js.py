@@ -70,6 +70,28 @@ def test_the_sections_show_one_at_a_time_and_the_last_one_chosen_comes_back():
 
 
 @needs_node
+def test_a_section_opened_from_its_tab_is_told_to_read_its_numbers_again():
+    result = dom_run(
+        ("components", "settings-sections.js"),
+        PAGE
+        + """
+        const root = page();
+        const heard = [];
+        for (const panel of root.querySelectorAll("[data-settings-panel]")) {
+          panel.addEventListener(mod.SHOWN_EVENT, () => heard.push(panel.dataset.settingsPanel));
+        }
+        const tab = (name) => root.querySelector(`[data-settings-tab="${name}"]`);
+        tab("storage").click();
+        tab("storage").click();
+        tab("general").click();
+        tab("storage").click();
+        return heard;
+        """,
+    )
+    assert result == ["storage", "general", "storage"]  # a click on the tab already open reads nothing
+
+
+@needs_node
 def test_the_arrow_keys_walk_the_sections():
     result = dom_run(
         ("components", "settings-sections.js"),

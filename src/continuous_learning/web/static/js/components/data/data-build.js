@@ -27,12 +27,12 @@ import { createTaskList } from "../task-list.js";
 import { createCuration } from "../curation/curation.js";
 import { createDataSearch } from "./data-search.js";
 import { cancelExportJob, dismissExport, openExport } from "./data-menus.js";
-import { onGridChange } from "./data-paint.js";
-import { applyReview, onEverything, onFilterChange, onLearned, onModelState, openInLabel, openLearn, reserveShare } from "./data-review.js";
+import { onGridChange, paint } from "./data-paint.js";
+import { applyReview, onEverything, onFilterChange, onLearned, onModelState, openInLabel, openLearn, refreshData, reserveShare } from "./data-review.js";
 import { onReferenceToggle, onSearch, onTasks, setIds, showScope } from "./data-scope.js";
 import { markQuery } from "../image-flags.js";
 import { markDecorate } from "./data-flags.js";
-import { afterTasksChanged, openAt } from "./data-selection.js";
+import { openAt } from "./data-selection.js";
 import { FILTER_SEGMENTS, referenceQuery } from "./data-state.js";
 
 /**
@@ -71,7 +71,12 @@ export function buildTop(s) {
   }
   s.exportCard = createExportCard({ onCancel: (jobId) => cancelExportJob(s, jobId), onDismiss: (jobId) => dismissExport(s, jobId) });
   q("#data-export").append(s.exportCard.element);
-  s.scopeBar = createScopeBar({ projectId: project.id, type: project.type, onChange: (next) => showScope(s, next, false, false) });
+  s.scopeBar = createScopeBar({
+    projectId: project.id,
+    type: project.type,
+    onChange: (next) => showScope(s, next, false, false),
+    onJobs: () => paint(s),  // the chip of the job writes its range as the select does
+  });
   q("#data-scope").append(s.scopeBar.element);
   s.imageSearch = createImageSearch({ onChange: (text) => onSearch(s, text) });
   s.textSearch = createTextSearch({
@@ -93,11 +98,11 @@ export function buildTop(s) {
     signal,
     onShow: (task, job) => showScope(s, { task: task.id, job }, true),
     onExport: (task) => openExport(s, undefined, [], task),
-    onChanged: () => afterTasksChanged(s),
+    onChanged: () => refreshData(s),
     onTasks: (next) => onTasks(s, next),
   });
   q("#data-tasks").append(s.taskPanel.element);
-  s.curation = createCuration({ project, classes: s.classes, getTasks: () => s.tasks, getTotal: () => s.projectImages, signal });
+  s.curation = createCuration({ project, classes: s.classes, getTasks: () => s.tasks, getTotal: () => s.projectImages, onChanged: () => refreshData(s), signal });
   q("#data-curation").append(s.curation.element);
 }
 

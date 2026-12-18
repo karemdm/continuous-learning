@@ -1,7 +1,8 @@
 /**
  * The sections of the application Settings page (General, Shortcuts, Templates, Components, Storage, Trash): a side
  * list of tabs, a row of tabs on a phone, that shows one short page at a time. The section chosen is kept in the browser, so
- * the page opens where the person left it; the arrow keys, Home and End move between the tabs.
+ * the page opens where the person left it; the arrow keys, Home and End move between the tabs. A panel opened from its
+ * tab gets a `cl:shown` event, so it reads its numbers again (an action in another section may have changed them).
  * @module components/settings-sections
  */
 
@@ -10,6 +11,9 @@ import { readSetting, writeSetting } from "../shell/store.js";
 
 /** The key of the browser setting that keeps the section shown. */
 const SECTION_KEY = "settings_section";
+
+/** The event a panel gets when the person opens it from its tab. */
+export const SHOWN_EVENT = "cl:shown";
 
 /** The keys that move between the tabs, and how far. */
 const MOVES = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
@@ -49,8 +53,21 @@ function walk(page, event) {
   }
   if (next !== null) {
     event.preventDefault();
-    choose(page, next.dataset.settingsTab);
+    open(page, next.dataset.settingsTab);
     next.focus();
+  }
+}
+
+/**
+ * Open a section from its tab: show it, then tell its panel it is in view again.
+ * @param {HTMLElement} page - the Settings page.
+ * @param {string} name - the section.
+ */
+function open(page, name) {
+  const before = readSetting(SECTION_KEY, "");
+  choose(page, name);
+  if (before !== name) {
+    page.querySelector(`[data-settings-panel="${name}"]`)?.dispatchEvent(new CustomEvent(SHOWN_EVENT));
   }
 }
 
@@ -76,7 +93,7 @@ export function showSettingsSections(page) {
   const saved = names.includes(asked) ? asked : readSetting(SECTION_KEY, names[0]);
   choose(page, names.includes(saved) ? saved : names[0]);
   for (const tab of tabs) {
-    tab.addEventListener("click", () => choose(page, tab.dataset.settingsTab));
+    tab.addEventListener("click", () => open(page, tab.dataset.settingsTab));
   }
   page.querySelector(".settings-nav").addEventListener("keydown", (event) => walk(page, event));
 }

@@ -175,15 +175,21 @@ export function onModelState(s, data) {
 }
 
 /**
- * Read everything again after images were kept to measure (or given back to teaching).
+ * Read again everything that counts the images, after an action changed them (a label, a role, the trash, a task):
+ * the tasks (the header and the job select), the review chips, the images kept to measure, the Learn panel and the
+ * counts of the flag chips.
  * @param {Object} s - the state of the page.
+ * @param {boolean} [grid=true] - read the grid again too (false when the caller already took the images out).
  */
-export function afterReserve(s) {
-  s.grid.reload(s.filter);
-  s.referenceBar.reload();
+export function refreshData(s, grid = true) {
+  if (grid) {
+    s.grid.reload(s.filter);
+  }
   s.taskPanel.reload();
-  s.learn.refresh();
   readReview(s);
+  s.referenceBar.reload();
+  s.learn.refresh();
+  readCounts(s);
 }
 
 /**
@@ -191,5 +197,5 @@ export function afterReserve(s) {
  * @param {Object} s - the state of the page.
  */
 export function reserveShare(s) {
-  startReserveShare({ project: s.project, onDone: () => afterReserve(s) });
+  startReserveShare({ project: s.project, onDone: () => refreshData(s) });
 }

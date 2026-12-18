@@ -18,8 +18,8 @@ globalThis.fetch = async (url, init = {}) => {
     return { ok: false, status: 409, headers: new Headers(),
       json: async () => ({ code: "job_running", params: {}, detail: "A job is running" }) };
   }
-  return { ok: true, status: 200, headers: new Headers(), json: async () => ({ name: "Task 2",
-    images: body.image_ids.length }) };
+  const moved = body ? { name: "Task 2", images: body.image_ids.length } : {};
+  return { ok: true, status: 200, headers: new Headers(), json: async () => moved };
 };
 const root = document.createElement("div");
 const bar = document.createElement("div");
@@ -35,7 +35,11 @@ const s = {
   tasks: [{ id: 1, name: "Task 1" }, { id: 2, name: "Task 2" }],
   filter: { kind: "all", classIds: [] },
   grid: { selectedIds: () => ["i1", "i2", "i3"], reload: (f) => calls.push(["grid.reload", f]) },
+  scope: { task: null, job: null },
   taskPanel: { reload: () => calls.push(["taskPanel.reload"]) },
+  reviewFilter: { setCounts: () => {} },
+  referenceBar: { reload: () => calls.push(["referenceBar.reload"]) },
+  learn: { refresh: () => calls.push(["learn.refresh"]) },
 };
 mod.buildTaskMove(s);
 const dialog = () => document.querySelector("dialog");
@@ -70,7 +74,7 @@ def test_the_selection_bar_makes_a_new_task_of_the_selected_images():
     assert shown["label"] == "ui.data.task_move.confirm"
     assert shown["request"]["url"] == "/api/projects/p1/tasks/from-images?type=detection"
     assert shown["request"]["body"] == {"image_ids": ["i1", "i2", "i3"], "name": "Night shots", "job_size": 2}
-    assert shown["calls"] == ["taskPanel.reload", "grid.reload"]
+    assert shown["calls"] == ["grid.reload", "taskPanel.reload", "referenceBar.reload", "learn.refresh"]
     assert "ui.data.task_move.done" in shown["toast"]
 
 

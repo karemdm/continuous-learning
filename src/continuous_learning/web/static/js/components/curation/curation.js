@@ -42,6 +42,8 @@ const LIMIT_DEBOUNCE_MS = 350;
  * @param {Array<{id: string, name: string, color: string}>} options.classes - its classes.
  * @param {Function} options.getTasks - gives the tasks of the project (`{id, name}`).
  * @param {Function} options.getTotal - gives how many images the project has (the share of each tile).
+ * @param {Function} [options.onChanged] - called after an action of the tab changed images (a label, a role, a review,
+ *   an exclusion), so the page around it reads its counts again.
  * @param {AbortSignal} options.signal - aborting it stops the loading.
  * @returns {{element: HTMLElement, show: Function, reload: Function, repaint: Function}} the tab: its element, `show(on)`
  *   (shown or hidden; the first time it reads the findings), `reload()` and `repaint()` (texts again).
@@ -52,7 +54,7 @@ export function createCuration(options) {
   buildMap(s);
   s.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: s.signal, onChange: () => paintBar(s), onOpen: (index) => viewImage(s, s.grid, index), clickOpens: true, decorate: (cell, image) => decorateFinding(s, cell, image) });
   s.gridHost.append(s.grid.element);
-  s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => reload(s), clear: () => s.map.m.hooks.onPick([], false), view: () => openGroup(s, currentGroup(s)), saveRegion: () => saveSelection(s, () => reloadRegions(s)) });
+  s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => afterAction(s), clear: () => s.map.m.hooks.onPick([], false), view: () => openGroup(s, currentGroup(s)), saveRegion: () => saveSelection(s, () => reloadRegions(s)) });
   s.barHost.append(s.bar.element);
   s.search = createCurationSearch(s, (ids, source) => select(s, ids, source));
   s.head.append(s.search.element, s.search.status);
@@ -261,6 +263,15 @@ async function reload(s) {
   s.parts = parts;
   await Promise.all([refreshSelection(s), reloadRegions(s), s.map.load(), refreshPicks(s)]);
   paint(s);
+}
+
+/**
+ * Read the tab again after one of its actions changed images, and tell the page around it.
+ * @param {Object} s - the state of the tab.
+ */
+function afterAction(s) {
+  reload(s);
+  s.onChanged();
 }
 
 /**
