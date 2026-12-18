@@ -25,6 +25,8 @@ import { showToast } from "../shell/toast.js";
 const INSTALL_JOB = "ml_install_extra";
 const CREATE_JOB = "ml_env_create";
 const REMOVE_JOB = "ml_uninstall_extra";
+/** Families named in the consent of a component before "and N more". */
+const SHOWN_FAMILIES = 3;
 /** The components whose removal also stops the embeddings and the search by content of Curation. */
 const CURATION_EXTRAS = ["ml", "openclip"];
 
@@ -41,24 +43,53 @@ export function needsEnv(envs) {
 }
 
 /**
+ * Give the first lines of the consent of an installation: about the family, or about the component when the install
+ * starts from a component row (its families and the licences of what it installs).
+ * @param {Object} family - a family of the catalogue (`needs_extra`).
+ * @param {Object|null} component - `{name, licences, families}` when the install starts from a component, else null.
+ * @returns {{title: string, body: string, lines: Array<HTMLElement>}} the title, the question and the facts.
+ */
+function installWords(family, component) {
+  if (!component) {
+    return {
+      title: t("ui.models.install.title", { name: localized(family.name) }),
+      body: t("ui.models.install.body"),
+      lines: [el("li", { text: t("ui.models.install.licence", { licence: licenceName(family.licence?.code) }) })],
+    };
+  }
+  const names = component.families.slice(0, SHOWN_FAMILIES).join(", ");
+  const more = component.families.length - SHOWN_FAMILIES;
+  return {
+    title: t("ui.components.install.title", { name: component.name }),
+    body: t("ui.components.install.body"),
+    lines: [
+      el("li", { text: more > 0 ? t("ui.components.install.families_more", { names, count: more }) : t("ui.components.install.families", { names }) }),
+      el("li", { text: t("ui.components.install.licence", { licences: formatList(component.licences) }) }),
+    ],
+  };
+}
+
+/**
  * Open the consent dialog of an installation.
  * @param {Object} family - a family of the catalogue (`needs_extra`).
  * @param {boolean} makeEnv - the application makes its own ML environment first; the consent says so.
  * @param {Function} resolve - called with true when the person agreed, false when the dialog closed without it.
+ * @param {Object|null} [component=null] - `{name, licences, families}` when the install starts from a component row.
  */
-function openInstallDialog(family, makeEnv, resolve) {
+function openInstallDialog(family, makeEnv, resolve, component = null) {
   const s = { answered: false };
+  const words = installWords(family, component);
   openDialog({
-    title: t("ui.models.install.title", { name: localized(family.name) }),
+    title: words.title,
     body: el(
       "div",
       { class: "form" },
-      el("p", { text: t("ui.models.install.body") }),
+      el("p", { text: words.body }),
       el(
         "ul",
         { class: "learn-consent-facts" },
         makeEnv ? el("li", { text: t("ui.models.install.env") }) : null,
-        el("li", { text: t("ui.models.install.licence", { licence: licenceName(family.licence?.code) }) }),
+        ...words.lines,
         el("li", { text: t("ui.models.install.job") }),
       ),
       el("details", { class: "muted" }, el("summary", { text: t("ui.models.install.details") }), el("p", { text: t("ui.models.install.details_body", { missing: formatList(family.missing), extra: family.extra }) })),
@@ -94,10 +125,11 @@ function closeAsking(s, resolve, none) {
  * Ask whether the additional components may be installed (the package names stay in the details).
  * @param {Object} family - a family of the catalogue (`needs_extra`).
  * @param {boolean} [makeEnv=false] - the application makes its own ML environment first; the consent says so.
+ * @param {Object|null} [component=null] - `{name, licences, families}` when the install starts from a component row.
  * @returns {Promise<boolean>} true when the person agreed.
  */
-function askInstall(family, makeEnv = false) {
-  return new Promise((resolve) => openInstallDialog(family, makeEnv, resolve));
+function askInstall(family, makeEnv = false, component = null) {
+  return new Promise((resolve) => openInstallDialog(family, makeEnv, resolve, component));
 }
 
 /**
@@ -218,7 +250,7 @@ async function install(s) {
 async function onInstallClick(s) {
   const envs = await api("/api/envs", { quiet: true }).catch(() => null);
   const makeEnv = needsEnv(envs);
-  if (!(await askInstall(s.family, makeEnv))) {
+  if (!(await askInstall(s.family, makeEnv, s.component))) {
     return;
   }
   s.button.disabled = true;
@@ -240,12 +272,15 @@ async function onInstallClick(s) {
  * @param {Object} options.family - a family of the catalogue with `status` `needs_extra`.
  * @param {Function} options.onInstalled - called with no argument when the installation ended and the family is ready.
  * @param {AbortSignal} [options.signal] - stops following the job when the page is left.
+ * @param {Object|null} [options.component=null] - `{name, licences, families}` when the box is on a component row: the
+ *   consent and the button name then speak of the component (its families' names, the licences of what it installs).
  * @returns {HTMLElement} the box (a button, or a note pointing to the install guide when the application cannot install).
  */
-export function createInstallBox({ family, onInstalled, signal = new AbortController().signal }) {
+export function createInstallBox({ family, onInstalled, signal = new AbortController().signal, component = null }) {
   const status = el("span", { class: "install-status", role: "status" });
-  const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.install.button") });
-  const s = { family, onInstalled, signal, button, status, jobId: null };
+  const label = component ? t("ui.components.install_aria", { name: component.name }) : t("ui.models.install.named", { name: localized(family.name) });
+  const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": label, text: t("ui.models.install.button") });
+  const s = { family, onInstalled, signal, button, status, jobId: null, component };
   s.cancel = cancelButton(s);
   const box = el("span", { class: "install-box" }, family.can_install ? button : manualNote(), status, family.can_install ? s.cancel : null);
   s.box = box;

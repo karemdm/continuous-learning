@@ -6,7 +6,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { localized, licenceName } from "../shell/families.js";
+import { localized } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { createInstallBox } from "./install-extra.js";
 
@@ -48,19 +48,29 @@ function usedBy(families) {
 }
 
 /**
- * Say the license of a component as its families declare it, and where it comes from.
- * @param {Object} family - the first family of the component.
- * @returns {HTMLElement} the line: the license, "research use only" when so, and a link to the source.
+ * Find what a component installs: the licences of its packages and where its main package comes from.
+ * @param {Object} env - the `ml` part of `GET /api/envs` (its `components`).
+ * @param {string} extra - the component.
+ * @returns {{licences: Array<string>, source: string}} the facts; empty when the server did not give them.
  */
-function licenceLine(family) {
-  const licence = family.licence ?? {};
-  const parts = [t("ui.components.licence", { licence: licenceName(licence.code) })];
-  if (licence.research_only) {
-    parts.push(t("ui.components.research_only"));
+export function componentFacts(env, extra) {
+  const found = (env.components ?? []).find((item) => item.id === extra);
+  return { licences: found?.licences ?? [], source: found?.source ?? "" };
+}
+
+/**
+ * Say the license of what a component installs and where it comes from (the licences of the models stay on the
+ * family cards).
+ * @param {{licences: Array<string>, source: string}} facts - see `componentFacts`.
+ * @returns {HTMLElement|null} the line with a link to the source, or null when nothing is known.
+ */
+export function licenceLine(facts) {
+  if (facts.licences.length === 0) {
+    return null;
   }
-  const line = el("span", { class: "muted", text: parts.join(" · ") });
-  if (licence.source) {
-    line.append(" · ", el("a", { href: licence.source, target: "_blank", rel: "noopener noreferrer", text: t("ui.components.source") }));
+  const line = el("span", { class: "muted", "data-component-licence": "", text: t("ui.components.licence", { licence: facts.licences.join(", ") }) });
+  if (facts.source) {
+    line.append(" · ", el("a", { href: facts.source, target: "_blank", rel: "noopener noreferrer", text: t("ui.components.source") }));
   }
   return line;
 }
@@ -68,18 +78,21 @@ function licenceLine(family) {
 /**
  * Draw one component that is not installed.
  * @param {{extra: string, families: Array<Object>, missing: Object}} item - see `availableComponents`.
+ * @param {Object} env - the `ml` part of `GET /api/envs` (the licences and source of the component).
  * @param {Object} options - how it works.
  * @param {Function} options.nameOf - gives the name a person sees for a component.
  * @param {Function} options.reload - read everything again after an install.
  * @param {AbortSignal} options.signal - stops following a job when the page is left.
  * @returns {HTMLElement} the `<li>`.
  */
-function availableRow(item, { nameOf, reload, signal }) {
+function availableRow(item, env, { nameOf, reload, signal }) {
+  const facts = componentFacts(env, item.extra);
+  const component = { name: nameOf(item.extra), licences: facts.licences, families: item.families.map((family) => localized(family.name)) };
   return el(
     "li",
     { class: "storage-row", "data-extra": item.extra, "data-available": "" },
-    el("span", { class: "storage-name" }, el("span", { text: nameOf(item.extra) }), el("span", { class: "muted", text: usedBy(item.families) }), licenceLine(item.missing)),
-    createInstallBox({ family: item.missing, onInstalled: reload, signal }),
+    el("span", { class: "storage-name" }, el("span", { text: component.name }), el("span", { class: "muted", text: usedBy(item.families) }), licenceLine(facts)),
+    createInstallBox({ family: item.missing, onInstalled: reload, signal, component }),
   );
 }
 
@@ -100,6 +113,6 @@ export function availableBlock(env, catalogue, options) {
     { class: "storage-block", "data-storage-block": "available" },
     el("div", { class: "storage-head" }, el("h3", { text: t("ui.components.available.title") })),
     el("p", { class: "muted", text: t("ui.components.available.help") }),
-    el("ul", { class: "storage-list", "data-available-list": "" }, ...items.map((item) => availableRow(item, options))),
+    el("ul", { class: "storage-list", "data-available-list": "" }, ...items.map((item) => availableRow(item, env, options))),
   );
 }

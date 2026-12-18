@@ -13,7 +13,12 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.config import Settings
-from continuous_learning.ml.catalog.extras import sharing_extras
+from continuous_learning.ml.catalog.extras import (
+    EXTRA_REQUIREMENTS,
+    EXTRA_SOURCES,
+    extra_licences,
+    sharing_extras,
+)
 from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.uninstall import extra_impact, submit_uninstall
 from continuous_learning.ml.envs.devices import Probe
@@ -47,19 +52,28 @@ class ExtraOut(BaseModel):
     shared_with: list[str] = []
 
 
+class ComponentOut(BaseModel):
+    """What a component installs: the licences of its packages and where its main package comes from."""
+
+    id: str
+    licences: list[str]
+    source: str
+
+
 class MlEnvOut(BaseModel):
     """The ML environment.
 
     ``kind`` is ``managed`` (the environment of the application), ``external`` (named by
     ``CONTINUOUS_LEARNING_ML_PYTHON``; the application informs and never removes anything from it) or
     ``server`` (the Python of the server). ``can_install`` tells whether the application can add packages to
-    it (a venv with pip).
+    it (a venv with pip). ``components`` describes every extra the application can install, installed or not.
     """
 
     kind: str
     python: str
     can_install: bool
     extras: list[ExtraOut]
+    components: list[ComponentOut] = []
 
 
 class EnvsOut(BaseModel):
@@ -167,7 +181,7 @@ def list_envs(request: Request, devices: DevicesDep, families: FamiliesDep) -> E
         The kind of the environment, its Python version, whether the application can add packages to it and
         the extras installed with the families that use each one: those the managed environment records and
         those the probe finds (an extra whose packages came with another one included), each with whether it
-        can be removed.
+        can be removed, and the licences and source of every component.
     """
     settings: Settings = request.app.state.settings
     root = request.app.state.workspace.root
@@ -183,6 +197,10 @@ def list_envs(request: Request, devices: DevicesDep, families: FamiliesDep) -> E
             python=probe.python_version,
             can_install=can_receive_packages(devices.python),
             extras=extras_out(extras, users, recorded, removable),
+            components=[
+                ComponentOut(id=extra, licences=extra_licences(extra), source=EXTRA_SOURCES.get(extra, ""))
+                for extra in sorted(EXTRA_REQUIREMENTS)
+            ],
         )
     )
 

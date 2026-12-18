@@ -66,6 +66,46 @@ EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# The licence of each package an extra installs, by its normalized name (``requirement_name``), as each
+# project publishes it; the licences of the models stay with the families and their weights.
+PACKAGE_LICENCES: dict[str, str] = {
+    "torch": "BSD-3-Clause",
+    "torchvision": "BSD-3-Clause",
+    "timm": "Apache-2.0",
+    "hydra-core": "MIT",
+    "iopath": "MIT",
+    "sam-2": "Apache-2.0",
+    "mobile-sam": "Apache-2.0",
+    "segment-anything-hq": "Apache-2.0",
+    "onnx": "Apache-2.0",
+    "onnxruntime": "MIT",
+    "transformers": "Apache-2.0",
+    "scipy": "BSD-3-Clause",
+    "safetensors": "Apache-2.0",
+    "segmentation-models-pytorch": "MIT",
+    "umap-learn": "BSD-3-Clause",
+    "scikit-learn": "BSD-3-Clause",
+    "open-clip-torch": "MIT",
+}
+# Where the main package of each extra comes from (the one that gives the extra its purpose).
+EXTRA_SOURCES: dict[str, str] = {
+    "ml": "https://github.com/pytorch/pytorch",
+    "sam": "https://github.com/facebookresearch/sam2",
+    "mobilesam": "https://github.com/ChaoningZhang/MobileSAM",
+    "samhq": "https://github.com/SysCV/sam-hq",
+    "onnx": "https://github.com/onnx/onnx",
+    "rfdetr": "https://github.com/huggingface/transformers",
+    "dfine": "https://github.com/huggingface/transformers",
+    "deimv2": "https://github.com/pytorch/vision",
+    "maskrcnn": "https://github.com/pytorch/vision",
+    "segtrain": "https://github.com/qubvel-org/segmentation_models.pytorch",
+    "segformer": "https://github.com/huggingface/transformers",
+    "owl": "https://github.com/huggingface/transformers",
+    "seggpt": "https://github.com/huggingface/transformers",
+    "umap": "https://github.com/lmcinnes/umap",
+    "openclip": "https://github.com/mlfoundations/open_clip",
+}
+
 
 @dataclass(frozen=True)
 class StandaloneExtra:
@@ -166,3 +206,16 @@ def sharing_extras(extra: str, others: Iterable[str]) -> list[str]:
         for other in set(others)
         if other != extra and names & {requirement_name(line) for line in EXTRA_REQUIREMENTS.get(other, ())}
     )
+
+
+def extra_licences(extra: str) -> list[str]:
+    """Give the licences of the packages an extra installs.
+
+    Args:
+        extra: the extra (``sam``).
+
+    Returns:
+        The distinct licences, sorted; empty for an unknown extra.
+    """
+    names = {requirement_name(line) for line in EXTRA_REQUIREMENTS.get(extra, ())}
+    return sorted({PACKAGE_LICENCES[name] for name in names if name in PACKAGE_LICENCES})

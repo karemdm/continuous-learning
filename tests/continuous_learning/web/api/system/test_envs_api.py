@@ -90,6 +90,8 @@ def test_the_server_python_is_described_without_paths(client):
     assert "cls-finetune-timm" in ml["families"]
     assert all(item["id"] != "sam" for item in body["ml"]["extras"])
     assert "system" not in str(body) and "\\" not in str(body)
+    components = {item["id"]: item for item in body["ml"]["components"]}
+    assert components["onnx"] == {"id": "onnx", "licences": ["Apache-2.0", "MIT"], "source": "https://github.com/onnx/onnx"}
 
 
 def test_a_probe_that_failed_lists_no_extras(client):

@@ -366,3 +366,34 @@ def test_an_install_shows_cancel_while_it_runs_and_ends_canceled():
         """,
     )
     assert shown == {"before": True, "during": True, "after": True, "status": "ui.models.install.cancelled"}
+
+
+@needs_node
+def test_an_install_from_a_component_row_speaks_of_the_component_its_families_and_licences():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        route = jobsRoute({ id: "j1", state: "done" });
+        const component = { name: "Image models", licences: ["Apache-2.0", "BSD-3-Clause"], families: ["A", "B", "C", "D", "E"] };
+        const box = mod.createInstallBox({ family: family(), onInstalled: () => {}, component });
+        await settle();
+        const label = box.querySelector("button").getAttribute("aria-label");
+        box.querySelector("button").click();
+        await settle();
+        const title = document.querySelector(".dialog-title").textContent;
+        const body = document.querySelector("dialog .form > p").textContent;
+        const items = [...document.querySelectorAll(".learn-consent-facts li")].map((li) => li.textContent);
+        dismiss();
+        await settle();
+        const plain = mod.createInstallBox({ family: family(), onInstalled: () => {} });
+        return { label, title, body, items, plain: plain.querySelector("button").getAttribute("aria-label") };
+        """,
+    )
+    assert shown == {
+        "label": "ui.components.install_aria",
+        "title": "ui.components.install.title",
+        "body": "ui.components.install.body",
+        "items": ["ui.components.install.families_more", "ui.components.install.licence", "ui.models.install.job"],
+        "plain": "ui.models.install.named",
+    }
