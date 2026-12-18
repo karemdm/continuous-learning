@@ -98,7 +98,7 @@ def test_a_class_with_more_images_than_one_page_is_read_page_by_page_and_its_box
         "http://x").searchParams.get("type")),
       bulkPath: calls.at(-1).path, sent: calls.at(-1).body.image_ids.length,
       from: calls.at(-1).body.from_class_id,
-      toast: region.textContent,
+      toast: region.querySelector(".toast-text, .toast")?.textContent.replace("ui.toast.ok ", ""),
     };
     """
     )

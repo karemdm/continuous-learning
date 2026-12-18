@@ -16,13 +16,17 @@ import { openClassDialog } from "./class-dialog.js";
 const PAGE = 500;  // the most images the list gives per call
 const CHUNK = 10_000;  // the most images the bulk label takes per call
 
+const IMAGE_WORDS = { objects: false, body: "ui.class.in_use_body", move: "ui.class.in_use_move", title: "ui.class.move_title", pick: "ui.class.move_as", done: "ui.batch.done" };
+const BOX_WORDS = { objects: true, body: "ui.class.in_use_body_boxes", move: "ui.class.in_use_move_boxes", title: "ui.class.move_title_boxes", pick: "ui.class.move_to", done: "ui.class.moved_boxes" };
+const SHAPE_WORDS = { objects: true, body: "ui.class.in_use_body_shapes", move: "ui.class.in_use_move_shapes", title: "ui.class.move_title_shapes", pick: "ui.class.move_to", done: "ui.class.moved_shapes" };
+
 /**
- * Give the suffix of the words of a type of objects: what moves is its boxes or its shapes, not images.
+ * Give the words of moving a class: a type of objects moves its boxes or its shapes, the others their images.
  * @param {string} type - the annotation type.
- * @returns {string} `_boxes`, `_shapes`, or "" for a type whose label is the class of the image.
+ * @returns {{objects: boolean, body: string, move: string, title: string, pick: string, done: string}} the keys.
  */
-export function objectNoun(type) {
-  return BOX_TYPES.has(type) ? "_boxes" : SHAPE_TYPES.has(type) ? "_shapes" : "";
+export function moveWords(type) {
+  return BOX_TYPES.has(type) ? BOX_WORDS : SHAPE_TYPES.has(type) ? SHAPE_WORDS : IMAGE_WORDS;
 }
 
 /**
@@ -57,7 +61,7 @@ async function imageIdsOfClass(projectId, classId, type = CLASSIFICATION) {
  */
 async function moveClassImages(projectId, fromId, toId, type = CLASSIFICATION) {
   const ids = await imageIdsOfClass(projectId, fromId, type);
-  const objects = objectNoun(type) !== "";
+  const { objects } = moveWords(type);
   const route = `${typePath(projectId, type)}/labels/${objects ? "move" : "bulk"}`;
   const moved = { updated: 0, failed: 0, objects: 0 };
   for (let at = 0; at < ids.length; at += CHUNK) {
@@ -80,10 +84,9 @@ async function moveToClass(s, target) {
   pushRecent(s.projectId, target.id);
   try {
     const { updated, failed, objects } = await moveClassImages(s.projectId, s.from.id, target.id, s.type);
-    const noun = objectNoun(s.type);
+    const words = moveWords(s.type);
     if (updated > 0) {
-      const count = noun ? objects : updated;
-      showToast(t(noun ? `ui.class.moved${noun}` : "ui.batch.done", { count, name: target.name }), { kind: "ok" });
+      showToast(t(words.done, { count: words.objects ? objects : updated, name: target.name }), { kind: "ok" });
     }
     if (failed > 0) {
       showToast(t("ui.batch.failed_title", { count: failed }), { kind: "error" });
@@ -107,13 +110,13 @@ async function moveToClass(s, target) {
  */
 export function chooseClassToMoveTo({ projectId, type = CLASSIFICATION, from, count, classes, counts, onDone }) {
   const others = classes.filter((item) => item.id !== from.id);
-  const noun = objectNoun(type);
+  const words = moveWords(type);
   openClassDialog({
     projectId,
-    title: t(`ui.class.move_title${noun}`, { count, name: from.name }),
+    title: t(words.title, { count, name: from.name }),
     classes: others,
     counts,
-    describe: (item) => t(noun ? "ui.class.move_to" : "ui.class.move_as", { name: item.name }),
+    describe: (item) => t(words.pick, { name: item.name }),
     onPick: (target) => moveToClass({ projectId, type, from, onDone }, target),
   });
 }

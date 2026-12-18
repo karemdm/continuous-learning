@@ -320,7 +320,9 @@ touch way), and each move is announced in an `aria-live` line. Deleting a class 
 class nobody uses gets the confirmation; a class in use gets a dialog that says "N images have the class X. Move them
 to another class first" with **Label N images as...** (pick the class; the ids are read from the list by class in
 pages and sent to `/labels/bulk`, so nothing is loaded into the grid, and the confirmation to delete opens when it is
-done) and **Show these images** (opens Data filtered by that class). `class_in_use` (a race) and `project_busy` are
+done) and **Show these images** (opens Data filtered by that class). In detection and segmentation the dialog counts
+boxes or shapes instead ("5 boxes have the class dog") and **Move 5 boxes to...** gives them the class picked
+(`/labels/move`); the list of classes then shows the boxes or shapes of each. `class_in_use` (a race) and `project_busy` are
 still shown with their translated text where the person was working.
 
 **Colour picker** (the same dialog in the new-class form and in Settings > classes): the 12 palette swatches stay the
