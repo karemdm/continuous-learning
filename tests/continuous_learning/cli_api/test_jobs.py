@@ -48,7 +48,33 @@ def test_a_job_is_followed_until_it_ends_and_its_chain_too(monkeypatch, capsys):
     last = wait_for_job(api, {"id": "j1"})
     assert last["id"] == "j2"
     err = capsys.readouterr().err.splitlines()
-    assert err == ["Preparing images: 1 of 2", "Preparing images: done", "Learning and suggesting: done"]
+    assert err == ["Preparing images: 1 of 2", "Preparing images: done"]  # the last end is the final line
+
+
+def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypatch, capsys):
+    monkeypatch.setattr(jobs, "POLL_SECONDS", 0)
+    again = {
+        "counts": {"added": 0, "duplicates": 15, "masks": 15},
+        "labels": {"set": 1, "classes_created": ["a"]},
+    }
+    api = Script(
+        [
+            job("j1", "running", kind="import_images", done=1, total=2),
+            job("j1", "done", again, kind="import_images"),
+        ]
+    )
+    last = wait_for_job(api, {"id": "j1"})
+    assert capsys.readouterr().err.splitlines() == ["Importing images: 1 of 2"]  # "done" is not written twice
+    assert (
+        job_text(last)
+        == "Importing images: done (job j1): 0 added, 15 duplicates, 15 masks, 1 label, 1 class made"
+    )
+    written = {"folder": "/out", "counts": {"images": 126, "boxes": 894, "masks": 0}}
+    assert job_text(job("j2", "done", written, kind="export_dataset")) == (
+        "Exporting the dataset: done (job j2): 126 images, 894 boxes written to /out"
+    )
+    shapes = {"counts": {"added": 8}, "labels": {"objects": 1, "boxes": 0}}
+    assert job_text(job("j3", "done", shapes, kind="import_images")).endswith(": 8 added, 1 shape")
 
 
 def test_a_failed_job_stops_the_chain_and_counts_as_failed(monkeypatch):

@@ -67,7 +67,7 @@ def test_a_version_and_a_training_set_cannot_both_be_asked(tmp_path):
 
 def test_the_end_of_an_export_says_how_many_images_kept_to_measure_it_left_out():
     job = {"id": "j1", "kind": "export_dataset", "state": "done", "result": {"counts": {"images": 36}}}
-    assert export_text(job) == "Exporting the dataset: done (job j1)"
+    assert export_text(job) == "Exporting the dataset: done (job j1): 36 images"
     job["result"]["counts"]["kept_to_measure_left_out"] = 84
     assert export_text(job).splitlines()[1].startswith("84 labeled images kept to measure were left out")
     job["result"]["counts"]["kept_to_measure_left_out"] = 1

@@ -1,0 +1,1 @@
+- The import and export commands end with one line that says what they did: the images added, the duplicates, refused and masks, the labels, boxes and shapes set and the classes made, or the images, boxes and masks written and the folder.
