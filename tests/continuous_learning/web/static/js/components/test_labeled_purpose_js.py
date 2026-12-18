@@ -66,3 +66,8 @@ def test_teaching_from_a_few_with_more_examples_than_images_keeps_nothing_and_th
     )
     assert (split["taught"], split["reference"]) == (16, 0)
     assert '"ui.labeled.purpose.keep_none"' in read_static("js", "components", "labeled-purpose.js")
+
+
+def test_each_purpose_radio_is_named_by_its_title_and_not_by_its_value():
+    script = read_static("js", "components", "labeled-purpose.js")
+    assert 'card.input.setAttribute("aria-label", t(TITLE[card.value]));' in script

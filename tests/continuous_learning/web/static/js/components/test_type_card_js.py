@@ -20,7 +20,7 @@ def test_a_type_card_has_an_icon_and_the_name_of_the_badge_over_its_sentence():
         const mark = card.querySelector(".type-icon");
         return [card.localName, card.className, mark.getAttribute("aria-hidden"), mark.children.length > 0,
           card.querySelector("strong").id, card.querySelector("strong").textContent, card.querySelector(".type-text .muted").textContent,
-          card.lastChild === input, soon.className, soon.querySelector(".type-soon").textContent];
+          card.lastChild === input, soon.className, soon.querySelector(".type-soon").textContent, input.getAttribute("aria-label")];
         """,
     )
     assert shown == [
@@ -34,6 +34,7 @@ def test_a_type_card_has_an_icon_and_the_name_of_the_badge_over_its_sentence():
         True,
         "type-card is-soon",
         "ui.type.soon",
+        "ui.type.detection.chip",
     ]
 
 

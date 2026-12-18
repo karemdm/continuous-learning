@@ -21,6 +21,7 @@ export const TYPE_ICONS = { classification: "tag", detection: "box", segmentatio
  * @returns {HTMLElement} the card (a label around the input).
  */
 export function typeCard({ id, input, titleId, soon = false }) {
+  input.setAttribute("aria-label", t(`ui.type.${id}.chip`));  // named by the title alone, never by its value
   return el(
     "label",
     { class: soon ? "type-card is-soon" : "type-card", "data-type": id },

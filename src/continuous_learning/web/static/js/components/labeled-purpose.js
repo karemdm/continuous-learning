@@ -169,6 +169,7 @@ function paintPurpose(c) {
   legend.textContent = t("ui.labeled.purpose.title");
   for (const card of cards) {
     card.title.textContent = t(TITLE[card.value]);
+    card.input.setAttribute("aria-label", t(TITLE[card.value]));
     card.help.textContent = t(anomaly && card.value === "teach_some" ? "ui.labeled.purpose.teach_some.help_anomaly" : HELP[card.value]);
   }
   numberLabel.textContent = t(anomaly ? "ui.labeled.purpose.per_class_normal" : "ui.labeled.purpose.per_class");

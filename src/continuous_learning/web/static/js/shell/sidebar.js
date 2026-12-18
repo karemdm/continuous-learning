@@ -99,16 +99,13 @@ function syncSidebar() {
   for (const item of sidebar.querySelectorAll(".nav-item, .project-switcher")) {
     const text = item.querySelector(".nav-text:not(.project-chevron)");
     const label = item.classList.contains("project-switcher") ? state.name : text?.textContent;
+    if (item.classList.contains("nav-item") && label) {
+      item.setAttribute("aria-label", label);  // the text is hidden in the rail: the name never depends on it
+    }
     if (collapsed && !peek && label) {
       item.setAttribute("title", label);
-      if (item.classList.contains("nav-item")) {
-        item.setAttribute("aria-label", label);  // the text is hidden in the rail: keep the name for a screen reader
-      }
     } else {
       item.removeAttribute("title");
-      if (item.classList.contains("nav-item")) {
-        item.removeAttribute("aria-label");
-      }
     }
   }
   syncOverlay();
