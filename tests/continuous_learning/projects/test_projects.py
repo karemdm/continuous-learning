@@ -1,6 +1,7 @@
 """Tests of projects.projects."""
 
 import json
+import os
 import threading
 
 import pytest
@@ -362,3 +363,15 @@ def test_instruct_keeps_the_labeling_instructions_and_an_empty_text_clears_them(
     with pytest.raises(NameTooLong):
         projects.instruct(created.id, "x" * (INSTRUCTIONS_MAX + 1))
     assert projects.instruct(created.id, "").instructions == ""
+
+
+def test_the_listing_shows_the_later_of_the_edit_and_the_last_write_of_the_data(projects, workspace):
+    project = projects.create("Flowers")
+    folder = projects.path_of(project.id)
+    later = 4_000_000_000  # 2096: after any edit made now
+    (folder / "images.json").write_text("{}", encoding="utf-8")
+    os.utime(folder / "images.json", (later, later))
+    listed = projects.scan().projects[0]
+    assert listed.updated > project.updated and listed.updated.startswith("2096")
+    assert projects.get(project.id).updated == project.updated  # nothing is written
+    assert projects.with_data_changes(projects.get(project.id)).updated == listed.updated

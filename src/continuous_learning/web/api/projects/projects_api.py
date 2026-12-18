@@ -280,7 +280,7 @@ def get_project(project_id: str, projects: ProjectsDep) -> ProjectOut:
     Returns:
         The project.
     """
-    return project_out(projects.get(project_id))
+    return project_out(projects.with_data_changes(projects.get(project_id)))
 
 
 @router.patch("/projects/{project_id}")

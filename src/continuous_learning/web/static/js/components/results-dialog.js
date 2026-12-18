@@ -86,7 +86,7 @@ async function start(s) {
  */
 export function openResultsDialog({ project, selected = [], task = null, onStarted }) {
   const s = { project, selected, task, onStarted, scope: selected.length > 0 ? "selected" : "all" };
-  s.folder = createFolderField("results-folder");
+  s.folder = createFolderField("results-folder", s.project.id);
   const intro = task ? t("ui.export.results.intro_task", { name: task.name }) : t("ui.export.results.intro", { name: project.name });
   const written = el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t(writtenKey(project.type)) }), el("p", { class: "muted", text: t("ui.export.results.kept") }));
   const body = el("div", { class: "form" }, el("p", { text: intro }), scopeBlock(s), s.folder.element, written);

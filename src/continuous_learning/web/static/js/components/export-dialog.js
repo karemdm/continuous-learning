@@ -21,8 +21,8 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { BOX_TYPES, CLASSIFICATION, SHAPE_TYPES, offersMasks, typePath } from "../shell/types.js";
+import { exportFolderKey } from "./training-set-form.js";
 
-const FOLDER_KEY = "export_folder";
 const LAYOUT_KEY = "export_layout";
 const MASKS_KEY = "export_masks";
 const SCOPE_TEXT = { all: "ui.export.scope.all", labeled: "ui.export.scope.labeled", selected: "ui.export.scope.selected" };
@@ -192,7 +192,7 @@ function createState(options) {
   }
   s.chosen.output = shapes ? startOutput(s.chosen.layout, readSetting(OUTPUT_KEY, "instance")) : null;
   s.layoutHelpText = boxes ? FORMAT_HELP[kind] : LAYOUT_HELP;
-  s.folder = el("input", { class: "input", id: "export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(FOLDER_KEY, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "export-folder-help export-folder-error" });
+  s.folder = el("input", { class: "input", id: "export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(exportFolderKey(project.id), ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "export-folder-help export-folder-error" });
   s.error = el("p", { class: "field-error", id: "export-folder-error", role: "alert" });
   s.masks = el("input", { type: "checkbox", id: "export-masks" });
   s.masks.checked = readSetting(MASKS_KEY, "off") === "on";
@@ -319,7 +319,7 @@ function bodyOf(s) {
  * @param {string} typed - the folder.
  */
 function remember(s, typed) {
-  writeSetting(FOLDER_KEY, typed);
+  writeSetting(exportFolderKey(s.project.id), typed);
   writeSetting(s.boxes ? FORMAT_KEY : LAYOUT_KEY, s.chosen.layout);
   if (s.shapes) {
     writeSetting(OUTPUT_KEY, s.chosen.output);

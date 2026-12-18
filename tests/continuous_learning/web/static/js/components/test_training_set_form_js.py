@@ -102,7 +102,7 @@ def test_an_empty_folder_is_refused_in_the_field_without_calling_the_server():
     code = (
         SETUP
         + """
-        const field = mod.createFolderField("out");
+        const field = mod.createFolderField("out", "p1");
         field.input.value = "   ";
         const job = await mod.sendToFolder(field, "/api/x", { format: "coco" });
         return [job, calls.length, field.error.textContent, field.input.getAttribute("aria-invalid")];
@@ -117,10 +117,10 @@ def test_a_folder_is_sent_trimmed_with_the_body_remembered_and_the_job_returned(
         SETUP
         + """
         routes["POST /api/x"] = { id: "j1" };
-        const field = mod.createFolderField("out");
+        const field = mod.createFolderField("out", "p1");
         field.input.value = "  D:/sets/one  ";
         const job = await mod.sendToFolder(field, "/api/x", { format: "coco" });
-        return [job, calls[0].body, localStorage.getItem("cl.export_folder")];
+        return [job, calls[0].body, localStorage.getItem("cl.export_folder:p1")];
         """
     )
     job, body, kept = dom_run(MODULE, code)
@@ -135,7 +135,7 @@ def test_a_system_folder_is_confirmed_by_sending_the_same_path_a_second_time():
         + """
         let answers = [{ status: 409, data: { code: "folder_is_system", detail: "system" } }, { id: "j2" }];
         routes["POST /api/x"] = () => answers.shift();
-        const field = mod.createFolderField("out");
+        const field = mod.createFolderField("out", "p1");
         field.input.value = "C:/Windows";
         const first = await mod.sendToFolder(field, "/api/x", {});
         const written = field.error.textContent;
@@ -162,10 +162,26 @@ def test_enter_in_the_folder_field_presses_the_primary_button_of_the_open_dialog
         foot.append(button);
         dialog.append(foot);
         document.body.append(dialog);
-        const field = mod.createFolderField("out");
+        const field = mod.createFolderField("out", "p1");
         const enter = Object.assign(new Event("keydown", { cancelable: true }), { key: "Enter" });
         field.input.dispatchEvent(enter);
         return [clicks, enter.defaultPrevented];
         """
     )
     assert dom_run(MODULE, code) == [1, True]
+
+
+@needs_node
+def test_each_project_starts_with_the_folder_it_used_last_and_never_the_one_of_another():
+    code = (
+        SETUP
+        + """
+        routes["POST /api/x"] = { id: "j1" };
+        const field = mod.createFolderField("out", "p1");
+        field.input.value = "D:/sets/one";
+        await mod.sendToFolder(field, "/api/x", {});
+        const value = (id) => mod.createFolderField("out", id).input.getAttribute("value");
+        return [value("p1"), value("p2"), mod.exportFolderKey("p2")];
+        """
+    )
+    assert dom_run(MODULE, code) == ["D:/sets/one", "", "export_folder:p2"]

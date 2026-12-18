@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from continuous_learning import __version__
@@ -415,3 +417,13 @@ def test_too_long_instructions_or_description_change_nothing(client):
         client.get(f"/api/projects/{project_id}/types/classification/classes").json()["classes"][0]["name"]
         == "Rose"
     )
+
+
+def test_a_project_shows_the_time_of_its_last_data_write_as_updated(client):
+    body = create(client)
+    folder = client.app.state.settings.workspace / "projects" / body["id"]
+    stamp = 4_000_000_000
+    (folder / "tags.json").write_text("{}", encoding="utf-8")
+    os.utime(folder / "tags.json", (stamp, stamp))
+    assert client.get(f"/api/projects/{body['id']}").json()["updated"].startswith("2096")
+    assert client.get("/api/projects").json()["projects"][0]["updated"].startswith("2096")
