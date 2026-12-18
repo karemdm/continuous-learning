@@ -2,7 +2,7 @@
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, read_static
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, node_json, read_static
 
 from continuous_learning.core.errors import texts
 
@@ -163,3 +163,15 @@ def test_the_reason_learn_is_off_names_the_normal_images_the_chosen_family_needs
         assert all(
             "{minimum}" in language_words[f"ui.learn.reason.need_normal.{form}"] for form in ("one", "other")
         )
+
+
+@needs_node
+def test_a_training_by_steps_says_its_step_and_the_time_left_once_its_pace_is_known():
+    expression = (
+        "[stepsText({done: 31, total: 2000}, {at: 0, done: 31}, 60000),"
+        " stepsText({done: 41, total: 2000}, {at: 0, done: 31}, 60000),"
+        " stepsText({done: 41, total: 2000}, {at: 0, done: 31}, 2000)]"
+    )
+    first, paced, early = node_json(MODULE, "stepsText", expression)
+    assert first == early == "ui.learn.progress_steps"
+    assert paced == "ui.learn.progress_steps_left"

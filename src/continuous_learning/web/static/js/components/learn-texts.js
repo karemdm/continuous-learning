@@ -4,7 +4,7 @@
  * @module components/learn-texts
  */
 
-import { formatDecimal, formatNumber } from "../shell/format.js";
+import { formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { similarText } from "../shell/measure.js";
 
@@ -166,4 +166,24 @@ export function phaseKey(job) {
 export function missingText(state) {
   const key = REASON_KEYS[state.reason];
   return key ? t(key, { n: state.needed, count: state.needed, shown: formatNumber(state.needed), minimum: formatNumber(state.min_classes) }) : "";
+}
+
+/**
+ * Write the progress of a learning that counts training steps, with the time left once the pace is known: the
+ * steps done since `first` was seen, over the seconds since then.
+ * @param {{done: number, total: number}} progress - the progress of the job.
+ * @param {{at: number, done: number}} first - when the steps were first seen in this page, and how many were done.
+ * @param {number} now - the current time in milliseconds.
+ * @returns {string} for example "Step 31 of 2,000 · about 3 h left".
+ */
+export function stepsText(progress, first, now) {
+  const done = formatNumber(progress.done);
+  const total = formatNumber(progress.total);
+  const moved = progress.done - first.done;
+  const seconds = (now - first.at) / 1000;
+  if (moved <= 0 || seconds < 5) {
+    return t("ui.learn.progress_steps", { done, total });
+  }
+  const left = ((progress.total - progress.done) * seconds) / moved;
+  return t("ui.learn.progress_steps_left", { done, total, left: formatDuration(left) });
 }

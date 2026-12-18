@@ -383,7 +383,8 @@ def test_the_efficientad_family_trains_a_student_against_its_teacher_and_downloa
         ("medium", "efficientad:medium"),
     ]
     assert all(item["extra_components"] == ["imagenette:160"] for item in family.variants)
-    assert resolve_params(family, {}, "cpu") == {"steps": 2000}
+    assert resolve_params(family, {}, "cpu") == {"steps": 200}  # minutes on the processor, not hours
+    assert resolve_params(family, {}, "cuda") == {"steps": 2000}
     assert family.worker.name == "efficientad.py"
 
 

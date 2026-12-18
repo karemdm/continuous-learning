@@ -1488,6 +1488,8 @@
   "ui.learn.phase.suggest": "Suggesting",
   "ui.learn.phase.stopping": "Stopping",
   "ui.learn.progress": "{done} of {total}",
+  "ui.learn.progress_steps": "Step {done} of {total}",
+  "ui.learn.progress_steps_left": "Step {done} of {total} · about {left} left",
   "ui.learn.done": "Version m{model} is ready. The suggestions are on the images.",
   "ui.learn.cancelled": "Canceled. None of your labels was changed.",
   "ui.learn.result.start": "Version m{model}: learned from {examples} {examples:example|examples} ({head})",

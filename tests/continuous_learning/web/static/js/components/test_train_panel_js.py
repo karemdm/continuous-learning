@@ -238,6 +238,21 @@ def test_masks_from_boxes_say_before_learning_which_images_kept_to_measure_count
     assert "ui.models.train.reference_derived" not in shown[1] and "ui.models.train.reference" in shown[1]
 
 
+@needs_node
+def test_a_learning_by_example_that_runs_says_its_step_once_on_its_own_card():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const anomaly = family("ano-efficientad", "memory", "anomaly");
+        const running = { job: "j1", kind: "anomaly", family: "ano-efficientad", state: "running", step: "learning", history: [] };
+        const { working } = await panelOf({ type: "anomaly", families: [anomaly], runs: [running] });
+        return working.hidden;
+        """,
+    )
+    assert shown is True
+
+
 def test_no_card_shows_what_was_measured_on_this_machine():
     """No time or size measured here; a comparison that cannot run says which versions."""
     assert "durationOf" not in read_static("js", "components", "run-list.js")
