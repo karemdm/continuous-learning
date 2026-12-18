@@ -136,19 +136,20 @@ def test_a_copy_with_tiny_changes_lands_in_the_group_of_its_original(stack, tmp_
 def test_a_cancel_keeps_the_segments_already_committed(stack, tmp_path, make_image, component_kit):
     scheduler, images, components, devices, project = stack
     slow = Components((component_kit.write(tmp_path / "slow", model="slow"),))
-    add_images(images, project, tmp_path / "src", make_image, 16)
+    count = 32  # far more batches than a slow runner can finish between the read and the cancel
+    add_images(images, project, tmp_path / "src", make_image, count)
     job = submit_embed(scheduler, images, slow, devices, project, "fakenet", limits=FAST)
-    while scheduler.get(job.id).done < 8:
+    while scheduler.get(job.id).done < 4:
         threading.Event().wait(0.02)
     scheduler.cancel(job.id)
     done = scheduler.wait(job.id, WAIT)
     assert done.state == "cancelled" and done.result["cancelled"] is True
     kept = EmbeddingStore(scheduler.workspace.root, done.result["extractor_fp"]).stats().vectors
-    assert kept == done.result["embedded"] and 8 <= kept < 16
+    assert kept == done.result["embedded"] and 4 <= kept < count
     assert done.result["groups"]["images"] == kept
     again = submit_embed(scheduler, images, slow, devices, project, "fakenet", limits=FAST)
     finished = scheduler.wait(again.id, WAIT).result  # the same extractor: only the rest is embedded
-    assert finished["missing"] == 16 - kept and finished["groups"]["images"] == 16
+    assert finished["missing"] == count - kept and finished["groups"]["images"] == count
 
 
 def test_refusals_happen_before_queueing(stack, tmp_path, component_kit):
