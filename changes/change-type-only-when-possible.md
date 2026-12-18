@@ -1,0 +1,1 @@
+- Change type is offered only when a type can change: the project menu and Settings > Types hide it for a type that already holds labels, suggestions or versions, instead of opening a dialog where nothing can be chosen.
