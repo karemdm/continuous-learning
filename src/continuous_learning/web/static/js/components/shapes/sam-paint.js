@@ -11,7 +11,7 @@ import { writeSetting } from "../../shell/store.js";
 import { channels } from "./mask-layer.js";
 import { unpack } from "./mask-pixels.js";
 import { ENGINE_KEY, PREVIEW_ALPHA, THUMB_PX } from "./sam-config.js";
-import { candidateKey, isWide, preparingText } from "./sam-helpers.js";
+import { candidateHint, candidateKey, isWide, preparingText } from "./sam-helpers.js";
 import { prepare } from "./sam-job.js";
 
 /**
@@ -73,6 +73,9 @@ export function paintOptions(s) {
   s.boxButton.textContent = t("ui.sam.mode.box");
   s.pointsButton.setAttribute("aria-pressed", String(s.mode === "points"));
   s.boxButton.setAttribute("aria-pressed", String(s.mode === "box"));
+  s.pointsButton.title = t("ui.sam.mode.points_hint");
+  s.boxButton.title = t("ui.sam.mode.box_hint");
+  s.surface.classList.toggle("is-sam-busy", active(s) && (s.status === "preparing" || s.slow || s.tracing));
   s.modes.setAttribute("aria-label", t("ui.sam.mode.label"));
   s.signButton.hidden = !s.host.coarse();
   s.signButton.textContent = t(s.negative ? "ui.sam.sign.negative" : "ui.sam.sign.positive");
@@ -222,6 +225,7 @@ function candidateButton(s, item, index, around) {
     role: "radio",
     "aria-checked": String(index === s.chosen),
     "data-index": String(index),
+    title: t(candidateHint(index, s.candidates.length)),
   }, thumb, el("span", { class: "sam-candidate-name", text: `${formatNumber(index + 1)} ${name}` }));
   if (index === s.best) {
     button.append(el("span", { class: "sam-best", text: t("ui.sam.best") }));

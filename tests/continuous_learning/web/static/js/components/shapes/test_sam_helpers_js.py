@@ -18,6 +18,16 @@ def test_click_to_segment_names_the_candidates_and_walks_them():
 
 
 @needs_node
+def test_each_of_three_candidates_has_a_tooltip_that_says_what_it_covers():
+    expression = "[[0, 1, 2].map((index) => candidateHint(index, 3)), candidateHint(0, 2)]"
+    shown = node_json(("components", "shapes", "sam-helpers.js"), SAM_NAMES, expression)
+    assert shown == [
+        ["ui.sam.candidate.part_hint", "ui.sam.candidate.piece_hint", "ui.sam.candidate.whole_hint"],
+        "ui.sam.candidate.single_hint",
+    ]
+
+
+@needs_node
 def test_click_to_segment_tells_a_click_from_a_box_and_writes_the_prompts():
     expression = (
         "[isDrag([0, 0], [3, 2]), isDrag([0, 0], [4, 3]), relativeBox([0.8, -0.2], [0.2, 0.5]),"

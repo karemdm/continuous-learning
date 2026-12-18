@@ -21,6 +21,9 @@ export const THUMB_PX = 64;
 /** The text keys of the names of three candidates, by area. */
 export const NAMES = ["ui.sam.candidate.part", "ui.sam.candidate.piece", "ui.sam.candidate.whole"];
 
+/** The text keys of the tooltips of three candidates (what each covers), in the order of `NAMES`. */
+export const HINTS = ["ui.sam.candidate.part_hint", "ui.sam.candidate.piece_hint", "ui.sam.candidate.whole_hint"];
+
 export const MODE_KEY = "sam_mode";
 
 /** The setting that says which network segments: a component id (`sam21`, the default, or `mobilesam`, the fast mode). */

@@ -153,7 +153,7 @@ def test_hover_and_class_isolation_dim_the_shapes_that_are_not_the_focus():
 
 
 @needs_node
-def test_a_selected_mask_shows_only_a_ring_around_its_box_and_an_idle_one_nothing():
+def test_a_selected_mask_shows_one_frame_around_its_box_and_an_idle_one_nothing():
     shown = dom_run(
         MODULE,
         SETUP
@@ -169,20 +169,15 @@ def test_a_selected_mask_shows_only_a_ring_around_its_box_and_an_idle_one_nothin
         s.selectedId = null;
         s.hoverId = "m";
         mod.drawShapes(s);
-        return { idle, selected, line, hovered: paths(groups(s).m) };
+        const group = groups(s).m.getAttribute("class");
+        return { idle, selected, line, hovered: paths(groups(s).m), group };
         """,
     )
     assert shown["idle"] == []
-    assert shown["selected"] == [
-        "poly-ring-white",
-        "poly-ring-selected",
-        "poly-ring-black",
-        "poly-white",
-        "poly-black",
-        "poly-line",
-    ]
+    assert shown["selected"] == ["poly-white", "poly-black", "poly-line poly-frame"]
     assert shown["line"] == "M100 100L300 100L300 150L100 150Z"
-    assert shown["hovered"] == ["poly-white", "poly-black", "poly-line"]
+    assert shown["hovered"] == ["poly-white", "poly-black", "poly-line poly-frame"]
+    assert shown["group"] == "poly-shape is-hovered"
 
 
 @needs_node

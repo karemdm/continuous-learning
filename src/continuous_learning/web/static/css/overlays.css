@@ -255,7 +255,8 @@
 }
 @media (pointer: coarse), (max-width: 767px) { .poly-surface { --handle-hit-px: 44; } }
 .poly-surface[data-tool="pan"] { pointer-events: none; }
-.poly-surface[data-tool="polygon"] { cursor: crosshair; }
+.poly-surface:is([data-tool="polygon"], [data-tool="segment"]) { cursor: crosshair; }
+.poly-surface[data-tool="segment"].is-sam-busy { cursor: progress; }  /* only while the network works */
 .canvas-layer.is-peek .poly-surface > * { visibility: hidden; }
 .poly-svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; pointer-events: none; }
 .poly-svg path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
@@ -266,6 +267,7 @@
 .poly-ring-white { stroke: var(--handle-fill); stroke-width: calc(var(--u) * 15); }
 .poly-ring-selected { stroke: var(--selected-on-canvas); stroke-width: calc(var(--u) * 13); }
 .poly-ring-black { stroke: var(--handle-ring); stroke-width: calc(var(--u) * 9); }
+.poly-shape.is-selected > .poly-frame { stroke-width: calc(var(--u) * 4); }  /* a selected mask: one frame, no ring */
 .poly-shape.is-hovered path.poly-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-hover-boost)); }
 .poly-shape.is-selected path.poly-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-select-boost)); }
 .poly-shape.is-dimmed { opacity: var(--overlay-dim); }
