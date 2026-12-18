@@ -2338,7 +2338,7 @@
   "ui.next.review.text": "Model suggestions wait for review on {review} {review:image|images}. Open Label to accept, correct or reject them.",
   "ui.next.keep.title": "Keep labeling",
   "ui.next.keep.text": "{labeled} of {total} {total:image|images} {labeled:is|are} labeled ({percent}). {left} to go.",
-  "ui.next.keep.text_references": "{labeled} of {total} {total:image|images} {labeled:is|are} labeled ({percent}). {left} to go; {references:the other one keeps|the other {references} keep} a reference label to measure the model.",
+  "ui.next.keep.text_references": "{summary}. {left} to go.",
   "ui.next.measure.title": "Every image is kept to measure",
   "ui.next.measure.text": "{all:The only image keeps|All {all} images keep} a reference label that measures the model. Add images to teach from in Data.",
   "ui.next.ready.title": "Ready to learn",
