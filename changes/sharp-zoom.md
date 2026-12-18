@@ -1,0 +1,1 @@
+- Label: a large image is drawn sharp again once a zoom or a move stops, in full screen too.

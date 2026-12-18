@@ -25,6 +25,8 @@ const TAP_PX = 10;  // a finger that moves less than this and lifts within TAP_M
 const TAP_MS = 350;
 const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_PX = 40;
+/** How long the stage stays a moving layer after the last change of zoom or position, before it is drawn sharp. */
+const SHARP_MS = 160;
 const SVG_NS = "http://www.w3.org/2000/svg";
 /** The layers of the stack, bottom to top. */
 export const LAYERS = ["image", "labels", "suggestions", "errors", "heatmap", "handles"];
@@ -75,11 +77,12 @@ export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }
  * @param {Function} onSwipe - called with -1 or 1 after a swipe on a fitted image.
  * @param {Function} onDoubleTap - called after two quick taps of a finger.
  * @returns {Object} the state: `lastTap` is where and when the last tap of a finger ended, `placedFor` the panel
- *   size the frame was last placed for and `settling` the animation frame that checks the frame again.
+ *   size the frame was last placed for, `settling` the animation frame that checks the frame again and `sharpen`
+ *   the timer that draws the stage again at its zoom once it stops moving.
  */
 function createState(filterId, onZoom, onSwipe, onDoubleTap) {
   const s = { filterId, onZoom, onSwipe, onDoubleTap, size: null, zoom: 1, x: 0, y: 0, token: 0, pointers: new Map() };
-  Object.assign(s, { gesture: null, lastTap: null, tapUsedAt: 0, tapStart: null, placedFor: "", settling: 0 });
+  Object.assign(s, { gesture: null, lastTap: null, tapUsedAt: 0, tapStart: null, placedFor: "", settling: 0, sharpen: 0 });
   s.picture = el("img", { class: "canvas-img", alt: "", decoding: "async", draggable: "false" });
   s.layers = new Map(LAYERS.map((name) => [name, el("div", { class: "canvas-layer", "data-layer": name })]));
   s.layers.get("image").append(s.picture);
@@ -177,6 +180,18 @@ function settled(s) {
 }
 
 /**
+ * Make the stage a moving layer while the zoom or the position changes, and a still one a moment after: a moving
+ * layer keeps the pixels it was drawn with and only scales them (smooth, but a large image zoomed in looks
+ * blurred), so the still stage is drawn again at its zoom, from the full image.
+ * @param {Object} s - the state of the canvas.
+ */
+function moving(s) {
+  s.stage.classList.add("is-moving");
+  clearTimeout(s.sharpen);
+  s.sharpen = setTimeout(() => s.stage.classList.remove("is-moving"), SHARP_MS);
+}
+
+/**
  * Keep the image from being dragged out of the panel.
  * @param {Object} s - the state of the canvas.
  */
@@ -198,6 +213,7 @@ function apply(s) {
   placeFrame(s);
   clamp(s);
   s.stage.style.transform = `translate(${s.x}px, ${s.y}px) scale(${s.zoom})`;
+  moving(s);
   s.element.classList.toggle("is-zoomed", s.zoom > 1);
   s.onZoom(s.zoom);
   settle(s);

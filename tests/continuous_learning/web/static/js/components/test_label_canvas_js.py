@@ -62,3 +62,25 @@ def test_the_canvas_fits_the_image_again_when_the_strips_around_it_settle():
     assert shown["passing"] == "100px"
     assert shown["settled"] == ["300px", "50px"] and shown["again"] is True
     assert shown["steady"] is True  # no redraw while the size holds
+
+
+@needs_node
+def test_the_stage_is_a_moving_layer_only_while_it_zooms_so_a_large_image_is_drawn_sharp_after():
+    # a layer that stays a moving one keeps the pixels it was first drawn with: zoomed in, a large image was blurred
+    shown = dom_run(
+        MODULE,
+        CANVAS
+        + """
+        panel(400, 300);
+        canvas.show({ thumb: "t.jpg", src: "a.jpg", alt: "a", width: 5120, height: 5120 });
+        const stage = canvas.element.querySelector(".canvas-stage");
+        canvas.zoomBy(1);
+        const moving = stage.classList.contains("is-moving");
+        await new Promise((done) => setTimeout(done, 400));
+        return { moving, still: stage.classList.contains("is-moving"), zoom: canvas.zoom() > 1 };
+        """,
+    )
+    assert shown == {"moving": True, "still": False, "zoom": True}
+    css = read_label_css()
+    assert ".canvas-stage.is-moving { will-change: transform; }" in css
+    assert "transform-origin: 0 0; will-change" not in css
