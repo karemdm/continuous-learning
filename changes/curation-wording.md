@@ -1,0 +1,1 @@
+- Curation: clearer cluster method names, near-copy groups named as such with their group and image totals, "all" for a one-class cluster, the same thumbnail size letters as Images and one name per role and action.

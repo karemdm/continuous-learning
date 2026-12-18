@@ -135,3 +135,21 @@ def test_drawing_again_replaces_the_tiles_instead_of_adding_to_them():
         """,
     )
     assert shown == {"count": 10, "pressed": "true"}
+
+
+@needs_node
+def test_a_tile_of_groups_tells_in_its_tooltip_how_many_groups_and_images_it_counts():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const findings = { ready: true, leaks: [], duplicates: [group(1), group(1)], similar_ready: false,
+                           similar: [] };
+        const row = draw(makeState({ parts: { ...noParts, findings } }));
+        return { duplicates: tileOf(row, "duplicates").title, similar: tileOf(row, "similar").title,
+                 blurry: tileOf(row, "blurry").title };
+        """,
+    )
+    assert shown["duplicates"] == "ui.curation.find.duplicates: ui.curation.groups_total"
+    assert shown["similar"] == "ui.curation.find.similar"
+    assert shown["blurry"] == "ui.curation.find.blurry"

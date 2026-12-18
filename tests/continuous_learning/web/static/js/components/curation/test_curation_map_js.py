@@ -176,3 +176,17 @@ def test_the_toolbar_is_written_again_only_when_the_language_changes():
         """,
     )
     assert shown == {"same": True, "rebuilt": True}
+
+
+@needs_node
+def test_a_cluster_of_one_class_says_all_and_a_mixed_one_says_mostly_with_its_share():
+    shown = dom_run(
+        MODULE,
+        """
+        const one = { id: 0, size: 4, class: "rose", share: 1 };
+        const mixed = { id: 1, size: 5, class: "rose", share: 0.996 };
+        const plain = { id: 2, size: 3, class: null, share: null };
+        return [one, mixed, plain].map((cluster) => mod.clusterText(cluster));
+        """,
+    )
+    assert shown == [f"ui.curation.map.cluster_{name}" for name in ("all", "mostly", "plain")]

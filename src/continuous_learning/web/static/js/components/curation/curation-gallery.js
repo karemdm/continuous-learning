@@ -22,9 +22,9 @@ export const GALLERY_SIZES = { s: 7, m: 10, l: 14 };
 
 /** The texts of the size buttons: the letter shown and the name read. */
 const SIZE_TEXTS = {
-  s: ["ui.curation.gallery.size_s", "ui.curation.gallery.size_s_name"],
-  m: ["ui.curation.gallery.size_m", "ui.curation.gallery.size_m_name"],
-  l: ["ui.curation.gallery.size_l", "ui.curation.gallery.size_l_name"],
+  s: ["ui.data.size.s", "ui.curation.gallery.size_s_name"],
+  m: ["ui.data.size.m", "ui.curation.gallery.size_m_name"],
+  l: ["ui.data.size.l", "ui.curation.gallery.size_l_name"],
 };
 
 /** The role chips: the filter of the images list and the count of the summary each one shows. */
