@@ -107,6 +107,15 @@ def test_the_label_side_panel_has_a_splitter_and_the_rail_is_icon_only(client):
     assert "mountSplitter(" in read_static("js", "pages", "label.js")
 
 
+def test_a_drawing_tool_never_shows_the_zoom_cursor_and_only_pan_shows_the_hand():
+    css = read_static("css", "label.css")
+    assert ".canvas[data-tool] { cursor: default; }" in css
+    tool = ".canvas[data-tool] { cursor: default; }"
+    assert css.index(".canvas.is-zoomed { cursor: grab; }") < css.index(tool)
+    assert '.canvas[data-tool="pan"] { cursor: grab; }' in css
+    assert 'data-tool="pan"' not in read_static("css", "label-panel.css")
+
+
 def test_the_suggestion_chip_is_shown_once_in_the_answer_bar_never_over_the_image():
     css = read_label_css()
     suggestion = read_static("js", "components", "label-suggestion.js")
@@ -143,7 +152,7 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_m
     assert "@container (max-width: 760px)" in css and ".label-short" in css
     page = client.get("/").text
     # the icon-only buttons keep a title
-    assert 'data-i18n-title="ui.label.undo"' in page and 'data-i18n-title="ui.label.clear"' in page
+    assert 'data-i18n-title="ui.label.undo_hint"' in page and 'data-i18n-title="ui.label.clear"' in page
     box = read_box_screen()
     assert 's.redo.title = s.say("ui.boxes.redo");' in box
     assert 'class: "btn btn-secondary label-complete"' in box

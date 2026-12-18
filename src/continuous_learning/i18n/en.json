@@ -2735,7 +2735,7 @@
   "ui.boxes.copy.pending": "Not saved yet.",
   "ui.boxes.keys.copy": "Copy the boxes of the previous labeled image (not saved until you edit or keep them)",
   "ui.boxes.keys.copy_pick": "Choose which objects of the previous labeled image to copy, or one class",
-  "ui.boxes.copy.pick.label": "Copy some",
+  "ui.boxes.copy.pick.arrow": "Choose what to copy (Shift+S)",
   "ui.boxes.copy.pick.hint": "Choose which of the objects of {name} to copy: some of them, or one class",
   "ui.boxes.copy.pick.title": "Choose what to copy",
   "ui.boxes.copy.pick.intro": "Boxes of {name}. Tick the ones to copy, or pick one class. Nothing is saved until you edit or keep the copy.",

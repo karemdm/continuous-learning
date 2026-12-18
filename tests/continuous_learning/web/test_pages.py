@@ -188,7 +188,6 @@ def test_the_label_workspace_has_the_strip_the_rail_the_work_area_and_the_tabs(c
         'id="label-progress"',
         'id="label-layout"',
         'id="label-queue-panel"',
-        'id="label-queue-close"',
         'id="label-rail"',
         'id="label-work"',
         'id="label-tabs"',
@@ -196,6 +195,8 @@ def test_the_label_workspace_has_the_strip_the_rail_the_work_area_and_the_tabs(c
         'id="label-panel-info"',
     ):
         assert marker in page, marker
+    # the toolbar list button is the one control that shows and hides the queue
+    assert 'id="label-queue-close"' not in page
     # the queue is hidden until the script opens it (a collapsed panel takes no room)
     assert re.search(r'<aside class="label-queue" id="label-queue-panel"[^>]*\bhidden\b', page)
     # the progress is in the header strip, before the workspace

@@ -2735,7 +2735,7 @@
   "ui.boxes.copy.pending": "Ainda não salvo.",
   "ui.boxes.keys.copy": "Copiar as caixas da imagem anterior já rotulada (não salvas até você editar ou manter)",
   "ui.boxes.keys.copy_pick": "Escolher quais objetos da imagem anterior já rotulada copiar, ou uma classe",
-  "ui.boxes.copy.pick.label": "Copiar parte",
+  "ui.boxes.copy.pick.arrow": "Escolher o que copiar (Shift+S)",
   "ui.boxes.copy.pick.hint": "Escolha quais objetos de {name} copiar: alguns ou uma classe",
   "ui.boxes.copy.pick.title": "Escolher o que copiar",
   "ui.boxes.copy.pick.intro": "Caixas de {name}. Marque as que quer copiar ou escolha uma classe. Nada é salvo até você editar ou manter a cópia.",

@@ -341,7 +341,10 @@ function shapeWords(s, id) {
 export function buildBar(s) {
   s.redo = el("button", { type: "button", class: "btn btn-secondary", id: "label-redo", disabled: true }, icon("redo"), el("span", { "data-text": "ui.boxes.redo" }));
   s.q("#label-undo").after(s.redo);
-  s.redo.after(buildCopyButton(s), buildCopyPick(s));  // "Copy previous" (`box-copy.js`) and "Copy some" (`box-copy-pick.js`)
+  // one copy control: "Copy previous" (`box-copy.js`) and its arrow, choose what to copy (`box-copy-pick.js`)
+  const copy = el("div", { class: "copy-split", id: "label-copy-split" });
+  copy.append(buildCopyButton(s), buildCopyPick(s));
+  s.redo.after(copy);
   s.fillButton = el("button", { type: "button", class: "btn btn-ghost label-fill", id: "label-fill" }, icon("layers"), el("span"));
   s.q("#label-fit").after(s.fillButton);
   s.fillButton.after(s.errorLayer.button);
@@ -385,7 +388,6 @@ export function wireButtons(s) {
   s.q("#label-clear").addEventListener("click", () => deleteSelection(s));
   s.fillButton.addEventListener("click", () => cycleFill(s));
   s.completeButton.addEventListener("click", () => toggleComplete(s));
-  s.q("#label-queue-close").addEventListener("click", () => setQueueOpen(s, false));
 }
 
 /**
