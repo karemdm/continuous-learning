@@ -5,11 +5,10 @@
  */
 
 import { ApiError, api, errorText } from "../../shell/api.js";
-import { sectionHref } from "../../shell/current-project.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
-import { requestReview } from "../../shell/image-filter.js";
+import { openImageInLabel } from "../../shell/image-filter.js";
 import { showToast } from "../../shell/toast.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
 import { startBatchLabel } from "../batch-label.js";
@@ -53,8 +52,7 @@ export function openAt(s, index) {
  */
 function openInLabel(s, image) {
   keepPlace(s, image);
-  requestReview(s.project.id, { segment: null, level: null, includeReference: false, imageId: image.id });
-  window.location.hash = sectionHref("label", image.task ?? null);
+  openImageInLabel(s.project.id, image);
 }
 
 /**
