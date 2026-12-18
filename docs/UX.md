@@ -746,7 +746,7 @@ complete* accepts the Likely rest after asking, and `Shift + A` accepts them wit
   unless it has no images left. While the first list is being read the image area is a quiet placeholder and the
   position says "Loading…", never "No image in this list". "Suggestions to review" (disabled with "Learn first" until a model has learned) adds the
   level chips `All 134 | Likely 70 | Uncertain 52 | Don't know 12` (icon, word and count; for a type of boxes also
-  the chip **Check** with its count: the images marked as having no object where a version found a box; opened in
+  the chip **No object?** with its count: the images marked as having no object where a version found a box; opened in
   Label, each such box says "Marked as having no object, but the model found this. Accept takes the mark off; Reject
   keeps it."), the toggle "Include
   images kept to measure (12)" with "The numbers above do not change. Reviewing them takes them out of the measure." when some are held back,
@@ -882,7 +882,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   the object with the Select tool, ready to move, resize or delete), **Ignore this** (remembered per object, with
   **Undo** in a toast) and an X that hides the strip for this image. The object is outlined on the image in the
   warning color, `--warn-on-canvas` (the other box of a pair dashed). Nothing blocks saving and no label changes by itself; a save reads
-  the checks again. The row of the review segments ends with **Issues (n)**, a toggle that lists only the images
+  the checks again. The row of the review segments ends with **Drawing issues (n)**, a toggle that lists only the images
   with an issue (it lets the segments go, pressed again it goes back to Labeled); an empty list says "No geometry
   issue here" with **Show the labeled images**. At 375 px the strip sits under the image and its toolbar, the actions take their own row and Fix,
   Ignore this and the X are 44 px.
