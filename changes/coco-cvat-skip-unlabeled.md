@@ -1,0 +1,1 @@
+- A COCO or CVAT XML export leaves out the images still to label, so importing it back keeps them to label instead of marking them No object; the export dialog says so.

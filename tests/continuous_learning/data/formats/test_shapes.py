@@ -131,9 +131,10 @@ def test_coco_writes_polygons_in_pixels_and_runs_for_holes_and_masks(mask_file):
             True,
         ),
         ShapeImage("b.jpg", WIDTH, HEIGHT, (), True, True),
+        ShapeImage("c.jpg", WIDTH, HEIGHT),
     ]
     data = json.loads(coco_shapes_text(images, CLASSES, "Cells"))
-    assert [item["file_name"] for item in data["images"]] == ["a.jpg", "b.jpg"]
+    assert [item["file_name"] for item in data["images"]] == ["a.jpg", "b.jpg"]  # c.jpg is still to label
     assert data["categories"] == [{"id": 1, "name": "Cell"}, {"id": 2, "name": "Dust"}]
     plain, holed, masked = data["annotations"]
     assert plain["segmentation"] == [[6.0, 8.0, 30.0, 8.0, 30.0, 24.0, 6.0, 24.0]]
@@ -524,12 +525,15 @@ def test_cvat_writes_polygons_and_runs_for_holes_and_masks(mask_file):
         True,
     )
     text = cvat_shapes_text(
-        [image, ShapeImage("b.jpg", WIDTH, HEIGHT)], CLASSES, "Cells", "2026-12-01T10:00:00+00:00"
+        [image, ShapeImage("b.jpg", WIDTH, HEIGHT, (), True, True), ShapeImage("c.jpg", WIDTH, HEIGHT)],
+        CLASSES,
+        "Cells",
+        "2026-12-01T10:00:00+00:00",
     )
     root = ElementTree.fromstring(text)
     kinds = [item.text for item in root.findall("./meta/task/labels/label/type")]
     assert kinds == ["polygon", "polygon"]
-    first, second = root.findall("image")
+    first, second = root.findall("image")  # c.jpg is still to label
     assert second.findall("*") == []
     polygon = first.find("polygon")
     assert polygon.attrib["points"] == "6,8;30,8;30,24;6,24" and polygon.attrib["label"] == "Cell"

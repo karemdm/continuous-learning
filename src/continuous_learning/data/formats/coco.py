@@ -318,12 +318,13 @@ def coco_boxes_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass],
         project: the name of the project (for the ``info`` block).
 
     Returns:
-        The JSON text (UTF-8, indented). Every image is listed; an annotation is ``iscrowd: 0`` with its
+        The JSON text (UTF-8, indented). Every labeled image is listed (one still to label is left out, so
+        an import does not read it as one without objects); an annotation is ``iscrowd: 0`` with its
         ``area`` and, for a box with flags, ``attributes`` (``{"occluded": true, ...}``).
     """
     listed: list[dict[str, object]] = []
     annotations: list[dict[str, object]] = []
-    for position, image in enumerate(images, 1):
+    for position, image in enumerate((image for image in images if image.labeled or image.boxes), 1):
         listed.append({"id": position, "file_name": image.name, "width": image.width, "height": image.height})
         for index, (class_number, (x, y, width, height)) in enumerate(image.boxes):
             box = [
@@ -416,7 +417,8 @@ def coco_shapes_text(images: Sequence[ShapeImage], classes: Sequence[ProjectClas
         project: the name of the project (for the ``info`` block).
 
     Returns:
-        The JSON text (UTF-8, indented). Every image is listed; an annotation is ``iscrowd: 0``,
+        The JSON text (UTF-8, indented). Every labeled image is listed (one still to label is left out, so
+        an import does not read it as one without objects); an annotation is ``iscrowd: 0``,
         with ``attributes`` for a polygon that has flags.
 
     Raises:
@@ -424,7 +426,7 @@ def coco_shapes_text(images: Sequence[ShapeImage], classes: Sequence[ProjectClas
     """
     listed: list[dict[str, object]] = []
     annotations: list[dict[str, object]] = []
-    for position, image in enumerate(images, 1):
+    for position, image in enumerate((image for image in images if image.labeled or image.shapes), 1):
         listed.append({"id": position, "file_name": image.name, "width": image.width, "height": image.height})
         for item in image.shapes:
             annotation: dict[str, object] = {

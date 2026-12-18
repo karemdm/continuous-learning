@@ -42,7 +42,8 @@ How a shape is written:
 
 The formats read back by the import (``importing/shape_*.py``): exporting and importing again gives the same
 pixels. Shapes kept as a reference to measure are never exported: they are not the labels of the project. An
-image nobody labelled has no label file in YOLO, no annotation in COCO.
+image nobody labelled has no label file in YOLO and is not listed in COCO or CVAT (an import would read it as
+one without objects).
 """
 
 from collections.abc import Sequence
