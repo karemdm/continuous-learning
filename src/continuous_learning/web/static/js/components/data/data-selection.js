@@ -174,9 +174,11 @@ function labelSelected(s) {
  */
 function afterPromote(s) {
   s.grid.reload(s.filter);
+  readReview(s);  // the chips Labeled / Not checked count the examples just made
   s.referenceBar.reload();
   s.taskPanel.reload();
   s.learn.refresh();
+  readCounts(s);
 }
 
 /**

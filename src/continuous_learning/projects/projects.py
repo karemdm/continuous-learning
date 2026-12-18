@@ -46,6 +46,7 @@ from continuous_learning.core.errors_projects import (
 )
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.projects.data_changes import last_data_change
 from continuous_learning.projects.data_file_probe import DataFileProbe
 from continuous_learning.projects.project_models import (
     CLASSIFICATION,
@@ -201,10 +202,25 @@ class Projects:
                 continue
             broken = self._probe.first_damaged(path)
             if broken is None:
-                listing.projects.append(project)
+                listing.projects.append(self.with_data_changes(project))
             else:
                 listing.damaged.append(DamagedProject(path.name, "damaged_file", broken))
         return listing
+
+    def with_data_changes(self, project: Project) -> Project:
+        """Give a project whose ``updated`` is the later of its edit and the last write of its data.
+
+        Importing, labeling or removing images write the data files of the folder and not
+        ``project.json``; the lists show this time as "Updated". Nothing is written.
+
+        Args:
+            project: the project as ``get`` read it.
+
+        Returns:
+            The same project with the later time as ``updated``.
+        """
+        changed = last_data_change(self.path_of(project.id))
+        return replace(project, updated=changed) if changed and changed > project.updated else project
 
     def get(self, project_id: str) -> Project:
         """Read a project.

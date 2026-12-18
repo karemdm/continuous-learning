@@ -16,6 +16,16 @@ import { readSetting, writeSetting } from "../shell/store.js";
 import { ANOMALY, BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
 
 const FOLDER_KEY = "export_folder";
+
+/**
+ * Name the preference that keeps the last export folder of a project: each project remembers its own, so a folder
+ * chosen for one project is not offered to another.
+ * @param {string} projectId - the project.
+ * @returns {string} the name of the preference.
+ */
+export function exportFolderKey(projectId) {
+  return `${FOLDER_KEY}:${projectId}`;
+}
 const FORMAT_KEY = "training_set_format";
 const OUTPUT_KEY = "training_set_output";
 /** The formats of a training set of boxes; the first is the default. */
@@ -108,10 +118,12 @@ export function rememberFormat(chosen) {
 /**
  * Build the folder field, with its error line and the warning about system folders.
  * @param {string} id - the id of the input.
- * @returns {{element: HTMLElement, input: HTMLInputElement, error: HTMLElement, warning: Object}} the field.
+ * @param {string} projectId - the project: it decides the folder the field starts with.
+ * @returns {{element: HTMLElement, input: HTMLInputElement, error: HTMLElement, warning: Object, key: string}} the field.
  */
-export function createFolderField(id) {
-  const input = el("input", { class: "input", id, type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(FOLDER_KEY, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": `${id}-help ${id}-error` });
+export function createFolderField(id, projectId) {
+  const key = exportFolderKey(projectId);
+  const input = el("input", { class: "input", id, type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(key, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": `${id}-help ${id}-error` });
   const error = el("p", { class: "field-error", id: `${id}-error`, role: "alert" });
   const element = el("div", { class: "field trainset-folder-field" }, el("label", { class: "field-label", for: id, text: t("ui.export.folder.label") }), input, error, el("p", { class: "muted", id: `${id}-help`, text: t("ui.export.folder.help") }));
   input.addEventListener("keydown", (event) => {
@@ -120,7 +132,7 @@ export function createFolderField(id) {
       document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
     }
   });
-  return { element, input, error, warning: createFolderWarning() };
+  return { element, input, error, warning: createFolderWarning(), key };
 }
 
 /**
@@ -131,7 +143,7 @@ export function createFolderField(id) {
  * @returns {Promise<Object|null>} the queued job, or null when the folder is empty or the server refused.
  */
 export async function sendToFolder(field, path, body) {
-  const { input, error, warning } = field;
+  const { input, error, warning, key } = field;
   error.textContent = "";
   input.removeAttribute("aria-invalid");
   const typed = input.value.trim();
@@ -143,7 +155,7 @@ export async function sendToFolder(field, path, body) {
   }
   try {
     const job = await api(path, { method: "POST", body: { ...body, folder: typed, confirmed: warning.confirmed(typed) }, quiet: true });
-    writeSetting(FOLDER_KEY, typed);
+    writeSetting(key, typed);
     return job;
   } catch (failure) {
     if (!(failure instanceof ApiError)) {

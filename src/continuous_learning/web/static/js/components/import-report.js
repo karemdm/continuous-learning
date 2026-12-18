@@ -22,21 +22,50 @@ import { labelDetails, labelFigures, needsAttention } from "./labeled-report.js"
 /** Time a clean report stays in the page before it becomes a toast (ms). */
 const DOCK_AFTER_MS = 10000;
 
+/** Time that toast stays before it goes away, as any other toast does (ms). */
+const TOAST_STAY_MS = 8000;
+
+/** The width from which the docked report is drawn as a toast (the same as the stylesheet). */
+const TOAST_WIDTH = "(min-width: 768px)";
+
+/**
+ * Close the report that became a toast, once nobody is using it: the numbers are already on the page, so it does
+ * not stay in the corner for good. While the pointer or the focus is on it, it waits; opening its Details takes it
+ * back into the page and it stays there.
+ * @param {HTMLElement} section - the report.
+ * @param {Function} [onDismiss] - hides the report.
+ */
+function closeWhenIdle(section, onDismiss) {
+  if (!section.isConnected || !section.classList.contains("report-docked")) {
+    return;
+  }
+  if (section.matches(":hover, :focus-within")) {
+    setTimeout(() => closeWhenIdle(section, onDismiss), TOAST_STAY_MS);
+    return;
+  }
+  onDismiss?.();
+}
+
 /**
  * Move a clean report out of the page into a toast, once nobody is using it: while the pointer or the focus is on
- * it, or its details are open, it waits another while. A report taken off the page stops waiting.
+ * it, or its details are open, it waits another while. A report taken off the page stops waiting. Where the
+ * report is a toast (not on a phone) it then goes away after a while.
  * @param {HTMLElement} section - the report.
  * @param {HTMLElement} more - its details.
+ * @param {Function} [onDismiss] - hides the report.
  */
-function dockWhenIdle(section, more) {
+function dockWhenIdle(section, more, onDismiss) {
   if (!section.isConnected) {
     return;
   }
   if (!more.hidden || section.matches(":hover, :focus-within")) {
-    setTimeout(() => dockWhenIdle(section, more), DOCK_AFTER_MS);
+    setTimeout(() => dockWhenIdle(section, more, onDismiss), DOCK_AFTER_MS);
     return;
   }
   section.classList.add("report-docked");
+  if (window.matchMedia(TOAST_WIDTH).matches) {
+    setTimeout(() => closeWhenIdle(section, onDismiss), TOAST_STAY_MS);
+  }
 }
 
 /**
@@ -325,7 +354,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
     more,
   );
   if (tone === "ok" || tone === "info") {
-    setTimeout(() => dockWhenIdle(section, more), DOCK_AFTER_MS);
+    setTimeout(() => dockWhenIdle(section, more, onDismiss), DOCK_AFTER_MS);
   }
   return section;
 }

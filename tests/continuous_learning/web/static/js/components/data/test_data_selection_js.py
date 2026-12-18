@@ -155,3 +155,25 @@ def test_choosing_to_delete_for_good_changes_the_button_and_the_request():
     )
     assert shown["label"] == "ui.data.remove.confirm_good"
     assert shown["sent"][0] == ["DELETE", "/api/projects/p1/images?purge=true", {"ids": ["i1", "i2"]}]
+
+
+@needs_node
+def test_using_references_as_examples_reads_the_chips_and_the_review_counts_again():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.grid.selectedImages = () => [{ id: "i1", label: null, boxes: 0, reference: { seen: false } }];
+        globalThis.fetch = async (url, init = {}) => {
+          requests.push({ url: String(url), method: init.method ?? "GET" });
+          const data = String(url).endsWith("/labels/promote") ? { updated: ["i1"], boxes: 0 } : {};
+          return { ok: true, status: 200, json: async () => data, headers: new Headers() };
+        };
+        click("selection-promote");
+        dialog().querySelector(".btn-primary").click();
+        await settle();
+        return { marks: asked("/marks"), summary: asked("/labels/summary"), names: calls.map((c) => c[0]) };
+        """,
+    )
+    assert shown["marks"] is True and shown["summary"] is True
+    assert "grid.reload" in shown["names"] and "referenceBar.reload" in shown["names"]

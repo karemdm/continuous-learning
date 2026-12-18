@@ -102,3 +102,34 @@ def test_a_docked_report_is_a_toast_from_768_px():
         "position: fixed;" in docked
         and "#data-report:has(> .report-docked) { margin-block-end: 0; }" in docked
     )
+
+
+@needs_node
+def test_a_report_that_became_a_toast_goes_away_by_itself_unless_it_is_in_use():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+        let closed = 0;
+        const build = () => mod.createImportReport({ state: "done", source: "folder", path: "C:/data/Photos", known: true,
+          counts: counts({}), refused: [], duplicates: [], ignored: [] }, { onShowNew() {}, onDismiss() { closed += 1; } });
+        const made = build();
+        document.body.append(made);
+        run();  // docks
+        const docked = made.classList.contains("report-docked");
+        hovered = made;
+        run();  // under the pointer: waits
+        const waiting = closed;
+        hovered = null;
+        run();
+        const after = closed;
+        const taken = build();
+        document.body.append(taken);
+        run();
+        taken.querySelector("[aria-expanded]").click();  // Details brings it back into the page: it stays
+        run();
+        return { docked, waiting, after, kept: closed };
+        """,
+    )
+    assert shown == {"docked": True, "waiting": 0, "after": 1, "kept": 1}

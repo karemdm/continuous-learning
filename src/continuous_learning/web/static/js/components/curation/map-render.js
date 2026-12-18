@@ -85,6 +85,8 @@ export function colorPoints(data, mode, classes, palette) {
       const found = classes.find((item) => item.id === data.label[i]);
       color = found?.color ?? palette.brand;
       key = found?.name ?? data.label[i];
+    } else if (mode === "class" && measure) {
+      key = t("ui.curation.role.measure");  // its class stays hidden: it is not an image without one
     } else if (mode === "task" && data.task[i] !== null) {
       color = palette.classes[data.task[i] % palette.classes.length];
       key = t("ui.curation.map.task", { id: data.task[i] });

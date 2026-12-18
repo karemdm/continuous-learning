@@ -99,3 +99,17 @@ def test_with_the_clusters_hidden_the_map_draws_the_points_and_no_hulls_or_numbe
     assert shown["dots"][0] == shown["dots"][1] and shown["dots"][1] >= 5
     assert shown["numbers"] == [3, 0]
     assert shown["hulls"] == [True, False]
+
+
+@needs_node
+def test_a_class_map_names_the_images_kept_to_measure_instead_of_saying_they_have_no_class():
+    data = (
+        "{ids: ['a', 'b', 'c'], label: ['c1', null, null], role: ['taught', 'measure', 'unlabeled'],"
+        " task: [null, null, null], group: [null, null, null]}"
+    )
+    classes = "[{id: 'c1', name: 'Rose', color: '#f00'}]"
+    expression = (
+        f"colorPoints({data}, 'class', {classes}, {{muted: '#999', brand: '#00f', classes: ['#0f0']}}).legend"
+    )
+    legend = node_json(MODULE, "colorPoints", expression)
+    assert [item["text"] for item in legend] == ["Rose", "ui.curation.role.measure", "ui.curation.map.none"]
