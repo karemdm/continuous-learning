@@ -1,8 +1,8 @@
 /**
- * The first two sections of the "Components and caches" card of the application Settings: the environment of the
- * models (managed by the app or set outside it, its Python version, Rebuild and Delete) and the installed
- * components (one line per extra, "Used by" the families, Remove). Every action asks first and says what stops
- * working. Nothing here shows a size, a path or a command.
+ * The first sections of the "Components and caches" card of the application Settings: the environment of the
+ * models (managed by the app or set outside it, its Python version, Rebuild and Delete), the installed components
+ * (one line per extra, "Used by" the families, Remove) and the available ones (`components-available.js`). Every
+ * action asks first and says what stops working. Nothing here shows a size, a path or a command.
  * @module components/components-card
  */
 
@@ -13,6 +13,7 @@ import { localized } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
+import { availableBlock } from "./components-available.js";
 import { createRemover } from "./install-extra.js";
 
 const REBUILD = "rebuild";
@@ -28,6 +29,14 @@ const HELP_KEYS = {
 
 /** Names of the extras for a person; an extra that is not here shows under its own id. */
 const KNOWN_EXTRAS = ["ml", "sam", "mobilesam", "samhq", "onnx", "dfine", "deimv2", "owl", "seggpt", "rfdetr", "segtrain", "segformer", "maskrcnn", "openclip"];
+/** The heading of each functionality in the details of a component. */
+const KIND_KEYS = {
+  anomaly: "ui.components.kind.anomaly",
+  classification: "ui.components.kind.classification",
+  detection: "ui.components.kind.detection",
+  segmentation: "ui.components.kind.segmentation",
+  interactive: "ui.components.kind.interactive",
+};
 /** Families shown in a line before "and N more" (the rest is in the details). */
 const SHOWN_FAMILIES = 3;
 /** The environment actions: the request, and the key prefix of their texts. */
@@ -60,17 +69,18 @@ function matchesComponent(item, query) {
 }
 
 /**
- * Group the families of an extra by the group the picker shows them under, in the order of the catalogue.
+ * Group the families of an extra by what they do (detection, segmentation...), in the order of the catalogue.
  * @param {Array<Object>} families - the families of one extra.
- * @returns {Array<{group: string, names: Array<string>}>} the groups, each with the names of its families.
+ * @returns {Array<{kind: string, names: Array<string>}>} the groups, each with the names of its families; a family
+ *   that says no functionality has an empty kind.
  */
 function groupFamilies(families) {
   const groups = new Map();
   for (const family of families) {
-    const key = family.group ?? "other";
+    const key = family.functionality ?? "";
     groups.set(key, [...(groups.get(key) ?? []), localized(family.name)]);
   }
-  return [...groups].map(([group, names]) => ({ group, names }));
+  return [...groups].map(([kind, names]) => ({ kind, names }));
 }
 
 /**
@@ -249,8 +259,8 @@ function componentRow(item, { managed, catalogue, reload, signal }) {
         ? t("ui.components.used_by_more", { names: shown, count: names.length - SHOWN_FAMILIES })
         : t("ui.components.used_by", { names: shown });
   const detail = el("details", { class: "muted" }, el("summary", { text: t("ui.components.details") }), el("p", { text: t("ui.components.technical", { extra: item.extra }) }));
-  for (const { group, names: inGroup } of groupFamilies(item.families)) {
-    detail.append(el("p", {}, el("strong", { text: t(`ui.models.group.${group}.name`) }), el("span", { text: `: ${inGroup.join(", ")}` })));
+  for (const { kind, names: inKind } of groupFamilies(item.families)) {
+    detail.append(el("p", {}, kind ? el("strong", { text: KIND_KEYS[kind] ? t(KIND_KEYS[kind]) : kind }) : null, el("span", { text: `${kind ? ": " : ""}${inKind.join(", ")}` })));
   }
   const remover = createRemover({ extra: item.extra, name, families: catalogue, status, onRemoved: reload, signal });
   const button = managed
@@ -317,7 +327,8 @@ export async function componentSections({ reload, signal }) {
   try {
     const [envs, families] = await Promise.all([api("/api/envs", { quiet: true }), api("/api/families", { quiet: true })]);
     const catalogue = families.families ?? [];
-    return [envBlock(envs.ml, { reload, signal }), componentsBlock(envs.ml, catalogue, { reload, signal })];
+    const available = availableBlock(envs.ml, catalogue, { nameOf: componentName, reload, signal });
+    return [envBlock(envs.ml, { reload, signal }), componentsBlock(envs.ml, catalogue, { reload, signal }), ...(available ? [available] : [])];
   } catch (failure) {
     if (!(failure instanceof ApiError)) {
       throw failure;

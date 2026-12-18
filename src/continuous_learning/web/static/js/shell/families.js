@@ -207,7 +207,8 @@ export function classesWith(perClass, minimum) {
  */
 export function unavailableReason(family, state) {
   if (family.status === "needs_extra") {
-    return { key: "needs_extra", params: { extra: family.extra, missing: family.missing.join(", ") } };
+    const named = hasText(`ui.components.name.${family.extra}`) ? t(`ui.components.name.${family.extra}`) : family.extra;
+    return { key: "needs_extra", params: { extra: family.extra, name: named, missing: family.missing.join(", ") } };
   }
   if (family.status === "licence_gate") {
     return { key: "licence", params: { licence: licenceName(family.licence?.code) } };
