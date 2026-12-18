@@ -68,7 +68,7 @@ def test_ignore_this_has_undo_and_never_writes_a_label():
         strip.querySelector(".geo-ignore").click();
         await tick();
         await tick();
-        const hidden = strip.hidden;
+        const hidden = [strip.hidden, strip.classList.contains("is-quiet"), strip.querySelector(".geo-text").textContent];
         const undo = region.querySelector(".btn-tertiary");
         const label = undo.textContent;
         undo.click();
@@ -77,7 +77,9 @@ def test_ignore_this_has_undo_and_never_writes_a_label():
         return { hidden, label, back: strip.hidden, asked: asked.map(([method, url]) => `${method} ${url.split("/types/detection")[1]}`) };
         """,
     )
-    assert shown["hidden"] is True and shown["label"] == "ui.label.undo" and shown["back"] is False
+    # an ignored issue leaves a quiet line that says so, never the sentence of the issue
+    assert shown["hidden"] == [False, True, "ui.checks.only_ignored"]
+    assert shown["label"] == "ui.label.undo" and shown["back"] is False
     assert shown["asked"] == [
         "GET /geometry-issues/i1",
         "POST /geometry-issues/ignore",
@@ -125,3 +127,31 @@ def test_a_very_small_object_reads_under_its_limit():
         """,
     )
     assert shown == ["0.046%", "0.0499%", "0.03%", "0.05%"]
+
+
+def test_an_ignored_issue_can_be_shown_again_from_the_strip():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.buildGeometryStrip(s);
+        await mod.readIssues(s, "i1");
+        const strip = page.querySelector(".geo-strip");
+        strip.querySelector(".geo-ignore").click();
+        await tick();
+        await tick();
+        const toggle = strip.querySelector(".geo-toggle");
+        const quiet = [toggle.hidden, toggle.textContent, strip.querySelector(".geo-ignore").hidden];
+        toggle.click();
+        const listed = [strip.querySelector(".geo-text").textContent, strip.querySelector(".geo-fix").hidden,
+          strip.querySelector(".geo-ignore").textContent, toggle.getAttribute("aria-pressed")];
+        strip.querySelector(".geo-ignore").click();
+        await tick();
+        await tick();
+        return { quiet, listed, back: [strip.classList.contains("is-quiet"), toggle.hidden], last: asked.at(-2)[1].split("/").at(-1) };
+        """,
+    )
+    assert shown["quiet"] == [False, "ui.checks.show_ignored", True]
+    assert shown["listed"] == ["ui.checks.kind.duplicate", True, "ui.checks.unignore", "true"]
+    assert shown["back"] == [False, True]
+    assert shown["last"] == "unignore"

@@ -194,3 +194,19 @@ def test_with_no_image_the_row_shows_nothing_to_do():
     """
     )
     assert dom_run(MODULE, script) == [True, True]
+
+
+@needs_node
+def test_without_the_note_the_row_is_the_flag_button_alone_and_takes_the_focus():
+    script = (
+        SETUP
+        + """
+    const row = make({ withNote: false });
+    row.show({ id: "i1", flag: null });
+    row.focus();
+    part(row, ".flag-add").click();
+    const focused = document.activeElement === part(row, ".flag-add");
+    return [part(row, "input"), part(row, "label"), focused, saves[0].change];
+    """
+    )
+    assert dom_run(MODULE, script) == [None, None, True, {"kind": "add", "ids": ["i1"], "note": ""}]
