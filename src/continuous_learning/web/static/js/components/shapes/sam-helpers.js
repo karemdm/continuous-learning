@@ -4,7 +4,6 @@
  */
 
 import { formatNumber } from "../../shell/format.js";
-import { simplifyOutline, TOLERANCE_DEFAULT } from "./polygon-convert.js";
 import { withRings } from "./polygon-geometry.js";
 import { DEFAULT_ENGINE, DRAG_PX, HINTS, NAMES, WIDE_SHARE } from "./sam-config.js";
 
@@ -114,19 +113,18 @@ export function idsFrom(first, count) {
 }
 
 /**
- * Turn the polygons the server traced from a candidate into the polygons of the person: simplified with the default
- * tolerance, each one holding its full outline and the tolerance (`outline`, `tolerance`) so Simplify can start again from it.
- * @param {Array<{points: number[][], holes: number[][][]}>} traced - the polygons of the answer, relative.
- * @param {{width: number, height: number}} size - the image in pixels.
+ * Turn the polygons the server traced from a candidate into the polygons of the person: simplified by their size on the
+ * server, each one holding its full outline and the tolerance (`outline`, `tolerance`) so Simplify can start again from it.
+ * @param {Array<{points: number[][], holes: number[][][], outline: number[][][], tolerance: number}>} traced - the
+ * polygons of the answer, relative.
  * @param {string} classId - the class they take.
  * @param {string[]} ids - one id for each.
  * @returns {Object[]} the shapes, `kind: "polygon"`, `source: "human"`, with `outline`.
  */
-export function polygonsOf(traced, size, classId, ids) {
+export function polygonsOf(traced, classId, ids) {
   return traced.map((item, index) => {
-    const outline = [item.points, ...item.holes];
-    const rings = simplifyOutline(outline, TOLERANCE_DEFAULT, size);
-    return { ...withRings({ id: ids[index], kind: "polygon", class_id: classId, source: "human" }, rings), outline, tolerance: TOLERANCE_DEFAULT };
+    const rings = [item.points, ...item.holes];
+    return { ...withRings({ id: ids[index], kind: "polygon", class_id: classId, source: "human" }, rings), outline: item.outline, tolerance: item.tolerance };
   });
 }
 

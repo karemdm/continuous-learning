@@ -8,12 +8,14 @@
 import { ringBounds } from "./polygon-geometry.js";
 import { bitsFrom } from "./mask-pixels.js";
 
-/** The tolerance a mask traced into a polygon starts with, in pixels (`MASK_TO_POLYGON_TOLERANCE` on the server). */
+/** The tolerance of the slider of a traced polygon that does not carry its own, in pixels. */
 export const TOLERANCE_DEFAULT = 0.5;
 /** The largest tolerance of the slider, in pixels (`TOLERANCE_MAX` on the server). */
 export const TOLERANCE_MAX = 20;
 /** The step of the slider, in pixels. */
 export const TOLERANCE_STEP = 0.5;
+/** Below this tolerance, in pixels, an outline whose simplified rings keep crossing is kept as traced. */
+const TOLERANCE_FLOOR = 0.5;
 /** A ring keeps at least this many vertices. */
 const RING_MIN = 3;
 
@@ -80,17 +82,89 @@ export function simplifyRing(ring, tolerance) {
 }
 
 /**
- * Simplify the outline of a polygon that came from a mask.
+ * Give the side a point is on of the line through two others (the cross product).
+ * @param {number[]} from - the start of the line.
+ * @param {number[]} to - the end of the line.
+ * @param {number[]} point - the point.
+ * @returns {number} positive on one side, negative on the other, 0 on the line.
+ */
+function side(from, to, point) {
+  return (to[0] - from[0]) * (point[1] - from[1]) - (to[1] - from[1]) * (point[0] - from[0]);
+}
+
+/**
+ * Tell whether a point on the line of a segment lies within its ends.
+ * @param {number[]} from - the start of the segment.
+ * @param {number[]} to - the end of the segment.
+ * @param {number[]} point - the point.
+ * @returns {boolean} true inside the bounding box of the segment.
+ */
+function within(from, to, point) {
+  return Math.min(from[0], to[0]) <= point[0] && point[0] <= Math.max(from[0], to[0])
+    && Math.min(from[1], to[1]) <= point[1] && point[1] <= Math.max(from[1], to[1]);
+}
+
+/**
+ * Tell whether two segments cut or touch each other (`labeling/shapes/crossing.py` on the server).
+ * @param {number[][]} first - the two ends of the first segment.
+ * @param {number[][]} second - the two ends of the second segment.
+ * @returns {boolean} true when they cross, or when an end of one lies on the other.
+ */
+function segmentsMeet([a, b], [c, d]) {
+  const d1 = side(c, d, a);
+  const d2 = side(c, d, b);
+  const d3 = side(a, b, c);
+  const d4 = side(a, b, d);
+  if (d1 * d2 < 0 && d3 * d4 < 0) {
+    return true;
+  }
+  return (d1 === 0 && within(c, d, a)) || (d2 === 0 && within(c, d, b))
+    || (d3 === 0 && within(a, b, c)) || (d4 === 0 && within(a, b, d));
+}
+
+/**
+ * Tell whether the rings of a polygon cross: a ring itself, or a hole and the outline (edges that follow each
+ * other in a ring share a vertex and do not count).
+ * @param {number[][][]} rings - the outer ring and its holes, in any unit.
+ * @returns {boolean} true when an edge cuts or touches another edge it does not follow.
+ */
+export function ringsCross(rings) {
+  const edges = rings.flatMap((ring, number) => ring.map((point, index) => ({
+    ends: [point, ring[(index + 1) % ring.length]], number, index, count: ring.length,
+  })));
+  for (let first = 0; first < edges.length; first += 1) {
+    for (let second = first + 1; second < edges.length; second += 1) {
+      const one = edges[first];
+      const other = edges[second];
+      const gap = other.index - one.index;
+      if (one.number === other.number && (gap === 1 || gap === one.count - 1)) {
+        continue;
+      }
+      if (segmentsMeet(one.ends, other.ends)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Simplify the outline of a polygon that came from a mask, halving the tolerance while the rings would cross.
  * @param {number[][][]} rings - the outline: the outer ring first, then the holes, relative.
  * @param {number} tolerance - the tolerance in pixels of the image.
  * @param {{width: number, height: number}} size - the image in pixels.
- * @returns {number[][][]} the rings, relative; a hole that would collapse keeps its outline.
+ * @returns {number[][][]} the rings, relative; a hole that would collapse keeps its outline, and the outline as
+ * it is when the rings cross down to half a pixel.
  */
 export function simplifyOutline(rings, tolerance, size) {
-  return rings.map((ring) => {
-    const pixels = ring.map(([x, y]) => [x * size.width, y * size.height]);
-    return simplifyRing(pixels, tolerance).map(([x, y]) => [x / size.width, y / size.height]);
-  });
+  const pixels = rings.map((ring) => ring.map(([x, y]) => [x * size.width, y * size.height]));
+  for (let value = tolerance; value >= TOLERANCE_FLOOR; value /= 2) {
+    const simplified = pixels.map((ring) => simplifyRing(ring, value));
+    if (!ringsCross(simplified)) {
+      return simplified.map((ring) => ring.map(([x, y]) => [x / size.width, y / size.height]));
+    }
+  }
+  return rings;
 }
 
 /**

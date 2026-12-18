@@ -19,7 +19,13 @@ from pydantic import BaseModel, Field
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import SamNotPrepared
-from continuous_learning.labeling.shapes.geometry import mask_to_polygons
+from continuous_learning.labeling.shapes.geometry import (
+    Ring,
+    relative_rings,
+    simple_rings,
+    traced_rings,
+    unpinch,
+)
 from continuous_learning.labeling.shapes.mask_parts import kept_parts
 from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX, decode_png
 from continuous_learning.ml.catalog.weights import is_cached, require_consent, weights_path
@@ -271,10 +277,17 @@ class SamOutlineIn(BaseModel):
 
 
 class SamOutlinePolygon(BaseModel):
-    """A part of a candidate mask: the outer ring and its holes, relative to the image."""
+    """A part of a candidate mask, relative to the image: simplified by its size, and as traced.
+
+    ``points`` and ``holes`` are simplified with ``tolerance`` (pixels, by the size of the part, 0 when it
+    is kept as traced) and do not cross; ``outline`` is the outer ring then the holes along the edges of the
+    pixels, which Simplify starts from again.
+    """
 
     points: list[list[float]]
     holes: list[list[list[float]]]
+    outline: list[list[list[float]]]
+    tolerance: float
 
 
 class SamOutlineOut(BaseModel):
@@ -425,8 +438,9 @@ def sam_outline(project_id: str, body: SamOutlineIn, images: ImagesDep) -> SamOu
     """Trace a candidate mask as polygons, so click-to-segment can keep it as a polygon.
 
     Nothing is saved. Each separate part of the mask is its own polygon, as for an accepted suggestion, and
-    the specks (``kept_parts``) are left out. The outline follows the edges of the pixels (no
-    simplification): the screen simplifies it with the tolerance the person chooses.
+    the specks (``kept_parts``) are left out. Each polygon is simplified by its size and never crosses
+    itself (``simple_rings``); it also carries the outline along the edges of the pixels, which the screen
+    simplifies again with the tolerance the person chooses.
 
     Args:
         project_id: the project.
@@ -449,15 +463,29 @@ def sam_outline(project_id: str, body: SamOutlineIn, images: ImagesDep) -> SamOu
     except (binascii.Error, ValueError) as error:
         raise InvalidRequest("png") from error
     mask = decode_png(data, record.width, record.height)
-    polygons = [polygon for part in kept_parts(mask) for polygon in mask_to_polygons(part, 0.0)]
-    return SamOutlineOut(
-        polygons=[
-            SamOutlinePolygon(
-                points=[list(point) for point in polygon.points],
-                holes=[[list(point) for point in ring] for ring in polygon.holes],
-            )
-            for polygon in polygons
-        ]
+    found = [rings for part in kept_parts(mask) for rings in traced_rings(part)]
+    return SamOutlineOut(polygons=[outline_polygon(rings, record.width, record.height) for rings in found])
+
+
+def outline_polygon(rings: list[Ring], width: int, height: int) -> SamOutlinePolygon:
+    """Simplify the traced rings of a part by its size and give them with the outline, relative to the image.
+
+    Args:
+        rings: the outer ring and its holes as traced, in pixels.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+
+    Returns:
+        The polygon of the answer.
+    """
+    outline = unpinch(rings)
+    simple, tolerance = simple_rings(outline, None)
+    points, *holes = relative_rings(simple, width, height)
+    return SamOutlinePolygon(
+        points=[list(point) for point in points],
+        holes=[[list(point) for point in ring] for ring in holes],
+        outline=[[list(point) for point in ring] for ring in relative_rings(outline, width, height)],
+        tolerance=round(tolerance, 2),
     )
 
 

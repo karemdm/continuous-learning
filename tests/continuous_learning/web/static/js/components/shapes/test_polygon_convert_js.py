@@ -29,3 +29,18 @@ def test_simplify_keeps_the_corners_and_drops_the_vertices_inside_the_tolerance(
     assert shown[0] == [[0, 0], [10, 0], [10, 10], [0, 10]]
     assert len(shown[1]) == 5 and shown[2] == 5 and shown[3] == [[0, 0], [1, 0], [0, 1]]
     assert shown[4] == [[[0, 0], [1, 0], [1, 1], [0, 1]]]
+
+
+@needs_node
+def test_rings_that_cross_are_told_apart_and_simplify_lowers_the_tolerance_until_they_do_not():
+    expression = (
+        "(() => { const outer = [[0, 0], [100, 0], [100, 100], [60, 100], [50, 110], [40, 100], [0, 100]];"
+        " const hole = [[47, 97], [47, 103], [53, 103], [53, 97]];"
+        " const size = { width: 1, height: 1 };"
+        " return [ringsCross([outer, hole]), ringsCross([[[0, 0], [1, 1], [1, 0], [0, 1]]]),"
+        " ringsCross([outer, [[0, 50], [3, 60], [3, 40]]]), ringsCross([simplifyRing(outer, 12), hole]),"
+        " simplifyOutline([outer, hole], 12, size)[0].length,"
+        " simplifyOutline([outer, hole], 0.4, size)[0].length]; })()"
+    )
+    shown = node_json(("components", "shapes", "polygon-convert.js"), CONVERT_NAMES, expression)
+    assert shown == [False, True, True, True, 7, 7]

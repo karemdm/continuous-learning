@@ -30,7 +30,8 @@ const realTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms) => { log.timers.push({ fn, ms }); return log.timers.length; };
 globalThis.clearTimeout = (id) => log.cleared.push(id);
 const settle = () => new Promise((done) => realTimeout(done, 0));
-const SQUARE = { points: [[0, 0], [0.5, 0.001], [1, 0], [1, 1], [0, 1]], holes: [] };
+const SQUARE = { points: [[0, 0], [1, 0], [1, 1], [0, 1]], holes: [],
+  outline: [[[0, 0], [0.5, 0.001], [1, 0], [1, 1], [0, 1]]], tolerance: 1.5 };
 const bitsOf = (x, y, w, h) => ({ x, y, w, h, count: w * h,
   packed: new Uint8Array(Math.ceil((w * h) / 8)).fill(255), grid: { width: 100, height: 100 } });
 const makeService = (over = {}) => ({

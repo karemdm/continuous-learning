@@ -260,7 +260,7 @@ SAM_NAMES = (
 )
 
 
-CONVERT_NAMES = "polygonBits, simplifyOutline, simplifyRing"
+CONVERT_NAMES = "polygonBits, ringsCross, simplifyOutline, simplifyRing"
 
 
 def css_rules(css: str, selector: str) -> list[str]:

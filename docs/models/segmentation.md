@@ -92,7 +92,7 @@ to measure; a reference is never shown in Label and never teaches. "Keep to meas
 move polygons and masks between the label and the reference.
 
 A polygon of the label becomes a mask with Convert to mask, and an accepted candidate of click-to-segment becomes
-polygons, one per separate part (the server traces it, `POST .../ml/sam/outline`; the screen simplifies it with the tolerance above and
+polygons, one per separate part (the server traces it, `POST .../ml/sam/outline`, simplified by its size as above;
 Simplify changes it, docs/UX.md, 4.1).
 
 Label draws and edits polygons with the polygon tool (holes with Cut, vertices snapped to other polygons and to

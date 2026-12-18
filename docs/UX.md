@@ -1227,7 +1227,8 @@ it.
 **Polygon option strip, Convert to mask and Simplify**: with a polygon selected the strip adds "Convert to mask"
 (the polygon becomes a mask of the same class, pixels whose centre is inside, holes left empty; one undo step; a
 confirmed suggestion becomes `corrected`), and, only for a polygon that was traced from a mask in this session, a
-"Simplify" slider (0 to 20 px, step 0.5, default 0.5) that redraws it from the full outline with fewer vertices, one
+"Simplify" slider (0 to 20 px, step 0.5, starting at the tolerance the polygon was traced with) that redraws it from
+the full outline with fewer vertices, halving the tolerance while the outline would cross itself or a hole, one
 undo step per release. Moving a vertex or the polygon ends that link, so Simplify never discards an edit. Both
 controls are 28 px high (36 on touch) and reachable with Tab.
 **Click-to-segment** (built) `S`: a click adds a positive point (a black `+` in a white circle), a right click or
@@ -1238,7 +1239,7 @@ gets a "+/-" toggle for the next tap, back to "+" after each mask. The candidate
 thumbnails beside the prompts (a strip at the bottom on a phone); `,` and `.` walk them and "Best guess" marks one only
 when every candidate has a predicted IoU, never the number. `Enter` or Accept keeps the candidate as polygons of
 the person, the same rule as an accepted suggestion: one new object per separate part (specks left out), simplified
-with a tolerance of 0.5 px, the first one selected, without touching the others; Simplify then starts from the
+with a tolerance by the size of each part (it never crosses itself), the first one selected, without touching the others; Simplify then starts from the
 traced outline. A press on the image or a click on a candidate moves the focus to the canvas, so `Enter` accepts even right after a click on
 a button. The pointer is a crosshair over the image, for points and boxes alike, and shows busy only while
 the network prepares the image, computes a slow mask or traces the polygons. "Network: SAM 2.1 | MobileSAM (fast)" in the option strip (each button with the licence of its weights as

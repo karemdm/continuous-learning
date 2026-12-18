@@ -24,8 +24,9 @@ runs in a warm worker in `serve` mode while the annotation view is open.
   `sam_decode_failed` (422).
 - **Outline** (`POST /api/projects/{id}/ml/sam/outline`, body `{image_id, png}`, a candidate as a base64 PNG at the size
   of the image): traces the mask into polygons, one per part and largest first (specks left out, as for an accepted
-  suggestion), each `{points, holes}` relative to the image and following the edges of the pixels (no
-  simplification). The screen asks for it when the person accepts a candidate. Nothing is saved; a PNG that cannot be read is refused with `mask_invalid` (422).
+  suggestion), each `{points, holes, outline, tolerance}` relative to the image: `points` and `holes` simplified
+  by the size of the part without crossing (as for an accepted suggestion, docs/models/segmentation.md),
+  `tolerance` the one used in pixels, and `outline` the rings along the edges of the pixels. The screen asks for it when the person accepts a candidate. Nothing is saved; a PNG that cannot be read is refused with `mask_invalid` (422).
 - **Warm worker**: one per variant and device, started by the first decode (the network loads once) and kept
   with the last two embeddings in memory. It stops when the annotation view closes (`POST /api/ml/sam/close`),
   after 10 minutes without a click, and when the server stops; a worker that died is started again by the next

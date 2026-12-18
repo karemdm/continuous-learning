@@ -64,8 +64,9 @@ def test_the_pill_says_how_many_jobs_the_image_waits_for_before_its_time():
 @needs_node
 def test_click_to_segment_keeps_a_candidate_as_polygons_with_their_own_ids_and_outline():
     expression = (
-        "(() => { const part = { points: [[0, 0], [0.5, 0.001], [1, 0], [1, 1], [0, 1]], holes: [] };"
-        " const made = polygonsOf([part, part], { width: 100, height: 100 }, 'c001', idsFrom('o3', 2));"
+        "(() => { const part = { points: [[0, 0], [1, 0], [1, 1], [0, 1]], holes: [],"
+        " outline: [[[0, 0], [0.5, 0.001], [1, 0], [1, 1], [0, 1]]], tolerance: 1.5 };"
+        " const made = polygonsOf([part, part], 'c001', idsFrom('o3', 2));"
         " return [idsFrom('o3', 3), idsFrom('o1', 0), made.map((item) => [item.id, item.kind, item.class_id,"
         " item.source, item.points.length, item.outline[0].length, item.tolerance])]; })()"
     )
@@ -73,6 +74,6 @@ def test_click_to_segment_keeps_a_candidate_as_polygons_with_their_own_ids_and_o
     shown = node_json(("components", "shapes", "sam-helpers.js"), names, expression)
     assert shown[:2] == [["o3", "o4", "o5"], []]
     assert shown[2] == [
-        ["o3", "polygon", "c001", "human", 4, 5, 0.5],
-        ["o4", "polygon", "c001", "human", 4, 5, 0.5],
+        ["o3", "polygon", "c001", "human", 4, 5, 1.5],
+        ["o4", "polygon", "c001", "human", 4, 5, 1.5],
     ]
