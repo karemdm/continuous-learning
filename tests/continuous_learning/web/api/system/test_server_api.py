@@ -1,5 +1,7 @@
 """Route that stops the server: only asks the uvicorn server the command line runs to exit."""
 
+import os
+
 
 class StubServer:
     """Stands in for ``uvicorn.Server``: only the exit flag."""
@@ -9,14 +11,14 @@ class StubServer:
 
 def test_without_a_server_nothing_is_stopped(client):
     answer = client.post("/api/server/stop")
-    assert answer.status_code == 202 and answer.json() == {"stopping": False}
+    assert answer.status_code == 202 and answer.json() == {"stopping": False, "pid": None}
 
 
 def test_the_server_is_asked_to_exit(client):
     server = StubServer()
     client.app.state.server = server
     answer = client.post("/api/server/stop")
-    assert answer.status_code == 202 and answer.json() == {"stopping": True}
+    assert answer.status_code == 202 and answer.json() == {"stopping": True, "pid": os.getpid()}
     assert server.should_exit is True
 
 

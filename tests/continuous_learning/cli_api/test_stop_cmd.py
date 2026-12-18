@@ -1,5 +1,8 @@
 import argparse
+import subprocess
+import sys
 
+import psutil
 import pytest
 
 from continuous_learning.cli_api import stop_cmd
@@ -81,6 +84,36 @@ def test_a_refusal_of_the_server_is_printed(home, capsys):
     ANSWER[:] = [ApiError(403, "origin_not_allowed", "Refused")]
     assert stop() == 1
     assert "Refused" in capsys.readouterr().err
+
+
+def test_the_process_of_the_server_is_awaited(home, monkeypatch, capsys):
+    ANSWER[:] = [{"stopping": True, "pid": 4242}]
+    waited: list[object] = []
+    monkeypatch.setattr(stop_cmd, "family_of", lambda pid: [pid])
+    monkeypatch.setattr(stop_cmd, "wait_until_gone", lambda family: waited.append(family) or True)
+    assert stop() == 0 and waited == [[4242]]
+    monkeypatch.setattr(stop_cmd, "wait_until_gone", lambda family: False)
+    HEALTH[:] = [{"status": "ok"}]
+    assert stop() == 1
+    assert "process 4242 still runs" in capsys.readouterr().err
+
+
+def test_a_gone_or_unknown_process_has_no_family():
+    assert stop_cmd.family_of(2**31 - 1) == []
+    assert stop_cmd.wait_until_gone([]) is True
+
+
+def test_the_workers_left_by_a_gone_server_are_ended():
+    sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
+    server = subprocess.Popen(sleeper)
+    worker = subprocess.Popen(sleeper)
+    family = [psutil.Process(server.pid), psutil.Process(worker.pid)]
+    assert stop_cmd.wait_until_gone(family, seconds=0) is False  # the server still runs: nothing is ended
+    assert worker.poll() is None
+    server.kill()
+    server.wait()
+    assert stop_cmd.wait_until_gone(family, seconds=5) is True
+    assert worker.wait(timeout=10) is not None
 
 
 def test_a_server_that_still_answers_is_said(home, monkeypatch, capsys):

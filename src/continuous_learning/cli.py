@@ -43,6 +43,7 @@ from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.web.app import create_app
 
 OPEN_DELAY = 1.0  # seconds to let the server start before the browser is opened
+GRACEFUL_SECONDS = 10  # on stop, the most time the open connections of a browser hold the exit
 MAX_BENCH_IMAGES = 100_000
 ALL_INTERFACES = "0.0.0.0"  # only inside a container, whose port the host maps to its own loopback
 BIND_HOSTS: tuple[str, ...] = (DEFAULT_HOST, ALL_INTERFACES)
@@ -168,7 +169,14 @@ def serve(
         opener.daemon = True
         opener.start()
     app = create_app(settings, warm_probe=True)
-    config = uvicorn.Config(app, host=bind, port=settings.port, log_level=settings.log_level, log_config=None)
+    config = uvicorn.Config(
+        app,
+        host=bind,
+        port=settings.port,
+        log_level=settings.log_level,
+        log_config=None,
+        timeout_graceful_shutdown=GRACEFUL_SECONDS,
+    )
     server = uvicorn.Server(config)
     app.state.server = server  # the stop route asks it to exit (web/api/system/server_api.py)
     server.run()
