@@ -13,7 +13,7 @@
 import { el, svg } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { rangeText } from "../shell/measure.js";
+import { measureStatus, rangeText } from "../shell/measure.js";
 
 const BOX = { width: 560, height: 240, left: 40, right: 16, top: 16, bottom: 28 };
 /** The distance in pixels between two points that learned from the same number of examples. */
@@ -27,8 +27,28 @@ export const BOX_CURVE = { title: "ui.evaluate.curve.box_title", axis: "ui.evalu
 const IMAGE_CURVE = { title: "ui.evaluate.curve.title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.evaluate.macro" };
 /** The texts of the curve of the anomaly type (the image AUROC against images per class). */
 export const ANOMALY_CURVE = { title: "ui.evaluate.curve.anomaly_title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.models.compare.auroc" };
+/** The texts of the curve of regions (mIoU against objects per class). */
+export const REGION_CURVE = { title: "ui.evaluate.curve.region_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.region.miou" };
+/** The texts of the curve of masks (mask mAP50 against objects per class). */
+export const MASK_CURVE = { title: "ui.evaluate.curve.mask_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.mask.map" };
 /** About how many whole numbers of examples the x axis labels. */
 const X_TICKS = 6;
+
+/**
+ * Choose the versions of a type of polygons and masks that share one curve: regions are measured by mIoU and masks
+ * by mask mAP50, two numbers that cannot sit on one axis, so the curve follows the output of the current version
+ * (else of the newest measured one).
+ * @param {Array<Object>} cards - the version cards.
+ * @param {number|null} current - the number of the current version.
+ * @returns {{cards: Array<Object>, texts: Object}} the measured cards of that output and the texts of its curve.
+ */
+export function shapeCurve(cards, current) {
+  const measured = cards.filter((card) => measureStatus(card.measure) === "measured");
+  const newest = measured.reduce((found, card) => (found === null || card.number > found.number ? card : found), null);
+  const lead = measured.find((card) => card.number === current) ?? newest;
+  const regions = lead === null || lead.measure.primary === "miou";
+  return { cards: measured.filter((card) => (card.measure.primary === "miou") === regions), texts: regions ? REGION_CURVE : MASK_CURVE };
+}
 
 /**
  * Group the points by model family: one series per family, in the order of the versions that started each one.

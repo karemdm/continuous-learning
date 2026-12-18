@@ -171,3 +171,19 @@ def test_the_note_of_the_curve_says_lines_join_like_with_like():
             for form in ("one", "other"):
                 assert "{versions}" in texts[f"ui.evaluate.curve.{key}.{form}"]
         assert "All versions are measured" not in texts["ui.evaluate.curve.note"]
+
+
+@needs_node
+def test_a_curve_of_shapes_follows_the_output_of_the_current_version():
+    shown = dom_run(
+        MODULE,
+        """
+        const card = (number, primary) => ({ number, measure: { status: "measured", primary, [primary]: { value: 0.5, low: 0.4, high: 0.6 }, n: { images: 36 } } });
+        const cards = [card(1, "map50"), card(2, "miou"), card(3, "miou"), { number: 4, measure: { status: "not_enough_data", primary: "miou" } }];
+        const pick = (current) => { const found = mod.shapeCurve(cards, current); return [found.cards.map((item) => item.number), found.texts.title]; };
+        return [pick(null), pick(1), pick(2)];
+        """,
+    )
+    assert shown[0] == [[2, 3], "ui.evaluate.curve.region_title"]  # the newest measured version is of regions
+    assert shown[1] == [[1], "ui.evaluate.curve.mask_title"]
+    assert shown[2] == [[2, 3], "ui.evaluate.curve.region_title"]

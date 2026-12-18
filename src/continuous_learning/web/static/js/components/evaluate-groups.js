@@ -29,6 +29,8 @@ const GROUPINGS = { tag: "ui.evaluate.groups.by.tag", batch: "ui.evaluate.groups
 const SIZES = { small: "ui.evaluate.groups.size.small", medium: "ui.evaluate.groups.size.medium", large: "ui.evaluate.groups.size.large" };
 
 /** The reasons a measure cannot be split, each with its sentence. */
+/** The reasons By group is not available whatever the grouping: the Group by buttons are hidden then. */
+const WHOLE_REASONS = new Set(["output", "answers_not_kept", "measure_not_kept", "type"]);
 const REASONS = { output: "ui.evaluate.groups.unavailable.output", answers_not_kept: "ui.evaluate.groups.unavailable.answers", measure_not_kept: "ui.evaluate.groups.unavailable.measure", type: "ui.evaluate.groups.unavailable.type", size: "ui.evaluate.groups.unavailable.size" };
 
 /**
@@ -239,10 +241,12 @@ async function loadGroups(s) {
     const answer = s.cache.get(key) ?? await api(`${s.base}/models/${s.number}/groups?by=${s.by}`, { quiet: true });
     s.cache.set(key, answer);
     if (token === s.token) {
+      s.picker.hidden = false;
       s.body.replaceChildren(...drawGroups(answer, s.projectId, s.measure));
     }
   } catch (error) {
     if (token === s.token) {
+      s.picker.hidden = error?.code === "groups_not_available" && WHOLE_REASONS.has(error.params?.reason);
       s.body.replaceChildren(el("p", { class: "notice-inline", role: "status", text: groupsErrorText(error) }));
     }
   } finally {
@@ -275,8 +279,8 @@ export function createGroups(project, base) {
   const s = { projectId: project.id, base, by: "batch", number: null, status: "none", cache: new Map(), token: 0 };
   s.buttons = groupingsOf(project.type).map((by) => el("button", { type: "button", "data-by": by, "aria-pressed": String(by === s.by), text: t(GROUPINGS[by]), onclick: () => pickGrouping(s, by) }));
   s.body = el("div", { class: "groups-body", "aria-live": "polite" });
-  const picker = el("div", { class: "field" }, el("span", { class: "field-label", id: "evaluate-groups-by", text: t("ui.evaluate.groups.by_label") }), el("div", { class: "segmented", role: "group", "aria-labelledby": "evaluate-groups-by" }, ...s.buttons));
-  const head = el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-groups-title", text: t("ui.evaluate.groups.title") }), el("p", { class: "muted", text: t("ui.evaluate.groups.intro") })), picker);
+  s.picker = el("div", { class: "field" }, el("span", { class: "field-label", id: "evaluate-groups-by", text: t("ui.evaluate.groups.by_label") }), el("div", { class: "segmented", role: "group", "aria-labelledby": "evaluate-groups-by" }, ...s.buttons));
+  const head = el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-groups-title", text: t("ui.evaluate.groups.title") }), el("p", { class: "muted", text: t("ui.evaluate.groups.intro") })), s.picker);
   s.element = el("section", { class: "models-section evaluate-groups", "aria-labelledby": "evaluate-groups-title" }, head, s.body);
   return s;
 }
@@ -290,5 +294,6 @@ export function showGroups(s, card) {
   s.number = card.number;
   s.measure = card.measure ?? null;
   s.status = measureStatus(card.measure ?? { status: "none" });
+  s.picker.hidden = card.output === "region_probs";  // a version of regions cannot be split: no buttons that do nothing
   loadGroups(s);
 }

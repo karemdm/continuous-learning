@@ -1,5 +1,6 @@
 import json
 
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import (
     STATIC_DIR,
     needs_node,
@@ -93,3 +94,21 @@ def test_the_by_group_heading_opens_with_one_plain_sentence():
     ):
         intro = texts(language)["ui.evaluate.groups.intro"]
         assert intro.startswith(start) and intro.count(".") == 2
+
+
+@needs_node
+def test_the_group_by_buttons_are_hidden_while_the_version_cannot_be_split_by_group():
+    shown = dom_run(
+        MODULE,
+        """
+        globalThis.fetch = async () => ({ ok: false, status: 422, headers: new Headers(), json: async () => ({ code: "groups_not_available", params: { reason: "output" } }) });
+        const s = mod.createGroups({ id: "p1", type: "segmentation" }, "/api/projects/p1/types/segmentation");
+        const picker = s.element.querySelector(".segmented").parentElement;
+        mod.showGroups(s, { number: 6, output: "region_probs", measure: { status: "measured" } });
+        const upfront = picker.hidden;
+        mod.showGroups(s, { number: 5, output: "instance_masks", measure: { status: "measured" } });
+        for (let i = 0; i < 10; i += 1) await tick();
+        return [upfront, picker.hidden, s.body.textContent];
+        """,
+    )
+    assert shown == [True, True, "ui.evaluate.groups.unavailable.output"]

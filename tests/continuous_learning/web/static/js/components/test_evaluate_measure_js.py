@@ -151,3 +151,15 @@ def test_a_version_measured_before_the_images_kept_now_asks_to_learn_again():
         " evaluateNext({status: 'measured', shown: 1, current: 1, measured: 1, newer: true})]"
     )
     assert node_json(MODULE, "evaluateNext", expression) == ["learn_again", "reserve", "label"]
+
+
+@needs_node
+def test_the_intervals_are_drawn_among_images_when_no_image_was_grouped_with_another():
+    shown = dom_run(
+        MODULE,
+        """
+        const how = (groups) => mod.intervalHow({ primary: "miou", n: { images: 36, pixels: 9000 }, groups, resamples: 1000 }).textContent;
+        return [how(36), how(30)];
+        """,
+    )
+    assert shown == ["ui.evaluate.measure.how_images", "ui.evaluate.measure.how"]
