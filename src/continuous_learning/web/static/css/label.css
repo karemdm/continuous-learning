@@ -314,7 +314,9 @@
 .canvas[data-tool] { cursor: default; }  /* boxes and shapes: a click selects or draws, it never zooms */
 .canvas[data-tool="pan"] { cursor: grab; }
 
-.canvas-stage { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.canvas-stage { position: absolute; inset: 0; transform-origin: 0 0; }
+/* a moving layer only while the zoom or the position changes: still, the stage is drawn again at its zoom (sharp) */
+.canvas-stage.is-moving { will-change: transform; }
 /* the layers share the frame that the fitted image covers; labels, suggestions, heatmap and handles are drawn in
    image coordinates by the tool that owns them, and none of them takes the pointer from the canvas */
 .canvas-frame { position: absolute; }
