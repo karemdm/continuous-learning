@@ -1,0 +1,1 @@
+- Curation: while the images are embedded the map says how far the job is and keeps its button off, also after a reload or a change of check, instead of offering to start the job again.
