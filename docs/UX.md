@@ -967,13 +967,14 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   above the bar (8 px), left aligned with it, one sentence with no "Done" prefix.
   **Copy previous** (issue #1325, boxes; key `Shift + D`, listed in `?`) sits after Redo: an image of a fixed camera has its
   objects nearly where the previous one had them, so the button places the boxes of the nearest earlier image of the
-  list that has some on this one, as the person's own (`source` human, never a model's), the first one selected, and
+  list that has some (else of the last image the person gave boxes on this screen, since in To label and To review
+  the earlier images have none) on this one, as the person's own (`source` human, never a model's), the first one selected, and
   the Info tab says `Copied: 2 boxes from img1.jpg. Not saved yet.` The copy is staged, not saved: a line under the
   image says so with **Keep copy**, and nothing is written until the person edits a box, marks the image (Mark complete,
   Not here) or presses Keep copy; one **Undo** (`Ctrl+Z`, also after the copy was kept) takes the whole copy back, and
   opening another image drops a copy nobody kept. The button is never offered on an image kept to measure (copying would
   take it out of the measure), is off (focusable, a click and its tooltip say why) when no earlier image of the list has
-  boxes or when this image already has some, and is 44 px with an icon only on a phone, in the row of Undo and Redo.
+  boxes and none got boxes on this screen, or when this image already has some, and is 44 px with an icon only on a phone, in the row of Undo and Redo.
   The shortcut never fires in a text field. A segmentation type has the same button, key and rules, and says shapes
   where boxes say boxes: polygons are copied from the state of the earlier image, and each mask is read from its stored
   PNG onto the grid of this image, so its pixels are saved with the copy (an image of another size stretches it).

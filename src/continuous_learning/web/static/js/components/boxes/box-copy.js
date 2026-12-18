@@ -35,9 +35,11 @@ export function isHeldImage(image) {
 }
 
 /**
- * Find the image the copy comes from: the nearest earlier image of the list that has boxes.
+ * Find the image the copy comes from: the nearest earlier image of the list that has boxes, else the last
+ * image the person gave boxes on this screen (in To label or To review the earlier images of the list have
+ * none).
  * @param {Object} s - the state of the screen (`createState`).
- * @returns {{id: string, name: string, boxes: number}|null} the image, or null when no earlier one has boxes.
+ * @returns {{id: string, name: string, boxes: number}|null} the image, or null when there is none.
  */
 export function previousSource(s) {
   for (let at = s.queue.index() - 1; at >= 0; at -= 1) {
@@ -46,7 +48,23 @@ export function previousSource(s) {
       return item;
     }
   }
-  return null;
+  const last = s.lastSource;
+  return last && last.id !== s.queue.current()?.id ? last : null;
+}
+
+/**
+ * Remember the image on screen as the copy source of last resort when it has boxes now (and forget it when
+ * its last box went). An image kept to measure is never a source.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {{id: string, name: string}} image - the image on screen.
+ * @param {number} count - how many boxes it has now.
+ */
+export function noteSource(s, image, count) {
+  if (count > 0 && !isHeldImage(image)) {
+    s.lastSource = { id: image.id, name: image.name, boxes: count };
+  } else if (s.lastSource?.id === image.id) {
+    s.lastSource = null;
+  }
 }
 
 /**

@@ -17,6 +17,32 @@ def test_the_copy_comes_from_the_nearest_earlier_image_that_has_boxes_and_is_not
 
 
 @needs_node
+def test_with_no_earlier_image_with_boxes_the_copy_comes_from_the_last_image_given_boxes_on_the_screen():
+    # in To label and To review the earlier images of the list have no boxes, so the copy was always off
+    script = """
+    let current = { id: "n", name: "n.jpg" };
+    const s = { lastSource: null, queue: { index: () => 1, itemAt: () => ({ id: "x", boxes: 0 }),
+      current: () => current } };
+    const none = mod.previousSource(s);
+    mod.noteSource(s, { id: "d", name: "d.jpg" }, 2);
+    const found = mod.previousSource(s);
+    current = { id: "d", name: "d.jpg" };
+    const self = mod.previousSource(s);
+    mod.noteSource(s, { id: "h", name: "h.jpg", reference: { seen: false } }, 4);
+    const held = s.lastSource.id;
+    mod.noteSource(s, { id: "d", name: "d.jpg" }, 0);
+    return [none, found, self, held, s.lastSource];
+    """
+    assert node_run(("components", "boxes", "box-copy.js"), script) == [
+        None,
+        {"id": "d", "name": "d.jpg", "boxes": 2},
+        None,
+        "d",
+        None,
+    ]
+
+
+@needs_node
 def test_the_control_is_hidden_on_an_image_kept_to_measure_and_off_with_its_reason_otherwise():
     script = """
     const make = ({ shaped = false, image, earlier = [], state = { boxes: [] } }) => ({
