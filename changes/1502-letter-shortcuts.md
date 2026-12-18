@@ -1,1 +1,0 @@
-- Settings > Shortcuts no longer lets a shortcut be remapped to a single letter (A–Z): on classification Label every letter starts the class search, so the letter is refused with the reason (#1502).

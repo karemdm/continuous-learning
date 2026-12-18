@@ -1,1 +1,0 @@
-- The Label header of an anomaly type counts the Normal images against what the suggestions need, never classes under a goal.

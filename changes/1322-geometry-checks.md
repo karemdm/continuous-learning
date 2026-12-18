@@ -1,1 +1,0 @@
-- Label: geometry checks (tiny, duplicate, nested and edge-cut boxes, self-crossing polygons, masks in many bits) as pure functions, with an endpoint that lists the issues per image and an "Ignore this" remembered per object; no label is ever changed.

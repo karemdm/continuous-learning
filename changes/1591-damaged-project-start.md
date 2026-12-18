@@ -1,1 +1,0 @@
-- The app now starts when a project's file is damaged; the project is skipped at start, logged, and shown in the list of folders that are not projects.

@@ -1,1 +1,0 @@
-- Docs: the changelog header and changes/README.md name the real path of the changelog tool, tools/dev/changelog.py, and say how a fragment without an issue is named.

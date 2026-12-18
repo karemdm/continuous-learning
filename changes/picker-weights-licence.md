@@ -1,1 +1,0 @@
-- The model picker shows the licence of the weights next to the code licence when they differ: FROST and INSID3 now read Apache-2.0 and the DINOv3 licence of their weights.

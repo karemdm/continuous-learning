@@ -1,1 +1,0 @@
-- Training progress names what it counts (batches, steps or images) in the jobs API and in `jobs wait`, and a Likely level that is not on the curve is answered with the levels allowed.

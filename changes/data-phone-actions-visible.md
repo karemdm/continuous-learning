@@ -1,1 +1,0 @@
-- On a phone the Data header shows Trash and Learn as icon buttons next to Import and Export instead of a More actions menu, and the Trash button carries its icon on every screen.

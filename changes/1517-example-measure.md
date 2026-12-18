@@ -1,1 +1,0 @@
-- The example project now keeps enough images to measure: its sample is spread over the whole archive, teaches 20 images per class and keeps 80 to measure, so the first version is measured instead of ending in "Not enough data". Overview no longer says only "Up to date" when the current version has no measure: it says so and opens Evaluate.

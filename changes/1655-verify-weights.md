@@ -1,1 +1,0 @@
-- A downloaded network is hashed again before use once its file changed on disk, and a damaged one is downloaded again; Settings has a button that verifies every downloaded network and deletes the damaged ones.

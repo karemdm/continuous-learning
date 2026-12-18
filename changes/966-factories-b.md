@@ -1,1 +1,0 @@
-- The class filter, the colour dialog and the panel of what the model does not know are module-level functions over one state, with no nested functions.

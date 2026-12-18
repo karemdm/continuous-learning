@@ -1,1 +1,0 @@
-- Label of a segmentation project keeps the image bar inside a 1440 x 900 window when an issue strip shows.

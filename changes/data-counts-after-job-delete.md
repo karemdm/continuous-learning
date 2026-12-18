@@ -1,2 +1,0 @@
-- After a job or a task is deleted in Data, the chips, the banner about the images kept to measure and the counts of the page are read again.
-- The import and export reports of Data are remembered as dismissed per project, so an old report no longer comes back after visiting another project.

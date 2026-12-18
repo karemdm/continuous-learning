@@ -1,1 +1,0 @@
-- After an import, the Data page opens on the images instead of the tab of the last visit.

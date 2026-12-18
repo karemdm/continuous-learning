@@ -1,1 +1,0 @@
-- Evaluate with no images kept to measure: the buttons sit on one row with the primary first, and the link lines up with the text.

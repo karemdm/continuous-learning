@@ -1,1 +1,0 @@
-- Code: two constants that nothing read (`DAMAGED_CODE`, `NEW_LABELS_HINT`) are removed.

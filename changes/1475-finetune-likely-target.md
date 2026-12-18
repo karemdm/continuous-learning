@@ -1,1 +1,0 @@
-- A fine-tuned classification version now turns the saved Likely target into its own level, on its images kept to measure, like the memory and anomaly rounds; its card keeps `likely_level`, and Evaluate says when the target could not be reached.

@@ -1,1 +1,0 @@
-- The Label screen no longer says the model has not suggested anything while images hold suggestions of a deleted version, and the pt "go to Learn" button is in Portuguese only.

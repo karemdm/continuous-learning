@@ -1,1 +1,0 @@
-- Box and instance fine-tuning (D-FINE, DEIMv2, RF-DETR, Mask R-CNN, RF-DETR segmentation) have an Augmentation setting (none, light, strong) with random crop, mirror and colour changes that the boxes and masks follow, and a setting for images with no right side up that adds 90-degree turns and a top-to-bottom mirror; the model card records both.

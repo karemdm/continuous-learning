@@ -1,1 +1,0 @@
-- Answering suggestions is written once for boxes and for polygons and masks: the checks, the write and the undo in Python, and selecting, answering, Accept all, Retry, Undo, the outline and the level toggles in the interface.

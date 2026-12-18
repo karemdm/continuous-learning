@@ -1,1 +1,0 @@
-- Versions > Compare with: with no verdict, one empty state says what is missing and links to keeping images to measure, with no McNemar line, cards or groups; the verdict box lines up with the selects and cards.

@@ -1,1 +1,0 @@
-- On a phone, a long project name in the top bar ends with an ellipsis before the Activity button instead of running under it.

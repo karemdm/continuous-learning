@@ -1,1 +1,0 @@
-- Compare by group judges each group by the paired difference B - A, with the bootstrap and the discordant floor of the verdict of the pair, instead of asking the two intervals not to overlap.

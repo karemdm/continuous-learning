@@ -1,1 +1,0 @@
-- By group (Evaluate and Compare by group) gives no number for any group when the whole measure has not enough data, and says so; a classification group of one class gives the recall of that class, compared with the same class on the rest, instead of a macro-F1.

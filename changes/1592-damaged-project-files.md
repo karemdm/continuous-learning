@@ -1,1 +1,0 @@
-- A project whose project.json, tasks.json or images.json is damaged is listed with the name of that file and can be moved to the trash from the Projects page; a damaged file now answers 409 instead of 500.

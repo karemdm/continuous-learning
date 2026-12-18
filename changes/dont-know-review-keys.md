@@ -1,1 +1,0 @@
-- Label review: A, Enter and X on a Don't know say that it offers no class and how to pick one, X answers a suggestion wherever one is on screen instead of typing into the class search, and the card of a version of the whole image always names its Don't know suggestions; a fine-tuned version counts only the suggestions Label shows, without the images kept to measure.

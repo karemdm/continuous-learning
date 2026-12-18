@@ -1,1 +1,0 @@
-- With a filter on Data, the Images tab badge counts the images shown and the header says how many of the project's images are shown (3 of 24 images).

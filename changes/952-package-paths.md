@@ -1,1 +1,0 @@
-- Internal: the folders of the package (workers, families, components, examples, web) come from one module, and the package data covers JavaScript two folders deep (#952).

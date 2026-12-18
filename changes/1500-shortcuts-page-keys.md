@@ -1,1 +1,0 @@
-- Settings > Shortcuts now also refuses a key that the Label page already uses (a digit, a tool letter such as S, Shift + 1 to 3 for the flags, the review keys), and names that command; the fixed keys of Label are listed once, in one place that Label's own keyboard reads too.

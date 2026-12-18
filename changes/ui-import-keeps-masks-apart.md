@@ -1,1 +1,0 @@
-- Importing a folder or files from Data keeps the mask images beside their photos apart in every project, as the command line does, instead of adding them as images when the project has no segmentation.

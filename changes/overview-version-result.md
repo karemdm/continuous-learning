@@ -1,1 +1,0 @@
-- Overview: after a learning, the step that asks to make a version current also says how good the newest version is (its main metric with the interval, or that there is not enough to measure yet), with a link to Evaluate.

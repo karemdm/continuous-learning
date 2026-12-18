@@ -1,1 +1,0 @@
-- Change type in the project menu and in Settings puts another annotation type in place of one with no labels, suggestions or versions, keeping its classes.

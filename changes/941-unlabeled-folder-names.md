@@ -1,1 +1,0 @@
-- Import by folders: a folder named Unlabeled, Unknown, no label and the like (in any case) is proposed as images with no label, not as Defect or as a new class (#941).

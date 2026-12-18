@@ -1,1 +1,0 @@
-- The test suite passes again in CI: the folder import test expects the `phase` that job progress now carries (#1119), and the Overview next-step test labels every image that can be labeled (#1109).

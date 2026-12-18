@@ -1,1 +1,0 @@
-- Data > Images keeps its toolbar to two rows: the status segments with Review in Label and the size, then the search, a Filters button with the number of active filters, Select all shown and the count; the task, class, tag and flag filters open in a panel under it (#1677).

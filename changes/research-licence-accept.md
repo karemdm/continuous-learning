@@ -1,1 +1,0 @@
-- A research-only family whose components carry no licence of their own, such as SegFormer or Matcher, now shows its licence and asks to accept it before the first download.

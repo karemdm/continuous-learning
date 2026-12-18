@@ -1,1 +1,0 @@
-- The Data page keeps a Trash button when the project has no images but its trash does, so trashed images can be restored or deleted for good.

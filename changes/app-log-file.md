@@ -1,2 +1,0 @@
-- The server writes a log: `<workspace>/logs/app.log` (rotated, five older files kept) and the console get one line per record with the time, the level, the logger and the job being run. `serve --log-level` or `CONTINUOUS_LEARNING_LOG_LEVEL` sets the level, and `GET /api/health` names the log file (#1597).
-- A damaged data file with no previous copy logs only the file itself, not a missing `.bak`.

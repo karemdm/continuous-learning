@@ -1,1 +1,0 @@
-- Data flags images to look at again: a **Flag** button in the selection bar (with an optional one-line note, and **Unflag**), Flag and Unflag in the viewer, a **Flagged** badge on the tile with the note in its tooltip, and the filter chips **Flagged**, **Checked** and **Not checked** with their counts (#1316).

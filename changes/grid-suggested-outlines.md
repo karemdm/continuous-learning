@@ -1,1 +1,0 @@
-- The Data grid draws the boxes a model suggested on the thumbnails, dashed, at every level, next to the boxes a person drew.

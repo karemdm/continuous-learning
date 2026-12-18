@@ -1,1 +1,0 @@
-- Counts read in the singular for one item in pt and en ("1 image", "1 imagem", "falta 1"): texts choose their words inline by a count with `{n:one|other}`, and a rule test catches a count in front of a plural noun.

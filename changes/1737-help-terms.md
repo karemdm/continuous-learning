@@ -1,1 +1,0 @@
-- Help explains the words met on every screen: the levels of a suggestion, kept to measure, versions, task and job, tag and flag, cluster and region, leak, measure and family, each with a link to its screen.

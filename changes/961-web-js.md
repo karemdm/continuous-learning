@@ -1,1 +1,0 @@
-- Internal: `toImage` and the SVG element helper live in `shell/dom.js`, and `report` and `quietly` in `shell/api.js` replace the repeated toast-and-catch blocks.

@@ -1,1 +1,0 @@
-- Results export keeps the version number as a number, so the latest version is picked right past version 9.

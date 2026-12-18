@@ -1,1 +1,0 @@
-- Settings: deleting a class in use in detection or segmentation moves its boxes or shapes to another class; the Trash says where a restored image goes; the train panel of segmentation no longer speaks of detection.

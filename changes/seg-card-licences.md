@@ -1,1 +1,0 @@
-- A segmentation version learned from labels now records the licences of its family and whether it is for research only, as versions of boxes and anomaly do: every card takes them from the same rule.

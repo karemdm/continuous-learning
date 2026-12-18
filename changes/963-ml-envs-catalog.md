@@ -1,1 +1,0 @@
-- Internal: the ML modules of the environment and the catalog live in `ml/envs` (environment, files, rebuild, devices) and `ml/catalog` (families, components, extras, install, uninstall, weights, self check) (#952, #963).

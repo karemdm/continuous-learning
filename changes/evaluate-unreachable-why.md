@@ -1,1 +1,0 @@
-- Evaluate says why a share right cannot be promised next to the message (the surest level, how many of its answers are right and how low the true share could be), and the empty state reads naturally in pt and en.

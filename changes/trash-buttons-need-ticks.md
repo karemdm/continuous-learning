@@ -1,1 +1,0 @@
-- In the Trash of Data, Restore selected and Delete selected for good stay off until an image is ticked and are hidden while the trash is empty, and the tick box sits on the thumbnail.

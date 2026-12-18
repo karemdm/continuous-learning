@@ -1,1 +1,0 @@
-- Overview > Progress says in one line what each bar counts and what the goal per class sets.

@@ -1,1 +1,0 @@
-- Overview, Label and Models no longer say "About 0.0 images a day" when nothing was labeled in the last 7 days (for example right after an import): the pace line shows only when there is a pace.

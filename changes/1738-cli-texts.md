@@ -1,1 +1,0 @@
-- The command line uses the words of the app: versions are m1, m2, the help says "kept to measure", jobs read "Importing images: 12 of 16", projects list in columns with a header, and a learn that needs weights says to run again with --download.

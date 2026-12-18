@@ -1,1 +1,0 @@
-- Projects can be saved as templates (annotation types, classes with colours and order, and type settings; never images or labels), and the New project dialog can start from a template or from another project's classes, showing the classes before creating.

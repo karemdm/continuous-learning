@@ -1,1 +1,0 @@
-- The visually hidden rule `.sr-only` and its undo `.sr-only-reset` live once, in `app.css`; the labels that are always hidden (the legend toggle word below 768 px, the scope field label of the Label screen) share that rule instead of a copy of it.

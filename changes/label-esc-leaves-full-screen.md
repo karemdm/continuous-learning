@@ -1,1 +1,0 @@
-- Esc now leaves full screen in Label of boxes, polygons and masks, as F and the button do.

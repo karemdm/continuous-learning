@@ -1,1 +1,0 @@
-- Components: when the app runs from a Python environment that has no component yet, the first Install makes the app's own environment and installs there, so Remove, Rebuild and Delete work for what the app installed. An environment that already has components added outside the app keeps receiving them, and the note under Kind says that none can be removed there.

@@ -1,1 +1,0 @@
-- Label: a mouse click on a click-to-segment candidate or on the preparation pill now reaches its button instead of panning the canvas.

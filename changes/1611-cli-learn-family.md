@@ -1,1 +1,0 @@
-- `learn --family` and `--variant` now apply to classification and anomaly too: a fine-tuning family of classification trains, and a family that is not one of the type stops with the list of its families.

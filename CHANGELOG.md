@@ -11,6 +11,947 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.2 - 2026-12-18
+
+- Models > Train no longer shows a raw "weights: none" on a family that downloads no weights, such as boxes from maps.
+- Evaluate's box-errors and mask views load the 8-bit view of each image, so 16-bit and TIFF images show there as they do in Label and Boxes.
+- The terminal of `serve` shows only the start and stop lines, the warnings and the errors; the line of each request stays in `logs/app.log` (or shows with `--log-level debug`). The Projects page reads every project with its counts in one request instead of three per project.
+- Data: the Flagged, Checked, Not checked and Open notes chips and the Flag button follow a change of language at once, with no reload.
+- The Curation map toolbar, its zoom buttons and the key list follow a change of language without reloading the page.
+- Anomaly: when a goal sets the threshold of a new version, its shares at the threshold are counted with cross-fitting (each image by the threshold the goal gives on the other images kept to measure), and a Likely level that came from a target share right is counted the same way, so neither is measured on the images that chose it.
+- Smooth strokes is visible while painting: the ring stays where the brush paints and a dashed line joins it to the pointer it trails; its help says what it does. Fill holes stays one step of Undo (#1777).
+- Painting apart from the selected mask makes a new object of the same class; hold Shift to add the stroke to the selected mask, whose row then counts its pieces.
+- Curation > Similar says how the images are found (cosine similarity of their image embeddings at 0.90 or more, near-copies left out), and says what was compared when nothing is found.
+- The map shows the name of a point at once and asks for its thumbnail only when the pointer rests on it, so sweeping over a large map stays light.
+- The image grid of Data and of the map selection keeps only the rows on screen in the page and reads the images by pages as they near the screen, so tens of thousands of images scroll smoothly; the count says the whole list and a bar jumps to a position.
+- The Curation map lets you choose how its clusters are made, in Map options: k-means with k chosen by the app (the default), k-means with a chosen k, HDBSCAN or agglomerative (Ward), each with one line of help. HDBSCAN and Ward come with the UMAP layout extra, which now declares scikit-learn; without it they show disabled and say which install adds them.
+- Data opens its tabs in the order Images, Curation, Tasks, and the open tab is part of the address (`?tab=curation`), so it can be linked.
+- The Label screens have a Note button and a Notes tab: write a note on the image or the selected shape (Shift + T), resolve it, and open the other images of the job that have open notes.
+- Data has an “Open notes” filter chip, with its count, that keeps the images with a note still to resolve.
+- The task and job rows of the Tasks tab show how many open notes annotators left on their images.
+- Annotators can leave notes on an image or on one of its shapes and resolve them later; the API lists, writes and resolves them, and `notes list` lists them from the terminal.
+- Boxes and shapes stay inside the image, and a box on the edge of the image is no longer a geometry finding (an object cut by the frame is a normal case). The preview of an import of polygons says how many are clipped to the image (#1770).
+- Delete all boxes (or shapes), in the "..." menu of the editor, now asks first and names how many go; Undo still follows it. The toolbar keeps only the delete of the selected object (#1769).
+- The box outline in the editor is thin at any zoom (1.5 px, 2 px when selected), drawn outside the box so the edge of the object stays visible; the selected box no longer gets an extra ring (#1768).
+- Overview > Progress says in one line what each bar counts and what the goal per class sets.
+- Anomaly Evaluate leads with the defect images found and the Normal images flagged at the threshold, with intervals; the image AUROC moves to the details. A new Threshold card chooses the threshold by the defects to catch or the false alarms to accept, previewed on the images kept to measure, and keeps the goal for the next version. A version that misses most defects says so as its next step.
+- Data > Export can write the model's answers: each image's answer with its level and score (anomaly score for anomaly) as CSV and JSON, and boxes and shapes as COCO with a score.
+- `continuous-learning export --results` writes the model's answers (with `--task` and `--tag`), and `--run-on FOLDER` imports a folder into a new task, answers it and exports its answers in one step.
+- Data > Export > Results writes the model's answers for all images, a task or the selection, with their level and score.
+- On Windows the log no longer fills with `ConnectionResetError` tracebacks each time the browser closes a connection (a reload, a tab closed).
+- Models > Versions of an anomaly, detection or segmentation type no longer asks for the report of "Don't know" images, which exists only for classification (no 422 in the console or the server log).
+- Label no longer shows a text key when the only images left are the ones kept to measure: the empty list says how many remain, in the singular or the plural.
+- Learning with nothing new (no label changed since the newest version of the same family and settings) no longer adds a copy: the app asks first, with "Learn again anyway", and `learn` says so and exits with an error unless `--again` is given.
+- `import shapes --format yolo` reads a labels folder together with `--images-folder`, and a YOLO-seg folder with no labelled image is refused with a clear message instead of finishing with nothing imported.
+- Plainer words: each Curation tile says what it finds, the model sizes say what parameters are once, the maturity reads Tested, the Domain group reads For one kind of image, the API address and Python version say they are for developers, and the geometry checks speak of overlapping boxes and mask pieces.
+- The command line uses the words of the app: versions are m1, m2, the help says "kept to measure", jobs read "Importing images: 12 of 16", projects list in columns with a header, and a learn that needs weights says to run again with --download.
+- Help explains the words met on every screen: the levels of a suggestion, kept to measure, versions, task and job, tag and flag, cluster and region, leak, measure and family, each with a link to its screen.
+- Lists in texts read as the language writes them, with "or" or "and" before the last name ("Detection, Segmentation, or Keypoints" / "Detecção, Segmentação ou Pontos-chave").
+- Error messages say what happened and what to do in plain words, with no process, file format or setting names, and call the program "the app" and its folder "the data folder" everywhere.
+- One rule for taking things away, written in docs/UX.md: Delete/Apagar destroys data ("Delete all boxes"), Remove/Remover keeps it elsewhere ("Remover o rótulo", never "Tirar"), Move to trash for images ("Move 3 images to trash"), Clear for caches.
+- pt keeps batch, grid and cluster in English ("um batch de imagens", "no grid") and calls a run "execução" everywhere, as the Runs tab does; the glossary rule test catches "lote", "grade", "agrupamento", "quadro", "época", "etiqueta" and "run".
+- Train no longer shows a Device field or sentences about the hardware: the server picks the device. The class colour button shows only the swatch until a colour is chosen, an anomaly version says its threshold was set from the Normal images, and the activity says it is checking the model.
+- One name for the images kept to measure: pt always says "reservadas para medir" and en "kept to measure" (no more "guardadas", "held" or "Reference: N images"), and the rule test catches those variants.
+- en uses American spelling everywhere ("canceled", "color", "license", "recognize"), as "labeled" already did, and a glossary rule test catches British spellings in en.
+- Counts read in the singular for one item in pt and en ("1 image", "1 imagem", "falta 1"): texts choose their words inline by a count with `{n:one|other}`, and a rule test catches a count in front of a plural noun.
+- The help of a control that was only a mouse tooltip now also shows on a keyboard focus and on a long press on a touch screen, in one shared tooltip that Escape hides and the pointer can rest on.
+- CI: pull requests run the quick tests marked `ml`; main runs them all, with the pinned test weights kept in the Actions cache, and the test that downloads real weights is marked `network`.
+- The weights hosted by PyTorch (Mask R-CNN, ResNet) download again: the redirect of download.pytorch.org to download-r2.pytorch.org is allowed.
+- The Label header of an anomaly type counts the Normal images against what the suggestions need, never classes under a goal.
+- Data > Images draws the boxes and shapes of each image on its thumbnail, in the colors of the classes, with an Outlines switch in the grid toolbar that is remembered per project; the corner mark shows the object count without the polygon icon.
+- A new route gives the outlines of the boxes, polygons and masks of many images at once, light enough to draw them on the thumbnails of the grid.
+- Evaluate with no images kept to measure: the buttons sit on one row with the primary first, and the link lines up with the text.
+- Models > Versions no longer repeats the weights cleanup of App settings: it shows one line with a link to App settings when downloaded weights are used by no version.
+- Curation map: each cluster number sits on a plate, beside the outline when it does not fit inside, also for clusters of one or two images; the dots of a small map are larger.
+- Data remembers its tab (Tasks, Images, Curation) per project, and the import it last opened on per project; a project never opened in Data starts on Images.
+- New project and Change type show the annotation types as cards: an icon, the same name as the type badge
+  (Classification, Detection, Segmentation, Anomaly) and the sentence that says what it does.
+- On a phone the primary action of Projects (New project) and of the Overview next step comes first, under
+  the title.
+- Label on a phone: the header is one row (title, task and a ⋯ that shows learning, the goal, the order and Check labels), and the class buttons are a strip fixed above the bottom bar, so an image and its classes fit the screen.
+- On a phone the Data header keeps one row: Import, Export and a "more" menu with Trash and Learn.
+- Command palette: a light panel with the search box, the results and their keys; no title bar, X or footer, and the kind of a result shows only when the list mixes kinds. Esc and a click outside close it.
+- Help: a Read the guide link, the glossary holds terms only (Shift+N stays in the shortcuts) and both lists share one indent.
+- App settings is split into sections (General, Shortcuts, Templates, Components, Storage) in a side list, a row of tabs on a phone; the page opens on the section seen last (#1689).
+- A project keeps optional labeling instructions and each class an optional description: `PATCH /api/projects/{id}` takes `instructions` and `PATCH .../classes/{class_id}` takes `description`, and both are returned with the project and its classes.
+- Settings has a Labeling instructions section, and each class in Settings > Classes gets a Describe button whose text shows under its name.
+- Label has an Instructions button that shows the labeling instructions of the project and opens them by itself on the first visit and after they change; a class with a description shows it in its tooltip in the class list.
+- Activity keeps the last finished, failed and canceled jobs under the running ones, with chips to filter them, the time each ended, the error of a failed one and a link to the run or page it changed.
+- Evaluate > By group: the opening sentence is one plain line about what the groups show.
+- Evaluate > Kept to measure: each class bar shows its progress to the floor of the measure, in the warning colour while below it.
+- Versions > Compare with: with no verdict, one empty state says what is missing and links to keeping images to measure, with no McNemar line, cards or groups; the verdict box lines up with the selects and cards.
+- Models > Versions shows the agreement of the examples as a percentage, named by what it counts.
+- Models > Train: the Size cards share the row and a parameter check with its help uses the width of the step, so short help no longer wraps into a narrow column.
+- The Label header keeps Learn at the top right for every type: why it is disabled is one short line before it, whole in its tooltip.
+- Label > Shapes of a segmentation project shows "#1 · 612 × 286 px" on one line; the number of points is in the tooltip of the row.
+- Label of a segmentation project keeps the image bar inside a 1440 x 900 window when an issue strip shows.
+- Curation names the action that makes images teach "Use as examples", as Data > Images does.
+- Data > Images shows each filter in use as a chip beside the Filters button, with an x that takes only that filter away, and a short sentence beside "Keep some to measure…" says how many images are kept to measure.
+- Data > Images keeps its toolbar to two rows: the status segments with Review in Label and the size, then the search, a Filters button with the number of active filters, Select all shown and the count; the task, class, tag and flag filters open in a panel under it (#1677).
+- Data > Images has one search field: a menu at its start chooses the file name or the content with one of the backbones, and only that box is shown (#1677).
+- Overview: the classes are listed once, in Progress, with Manage classes in its head; a class under the goal links to Data to add images when no image is left to label.
+- Projects > Tiles shows a cover on each tile: a 2x2 mosaic of the first images of the project, one image when it has fewer than four, or a placeholder when it has none (#1675).
+- Data > Curation before the images are embedded shows one empty state where the map goes, with a single Embed the images button; the map toolbar, the Regions panel and the semantic search wait for the embeddings, and the checks that need them point to the map.
+- Overview: with every image labeled and no version yet, the next step is "Ready to learn" and points to Models.
+- Docs: the changelog header and changes/README.md name the real path of the changelog tool, tools/dev/changelog.py, and say how a fragment without an issue is named.
+- Version: a build that is not exactly a release shows the number of the last release plus its short commit (for example 0.5.1+g1a2b3c4) in --version and in the app, so a development build is no longer mistaken for the release.
+- CI: the package check builds the sdist too, which now leaves out the changelog fragments and the GitHub settings, checks that the wheel holds every tracked file of the app, and starts the server from the wheel to request its pages and every static file of the main page.
+- CI: the checks install the tested versions of constraints.txt (also attached to each release), and a weekly job runs the tests with the newest release of every dependency, so a breaking release is seen before an install fails.
+- Install: the package asks for Python 3.12, the version the tests run on, instead of accepting any newer Python nobody tested.
+- CI: a push to main is no longer cancelled by the next push, so every main commit runs the full matrix, macOS included; pull requests still keep only their newest run.
+- Release: a tag runs the whole CI first and stops on a red result, the package metadata is checked and carries the README as its description, and the notes of the draft release are the section of the version in CHANGELOG.md instead of a list of pull request titles.
+- CI: every GitHub Action is pinned to a commit SHA and the CI token can only read the repository.
+- A fine-tune on a small project that runs more epochs than asked (to reach its minimum of training steps) now says so under the epochs of its run, and its version keeps the note.
+- Exporting a version learned by example (or derived) now says that its family has no network of its own to export and names the fine-tuning families that export, instead of asking to learn again.
+- Each version keeps an editable note (`PUT .../models/{number}/note`), and `GET /api/projects/{id}/version-history` lists, newest first, when each version was made (and whether on its own), made current or deleted, and when learning on its own was switched on or off; the history outlives the jobs of the queue.
+- Models > Versions shows the note of each version under its title and in the table, with Add note / Edit note, and Activity has a Versions chip with the history of the versions of the project open.
+- App settings has a learning pace: Balanced, the default, leaves the app responsive while a version learns; Fastest gives the learning everything.
+- A downloaded network is hashed again before use once its file changed on disk, and a damaged one is downloaded again; Settings has a button that verifies every downloaded network and deletes the damaged ones.
+- A model export whose file answers unlike the model fails without writing anything; an export that could not be checked says so, and model.json carries the SHA-256 and size of model.onnx and the app version.
+- A training, an import, an export, an install or a weights download is refused before it starts, with a plain message, when the drive has too little free space.
+- A failed training, export or other job no longer leaves its run folder behind; folders left from before are removed at start, and Settings lists the job working files with the caches so they can be cleared.
+- The data fingerprint of a version of boxes or masks now follows the class and place of every box and mask, so two versions trained on different labels no longer share it.
+- Every new version keeps on its card the app version, the versions of the main packages of the ML Python and the pinned weights it started from, and the dialog that exports the data of a version says that the labels are the current ones.
+- Fine-tuned instance segmentation versions (RF-DETR and Mask R-CNN) export to ONNX like the detection and region fine-tunes: RF-DETR gives the scores, boxes and mask logits of every query, Mask R-CNN the objects of one image with their masks pasted on it, and `model.json` says how to paste and threshold the masks. Each file is checked against PyTorch in ONNX Runtime before it is delivered (#1643).
+- Models > Train of a detection or segmentation project lists every family at once, with its approach and licence, instead of the backbone groups of the classifiers (DINO, CLIP-like, Efficient CNNs), so D-FINE and DEIMv2 are no longer hidden and no tab changes the chosen network.
+- The instance segmentation measure gives mask mAP50-95 (the AP averaged over the IoU thresholds 0.50 to 0.95, as COCO) next to mask mAP50, per class too, shown in Evaluate and on the version card.
+- Box and instance fine-tuning (D-FINE, DEIMv2, RF-DETR, Mask R-CNN, RF-DETR segmentation) have an Augmentation setting (none, light, strong) with random crop, mirror and colour changes that the boxes and masks follow, and a setting for images with no right side up that adds 90-degree turns and a top-to-bottom mirror; the model card records both.
+- YOLO-seg and LabelMe exports write a mask as a simplified outline (the largest tolerance up to 2 px that keeps an IoU of 0.99 with the mask) instead of the pixel staircase; the export dialog offers exact pixel edges.
+- Click-to-segment no longer waits behind queued training or prediction jobs: its image encoding runs before them on its device, the pill says how many jobs it still waits for with a link to Runs, and the first mask says the network is loading.
+- 16-bit and float images (12-bit X-ray or industrial pictures) are no longer almost black: the thumbnail, the picture in Label and the input of the models use the range of the pixels (0.5 to 99.5 percentiles), and TIFF pictures show in Label.
+- An exported image with an EXIF turn or mirror is written upright without the tag, so its pixels match the boxes, shapes and sizes of every format.
+- Compare by group judges each group by the paired difference B - A, with the bootstrap and the discordant floor of the verdict of the pair, instead of asking the two intervals not to overlap.
+- The learning curve joins only versions measured on the same reference images, names the versions it leaves apart (measured before the images kept to measure changed, or on other images), and its table says what each version was measured on.
+- The page loads its modules and stylesheets from addresses that name the build, kept by the browser for a year: a reload makes no request for them, and an update changes every address at once.
+- A folder import hashes, copies and makes the thumbnails of its images on several threads (the cores but one), several times faster than before; the order of the images, the progress and the cancel stay as they were.
+- A weight or example download stops at its expected size and follows a redirect only over https to the hub, its CDN or the hosts the catalogue downloads from.
+- The minimum versions of the dependencies (setuptools for the build, torch, torchvision, Pillow, Starlette, python-multipart, Jinja2, h11, onnx, scikit-learn) and the tested filelock now start at the first release without known vulnerabilities, and CI audits the installed packages.
+- Every page and answer of the server now carries a Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`: no other site can frame the app, and a page loads scripts and styles only from the server.
+- An export of classes with Only the labeled images no longer drops the images kept to measure in silence: the manifest, the job result, the card and the CLI say how many were left out, and the reference option (`--reference`) exports them, under `reference/<class>/` in class folders.
+- Models > Train: a way-of-learning filter that hides the chosen family now chooses one it shows (the recommended one and its size), so what is shown selected is what runs.
+- `learn --family` and `--variant` now apply to classification and anomaly too: a fine-tuning family of classification trains, and a family that is not one of the type stops with the list of its families.
+- The Import, Export, Trash and Learn buttons of the Data header keep their label on one line at any width
+  from 768 pixels up; the title and its counts wrap instead.
+- A double click on the primary button of a dialog (Create project and the others) or on Mark complete with Go to the next image on sends once and never marks the next image.
+- Comments and docstrings no longer cite issue numbers, and two rules keep it so: no issue number in a comment, and a mirror test file for every script of the interface.
+- `--port` errors name the option, and a command whose port has no server while another instance holds the workspace says that nothing answers on that port.
+- A Trash page in the application settings lists the deleted projects with their name and date, and restores one, deletes one for good or empties the trash; deleting for good frees the image files no project lists. Components and caches gains Empty the trash, and the command line gains `trash list|restore|purge`.
+- A project whose project.json, tasks.json or images.json is damaged is listed with the name of that file and can be moved to the trash from the Projects page; a damaged file now answers 409 instead of 500.
+- The app now starts when a project's file is damaged; the project is skipped at start, logged, and shown in the list of folders that are not projects.
+- The command line imports polygons and masks (`import shapes`), lists the versions of a type (`versions`) and exports a training set (`export --training-set`) or a version in ONNX (`export --model N`), all through the API (#1588).
+- Each annotation format (COCO, CVAT, YOLO, Pascal VOC, LabelMe, mask PNG) now has one module in `data/formats/` that reads and writes it, and the imports with classes, boxes and polygons share one job skeleton (#1587).
+- Answering suggestions is written once for boxes and for polygons and masks: the checks, the write and the undo in Python, and selecting, answering, Accept all, Retry, Undo, the outline and the level toggles in the interface.
+- The predict, measure, export and bench jobs run their worker through one helper (`ml/core/operation.py`): the spec, the run folder, the caches after the run and the cancel are written once.
+- Every measure names its main metric in `primary` (macro-F1, mAP50, mIoU or the image AUROC), as the comparisons do; a measure written before gets it from its version, and the Models screen reads it instead of guessing from the shape of the data.
+- Removed code nothing used: an unused polygon helper, image filter helpers, a list of image states, a text search helper and a CSS class.
+- After an upload or a folder import that kept masks with their photos, the Data page asks the class of each pixel value of the masks and what the labels are for, then labels the images; the unused `ml/sam/encode` and `ml/self-check` routes are gone (#1582).
+- Classification fine-tuning lives with classification learning (`ml/learning/finetune*.py`), the parts every type shares (`finetune_choice`, `finetune_data`) in `ml/core/`, and the run folder of a job in `ml/core/run_folder.py`.
+- Train, Label and Help explain more in plain words: the licence of the DINOv3 weights reads "DINOv3 License" instead of its raw id, the Check labels count and the Shift+N hint have a tooltip, the way filters (Fine-tuning) have one, and Help lists fine-tuning, embedding, Check labels and Shift+N under Terms used in the app (#1578).
+- The `export` command has `--reference` to also export the boxes kept to measure, like the checkbox in the app.
+- After an import, the Data page opens on the images instead of the tab of the last visit.
+- The Data header now says how many images are kept to measure next to the labeled count, so the numbers add up.
+- Train and the version screens use plain words: the method, augmentation and how-it-decides choices have names instead of ids, a run names its network by its label, a run started by you says so, and the macro-F1, recall and McNemar texts say what they mean.
+- The import report now lists the duplicate and the ignored files with the reason, as it does for the refused ones, and the "See refused files" button no longer overlaps its tile on a narrow window.
+- Overview, Label and Models no longer say "About 0.0 images a day" when nothing was labeled in the last 7 days (for example right after an import): the pace line shows only when there is a pace.
+- The advice on the fine-tuning row of Models says the wanted verdict once, in lower case inside the sentence, and adds the current verdict only when it is another one.
+- The manifests of the fine-tuning and matching families say "checking examples" ("exemplos de conferência") instead of "validation", in pt and en.
+- After the app restarts, a fine-tuning that goes again shows no epochs of the first attempt (the status line says "Preparing" until the new one starts), and a stopped run that was restarted no longer says it still makes one version.
+- The COCO export of a polygon that crosses itself gives the pixels it fills as `area`, no longer 0.
+- The help of the Pascal VOC export says that `difficult` and `truncated` are 1 for a flagged box, as the files hold.
+- The detail of a run by example in Runs no longer talks about epochs and checking examples, and a detection run still going is named by mAP50 instead of Macro-F1.
+- The server answers /favicon.ico with the icon of the application, so a page load no longer logs a 404.
+- The status line by Train names the step of a run by example (reading the images, finding boxes, measuring) instead of staying on "Preparing".
+- The hint of the empty Data page of a detection or segmentation project names the button it has ("Import images with boxes", "Import images with polygons or masks") instead of the import of a labeled dataset.
+- The preview of an import with polygons or masks counts only the regions the import keeps, and the images it can mark complete, not the ones the import then refuses (outside the image, too thin, a run-length of the wrong size).
+- The terminal `learn` now runs a learn round of boxes and shapes (`--type detection` or `segmentation`, with `--family` and `--variant`; the smallest family that matches by example by default) instead of being refused.
+- The example project now keeps enough images to measure: its sample is spread over the whole archive, teaches 20 images per class and keeps 80 to measure, so the first version is measured instead of ending in "Not enough data". Overview no longer says only "Up to date" when the current version has no measure: it says so and opens Evaluate.
+- pt: "Aprender de novo cria a m{next}" uses the feminine article, as every other text about a version (#1516).
+- Smooth scroll in Runs, the progress bar of Check labels and the Learn-again switch now follow the reduced motion setting of the system.
+- Settings, Geometry checks: the three fields sit on one line at 1440 px even when a label wraps to two lines.
+- On a phone, the info button of Learn again, the breadcrumb links and the link buttons (See all runs, Manage classes) are at least 24 px high (#1513).
+- Progress bars of Overview, Data, Label and the text search have an accessible name (#1512).
+- Label: Tab no longer traps the keyboard on the image; it walks the boxes (or suggestions) and, at the last one (the first, with Shift), moves on to the next control (#1511).
+- "Leave out difficult objects" in Evaluate now also works for polygons and masks. A polygon flagged Difficult is not
+  counted as a miss or in n, a mask that matches only it is ignored, and in regions its pixels are not counted; the
+  measure reads the saved choice, says how many objects were left out, and a version measured with the other choice
+  offers **Measure again**.
+- Settings > Shortcuts no longer lets a shortcut be remapped to a single letter (A–Z): on classification Label every letter starts the class search, so the letter is refused with the reason (#1502).
+- A shortcut that is a two-key sequence (for example "g d") can again be remapped to a letter: only a shortcut of a single key press clashes with the class search on Label (#1502).
+- Settings > Shortcuts now also refuses a key that the Label page already uses (a digit, a tool letter such as S, Shift + 1 to 3 for the flags, the review keys), and names that command; the fixed keys of Label are listed once, in one place that Label's own keyboard reads too.
+- Every button in a dialog is at least 44 px high on phones (under 768 px); the desktop size is unchanged (#1492).
+- Settings no longer scrolls sideways at 375 px: long component names, ids, folders and the API address now wrap inside the Components and caches, Templates and API address cards (#1481).
+- A fine-tuned classification version now turns the saved Likely target into its own level, on its images kept to measure, like the memory and anomaly rounds; its card keeps `likely_level`, and Evaluate says when the target could not be reached.
+- The Likely level kept in Evaluate is now used: it is kept as a target share right, and the next classification or anomaly version turns it into its own level on its own images kept to measure and sorts its suggestions into Likely, Uncertain and Don't know with it. When no level reaches the target or the version has too few images kept to measure, it keeps its own level and Evaluate and Label review say so; each version card says which level it used. "View as a table" on the Likely level card and the learning curve is 44 px tall on phones.
+- A closed dialog is now removed from the page right away, also in browsers (like the built-in one of the desktop app) that do not fire the close event.
+- The training-set split now gives every part at least one image of each class that has 3 or more images, also on tiny sets and with the images kept to measure included, and the preview says plainly when a class cannot be spread.
+- Curation: on a wide window the map fills the room left under the head, the checks and the toolbar, so the whole map and its zoom buttons show without scrolling (at least 480 px high).
+- Phone: the gallery size buttons (S, M, L) and the Import, Export, Trash and Learn buttons of Data are 44 px tap targets.
+- Curation gallery: a cluster or region opens with all its images ticked, so the bar count matches what is shown; Space takes one image out of the group or puts it back, and the bar acts on the ticked images.
+- The Curation action bar is Label N, View images, a Role menu (Use to teach, Keep to measure), a More menu (Send to review, Open in Images, Save as region, Create tag) and Exclude N in red.
+- Each button and menu item has a one-line help; an item that would change nothing is disabled with its reason, and one that changes only some images says how many ("3 of 10 change").
+- "Ensinar com estas" is now "Usar para ensinar", and Save as region moved from the Regions panel to the More menu.
+- With the clusters hidden, the empty selection line no longer mentions clusters.
+- Clearing the selection with × or Esc also hides the bar when an image of the old selection was still ticked in the grid.
+- UX.md describes the whole Curation window: the side column, the widths from a phone to 1920 px, the phone bar with More actions, and a table of the map shortcuts that matches the ? of the map.
+- UX.md calls Views Saved filters and describes the tooltips, the help on top and the empty states of Tags and Saved filters; its list of words adds gallery, saved filters, Show clusters, Select and Exclude.
+- The pt guide has a section on the Curation window (checks, map, side column, action bar, gallery, widths and the map shortcuts) and on Tags and Saved filters.
+- Curation has a full-screen gallery of a cluster, a region or the selection. It opens from View images, a double click on a cluster, Enter on a cluster button or region, or Show images in a region's menu.
+- The gallery head has the role chips (Taught, Kept to measure, Unlabeled), the sizes S M L and Back to map. Its bottom is the same action bar as the map, and it shows two columns on a phone.
+- In the gallery, a click or Enter opens the lightbox, Space ticks an image, the arrows, Home, End, PgUp and PgDn move, [ and ] change group, and Esc gives the focus back to the group's button.
+- A click on an image in the selection grid under the map opens the lightbox.
+- On a wide window (1440 px and more) Curation shows the checks as one compact row of chips, the map fills the width and the height of the window, and a side column holds the cluster buttons, the regions and the selection line.
+- From 1100 px the map fills the height of the window, never below 520 px; stacked, it stays a square.
+- On a phone the checks wrap as chips, so the page never scrolls sideways.
+- On a phone the action bar stays above the bottom bar with Label, View and a ⋯ menu, More actions, that holds Role, More, Restore and Exclude.
+- The Curation map shows a crosshair on its whole frame for every tool, Pan included and while dragging.
+- The hover tip keeps 16 px from the pointer, away from the nearest edge, so it never covers the crosshair.
+- In Edit shape the handle under the pointer grows and gets a ring.
+- The Curation map toolbar is one row of three groups: tools (Select, Box, Lasso, Pan with one-line tooltips), Colour by, and Fit to view with a Map options menu (layout, Recompute map, Install UMAP layout).
+- The canvas has floating Zoom in, Zoom out, Fit to view and Map shortcuts buttons; V, B, L, H, Space, 0, +, − and ? work while the map has the focus.
+- Clear selection leaves the toolbar and becomes the × at the start of the action bar (Esc still clears).
+- The Curation map has a Show clusters switch (on by default, remembered per project, C on the focused map).
+- Off, the map hides the hulls, the cluster numbers and the cluster list, Select picks points only, and a line says to draw a region on the clean map.
+- Views on Data is now Saved filters (pt: Filtros salvos). Its tooltip says what it does, its panel starts with what a saved filter keeps, and with none yet it says how to make one.
+- The Tags filter and the Tags button of the selection have a tooltip; the Tags panel starts with what a tag is, and with no tag yet it says to select images to tag them.
+- The Regions help of Curation says a region can become a tag to use in the filters.
+- On a phone the Tags and Saved filters panels open under the filter row, inside the screen.
+- The Regions panel of Curation no longer shows a stray "null" line, and in pt the Data tab reads "Curadoria".
+- A tag name with ";" is refused with a clear message, so the tags column of the CSV export can always be split.
+- The busy message no longer repeats a reason when two jobs have the same words (#1411).
+- On a phone the Label queue slides over the pinned image, so its filter row (+ Class and the Tags chip) is always in reach; its Tags panel opens upward, above the bottom bar.
+- Renaming a tag that is chosen in the Tags filter (Data or Label) keeps it chosen under its new name, instead of a stale name with 0 images.
+- Curation grid: each thumbnail has a chip of its finding, a line above the grid names the scope and where the selection came from, and the empty selection links each check that found something (#1393).
+- Curation health lists: each slider has a line with its limit and the number of images found at that value, and shows as many decimals as its step (#1392).
+- Curation: Exclude all but one keeps a taught image when the group has one, then one kept to measure, then an unlabeled one, and the card shows the kept image first (#1391).
+- Curation map: Cancel of Edit shape and a too short lasso leave no stale drawing; new regions take the class colours in turn and their names no longer cover each other (#1389, #1394).
+- Curation map: the theme colours written with light-dark() (selected, surface, text) are resolved before the canvas uses them.
+- Curation regions: an excluded image stays listed in its region with the Excluded state and is counted apart, and a region made into a tag says "Tag: name" (#1388, #1393).
+- Curation on a phone: every tap target of the tab and the tabs of Data are at least 44 px, and the Regions panel says regions are drawn on a larger screen (#1387, #1393).
+- Curation: the arrow keys, Home and End move between the clusters of the list, and Esc on the map or the list clears the selection once no draft is left (#1386).
+- Curation: a new region is named "Region N" in the language of the screen (the name field starts with it), also when the field is left empty or the region is made from the selection (#1385).
+- Curation: a scope change keeps in the selection only the images of the chosen task and says how many left it; the selection line has singular forms ("1 selected", "1 class") (#1384, #1390).
+- Curation before embedding: the panels and the map offer **Embed the images** (with the consent step for the weights), and Leaks, Duplicates and Similar say Not run until their groups exist (#1383).
+- Label: on a short window or a zoomed page the picture keeps a floor of 60% of the window height (at least 320 px) and the page scrolls instead of collapsing it to a strip; the option strip of shapes gives its spare row to the picture on a short window.
+- Change type in the project menu and in Settings puts another annotation type in place of one with no labels, suggestions or versions, keeping its classes.
+- Projects: no annotation type is ticked when the New project dialog opens; Enter without a type moves the focus to the types instead of creating a classification project.
+- Data: Show everything brings every image back and clears the filters, the segment on screen pressed again shows everything, and Back returns to the segment before.
+- New anomaly family ano-embedding: the DINOv3 class token of the whole image, nearest Normal image, for defects of position and layout that the patch families miss (experimental).
+- MuSc: the threshold now comes from the Normal images scored in the same pool as the images to suggest, so the scores of a larger pool are no longer all below it (every image used to get a defect share of 0).
+- Anomaly: when the scores of at least 3 labelled Normal and 3 labelled defect images overlap (AUROC under 0.7), the version card says these defects are not told apart yet and points to the Classification type; docs/models/anomaly.md gets a section on defects of position with the measured AUROC of each family.
+- Train (anomaly): the reason Learn is off names the Normal images the chosen family needs; the Learn button of Data and Label uses and names the family and size chosen in Train; Reset to defaults appears only when something differs and says it restored them; the Learn button and the device control fit the side column.
+- Label shows the suggestion of an image listed in Suggestions to review even when the same image was opened before it had one.
+- Label: the header wraps instead of letting the progress text overlap the job picker or cutting off Keyboard shortcuts.
+- Data and Label: **Change version** in the model line opens a small picker of the versions with their measured score and the current one marked; choosing one runs the same Make current dialog, so an earlier version writes the suggestions again without learning again and no label changes, and the line says when the suggestions come from an earlier version than the latest (#1359).
+- Data opens with a shorter header so the images start higher: the counts share the line of the title, the box of the version starts closed as one summary line, the reason of a disabled Learn button and the "Learn first" hint take one line, the filters, Select all shown and the count are one row from 1100 px, and the line about images kept to measure is one line that can be closed while nothing is kept to measure (#1358).
+- On Data a clean import report leaves the page after ten seconds for a toast at the bottom corner, so the images start higher; Details brings it back, and a report that needs a look stays in the page (#1358).
+- Label fits a 1440 x 900 window with a segmentation image and suggestions to review: the header and the review filter are one row each, the order explanation opens under the "?" instead of in the page, the suggestion slider and the Likely and Uncertain toggles stay on one row, and the image name shares the row of the state strip on a wide stage (#1358).
+- Data: once every shown image is selected, Select all shown becomes Clear selection instead of turning disabled.
+- A mark of state on a thumbnail of Data explains itself on hover and to screen readers: the state, what it means and the count of boxes or shapes, so the empty circle with 0 reads as an image marked complete with nothing to draw.
+- The image viewer of Data has Open in Label: it opens the Label screen on the task of the image, with every image listed and that one selected. The viewer itself stays read-only.
+- The image viewer of Data draws the label of the image over the picture for every type: the class of a classification or anomaly image as a chip, the boxes with their class names, the polygons and masks of segmentation. A Show labels check in its head hides the drawing and is remembered.
+- Queued learnings in Runs say their place in line, phone cards show family and size, and the Train card moves on to the next training when the one it follows is removed.
+- Segmentation: new experimental family `sem-finetune-segformer` fine-tunes a SegFormer (B0, B1 or B2, ADE20K weights, `transformers`) on all your masks, the sibling of `sem-finetune-unet` with the same parameters, tiles, warm start and ONNX export; install it with the new extra `segformer`. Its licence is research only.
+- New detection family det-finetune-deimv2: DEIMv2 Atto, Femto, Pico and N (0.5 to 3.6 M parameters) fine-tuned on all the boxes of a project, with the model code vendored under its research-only licence, ONNX export and the ONNX Runtime check.
+- Search images by text, backend (#1331): `GET/POST /api/projects/{id}/search/text` ranks the images of a project by the cosine between a short text and their stored embeddings of SigLIP 2, Perception Encoder Core or TIPS (no language model), and `GET .../search/text/options` lists those backbones. Missing image embeddings are computed once by the embed job's code and the text once by the new text worker, in the queue; the text towers are pinned in `ml/search/text_towers.json` and downloaded only with consent. The `openclip` extra now also installs `transformers` (the tokenizer file of SigLIP 2).
+- Data: search the images by text (a box in the Images toolbar and in Curation) with SigLIP 2, Perception Encoder Core or TIPS; the ranked images are the ids filter in Images and the selection in Curation, the line under the box follows the queued job, and a short note says it finds what the backbone knows and works best on natural photos.
+- Docs: the reasons for the networks left out no longer cite a research or non-commercial licence; DEIMv2, SegFormer, MobileCLIP2, AIMv2, C-RADIO, EdgeSAM and Sapiens are re-judged on cost, results and value, and an "LLM chat: not recommended" entry is added to the possible future tasks.
+- Evaluate for boxes has the option "Leave out difficult objects" (off by default, remembered per project). When it
+  is on, a reference box flagged Difficult is not counted as a miss and a box drawn on it is not counted as wrong;
+  the measure, Compare and By group follow the choice and say how many boxes were left out.
+- Importing and exporting boxes and polygons keeps the Occluded, Truncated and Difficult flags: Pascal VOC
+  (`difficult`, `truncated`, `occluded`), COCO (`iscrowd` reads as Difficult; `attributes` on export), CVAT XML
+  (`occluded` and attributes) and LabelMe (`flags`). The import preview and report count the boxes by flag instead of
+  saying the marks are ignored, and a COCO crowd box is imported as a Difficult box instead of being refused.
+- Boxes and polygons can carry the flags Occluded, Truncated and Difficult: three check boxes under the rows of
+  the Shapes tab, `Shift + 1`, `Shift + 2` and `Shift + 3` on the selected object, and one-letter marks on the rows.
+  The flags are stored only when on, so existing labels load unchanged, and they never change what a model learns.
+- Progress, Label and Train now use the labeling goal: Overview and the Label header add the pace of the last 7 days and the time left at that pace (an estimate, from 20 labels), the Label header says how many classes are under the goal, and Models > Train shows the same as a quiet note that never blocks Start.
+- Overview has a new card, Progress: for each class the labeled images, a goal (10 per class, you can change it), a bar and how many are missing; the classes under the goal link to Label on that class.
+- Command line: `continuous-learning projects list` and `projects create` call the API from the terminal (the running server, or the app started for the command), with `--json`, `--port` and exit codes; Settings shows the address of the API (#1326).
+- Command line: `import` (images, a labeled folder, boxes), `learn`, `measure` and `export` run from the terminal through the same routes and jobs as the app, with progress on stderr, `--json` and an exit code of 1 when a job fails (#1326).
+- Label (boxes): Copy previous places the boxes of the nearest earlier labeled image on this one as the person's own, selected and not saved until they edit, mark or keep them; one Undo takes the whole copy back (Shift + D, Info tab line).
+- Label (polygons and masks): Copy previous works in the segmentation types too (a mask is read from its stored PNG and saved with the copy), and Copy some copies only the objects ticked in a list or only one class, for boxes and shapes.
+- A command palette (Ctrl or Command + K, or the search button of the top bar) finds projects and commands by name and runs them; every shortcut now has a name in one registry shared by the palette and the `?` list, and Label's Copy previous (Shift + D) and Copy some (Shift + S) are in both.
+- Command palette: it also finds the classes of the open project (they open Data on that class), images by file name, and the actions of the page (Learn and suggest, Import, Export).
+- App settings > Shortcuts: change the key of a shortcut (by physical key), see which command already has a key, and reset one key or all; the changes work at once and stay in the browser.
+- Label: geometry checks (tiny, duplicate, nested and edge-cut boxes, self-crossing polygons, masks in many bits) as pure functions, with an endpoint that lists the issues per image and an "Ignore this" remembered per object; no label is ever changed.
+- Geometry checks in the app: a strip under the boxes and masks editor with Fix and Ignore this, an Issues filter in Label, a Geometry issues chip in Data, the count in the COCO, YOLO and CVAT import reports, and the thresholds in the project Settings.
+- Import and export LabelMe JSON, one file per image: `rectangle` shapes for boxes and `polygon` shapes for polygons, the image found from `imagePath` or next to the file with no `imageData` needed, circle, line and point shapes refused and listed with their reason; the format is `labelme` in the API (part of #1321).
+- Add Pascal VOC and LabelMe to the import and export dialogs of boxes (and LabelMe to those of polygons) with a hint of the layout each expects, say how many VOC boxes are marked `difficult` or `truncated` in the preview and the report, list the unreadable LabelMe files in the polygon preview, and name the format in the import report (part of #1321).
+- Import and export Pascal VOC XML for boxes: one file per image, the image found next to it, `difficult` and `truncated` counted as ignored in the preview and the report, and the same mapping, report and "kept to measure" choice as COCO, YOLO and CVAT; the format is `voc` in the API (part of #1321).
+- Evaluate (classification and anomaly): `GET .../types/{type}/models/{n}/coverage?target=` draws the coverage of the Likely level from the answers a version kept: for each candidate level, how many images kept to measure are answered Likely and how many of those are right, with an interval and `n`, plus the level the version has now; `target` (for example 0.95) gives the lowest level that surely reaches it, or says it is not reachable. Below the floor it says `not_enough_data` and gives no curve; a level backed by fewer than 10 answers carries no percentage.
+- Evaluate (classification and anomaly) has a **Likely level** card: a chart of the share of images kept to measure answered as Likely against the share of them that are right, with the interval band, the level now and a table; "I want 95% right" gives the level that reaches it or says it is not reachable with the images kept to measure; **Use this level for the next round** keeps it as a setting of the version (`PUT`/`DELETE .../models/{n}/likely-level`), shown in Train and Label review. It creates nothing by itself and never makes a version current. Below the floor the card says "Not enough data" and draws no curve.
+- Models > Compare has a **Compare by group** section under the verdict: the two versions measured by tag, import batch or, for boxes and masks, object size on the images both answered, with each interval and **Better in**, **Worse in** or **No clear difference** per group (closes #1319).
+- Evaluate has a **By group** section for every type: the measure of the version shown split by tag, import batch or, for boxes and masks, object size (cut-offs written), with "Not enough data" below the floor, **Much worse** and a **Show the errors** link that opens Data on that group's wrong images kept to measure; the anomaly type is split too, on the image AUROC, and a link with image ids now filters the first page of Data (part of #1319).
+- The measure of a version can be split by tag, import batch or, for boxes and masks, object size (`GET .../models/{n}/groups?by=`): per group `n`, the metric of the type with its interval, "not enough data" below the floor, and `much_worse` when a group is clearly below the rest, on the images kept to measure only (part of #1319).
+- A whole project can be written into one archive (`.zip`): a manifest (format version, app version, counts), classes, labels with their provenance, the images kept to measure, tags, versions and run logs. Local paths and the user name are left out, and an existing file is never overwritten.
+- A project archive can also carry the original images (with their masks) and the weights of the versions, each by choice; the manifest lists the licences of the weights, and embedding caches are never included.
+- A project archive can be imported as a new project, as a job with Cancel: the manifest and the hashes are checked first, an existing project is never overwritten, ids are remapped without collisions while version and snapshot numbers are kept, and the report says what was restored and what was skipped. A damaged or newer-format archive is refused and changes nothing. Exporting a project also runs as a job with Cancel.
+- Projects: **Export project** in the menu of a project (a folder, the images and the weights of the versions as options, the licences of the weights listed) and **Import a project** in the header. Both run with a progress card and Cancel; the report says what was written or restored and what was left out, notes the images a file without images leaves missing, and a refused or damaged file says why.
+- Data > Export: a "Training set" dialog with the shares, the seed, stratification, grouping and the images kept to measure, a live preview of images per part and per class that warns when a class has fewer than 3 images in a part, and the format of the type; the export runs in the queue.
+- Models > Versions: "Export the data of this version" writes the images a version learned from in train and the images it was measured on in test; new versions keep the ids of their check images for it.
+- Data export: a classification training set written as train, val and test class folders with a manifest.json (seed, classes, counts, app version and a sha256 of each part's file list); the same seed and labels give the same files.
+- Data export: a training set of boxes written as train, val and test in COCO (annotations.json per part) or YOLO (images and labels per part, with data.yaml), with the same manifest and hashes.
+- Data export: a training set of polygons and masks written as mask PNGs per part (class of each pixel or each object), and an anomaly training set in the MVTec AD layout (good and defect folders, masks in ground_truth), with the same manifest and hashes.
+- Data export: a training set split into train, validation and test (stratified by class, near-copies and import batches kept in one part, fixed seed), with a preview of the images per part and class that warns when a class has fewer than 3 images in a part.
+- Check labels covers boxes, masks and anomaly: C confirms after the last edit is written, a label change clears Checked at once, and Overview links straight into the check pass.
+- Label (classes) gets **Check labels**: it walks the labeled images not checked yet (all, flagged, or one class) with "12 of 80 checked"; C confirms and opens the next image, a class key changes the label and checks it, Shift + M flags it, with Undo; Overview counts the labels not checked yet and the flagged images with links to the filtered grid, and Evaluate says when images kept to measure are flagged (#1316).
+- Images can be flagged with an optional one-line note and their labels marked checked with the time (`POST /projects/{id}/flags/add|remove`, `POST .../types/{type}/checked/add|remove`, counts in `GET .../types/{type}/marks`); the image list filters by `flagged` and `checked` and carries each image's `flag` and `checked_at`. A change to a label clears its check and keeps the label history; flags and checks never change what a model learns or measures (#1316).
+- Label flags the image on screen: a **Flagged** badge beside its name, a **Flag** section in the Info tab (optional one-line note, when it was flagged, **Unflag**), a **Checked** row with its time, and **Shift + M** to flag from the keyboard; the flag controls are 44 px tall on phones (#1316).
+- Data flags images to look at again: a **Flag** button in the selection bar (with an optional one-line note, and **Unflag**), Flag and Unflag in the viewer, a **Flagged** badge on the tile with the note in its tooltip, and the filter chips **Flagged**, **Checked** and **Not checked** with their counts (#1316).
+- Image tags, storage and API: tags per image, listed with counts, added, removed and renamed (`/api/projects/{id}/tags`).
+- The CSV export (`labels.csv`) gets a `tags` column when some exported image has a tag (the tags of an image joined by `;`); COCO, YOLO and CVAT exports ignore tags.
+- Data shows image tags as a compact chip on each tile, edits them from the selection bar and the viewer, and filters the grid by any or all of them.
+- Label filters its queue by tags together with the state and the class, and its Info tab adds, removes and renames the tags of the image; in Portuguese a tag is now called "tag" (#1315).
+- Filters of the Data page can be saved as views with a name, listed, renamed and deleted through the API (#1315).
+- Data saves its filters as named views from a Views menu next to the tag filter: apply, rename, delete with Undo, and restore from the address (`?view=`) (#1315).
+- Fine-tuned detection and segmentation versions now predict, measure and export with their own weights, so the pretrained weight they started from can be cleared with the unused ones; a new training downloads it again.
+- Deleting images in Data offers Move to trash (the default, recoverable from a Trash view with labels and suggestions kept) or Delete for good; the trash can be restored, partly deleted or emptied, and every change is refused while a job uses the project (#1308).
+- Data has a Curation tab: tiles for leaks, duplicates, similar images, possible mislabels, unusable, odd, dark or bright and blurry images, diverse picks and excluded images, each opening its list with a scope by task, sliders for the health limits, and an action bar to label, send to review, keep to measure, teach with, exclude or restore a selection (first screen part of #1307; the similarity map follows).
+- Images can be excluded from a project without deleting them: an excluded image stays with its labels but is hidden from learning, measuring, counts, queues and exports, is listed under `image_state=excluded`, and can be restored (first step of #1307, no screen yet).
+- Curation finds duplicate and similar images from the stored embeddings and flags leaks (a group of near-copies that holds an image taught and an image kept to measure); the embed job writes the groups and `GET /api/projects/{id}/curation/findings` reads them with the current roles (second step of #1307, no screen yet).
+- Curation can check the health of the images: a job decodes each image once and `GET /api/projects/{id}/curation/health` lists unreadable, missing or changed files and tiny, odd-shaped, flat, dark, bright or blurry images at thresholds the caller moves, never excluding anything by itself (fifth step of #1307, no screen yet).
+- Curation can list the labelled images whose class disagrees with a confident prediction from the stored embeddings (a vote of the nearest labelled images and a cross-validated head, never counting a near-duplicate as a neighbour); `GET /api/projects/{id}/curation/label-check` for classification and anomaly (third step of #1307, no screen yet).
+- The Curation tab has the similarity map (click, box, lasso, pan and zoom, clusters and their list, colour by class, task, role or copies, PCA or UMAP with an install of the better layout) and the Regions panel: regions are saved selections that keep their images, can be renamed, recolored, reshaped, redrawn on a new layout, turned into a tag and deleted with an undo (second screen part of #1307).
+- Curation has the backend of the similarity map: a deterministic PCA layout and clusters from the stored embeddings, UMAP in the ML Python when `umap-learn` is installed (PCA otherwise, and the map says so), a scope by task, and the embed job no longer embeds excluded images (sixth step of #1307, no screen yet).
+- The Overview shows one line, when groups of near-copies cross images taught and images kept to measure, with a link that opens Curation; the README and the Portuguese guide list Curation and the trash for images (last part of #1307).
+- Curation can pick diverse images to label next from the stored embeddings (farthest from the taught images and from each other, one per near-duplicate group first), before any model exists, and excluded images now count in no group (fourth step of #1307, no screen yet).
+- Curation can save named regions of the similarity map with the images they held, their outline, colour and scope; the saved images do not change when the layout does, a region knows whether it was drawn on the layout of now, deleting one can be undone, and the selection takes regions (backend of the regions of #1307; the screen follows).
+- Curation has the selection API (a page and a summary for a list of images or a cluster of the map), a review queue, a confirmed role switch (keep to measure or teach with), and a flag on the measure of versions made before the excluded images or the roles changed; the learning fingerprint includes the excluded images; and the better map layout (`umap`) can be installed through the same extras job (seventh step of #1307, no screen yet).
+- A fine-tuned classification version no longer keeps its downloaded pretrained weights from being cleared, and a new setting in Components and caches (off by default) clears the weights no version needs after each learning; deleting a project for good now also removes the image files only it listed and its patch grids (#1305).
+- The model docs now list, per task, the networks the app uses and the ones it leaves out with their reasons, and docs/models/README.md has a section on possible future tasks (pose, oriented boxes, panoptic, counting, OCR, depth, similar-image search).
+- The rest of the Label selectors that were written in more than one stylesheet now have one home, with their `@media` and `@container` variants next to them: the class picker rules of `.label-classes` in `label-panel.css`; `.label-toolbar` in `label.css` (its phone, narrow-bar and touch rules come from `label-responsive.css`, `label-side.css` and `label-shapes.css`); the frames of `.queue-item` in `label.css`; `.review-levels` and `.chip-level` in `label-side.css`. Two rules of `.label-classes .picker-list` in `label-responsive.css` are removed: `label-side.css` set the same property later with the same weight, so they never applied. No computed style changes at 1440, 768 and 375 px.
+- Each of these selectors is defined in one stylesheet, with its `@media` variants next to it: `.btn-link` in `app.css`; `.label-classes` in `label-panel.css`; `.label-toolbar`, `.label-work`, `.label-name` and `.queue-item` in `label.css`; `.review-filter`, `.review-order`, `.review-order-select` and `.review-levels .chip-level` in `label-side.css`; `.class-add` in `projects.css`; `.facts` in `models.css`.
+- The `.facts` rules of `projects.css` are removed: they were fully overridden by `models.css`, so no computed style changes.
+- The retry button, the four verdict sentences, "Open Label" and "Next step" each have one text key instead of several copies, and the compare panel and the model picker share one verdict map (part of #1301).
+- Selecting the next or the previous box, shape or suggestion with Tab goes round the list through one shared function, with no change in behaviour.
+- `CLICK_PX`, `DENSE_FROM` and `UNDO_TOAST_MS` of the Label screens are defined once, in `components/label/label-config.js`; the box outlines keep their own threshold under the name `DENSE_BOXES_FROM`.
+- The remembered choice `import_folder_masks` is spelled once, in `folder-dialog.js`, and the labeled-import and add-files dialogs import it.
+- The anomaly file names the server reads now come from `ml/workers/_common.py`, one `normalise` serves the workers and `dinomaly` takes its phase name from there too.
+- `kill_tree` is defined once, in `ml/core/runner.py`; the install of an extra calls it with the pid of pip.
+- The YOLO `label_path` is defined once, in `data/formats/boxes.py`, for boxes and shapes.
+- `ACCEPTED = 202` is defined once, in `web/api/deps.py`, and every route that starts a job imports it from there.
+- The visually hidden rule `.sr-only` and its undo `.sr-only-reset` live once, in `app.css`; the labels that are always hidden (the legend toggle word below 768 px, the scope field label of the Label screen) share that rule instead of a copy of it.
+- The "and N more that are not listed" line of the import and report lists, "To label" in the Labels card, the "All projects" link and "Project not found" each read from one text instead of two or more copies.
+- Internal: the anomaly worker file and phase names and the ONNX export constants are defined once in `ml/workers/_common.py`, the mask IoU once in `_instances.py`, and `ins_finetune.py` uses the average precision of `_det_metrics.py` (part of #1301).
+- Model options: "Images with no right side up (textures, parts, top views)" replaces "Images have no orientation", the averaged copies list says "4: the 4 rotations" and "8: rotations and mirror images" (manifest key `x-enum-labels`), and "Keep images to measure" accepts a typed share from 5 to 90%.
+- The language (EN | PT) and the theme (one button cycling System, Light and Dark) are direct controls in the top bar; under 768 px they stay in the menu.
+- Label: First and Last join Previous and Next in one navigation cluster with a position field (`|< < [3 / 15] > >|`); Home and End are the shortcuts, and typing a number then Enter opens that image.
+- Label: the progress bar of the header fills to the labeled share in every annotation type, including images marked as having no object.
+- In Models > Runs, clicking the name of a run opens its card: it is selected, brought into view and its title takes the focus.
+- The Data empty state and the "Import a folder" dialog point to "Import a labelled dataset" when the folders look like one folder per class, and the Evaluate empty state explains that it needs images kept to measure and how to get them.
+- On the Overview, the "Labels" title is above its card, like "Classes", so the two cards line up.
+- Models > Runs lists the learnings still in the queue, with Remove from queue; the waiting Train card has it too.
+- In pt, the Models screens keep head, epoch and the family group names (Efficient CNNs, Distilled, CLIP-like) in English.
+- On a segmentation project, the learn button of Label and Data opens Models > Train instead of failing, and the failure of a learning can be closed.
+- Label: the bottom bar wraps instead of cutting Mark complete when it is narrow (a narrow window or a wide side column), its secondary buttons turn icon-only by the bar's own width, and the disabled More actions button says why in its tooltip.
+- Every control of a toolbar row of the image grid (segments, filter chips, selects, search box, small buttons) has one height and one vertical centre, and the chosen segment no longer changes width.
+- Every path field of the import dialogs has a Browse button that opens an in-app picker of folders and CSV, JSON or XML files, served by a read-only listing of one folder at a time; typing a path still works.
+- The Label screen no longer says the model has not suggested anything while images hold suggestions of a deleted version, and the pt "go to Learn" button is in Portuguese only.
+- Models > Versions has an action to clear the downloaded weights no version uses; the weights a version uses are listed and stay, and nothing is cleared while a job runs (closes #1278).
+- Deleting a project can also delete its trash copy, its embeddings and thumbnails and the downloaded weights no remaining version uses (an option in the delete dialog, off by default, with the space it frees); Components and caches now shows the folder of each cache and of the trash (#1278).
+- Suggestions whose version no longer exists can be cleared from the Label screen: the line of the model in
+  Suggestions to review says so and offers Clear suggestions, which asks first and never changes a label.
+- Deleting a version removes the suggestions it wrote that still wait on the images (every annotation type);
+  labels never change, and the delete dialog says how many images lose a suggestion.
+- The delete dialog of a version counts only the unlabelled images that lose a pending suggestion.
+- When no version is current, the refusal to run a version again says so instead of naming a missing
+  version, and a version card says when the suggestions on the images come from another version or from none.
+- When every suggestion is reviewed and images still wait to be labelled, Label offers "Show To label", not "Include images kept to measure" (#1219).
+- The tooltip of the Label progress line and of the class counts in classification and anomaly projects speaks of classes, no longer of boxes and "complete" (#1217).
+- The three levels of a suggestion are written one way everywhere: "Provável: 58 · Incerta: 0 · Não sei: 2" (en "Likely: 58 · Uncertain: 0 · Don't know: 2") on the run card, the version card and Evaluate, with the capital also in the accept-all dialogs and Activity.
+- In the image grid, a file name shown at the top of a tile starts after the selection check, so the check no
+  longer hides its first letters (#1215).
+- Text actions in the page look pressable: "Select all shown", "Show the new images", "Reset",
+  "View as a table" and "Choose another format" are small bordered buttons, and "Manage classes" is a link (#1214).
+- The learning-curve chart of one version is named "Learning curve of 1 version." (pt "Curva de aprendizado de 1 versão."), and the project tiles and the labelling progress sentence also use the singular for one image.
+- The progress bars of learning, the example download and the export now have an accessible name (the line that says what is running), so a screen reader reads "Reading the images, 69 %" instead of a bare number.
+- The phone menu drawer now keeps the keyboard inside it while it is open (the page and the bottom bar cannot take focus behind it), the menu button reports `aria-expanded`, a click on the scrim returns focus to the menu button, and the drawer no longer slides when the system asks for reduced motion.
+- On a phone or a touch screen every button and link reaches the promised 44 px hit area: link buttons, the
+  "Keep some" link, project names, the Learn and auto-learn buttons and the polygon Add, Cut and snap options
+  (#1209).
+- App settings headings use the subheading style of the other pages, and each cache is a heading one level under
+  "Caches" (#1206).
+- The class colour dialog is tidier and easier to use without sight: "Custom colour" now sits on its own line above its field, the 12 palette swatches are named ("Blue (#1f5fbf)") for screen readers and tooltips in Portuguese and English, and closing the new-class colour dialog without a choice leaves focus on the colour button.
+- Adding images asks about masks only when one of the files may be the mask of another, and the option says it in
+  plain words ("Keep mask images with their photos"); five photos dropped on a project with Segmentation get only the
+  task fields (#1203).
+- The export dialog of a project opens at once (the counts of the options arrive a moment later), the menu and the dialog no longer say ImageFolder, the example path is not "tiles", the file columns sit under "What is written" with a plain sentence above, and "The current selection" says to select images in the grid instead of "0 images" (#1202).
+- Detection training no longer says there are no boxes when the images are only In progress: it says that boxes teach the model once their image is marked Complete, and Label says in the Shapes footer and in the tooltip of Mark complete what the mark does (#1200).
+- A fine-tuning run says what its checking examples are ("105 teach the model, 135 are checking examples", with a line that they are not the images kept to measure), and the word "validation" is gone from the run, chart and version texts (#1198).
+- Training a fine-tuned family shows its progress and a Cancel button next to the Train button, and after a cancel the Train screen says that no version was made and the labels did not change (#1197).
+- On a phone, a project with all four annotation types no longer scrolls sideways: the type switcher and the bottom bar fit the screen from 320 px.
+- When the app is restarted in the middle of a training, Activity and the run card say that the job started again, and a job that starts again no longer shows the progress of the run that was cut (#1190).
+- After "Export to ONNX" the dialog shows that it is working and then names the folder and the two files (and says the file was checked); the message no longer only says that the version was exported (#1189).
+- When a labelled import is cancelled while it writes the classes, the report says for how many images the class was set and how many have none yet, and that importing the same dataset again finishes them (#1184).
+- Concepts have one name in the texts: "apagar" (not "excluir"), "treinamento" (not "treino"), a saved result is a "versão m2" (not "modelo m2" or "v2"), the model's answers are "sugestões" (not "predições"), "caixas" (not "bounding boxes"), "pasta de dados" instead of "workspace" in Portuguese, "left the measure" instead of "left the evaluation", the same sentence about the originals in every Export dialog, and the link on Label is named "Aprender e sugerir" like its button. The choices are recorded in docs/UX.md, Words.
+- Every quoted name or button label in the texts now uses the same curly quotation marks in Portuguese and English (no more straight quotes or guillemets), and every ellipsis is the single "…" character.
+- The empty states of Data, Label, Models and Evaluate follow one pattern: a title and a sentence (Data and Label
+  now have a title), a primary button (Models > Runs and Versions no longer lead with a grey one), and the same
+  full-width card (Evaluate is no longer a narrow centred card) (#1181).
+- The project switcher and the "Open" button of a task now have an accessible name that starts with the words they show ("Project name: switch project", "Open Task 1"), so voice control and screen readers match what you see.
+- Each icon has one meaning: "Open Data" shows the picture of the Data section instead of the Import tray, the
+  Label tag and the Settings sliders are drawn as in the sidebar, Activity is a pulse line instead of the reload
+  arrow, and App settings has a gear of its own (#1179).
+- At 320 px Label no longer scrolls sideways (the Learn again on its own line wraps, so Set up is whole) and the bottom bar shows Overview in full on two lines instead of cutting it.
+- On a phone, a long project name in the top bar ends with an ellipsis before the Activity button instead of running under it.
+- Icons follow one scale (12, 14, 16, 20, 24 and 40 px) with one stroke: the sparkle of "Learn and suggest" matches
+  the icons next to it, the "More options" dots are as heavy as the other icons, and dialogs, toasts and class chips
+  close with the X icon of the set instead of the "×" character (#1174, #1176).
+- In Portuguese a new anomaly project (or an anomaly type added to a project) names its first defect class "Defeito", not "Defect", and the import text says "imagem com defeito" (#1175).
+- Every dialog ends its footer with the main button: Close comes first, and the two import previews share one
+  footer with Back at the start and the import last (#1173).
+- The tooltip of the Labeled tab in classification and anomaly projects no longer speaks of a "suggested box": it
+  says "suggestion", as those types have no boxes (#1172).
+- Data > Tasks: the menu of the last task or job opens over the table, so Delete task and Delete job are always visible.
+- Data lightbox: a tall, wide or large image is scaled down to fit the stage, so Close and the arrows stay in view and the dialog does not scroll.
+- Import with boxes: a COCO annotation of an image the file does not list and a box of a category (COCO) or class
+  number (YOLO) the file does not declare are now counted and reported as refused, and no class is made from an
+  unknown number (#1169).
+- Settings draws Annotation types, Classes and the danger zone together instead of inserting the types section a
+  second later, so the class table no longer jumps down under the pointer (#1168).
+- After "Remove from project" the Labeled, To label and To review counts of Data move with the header at once, and
+  the dialog says that the labels of the removed images are deleted with them and cannot be brought back (#1167).
+- "Examples per class" gives every class that number of examples in an import with boxes or with polygons and masks,
+  where an image shows several classes: an image teaches for every class it shows, the rarest classes are served first,
+  and the preview counts the split the same way as the import (#1166).
+- An image kept to measure that is a near-copy of an example a version learned from (same near-duplicate group) is
+  left out of its measure, as the leakage rule says, for every type: the measure of a learning, Measure again, the
+  errors view of boxes and Compare (which leaves out the near-copies of the examples of both versions). The measure
+  counts them (`similar_to_example`) and Evaluate, Versions, Compare and the learn line say how many were left out
+  (#1165).
+- A dataset in the layout of MVTec AD (`ground_truth/<defect>/<name>_mask.png` for `<defect>/<name>.png`) is imported with each mask paired with its image, no longer as Defect images kept to measure (#1164).
+- A polygon whose outline crosses itself (a "bow tie") is kept when it fills pixels, in the import and in the
+  polygon editor, instead of being refused as having no area: its two lobes cancel in the signed area, so a
+  ring under one pixel of it is now filled by the even-odd rule before it is refused (#1163).
+- The import with polygons and masks says how many images teach and how many are kept to measure as the import does
+  (each image counts once, for its rarest class), and the preview of mask PNG files counts each connected part as
+  one region, as the import stores it (#1162).
+- Import with boxes (YOLO): a label file that is not text no longer blocks the whole folder; its image is imported with
+  no box, counted as refused, and the preview names the file (#1161).
+- Import with boxes: when a file lists the same picture (same bytes) under two names, the boxes of both names are
+  joined instead of keeping only the name that sorts first, the report names each extra listing with its box count,
+  and a refused box is listed under the name the file gave it (#1160).
+- A CSV saved by Excel in Portuguese (Windows-1252, semicolons) is now read for a labelled import instead of being refused; a file that is not text gets its own message, apart from the one for an empty file (#1159).
+- A labelled import no longer leaves new classes with no image: a class that no image got (every file of it kept another class or was listed twice) is not kept, and the report names it and says why (#1158).
+- The default test run passes on a machine with a GPU: the tests that checked where an embedding or SAM job runs
+  expect the best device found, and the AnomalyDINO default size is checked on the CPU (#1156).
+- A new project opens on its Overview once it is created, instead of leaving the person on the list; with a single
+  version and none current, the next step asks to make that version current (it named a choice among versions), and
+  the next step and Versions say that until a version is current each new learning replaces the suggestions (#1155).
+- Evaluate says how many Likely answers are right as a count with its share ("58 of them (100%) are right"), draws
+  the learning curve of one number of examples from 0 with round ticks instead of 119, 120, 121, names the axis in
+  words, and ends with one next step (keep more images to measure, make the version current, label more, or
+  compare) (#1154).
+- Activity names a learning "Learning and suggesting" also while it prepares the images or downloads the weights, and
+  shows that step as a small second line under the name.
+- Data: the Legend popover stays inside the window, and closes with Esc, a click elsewhere or when a dialog opens.
+- The test suite passes again after the loading shape change: the placeholder is drawn by a helper of its own (the
+  size rules allow no named function inside another), and the Label page test expects the call that draws it at once
+  (#1151).
+- Data, Label, Models, Evaluate and the project pages show their loading shape as soon as they open, instead of a
+  title on an empty page for the first moment.
+- The Projects list counts the share labeled like Overview, Data and Label do: out of the images a person can
+  label, leaving out the ones kept to measure the model (a project with 240 of 300 images labeled, 60 of them kept
+  to measure, reads 100%, not 80%) (#1150).
+- The rule test of the suggestion levels counts, like the version card, only the suggestions a person can review
+  (images kept to measure are left out), so the suite passes again after #1149 (#1149).
+- "Suggestions made" on a version card no longer counts the images kept to measure, whose suggestions Label never
+  shows (a learning with 60 kept images said 60 there and 0 on Overview and Label); the card now says it counts
+  the suggestions made when the version learned and that Overview and Label count only those still waiting for an
+  answer (#1149).
+- "Keep some to measure" says what the share keeps, with the images per class, while the share is chosen, and warns
+  before anything is kept when a class would have fewer images kept to measure than its measure needs, instead of
+  the person learning it from "Not enough data" after a learning (#1148).
+- Models > Train and the version cards explain their words to a newcomer: the way a version learns says what it does
+  ("ridge: a boundary between the classes"), sizes say that parameters are the size of the network, the maturity is
+  a phrase, the groups describe the image models in plain words, and pt says fine-tuning as the tab does (#1147).
+- Import a folder says how to copy the full path of a folder on Windows, Mac and Linux, the import dialogs and
+  Overview say in one line what a task and a job are, and the labeled import no longer says "ImageFolder" (#1146).
+- The "?" button of the top bar opens help for a first-time user: what the screen on display is for, what to do
+  there, where the next step of the project is, and the loop of the app in five lines, with a button to the keyboard
+  shortcuts; it now shows on phones too (#1145).
+- Right after Cancel on the example download, a comparison or a measure, the button turns into "Cancelling…" and stays
+  off until the job ends, instead of looking unchanged for a couple of seconds.
+- The download consent dialog (model weights and the example project) now says how big the download is, in MB or GB,
+  in Portuguese and English.
+- The question "may this be downloaded?" no longer writes a red 409 error to the browser console and the server log:
+  the app asks for it with a header and the server answers 200 with `X-Consent-Needed`; other clients still get 409.
+- A score where every draw of the bootstrap gives the same number (every answer right, for example) no longer shows a
+  range of no width such as "1.00 (1.00–1.00)": its 95% interval is then the Wilson interval on the number of groups
+  it is counted on (30 of 30 right in 28 groups: 0.88 to 1.00), for classes, boxes, masks, regions and the anomaly
+  AUROC; the measure marks it (`bound: "wilson"`) and Evaluate says so in one sentence (#1141).
+- The label summary of a detection or segmentation type with images kept to measure counts the reference
+  classes from the label index instead of reading every label file, and the Label screen asks for it once
+  while it opens and shows its placeholder until the numbers are in, instead of an empty page. An index saved
+  by an earlier version reads the files of its references once again and is saved with their classes.
+- The card of a segmentation version states its own Likely rule, with the unit it scores (a mask or a region of a class) instead of the text of detection boxes; cards already written keep their text.
+- The Activity panel says which step of a job is running ("Training the model · Predicting the images") and the
+  percentage of that step, instead of a bar that fills up once per step; the steps the app does itself (the
+  download of the weights, measuring, writing the version and the suggestions) are named too, so the row never sits at
+  100% with nothing said. The time left is now counted per step. Every download of weights now reports bytes,
+  click-to-segment preparation and the example download have a name in the panel, and the anomaly families
+  EfficientAD and Dinomaly say they score the images, not that they read the Normal ones, while they predict.
+- A fine-tuning that the app stopped goes on from its last finished epoch when it resumes, with its
+  optimiser, learning rate, batch size and early stop as they were, instead of starting its epochs again.
+- A training, a prediction or a measure that the app stopped goes back to the queue at the next start and goes
+  on where it stopped: it keeps its job, its run folder and the number of its version, skips the images whose
+  file it had written, and goes back once at most. The other jobs still end interrupted, at the time they were
+  last written, and what they left behind (an empty version folder, a run folder) is removed at start.
+- Measure again predicts only the images it measures: on a large reference it chooses the frozen subset of at most
+  300 images before the version predicts, so the job asks for and counts those images instead of every reference
+  image. The measure is the same as before: the same images, the same numbers and the same `subset` record.
+- On the Label screen of a segmentation type, the hints of the progress line, of the Labeled tab, of the
+  In progress chip and of the class counts, and the messages about suggestions left to answer, say
+  shapes instead of boxes.
+- A version keeps the warnings of its training that are meant for the person (a batch halved to fit, the version
+  to start from not used, images that could not be read, a bank that keeps part of the patches), and Models >
+  Versions and Models > Runs say them in words. "Parameters used" shows the batch the training used next to the one
+  asked, for example "4 (2 used)", and a training that resumes with a halved batch says so again. Versions made
+  before keep only the number of their warnings and show none.
+- Overview no longer says "Ready to learn" once the project has versions: while none is current it says "Choose a current version" and opens Models > Versions, and once one is current and nothing is left to label it says "Up to date".
+- The Open Models button of Overview uses the same cube icon as the sidebar and the bottom bar, not the Label icon.
+- "Most useful first" (classification) now draws the last 2 images of each block of 10 at random, in a fixed
+  order by a hash of their id, so the examples of a person who follows it are not only hard images and Likely
+  stays reachable; the order saves about as many labels as before against a random order.
+- Segmentation: a fine-tuned U-Net version (`sem-finetune-unet`) exports to ONNX from its version card, as its
+  family declared; the request used to be refused with `model_not_exportable` and the card had no button. The file
+  gives the softmax of the network with the background plane first, and `model.json` describes the classes in the
+  order of the planes, the preprocessing (squash or tiles, with how the windows slide) and how the application reads
+  the planes of the classes.
+- The classification evaluation tools list each cached extractor as `<fingerprint> (<component> <variant>)` when `--extractor` is missing, and `--extractor` also accepts `<component>:<variant>` (for example `dinov2:vitb14`) when it names exactly one extractor.
+- The test suite passes again in CI: the folder import test expects the `phase` that job progress now carries (#1119), and the Overview next-step test labels every image that can be labeled (#1109).
+- The docs now match the code: the family tables, the components list, the install extras and the ONNX export (which versions export) agree with the manifests, `docs/RESEARCH.md` says for every network its purpose, what was implemented and what was left out and why, and no document names a machine or gives a duration of computation.
+- A fine-tuning that does not fit the GPU memory halves its batch and goes on, with a warning, instead of
+  running many times slower in system memory.
+- The type documents now show how each family measured on public datasets through the application, with the 95 % interval of the primary metric, and point to the results issues.
+- Opt-in GPU tests (`pytest -m gpu`): the device probe and `auto` with a CUDA device, a backbone worker on
+  `cuda:0` against the CPU, and a fine-tuning on `cuda:0` whose weights answer the same on the CPU.
+- The fine-tunes of RF-DETR and D-FINE no longer fail after a few steps with "429 Too Many Requests", and no
+  network downloads compiled code from the Hub without asking: the workers turn off the hub kernels of
+  transformers.
+- On a window narrower than about 1,400 pixels the progress sentence of the Label screen wraps under
+  itself instead of running over its box and the Learn button.
+- The Models screen and the comparison of two versions no longer fail when the versions disagree on more
+  than about a thousand images.
+- A fine-tuning whose batch fits the GPU memory only just, so that each step frees and refills the memory cache,
+  halves its batch after two such steps in a row, with the same warning, instead of running several times slower.
+- The Models screen of a classification type opens without waiting for the comparison of the two newest
+  memory versions again: its verdict is kept until the answers or the reference labels change.
+- The model picker says "masks", not "boxes", for the region and object families that learn by example or
+  come from boxes, and a text key written twice in a language now fails the tests.
+- A training or a learning that runs while the computer sleeps goes on when it wakes up, instead of
+  stopping with "The worker gave no sign of life".
+- Predicting with a segmentation version and measuring it again use the backbone of its variant, as its
+  learning did, instead of the default network of the family with no weights file.
+- The training chart and the best-epoch tile show the measure of the run: mIoU for U-Net and mask AP50 for Mask R-CNN and RF-DETR segmentation.
+- Detection: `det-derived-regions` can follow an anomaly version too: the patch map of the version, put on the scale of its score map (0.5 at its threshold), is cut into boxes for the defect class of the same name; the new parameter `source` chooses regions or anomaly (automatic by default), and the version records its source; fragments smaller than a share of the largest piece of the map are left out (`min_relative_area`, 0.15 by default), and an image whose map stays under the anomaly threshold gets no box (documented) (#973).
+- Internal: the API routes are grouped in folders by area (projects, images, labels, imports, models, system) (#952, #967).
+- Internal: the image routes are split by area (import routes), with their models and views in their own modules (#952, #967).
+- Internal: the label and model routes are split by area (shape labels, comparing versions, version errors), with their models and the views of a label in their own modules (#952, #967).
+- Internal: the learning routes are split by area (learning, suggestions, anomaly maps), with their models and the views of a suggestion in their own modules (#952, #967).
+- The box editor, the review of suggested boxes and the box import dialogs are split into modules of functions over one state object each, in `web/static/js/components/boxes/`; behaviour and look are unchanged.
+- Code: the box screens move to `components/boxes/`, and the box Label screen is split from one 2,000-line closure into a 61-line `box-screen.js` and eleven modules of functions over one state object; no change in behaviour.
+- Code: the Data page (`components/data-library.js`, one 900-line function) is split into a short entry point and ten modules of functions over one state object in `components/data/`; no change in behaviour.
+- The draw sheet, the task fields, the filter bar and the Versions tab are module-level functions over one state, with no nested functions.
+- The class filter, the colour dialog and the panel of what the model does not know are module-level functions over one state, with no nested functions.
+- The class panel of Settings, the Learn panel, the class picker and the image canvas of Label are module-level functions over one state, with no nested functions.
+- The shape list, Train panel, task list and model picker are built from one state object and module functions.
+- The box session, the box errors view and the batch accept dialog are built from one state object and module functions.
+- The mask threshold bar, the mask brush and the mask layer are built from one state object and module functions.
+- The auto-learn row, the box threshold bar, Draw mode and the Info tab of Label are built from one state object and module functions.
+- The export card and the export dialog are built from one state object and module functions.
+- The comparison panel, the mapping table of a labeled import and the Runs tab are built from one state object and module functions.
+- The image strip of Label, the image grid of Data and the review filter are module-level functions over one state, with no nested functions.
+- The previews of the labelled imports (classes, boxes) share the reading again, the prefix note and the list of new classes; the class preview is split from its source dialog.
+- The Label stylesheet is split by area into `label.css`, `label-panel.css`, `label-responsive.css`, `label-learn.css`, `label-side.css` and `label-shapes.css`, linked in the same order, so the cascade and the look are unchanged.
+- The Label screen (`label-screen.js`, one closure of 1400 lines) is split into modules in `web/static/js/components/label/` around one state object; behaviour and look are unchanged.
+- The Label screens and the Data page read the review summary, build the segment filters and ask about conflicts through shared modules.
+- The brush, click-to-segment and the mask review are split into modules of `web/static/js/components/shapes/` around one state object each; behaviour and look are unchanged.
+- The polygon editor is split into modules under `web/static/js/components/shapes/` (state, elements, drawing, edits, pointer and API), and the mask and polygon modules moved to that folder; behaviour and look are unchanged.
+- Internal: the data modules live in `data/formats`, `data/media` and `data/export`; the image store is split into its records, collecting helpers, store and ingest parts, and the dataset export into planning, manifest, files and the job (#952, #965).
+- Internal: the importers live in `data/importing/classification`, `detection` and `segmentation`; each of the three large importers is split into its plan (and names) and the import job (#952, #965).
+- Internal: the error classes are split by subject into `core/errors*.py`, and the project and task modules into their models and their stores (#965).
+- Models (detection): the DETR fine-tuning worker keeps its engines and its box measures in two neighbour modules (#965).
+- Internal: the label store is split along its seams into `labeling/classes`, `labeling/boxes` and `labeling/shapes` (store, edits, imports, answers, suggestions, queries, records, summaries, filters, box and shape parts); `Labels` keeps its methods and `list_images` picks its images in a helper (#964).
+- Models: the click-to-segment bench is split into small steps, and the learning modules import the learn state and the memory family where they live (#963).
+- Internal: `fit` and the leave-one-out scores of the heads move from `ml/embeddings/heads.py` to `ml/embeddings/head_fit.py` (#963).
+- Internal: the detection and segmentation states import the learn state from learn_state, and learn.py no longer re-exports it (#963).
+- Internal: the learn state and the memory family leave `ml/learning/learn.py` for `learn_state.py` and `memory_family.py` (#963).
+- Internal: the properties of the box measure protocols document what they return (#963).
+- Internal: the anomaly modules live in `ml/anomaly`; the learning module is split into its parts, choice and scores (#952, #963).
+- Internal: the core ML modules (worker runner and protocol, caches, cleanup, delete, splits, groups, patch cache and bench) live in `ml/core` (#952, #963).
+- Internal: the detection modules (detection learning, box matching and errors, fine-tuning, derived versions) live in `ml/detection`, and the detection learning is split into its choice, inputs, state, measure and predict parts (#952, #963).
+- Internal: the ML modules of the environment and the catalog live in `ml/envs` (environment, files, rebuild, devices) and `ml/catalog` (families, components, extras, install, uninstall, weights, self check) (#952, #963).
+- Internal: the measure and compare modules live in `ml/measure`, and the three long comparison functions give their class rows and their answer to helpers (#952, #963).
+- Internal: the segmentation modules live in `ml/segmentation`, and the segmentation learning is split into its state, training, prediction and measure parts (#952, #963).
+- Internal: the model version modules (versions, cards, promote, export) live in `ml/versions`, and the logic of the comparison of boxes and of the errors of a version moved out of the API routes into `ml` (#952, #963).
+- Internal: the learning of the anomaly type is a short sequence of steps that share one run state; no change for people using the app.
+- Internal: the fine-tuning of classes runs as steps that share one run state, like the training of boxes and regions (#962).
+- Internal: the detection training is a short sequence of steps that share one run state; no change for people using the app.
+- Internal: the learning of the classification type is a short sequence of steps that share one run state; no change for people using the app.
+- Internal: the segmentation training is a short sequence of steps that share one run state; no change for people using the app.
+- Internal: the job kinds, the run log of a training and the reading of a version card live with the shared training pipeline and the versions (#962).
+- Internal: the three training jobs open their run log with one function, and the fine-tuning gives its card, its result, its margin calibration and its inputs to helpers (#962).
+- Internal: the block the box and mask answers edit, the ranking of suggestions and the take-back of a rejection live in one module (`labeling/review.py`) instead of two copies.
+- Internal: boxes and regions count the suggestions a person can review with one shared helper (#961).
+- Internal: one `identity_migration` and one `utc_now` in `core/storage.py` replace the copies in the workspace, project, label and task modules, and the merge module uses the `name_key` of the project models.
+- Internal: the store getters and their `*Dep` aliases live in `web/api/deps.py`, so routers stop importing each other, and one `CheckedTypeDep` replaces the repeated check that the project has the annotation type in the routes that take only the project and the type.
+- Internal: `toImage` and the SVG element helper live in `shell/dom.js`, and `report` and `quietly` in `shell/api.js` replace the repeated toast-and-catch blocks.
+- Internal: the workers read JSON lines and scale rows to unit length with one shared `_common` module instead of copies.
+- Internal: the modules of data/formats, data/export, labeling/boxes and labeling/shapes drop the prefix that repeats their package, and the architecture and contributing guides describe the real layout (#952).
+- Internal: the boxes and shapes modules of the labels live in `labeling/boxes` and `labeling/shapes`; the shapes module is split into geometry, mask pixels and shapes, and the two long review functions share their helpers (#952).
+- Internal: the embedding, head, unknown-class and ranking modules live in `ml/embeddings` (#952).
+- Internal: the learning, automatic learning, advice and round-review modules live in `ml/learning`, and the Likely calibration read from the model card moved there from the labels API (#952).
+- Internal: the modules of ml/anomaly, ml/learning, ml/detection, ml/segmentation, ml/measure, ml/envs and ml/versions drop the prefix that repeats their package (#952).
+- Internal: the folders of the package (workers, families, components, examples, web) come from one module, and the package data covers JavaScript two folders deep (#952).
+- Internal: the size rule enforces the final ceilings (Python modules 800 lines, JavaScript 700, CSS 800, functions 120), and CONTRIBUTING says the reference sizes (#952).
+- Internal: the size rule enforces ceilings (Python 500 lines and 70 per function, JavaScript 600 and 100) and keeps the lower numbers as targets (#952).
+- Internal: a rule keeps files and functions small (Python 400 and 50 lines, JavaScript 500 and 80) and forbids nested definitions, with an allow-list of today's exceptions that can only shrink (#952).
+- Internal: the development tools are grouped by use, `tools/dev` and `tools/eval/<task>`; the evaluations run with `python -m tools.eval.<task>.<name>` (#952).
+- Label (segmentation): when the eraser leaves only a crumb of a suggested mask or region (under a thousandth of the image), the correction is not saved as a nearly empty object; it says no pixel is left, like an empty one (#944).
+- A read of a JSON file of the workspace that meets a replace (a card during a Learn) is retried instead of logged as damaged_file (#942).
+- Import by folders: a folder named Unlabeled, Unknown, no label and the like (in any case) is proposed as images with no label, not as Defect or as a new class (#941).
+- Evaluate (segmentation): the table per class says images, pixels, IoU and Dice (or images, masks, AP50 and recall) and the class under the floor counts images or masks, not boxes (#940).
+- Label (boxes): the header has the Learn button and the "Learn again on its own" bar, as in classification, and the empty-state action finds the button (#937).
+- Evaluate: switching the language on the page now redraws the whole body in the new language, in both directions, instead of only the title and the sidebar (#936).
+- Evaluate (anomaly): the learning curve draws the image AUROC of each version, not a macro-F1 the anomaly measure does not have (#934).
+- Label (review) on a phone: the toast of an answer stays above Accept, Correct and Reject instead of covering them (#898).
+- Label (segmentation): correcting a region with the eraser no longer saves the specks the stroke cut off as extra objects; the larger pieces stay (#897).
+- Label (segmentation): Cut takes the polygon under the first point when none is selected, and says so before drawing when there is none (#877).
+- Docs: the Evaluate page is no longer called Measure or Evolve (Measure is a section of it; Compare and the version timeline are in Models), and segmentation is no longer listed as a type without models (#863).
+- Overview and Evaluate: the next step says to review the suggestions when they are what is left, and the Evaluate empty state offers to keep some labeled images to measure (#862).
+- Models: the tab is in the address (`models/train`, `runs`, `versions`), so Back, a reload and a shared link keep it; the title is the new section as soon as the address changes, a project's pages show a placeholder while they load, and an import report is not shown again after the person leaves Data (#857).
+- Segmentation: a version of `sem-memory-dense` exports to ONNX from its version card, the DINOv2 backbone and the dense head (logistic or MLP, with the standardisation and the remap of the threshold of each class) as one graph that gives the probability of each class on the patch grid, with `model.json` describing how the application stretches and thresholds the planes; the edge refinement stays in the application.
+- Evaluate (segmentation): a version measured on images that have left the reference shows the strip "Measure again", which predicts on the images in the evaluation now and replaces the measure and the worst images (#787).
+- Models: the card of an anomaly version links to the Normal images that score above the threshold of their own bank (when there are some); Data opens with them as the filter (#780).
+- Data: `?ids=` in the address cuts the list to those images, shown as a chip with their count and a button that clears it; it composes with the other filters and an empty list offers to clear it (#780).
+- Images: the list takes `ids` (a comma list, up to 500) as a filter that composes with the others; an id the project does not have matches nothing (#780).
+- Segmentation: the region families by example (`sem-matching-patchknn`, `-insid3`, `-frost` and `-seggpt`)
+  also score each image they learned from that is marked complete or has a class marked absent, leaving that
+  image out (`support.regions/`), so the Likely level of regions can be calibrated with fewer validation
+  images (#768).
+- Segmentation: each training checks the images marked complete with no object or with a class marked absent, and a mask or region that contradicts the mark becomes a suggestion with `check: true` (accepting it takes the mark off, Undo puts it back); `ins-matching-ntt` scores each image it learned from leaving it out (`support.instances/`) and the levels count those images with the validation ones (#768).
+- FROST regions family (#497): `sem-matching-frost` compares each class with the rest by a density ratio on frozen DINOv3 patches, with no training (ViT-S/16 on CPU, ViT-L/16 on GPU, experimental; an own, simpler version of the method). The `dinov3` component gains the ViT-L/16 weights.
+- Anomaly: new family `ano-efficientad` (EfficientAD): a student network is trained per project to reproduce a frozen teacher and an autoencoder, and the patches where it disagrees are the defects; weights and the Imagenette penalty images are downloaded with consent and pinned by SHA-256, and a component file can now name the address of a file that is not on the hub (#494).
+- Anomaly: EfficientAD leaves out at least 5 Normal images (at most half) to choose the threshold from, so 10 Normal images are enough to get suggestions and maps (#494).
+- Anomaly: tests for the EfficientAD networks and losses (#494).
+- Anomaly: the type check of the EfficientAD networks also passes where torch is not installed (#494).
+- Anomaly: new family `ano-padim` (PaDiM): a ResNet-18 or WideResNet-50-2 describes every position of the Normal images, each position gets a mean and a covariance, and a patch scores its Mahalanobis distance; light and fast, for aligned images (#493).
+- Anomaly: new family `ano-patchcore` (PatchCore): a WideResNet-50-2 describes the patches of the Normal images, a coreset of them is kept as the bank and a patch of a new image scores its distance to the nearest one; the comparison family when there are hundreds of Normal images (#492).
+- New region family `sem-matching-matcher` (experimental, GPU only, research only): Matcher style, the patches
+  of a few of your masks are matched one to one with those of a new image, sets of the matched points prompt SAM
+  2.1, and the masks closest to the examples are joined, with no training. It shares the worker, the shots and
+  the SAM 2.1 and DINOv2 components with `sem-matching-gfsam`, unchanged for GF-SAM. Its code is for academic
+  use, so the model picker marks it research only.
+- New region family `sem-matching-gfsam` (experimental, GPU only): GF-SAM style, a graph over the DINOv2 matches
+  of a few of your masks picks the point prompts and SAM 2.1 cuts the region, with no training; it reuses the SAM
+  2.1 and DINOv2 components and their downloads. The choice of the example images of a class is shared with
+  `sem-matching-seggpt` (`workers/_shots.py`), unchanged for SegGPT.
+- Click-to-segment: new experimental family `int-samhq` (SAM-HQ, Apache-2.0 code and weights) for thin structures and fine edges, with Light HQ-SAM (ViT-Tiny) on CPU and ViT-B, ViT-L and ViT-H; a Standard / Fine edges switch in the S tool selects it, `bench --family int-samhq` measures it, and the new extra `samhq` installs it.
+- Click-to-segment: the download consent names SAM-HQ for its own weights (it said SAM 2.1), and on a narrow screen the networks stack so their licence chips stay inside the screen (#473).
+- Anomaly: new family `ano-winclip` (WinCLIP): CLIP compares windows of the image with sentences that describe the normal and the defective object, so it works with no Normal image, and also with the windows of 1, 2 or 4 Normal images; a family may declare `needs.min_per_class` 0 and the anomaly learning then does not ask for a Normal image; new extra `winclip` (OpenCLIP) (#472).
+- Anomaly: the learn state follows the family chosen (WinCLIP needs no Normal image), the parameters set in the picker (steps, coreset ratio, shots...) reach the learning, and a family trained per project says so in the picker (#472).
+- Anomaly: on a phone the map legend sits under the image, the result line names what each family keeps (patch bank, distribution, trained network, sentences and windows), and a family that needs no Normal image learns with "Learn from the sentences alone" (#472).
+- Anomaly: new family `ano-musc` (MuSc): each image is scored against the other images of a pool with no label, using DINOv2 features, so it works before any Normal image is labelled; experimental, MIT with a commercial licence offered by the authors (#469).
+- Anomaly: the picker line of MuSc says it compares each image with the others of the set, no labels needed (#469).
+- Anomaly: new family `ano-dinomaly` (Dinomaly): a frozen DINOv2 encoder with registers and a decoder trained per project on the Normal images to rebuild its tokens; where it cannot, the patch is abnormal; experimental (#467).
+- Anomaly: the result line names what Dinomaly and MuSc keep, and the licence chip of MuSc reads "MIT / commercial" in both languages (#467, #469).
+- SANSA regions family (#456): `sem-matching-sansa` follows the region of a few of your masks with SAM 2 Large and
+  the SANSA adapters, as the frames of a video, with no training (GPU only, experimental). New components `sam2`
+  (SAM 2 Hiera-L, Apache-2.0) and `sansa` (the universal adapters, MIT, from the release of the SANSA repository).
+- docs: CountGD (#455), DE-ViT (#462) and SINE (#483) are listed under "Networks not included" in the detection and segmentation models pages, with why they were dropped.
+- Regions by example: the recommended family changes. `sem-matching-frost` (ViT-S/16) is recommended on CPU and on an Apple GPU and `sem-matching-seggpt` on a CUDA GPU; `sem-memory-dense` is no longer the recommended one. On the images measured they did better than the dense head.
+- SegGPT regions family (#454): `sem-matching-seggpt` paints the region of an example on new images from a few of your masks, with no training (SegGPT ViT-L/16, Apache-2.0 weights, experimental). New extra `seggpt`.
+- TIPS memory family (#437): `cls-memory-tips` learns from examples on the image tower of TIPS S/14 (the default on CPU) or TIPSv2 B/14 and L/14 (L/14 the default on CUDA), Apache-2.0, experimental. The architecture is a compact copy in the backbone worker, the weights are the authors' vision-only checkpoints, and no remote code is run.
+- BioCLIP memory family (#435): `cls-memory-bioclip2` learns from examples on the image tower of BioCLIP (ViT-B/16, the default on CPU) or BioCLIP 2 (ViT-L/14, the default on CUDA), MIT, for biological images only; experimental. The backbone worker builds OpenCLIP image towers (new `open_clip_torch` in the `ml` extra).
+- OpenCLIP extra (#435): `open_clip_torch` is no longer in the base `ml` extra; Anomaly with WinCLIP and the BioCLIP memory family share one extra, `openclip` (it replaces `winclip`), so only the people who use those families install it.
+- Perception Encoder Core memory family (#433): `cls-memory-pe` learns from examples like `cls-memory-dinov2` on the image tower of PE-Core, in four sizes (ViT-T and ViT-S at 384 px, ViT-B at 224, ViT-L at 336; ViT-S by default), Apache-2.0. A component variant can now fix its input size in its `config`.
+- Classification family cls-memory-dinov3: learn from examples on the DINOv3 ViT-S/16 embeddings (timm copy, no account needed; DINOv3 License recorded in the card).
+- Label (segmentation) on a phone: Draw mode shows the options of the tool in use over the bottom bar (brush size slider with S, M and L, eraser, polygon modes, click-to-segment) with 44 px targets, and Fill holes is in the more menu (#248).
+- Segmentation family sem-matching-insid3: regions by class prototypes on frozen DINOv3 patches, in the style of INSID3 (experimental; DINOv3 License recorded in the card).
+- New experimental family `ins-finetune-rfdetr` for polygons and masks: it fine-tunes the instance segmentation head of RF-DETR (Seg Nano, Small, Medium and Large, Apache-2.0) on the masks of the project, with the same training plan as the detector (#245).
+- Click-to-segment has a fast mode: the S tool switches between SAM 2.1 and MobileSAM (`int-mobilesam`, new `mobilesam` extra), with the licence of the weights next to the name, and `bench --family int-mobilesam` measures it (#243).
+- Detection: the family det-derived-regions takes boxes from the maps of the region model a project already has (connected components, no new network): parameters for the region threshold, minimum area and clean-up, the source version and class map recorded on the card, licences inherited and a stale mark when the source changes (#242).
+- Learn (boxes): the family det-derived-regions comes first and Recommended when the project has a region version, and is disabled with the reason when it has none or no class shares a name; a version that follows an older region version shows a Source changed mark on its card and in the list, and the models API gives `state.derived`, `source` and `stale` (#242).
+- Segmentation: new experimental family `ins-finetune-maskrcnn` fine-tunes the Mask R-CNN ResNet-50 FPN of torchvision (COCO weights, new box and mask heads) on all your objects with full replay, keeps the best epoch by validation mask AP50 and warm-starts from the previous version; install it with the new extra `maskrcnn`. The weights licence is not stated by torchvision and is marked unverified.
+- Segmentation: new experimental family `sem-finetune-unet` fine-tunes a U-Net (`segmentation_models_pytorch` over a ResNet-18, ResNet-34 or EfficientNet-B0 encoder) on all your masks with full replay, keeps the best epoch by validation mIoU, reads large images in tiles, warm-starts from the previous version and exports the model to ONNX; install it with the new extra `segtrain`.
+- U-Net fine-tuning finds the weights of its encoder again, and the top tile, the note and the column of a segmentation run name its own measure (mIoU or mask mAP50).
+- Add the segmentation family `sem-matching-patchknn`: regions by k-NN of each DINOv2 patch against the labelled patches of the masks (a bank, nothing trained), with `k` and `bank_size` (stratified sample and a memory ceiling), comparable with the dense head on the same images.
+- New family `ins-matching-ntt` for polygons and masks: instances by example (SAM 2.1 automatic masks and DINOv2 matching) that keep the masks, sharing the worker of `det-matching-ntt` (#238).
+- New family `ins-derived-boxsam` for polygons and masks: each box of the current detection version becomes an object mask through a SAM 2.1 box prompt, with the box as fallback; it cannot run without a current detection version and a new one marks the version out of date (#237).
+- Models (segmentation): the Compare panel and the "Compare with..." button of a version are shown, so two segmentation versions can be compared (#235).
+- Compare works for segmentation versions: the paired group bootstrap on the mask mAP50 of separate objects or on the mIoU of the class of each pixel, with per-class differences, "Not enough data" and the verdict that never promotes a version (#235).
+- Visually hidden labels (the library scope caption, the quiet review source line, the draw button names) share one rule in app.css with `.sr-only` instead of repeating it in each stylesheet.
+- Activity: every row opens the page where its job shows, whatever its state; finished exports say how many images they wrote and where; the pager gains First and Last.
+- An Activity page in the side menu lists every job with the filters of the top-bar panel (All, Running, Done, Failed or canceled, Versions), a project filter and pages; the top-bar panel links to it.
+- The Activity control of the top bar lists only the jobs running or waiting, with progress and Cancel, and a link to the Activity page; with nothing running it opens that page.
+- Activity rows of an import say what the job did ("Task 1: 60 added", "0 added, 1 duplicate") and how long it took, and an import with labels names its two steps (adding the images, then the labels) so the count of the command line never goes back.
+- Overview > Progress counts the Normal images only for an anomaly project, so the defect images no longer ask for a goal.
+- Label (anomaly): before the first version the screen no longer asks for the score map of each image, so the browser console stays free of not-found errors.
+- Training with no family uses the default trainer of the type, and a family of another type is refused with the
+  families of the type; the box and shape suggestion routes answer `type_not_available` for another type; the
+  "nothing new" refusal says to make a version current first and, in the terminal, how to learn again; the
+  terminal writes UTF-8; an import no longer counts as taught the images that kept their own label.
+- The API answers in one shape: the lists of classes, types and click-to-segment networks come as an object (`{classes}`, `{types}`, `{engines}`); views and tags are renamed with `PATCH`; deleting images that are not in the project answers 404 `image_not_found`; a body that is not JSON names `body` and a value outside a fixed list names the allowed values; `HEAD` works on the image file and thumbnail; a busy project names an import or export once (#1598).
+- The server writes a log: `<workspace>/logs/app.log` (rotated, five older files kept) and the console get one line per record with the time, the level, the logger and the job being run. `serve --log-level` or `CONTINUOUS_LEARNING_LOG_LEVEL` sets the level, and `GET /api/health` names the log file (#1597).
+- A damaged data file with no previous copy logs only the file itself, not a missing `.bak`.
+- The archive of a whole project is its own package (`archive/`), above the data and the models it packs.
+- Import: a box import can bring in more images with no box and no mark, which wait to be labelled.
+- Detection: with fewer checked boxes than Likely needs, the level calibration says too few (not unreachable), and Data > Suggestions to review says why no box is Likely and how the level is set.
+- Label: a box tells its position as well as its size to a screen reader, in its name, in the Shapes list and after each move or resize by keyboard; the spoken line no longer keeps the old language after a switch.
+- The folder picker and the hint of the folder import also read a path pasted with quotes around it.
+- Evaluate By group and Compare now give a version of boxes the same mAP50 and recall as Measure: they read the boxes Measure scored, kept with the version, instead of its suggestions. A version measured before needs Measure again to be split or compared.
+- Label and Curation: the image area and the similarity map are announced as interactive areas, with a short line that tells their keys to a screen reader.
+- No "damaged_file" warning in the log while a version is being written: a version whose card is not there yet is left out of the list quietly.
+- Change type is offered only when a type can change: the project menu and Settings > Types hide it for a type that already holds labels, suggestions or versions, instead of opening a dialog where nothing can be chosen.
+- pre-commit no longer runs tests; CI runs the suite in parallel with pytest-xdist.
+- Tests: the access-log check no longer depends on the order the tests run in.
+- The test suite passes again in CI: the tests expect the plain-word error texts, the app address refusal, the parameter ranges without parentheses, and boxes clipped to the image.
+- Deleting a class also removes the labels kept to measure that carry it, so no label points to a class that
+  no longer exists, and the delete dialog says how many images kept to measure lose that label.
+- In Settings > Classes the "name already in use" message wraps inside its field instead of running under the
+  Color and Add class buttons.
+- Label: the list of classes in the class picker has a name for screen readers.
+- Clearer CLI and API answers: an export of results with nothing waiting for review says why, an out-of-range parameter gives its range, the reading of examples is named as the training examples, and an interval bound is never written as -0.0.
+- A command refuses the app on its port when that app is open with another data folder, instead of changing the data of that folder.
+- CLI: a learn round whose family lacks its component names the component and where to install it in the app, instead of pointing to a button; the families listed after a wrong --family leave out the test ones unless the server offers them.
+- The import and export commands end with one line that says what they did: the images added, the duplicates, refused and masks, the labels, boxes and shapes set and the classes made, or the images, boxes and masks written and the folder.
+- `export --results --run-on` keeps the current version: a learn round adds a version to the history, writes its answers for the export and makes the previous version current again.
+- The card of a classification version, learned from examples or fine-tuned, records the licences of its family (code and weights) and whether it is for research only, as the cards of the other types do.
+- A COCO or CVAT XML export leaves out the images still to label, so importing it back keeps them to label instead of marking them No object; the export dialog says so.
+- Compare no longer counts near-duplicate groups that were never computed: it says each image is its own group. The en note on what the range does not cover now says plainly that no clear difference does not mean the two versions are the same.
+- Installing a component shows its step (downloading, then installing) instead of a percent that stayed near the end; Activity and the CLI name the component of each install and removal job, and their errors name the component instead of its technical id.
+- The Installed components help in App settings says an environment that runs with the app cannot be removed here because it runs with the app, not because the app does not manage it.
+- Settings > Components: Install on a component row asks about the component (its name, the families it lets you use, the licences of what it installs); each row, installed or available, shows the licences and source of what the component installs instead of those of one of its families; every Install button is named after what it installs for screen readers. The DEIMv2 licence shows by its name only, with the restriction in the translated chip.
+- Settings > Components has an Available list next to the Installed one, with the families that use each component, its license, its source and Install; a family that needs a component names it in Models, and "Others" in the details is replaced by what the families do.
+- Settings > Components: Installed lists every component whose families work in the environment, also one whose packages came with another component, so each component is always in Installed or Available. A component whose packages are all used by another installed one has no Remove (removing it would remove nothing); its row says which component to remove first.
+- Components have one naming rule (what they are, never a family name), are sorted by the name shown, leave families that cannot run here out of "Used by", and keep the action in a fixed column.
+- Components: when the app runs from a Python environment that has no component yet, the first Install makes the app's own environment and installs there, so Remove, Rebuild and Delete work for what the app installed. An environment that already has components added outside the app keeps receiving them, and the note under Kind says that none can be removed there.
+- Settings > Components: Remove on a component speaks of the component (what stops, Curation's embeddings and search by content for the image components) and says it is installed again on the same page; the toast reads "Removed: <name>". Installs, removals and changes of the environment show a Cancel button while they run, and the Remove button is off meanwhile. While Rebuild or Delete runs, Install and Remove on the rows are off with the reason as their tooltip, and the Rebuild question no longer says the components can be installed again later.
+- Controls are named by their visible text: the purpose of an import, the types of a project, Snap to edges, Go to the next image after labeling, the filters of Label and the links of the side menu and the phone bar.
+- Label: Copy previous also copies from the last image given boxes or shapes on the screen when no earlier
+  image of the list has any, and its reason says so when there is nothing to copy.
+- Curation diverse picks: a line explains the distance, the rows say what each distance is measured from (also when nothing is taught), the picks come back after a reload and the number field has the style of the other inputs.
+- Curation says in place when embedding the images fails, with the reason and a button to try again.
+- Curation: while the images are embedded the map says how far the job is and keeps its button off, also after a reload or a change of check, instead of offering to start the job again.
+- Curation gallery: Esc clears the selection and goes back to the map, as the × does, and the bar no longer offers View images inside the gallery.
+- Curation map on a phone: the zoom buttons sit in a row under the map instead of over its points.
+- Curation: when the map needs a component that is not installed, it names the component and offers its Install button in place, then embeds the images once installed; the error of a missing component names it and points to App settings > Components.
+- Curation: the Install UMAP layout dialog names the packages it installs from PyPI and their licenses, and says it also turns on the HDBSCAN and Ward clusters; those two methods say in the list that they need the install.
+- Curation: clearer cluster method names, near-copy groups named as such with their group and image totals, "all" for a one-class cluster, the same thumbnail size letters as Images and one name per role and action.
+- Make current removes the suggestions of other versions; a classification version measured before the images kept to measure now asks to learn again, and learning again with new images kept to measure is not a copy.
+- Data opened with a class filter counts the images of the project, and a class in the command palette names its project and opens the Images tab.
+- After a job or a task is deleted in Data, the chips, the banner about the images kept to measure and the counts of the page are read again.
+- The import and export reports of Data are remembered as dismissed per project, so an old report no longer comes back after visiting another project.
+- With a filter on Data, the Images tab badge counts the images shown and the header says how many of the project's images are shown (3 of 24 images).
+- Data: Select all names every image of a long list and selects them all; the labeled import offers a class level once when two levels give the same classes; the export dialogs have Browse; the delete task and job dialogs say nothing goes for good before the trash is emptied, and the last job no longer says the next ones move up; in Label, Clear suggestions stays on one line on a phone.
+- Each data file of a project (project.json, images.json, tasks.json, the labels) and the job queue keeps its previous copy as `<name>.bak`; a damaged file is restored from that copy on its next read, and the damaged one is kept as `<name>.damaged` (#1593).
+- The reason Learn and suggest is off is written whole under the buttons of the Data header, and the subtitle no longer wraps to a second line.
+- Data: boxes, polygons and masks have no Learn button in the header (Label and Overview open the training); classification keeps it.
+- Data: the flag, check and open note counts follow the class filter, a long list offers "Select all N matching" (and a second Ctrl+A takes every match, not only the page read), and the search scope reads "In names" so it is not taken for a sort.
+- On a phone, Data shows one result strip at a time (the export one while it is there) so the tabs are not pushed down.
+- On a phone the Data header shows Trash and Learn as icon buttons next to Import and Export instead of a More actions menu, and the Trash button carries its icon on every screen.
+- Data: the preview of a class folder import no longer says "0 masks", the examples-per-class advice does not ask to lower a value of 1, the pt text of "Use as examples" fits one image, the segmentation export is named "YOLO-seg" like the import, and the download question names the model as the person knows it instead of "dinov2 vits14".
+- Data: "Use as examples" refreshes the Labeled and Not checked chips, the Projects list shows the last change of the images and labels as "Updated", each project remembers its own export folder instead of the one of another project, and the similarity map names the images kept to measure instead of calling them "No class".
+- Data: the tabs read Tasks, Images, Curation. Trash has Select all and counts the ticked images; deleting every image empties it, so the separate Empty trash button is gone. Duplicate cards keep compact buttons with the "Stays" badge on the picture and "Hide the others" for the rest; the check chips lose the share line under them, and the gallery of a selection hides the group arrows.
+- The Data page keeps a Trash button when the project has no images but its trash does, so trashed images can be restored or deleted for good.
+- DEIMv2 detection: the model code of DEIMv2 (DEIMv2 License, research and other non-commercial use only) is no longer shipped with the application. It is downloaded unchanged from the repository of its authors, pinned to a commit and checked file by file, with the weights, only after the license is accepted: a check box in the consent dialog, or `--download` on the command line, which names the license first.
+- The delete hint of the annotator now points to the trash at the top of the Boxes or Shapes tab, which deletes every box or shape of the image.
+- The Delete project dialog says when other projects use some or all of its images, whose files then stay.
+- The Delete project dialog and the danger zone say the project goes to the trash in App settings, where it can be restored.
+- Masks from boxes say, before learning and in Evaluate, that they are measured only on the images kept to measure that the detection version answered, how many those are, and why the others have no answer: they teach the detection version.
+- A segmentation version derived from boxes no longer shows "Source changed" as soon as a region version exists, and a version of boxes derived from regions no longer shows "Out of date" when a detection version is current: each check now reads only the versions of its own direction.
+- Train no longer shows a parameter count or a size choice for a family with one way of working and no network, such as Boxes from maps. A derived family names what its button makes ("Make boxes from m1") and no longer promises training charts.
+- Examples: a detection example project (fridge objects, MIT licence) joins the catalogue: 40 images with their boxes, of which 10 per class teach and the rest is kept to measure, and 85 images to label.
+- Label review: A, Enter and X on a Don't know say that it offers no class and how to pick one, X answers a suggestion wherever one is on screen instead of typing into the class search, and the card of a version of the whole image always names its Don't know suggestions; a fine-tuned version counts only the suggestions Label shows, without the images kept to measure.
+- The streamed, guarded download lives in the core (`core/download.py`): the weights and the example datasets share it, and the data package no longer imports the ML package for it.
+- The suggestion reviews of boxes and masks no longer carry `setLevels`: the slider alone decides how many suggestions show, so the call and its tests are gone.
+- EfficientAD starts with fewer steps where learning is slow, and its progress says the step and the time left.
+- Settings > Components: after Rebuild the environment stays "Managed by the app" with Rebuild, Delete and Remove, also when the home folder is given in another spelling (a Windows short name, a relative path).
+- Label: the eraser on a selected polygon now says it erases masks and offers Convert to mask, instead of doing nothing.
+- Evaluate says that its Likely and Don't know counts are for the images kept to measure, and adds the suggestions of the version by level, counted the same way as in Runs and Versions.
+- Evaluate draws the confusion matrix of a classification version again, with its counts/rows toggle.
+- Every block of Evaluate reads the images a version was measured on: By group and the Likely curve keep the images kept to measure and the near-duplicate groups of when the version learned.
+- A learned class with no box kept to measure is listed at 0 and the version gets no headline mAP50; Train names such classes.
+- A fine-tune without a Likely level counts its checking examples, and the precision-recall curve says it pools every class.
+- Evaluate hides the Group by buttons while a version cannot be split by group, says the intervals come from draws among images when no image was grouped with a near-identical one, and draws a learning curve for polygons and masks (mIoU or mask mAP50 by objects per class).
+- Evaluate no longer says a version is not the current one while the suggestions come from it.
+- Evaluate says why a share right cannot be promised next to the message (the surest level, how many of its answers are right and how low the true share could be), and the empty state reads naturally in pt and en.
+- The example project has one consent step: the card is a picker ("Use this example") and the dialog that follows shows the size, license and source before anything is downloaded; the import card says "Classes set on 6 of 60 images" for the labels instead of a count that goes back from the images.
+- The example project keeps 132 images with no near-copies of each other: 20 teach, 40 are kept to measure and 72 come with no label, so the first learning leaves suggestions to review and no leak warning.
+- Code: the example projects are split into the catalogue (`data/examples.py`) and the download and unpack of an archive (`data/example_download.py`); nothing changes for a person.
+- The export dialog of a project of classes no longer asks for the layout a second time: the title says it and Choose another format changes it.
+- Exporting a project with images kept to measure no longer writes them as unlabeled images: every scope leaves them out and the result counts them, unless "Also export the images kept to measure" is ticked.
+- The Export menu of Data opens inside the window, aligned to the right edge of its button, with every item readable.
+- A failed run names the model whose weights could not be downloaded, instead of showing a placeholder. An anomaly run shows the image AUROC, never macro-F1, and Train shows the failure of the last learning by example with Try again.
+- Projects: the first screen says what the app does for each type (classify images, find objects, outline regions, spot defects) and that the images are never sent anywhere; its steps no longer speak of sorting pictures only.
+- Folder picker: the Folder field follows the folder being browsed, so it always shows what will be imported.
+- The geometry checks also look at the images still in progress.
+- Label: the Drawing issues filter is now Geometry issues, with a tooltip that says what it lists; pressed again
+  it goes back to the list and the image it left.
+- The Data grid draws the boxes a model suggested on the thumbnails, dashed, at every level, next to the boxes a person drew.
+- Classification by examples leaves out the whole near-duplicate group of each example in its leave-one-out (head choice, ridge penalty, Likely and Don't know levels, accuracy on its own examples), so video frames and burst shots no longer make the head look better than on new scenes. A class with a single group has no leave-one-out.
+- The near-duplicate groups of a project live with the data (`data/groups.py`), so the data package no longer imports the ML package for them.
+- By group (Evaluate and Compare by group) gives no number for any group when the whole measure has not enough data, and says so; a classification group of one class gives the recall of that class, compared with the same class on the rest, instead of a macro-F1.
+- Curation map: HDBSCAN clustering runs again instead of failing and falling back to k-means.
+- The Help dialog opens at its first line with the focus on the Close button, instead of scrolled down to the
+  link at the end.
+- The record of an image in the index of a project lives with the projects (`projects/image_records.py`), so the projects and the labels no longer import the data package for it.
+- The trash of the images of a project lives with the images (`data/media/image_trash.py`), so the projects package no longer imports the data package for it.
+- Images: Not checked lists only the labeled images its count holds, and each flag chip has its own short tooltip.
+- An import that brings a copy of an image kept to measure under another class keeps it kept to measure and lists the conflict, instead of turning it into an example of the other class.
+- Importing an export of this app made with the images kept to measure keeps its split: the images under
+  `reference/<class>/` (or with `reference_class` in `labels.csv`) are imported as kept to measure, whatever
+  the labels of the rest are for, and the preview says how many.
+- The Projects list says what a share is about (for example 9 of 9, 15 kept to measure) and the new-classes sentence of an import ends with one stop.
+- Deleting a job or a task moves its images to the project trash, where they can be restored with their labels and suggestions, and the confirmation says how many go there.
+- A job set to New in Data > Tasks stays New after a reload, even when all its images are labeled, so a finished job can be opened again.
+- Tasks: each job has a state (New, In progress, Completed) set from a menu in its row; the states move up with the jobs when a job is deleted.
+- Settings can stop a job of a model after a number of minutes, and a job that runs out of memory says so in plain words.
+- Jobs: `GET /api/jobs` filters by `state` and `kind` and pages with `limit` and `offset` (the answer has `total`); `DELETE /api/jobs/<id>` takes a finished job out of the history and `DELETE /api/jobs` clears every finished one; the command line gets `jobs list`, `jobs cancel`, `jobs wait` and `jobs clear` (#1595).
+- Map clusters with k-means keep the best of ten starts, so they follow the visible groups and no longer change with the seed.
+- Label tells when every image of the project is kept to measure, instead of saying the project has no images, and the "Keep all to measure" option says how to get images to label.
+- Label: Copy previous and the choice of what to copy are one split control (Shift+D and Shift+S); the image list has one Hide/Show control in the tool rail; Check labels keeps the bottom bar in a 1440 x 900 window; boxes and shapes no longer show the zoom cursor over the image.
+- Segmentation: one hint per tool, in the band under the image; the brush strip has one size slider with its value (the left toolbar picks brush or eraser), and its end button reads "New object (Esc)".
+- Settings: deleting a class in use in detection or segmentation moves its boxes or shapes to another class; the Trash says where a restored image goes; the train panel of segmentation no longer speaks of detection.
+- Compare with a version works for a version learned with the automatic score threshold, says so when the comparison cannot be read, and is no longer offered in segmentation, where only boxes are compared.
+- Label: Mark complete on an image whose only open suggestions are Likely ones asks once and can accept them and mark the image in one click; Uncertain or hidden suggestions still have to be answered first. A selected suggestion shows one frame (its dashed line with handles) instead of a second ring.
+- Esc now leaves full screen in Label of boxes, polygons and masks, as F and the button do.
+- Label: Flag is a yes/no mark for a review pass and the text goes in a Note (pt "Sinalizar", no longer "Marcada" like "Marcada como completa"); the new note field takes the whole width of the panel; ignored drawing issues stay listed on the strip with Show ignored and Show again.
+- The Label screen has a Full screen button after fit in the bottom bar (and the F key on the screens of boxes, polygons and masks): it hides the app menu, the top bar and the rows over the image and asks the browser for real full screen; fit keeps the 0 key.
+- Label: the image number field is wide enough to tap, even when the task has fewer than ten images.
+- Label: an image with boxes or shapes that is not marked complete is in progress and stays under To label; the Labeled count, the job progress and the export of labeled images hold only Complete and No object. The chips under Labeled are All, Complete and No object, in one row for every type of objects, with what teaches the model in the tooltip of Labeled. A selected polygon has one thicker frame, and "Saved" appears only once an image is on screen.
+- Label: the counters move only when an image is marked complete, the pace waits for two days of history, Check labels and Drawing issues count the task and job on screen, the list heading names the mode, and the job strip shows the job state with "Mark job completed".
+- Label: the keyboard shortcuts list is grouped by what the keys act on, with one row per key in each group; Compare with the model is W, and the keys line of the image follows the mode while a suggestion is selected.
+- Label: one button per action. *Mark complete* is the button for an image with nothing to find, and the keyboard shortcuts open from Help or the ? key.
+- Label: the counts of the side panel tabs are badges on the same line, and the four tabs fit the panel.
+- Label on a phone: the image starts higher because the status chips, their note and Issues fold behind the ⋯ button while they filter nothing; a status that is on stays in view.
+- Label: plain names and tooltips for the review controls: the level chips explain themselves, Check is now No object?, Issues is now Drawing issues, Errors of m1 is now Compare with m1, and the line above the image no longer repeats the size of the selected shape.
+- Label > Click to segment: a network whose component is not installed is marked Not installed in the picker; choosing it names the component in the bar with its Install button (no Try again), and the image is prepared once installed.
+- Click to segment: no spinner behind the download question, no Points / Box toggle (a click adds a point and a drag a box), the footer counts points and the box in words, and `[` and `]` move the suggestion slider on any keyboard layout.
+- Label: the rows of the Shapes tab show their Duplicate and Delete buttons (Reject for a suggestion) instead of a menu, *Delete all* moved from the bottom bar menu to the head of the Shapes tab, and the tab reads *Shapes* for polygons and masks.
+- Label: the masks of a version of objects carry their scores, so the slider is offered; when the suggestions of an image come from an older version than the header, the bar names it and the slider and note follow that version.
+- Label: the tag of a box or shape on the image reads "person #2", the name of the Boxes or Shapes list; the image chip says Not labeled or No object like the Labeled filters; an empty list says it once; a class search with no match shows one sentence and a hint about boxes or shapes; a very small object reads under its limit; Undo and Redo show their keys; "Drawing issues" is the one name of the drawing checks in Label, Data and Settings.
+- Images kept to measure are counted with the labeled ones in one sentence on every screen (Projects, Overview, Settings), for example "60 labeled: 30 teach, 30 only measure".
+- The next step of Overview says how many images are labeled in the same sentence as the list, the tile and the task row ("50 of 60 labeled: 30 teach, 20 only measure. 10 to go.").
+- Data, Overview, the tasks and the Projects list say the labeled images one way for every type: the labeled images out of the ones to label, with the images kept to measure apart ("20 of 92 labeled (22%) · 40 kept to measure").
+- The packages follow one layer order (core, projects, labeling, data, ml, archive, web, cli_api) and a rule test fails when a package imports a layer above it.
+- Learn and Learn again no longer use a family kept from Models > Train once its components are missing; they use the default family instead of failing.
+- The Learn tooltip names the installed family it uses in place of the recommended one, and the message of a family that is not installed points to the Install button next to it.
+- Learn on Data and Label uses an installed family of the type when the recommended family is not installed, and offers Install for it when none of the type is installed.
+- The main learn button is named Learn and suggest in every type, the detection side tab is Boxes, and undoing Complete reads Mark in progress.
+- Licence: the README, the research notes and the Portuguese guide now say the same thing: Continuous Learning is under Apache-2.0, and some optional model families have their own licences (some for research and other non-commercial use only), listed in the licence table. A `NOTICE` and a `THIRD_PARTY_NOTICES.md` list the third-party code included and what is downloaded at run time; both go into the package with the licence.
+- The Likely threshold of boxes and of classification answers is chosen as a fixed sequence from the best score down, stopping at the first score whose share of right answers is not backed by the bound, so the promised share of right Likely answers holds on new images.
+- Training progress names what it counts (batches, steps or images) in the jobs API and in `jobs wait`, and a Likely level that is not on the curve is answered with the levels allowed.
+- Evaluate gives the share right of the Likely answers only from 10 answers on, with its 95% interval and whether the interval reaches the target; with fewer answers it gives only the counts, as the coverage curve does.
+- Two lines of the parameter range and results export changes are wrapped to the line limit.
+- Importing PNG masks leaves out the tiny pieces (under 0.1% of the image) that rasterised edges split off a class, always keeping its largest piece; the preview says how many are left out.
+- The Mask R-CNN fine-tune reads the official COCO weights again: the file is an older PyTorch pickle, read in full only when its SHA-256 matches the pinned one.
+- A masks export with instance ids imports back as the same objects: an object cut in parts by a later one over it stays one object.
+- Evaluate and Versions say when a version has no measure because it learned from every image kept to measure
+  (or from near copies), instead of "measured on 0 images" and "no images kept to measure", and point to keeping
+  other images or learning a new version.
+- Measuring a version again leaves out the images it learned from, also when the project has no near-duplicate groups, and counts them as nearly the same as an example.
+- The current version of examples suggests for images imported after it: "Suggest again with this version" (and `cl predict`) embeds them and runs its head, without adding a copy version.
+- The comparison of two versions says whether the McNemar test agrees with the verdict, instead of always saying it confirms it.
+- The weights download dialog names the model with its size (SigLIP 2 ViT-B/16), never by the size alone.
+- The side of the image is called Image size in every family, Dinomaly and EfficientAD say they train a small network on a frozen image model, and the Mask R-CNN card shows no review placeholder.
+- Models: the version in use says "Labels changed" when the labels of its type changed after it learned (a class, a box, a mask, a mark, an image kept to measure or excluded), so learning again would use them.
+- Data: Move to task can also move the selected images to the end of a task that exists; they leave the task they were in.
+- Overview: the next step has one button named like its action (Import images, Label images, Review N suggestions, Learn and suggest, Make m1 current) instead of the same links to Data, Label and Models.
+- Dependency updates are no longer opened as automatic pull requests; security alerts stay on.
+- Download consent dialogs (model weights, sample projects) show the licence, the source and where it is kept, without a size; the Curation help no longer promises one.
+- Keep opentelemetry-api below 1.46, the version that breaks FastAPI's telemetry.
+- Overview: the Labels card takes the whole row, as the Progress card, when it is the only card on its row.
+- Overview counts the images with Likely boxes waiting for review in a detection project and links to them in Label.
+- Overview Progress: the hint uses the full card width, anomaly defects list their labeled images (without a goal), and the pace says it averages over calendar days.
+- Overview: after a learning, the step that asks to make a version current also says how good the newest version is (its main metric with the interval, or that there is not enough to measure yet), with a link to Evaluate.
+- The page test of the learning curve layout is skipped when Node is not installed, like the other tests that run JavaScript in Node.
+- Learn sends nothing while a parameter of the family is out of range, and a refused parameter is named as the interface shows it ("Training steps" of "Dinomaly"), in pt and en.
+- The model picker shows the licence of the weights next to the code licence when they differ: FROST and INSID3 now read Apache-2.0 and the DINOv3 licence of their weights.
+- Label: while a polygon is being drawn, Ctrl+Z removes its last point instead of undoing the last saved change, and changing image keeps the points and says how to close or cancel the polygon.
+- The Delete project dialog counts the images in the project's trash too, and says how many are there: a delete for good frees their files as well.
+- The menu of a project has one "Edit name and description" entry instead of two that opened the same dialog,
+  "Change type" appears only while the project lacks a type, the Labeled column reads "0 · 0%" for a project
+  without images like the others, and the Name column wraps by word instead of breaking inside a word.
+- Project pages: when the app cannot be reached, they say Could not open the project with Try again, instead of Project not found; Data, Label, Models and Evaluate also offer Try again on their error.
+- Projects can be saved as templates (annotation types, classes with colours and order, and type settings; never images or labels), and the New project dialog can start from a template or from another project's classes, showing the classes before creating.
+- Projects: chips keep the projects of one type, with counts; each type has its own colour and icon; the id of a project is shown next to its name and found by the search.
+- The Classes column of the Projects list counts the classes of every type of a project, so a project with all
+  types no longer shows a dash when its first type has no classes.
+- The tasks, the label store and the annotation types name only what they need of the image and label stores, so the projects and the labels no longer import the packages above them.
+- A folder or file path pasted with quotes around it (Windows Explorer "Copy as path") is accepted in every dialog that takes a path: the quotes and the spaces at the ends are removed before the path is checked.
+- Importing boxes the project already has, with the rounding of another format (within a pixel), counts them as the same: no conflicts and no boxes imported.
+- Look: two style rules that no screen uses (`.picker-note` and the `.btn-small` alias of `.btn-sm`) are removed.
+- Code: two constants that nothing read (`DAMAGED_CODE`, `NEW_LABELS_HINT`) are removed.
+- Code: five methods and functions that nothing called are removed (the sync-folder check of the storage, the upload shortcut of the image import, the shortcuts of Projects, Classes and Tasks); their tests now use the general methods.
+- A research-only family whose components carry no licence of their own, such as SegFormer or Matcher, now shows its licence and asks to accept it before the first download.
+- Restoring images from the trash puts them back in the task and job they were in; images whose task is gone go together into one task named "Restored from trash".
+- The result line of the learn panel names mask mAP50 or mIoU for segmentation models instead of failing.
+- Results export keeps the version number as a number, so the latest version is picked right past version 9.
+- Run cards: one Cancel, the size named once, each number once; a detection fine-tuning shows its epochs and curves; a learning by example shows its count and time left and says Learn.
+- Click-to-segment: Enter accepts the candidate right after a click on the image, and an accepted candidate becomes editable polygons, one per separate part (specks left out), the same rule as an accepted suggestion; the "Keep as: Mask | Polygon" switch is gone.
+- Label: a mouse click on a click-to-segment candidate or on the preparation pill now reaches its button instead of panning the canvas.
+- Click-to-segment: Enter accepts the candidate right after a click on its thumbnail.
+- Click-to-segment: the pointer is a crosshair over the image and shows busy only while the network works; the candidates read Small, Medium and Large with a tooltip each, Points and Box say what they do, the polygon modes read New shape and Cut a hole, and a selected mask shows one frame instead of three rings.
+- Click-to-segment keeps a candidate as polygons simplified by their size, without crossing themselves, and the
+  Simplify slider lowers its tolerance while the outline would cross itself or a hole.
+- Code: the test-only `SamCache.fetch`, `Fetch`, `Encoder` and `temporary_of` are removed; the cache is written by the SAM worker.
+- Accepting or correcting a suggested mask or region now adds a polygon traced from its pixels (holes kept), so its vertices can be edited like those of a drawn polygon; Undo still gives the suggestion back.
+- A segmentation version learned from labels now records the licences of its family and whether it is for research only, as versions of boxes and anomaly do: every card takes them from the same rule.
+- Segmentation runs name their own measure while running (not macro-F1), and the chart of an RF-DETR segmentation run says mask AP50, not box mAP50.
+- A segmentation suggestion that covers separate areas now comes as one suggestion per area, each with its own box; specks smaller than 0.1% of the image are left out, and each area of a region gets its own score.
+- Settings > Components names the SegFormer component in pt and en instead of showing its id.
+- Ticking an image in Data no longer pushes the grid down: the selection bar sits after the grid and stays at the bottom of the window.
+- App settings tabs are in the address (for example #/settings/storage), the Components help only tells to remove where Remove exists, and every cache row says what it holds.
+- App settings has a Trash tab with the number of deleted projects, the command palette opens it, and the toast after a delete links to it; Storage keeps each folder behind a Copy path button, in its long form, and says how many projects the trash holds.
+- Settings: each downloaded weights file names its pinned revision and the versions that need it, so you can see why a file is in use before deleting the unused ones.
+- Label: a large image is drawn sharp again once a zoom or a move stops, in full screen too.
+- The Help of Activity describes Activity, the palette finds Activity, New project, Import and Learn and suggest, and the buttons of Projects appear with the list so they no longer move under the pointer.
+- In Settings > Shortcuts a key another command already has no longer ends the capture: the message appears
+  under the row and the next key is taken without clicking Change again. The row of the `?` key is named
+  "Show the shortcut list", and the shortcuts that go to a section of a project are not offered, and do
+  nothing, on the Projects page.
+- Settings > Shortcuts keeps a new key as it is pressed, with or without Shift (F2 alone opens the shortcut list after choosing F2), says before the key is pressed when the first key of a sequence or Ctrl / ⌘ stays, and writes named keys as they are written elsewhere ("g F4").
+- A job keeps its images: moving, trashing or deleting images makes only their own job smaller, and the later jobs keep their images and their state. Images added to a task fill its last job only while it is New.
+- The Storage page no longer says that labels, versions and images are never deleted: it says they go only with
+  their project, through the Trash.
+- Label: the bar of the suggestions keeps the slider and *Accept the Likely...*; the per-image accept button and the Likely / Uncertain toggles are gone (Mark complete accepts the Likely rest, Shift+A stays).
+- Polygons and holes in Segmentation Label take their class colour again: the SVG helper now sets styles through the CSSOM, which the page security policy allows.
+- Data: Move to task in the selection bar makes a new task of the selected images (a filter result or a saved view too); they leave the task they were in.
+- Data > Tasks and Overview offer the same actions on a task row (Show images, Label); a fully labeled job shows its count instead of Done next to its state.
+- The tasks and jobs routes of the API count in the project's own annotation type when `type` is not given, as the other routes do, instead of answering 404 for a project without classification.
+- Overview: each task row shows Label as a button beside Open, in place of a menu with one item.
+- Tasks and Overview: a job with every image labeled shows Finished, task and job rows share the same Label button and "N of M labeled" text, Overview hides links next to zero counts, the next-step text names the Learn and suggest button, and Storage tells how many files each folder holds.
+- App settings lists the saved project templates with a confirmed delete, and the example project is now a small sample: a few dozen images, about half labeled to teach and half kept to measure.
+- Search by content: in Curation only the best matches become the selection, the model names show in full, and the texts say "model" instead of "backbone".
+- The top bar no longer repeats places: its menu, which held App settings and Keyboard shortcuts (in the sidebar and in Help), is gone on wide screens and keeps only theme and language on a phone, and a phone has no menu button that opened the sidebar as a drawer with the same places as the bottom bar.
+- A polygon traced from a mask (an accepted segmentation suggestion, Convert to polygon) no longer crosses itself
+  or touches its holes, and is simplified with a tolerance by its size: a large object keeps tens of vertices
+  instead of hundreds, still filling at least 97% of the mask (IoU).
+- Models > Train: a first learning starts short, with one sentence on what will happen (the examples and the recommended network) and the Learn button first; Choose another network opens the full chooser, which then stays open in that project.
+- The Train page names the number of images in its summary of box examples.
+- Models > Train keeps the family list while a learn is running, so detection projects show the same layout, and the short start now uses the full page width.
+- An option that only works with another one (turned copies, LoRA size, trained blocks) is disabled until that option is chosen.
+- Nothing changes for people: the steps that read the near-duplicate groups and the support lines of a training are now shared by the detection, segmentation and classification trainings.
+- Models: the steps of Train (Family, Size, Parameters) are second-level headings, so the outline of the page has no gap.
+- In the Trash of Data, Restore selected and Delete selected for good stay off until an image is ticked and are hidden while the trash is empty, and the tick box sits on the thumbnail.
+- Data > Trash: *Delete selected for good* now asks first, saying how many images go and that it cannot be undone; Cancel has the focus.
+- Importing a folder or files from Data keeps the mask images beside their photos apart in every project, as the command line does, instead of adding them as images when the project has no segmentation.
+- Label: Undo and Redo walk each move, resize or class change of a suggestion in Correct, and the Undo
+  button takes back a brush stroke on a suggested mask.
+- The export of the data of a version lives with the versions (`ml/versions/version_set.py`), so the data package no longer reads model versions.
+- Versions: the card shows Delete as a visible button and the list rows no longer have a menu; a version
+  with no Likely level says why; runs of deleted versions say so and can be cleared; the Likely target starts
+  at 90%; the download notice is hidden once the weights are here; sizes are named once; `model.json` lists
+  every ONNX output under `outputs`.
+- One-action menus became buttons and duplicated controls were removed: the job row has a Delete button, an installed network has a Remove button, Overview shows one *Add images* link on the row of the whole project instead of one per class, *Select all shown* no longer turns into a second *Clear selection*, and *Go to Learn and suggest* opens Models > Train in Data for boxes, polygons and masks (it did nothing) and is gone where the Learn button is next to it.
+- Tests: the worker tests no longer fail when a heartbeat line comes before hello on a slow machine.
+- A test keeps a YOLO folder with no class-names file importing its boxes under classes named by their number.
+- A YOLO folder that has only polygons is first read with the polygons turned into their boxes in Import images with boxes, so its images are not marked No object.
+- Label: the zoom value and the gamma of Adjust the view follow the language of the interface (2,5× in Portuguese, 2.5× in English), not the language of the browser.
+
 ## 0.5.1 - 2026-12-07
 
 - Label: the note at the end of the list (images still not labeled, or all done) is written again when the counts change, so it no longer says images are left after every one was labeled (#925).

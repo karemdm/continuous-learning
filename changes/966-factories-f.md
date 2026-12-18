@@ -1,1 +1,0 @@
-- The box session, the box errors view and the batch accept dialog are built from one state object and module functions.

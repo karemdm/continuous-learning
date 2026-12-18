@@ -1,1 +1,0 @@
-- Label: the zoom value and the gamma of Adjust the view follow the language of the interface (2,5× in Portuguese, 2.5× in English), not the language of the browser.

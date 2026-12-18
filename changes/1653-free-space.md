@@ -1,1 +1,0 @@
-- A training, an import, an export, an install or a weights download is refused before it starts, with a plain message, when the drive has too little free space.

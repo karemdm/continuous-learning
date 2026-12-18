@@ -1,1 +1,0 @@
-- Evaluate's box-errors and mask views load the 8-bit view of each image, so 16-bit and TIFF images show there as they do in Label and Boxes.

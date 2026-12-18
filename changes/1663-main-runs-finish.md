@@ -1,1 +1,0 @@
-- CI: a push to main is no longer cancelled by the next push, so every main commit runs the full matrix, macOS included; pull requests still keep only their newest run.

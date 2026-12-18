@@ -1,1 +1,0 @@
-- Anomaly: when the scores of at least 3 labelled Normal and 3 labelled defect images overlap (AUROC under 0.7), the version card says these defects are not told apart yet and points to the Classification type; docs/models/anomaly.md gets a section on defects of position with the measured AUROC of each family.

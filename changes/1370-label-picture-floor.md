@@ -1,1 +1,0 @@
-- Label: on a short window or a zoomed page the picture keeps a floor of 60% of the window height (at least 320 px) and the page scrolls instead of collapsing it to a strip; the option strip of shapes gives its spare row to the picture on a short window.

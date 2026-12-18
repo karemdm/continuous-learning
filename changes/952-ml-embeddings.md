@@ -1,1 +1,0 @@
-- Internal: the embedding, head, unknown-class and ranking modules live in `ml/embeddings` (#952).

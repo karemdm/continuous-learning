@@ -1,1 +1,0 @@
-- Settings no longer scrolls sideways at 375 px: long component names, ids, folders and the API address now wrap inside the Components and caches, Templates and API address cards (#1481).

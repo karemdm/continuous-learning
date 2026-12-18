@@ -1,1 +1,0 @@
-- YOLO-seg and LabelMe exports write a mask as a simplified outline (the largest tolerance up to 2 px that keeps an IoU of 0.99 with the mask) instead of the pixel staircase; the export dialog offers exact pixel edges.

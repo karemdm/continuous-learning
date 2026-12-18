@@ -1,1 +1,0 @@
-- Projects > Tiles shows a cover on each tile: a 2x2 mosaic of the first images of the project, one image when it has fewer than four, or a placeholder when it has none (#1675).

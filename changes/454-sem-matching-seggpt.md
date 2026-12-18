@@ -1,1 +1,0 @@
-- SegGPT regions family (#454): `sem-matching-seggpt` paints the region of an example on new images from a few of your masks, with no training (SegGPT ViT-L/16, Apache-2.0 weights, experimental). New extra `seggpt`.

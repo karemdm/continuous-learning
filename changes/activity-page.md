@@ -1,1 +1,0 @@
-- An Activity page in the side menu lists every job with the filters of the top-bar panel (All, Running, Done, Failed or canceled, Versions), a project filter and pages; the top-bar panel links to it.

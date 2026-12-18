@@ -1,1 +1,0 @@
-- The page test of the learning curve layout is skipped when Node is not installed, like the other tests that run JavaScript in Node.

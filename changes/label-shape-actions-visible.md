@@ -1,1 +1,0 @@
-- Label: the rows of the Shapes tab show their Duplicate and Delete buttons (Reject for a suggestion) instead of a menu, *Delete all* moved from the bottom bar menu to the head of the Shapes tab, and the tab reads *Shapes* for polygons and masks.

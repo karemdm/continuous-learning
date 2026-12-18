@@ -1,1 +1,0 @@
-- Curation on a phone: every tap target of the tab and the tabs of Data are at least 44 px, and the Regions panel says regions are drawn on a larger screen (#1387, #1393).

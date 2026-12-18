@@ -1,1 +1,0 @@
-- Label > Shapes of a segmentation project shows "#1 · 612 × 286 px" on one line; the number of points is in the tooltip of the row.

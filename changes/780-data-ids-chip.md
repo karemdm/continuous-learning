@@ -1,1 +1,0 @@
-- Data: `?ids=` in the address cuts the list to those images, shown as a chip with their count and a button that clears it; it composes with the other filters and an empty list offers to clear it (#780).

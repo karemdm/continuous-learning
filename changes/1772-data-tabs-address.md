@@ -1,1 +1,0 @@
-- Data opens its tabs in the order Images, Curation, Tasks, and the open tab is part of the address (`?tab=curation`), so it can be linked.

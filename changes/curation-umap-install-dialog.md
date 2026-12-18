@@ -1,1 +1,0 @@
-- Curation: the Install UMAP layout dialog names the packages it installs from PyPI and their licenses, and says it also turns on the HDBSCAN and Ward clusters; those two methods say in the list that they need the install.

@@ -1,1 +1,0 @@
-- The project switcher and the "Open" button of a task now have an accessible name that starts with the words they show ("Project name: switch project", "Open Task 1"), so voice control and screen readers match what you see.

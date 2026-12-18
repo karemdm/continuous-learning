@@ -1,1 +1,0 @@
-- The terminal `learn` now runs a learn round of boxes and shapes (`--type detection` or `segmentation`, with `--family` and `--variant`; the smallest family that matches by example by default) instead of being refused.

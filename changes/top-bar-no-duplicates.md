@@ -1,1 +1,0 @@
-- The top bar no longer repeats places: its menu, which held App settings and Keyboard shortcuts (in the sidebar and in Help), is gone on wide screens and keeps only theme and language on a phone, and a phone has no menu button that opened the sidebar as a drawer with the same places as the bottom bar.

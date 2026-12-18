@@ -1,1 +1,0 @@
-- Data shows image tags as a compact chip on each tile, edits them from the selection bar and the viewer, and filters the grid by any or all of them.

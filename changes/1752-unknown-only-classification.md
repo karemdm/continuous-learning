@@ -1,1 +1,0 @@
-- Models > Versions of an anomaly, detection or segmentation type no longer asks for the report of "Don't know" images, which exists only for classification (no 422 in the console or the server log).

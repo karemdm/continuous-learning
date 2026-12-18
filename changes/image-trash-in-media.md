@@ -1,1 +1,0 @@
-- The trash of the images of a project lives with the images (`data/media/image_trash.py`), so the projects package no longer imports the data package for it.

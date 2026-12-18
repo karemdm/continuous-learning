@@ -1,1 +1,0 @@
-- The server answers /favicon.ico with the icon of the application, so a page load no longer logs a 404.

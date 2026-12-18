@@ -1,1 +1,0 @@
-- After an upload or a folder import that kept masks with their photos, the Data page asks the class of each pixel value of the masks and what the labels are for, then labels the images; the unused `ml/sam/encode` and `ml/self-check` routes are gone (#1582).

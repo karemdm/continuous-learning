@@ -1,1 +1,0 @@
-- Label: while a polygon is being drawn, Ctrl+Z removes its last point instead of undoing the last saved change, and changing image keeps the points and says how to close or cancel the polygon.

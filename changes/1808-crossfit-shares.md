@@ -1,1 +1,0 @@
-- Anomaly: when a goal sets the threshold of a new version, its shares at the threshold are counted with cross-fitting (each image by the threshold the goal gives on the other images kept to measure), and a Likely level that came from a target share right is counted the same way, so neither is measured on the images that chose it.

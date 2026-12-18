@@ -1,1 +1,0 @@
-- Curation map: each cluster number sits on a plate, beside the outline when it does not fit inside, also for clusters of one or two images; the dots of a small map are larger.

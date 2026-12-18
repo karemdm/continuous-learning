@@ -1,1 +1,0 @@
-- The result line of the learn panel names mask mAP50 or mIoU for segmentation models instead of failing.

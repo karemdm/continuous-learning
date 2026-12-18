@@ -1,1 +1,0 @@
-- Internal: the modules of data/formats, data/export, labeling/boxes and labeling/shapes drop the prefix that repeats their package, and the architecture and contributing guides describe the real layout (#952).

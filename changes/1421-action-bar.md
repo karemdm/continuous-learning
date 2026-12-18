@@ -1,5 +1,0 @@
-- The Curation action bar is Label N, View images, a Role menu (Use to teach, Keep to measure), a More menu (Send to review, Open in Images, Save as region, Create tag) and Exclude N in red.
-- Each button and menu item has a one-line help; an item that would change nothing is disabled with its reason, and one that changes only some images says how many ("3 of 10 change").
-- "Ensinar com estas" is now "Usar para ensinar", and Save as region moved from the Regions panel to the More menu.
-- With the clusters hidden, the empty selection line no longer mentions clusters.
-- Clearing the selection with × or Esc also hides the bar when an image of the old selection was still ticked in the grid.

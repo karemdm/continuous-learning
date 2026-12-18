@@ -1,1 +1,0 @@
-- The Delete project dialog and the danger zone say the project goes to the trash in App settings, where it can be restored.

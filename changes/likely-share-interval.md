@@ -1,1 +1,0 @@
-- Evaluate gives the share right of the Likely answers only from 10 answers on, with its 95% interval and whether the interval reaches the target; with fewer answers it gives only the counts, as the coverage curve does.

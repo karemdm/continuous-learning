@@ -1,1 +1,0 @@
-- The "and N more that are not listed" line of the import and report lists, "To label" in the Labels card, the "All projects" link and "Project not found" each read from one text instead of two or more copies.

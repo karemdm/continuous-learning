@@ -1,1 +1,0 @@
-- The class panel of Settings, the Learn panel, the class picker and the image canvas of Label are module-level functions over one state, with no nested functions.

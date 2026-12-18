@@ -1,1 +1,0 @@
-- Label: the image number field is wide enough to tap, even when the task has fewer than ten images.

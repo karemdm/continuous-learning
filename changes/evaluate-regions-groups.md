@@ -1,1 +1,0 @@
-- Evaluate hides the Group by buttons while a version cannot be split by group, says the intervals come from draws among images when no image was grouped with a near-identical one, and draws a learning curve for polygons and masks (mIoU or mask mAP50 by objects per class).

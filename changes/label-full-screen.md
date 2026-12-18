@@ -1,1 +1,0 @@
-- The Label screen has a Full screen button after fit in the bottom bar (and the F key on the screens of boxes, polygons and masks): it hides the app menu, the top bar and the rows over the image and asks the browser for real full screen; fit keeps the 0 key.

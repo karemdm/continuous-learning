@@ -1,1 +1,0 @@
-- On a phone, the info button of Learn again, the breadcrumb links and the link buttons (See all runs, Manage classes) are at least 24 px high (#1513).

@@ -1,1 +1,0 @@
-- Internal: the workers read JSON lines and scale rows to unit length with one shared `_common` module instead of copies.

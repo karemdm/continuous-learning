@@ -1,1 +1,0 @@
-- Models: the version in use says "Labels changed" when the labels of its type changed after it learned (a class, a box, a mask, a mark, an image kept to measure or excluded), so learning again would use them.

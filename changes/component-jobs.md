@@ -1,1 +1,0 @@
-- Installing a component shows its step (downloading, then installing) instead of a percent that stayed near the end; Activity and the CLI name the component of each install and removal job, and their errors name the component instead of its technical id.

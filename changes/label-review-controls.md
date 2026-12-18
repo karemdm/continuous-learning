@@ -1,1 +1,0 @@
-- Label: plain names and tooltips for the review controls: the level chips explain themselves, Check is now No object?, Issues is now Drawing issues, Errors of m1 is now Compare with m1, and the line above the image no longer repeats the size of the selected shape.

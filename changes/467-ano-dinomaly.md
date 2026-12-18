@@ -1,1 +1,0 @@
-- Anomaly: new family `ano-dinomaly` (Dinomaly): a frozen DINOv2 encoder with registers and a decoder trained per project on the Normal images to rebuild its tokens; where it cannot, the patch is abnormal; experimental (#467).

@@ -1,1 +1,0 @@
-- The mask threshold bar, the mask brush and the mask layer are built from one state object and module functions.

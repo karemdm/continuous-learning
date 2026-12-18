@@ -1,1 +1,0 @@
-- An import that brings a copy of an image kept to measure under another class keeps it kept to measure and lists the conflict, instead of turning it into an example of the other class.

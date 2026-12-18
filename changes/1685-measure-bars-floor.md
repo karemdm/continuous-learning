@@ -1,1 +1,0 @@
-- Evaluate > Kept to measure: each class bar shows its progress to the floor of the measure, in the warning colour while below it.

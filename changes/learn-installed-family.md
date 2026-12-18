@@ -1,1 +1,0 @@
-- Learn on Data and Label uses an installed family of the type when the recommended family is not installed, and offers Install for it when none of the type is installed.

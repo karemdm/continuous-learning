@@ -1,1 +1,0 @@
-- Label (segmentation): Cut takes the polygon under the first point when none is selected, and says so before drawing when there is none (#877).

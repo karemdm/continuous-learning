@@ -1,1 +1,0 @@
-- Controls are named by their visible text: the purpose of an import, the types of a project, Snap to edges, Go to the next image after labeling, the filters of Label and the links of the side menu and the phone bar.

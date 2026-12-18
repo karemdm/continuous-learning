@@ -1,1 +1,0 @@
-- Anomaly: the type check of the EfficientAD networks also passes where torch is not installed (#494).

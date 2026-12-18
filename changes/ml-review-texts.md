@@ -1,3 +1,0 @@
-- The comparison of two versions says whether the McNemar test agrees with the verdict, instead of always saying it confirms it.
-- The weights download dialog names the model with its size (SigLIP 2 ViT-B/16), never by the size alone.
-- The side of the image is called Image size in every family, Dinomaly and EfficientAD say they train a small network on a frozen image model, and the Mask R-CNN card shows no review placeholder.

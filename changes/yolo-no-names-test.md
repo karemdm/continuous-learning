@@ -1,1 +1,0 @@
-- A test keeps a YOLO folder with no class-names file importing its boxes under classes named by their number.

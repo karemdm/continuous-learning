@@ -1,1 +1,0 @@
-- Internal: the detection modules (detection learning, box matching and errors, fine-tuning, derived versions) live in `ml/detection`, and the detection learning is split into its choice, inputs, state, measure and predict parts (#952, #963).

@@ -1,1 +1,0 @@
-- The Help of Activity describes Activity, the palette finds Activity, New project, Import and Learn and suggest, and the buttons of Projects appear with the list so they no longer move under the pointer.

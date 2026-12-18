@@ -1,1 +1,0 @@
-- The Train page names the number of images in its summary of box examples.

@@ -1,1 +1,0 @@
-- Data: "Use as examples" refreshes the Labeled and Not checked chips, the Projects list shows the last change of the images and labels as "Updated", each project remembers its own export folder instead of the one of another project, and the similarity map names the images kept to measure instead of calling them "No class".

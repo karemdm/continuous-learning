@@ -1,1 +1,0 @@
-- The Learn tooltip names the installed family it uses in place of the recommended one, and the message of a family that is not installed points to the Install button next to it.

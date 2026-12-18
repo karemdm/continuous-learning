@@ -1,1 +1,0 @@
-- The reason Learn and suggest is off is written whole under the buttons of the Data header, and the subtitle no longer wraps to a second line.
