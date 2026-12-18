@@ -15,7 +15,10 @@ look) and the person picks the right ones.
 A path is relative to the folder of the CSV unless it is absolute (a Windows backslash in a relative path
 is read as ``/`` elsewhere). Rows whose file does not exist are not imported and are reported by name; rows
 with an empty file are skipped; a row with an empty class has no class (it is counted apart and not imported).
-Segmentation masks are not looked for in a CSV: every listed file is an image.
+Segmentation masks are not looked for in a CSV: every listed file is an image. The ``labels.csv`` of an
+export of this app gives an image kept to measure no class and its class in ``reference_class``: such a row
+takes that class and is listed in ``Scan.measure``, so it is imported as kept to measure, whatever the labels
+of the rest are for.
 """
 
 import csv
@@ -34,6 +37,7 @@ from continuous_learning.core.errors_data import (
     TableNotReadable,
     TooFewColumns,
 )
+from continuous_learning.data.export.plan import REFERENCE_COLUMN
 from continuous_learning.data.importing.classification.labeled_plan import Scan
 from continuous_learning.projects.image_records import Candidate
 
@@ -318,8 +322,10 @@ def scan_csv(
     if file_name is None or class_name is None:
         raise TooFewColumns(header.columns)
     file_at, class_at = _position(header, file_name), _position(header, class_name)
+    reference_at = header.columns.index(REFERENCE_COLUMN) if REFERENCE_COLUMN in header.columns else None
     candidates: list[Candidate] = []
     keys: list[str | None] = []
+    measure: set[int] = set()
     missing: list[str] = []
     rows = 0
     try:
@@ -338,8 +344,24 @@ def scan_csv(
                     missing.append(cell)
                     continue
                 candidates.append(Candidate(target, target.name, str(target.parent)))
-                name = row[class_at].strip() if class_at < len(row) else ""
+                name = _cell(row, class_at)
+                if not name and (name := _cell(row, reference_at)):
+                    measure.add(len(keys))
                 keys.append(name or None)
     except csv.Error as error:
         raise TableNotReadable(str(path)) from error
-    return CsvScan(Scan(candidates, keys, 0, missing), header, file_name, class_name, rows, found)
+    scan = Scan(candidates, keys, 0, missing, frozenset(measure))
+    return CsvScan(scan, header, file_name, class_name, rows, found)
+
+
+def _cell(row: list[str], position: int | None) -> str:
+    """Read a cell of a row, trimmed.
+
+    Args:
+        row: the cells of the row.
+        position: the column, or None when the CSV does not have it.
+
+    Returns:
+        The text, or an empty text when the column is missing or the row is shorter.
+    """
+    return row[position].strip() if position is not None and position < len(row) else ""

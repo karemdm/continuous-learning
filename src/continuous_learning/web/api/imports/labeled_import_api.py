@@ -63,6 +63,7 @@ class PreviewGroupOut(BaseModel):
     masks: int
     example: str
     suggestion: SuggestionOut
+    kept_to_measure: int
 
 
 class PreviewOut(BaseModel):
@@ -78,6 +79,7 @@ class PreviewOut(BaseModel):
     missing: list[str]
     missing_count: int
     masks_unsure: int
+    kept_to_measure: int
 
 
 class LevelOut(BaseModel):
@@ -163,6 +165,7 @@ def group_out(group: PreviewGroup) -> PreviewGroupOut:
         images=group.images,
         masks=group.masks,
         example=group.example,
+        kept_to_measure=group.kept_to_measure,
         suggestion=SuggestionOut(
             action=suggestion.action, class_id=suggestion.class_id, name=suggestion.name
         ),
@@ -189,6 +192,7 @@ def preview_out(preview: Preview) -> PreviewOut:
         missing=preview.missing,
         missing_count=preview.missing_count,
         masks_unsure=preview.masks_unsure,
+        kept_to_measure=preview.kept_to_measure,
     )
 
 
@@ -233,8 +237,9 @@ def preview_folder(project_id: str, body: FolderTarget, projects: ProjectsDep) -
     Returns:
         Each name found with its image and mask counts and the proposed mapping, the levels the folder
         offers, the shared prefix as a suggestion, ``masks_unsure`` (files named like a mask that the import
-        will keep as images) and ``export`` when the folder is an export of this app (or its ``images``
-        folder), whose suggested level is then the class folder.
+        will keep as images), ``kept_to_measure`` (images the export kept to measure: they stay kept to
+        measure) and ``export`` when the folder is an export of this app (or its ``images`` folder), whose
+        suggested level is then the class folder.
     """
     project = projects.get(project_id)
     folder = check_folder(body.path)

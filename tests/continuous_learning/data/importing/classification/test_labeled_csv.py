@@ -187,3 +187,10 @@ def test_a_file_that_is_not_text_is_refused_with_its_own_error(photos):
     garbage.write_bytes(bytes(range(0, 32)) * 4 + b"\x81\x8d")
     with pytest.raises(CsvNotText):
         scan_csv(garbage, None, None)
+
+
+def test_a_row_an_export_kept_to_measure_takes_its_reference_class_and_is_listed_to_measure(photos):
+    text = "file,class_name,reference_class\npics/0.jpg,Crack,\npics/1.jpg,,Crack\npics/2.jpg,,\n"
+    found = scan_csv(write_csv(photos / "labels.csv", text), None, None)
+    assert found.scan.keys == ["Crack", "Crack", None]
+    assert found.scan.measure == frozenset({1})

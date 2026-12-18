@@ -19,7 +19,9 @@ recognised (``detect_export``): with class folders (``images/<class>/``, ``masks
 level is the class folder under ``images`` and ``masks`` (``root`` level 2), so the masks stay paired with
 their images; with the flat layout there is no class folder and the classes are in ``labels.csv``, which is
 then the better source. Choosing the ``images`` folder of an export is recognised too (its masks are next
-to it, not in it).
+to it, not in it). The images an export kept to measure (``reference/<class>/``, their masks under
+``masks/reference/<class>/``, see ``held_back.py``) keep that split: the scan lists them in ``Scan.measure``
+and they are imported as kept to measure, whatever the labels of the rest are for.
 """
 
 import json
@@ -27,6 +29,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from continuous_learning.data.export.held_back import REFERENCE_FOLDER, REFERENCE_MASKS
 from continuous_learning.data.export.plan import CSV, CSV_FILE, FOLDERS, IMAGES_FOLDER, MANIFEST_FILE
 from continuous_learning.data.importing.classification.labeled_plan import Scan
 from continuous_learning.data.media.image_collect import collect
@@ -218,8 +221,30 @@ def scan_folder(folder: Path, anchor: str | None = None, level: int | None = Non
     elif anchor not in ANCHORS or level is None or level < 1:
         raise ValueError("the level needs an anchor of ANCHORS and a number from 1")
     keys = [class_name(relative[item.group], anchor, level or 1) for item in found.candidates]
-    scan = Scan(found.candidates, keys, found.ignored)
+    measure = _kept_to_measure([relative[item.group] for item in found.candidates], export)
+    scan = Scan(found.candidates, keys, found.ignored, measure=measure)
     return FolderScan(scan, anchor, level or 1, levels, suggested, export)
+
+
+def _kept_to_measure(folders: Sequence[tuple[str, ...]], export: ExportInfo | None) -> frozenset[int]:
+    """Find the files an export of this app kept to measure: the ones under ``reference/`` of its root.
+
+    Args:
+        folders: the folder of each file, as parts relative to the chosen folder.
+        export: what ``detect_export`` found, or None.
+
+    Returns:
+        The positions of the files under ``reference/`` or ``masks/reference/`` when the chosen folder is the
+        root of an export, else none.
+    """
+    if export is None or not export.is_root:
+        return frozenset()
+    roots = {(REFERENCE_FOLDER,), tuple(REFERENCE_MASKS.split("/"))}
+    return frozenset(
+        position
+        for position, parts in enumerate(folders)
+        if any(parts[: len(root)] == root for root in roots)
+    )
 
 
 def _export_level(levels: list[Level], export: ExportInfo) -> tuple[Level, list[Level]]:

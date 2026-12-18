@@ -765,6 +765,8 @@
   "ui.labeled.export.images_only": "This is the images folder of an export: its masks are in the folder next to it. To keep them, choose the export folder itself ({root}).",
   "ui.labeled.export.csv": "This folder was exported as one folder of images with a CSV, so the classes are in the file {csv}. Import that file (choose CSV file as the source) to keep them.",
   "ui.labeled.csv.unnamed": "(unnamed column)",
+  "ui.labeled.kept_to_measure.one": "{count} image was kept to measure in this export: it stays kept to measure, whatever the labels are for.",
+  "ui.labeled.kept_to_measure.other": "{count} images were kept to measure in this export: they stay kept to measure, whatever the labels are for.",
   "ui.labeled.facts.folder.one": "{images} images and {masks} masks in {count} folder name. Files with no class at this level: {unclassified}. Other files that are not images: {ignored}.",
   "ui.labeled.facts.folder.other": "{images} images and {masks} masks in {count} folder names. Files with no class at this level: {unclassified}. Other files that are not images: {ignored}.",
   "ui.labeled.facts.plain.one": "{images} images in {count} folder name. Files with no class at this level: {unclassified}. Other files that are not images: {ignored}.",

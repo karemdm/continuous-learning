@@ -357,6 +357,9 @@ function paint(s, keepSettings = false) {
   s.facts.textContent = state.kind === "folder"
     ? t(folderFacts, { count: data.groups.length, images: formatNumber(data.total_images), masks: formatNumber(data.total_masks), unclassified: formatNumber(data.unclassified), ignored: formatNumber(data.ignored) })
     : t("ui.labeled.facts.csv", { count: data.groups.length, images: formatNumber(data.total_images), rows: formatNumber(data.rows), unclassified: formatNumber(data.unclassified) });
+  if (data.kept_to_measure > 0) {
+    s.facts.textContent += ` ${t("ui.labeled.kept_to_measure", { count: data.kept_to_measure })}`;
+  }
   s.unclassifiedRow.hidden = data.unclassified === 0;
   s.unclassifiedRow.lastElementChild.textContent = t(UNCLASSIFIED_TEXT[state.kind], { count: data.unclassified });
   paintPrefix(s, reload);

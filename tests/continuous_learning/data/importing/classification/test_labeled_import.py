@@ -135,3 +135,18 @@ def test_near_duplicate_groups_spread_the_examples_of_a_class_folder(stack, pid,
     purpose_run(stack, pid, found.scan, "teach_some", 3, seed=11)
     taught = set(stack[2].support(pid))
     assert len(taught) == 3 and {near[image_id] for image_id in taught} == set(ids[::4])
+
+
+def test_the_images_an_export_kept_to_measure_stay_kept_to_measure_whatever_the_purpose(
+    stack, pid, tmp_path, dataset
+):
+    root = dataset.build(tmp_path / "export" / "images", {"Crack": 4, "Free": 3}).parent
+    dataset.build(root / "reference", {"Crack": 2})
+    (root / "manifest.json").write_text('{"files": []}', encoding="utf-8")
+    (root / "labels.csv").write_text("file,class_name\n", encoding="utf-8")
+    found = scan_folder(check_folder(str(root)))
+    assert (found.anchor, found.level, len(found.scan.measure)) == (ROOT, 2, 2)
+    labels = purpose_run(stack, pid, found.scan, "teach_all").result["labels"]
+    assert (labels["taught"], labels["reference"], labels["kept_by_export"]) == (7, 2, 2)
+    summary = stack[2].summary(pid)
+    assert (summary.labeled, summary.reference.total) == (7, 2)
