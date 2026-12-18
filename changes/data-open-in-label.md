@@ -1,1 +1,1 @@
-- Data: with one image selected, the selection bar opens it in Label (**Open in Label**) to review its annotation, and coming back to Data shows the same filters, task and job with that image in view; the viewer stays on a double click or Enter.
+- Data: with one image selected, the selection bar opens it in Label (**Open in Label**) to review its annotation, and coming back to Data shows the same filters, task and job with that image in view; the viewer opens from **View**.

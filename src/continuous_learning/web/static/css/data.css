@@ -277,6 +277,7 @@
 .selection-bar[hidden] { display: none; }
 .selection-count { flex: 1; min-inline-size: 8rem; margin: 0; font-size: var(--text-base); font-weight: var(--weight-medium); }
 @media (max-width: 767px) {
+  .selection-bar { inset-block-end: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px) + var(--space-2)); }  /* above the bottom bar */
   .selection-count { flex-basis: 100%; }
   .library-count { margin-inline-start: 0; }
 }

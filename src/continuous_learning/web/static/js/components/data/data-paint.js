@@ -161,20 +161,18 @@ function paintSelection(s) {
   selectAll.hidden = allShownSelected(s) && !matching;
   q("#selection-count").textContent = selected > 0 ? t("ui.data.selection.count", { count: selected }) : "";
   q("#selection-bar").hidden = selected === 0;
+  q("#selection-view").hidden = selected !== 1;
   q("#selection-open").hidden = selected !== 1;
   q("#selection-clear").hidden = selected === 0;
   q("#selection-remove").hidden = selected === 0;
   q("#selection-export").hidden = selected === 0;
-  q("#selection-export-text").textContent = t("ui.export.selection", { count: selected });
   q("#selection-label").hidden = selected === 0 || SHAPE_TYPES.has(s.project.type);  // regions are labelled in Label, with no class for the whole image
-  q("#selection-label-text").textContent = t("ui.data.selection.label_n", { count: selected });
   const promotable = s.grid.selectedImages().filter(canPromote).length;
   const reservable = s.grid.selectedImages().filter(canReserve).length;
   q("#selection-reserve").hidden = reservable === 0;
   q("#selection-reserve-text").textContent = t("ui.reference.reserve.selection", { count: reservable, images: formatNumber(reservable) });
   q("#selection-promote").hidden = promotable === 0;
   q("#selection-promote-text").textContent = t("ui.reference.promote.button", { count: promotable, images: formatNumber(promotable) });
-  q("#selection-remove-text").textContent = t("ui.data.selection.remove", { count: selected });
 }
 
 /**
