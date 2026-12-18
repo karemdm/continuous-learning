@@ -14,6 +14,7 @@ from continuous_learning.labeling.boxes.boxes import (
     merge_boxes,
     object_signature,
     reference_objects,
+    same_boxes,
 )
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
@@ -131,7 +132,8 @@ class BoxLabels(LabelStore):
 
         An image that already has a label (boxes, ``complete`` or ``absent``) different from this one keeps
         it unless ``replace_existing`` is True; the answer says which of the two happened so the import report
-        can list the conflicts. Nothing is written when the image already has these boxes. Objects of another
+        can list the conflicts. Nothing is written when the image already has these boxes, up to a pixel of
+        rounding (``boxes.same_boxes``). Objects of another
         kind are kept; a class marked absent that now has a box is unmarked; a reference of the image moves
         into the label (it is dropped).
 
@@ -176,7 +178,10 @@ class BoxLabels(LabelStore):
             objects = merge_boxes(others, incoming, record.width, record.height, stamp)
             before = object_signature(current.objects)
             now = object_signature(objects)
-            if before == now and current.complete == complete:
+            if (
+                same_boxes(current.objects, objects, record.width, record.height)
+                and current.complete == complete
+            ):
                 return ImportedBoxes(SAME, len(before), len(now))
             if current.state == LABELED and not replace_existing:
                 return ImportedBoxes(KEPT, len(before), len(now))

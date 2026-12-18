@@ -89,7 +89,7 @@ from continuous_learning.data.importing.reference_split import (
 )
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput, clean_import
-from continuous_learning.labeling.classes.constants import IMPORT, KEPT, REPLACED
+from continuous_learning.labeling.classes.constants import IMPORT, KEPT, REPLACED, SAME
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.labels import Labels
@@ -242,7 +242,7 @@ def _label_all(
             annotation_type=plan.annotation_type,
         )
         tally.outcomes[result.outcome] += 1
-        if result.outcome != KEPT:
+        if result.outcome not in (KEPT, SAME):
             tally.boxes += len(item.boxes)
             tally.complete += 1 if item.complete else 0
         if result.outcome in (KEPT, REPLACED):

@@ -14,6 +14,7 @@ from continuous_learning.labeling.boxes.boxes import (
     next_id,
     object_signature,
     reference_objects,
+    same_boxes,
 )
 
 STAMP = "2026-12-01T10:00:00+00:00"
@@ -271,3 +272,12 @@ def test_reference_boxes_keep_their_flags():
     made = reference_objects(items, 100, 100)[0]
     assert (made["occluded"], made["difficult"]) == (True, True)
     assert flags_of(made) == frozenset({"occluded", "difficult"})
+
+
+def test_same_boxes_pair_boxes_of_one_class_within_a_pixel():
+    first = [{"kind": "box", "class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2]}, {"kind": "mask", "class": "c1"}]
+    near = [{"kind": "box", "class": "c1", "bbox": [0.105, 0.1, 0.2, 0.2]}]
+    assert same_boxes(first, near, 100, 100)
+    assert not same_boxes(first, near, 1000, 100)  # 5 px at this width
+    assert not same_boxes(first, [{"kind": "box", "class": "c2", "bbox": [0.1, 0.1, 0.2, 0.2]}], 100, 100)
+    assert not same_boxes(first, near * 2, 100, 100)

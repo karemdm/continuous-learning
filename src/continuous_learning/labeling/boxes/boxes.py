@@ -47,6 +47,9 @@ BOX = "box"
 ID_PREFIX = "o"
 REFERENCE_PREFIX = "r"  # ids of the boxes of a reference label
 DIGITS = 6  # coordinates are rounded to 1e-6, as in the label hash
+
+
+SAME_PIXELS = 1.0  # a box that moved less than this on every side is the same box (rounding of a format)
 # A model made these: an edit by a person turns them into ``corrected``.
 FROM_MODEL: frozenset[str] = frozenset({"confirmed", "accepted_batch"})
 CORRECTED = "corrected"
@@ -302,6 +305,48 @@ def object_signature(objects: Iterable[JsonObject]) -> tuple[tuple[str, tuple[fl
         The signature of the boxes; other kinds of object are left out.
     """
     return signature((str(item["class"]), item["bbox"]) for item in objects if item.get("kind") == BOX)
+
+
+def same_boxes(
+    first: Iterable[JsonObject],
+    second: Iterable[JsonObject],
+    width: int,
+    height: int,
+    pixels: float = SAME_PIXELS,
+) -> bool:
+    """Tell whether two labels hold the same boxes, up to the rounding of a format (``SAME_PIXELS``).
+
+    Each box of one must pair with a box of the other of the same class whose coordinates are all within
+    ``pixels`` of its own; other kinds of object are left out.
+
+    Args:
+        first: the objects of one label.
+        second: the objects of the other.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+        pixels: how far a coordinate may move and still be the same.
+
+    Returns:
+        True when the boxes pair one to one.
+    """
+    left, right = object_signature(first), list(object_signature(second))
+    if len(left) != len(right):
+        return False
+    scale = (width, height, width, height)
+    for class_id, bbox in left:
+        match = next(
+            (
+                number
+                for number, (other_class, other) in enumerate(right)
+                if other_class == class_id
+                and all(abs(a - b) * size <= pixels for a, b, size in zip(bbox, other, scale, strict=True))
+            ),
+            None,
+        )
+        if match is None:
+            return False
+        right.pop(match)
+    return True
 
 
 def reference_objects(items: Sequence[BoxInput], width: int, height: int) -> tuple[JsonObject, ...]:
