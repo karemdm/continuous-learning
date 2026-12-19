@@ -209,7 +209,7 @@
 }
 
 @media (max-width: 767px) {
-  .cur-tools, .cur-mapgroup .cur-fit, .cur-switch-long { display: none; }
+  .cur-tools, .cur-switch-long { display: none; }
   .cur-switch-short { display: inline; }  /* drawing is for desktop and tablet: a phone has Select only */
   /* the zoom buttons sit in a row under the small map, never over its points; the keys need a keyboard */
   .cur-zoom { position: static; justify-content: flex-end; padding: var(--space-1); }
