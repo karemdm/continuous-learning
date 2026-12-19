@@ -265,7 +265,7 @@ def test_the_mask_and_click_strings_of_the_segmentation_label_are_in_one_languag
 
 def test_the_class_folders_export_report_agrees_in_pt_and_the_note_lists_the_columns_of_the_csv():
     """The pt report has no plural name before a singular verb; the note names reference_class."""
-    assert texts("pt")["ui.export.card.sum.done"] == "Exportação em {format}: {parts}."
+    assert texts("pt")["ui.export.card.sum.done"] == "Exportação ({format}): {parts}."
     assert texts("en")["ui.export.card.sum.done"] == "{format} exported: {parts}."
     for lang in ("en", "pt"):
         note = texts(lang)["ui.export.never"]

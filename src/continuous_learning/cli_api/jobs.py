@@ -20,7 +20,7 @@ def kind_name(kind: str, params: dict[str, Any] | None = None) -> str:
         params: the params of the job; ``extra`` names the component an installation or a removal is about.
 
     Returns:
-        The name of the activity, for example ``Importing images`` or ``Install of SAM 2.1``; the kind in
+        The name of the activity, for example ``Image import`` or ``Install of SAM 2.1``; the kind in
         words when the app has no name.
     """
     english = texts("en")
@@ -43,7 +43,7 @@ def progress_line(job: dict[str, Any]) -> str:
 
     Returns:
         The name of the activity, then the state when it waits or ended, else the step and ``done of total``
-        when the job counts: ``Importing images: 12 of 16`` (``Learning: 3 of 40 batches`` when the unit is
+        when the job counts: ``Image import: 12 of 16`` (``Learning: 3 of 40 batches`` when the unit is
         not told by the step).
     """
     name = kind_name(job["kind"], job.get("params"))
@@ -179,7 +179,7 @@ def job_text(job: object) -> str:
 
     Returns:
         The name of the activity, its state and the id of the job, then what an import or an export did
-        (``Importing images: done (job j1): 0 added, 15 duplicates``), then the text of the error when
+        (``Image import: done (job j1): 0 added, 15 duplicates``), then the text of the error when
         there is one.
     """
     assert isinstance(job, dict)

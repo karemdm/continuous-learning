@@ -424,7 +424,8 @@ function fillCounts(element, summary, left = 0) {
   for (const [value, count] of [["all", summary.total_images - left], ["labeled", summary.labeled]]) {
     const hint = element.querySelector(`label[for="export-scope-${value}"] .export-hint`);
     if (hint) {
-      hint.textContent = t("ui.export.images", { count, shown: formatNumber(count) });
+      const note = value === "all" && left > 0 ? ` · ${t("ui.export.card.sum.left_out", { count: left })}` : "";
+      hint.textContent = t("ui.export.images", { count, shown: formatNumber(count) }) + note;
     }
   }
   const states = element.querySelector(".export-states");

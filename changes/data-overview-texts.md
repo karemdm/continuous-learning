@@ -1,0 +1,1 @@
+- Data and Overview: the export dialog says how many images kept to measure the export leaves out, the finished export names the format as the menu does, the empty-project hint no longer points below, and Activity and task actions use plain titles.
