@@ -164,6 +164,13 @@ def test_a_csv_with_one_column_cannot_be_read(photos):
     assert caught.value.params == {"columns": "pics", "count": 1}
 
 
+def test_a_csv_larger_than_the_limit_is_not_read(photos, monkeypatch):
+    path = write_csv(photos / "big.csv", "file,class\npics/0.jpg,a\n")
+    monkeypatch.setattr(labeled_csv, "CSV_MAX", 10)
+    with pytest.raises(TableNotReadable):
+        read_header(path)
+
+
 def test_an_empty_file_is_not_a_table(photos):
     with pytest.raises(TableNotReadable):
         read_header(write_csv(photos / "empty.csv", ""))

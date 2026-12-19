@@ -5,6 +5,7 @@ import random
 import pytest
 
 from continuous_learning.core.errors_data import SplitShares
+from continuous_learning.data.export import split as split_module
 from continuous_learning.data.export.split import (
     DEFAULT_SHARES,
     NO_OBJECT,
@@ -16,6 +17,8 @@ from continuous_learning.data.export.split import (
     SplitOptions,
     batch_groups,
     check_shares,
+    class_counts,
+    cover_classes,
     empty_parts,
     few_images,
     part_counts,
@@ -217,3 +220,14 @@ def test_covering_the_classes_keeps_the_same_split_for_the_same_seed():
     first = split_images(found, SplitOptions(seed=3))
     again = split_images(list(reversed(found)), SplitOptions(seed=3))
     assert first == again
+
+
+def test_covering_counts_the_classes_of_each_part_once_whatever_the_number_of_classes(monkeypatch):
+    names = [f"k{number:02d}" for number in range(40)]
+    placed = {
+        part: [[SplitImage(f"{part}-{name}", (name,), part)] for name in names] for part in (TRAIN, VAL, TEST)
+    }
+    calls = []
+    monkeypatch.setattr(split_module, "class_counts", lambda items: calls.append(1) or class_counts(items))
+    cover_classes(placed, {name: 30 for name in names}, [TRAIN, VAL, TEST], 0)
+    assert len(calls) == 3

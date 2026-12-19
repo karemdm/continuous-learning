@@ -45,6 +45,8 @@ from continuous_learning.projects.image_records import Candidate
 
 ENCODING = "utf-8-sig"  # reads UTF-8 with or without the byte order mark
 FALLBACK_ENCODING = "cp1252"  # what Excel writes on a Portuguese Windows
+CSV_MAX = 1024 * 1024 * 1024  # a CSV larger than this is refused instead of read whole
+CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")  # control characters other than tab and line ends
 DELIMITERS: tuple[str, ...] = (",", ";", "\t")
 # Usual names of the column with the file and of the column with the class, as ``column_key`` writes them
 FILE_COLUMNS: tuple[str, ...] = (
@@ -158,10 +160,12 @@ def read_text(path: Path) -> io.StringIO:
         The text, ready for ``readline`` and ``csv.reader``.
 
     Raises:
-        TableNotReadable: if the file cannot be opened.
+        TableNotReadable: if the file cannot be opened or is larger than ``CSV_MAX``.
         CsvNotText: if the bytes are neither UTF-8 nor Windows-1252 text (a control character shows binary).
     """
     try:
+        if path.stat().st_size > CSV_MAX:
+            raise TableNotReadable(str(path))
         data = path.read_bytes()
     except OSError as error:
         raise TableNotReadable(str(path)) from error
@@ -172,7 +176,7 @@ def read_text(path: Path) -> io.StringIO:
             text = data.decode(FALLBACK_ENCODING)
         except UnicodeDecodeError as error:
             raise CsvNotText(str(path)) from error
-    if any(char < " " and char not in "\t\r\n" for char in text):
+    if CONTROL.search(text):
         raise CsvNotText(str(path))
     return io.StringIO(text, newline="")
 
