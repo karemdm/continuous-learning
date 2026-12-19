@@ -15,7 +15,7 @@ import { askConsent } from "../learn-consent.js";
 import { readLabelSummary, showSegment } from "../review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
 import { chooseClass } from "./box-nav.js";
-import { paintThreshold } from "./box-paint.js";
+import { paintQueueCount, paintThreshold } from "./box-paint.js";
 import { SUMMARY_DELAY_MS } from "./box-state.js";
 
 /** The name the consent of the weights gives to each click-to-segment network (SAM 2.1 when the component is not here). */
@@ -100,6 +100,7 @@ export async function refreshSummary(s) {
     s.picker.setCounts(s.summary.per_class);
     s.counts = (await readReview(s)) ?? s.counts;
     s.reviewFilter.setCounts(s.counts, s.loadedModel);
+    paintQueueCount(s);
     checkVersion(s);
     readSteps(s);
     s.learn.refresh();

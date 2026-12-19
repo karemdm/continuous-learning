@@ -14,7 +14,7 @@ import { readLabelSummary, showSegment } from "../review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
 import { SUMMARY_DELAY_MS } from "./label-config.js";
 import { loadSuggestion } from "./label-nav.js";
-import { paintCurrent, paintLegend, showEnd } from "./label-paint.js";
+import { paintCurrent, paintLegend, paintQueueCount, showEnd } from "./label-paint.js";
 
 /**
  * Read the numbers the screen works on: those of the job (or task) it is scoped to, else of the whole project.
@@ -124,6 +124,7 @@ export async function refreshSummary(s) {
     }
     s.review = (await readReview(s)) ?? s.review;
     s.reviewFilter.setCounts(s.review, s.loadedModel);
+    paintQueueCount(s);
     paintLegend(s);
     checkVersion(s);
     showChosenLevel(s);

@@ -207,3 +207,23 @@ def test_accept_the_likely_shows_under_suggestions_to_review_and_is_off_without_
         1,
         None,
     ]
+
+
+@needs_node
+def test_the_open_count_is_the_number_of_the_open_tab_and_none_while_a_chip_narrows_it():
+    """The heading of the image list counts as the tab that is open."""
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const { filter, segment } = make({ boxes: true });
+        const before = filter.openCount();
+        filter.setCounts({ to_label: 39, to_review: 0, labeled: 1, status: { in_progress: 0, complete: 1, no_object: 0 } });
+        const toLabel = filter.openCount();
+        segment("labeled").click();
+        const labeled = filter.openCount();
+        filter.element.querySelector('.chip-status[data-status="complete"]').click();
+        return [before, toLabel, labeled, filter.openCount()];
+        """,
+    )
+    assert shown == [None, 39, 1, None]

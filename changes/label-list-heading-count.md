@@ -1,0 +1,1 @@
+- The heading of the Label image list counts as the open tab, and follows the labels at once.

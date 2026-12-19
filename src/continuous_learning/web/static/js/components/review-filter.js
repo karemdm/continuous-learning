@@ -73,7 +73,8 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @param {Function} [options.onBatch] - called when the person presses "Accept the Likely…" (after the levels of
  *   "Suggestions to review"; off while no suggestion is Likely); the button is not drawn without it.
  * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`,
- *   `setNewer(model)`, `setOrderReady(ready)`, `show()` (as the Show button) and `refresh()` (texts again).
+ *   `setNewer(model)`, `setOrderReady(ready)`, `openCount()` (the number on the open segment), `show()` (as the Show
+ *   button) and `refresh()` (texts again).
  */
 export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, onLearn = null, onClear = null, onBatch = null, words = t }) {
   const s = createState({ onChange, onEverything, boxes, onShow, ordering, onLearn, onClear, onBatch, words });
@@ -91,6 +92,7 @@ export function createReviewFilter({ onChange, onEverything = null, boxes = fals
     setOrderReady: (ready) => setOrderReady(s, ready),
     setLikely: (likely) => setLikely(s, likely),
     newer: () => s.newer,
+    openCount: () => openCount(s),
     show: () => show(s),
     refresh: () => paint(s),
   };
@@ -197,6 +199,20 @@ function chooseOrder(s, order) {
  */
 function count(s, key) {
   return s.counts ? (s.counts[key] ?? 0) : null;
+}
+
+/**
+ * Give the number the open segment shows, which follows the labels at once, for the heading of the list.
+ * @param {Object} s - the state of the filter.
+ * @returns {number|null} the count, or null while it is unknown or a chip (a level, a state, the images kept to
+ *   measure) narrows the list below the segment.
+ */
+function openCount(s) {
+  const { segment, level, status, includeReference } = s.state;
+  if (!segment || level !== null || status !== null || includeReference) {
+    return null;
+  }
+  return count(s, SEGMENT_COUNTS[segment]);
 }
 
 /**

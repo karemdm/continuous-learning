@@ -23,7 +23,7 @@ globalThis.fetch = async (url) => {
   return { ok: true, status: 200, json: async () => routes[hit], headers: new Headers() };
 };
 const root = document.createElement("div");
-for (const id of ["label-current"]) {
+for (const id of ["label-current", "label-queue-count", "label-queue-title"]) {
   const node = document.createElement("div");
   node.setAttribute("id", id);
   root.append(node);
@@ -57,6 +57,7 @@ const s = {
     setNewer: log("reviewFilter.setNewer"),
     set: log("reviewFilter.set"),
     state: () => ({ segment: "review" }),
+    openCount: () => 2,
   },
   queue: { current: () => null, state: () => ({ total: 0 }), reload: log("queue.reload") },
   session: { canUndo: () => false, canRedo: () => false },
@@ -171,7 +172,7 @@ routes = {
 };
 await mod.refreshSummary(s);
 return { urls: requests, summary: s.summary, review: s.review, loaded: s.loadedModel,
-  calls: calls.map((c) => c[0]) };
+  calls: calls.map((c) => c[0]), heading: root.querySelector("#label-queue-count").textContent };
 """,
     )
 
@@ -180,6 +181,7 @@ return { urls: requests, summary: s.summary, review: s.review, loaded: s.loadedM
     assert shown["review"]["to_review"] == 2 and shown["loaded"] == 1
     assert shown["calls"][:3] == ["progress.update", "goal.refresh", "picker.setCounts"]
     assert "learn.refresh" in shown["calls"]
+    assert shown["heading"] == "ui.data.count"  # the count of the open tab, written again with the counts
 
 
 @needs_node
