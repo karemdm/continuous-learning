@@ -19,7 +19,7 @@ const pick = async (label) => {
 
 
 @needs_node
-def test_the_dialog_shows_the_title_the_sentence_the_hint_and_the_two_choices_after_close():
+def test_the_dialog_shows_the_title_the_sentence_the_hint_and_the_two_choices_and_no_close_button():
     script = (
         SETUP
         + """
@@ -36,7 +36,6 @@ def test_the_dialog_shows_the_title_the_sentence_the_hint_and_the_two_choices_af
     assert found["title"] == "Saved elsewhere"
     assert found["paragraphs"] == ["Another tab saved this image.", "ui.label.conflict.hint"]
     assert found["buttons"] == [
-        ["ui.close", "btn btn-secondary"],
         ["Keep theirs", "btn btn-secondary"],
         ["Keep mine", "btn btn-primary"],
     ]
@@ -70,12 +69,13 @@ def test_keeping_theirs_closes_without_running_the_callback():
 
 
 @needs_node
-def test_leaving_by_the_close_button_keeps_what_was_saved_and_still_reports_the_close():
+def test_leaving_by_the_x_keeps_what_was_saved_and_still_reports_the_close():
     script = (
         SETUP
         + """
     open();
-    await pick("ui.close");
+    dialog().querySelector(".btn-icon").click();
+    await tick();
     return { log, gone: dialog() === null };
     """
     )

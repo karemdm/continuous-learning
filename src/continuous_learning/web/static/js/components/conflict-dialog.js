@@ -1,6 +1,7 @@
 /**
  * The dialog that asks what to keep when another tab saved an image first (the class Label screen and the box Label
- * screen): the sentence of the screen, the hint that any other way out keeps what was saved, and the two choices.
+ * screen): the sentence of the screen, the hint that any other way out keeps what was saved, and the two choices
+ * (no Close button: keeping what was saved is the first choice).
  * @module components/conflict-dialog
  */
 
@@ -27,5 +28,6 @@ export function openConflict({ title, text, keepTheirs, keepMine, onKeepMine, on
       { label: keepMine, kind: "primary", onClick: onKeepMine },
     ],
     onClose,
+    closeButton: false,
   });
 }

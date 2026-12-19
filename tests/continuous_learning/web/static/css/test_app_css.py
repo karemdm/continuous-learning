@@ -42,6 +42,8 @@ def test_settings_cards_wrap_long_text_instead_of_scrolling_sideways():
     )
     wrapped = re.search(r"([^{}]*\.storage-block p[^{}]*)\{[^}]*overflow-wrap: anywhere", css)
     assert wrapped and ".cards code" in wrapped.group(1) and ".storage-row details p" in wrapped.group(1)
+    # a long detail beside the name never squeezes the name to one letter per line
+    assert "grid-template-columns: minmax(min(12rem, 100%), 1fr) auto auto;" in css
     assert re.search(r"\.env-facts dd \{[^}]*overflow-wrap: anywhere", css)
 
 
