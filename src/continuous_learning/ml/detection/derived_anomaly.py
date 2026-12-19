@@ -9,8 +9,8 @@ threshold of the derived family means the same thing as for a region model.
 
 from pathlib import Path
 
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import download_progress
-from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.component_types import Component, Variant
 from continuous_learning.ml.catalog.weights import ensure_weights

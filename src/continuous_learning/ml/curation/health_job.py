@@ -7,7 +7,9 @@ reads the new ones.
 
 from functools import partial
 
-from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.scheduler import LIGHT, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.curation.health import measure_image, read_health, write_health

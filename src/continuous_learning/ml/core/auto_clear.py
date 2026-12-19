@@ -11,7 +11,8 @@ from pathlib import Path
 
 from continuous_learning.core.app_settings import AppSettings
 from continuous_learning.core.errors_projects import CacheBusy
-from continuous_learning.core.scheduler import DONE, Job, Scheduler
+from continuous_learning.core.job import DONE, Job
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core import cleanup

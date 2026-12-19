@@ -38,7 +38,7 @@ Cancelled = Callable[[], bool]
 
 
 class DownloadCancelled(Exception):
-    """The download stopped because the job was cancelled; the partial file was deleted."""
+    """The download stopped because the job was cancelled; the caller deletes the partial file."""
 
 
 def allowed_redirect(start: str, target: str) -> bool:
@@ -111,7 +111,7 @@ def stream_download(
     Args:
         url: the address.
         part: the partial file.
-        total: the size expected (for the progress).
+        total: the most bytes accepted (the size expected); also the total given to ``progress``.
         progress: called with the bytes received and ``total``.
         cancelled: tells whether to stop.
 

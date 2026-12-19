@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.scheduler import JobContext
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels

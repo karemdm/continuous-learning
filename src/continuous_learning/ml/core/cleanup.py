@@ -27,7 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from continuous_learning.core.errors_projects import CacheBusy, ProjectNotFound
-from continuous_learning.core.scheduler import ACTIVE_STATES, Scheduler
+from continuous_learning.core.job import ACTIVE_STATES
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import Components

@@ -43,7 +43,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from continuous_learning.core.errors import UNKNOWN_CODE, AppError
-from continuous_learning.core.scheduler import ACTIVE_STATES, FAILED, FINISHED_STATES, RUNNING, Job, Scheduler
+from continuous_learning.core.job import ACTIVE_STATES, FAILED, FINISHED_STATES, RUNNING, Job
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CLASSIFIER_TYPES, OBJECT_TYPES, SHAPE_TYPES

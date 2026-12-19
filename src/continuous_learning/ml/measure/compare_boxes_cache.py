@@ -21,7 +21,9 @@ from typing import Any
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
-from continuous_learning.core.scheduler import DONE, FAILED, LIGHT, Job, JobContext, Scheduler
+from continuous_learning.core.job import DONE, FAILED, Job
+from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.scheduler import LIGHT, Scheduler
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.groups import GROUPS_FILE, kept_apart
 from continuous_learning.labeling.classes.label_index import LabelEntry

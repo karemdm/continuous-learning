@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
-from continuous_learning.core.scheduler import JobContext
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.families import Family
 from continuous_learning.ml.core.finetune_choice import worker_spec

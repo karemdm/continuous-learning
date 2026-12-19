@@ -14,8 +14,8 @@ from functools import partial
 from typing import Protocol
 
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import IMAGES, stage_progress
-from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.importing.classification.labeled_plan import (
     CONFLICTS_KEPT,

@@ -40,7 +40,9 @@ from continuous_learning.core.errors_install import (
     InstallConsentRequired,
 )
 from continuous_learning.core.errors_ml import MlPythonUnavailable
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.extras import extra_requirements
 from continuous_learning.ml.catalog.families import Family

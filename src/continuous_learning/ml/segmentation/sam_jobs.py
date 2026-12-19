@@ -3,7 +3,8 @@
 from pathlib import Path
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.core.scheduler import Job, Scheduler
+from continuous_learning.core.job import Job
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.ml.catalog.component_types import Component
 from continuous_learning.ml.catalog.components import Components, check_installed
 from continuous_learning.ml.core.bench_interactive import INTERACTIVE_FAMILIES

@@ -24,7 +24,9 @@ from continuous_learning.core.errors_install import (
     MlEnvExternal,
     UninstallConsentRequired,
 )
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.extras import extra_requirements
 from continuous_learning.ml.catalog.install import CACHE_FOLDER, PIP_ARGS, follow_pip

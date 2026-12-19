@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from continuous_learning.core.scheduler import JobContext
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images

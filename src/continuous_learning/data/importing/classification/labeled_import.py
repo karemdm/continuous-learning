@@ -57,8 +57,10 @@ from dataclasses import replace
 from functools import partial
 
 from continuous_learning.core.errors_data import TagNameEmpty, TagNameSeparator, TagNameTooLong
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import IMAGES, LABELS, stage_progress
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import load_groups
 from continuous_learning.data.importing.classification.labeled_names import NO_CLASS, normalize_name

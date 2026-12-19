@@ -72,7 +72,7 @@ class Entry:
     first: bool = False
 
 
-class Reporter(Protocol):
+class JobHost(Protocol):
     """Where a running job reports: the scheduler that runs it."""
 
     def report_progress(
@@ -87,7 +87,7 @@ class Reporter(Protocol):
 class JobContext:
     """What a running job gets: where to report progress and how to learn that it must stop."""
 
-    def __init__(self, scheduler: Reporter, entry: Entry) -> None:
+    def __init__(self, scheduler: JobHost, entry: Entry) -> None:
         self._scheduler = scheduler
         self._entry = entry
 

@@ -17,7 +17,8 @@ from pathlib import Path
 
 from continuous_learning.core.errors_data import VersionDataMissing
 from continuous_learning.core.errors_projects import TypeNotAvailable
-from continuous_learning.core.scheduler import Job, Scheduler
+from continuous_learning.core.job import Job
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.export.split import TEST, TRAIN, VAL, Split, SplitImage, SplitOptions
 from continuous_learning.data.export.split_preview import collect_images

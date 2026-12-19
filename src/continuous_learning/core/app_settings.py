@@ -102,14 +102,22 @@ class AppSettings:
 
         Returns:
             The settings after the change.
+
+        Raises:
+            ValueError: if ``learning_pace`` is not a pace or ``job_max_minutes`` is out of range; nothing is
+                written then.
         """
+        if learning_pace is not None and learning_pace not in PACES:
+            raise ValueError(f"learning_pace: {learning_pace}")
+        if job_max_minutes is not None and not 0 <= job_max_minutes <= MAX_JOB_MINUTES:
+            raise ValueError(f"job_max_minutes: {job_max_minutes}")
         with self._guard:
             data = read_settings(self._path)
-            if job_max_minutes is not None and 0 <= job_max_minutes <= MAX_JOB_MINUTES:
+            if job_max_minutes is not None:
                 data[JOB_MAX_MINUTES] = job_max_minutes
             if clear_weights_after_learning is not None:
                 data[CLEAR_WEIGHTS] = clear_weights_after_learning
-            if learning_pace in PACES:
+            if learning_pace is not None:
                 data[LEARNING_PACE] = learning_pace
             write_json(self._path, {"format_version": FORMAT_VERSION, **data})
         set_pace(data[LEARNING_PACE])

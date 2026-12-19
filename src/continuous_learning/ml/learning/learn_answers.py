@@ -12,8 +12,8 @@ from collections.abc import Collection, Iterable, Iterator
 
 import numpy as np
 
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import SUGGEST
-from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import kept_apart
 from continuous_learning.labeling.classes.label_index import LabelEntry
