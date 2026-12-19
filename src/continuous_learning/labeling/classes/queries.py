@@ -10,6 +10,7 @@ from continuous_learning.labeling.boxes.status import has_status
 from continuous_learning.labeling.classes.constants import (
     CONFIRMED,
     CORRECTED,
+    IMPORT,
     LABEL_SOURCES,
     LABELED,
     ROLE_REFERENCE,
@@ -266,7 +267,7 @@ class LabelQueries(BoxLabels):
         for image_id in wanted:
             record = self._peek(project_id, image_id, annotation_type)
             stamp = (record.updated if record is not None else None) or {}
-            if stamp.get("by") in LABEL_SOURCES and stamp.get("via") != "import" and "at" in stamp:
+            if stamp.get("by") in LABEL_SOURCES and stamp.get("via") != IMPORT and "at" in stamp:
                 times.append(str(stamp["at"]))  # an import is not a pace of labeling
         return times
 

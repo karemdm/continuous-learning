@@ -33,19 +33,6 @@ def is_model(number: int, model: object) -> bool:
     return isinstance(model, int) and not isinstance(model, bool) and model == number
 
 
-def is_gone(existing: frozenset[int], model: object) -> bool:
-    """Tell whether a suggestion comes from a version that no longer exists.
-
-    Args:
-        existing: the numbers of the versions of the annotation type.
-        model: the ``model`` of the suggestion.
-
-    Returns:
-        True when the suggestion names no version, or one that is not among ``existing``.
-    """
-    return not isinstance(model, int) or isinstance(model, bool) or model not in existing
-
-
 def every_model(model: object) -> bool:
     """Take every suggestion, whatever version wrote it.
 
@@ -135,7 +122,7 @@ class SuggestionDrops(LabelStore):
         Args:
             project_id: the project id.
             annotation_type: the annotation type.
-            chosen: tells, from the ``model`` of a suggestion, whether it counts (``is_model``, ``is_gone``).
+            chosen: tells, from the ``model`` of a suggestion, whether it counts (``is_model``).
 
         Returns:
             The image ids, in import order.

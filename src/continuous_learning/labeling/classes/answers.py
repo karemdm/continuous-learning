@@ -26,6 +26,7 @@ from continuous_learning.labeling.classes.filters import ensure_image_class_type
 from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord, changed_guess, with_history
 from continuous_learning.labeling.classes.review import (
     ACCEPT,
+    ACTIONS,
     CORRECT,
     DONT_KNOW,
     FORGET,
@@ -110,7 +111,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
         (op,) = ops
         if use_as_example or op.bbox is not None:
             raise InvalidRequest("use_as_example" if use_as_example else "bbox")
-        if op.action not in (ACCEPT, CORRECT, REJECT) or (batch and op.action != ACCEPT):
+        if op.action not in ACTIONS or (batch and op.action != ACCEPT):
             raise InvalidRequest("action")
         with self.projects.lock(project_id):
             project = self.projects.get(project_id)

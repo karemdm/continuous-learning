@@ -9,7 +9,6 @@ from continuous_learning.core.errors_projects import TypeNotFound
 from continuous_learning.core.storage import backup_of, write_json
 from continuous_learning.labeling.classes.drop import (
     every_model,
-    is_gone,
     is_model,
     of_class,
     of_models,
@@ -38,10 +37,8 @@ def typed_project(projects, classes, annotation_type):
     return project.id, list(records)
 
 
-def test_the_model_tests_name_one_version_or_the_versions_that_are_gone():
+def test_the_model_tests_name_one_version_or_every_version():
     assert is_model(2, 2) and not is_model(2, 3) and not is_model(1, True) and not is_model(2, None)
-    existing = frozenset({1, 3})
-    assert [is_gone(existing, model) for model in (1, 2, 3, None, "m1")] == [False, True, False, True, True]
     assert every_model(1) and every_model(None)
 
 
@@ -67,13 +64,6 @@ def test_the_classes_suggested_by_a_version_go_and_the_labels_stay(labels, pid, 
     assert (review.to_review, review.labeled) == (1, 1)
     assert labels.suggested_by(pid, "classification", of_two) == []
     assert labels.drop_suggestions(pid, "classification", of_two) == 0
-
-
-def test_the_suggestions_of_versions_that_are_gone_are_dropped(labels, pid, ids):
-    labels.suggest_many(pid, [(ids[0], guess("c001", 1)), (ids[1], guess("c002", 4))])
-    gone = partial(is_gone, frozenset({4}))
-    assert labels.drop_suggestions(pid, "classification", gone) == 1
-    assert labels.get(pid, ids[0]).suggestions == () and labels.get(pid, ids[1]).suggestions != ()
 
 
 def test_suggested_boxes_go_and_the_boxes_of_a_person_stay(labels, projects, classes):

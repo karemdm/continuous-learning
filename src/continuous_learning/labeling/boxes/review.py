@@ -20,7 +20,7 @@ A person answers one box at a time (``review_boxes``), as for the class of an im
   ``undo_boxes`` takes back as one;
 - ``reject`` moves the suggestion to ``rejected_suggestions`` with ``rejected_at``: it is kept and never
   becomes a label. The next suggestions of the image leave out a box of the same class that overlaps it
-  (IoU ``MASK_IOU``, ``without_rejected``) until a person forgets it (``forgotten_at``, Info > Forget).
+  (IoU ``REJECTED_IOU``, ``without_rejected``) until a person forgets it (``forgotten_at``, Info > Forget).
 
 The write records ``updated.via`` (the answer) and ``updated.suggestion`` (the box answered), so
 ``undo_boxes`` can take the last answer back: the added box goes and the suggestion comes back, or the
@@ -44,7 +44,16 @@ from dataclasses import replace
 from continuous_learning.core.errors_labels import AbsentHasBoxes, InvalidRequest
 from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.boxes import BOX, DIGITS, box_json, next_id
+from continuous_learning.labeling.boxes.boxes import BOX, box_json, next_id
+from continuous_learning.labeling.classes.constants import (
+    ACCEPTED_BATCH,
+    BATCH,
+    CONFIRMED,
+    CORRECTED,
+    DIGITS,
+    HUMAN,
+    REJECTED_IOU,
+)
 from continuous_learning.labeling.classes.review import (
     ACCEPT,
     CORRECT,
@@ -62,14 +71,8 @@ from continuous_learning.labeling.review import (
 
 KIND = "box"
 SUGGESTION_PREFIX = "s"
-CONFIRMED = "confirmed"
-CORRECTED = "corrected"
-ACCEPTED_BATCH = "accepted_batch"
-HUMAN = "human"
-BATCH = "batch"
 USE_AS_EXAMPLE = "use_as_example"
 HISTORY_MAX = 50  # the most rejected suggestions an image keeps (the oldest go first)
-MASK_IOU = 0.5  # a new suggestion that overlaps a rejected box of its class this much is left out
 CHECK = "check"  # the key of a suggested box that contradicts a "no object" mark of the image
 UNMARKED = "unmarked"  # the key of ``updated`` that keeps the marks an accepted check took off
 
@@ -162,7 +165,7 @@ def standing_rejections(rejected: Sequence[JsonObject]) -> list[JsonObject]:
 
 
 def without_rejected(boxes: Sequence[JsonObject], rejected: Sequence[JsonObject]) -> list[JsonObject]:
-    """Leave out the boxes a person already rejected on the image: same class, IoU at least ``MASK_IOU``.
+    """Leave out the boxes a person already rejected on the image: same class, IoU at least ``REJECTED_IOU``.
 
     Args:
         boxes: the answer of a model, ``[{class, bbox, ...}]``.
@@ -176,7 +179,7 @@ def without_rejected(boxes: Sequence[JsonObject], rejected: Sequence[JsonObject]
         item
         for item in boxes
         if not any(
-            other.get("class") == item["class"] and box_iou(other["bbox"], item["bbox"]) >= MASK_IOU
+            other.get("class") == item["class"] and box_iou(other["bbox"], item["bbox"]) >= REJECTED_IOU
             for other in standing
         )
     ]

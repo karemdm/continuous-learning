@@ -24,10 +24,7 @@ HUMAN = "human"
 CORRECTED = "corrected"
 CONFIRMED = "confirmed"
 ACCEPTED_BATCH = "accepted_batch"
-MODEL = "model"
-REJECTED = "rejected"
-# Every provenance of D5; only the first four can be the source of a stored label.
-SOURCES: tuple[str, ...] = (HUMAN, CORRECTED, CONFIRMED, ACCEPTED_BATCH, MODEL, REJECTED)
+# The provenances a stored label can have (a suggestion of a model is never a label).
 LABEL_SOURCES: tuple[str, ...] = (HUMAN, CORRECTED, CONFIRMED, ACCEPTED_BATCH)
 # A person saw and decided these: they are part of the support and a bulk acceptance never replaces them.
 REVIEWED_SOURCES: frozenset[str] = frozenset({HUMAN, CORRECTED, CONFIRMED})
@@ -46,10 +43,10 @@ KEPT = "kept"  # it had another class and the import left it
 SAME = "same"  # it already had this class
 SUGGESTION_KIND = "class"
 SUGGESTION_ID = "s1"
+DIGITS = 6  # coordinates and measures of a label are rounded to 1e-6, as in the label hash
+# A new suggestion that overlaps a rejected box or mask of its class this much is left out
+REJECTED_IOU = 0.5
 HISTORY_MAX = 50  # the most replaced classes the history of an image keeps (the oldest go first)
-CLICK = "click"  # ``via`` of a class picked with the pointer on the Label screen
-KEY = "key"  # ``via`` of a class picked with a key on the Label screen
-EDIT_VIAS: tuple[str, ...] = (CLICK, KEY)  # what a client may say about how a person set or cleared a class
 LabelState = Literal["all", "unlabeled", "labeled"]
 # What an image of an annotation type of boxes is: marked complete, with at least one box, or neither (empty)
 BoxMarks = Literal["complete", "boxes", "empty"]

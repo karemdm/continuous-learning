@@ -1,8 +1,8 @@
 """Tests of labeling.classes.constants."""
 
-from continuous_learning.labeling.classes.constants import LABEL_SOURCES, SOURCES
+from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, LABEL_SOURCES, REVIEWED_SOURCES
 
 
-def test_provenance_values_are_the_ones_of_d5():
-    assert SOURCES == ("human", "corrected", "confirmed", "accepted_batch", "model", "rejected")
-    assert LABEL_SOURCES == SOURCES[:4]
+def test_a_reviewed_label_is_a_stored_label_and_a_bulk_acceptance_is_not_reviewed():
+    assert REVIEWED_SOURCES < frozenset(LABEL_SOURCES)
+    assert set(LABEL_SOURCES) - REVIEWED_SOURCES == {ACCEPTED_BATCH}

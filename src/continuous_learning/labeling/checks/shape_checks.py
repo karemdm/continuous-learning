@@ -10,12 +10,11 @@ import numpy as np
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.checks.issues import ISLANDS, SELF_INTERSECTION, TINY, Issue, Limits
+from continuous_learning.labeling.classes.constants import DIGITS
 from continuous_learning.labeling.shapes.crossing import crossings
 from continuous_learning.labeling.shapes.geometry import Mask, Polygon, polygon_to_mask, ring_area
 from continuous_learning.labeling.shapes.mask_parts import part_sizes
 from continuous_learning.labeling.shapes.shapes import POLYGON, polygon_of
-
-DIGITS = 6
 
 
 def polygon_share(polygon: Polygon) -> float:

@@ -46,9 +46,10 @@ from continuous_learning.data.importing.reference_split import (
     name_sets,
 )
 from continuous_learning.data.importing.segmentation.mask_import import parts
+from continuous_learning.labeling.classes.constants import IMPORT
 from continuous_learning.labeling.shapes.geometry import Mask, clean_ring
 from continuous_learning.labeling.shapes.mask_parts import SPECK_SHARE
-from continuous_learning.labeling.shapes.shapes import IMPORT, MASK, POLYGON, ShapeInput
+from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import ProjectClass
 

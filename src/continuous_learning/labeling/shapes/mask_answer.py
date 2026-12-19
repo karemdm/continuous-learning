@@ -12,7 +12,7 @@ objects. A person answers one at a time, as for boxes (``box_review.py``):
 - ``correct`` adds it as ``corrected`` with another class of the type, with pixels the person edited first
   (``ReviewOp.mask``), or both; naming the suggested class with no edit is an ``accept``;
 - ``reject`` moves the suggestion to ``rejected_suggestions`` with ``rejected_at``: kept, never a label; the
-  next suggestions leave out a mask of the same class that overlaps it (IoU ``MASK_IOU``) until a person
+  next suggestions leave out a mask of the same class that overlaps it (IoU ``REJECTED_IOU``) until a person
   forgets it.
 
 A write records ``updated.via`` and ``updated.suggestion`` (or ``updated.suggestions`` for several answered
@@ -37,17 +37,8 @@ from continuous_learning.core.errors_labels import (
 from continuous_learning.core.errors_ml import NothingToUndo
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.boxes import next_id
-from continuous_learning.labeling.boxes.review import (
-    ACCEPTED_BATCH,
-    BATCH,
-    CHECK,
-    CONFIRMED,
-    CORRECTED,
-    HUMAN,
-    UNMARKED,
-    live_guess,
-    rejection,
-)
+from continuous_learning.labeling.boxes.review import CHECK, UNMARKED, live_guess, rejection
+from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, BATCH, CONFIRMED, CORRECTED, HUMAN
 from continuous_learning.labeling.classes.review import ACCEPT, CORRECT, REJECT, UNDO, ReviewOp
 from continuous_learning.labeling.review import (
     AnswerBlock,

@@ -21,8 +21,7 @@ from continuous_learning.labeling.checks.issues import (
     Issue,
     Limits,
 )
-
-DIGITS = 6
+from continuous_learning.labeling.classes.constants import DIGITS
 
 
 def boxes_of(objects: Sequence[JsonObject]) -> list[tuple[str, str, list[float]]]:

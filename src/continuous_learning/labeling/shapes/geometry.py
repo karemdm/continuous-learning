@@ -20,10 +20,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
+from continuous_learning.labeling.classes.constants import DIGITS
 from continuous_learning.labeling.shapes.crossing import rings_cross
-
-DIGITS = 6  # relative coordinates are rounded to 1e-6, as boxes are
-
 
 POINTS_MAX = 10_000  # vertices of one ring
 
