@@ -1,0 +1,1 @@
+- Switching the language on Label rewrites the class goal line, the Note button and the legend of the anomaly map at once.
