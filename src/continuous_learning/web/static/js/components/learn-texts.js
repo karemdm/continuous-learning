@@ -6,7 +6,7 @@
 
 import { formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { similarText } from "../shell/measure.js";
+import { MIN_NORMAL_IMAGES, similarText } from "../shell/measure.js";
 
 export const EMBED = "ml_embed";
 // what the learning still misses, by the reason of the learn state (the anomaly type: Normal images)
@@ -160,11 +160,14 @@ export function phaseKey(job) {
 
 /**
  * Say what the type still misses to learn, in its own words (the anomaly type: Normal images to learn, or to suggest).
+ * A family that learns from fewer Normal images than the suggestions need names no minimum of its own, so the Normal
+ * images of the goal line stay the one number to reach.
  * @param {Object} state - the learn state of the type (`reason`, `needed`, `min_classes`).
  * @returns {string} the sentence, or "" when the reason has no words of its own.
  */
 export function missingText(state) {
-  const key = REASON_KEYS[state.reason];
+  const first = state.reason === "need_normal" && state.min_classes < MIN_NORMAL_IMAGES;
+  const key = first ? "ui.learn.reason.need_normal_first" : REASON_KEYS[state.reason];
   return key ? t(key, { n: state.needed, count: state.needed, shown: formatNumber(state.needed), minimum: formatNumber(state.min_classes) }) : "";
 }
 
