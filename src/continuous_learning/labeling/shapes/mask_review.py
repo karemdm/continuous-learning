@@ -5,7 +5,7 @@ from the polygons and masks a person made. A suggestion keeps its pixels in a 1-
 image under ``masks/<image id>/`` (the same folder and the same pruning as the masks of a label), never inline
 in the JSON::
 
-    {"id": "s2", "kind": "mask", "class": "c003", "png": "masks/<image id>/s2-1a2b3c4d.png",
+    {"id": "s2", "kind": "mask", "class": "c003", "png": "masks/<image id>/s2-1a2b3c4d5e6f7a8b.png",
      "bbox": [0.1, 0.2, 0.3, 0.1], "area": 0.02, "score": 0.64, "level": "uncertain", "model": 4,
      "run": "j0012"}
 
@@ -27,6 +27,7 @@ no shape, or a class marked "not here") that contradicts the mark (``contradicti
 (``boxes/review.py``): accepting it takes the mark off, rejecting it keeps the label.
 """
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +35,7 @@ from pathlib import Path
 import numpy as np
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_labels import MaskInvalid
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.review import CHECK, SUGGESTION_PREFIX
 from continuous_learning.labeling.review import suggestion_rank
@@ -59,7 +61,9 @@ __all__ = [
     "MASK_IOU",
     "MaskGuess",
     "contradicting_masks",
+    "guess_score",
     "mask_suggestions",
+    "require_size",
     "standing_mask_rejections",
     "without_rejected_masks",
 ]
@@ -153,6 +157,35 @@ def without_rejected_masks(
     ]
 
 
+def require_size(guesses: Sequence[MaskGuess], width: int, height: int) -> None:
+    """Check that every guess of a model for an image has the size of the image.
+
+    Args:
+        guesses: the answer of a model for the image.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+
+    Raises:
+        MaskInvalid: if the mask of a guess is not ``(height, width)``; the error carries its position.
+    """
+    for index, guess in enumerate(guesses):
+        if np.shape(guess.mask) != (height, width):
+            raise MaskInvalid(index)
+
+
+def guess_score(guess: MaskGuess) -> float:
+    """Give the score of a guess as stored: 0 to 1, rounded to 1e-6; a score that is not a number gives 0.
+
+    Args:
+        guess: the guess.
+
+    Returns:
+        The score.
+    """
+    score = float(guess.score)
+    return round(float(np.clip(score, 0.0, 1.0)), 6) if math.isfinite(score) else 0.0
+
+
 def contradicting_masks(
     guesses: Sequence[MaskGuess], complete: bool, absent: Sequence[str]
 ) -> list[MaskGuess]:
@@ -188,7 +221,7 @@ def mask_suggestions(
     """
     ordered = sorted(
         (guess for guess in guesses if guess.mask.any()),
-        key=lambda guess: suggestion_rank({"level": guess.level, "score": guess.score}),
+        key=lambda guess: suggestion_rank({"level": guess.level, "score": guess_score(guess)}),
     )
     suggestions: list[JsonObject] = []
     files: dict[str, bytes] = {}
@@ -205,7 +238,7 @@ def mask_suggestions(
                 "png": relative_path(image_id, name),
                 "bbox": bbox,
                 "area": area,
-                "score": round(float(np.clip(guess.score, 0.0, 1.0)), 6),
+                "score": guess_score(guess),
                 "level": guess.level,
                 "model": model,
                 "run": run,

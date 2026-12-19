@@ -23,6 +23,7 @@ from continuous_learning.labeling.shapes.mask_review import (
     MaskGuess,
     contradicting_masks,
     mask_suggestions,
+    require_size,
     without_rejected_masks,
 )
 from continuous_learning.projects.project_models import SEGMENTATION, require_type
@@ -120,6 +121,8 @@ class ShapeAnswers(ShapeLabels, ReviewStore):
             TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
             InvalidRequest: if ``kind`` is not ``mask`` or ``region``.
             ClassNotFound: if a guess names a class the annotation type does not have.
+            MaskInvalid: if the mask of a guess is not of the size of its image (the images before it are
+                already written).
             DamagedFile: if a label file cannot be read.
             WriteFailed: if a file stays locked by another program.
         """
@@ -133,6 +136,7 @@ class ShapeAnswers(ShapeLabels, ReviewStore):
         for image_id, guesses, model, run in answers:
             if image_id not in known:
                 continue
+            require_size(guesses, known[image_id].width, known[image_id].height)
             with self.projects.lock(project_id):
                 classes = (guess.class_id for guess in guesses)
                 stored, current = self._suggestion_target(project_id, image_id, classes, annotation_type)
@@ -180,6 +184,8 @@ class ShapeAnswers(ShapeLabels, ReviewStore):
             TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
             InvalidRequest: if ``kind`` is not ``mask`` or ``region``.
             ClassNotFound: if a guess names a class the annotation type does not have.
+            MaskInvalid: if the mask of a guess is not of the size of its image (the images before it are
+                already written).
             DamagedFile: if a label file cannot be read.
             WriteFailed: if a file stays locked by another program.
         """
@@ -193,6 +199,7 @@ class ShapeAnswers(ShapeLabels, ReviewStore):
         for image_id, guesses, model, run in answers:
             if image_id not in known:
                 continue
+            require_size(guesses, known[image_id].width, known[image_id].height)
             with self.projects.lock(project_id):
                 classes = (guess.class_id for guess in guesses)
                 stored, current = self._suggestion_target(project_id, image_id, classes, annotation_type)

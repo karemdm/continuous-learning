@@ -1,5 +1,9 @@
-import numpy as np
+import json
 
+import numpy as np
+import pytest
+
+from continuous_learning.core.errors_labels import MaskInvalid
 from continuous_learning.labeling.shapes.mask_pixels import decode_png, encode_png
 from continuous_learning.labeling.shapes.mask_review import (
     KIND_MASK,
@@ -8,6 +12,7 @@ from continuous_learning.labeling.shapes.mask_review import (
     contradicting_masks,
     mask_suggestions,
     rejected_pixels,
+    require_size,
     standing_mask_rejections,
     without_rejected_masks,
 )
@@ -102,3 +107,17 @@ def test_a_rejection_whose_file_is_gone_or_not_a_mask_of_the_image_weighs_nothin
     assert rejected_pixels(tmp_path, "img1", wrong, (40, 30)) is None
     only = guess()
     assert without_rejected_masks([only], [gone, outside, wrong], "mask", tmp_path, "img1") == [only]
+
+
+def test_a_score_that_is_not_a_number_is_stored_as_0():
+    guesses = [guess(score=float("nan")), guess("c2", score=float("inf"))]
+    suggestions, _ = mask_suggestions(guesses, "i", "mask", 1, "j")
+    assert [item["score"] for item in suggestions] == [0.0, 0.0]
+    assert json.loads(json.dumps(suggestions, allow_nan=False))
+
+
+def test_require_size_refuses_a_mask_of_another_size():
+    require_size([guess()], 40, 30)
+    with pytest.raises(MaskInvalid) as error:
+        require_size([guess(), guess(mask=np.zeros((30, 41), dtype=bool))], 40, 30)
+    assert error.value.params == {"index": 1}

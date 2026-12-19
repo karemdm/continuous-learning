@@ -311,7 +311,10 @@ class LabelStore:
         )
 
     def _store(self, project_id: str, stored: LabelFile, annotation_type: str) -> None:
-        """Write a label file, remove the mask files it no longer points at and update the loaded indexes.
+        """Write a label file, remove the mask files no longer used and update the loaded indexes.
+
+        The file being replaced is kept as ``<name>.bak``, so the masks it points at stay too: a restore from
+        the copy finds its masks. Only the files neither the new label nor that copy point at are removed.
 
         The index of the annotation type that changed is built first when it is not loaded yet, so it is saved
         on ``flush`` and a restart does not read the files again.
@@ -327,15 +330,34 @@ class LabelStore:
         """
         self._index(project_id, annotation_type)
         path = self.path_of(project_id, stored.image_id)
+        kept = self._previous_masks(path, stored.image_id)
         write_json(path, stored.to_json(), backup=True)
         info = path.stat()
-        prune(self.projects.path_of(project_id), stored.image_id, file_masks(stored))
+        prune(self.projects.path_of(project_id), stored.image_id, file_masks(stored) | kept)
         for (owner, other_type), index in list(self._indexes.items()):
             if owner != project_id:
                 continue
             index.put(stored.record(other_type).entry(), (info.st_mtime_ns, info.st_size))
             if index.unsaved >= SAVE_EVERY:
                 save_cache(index, self._cache_path(project_id, other_type))
+
+    @staticmethod
+    def _previous_masks(path: Path, image_id: str) -> set[str]:
+        """Collect the mask files the label file about to be replaced points at (it becomes the backup).
+
+        Args:
+            path: the label file.
+            image_id: the image id.
+
+        Returns:
+            The ``png`` paths; none when there is no file or it cannot be read.
+        """
+        if not path.is_file():
+            return set()
+        try:
+            return file_masks(LabelStore._read_path(path, image_id))
+        except AppError:
+            return set()
 
     def _cache_path(self, project_id: str, annotation_type: str) -> Path:
         """Give the file where the index of an annotation type is saved.
