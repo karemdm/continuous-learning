@@ -63,6 +63,9 @@ def test_the_labelled_images_are_in_progress_complete_and_no_object_and_each_ima
     counts = labels.status_summary(pid, annotation_type="detection")
     assert (counts.to_label, counts.in_progress, counts.complete, counts.no_object) == (4, 2, 1, 1)
     assert counts.in_progress + counts.complete + counts.no_object == labels.count_labeled(pid, "detection")
+    # an image in progress (a box, or only a class marked absent) is not labeled on any screen
+    shown = labels.summary(pid, annotation_type="detection").labeled
+    assert labels.count_settled(pid, "detection") == shown == counts.complete + counts.no_object
     listed = [
         labels.list_images(pid, "all", 0, 100, annotation_type="detection", status=[state])[1]
         for state in STATUSES

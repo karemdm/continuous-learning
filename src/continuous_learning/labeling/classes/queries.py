@@ -590,6 +590,25 @@ class LabelQueries(BoxLabels):
         """
         return sum(1 for entry in self._active_entries(project_id, annotation_type).values() if entry.started)
 
+    def count_settled(self, project_id: str, annotation_type: str) -> int:
+        """Count the images labeled in an annotation type by the rule of the Label area (``summary``).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            The images with a class or marked complete and no suggestion waiting for an answer; an image with
+            only a class marked absent is in progress, not labeled.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        entries = self._active_entries(project_id, annotation_type).values()
+        return sum(1 for entry in entries if entry.labeled and not is_pending(entry))
+
     def type_in_use(self, project_id: str, annotation_type: str) -> bool:
         """Tell whether an annotation type holds work: a label, a reference or a suggestion on any image.
 

@@ -238,6 +238,7 @@ def test_counts_filters_and_support_are_per_type(labels, two_types):
     assert list(labels.support(pid, annotation_type="detection")) == [ids[3]]
     assert labels.count_class(pid, "c004", "detection") == 1 and labels.count_class(pid, "c004") == 0
     assert labels.count_labeled(pid, "detection") == 1 and labels.count_labeled(pid, "classification") == 3
+    assert labels.count_settled(pid, "detection") == 1 and labels.count_settled(pid, "classification") == 3
 
 
 def test_discard_removes_the_file_of_every_type(labels, images, two_types):
