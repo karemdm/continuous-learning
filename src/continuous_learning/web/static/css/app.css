@@ -176,7 +176,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 .storage-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .storage-total, .storage-empty { margin-block: var(--space-2); }
 .storage-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); }
-.storage-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
+.storage-row { display: grid; grid-template-columns: minmax(min(12rem, 100%), 1fr) auto auto; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
 .storage-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
 .storage-detail { color: var(--text-2); font-variant-numeric: tabular-nums; }
 /* App settings: h2 the card, h3 its parts (the environment, the components, Caches), h4 each cache inside Caches */
