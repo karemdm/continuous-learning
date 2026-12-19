@@ -65,16 +65,15 @@ Cancelled = Callable[[], bool]
 Finished = Callable[["ImportReport"], None]
 
 
-# (project id, removed image ids) after images left a project
 # The state of an image, one field (``image_state``) shared by the trash and the curation exclusions: an
 # *active* image is listed and used; an *excluded* one stays in the project, hidden from learning and
-# measuring (``exclusions.json``); a *trashed* one left the project and waits in its image trash
-# . A trashed image keeps its exclusion; only removal for good (``ImageStore.notify_removed``)
-# forgets it.
+# measuring (``exclusions.json``); a *trashed* one left the project and waits in its image trash. A trashed
+# image keeps its exclusion; only removal for good (``ImageStore.notify_removed``) forgets it.
 IMAGE_ACTIVE = "active"
 IMAGE_EXCLUDED = "excluded"
 IMAGE_TRASHED = "trashed"
 
+# (project id, removed image ids) after images left a project
 RemovalListener = Callable[[str, list[str]], None]
 
 

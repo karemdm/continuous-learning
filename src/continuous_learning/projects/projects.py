@@ -1,4 +1,4 @@
-"""Projects: a folder ``projects/<id>/`` with a ``project.json``, listed, renamed and deleted by id.
+"""Projects: a folder ``projects/<id>/`` with a ``project.json``, listed, edited and deleted by id.
 
 The id (``p0001``, ``p0002``, ...) comes from a counter of the workspace, so it never changes when the project
 is renamed and is never given to another project, not even after a delete. Names are unique ignoring case.
@@ -8,17 +8,16 @@ busy (the job queue marks a project while a job uses it) and moves the folder to
 
 A project is a dataset (its images are shared) with one or more **annotation types**. An annotation type id is
 the name of its functionality (``classification``, ``detection``, ``segmentation``, ``anomaly``), so a
-project has at most one annotation type of each kind. Classes
-belong to an annotation type; class ids come from one counter of the project, so a class id names one class of
-one annotation type.
+project has at most one annotation type of each kind. Classes belong to an annotation type; class ids come
+from one counter of the project, so a class id names one class of one annotation type.
 
 On disk (``project.json``) ``types`` is the list of annotation type ids and ``classes`` the list of every
 class, where a class without ``type`` belongs to ``classification`` (every class written by format 1). The
 first versions wrote the types as ``tasks`` (always ``["classification"]``): that key is read as ``types`` and
-never written again (a *task* is a package of images added together, planned). A file is written as format 2
-only when it holds something an older version would misread (any list of types other than ``classification``
-alone); a project with only classification is written as format 1, which the released versions read (they
-take a missing ``tasks`` as classification), so nothing is ever migrated for that.
+never written again (a *task* is now a package of images added together, ``tasks.py``). A file is written as
+format 2 only when it holds something an older version would misread (any list of types other than
+``classification`` alone); a project with only classification is written as format 1, which the released
+versions read (they take a missing ``tasks`` as classification), so nothing is ever migrated for that.
 
 Up to v0.4.1 segmentation was two annotation types, ``instance_segmentation`` and ``semantic_segmentation``; a
 project that still names one is migrated on disk the first time it is read (``segmentation_merge.py``).
