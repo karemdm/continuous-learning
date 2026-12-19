@@ -3,7 +3,7 @@
  * @module components/boxes/box-nav
  */
 
-import { api, quietly } from "../../shell/api.js";
+import { api, errorText, quietly } from "../../shell/api.js";
 import { sectionHref } from "../../shell/current-project.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
@@ -12,13 +12,13 @@ import { dismissToastGroups, showToast } from "../../shell/toast.js";
 import { chooseType } from "../../shell/types.js";
 import { isIssues } from "../geometry-filter.js";
 import { readIssues } from "../geometry-strip.js";
-import { isChecking, showCheckEnd } from "../label-check.js";
+import { isChecking, openNear, showCheckEnd } from "../label-check.js";
 import { TOOLS } from "../label-tools.js";
 import { emptyList } from "../review-empty.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { nextOpacity } from "./box-editor.js";
 import { dropPendingCopies } from "./box-copy.js";
-import { chooseReview, showAllClasses } from "./box-data.js";
+import { chooseReview, refreshSummary, showAllClasses } from "./box-data.js";
 import { announce, goTo, paintButtons, paintCurrent, paintQueue, paintSave, paintShapes } from "./box-paint.js";
 import { DRAW_HINT, QUEUE_KEY } from "./box-state.js";
 
@@ -98,8 +98,24 @@ export function showImage(s, index, image) {
       paintShapes(s);
       paintCurrent(s);
     },
-    (error) => paintSave(s, "error", error),
+    (error) => (error?.code === "image_not_found" ? imageGone(s, image.id, error) : paintSave(s, "error", error)),
   );
+}
+
+/**
+ * Take out of the list an image that left the project (moved to the trash in another tab or in Data): the toast
+ * says it in full, and the next image opens in its place when it was the one on screen.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} imageId - the image.
+ * @param {Error} error - the answer that said it is gone.
+ */
+export function imageGone(s, imageId, error) {
+  showToast(t("ui.label.save.failed", { reason: errorText(error) }), { kind: "error", plain: true, group: "image-gone", timeout: 10000 });
+  const removed = s.queue.remove(imageId);
+  if (removed?.wasCurrent) {
+    openNear(s, removed.index, showImage);
+  }
+  refreshSummary(s);
 }
 
 /**

@@ -1,0 +1,1 @@
+- Label of boxes and shapes: when the open image leaves the project (the trash, another tab), the whole message shows in a toast, the image leaves the list and the next one opens.
