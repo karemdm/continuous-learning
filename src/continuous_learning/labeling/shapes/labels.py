@@ -193,19 +193,29 @@ class ShapeLabels(LabelStore):
             InvalidRequest: if the label has no mask with that id.
             DamagedFile: if the label file cannot be read or the mask file is missing.
         """
-        current = self.get(project_id, image_id, annotation_type=annotation_type)
-        found = next(
-            (item for item in current.objects if item.get("kind") == MASK and item.get("id") == object_id),
-            None,
-        )
-        path = (
-            None if found is None else resolve(self.projects.path_of(project_id), image_id, str(found["png"]))
-        )
-        if path is None:
-            raise InvalidRequest("object_id")
-        if not path.is_file():
-            raise DamagedFile(path)
-        return path
+        with self.projects.lock(project_id):
+            current = self.get(project_id, image_id, annotation_type=annotation_type)
+            found = next(
+                (
+                    item
+                    for item in current.objects
+                    if item.get("kind") == MASK and item.get("id") == object_id
+                ),
+                None,
+            )
+            if found is None:
+                raise InvalidRequest("object_id")
+            stored = found.get("png")
+            path = (
+                resolve(self.projects.path_of(project_id), image_id, stored)
+                if isinstance(stored, str)
+                else None
+            )
+            if path is None:
+                raise DamagedFile(self.path_of(project_id, image_id))
+            if not path.is_file():
+                raise DamagedFile(path)
+            return path
 
     def regions(self, project_id: str, image_id: str, *, annotation_type: str) -> dict[str, float]:
         """Read the regions of an image: the union of the polygons and masks of each class, one class a pixel.
@@ -231,23 +241,24 @@ class ShapeLabels(LabelStore):
         project = self.projects.get(project_id)
         require_type(project, annotation_type)
         ensure_shape_type(annotation_type)
-        record = self.images.load(project_id).get(image_id)
-        if record is None:
-            raise ImageNotFound(image_id)
-        current = self._read(project_id, image_id).record(annotation_type)
         numbers = {
             item.id: number for number, item in enumerate(project.classes_of(annotation_type), start=1)
         }
         layers = []
-        for item in current.objects:
-            number = numbers.get(str(item.get("class")))
-            if number is None or item.get("kind") not in SHAPE_KINDS:
-                continue
-            if item.get("kind") == POLYGON:
-                pixels = polygon_to_mask(polygon_of(item), record.width, record.height)
-            else:
-                pixels = self._mask_pixels(project_id, image_id, item, record.width, record.height)
-            layers.append((number, pixels))
+        with self.projects.lock(project_id):
+            record = self.images.load(project_id).get(image_id)
+            if record is None:
+                raise ImageNotFound(image_id)
+            current = self._read(project_id, image_id).record(annotation_type)
+            for item in current.objects:
+                number = numbers.get(str(item.get("class")))
+                if number is None or item.get("kind") not in SHAPE_KINDS:
+                    continue
+                if item.get("kind") == POLYGON:
+                    pixels = polygon_to_mask(polygon_of(item), record.width, record.height)
+                else:
+                    pixels = self._mask_pixels(project_id, image_id, item, record.width, record.height)
+                layers.append((number, pixels))
         painted = class_map(layers, record.width, record.height)
         counts = np.bincount(painted.ravel(), minlength=len(numbers) + 1)
         size = max(painted.size, 1)
@@ -366,9 +377,9 @@ class ShapeLabels(LabelStore):
         require_type(self.projects.get(project_id), annotation_type)
         ensure_shape_type(annotation_type)
         folder = self.projects.path_of(project_id)
-        known = self.images.load(project_id)
         lines: list[JsonObject] = []
         with self.projects.lock(project_id):
+            known = self.images.load(project_id)
             entries = self._index(project_id, annotation_type).entries
             for image_id in known:
                 entry = entries.get(image_id)

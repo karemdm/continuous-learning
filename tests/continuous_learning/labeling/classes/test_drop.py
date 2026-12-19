@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors_projects import TypeNotFound
-from continuous_learning.core.storage import write_json
+from continuous_learning.core.storage import backup_of, write_json
 from continuous_learning.labeling.classes.drop import (
     every_model,
     is_gone,
@@ -108,7 +108,8 @@ def test_suggested_masks_go_with_their_files(labels, projects, classes):
     assert labels.suggested_by(pid, SEGMENTATION, partial(is_model, 2)) == [ids[0]]
     assert labels.drop_suggestions(pid, SEGMENTATION, partial(is_model, 2)) == 1
     assert labels.get(pid, ids[0], annotation_type=SEGMENTATION).suggestions == ()
-    assert not folder.exists()
+    kept = [item.name for item in folder.iterdir()]
+    assert len(kept) == 1 and kept[0] in backup_of(labels.path_of(pid, ids[0])).read_text(encoding="utf-8")
 
 
 def test_the_references_of_a_class_go_and_the_others_stay(labels, pid, ids):

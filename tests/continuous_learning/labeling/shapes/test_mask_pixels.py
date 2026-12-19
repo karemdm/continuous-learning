@@ -60,6 +60,8 @@ def test_rle_round_trip_and_coco_order():
         {"size": [2, 2], "counts": [1.5, 2.5]},
         {"size": [2, 2], "counts": [1, 2]},
         {"size": [2, 2], "counts": 4},
+        {"size": 5, "counts": [4]},
+        {"size": "22", "counts": [4]},
     ],
 )
 def test_rle_decode_refuses_bad_run_lengths(rle):

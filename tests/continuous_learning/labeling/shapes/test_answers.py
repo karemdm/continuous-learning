@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_labels import InvalidRequest, MaskInvalid
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable
 from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.classes.review import ReviewOp
@@ -100,7 +100,9 @@ def test_suggested_masks_are_stored_as_png_files_apart_from_the_label(labels, sh
     assert same == 0  # nothing changed: no write
     second = [mask_guess("c002", block_mask(0, 0, 12, 12), 0.4)]
     labels.suggest_masks_many(pid, [(ids[0], second, 4, "j2")], kind="mask", annotation_type=SEGMENTATION)
-    assert len(mask_files_of(labels, pid, ids[0])) == 1  # the files of the old suggestions went
+    assert len(mask_files_of(labels, pid, ids[0])) == 3  # the backup of the label points at the old files
+    labels.suggest_masks_many(pid, [(ids[0], first, 5, "j3")], kind="mask", annotation_type=SEGMENTATION)
+    assert len(mask_files_of(labels, pid, ids[0])) == 3  # the files of the oldest suggestions went
     assert (folder / "masks" / ids[0]).is_dir()
     labels.set_shapes(
         pid,
@@ -127,6 +129,13 @@ def test_suggested_masks_check_the_kind_the_type_and_the_classes(labels, shapes_
             pid,
             [(ids[0], [mask_guess("c999", block_mask(0, 0, 4, 4))], 1, "j")],
             kind="region",
+            annotation_type=SEGMENTATION,
+        )
+    with pytest.raises(MaskInvalid):
+        labels.suggest_masks_many(
+            pid,
+            [(ids[0], [mask_guess("c002", np.ones((40, 30), dtype=bool))], 1, "j")],
+            kind="mask",
             annotation_type=SEGMENTATION,
         )
 

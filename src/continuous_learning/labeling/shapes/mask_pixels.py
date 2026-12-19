@@ -18,7 +18,7 @@ from continuous_learning.labeling.shapes.geometry import DIGITS, Mask
 MASK_BYTES_MAX = 16 * 1024 * 1024  # a PNG sent for one mask
 
 
-HASH_LENGTH = 8  # hex digits of the pixels' hash in the name of a mask file
+HASH_LENGTH = 16  # hex digits of the pixels' hash in the name of a mask file
 
 
 def iou(first: Mask, second: Mask) -> float:
@@ -75,8 +75,10 @@ def rle_decode(rle: object, width: int, height: int, index: int = 0) -> Mask:
     """
     if not isinstance(rle, Mapping):
         raise MaskInvalid(index)
-    counts = rle.get("counts")
-    if list(rle.get("size") or []) != [height, width] or not isinstance(counts, Sequence):
+    size, counts = rle.get("size"), rle.get("counts")
+    if not isinstance(size, Sequence) or isinstance(size, str) or list(size) != [height, width]:
+        raise MaskInvalid(index)
+    if not isinstance(counts, Sequence):
         raise MaskInvalid(index)
     if isinstance(counts, str) or not all(type(item) is int and item >= 0 for item in counts):
         raise MaskInvalid(index)

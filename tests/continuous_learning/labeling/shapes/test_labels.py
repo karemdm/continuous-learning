@@ -125,7 +125,7 @@ def test_shapes_have_their_own_revision_files_and_counts(labels, shapes_project)
     assert labels.mask_file(pid, ids[0], "o2", annotation_type=SEGMENTATION).name == mask_name("o2", pixels)
 
 
-def test_a_changed_mask_replaces_its_file_and_clear_removes_it(labels, shapes_project):
+def test_a_changed_mask_replaces_its_file_and_the_backup_keeps_its_own(labels, shapes_project):
     pid, ids = shapes_project
     first = block_mask(0, 0, 10, 10)
     labels.set_shapes(
@@ -137,10 +137,15 @@ def test_a_changed_mask_replaces_its_file_and_clear_removes_it(labels, shapes_pr
     labels.set_shapes(
         pid, ids[0], [ShapeInput("o1", "c002", MASK, mask=second)], 1, annotation_type=SEGMENTATION
     )
-    assert mask_files_of(labels, pid, ids[0]) == [mask_name("o1", second)]
+    assert mask_files_of(labels, pid, ids[0]) == sorted([mask_name("o1", first), mask_name("o1", second)])
     cleared = labels.clear(pid, ids[0], 2, annotation_type=SEGMENTATION)
     assert (cleared.objects, cleared.state) == ((), "unlabeled")
-    assert mask_files_of(labels, pid, ids[0]) == []
+    assert mask_files_of(labels, pid, ids[0]) == [mask_name("o1", second)]  # the backup points at it
+    labels.path_of(pid, ids[0]).write_text("{damaged", encoding="utf-8")
+    fresh = Labels(labels.projects, labels.images)
+    restored = fresh.get(pid, ids[0], annotation_type=SEGMENTATION)
+    assert restored.rev == 2
+    assert fresh.mask_file(pid, ids[0], "o1", annotation_type=SEGMENTATION).name == mask_name("o1", second)
 
 
 def test_convert_turns_a_polygon_into_a_mask_and_back(labels, shapes_project):
@@ -153,7 +158,7 @@ def test_convert_turns_a_polygon_into_a_mask_and_back(labels, shapes_project):
     back = labels.convert_shape(pid, ids[0], "o1", 2, "polygon", annotation_type=SEGMENTATION, tolerance=0)
     painted = polygon_to_mask(polygon_of(back.objects[0]), 40, 30)
     assert iou(painted, polygon_to_mask(polygon_of(polygon), 40, 30)) > 0.98
-    assert mask_files_of(labels, pid, ids[0]) == []
+    assert len(mask_files_of(labels, pid, ids[0])) == 1  # the backup of the label points at the mask
     with pytest.raises(InvalidRequest):
         labels.convert_shape(pid, ids[0], "o9", 3, "mask", annotation_type=SEGMENTATION)
     with pytest.raises(InvalidRequest):
@@ -210,6 +215,51 @@ def test_a_missing_mask_file_is_a_damaged_file(labels, shapes_project):
     fresh = Labels(labels.projects, labels.images)
     with pytest.raises(DamagedFile):
         fresh.regions(pid, ids[0], annotation_type=SEGMENTATION)
+    with pytest.raises(DamagedFile):
+        fresh.mask_file(pid, ids[0], "o1", annotation_type=SEGMENTATION)
+    del data["types"][SEGMENTATION]["objects"][0]["png"]
+    stored.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(DamagedFile):
+        fresh.mask_file(pid, ids[0], "o1", annotation_type=SEGMENTATION)
+
+
+def test_mask_reads_hold_the_lock_of_the_project(labels, shapes_project, monkeypatch):
+    pid, ids = shapes_project
+    shapes = [ShapeInput(None, "c004", MASK, mask=block_mask(0, 0, 5, 5))]
+    labels.set_shapes(pid, ids[0], shapes, 0, annotation_type=SEGMENTATION, complete=True)
+    held = []
+    lock = labels.projects.lock
+    read = labels._read
+    load = labels.images.load
+    monkeypatch.setattr(labels.projects, "lock", lambda project_id: HeldLock(lock(project_id)))
+    monkeypatch.setattr(labels, "_read", lambda *args: held_call(held, "read", read, *args))
+    monkeypatch.setattr(labels.images, "load", lambda *args: held_call(held, "load", load, *args))
+    labels.mask_file(pid, ids[0], "o1", annotation_type=SEGMENTATION)
+    labels.regions(pid, ids[0], annotation_type=SEGMENTATION)
+    labels.shape_dataset(pid)
+    assert held and all(depth > 0 for _, depth in held)
+
+
+class HeldLock:
+    """Count how deep the lock of the project is held while the wrapped lock is."""
+
+    depth = 0
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def __enter__(self):
+        self.inner.__enter__()
+        HeldLock.depth += 1
+
+    def __exit__(self, *details):
+        HeldLock.depth -= 1
+        return self.inner.__exit__(*details)
+
+
+def held_call(calls, name, function, *args):
+    calls.append((name, HeldLock.depth))
+    return function(*args)
 
 
 def test_set_shapes_checks_the_type_the_classes_and_absent(labels, shapes_project, pid, ids):

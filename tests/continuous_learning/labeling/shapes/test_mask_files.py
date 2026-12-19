@@ -34,9 +34,20 @@ def test_write_mask_is_atomic_and_keeps_an_existing_file(tmp_path):
     write_mask(tmp_path, IMAGE, "o1-a.png", b"first")
     path = tmp_path / "masks" / IMAGE / "o1-a.png"
     assert path.read_bytes() == b"first"
-    write_mask(tmp_path, IMAGE, "o1-a.png", b"second")  # same name: same pixels, nothing written
-    assert path.read_bytes() == b"first"
+    mtime = path.stat().st_mtime_ns
+    write_mask(tmp_path, IMAGE, "o1-a.png", b"first")  # the same bytes: nothing written
+    assert path.stat().st_mtime_ns == mtime
     assert [item.name for item in path.parent.iterdir()] == ["o1-a.png"]
+
+
+def test_write_mask_replaces_an_empty_or_different_file_of_the_same_name(tmp_path):
+    path = tmp_path / "masks" / IMAGE / "o1-a.png"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"")
+    write_mask(tmp_path, IMAGE, "o1-a.png", b"pixels")
+    assert path.read_bytes() == b"pixels"
+    write_mask(tmp_path, IMAGE, "o1-a.png", b"other")
+    assert path.read_bytes() == b"other"
 
 
 def test_write_mask_cleans_up_on_failure(tmp_path, monkeypatch):

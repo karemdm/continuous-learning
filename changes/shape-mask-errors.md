@@ -1,0 +1,1 @@
+- A damaged mask (a bad run-length size, a label without its PNG, an empty file) now gives a clear error instead of a server error, and restoring a label from its backup keeps its masks.

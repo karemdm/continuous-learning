@@ -67,7 +67,7 @@ def test_imported_shapes_teach_and_a_second_import_changes_nothing(labels, shape
     )
     replaced = labels.import_shapes(pid, ids[0], other, True, True, annotation_type=SEGMENTATION)
     assert (replaced.outcome, replaced.previous, replaced.boxes) == ("replaced", 2, 1)
-    assert len(mask_files_of(labels, pid, ids[0])) == 1  # the file of the replaced mask is gone
+    assert len(mask_files_of(labels, pid, ids[0])) == 2  # the backup of the label keeps the replaced mask
 
 
 def test_a_reference_of_shapes_on_a_labelled_image_counts_as_seen(labels, shapes_project):

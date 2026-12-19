@@ -2,9 +2,10 @@
 
 One 1-bit PNG per object (``shapes.py`` names it after a hash of its pixels). A label write puts the new
 files first, each one atomically (a temporary file moved over the target), and only then the label file that
-points at them, so a label never points at a missing or half-written mask. The files of the image that no
-label points at any more (a mask that changed, an object that was deleted, a write that stopped in the middle)
-are removed after the label file is written (``prune``). Removing an image from the project removes its
+points at them, so a label never points at a missing or half-written mask. The files of the image that
+neither the label nor its backup copy (``<name>.bak``) point at any more (a mask that changed twice, an object
+deleted before the last write, a write that stopped in the middle) are removed after the label file is
+written (``prune``). Removing an image from the project removes its
 folder (``remove_image``).
 """
 
@@ -55,7 +56,10 @@ def resolve(project_dir: Path, image_id: str, stored: str) -> Path | None:
 
 
 def write_mask(project_dir: Path, image_id: str, name: str, data: bytes) -> None:
-    """Write the PNG of a mask atomically; a file of that name is already the same pixels and stays.
+    """Write the PNG of a mask atomically; a file of that name that holds the same bytes stays.
+
+    The name carries a hash of the pixels, so a file of that name is normally the same mask; it is still
+    compared, so an empty or damaged file left by an earlier failure is written again.
 
     Args:
         project_dir: the folder of the project.
@@ -70,7 +74,7 @@ def write_mask(project_dir: Path, image_id: str, name: str, data: bytes) -> None
     """
     folder = project_dir / MASKS_FOLDER / image_id
     target = folder / name
-    if target.is_file():
+    if _holds(target, data):
         return
     folder.mkdir(parents=True, exist_ok=True)
     descriptor, temp_name = tempfile.mkstemp(dir=folder, prefix=f".{name}.", suffix=".tmp")
@@ -91,6 +95,22 @@ def write_mask(project_dir: Path, image_id: str, name: str, data: bytes) -> None
         raise
 
 
+def _holds(path: Path, data: bytes) -> bool:
+    """Tell whether a file exists and holds exactly some bytes.
+
+    Args:
+        path: the file.
+        data: the expected bytes.
+
+    Returns:
+        True when the file can be read and its bytes are ``data``.
+    """
+    try:
+        return path.is_file() and path.read_bytes() == data
+    except OSError:
+        return False
+
+
 def prune(project_dir: Path, image_id: str, keep: Collection[str]) -> int:
     """Remove the mask files of an image that no label points at; the folder goes when it is left empty.
 
@@ -99,7 +119,8 @@ def prune(project_dir: Path, image_id: str, keep: Collection[str]) -> int:
     Args:
         project_dir: the folder of the project.
         image_id: the image id.
-        keep: the ``png`` paths the label file of the image points at (``masks/<image_id>/<name>``).
+        keep: the ``png`` paths the label file of the image and its backup point at
+            (``masks/<image_id>/<name>``).
 
     Returns:
         The number of files removed.
