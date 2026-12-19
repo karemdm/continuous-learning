@@ -206,7 +206,9 @@ def plan_project(project_dir: Path) -> Plan:
                 reason = UNFINISHED
             else:
                 inside = "/".join(relative[2:])
-                listed = weights.setdefault(version, weight_files(version_dir))
+                if version not in weights:  # the card is read once per version
+                    weights[version] = weight_files(version_dir)
+                listed = weights[version]
                 if inside in listed or relative[2] == WEIGHTS_FOLDER:
                     role = WEIGHTS
         if reason is None and role == DATA and path.suffix.lower() not in DATA_SUFFIXES:

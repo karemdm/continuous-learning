@@ -1,5 +1,6 @@
 import json
 
+from continuous_learning.archive import contents
 from continuous_learning.archive.contents import (
     CACHE,
     DATA,
@@ -84,3 +85,13 @@ def test_versions_and_their_weights(tmp_path):
     assert weight_files(tmp_path) == frozenset()
     write(tmp_path / "card.json", json.dumps({"artefact": {"files": ["a.bin", "weights/b.pt"]}}))
     assert weight_files(tmp_path) == {"a.bin", "weights/b.pt"}
+
+
+def test_the_card_of_a_version_is_read_once_whatever_its_number_of_files(tmp_path, monkeypatch):
+    root = project_folder(tmp_path / "p")
+    for number in range(20):
+        write(root / "models" / "m1" / f"extra{number}.json")
+    reads = []
+    monkeypatch.setattr(contents, "weight_files", lambda folder: reads.append(folder.name) or frozenset())
+    plan_project(root)
+    assert reads == ["m1"]
