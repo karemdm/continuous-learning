@@ -1,6 +1,6 @@
 /**
  * The Projects page: the list of projects as a table (or tiles, the choice is remembered) with a search (name,
- * description or id), a sort and, when the projects use two types or more, chips that keep one type (with counts), the empty state with the three first steps, the damaged folders in a small warning, the dialogs to
+ * description or id), a sort (the column headers, or a compact control on a phone and in tiles) and, when the projects use two types or more, chips that keep one type (with counts), the empty state with the three first steps, the damaged folders in a small warning, the dialogs to
  * create, rename, describe and delete, and the export and import of a whole project (`archive-panel.js`).
  *
  * The page markup is `<template id="view-projects">` in `index.html` (texts translated by `data-i18n`); this
@@ -12,7 +12,7 @@ import { mountArchive } from "../components/archive-panel.js";
 import { openExampleDialog } from "../components/example-dialog.js";
 import { changeTypeDialog } from "../components/change-type-dialog.js";
 import { damagedItem } from "../components/damaged-folders.js";
-import { projectCard, projectRow } from "../components/project-card.js";
+import { labeledCount, projectCard, projectRow } from "../components/project-card.js";
 import { TYPE_ICONS } from "../components/type-card.js";
 import { deleteProjectDialog, editProjectDialog, newProjectDialog } from "../components/project-dialogs.js";
 import { saveTemplateDialog } from "../components/template-dialogs.js";
@@ -28,12 +28,17 @@ import { CLASSIFICATION } from "../shell/types.js";
 import { projectHref } from "../shell/routes.js";
 
 
-/** The sorts of the list: each gives the order of two projects (newest, most images and A to Z first or first). */
-const SORTS = {
-  updated: (a, b) => b.updated.localeCompare(a.updated),
-  name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }),
-  images: (a, b) => (b.images ?? -1) - (a.images ?? -1),
+/** What each column sorts by: the value of a project (text or number; null when unknown, which always goes last). */
+const SORT_VALUES = {
+  name: (project) => project.name,
+  type: (project) => project.typeList.map((item) => t(`ui.type.${item.id}.chip`)).join(", "),
+  classes: (project) => project.classes.length,
+  images: (project) => project.images,
+  labeled: (project) => (project.images === null ? null : labeledCount(project)),
+  updated: (project) => project.updated,
 };
+/** The columns that start with the largest or newest value; the others start A to Z. */
+const FIRST_DESCENDING = new Set(["classes", "images", "labeled", "updated"]);
 
 /**
  * Tell whether the person asked the system for less motion.
@@ -69,20 +74,49 @@ function listedProject(card) {
 
 /**
  * Keep the projects whose name, description or id has the words of the search and that have the chosen type, in
- * the chosen order.
+ * the chosen order (a project whose value is unknown is last in both directions).
  * @param {Array<Object>} projects - every project, each with its `typeList`.
  * @param {string} query - what was typed.
- * @param {string} sort - a key of `SORTS`.
+ * @param {string} sort - a key of `SORT_VALUES`.
  * @param {string} [type=""] - the annotation type to keep ("" for every type).
+ * @param {boolean} [descending] - the largest or newest first; by default what `FIRST_DESCENDING` says for the column.
  * @returns {Array<Object>} the projects to show.
  */
-export function visibleProjects(projects, query, sort, type = "") {
+export function visibleProjects(projects, query, sort, type = "", descending = FIRST_DESCENDING.has(sort)) {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const shown = projects.filter((project) => {
     const text = `${project.name} ${project.description} ${project.id}`.toLocaleLowerCase();
     return words.every((word) => text.includes(word)) && (!type || project.typeList.some((item) => item.id === type));
   });
-  return shown.sort(SORTS[sort] ?? SORTS.updated);
+  const value = SORT_VALUES[sort] ?? SORT_VALUES.updated;
+  const sign = descending ? -1 : 1;
+  const compare = (a, b) =>
+    typeof a === "string" ? a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }) : a - b;
+  return shown.sort((a, b) => {
+    const [x, y] = [value(a), value(b)];
+    return x === null || y === null ? (x === null) - (y === null) : sign * compare(x, y) || a.id.localeCompare(b.id);
+  });
+}
+
+/**
+ * Read the order of the list: the column and its direction, remembered between visits.
+ * @returns {{sort: string, descending: boolean}} the column (a key of `SORT_VALUES`) and whether the largest comes first.
+ */
+function readOrder() {
+  const stored = readSetting("projects_sort", "updated");
+  const sort = stored in SORT_VALUES ? stored : "updated";
+  const direction = readSetting("projects_dir", "");
+  return { sort, descending: direction ? direction === "desc" : FIRST_DESCENDING.has(sort) };
+}
+
+/**
+ * Sort by a column: pressing the column in use flips its direction, another column starts in its own direction.
+ * @param {string} sort - a key of `SORT_VALUES`.
+ */
+function chooseSort(sort) {
+  const order = readOrder();
+  writeSetting("projects_sort", sort);
+  writeSetting("projects_dir", sort === order.sort ? (order.descending ? "asc" : "desc") : FIRST_DESCENDING.has(sort) ? "desc" : "asc");
 }
 
 /**
@@ -128,6 +162,23 @@ function drawTypeChips(bar, projects, chosen, onPick) {
 }
 
 /**
+ * Show the order in use on the column headers (`aria-sort` and the arrow) and on the compact control.
+ * @param {HTMLElement} root - the page.
+ * @param {{sort: string, descending: boolean}} order - the order in use.
+ */
+function drawSortControls(root, order) {
+  const way = order.descending ? "descending" : "ascending";
+  for (const head of root.querySelectorAll("th[data-sort]")) {
+    head.setAttribute("aria-sort", head.dataset.sort === order.sort ? way : "none");
+  }
+  root.querySelector("#projects-sort").value = order.sort;
+  const flip = root.querySelector("#projects-sort-dir");
+  flip.textContent = order.descending ? "↓" : "↑";
+  flip.setAttribute("aria-label", t(order.descending ? "ui.projects.sort.desc" : "ui.projects.sort.asc"));
+  flip.title = flip.getAttribute("aria-label");
+}
+
+/**
  * Fill the page with a listing.
  * @param {HTMLElement} root - the page.
  * @param {{projects: Array<Object>, damaged: Array<{id: string, code: string, file: string}>}} listing - the answer of the API.
@@ -150,7 +201,10 @@ function render(root, listing, actions, highlight) {
   const used = typeCounts(projects).map(([type]) => type);
   const type = used.length > 1 && used.includes(readSetting("projects_type", "")) ? readSetting("projects_type", "") : "";
   drawTypeChips(q("#projects-types"), projects, type, actions.pickType);
-  const shown = visibleProjects(projects, q("#projects-search").value.trim(), q("#projects-sort").value, type);
+  const order = readOrder();
+  const shown = visibleProjects(projects, q("#projects-search").value.trim(), order.sort, type, order.descending);
+  q("#projects-toolbar").dataset.view = view;
+  drawSortControls(root, order);
   for (const button of root.querySelectorAll("#projects-view button")) {
     button.setAttribute("aria-pressed", String(button.dataset.view === view));
   }
@@ -161,10 +215,6 @@ function render(root, listing, actions, highlight) {
   q("#projects-no-match").textContent = noMatch ? t("ui.projects.no_match", { query: q("#projects-search").value.trim() }) : "";
   q("#project-rows").replaceChildren(...(view === "list" ? shown.map((project) => projectRow(project, actions)) : []));
   q("#project-grid").replaceChildren(...(view === "tiles" ? shown.map((project) => projectCard(project, actions)) : []));
-  const sort = q("#projects-sort").value;
-  for (const head of root.querySelectorAll("th[data-sort]")) {
-    head.setAttribute("aria-sort", head.dataset.sort === sort ? (sort === "name" ? "ascending" : "descending") : "none");
-  }
 
   const section = q("#damaged");
   section.hidden = damaged.length === 0;
@@ -251,11 +301,22 @@ export async function showProjects(root) {
   root.querySelector("#onboarding-example").addEventListener("click", example);
   const redraw = () => s.loaded && render(root, s.loaded, actions, null);
   root.querySelector("#projects-search").addEventListener("input", redraw);
-  root.querySelector("#projects-sort").value = readSetting("projects_sort", "updated");
   root.querySelector("#projects-sort").addEventListener("change", (event) => {
     writeSetting("projects_sort", event.target.value);
+    writeSetting("projects_dir", FIRST_DESCENDING.has(event.target.value) ? "desc" : "asc");
     redraw();
   });
+  root.querySelector("#projects-sort-dir").addEventListener("click", () => {
+    const order = readOrder();
+    writeSetting("projects_dir", order.descending ? "asc" : "desc");
+    redraw();
+  });
+  for (const head of root.querySelectorAll("th[data-sort] button")) {
+    head.addEventListener("click", () => {
+      chooseSort(head.closest("th").dataset.sort);
+      redraw();
+    });
+  }
   for (const button of root.querySelectorAll("#projects-view button")) {
     button.addEventListener("click", () => {
       writeSetting("projects_view", button.dataset.view);

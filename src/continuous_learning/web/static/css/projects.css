@@ -251,6 +251,19 @@ textarea.input { resize: vertical; }
   .project-cover { aspect-ratio: 3 / 1; }  /* a phone shows one tile per row: a low band keeps several on screen */
 }
 
+/* the column headers sort the table: a button with an arrow on the column in use; the compact control shows when they do not */
+.th-sort { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.th-sort:hover { color: var(--text); }
+.th-sort::after { content: ""; inline-size: 1em; text-align: center; }
+th[aria-sort="ascending"] .th-sort::after { content: "\2191"; }
+th[aria-sort="descending"] .th-sort::after { content: "\2193"; }
+th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color: var(--text); }
+#projects-toolbar[data-view="list"] .toolbar-field { display: none; }
+@media (max-width: 767px) {
+  #projects-toolbar[data-view="list"] .toolbar-field { display: inline-flex; }
+  .projects-table .th-sort { visibility: hidden; }  /* the header is hidden on a phone: its buttons leave the tab order too */
+}
+
 /* phone: a row of the table becomes three lines (name, type and classes, counts and date) */
 @media (max-width: 767px) {
   .projects-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
