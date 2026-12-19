@@ -1,1 +1,0 @@
-- Data: pressing Enter in the Save these filters dialog now saves the view, like the other name dialogs.

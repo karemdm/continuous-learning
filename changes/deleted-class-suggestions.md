@@ -1,1 +1,0 @@
-- Settings: deleting a class also removes the model suggestions that named it, so those images go back to To label instead of waiting in To review with an empty class.

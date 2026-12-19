@@ -1,1 +1,0 @@
-- The shortcut list says what Shift+M does: it opens the flag control in the Info tab.

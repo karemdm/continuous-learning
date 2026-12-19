@@ -1,1 +1,0 @@
-- Projects list: click a column header to sort by it (Name, Type, Classes, Images, Labeled, Updated) and click again to reverse; an arrow shows the order, and a compact sort control stays for the tiles and the phone.

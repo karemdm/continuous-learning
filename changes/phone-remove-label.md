@@ -1,1 +1,0 @@
-- On a phone, Remove label stays in the bar under the image for classification and anomaly.
