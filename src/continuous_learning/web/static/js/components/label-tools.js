@@ -53,6 +53,7 @@ function paintButton(state, buttons, id) {
   button.classList.toggle("is-disabled", item.disabled);
   button.title = name;
   button.classList.toggle("is-marked", item.marked);
+  button.hidden = item.hidden;
   button.querySelector(".tool-caption").textContent = t(item.caption);
 }
 
@@ -76,10 +77,10 @@ function updateButton(state, buttons, id, change) {
  *   for a tool that is always active.
  * @returns {Object} the rail: `element`, `setPressed(id, pressed)`, `setLabel(id, key)`, `setMarked(id, marked)`,
  *   `setDisabled(id, disabled, reason)` (the button stays, `aria-disabled`, and the reason is its tooltip and part
- *   of its name) and `refresh()` (texts again).
+ *   of its name), `setHidden(id, hidden)` (a view that has nothing to show on this image) and `refresh()` (texts again).
  */
 export function createToolRail({ items }) {
-  const state = new Map(items.map((item) => [item.id, { ...item, pressed: item.pressed ?? false, marked: false, disabled: false, reason: "" }]));
+  const state = new Map(items.map((item) => [item.id, { ...item, pressed: item.pressed ?? false, marked: false, disabled: false, reason: "", hidden: false }]));
   const buttons = new Map();
   const element = el("div", { class: "tool-rail", role: "toolbar", "aria-orientation": "vertical" });
   const paint = (id) => paintButton(state, buttons, id);
@@ -105,6 +106,7 @@ export function createToolRail({ items }) {
     setLabel: (id, key) => update(id, { label: key }),
     setMarked: (id, marked) => update(id, { marked }),
     setDisabled: (id, disabled, reason = "") => update(id, { disabled, reason }),
+    setHidden: (id, hidden) => update(id, { hidden }),
     refresh() {
       element.setAttribute("aria-label", t("ui.label.tools"));
       state.forEach((_, id) => paint(id));

@@ -44,6 +44,22 @@ def test_a_disabled_tool_stays_on_the_rail_with_its_reason():
     assert shown == ["true", "true", "ui.label.tool.box. Why", ["box"]]
 
 
+@needs_node
+def test_a_tool_with_nothing_to_show_can_leave_the_rail_and_come_back():
+    shown = dom_run(
+        MODULE,
+        """
+        const rail = mod.createToolRail({ items: [{ id: "region", icon: "segment", label: "ui.anomaly.region.label", caption: "ui.anomaly.region.caption" }] });
+        const button = rail.element.querySelector(".tool-button");
+        rail.setHidden("region", true);
+        const gone = button.hidden;
+        rail.setHidden("region", false);
+        return [gone, button.hidden];
+        """,
+    )
+    assert shown == [True, False]
+
+
 def test_the_tabs_of_the_label_screen_list_only_panels_that_exist():
     # the tabs are wired inside the whole Label screen, which does not run in Node
     ids = re.findall(r'\{ id: "([a-z]+)", label: "ui\.label\.(?:classes|tab\.[a-z]+)"', read_label_screen())

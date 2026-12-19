@@ -181,7 +181,8 @@ function readOpenAgain(s) {
 /**
  * Compare the version the suggestions come from now with the one on screen. The first version just fills the list
  * (nothing was under the hands of the person); a newer one changes the line of the model to "Updated by mN" with
- * Show, and the list, the open image and the focus stay as they are until the person presses it.
+ * Show, and the list, the open image and the focus stay as they are until the person presses it. With no image left
+ * to label or to review the newer version is taken at once: there is nothing for it to show.
  * @param {Object} s - the state of the editor.
  */
 export function checkVersion(s) {
@@ -201,6 +202,10 @@ export function checkVersion(s) {
       readOpenAgain(s);
     }
     return;
+  }
+  if (latest !== s.loadedModel && !s.review.to_review && !s.review.to_label) {
+    s.loadedModel = latest;  // no image is left to suggest for: the newer version changes nothing on screen
+    s.reviewFilter.setCounts(s.review, latest);
   }
   s.reviewFilter.setNewer(latest === s.loadedModel ? null : latest);
 }

@@ -257,8 +257,9 @@ export function buildStage(s) {
       { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: s.queueOpen, onClick: () => setQueueOpen(s, !s.queueOpen) },
       ...(TOOLS[s.project.type] ?? []).map((tool) => ({ ...tool, pressed: true })),
       ...(s.project.type === ANOMALY ? [{ id: "where", icon: "layers", label: "ui.anomaly.where.label", caption: "ui.anomaly.where.caption", onClick: () => s.where.toggle() }] : []),
-      ...(s.project.type === ANOMALY ? [{ id: "region", icon: "segment", label: "ui.anomaly.region.label", caption: "ui.anomaly.region.caption", pressed: true, onClick: () => s.region.toggle() }] : []),
       { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => s.tune.toggle() },
+      // last: it is hidden on an image that came with no mask, and nothing below it moves
+      ...(s.project.type === ANOMALY ? [{ id: "region", icon: "segment", label: "ui.anomaly.region.label", caption: "ui.anomaly.region.caption", pressed: true, onClick: () => s.region.toggle() }] : []),
     ],
   });
   q(s, "#label-rail").append(s.rail.element);
@@ -310,7 +311,7 @@ function buildStageOnChange(s, { on, reason }) {
  */
 function buildStageOnChange2(s, { on, available }) {
   s.rail.setPressed("region", on && available);
-  s.rail.setDisabled("region", !available, available ? "" : t("ui.anomaly.region.none"));
+  s.rail.setHidden("region", !available);
 }
 
 /**
@@ -359,6 +360,7 @@ export function buildPanels(s) {
     type: s.project.type,
     fold: true,
     autoLearn: true,
+    goalLine: true,  // the goal line of the header says how many Normal images to label
     signal: s.signal,
     onLearned: () => refreshSummary(s),  // a new version is offered with Show (see `checkVersion`), never swapped in
     onState: (...args) => buildPanelsOnState(s, ...args),

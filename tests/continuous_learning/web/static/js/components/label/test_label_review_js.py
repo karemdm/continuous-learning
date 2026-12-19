@@ -146,9 +146,9 @@ def test_a_newer_version_only_adds_a_line_and_the_same_version_removes_it():
         SCREEN
         + """
 s.loadedModel = 2;
-s.review = { model: 4 };
+s.review = { model: 4, to_review: 3, to_label: 0 };
 mod.checkVersion(s);
-s.review = { model: 2 };
+s.review = { model: 2, to_review: 3, to_label: 0 };
 mod.checkVersion(s);
 s.review = { model: null };
 mod.checkVersion(s);
@@ -158,6 +158,24 @@ return { calls, loaded: s.loadedModel };
 
     assert calls["calls"] == [["reviewFilter.setNewer", 4], ["reviewFilter.setNewer", None]]
     assert calls["loaded"] == 2
+
+
+@needs_node
+def test_a_newer_version_is_taken_at_once_when_no_image_is_left_to_suggest_for():
+    calls = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.loadedModel = 2;
+s.review = { model: 3, to_review: 0, to_label: 0 };
+mod.checkVersion(s);
+const shown = calls.map((c) => (c[0] === "reviewFilter.setCounts" ? [c[0], c[2]] : c));
+return { calls: shown, loaded: s.loadedModel };
+""",
+    )
+
+    assert calls["calls"] == [["reviewFilter.setCounts", 3], ["reviewFilter.setNewer", None]]
+    assert calls["loaded"] == 3
 
 
 @needs_node

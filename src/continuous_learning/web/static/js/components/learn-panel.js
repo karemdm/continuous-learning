@@ -18,7 +18,7 @@ import { createInstallBox } from "./install-extra.js";
 import { askConsent } from "./learn-consent.js";
 import { createVersionSwitch, paintFold } from "./learn-fold.js";
 import { registerLearnCommand } from "./learn-command.js";
-import { EMBED, againText, learnLabel, learnedText, missingText, phaseKey, resultLine, stepsText } from "./learn-texts.js";
+import { EMBED, againText, learnLabel, learnedText, missingText, needsFirstNormal, phaseKey, resultLine, stepsText } from "./learn-texts.js";
 import { openTrain, trainKey } from "./learn-train.js";
 import { familyToInstall, modelNote, panelOptions } from "./train-choice.js";
 import { el } from "../shell/dom.js";
@@ -77,12 +77,14 @@ function modelsQuery(type, options) {
  *   not here: the button, Try again and "Learn again once" open Train instead of asking for a learning (Label and Data use it).
  * @param {boolean} [options.autoLearn] - draw at the bottom of the card the row "Learn again on its own" (the switch,
  *   the number of new examples and what it is doing); Models and Label do.
+ * @param {boolean} [options.goalLine] - the screen shows the goal line of the Normal images (Label): the reason that
+ *   only asks for the first Normal image stays in the tooltip of the button, so the goal line is the one number to reach.
  * @returns {{button: HTMLElement, card: HTMLElement, autoBar: HTMLElement|null, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true }) {
-  const s = createState({ projectId, type, signal, onLearned, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold });
+export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false }) {
+  const s = createState({ projectId, type, signal, onLearned, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine });
   buildElements(s, primary, autoLearn);
   registerLearnCommand(s.button, s.reason, () => act(s), signal);
   paint(s);
@@ -184,7 +186,8 @@ function paintButton(s, state, newest) {
   if (toTrain) {
     button.title = t(`${trainKey(s.type)}.help`);
   }
-  reason.title = reason.textContent = why || missing;  // the title: Data draws it on one line that can end in an ellipsis
+  const said = s.goalLine && state && needsFirstNormal(state) ? "" : why || missing;
+  reason.title = reason.textContent = said;  // the title: Data draws it on one line that can end in an ellipsis
   reason.hidden = !reason.textContent;
 }
 
