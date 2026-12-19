@@ -118,7 +118,7 @@ def test_the_engine_picker_is_hidden_for_fewer_than_two_networks():
 
 
 @needs_node
-def test_the_engine_picker_shows_a_button_per_network_with_its_licence_and_the_one_in_use():
+def test_the_engine_picker_shows_a_button_per_network_a_chip_only_for_research_weights_and_the_one_in_use():
     found = run("""
     const s = await build();
     s.engines = [{ component: "sam21", licence: "Apache", research_only: false },
@@ -127,13 +127,14 @@ def test_the_engine_picker_shows_a_button_per_network_with_its_licence_and_the_o
     return { hidden: s.enginePicker.hidden, label: s.enginePicker.getAttribute("aria-label"),
       buttons: s.enginePicker.children.map((button) => [button.dataset.engine,
         button.getAttribute("aria-pressed"), button.title, button.children[0].textContent,
-        button.children[1].textContent, button.children[1].classList.contains("is-restricted")]) };
+        button.children[1]?.textContent ?? null,
+        button.children[1]?.classList.contains("is-restricted") ?? null]) };
     """)
     assert found == {
         "hidden": False,
         "label": "ui.sam.engine.label",
         "buttons": [
-            ["sam21", "true", "ui.sam.engine.licence Apache", "ui.sam.engine.sam21", "Apache", False],
+            ["sam21", "true", "ui.sam.engine.licence Apache", "ui.sam.engine.sam21", None, None],
             [
                 "mobilesam",
                 "false",
@@ -156,7 +157,7 @@ def test_a_network_whose_component_is_not_installed_is_marked_in_the_picker():
     return s.enginePicker.children.map((button) => [button.classList.contains("is-missing"),
       button.children.length, button.title.endsWith("ui.sam.engine.not_installed")]);
     """)
-    assert found == [[False, 2, False], [True, 3, True]]
+    assert found == [[False, 1, False], [True, 2, True]]
 
 
 @needs_node
