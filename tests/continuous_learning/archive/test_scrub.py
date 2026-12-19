@@ -68,8 +68,14 @@ def test_json_and_json_lines_bytes_are_rewritten_clean():
     assert scrubber.jsonl_bytes(lines) == b'{"p": "y.png"}\n{"p": 2}\n'
 
 
-def test_helpers():
+def test_last_part_is_the_last_folder_name():
     assert last_part("C:\\a\\b\\") == "b"
     assert last_part("/") == ""
+
+
+def test_is_path_needs_a_root():
     assert is_path("D:\\x") and not is_path("x\\y")
+
+
+def test_user_names_are_long_enough_to_replace():
     assert all(len(name) >= 3 for name in user_names())

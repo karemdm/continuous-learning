@@ -1,9 +1,13 @@
-from continuous_learning.data.media.image_ingest import ImageIngest
-from continuous_learning.data.media.image_store import ImageStore
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
+from continuous_learning.projects.projects import Projects
 
 
-def test_images_has_the_store_and_the_ingest():
-    assert issubclass(Images, (ImageStore, ImageIngest))
-    for name in ("load", "remove", "ingest"):
-        assert callable(getattr(Images, name))
+def test_a_new_project_has_no_images_and_keeps_its_projects(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        images = Images(projects)
+        project_id = projects.create("Flowers").id
+
+        assert images.projects is projects
+        assert dict(images.load(project_id)) == {}

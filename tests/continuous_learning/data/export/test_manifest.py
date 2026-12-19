@@ -1,6 +1,8 @@
 from types import SimpleNamespace
 
-from continuous_learning.data.export.manifest import objects_key
+from continuous_learning.data.export.held_back import LEFT_OUT_KEY
+from continuous_learning.data.export.manifest import build_manifest, objects_key
+from continuous_learning.data.export.plan import BOX_FILES, CSV_FILE, IMAGES_FOLDER
 
 
 def plan_of(annotation_type):
@@ -10,3 +12,60 @@ def plan_of(annotation_type):
 def test_an_export_counts_boxes_for_detection_and_shapes_for_segmentation():
     assert objects_key(plan_of("detection")) == "boxes"
     assert objects_key(plan_of("segmentation")) == "shapes"
+
+
+def detection_plan(fmt):
+    classes = [
+        SimpleNamespace(id="c1", name="Crack", color="#ff0000"),
+        SimpleNamespace(id="c2", name="Blow", color="#00ff00"),
+    ]
+    project = SimpleNamespace(
+        id="p1", name="Parts", description="", classes_of=lambda annotation_type: classes
+    )
+    options = SimpleNamespace(
+        annotation_type="detection", format=fmt, layout="folders", scope="all", output="", include_masks=False
+    )
+    tasks = (SimpleNamespace(id=1, name="First", job_size=10),)
+    return SimpleNamespace(project=project, options=options, tasks=tasks, held_back=2)
+
+
+def written_item(class_numbers, labeled, task=1):
+    return SimpleNamespace(class_id=None, class_numbers=class_numbers, labeled=labeled, task=task)
+
+
+def test_the_manifest_counts_images_and_boxes_of_each_class():
+    written = [written_item([0, 0, 1], True), written_item([], True), written_item([], False)]
+    manifest = build_manifest(detection_plan("yolo"), written, 0, {"overlapping": 1})
+
+    assert [(item["id"], item["images"], item["boxes"]) for item in manifest["classes"]] == [
+        ("c1", 1, 2),
+        ("c2", 1, 1),
+    ]
+    assert manifest["counts"] == {
+        "images": 3,
+        "labeled": 2,
+        "unlabeled": 1,
+        "masks": 0,
+        "boxes": 3,
+        LEFT_OUT_KEY: 2,
+        "overlapping": 1,
+    }
+    assert manifest["tasks"] == [{"id": 1, "name": "First", "job_size": 10, "images": 3}]
+    assert manifest["layout"] == manifest["format"] == "yolo"
+    assert manifest["files"] == {"images": IMAGES_FOLDER, "masks": None, "labels": BOX_FILES["yolo"]}
+    assert "output" not in manifest
+
+
+def test_a_manifest_of_classes_counts_the_images_of_each_class():
+    plan = detection_plan("")
+    plan.options.annotation_type = "classification"
+    written = [
+        SimpleNamespace(class_id="c1", class_numbers=[], labeled=False, task=None),
+        SimpleNamespace(class_id=None, class_numbers=[], labeled=False, task=None),
+    ]
+    manifest = build_manifest(plan, written, 0)
+
+    assert [(item["id"], item["images"]) for item in manifest["classes"]] == [("c1", 1), ("c2", 0)]
+    assert "boxes" not in manifest["classes"][0] and "format" not in manifest
+    assert manifest["layout"] == "folders"
+    assert manifest["counts"]["labeled"] == 1 and manifest["files"]["labels"] == CSV_FILE
