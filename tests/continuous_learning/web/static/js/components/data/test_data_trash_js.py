@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
@@ -24,7 +25,9 @@ globalThis.fetch = async (url, init = {}) => {
     trash = trash.filter((item) => !ids.includes(item.id));
     return answer(true, 200, { ids });
   }
-  return answer(true, 200, { items: trash, total: trash.length });
+  const query = new URL(String(url), "http://x").searchParams;
+  const from = Number(query.get("offset") ?? 0);
+  return answer(true, 200, { items: trash.slice(from, from + Number(query.get("limit") ?? 500)), total: trash.length });
 };
 const changed = [];
 const s = { project: { id: "p1" } };
@@ -57,7 +60,7 @@ def test_the_trash_dialog_lists_the_trashed_images_with_their_thumbnails_and_the
         """,
     )
     assert shown["title"] == "ui.data.trash.title"
-    assert shown["url"] == "/api/projects/p1/images/trash?limit=500"
+    assert shown["url"] == "/api/projects/p1/images/trash?offset=0&limit=100"
     assert shown["summary"] == "ui.data.trash.count"
     assert [item["name"] for item in shown["items"]] == ["a.png", "b.png", "c.png"]
     assert shown["items"][0]["src"] == "/api/images/i1/thumb"
@@ -159,7 +162,7 @@ def test_select_all_ticks_every_image_and_deleting_them_all_empties_the_whole_tr
         button("ui.trash.delete").click();
         await settle();
         return { one, forGood, ticked, empty: posts()[1], rows: rows().length, changed: changed.length,
-          hidden: dialog().querySelector(".trash-all").hidden };
+          hidden: dialog().querySelector(".trash-all-row").hidden };
         """,
     )
     assert shown["one"] == "ui.data.trash.count ui.data.trash.selected"
@@ -238,3 +241,41 @@ def test_the_empty_state_shows_its_trash_opener_only_while_the_trash_holds_image
         """,
     )
     assert shown == {"withImages": False, "empty": True, "url": "/api/projects/p1/images/trash?limit=1"}
+
+
+@needs_node
+def test_a_long_trash_shows_pages_and_select_all_in_the_trash_restores_every_image_without_reading_them():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        trash = Array.from({ length: 250 }, (_, at) => ({ id: `i${at}`, name: `${at}.png` }));
+        await mod.openTrash(s, () => changed.push(1));
+        const pager = () => dialog().querySelector(".pager");
+        const next = () => pager().querySelectorAll("button")[1];
+        const first = { rows: rows().length, hidden: pager().hidden, every: dialog().querySelector(".btn-link").hidden };
+        next().click();
+        await settle();
+        next().click();
+        await settle();
+        const last = { rows: rows().length, next: next().disabled, url: requests.at(-1).url };
+        const all = dialog().querySelector(".trash-all-box");
+        all.checked = true;
+        all.dispatchEvent(new Event("change", { bubbles: true }));
+        const offer = dialog().querySelector(".btn-link");
+        const offered = !offer.hidden;
+        offer.click();
+        const summary = dialog().querySelector("[role=status]").textContent;
+        button("ui.data.trash.restore").click();
+        await settle();
+        return { first, last, offered, summary, post: posts()[0].body, left: trash.length };
+        """,
+    )
+    assert shown["first"] == {"rows": 100, "hidden": False, "every": True}
+    assert shown["last"] == {
+        "rows": 50,
+        "next": True,
+        "url": "/api/projects/p1/images/trash?offset=200&limit=100",
+    }
+    assert shown["offered"] and shown["summary"] == "ui.data.trash.count ui.data.trash.selected"
+    assert shown["post"] == {} and shown["left"] == 0  # no ids: the whole trash comes back
