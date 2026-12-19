@@ -38,6 +38,15 @@ def test_the_user_name_is_replaced_in_any_case():
     assert scrubber.text("made by ana-test on ANA-TEST's machine") == "made by user on user's machine"
 
 
+def test_a_hex_like_user_name_leaves_ids_and_longer_words_alone():
+    scrubber = Scrubber(users=("dad",))
+    data = {"1dad2f00aa11bb22": {"name": "Daddy", "job": "j12", "note": "dad wrote this"}}
+    assert scrubber.object(data) == {
+        "1dad2f00aa11bb22": {"name": "Daddy", "job": "j12", "note": "user wrote this"}
+    }
+    assert scrubber.text("dadf00aa11bb2233.png") == "dadf00aa11bb2233.png"
+
+
 def test_values_inside_objects_lists_and_keys_are_cleaned():
     scrubber = Scrubber(users=())
     data = {

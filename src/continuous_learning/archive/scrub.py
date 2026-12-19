@@ -9,7 +9,8 @@ run log may name a file. An archive is handed to other people, so every JSON val
   the whole archive, so the images of one folder still draw together, and near-duplicate groups stay as they
   are);
 - a path inside a longer text keeps only its last part too;
-- the name of the user of this computer, wherever it is left, becomes ``user``.
+- the name of the user of this computer, where it is left as a whole word or path part, becomes ``user``
+  (never inside a longer word, and never in an id: a hex image id, ``j<N>`` or ``c<N>``).
 
 URLs (``https://...``) are not paths and stay.
 """
@@ -22,6 +23,7 @@ from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.importing.reference_split import NEAR_PREFIX
+from continuous_learning.projects.image_records import ID_LENGTH
 
 GROUP_KEY = "group"
 GROUP_NAME = "folder-{number}"
@@ -34,6 +36,8 @@ _WINDOWS_PATH = re.compile(r"(?:\b[A-Za-z]:[\\/]|\\\\)[^\s\"'<>|*?]*")
 _POSIX_PATH = re.compile(r"(?<![\w.:/~\\])/(?:[^\s\"'<>|/\\]+/)+[^\s\"'<>|/\\]*")
 _HOME_PATH = re.compile(r"(?<![\w.:/~\\])~[\\/][^\s\"'<>|*?]*")
 _SEPARATORS = re.compile(r"[\\/]+")
+# The ids the project files use: an image (hex), a job (``j<N>``) or a class (``c<N>``)
+_ID = re.compile(rf"[0-9a-f]{{{ID_LENGTH}}}|[jc]\d+")
 
 
 def user_names() -> tuple[str, ...]:
@@ -85,7 +89,10 @@ class Scrubber:
     def __init__(self, users: Iterable[str] | None = None) -> None:
         self.users = tuple(user_names() if users is None else users)
         self._user_pattern = (
-            re.compile("|".join(re.escape(name) for name in self.users), re.IGNORECASE)
+            re.compile(
+                r"(?<!\w)(?:" + "|".join(re.escape(name) for name in self.users) + r")(?!\w)",
+                re.IGNORECASE,
+            )
             if self.users
             else None
         )
@@ -99,8 +106,10 @@ class Scrubber:
             key: the key it is stored under, when it is in an object (``group`` is named, not shortened).
 
         Returns:
-            The value without paths and user names.
+            The value without paths and user names (an id is kept as it is).
         """
+        if _ID.fullmatch(value):
+            return value
         if key == GROUP_KEY and value and not value.startswith(NEAR_PREFIX):
             return self._group(value)
         if is_path(value):
