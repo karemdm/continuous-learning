@@ -7,7 +7,7 @@
 import { api, errorText } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
-import { openBoxBatch } from "../box-batch.js";
+import { batchDoneText, openBoxBatch, undoneText } from "../box-batch.js";
 import { readCheckCounts } from "../label-check.js";
 import { readProjectSummary, readScopeSummary, syncJobFinish } from "../label-scope.js";
 import { readLabelSummary, showSegment } from "../review-scope.js";
@@ -244,11 +244,72 @@ export async function openBatch(s) {
       whole: true,
       likely: { boxes: out.boxes.likely ?? 0, images: out.images.likely ?? 0 },
       className: (id) => s.byId.get(id)?.name ?? id,
-      onDone: () => window.location.reload(),  // the labels changed under every cached image: start from what is stored
+      onDone: (result, undone) => batchDone(s, result, undone),
+      closeWhenDone: true,
     });
     dialog.element.addEventListener("close", () => { s.batchOpen = false; }, { once: true });
   } catch (error) {
     s.batchOpen = false;
     showToast(errorText(error), { kind: "error" });
+  }
+}
+
+/**
+ * Read again the list and the counts after a batch changed the labels of some images under the screen.
+ * @param {Object} s - the state of the screen.
+ * @param {Array<{image_id: string}>} written - the images the batch wrote.
+ */
+function readAfterBatch(s, written) {
+  const ids = written.map((item) => item.image_id);
+  s.session.drop(ids);
+  for (const id of ids) {
+    s.suggestions.forget(id);
+  }
+  const image = s.queue.current();
+  s.queue.reload(s.filter, image ? { id: image.id, index: s.queue.index() } : null);
+  refreshSummary(s);
+}
+
+/**
+ * An "Accept as they are" ended: say how many images it accepted, with an Undo (also Ctrl + Z).
+ * @param {Object} s - the state of the screen.
+ * @param {Object} result - the result of the job (`accepted`, `images`, `written`).
+ * @param {boolean} undone - true when the dialog already took it back.
+ */
+function batchDone(s, result, undone) {
+  readAfterBatch(s, result.written);
+  if (undone) {
+    return;
+  }
+  s.session.keepBatch(result.written);
+  paintCurrent(s);
+  showToast(batchDoneText("ui.boxbatch.class.", result), { kind: "ok", plain: true, timeout: 10000, group: "label-batch", actionLabel: t("ui.label.undo"), onAction: () => undoBatchAnswer(s, result.written) });
+}
+
+/**
+ * The Undo of the message of a batch: take it back, unless Ctrl + Z already did.
+ * @param {Object} s - the state of the screen.
+ * @param {Array<{image_id: string, rev: number}>} written - the images the batch wrote.
+ * @returns {Promise<void>} resolves when the images are read again.
+ */
+async function undoBatchAnswer(s, written) {
+  const outcome = await s.session.undoBatch(written);
+  if (outcome !== null && !s.signal.aborted) {
+    batchUndone(s, outcome);
+  }
+}
+
+/**
+ * Show how taking back a batch went and read the images again.
+ * @param {Object} s - the state of the screen.
+ * @param {Object} outcome - `{status, batch, undone, skipped}` or `{status: "error", batch, error}`.
+ */
+export function batchUndone(s, outcome) {
+  readAfterBatch(s, outcome.batch);
+  paintCurrent(s);
+  if (outcome.status === "ok") {
+    showToast(undoneText(outcome), { kind: outcome.skipped.length === 0 ? "ok" : "warn", group: "label-batch" });
+  } else {
+    showToast(t("ui.label.undo.failed", { reason: errorText(outcome.error) }), { kind: "error" });
   }
 }

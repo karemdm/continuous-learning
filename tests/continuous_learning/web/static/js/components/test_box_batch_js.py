@@ -21,7 +21,7 @@ const BASE = "/api/projects/p1/types/detection";
 const done = [];
 const open = (over = {}) => mod.openBoxBatch({
   base: BASE, scope: { task: null, job: null }, likely: { boxes: 12, images: 5 },
-  className: (id) => `Class ${id}`, onDone: () => done.push(true), ...over,
+  className: (id) => `Class ${id}`, onDone: (result, undone) => done.push({ result, undone }), ...over,
 });
 const dialog = () => document.body.querySelector("dialog");
 const sampleButton = () => dialog().querySelector(".batch-form .btn");
@@ -58,13 +58,14 @@ def test_the_dialog_for_boxes_has_the_example_option_and_the_one_for_masks_does_
 
 
 @needs_node
-def test_drawing_a_sample_asks_for_thirty_likely_suggestions_in_the_scope_and_shows_a_card_for_each():
+def test_drawing_a_sample_asks_for_a_third_of_the_likely_suggestions_in_the_scope_and_shows_a_card_for_each():
     script = (
         SETUP
         + """
     open({ scope: { task: 3, job: 7 } });
     await sample();
     return {
+      sizes: [5, 12, 39, 200].map(mod.sampleSize),
       request: query(calls.at(-1).path), cards: dialog().querySelectorAll(".batch-card").length,
       names: [...dialog().querySelectorAll(".batch-class")].map((n) => n.textContent),
       crops: dialog().querySelectorAll("canvas.batch-crop").length,
@@ -75,7 +76,8 @@ def test_drawing_a_sample_asks_for_thirty_likely_suggestions_in_the_scope_and_sh
     )
     found = dom_run(MODULE, script)
     request = found["request"]
-    assert (request["level"], request["n"], request["task"], request["job"]) == ("likely", "30", "3", "7")
+    assert (request["level"], request["n"], request["task"], request["job"]) == ("likely", "10", "3", "7")
+    assert found["sizes"] == [5, 10, 13, 30]  # a third, from 10 up to 30, never more than the batch
     assert request["seed"].isdigit()
     assert found["cards"] == 2 and found["names"] == ["Class c1", "Class c2"] and found["crops"] == 2
     assert found["verdict"] == "ui.boxbatch.bound.none" and found["shown"] is False
@@ -194,8 +196,9 @@ def test_closing_after_something_was_accepted_tells_the_caller_and_closing_after
         + """
     const finish = async (accepted) => {
       open();
+      const written = accepted > 0 ? [{ image_id: "i1", rev: 2 }] : [];
       respond = (path, init) => (init.method === "POST"
-        ? { id: "j1" } : { id: "j1", state: "done", result: { accepted, images: 1, skipped: [] } });
+        ? { id: "j1" } : { id: "j1", state: "done", result: { accepted, images: 1, written, skipped: [] } });
       dialog().querySelector(".dialog-foot .btn-primary").click();
       await tick();
       await tick();
@@ -275,3 +278,65 @@ def test_the_dialog_for_whole_images_shows_the_images_and_asks_for_no_example():
     assert found["title"] == "ui.boxbatch.class.title" and found["example"] is False
     assert found["pictures"] == ["/api/images/i1/thumb", "/api/images/i2/thumb"] and found["canvases"] == 0
     assert found["body"] == {}
+
+
+@needs_node
+def test_the_keys_mark_the_sample_and_the_others_can_be_marked_right_at_once():
+    script = (
+        SETUP
+        + """
+    open();
+    await sample([...boxes, { ...boxes[0], id: "b3", image_id: "i3" }]);
+    const cards = [...dialog().querySelectorAll(".batch-card")];
+    const key = (card, name) => card.dispatchEvent(
+      Object.assign(new Event("keydown", { bubbles: true, cancelable: true }), { key: name }));
+    key(cards[0], "1");
+    const moved = document.activeElement === cards[1];
+    key(cards[1], "2");
+    key(cards[2], "ArrowLeft");
+    const back = document.activeElement === cards[1];
+    const marks = cards.map((card) => card.dataset.mark ?? "-");
+    [...dialog().querySelectorAll(".batch-sample > .btn")].at(-1).click();
+    return { moved, back, marks, after: cards.map((card) => card.dataset.mark ?? "-") };
+    """
+    )
+    found = dom_run(MODULE, script)
+    assert found["moved"] is True and found["back"] is True
+    assert found["marks"] == ["right", "wrong", "-"]
+    assert found["after"] == ["right", "wrong", "right"]  # a wrong mark is never changed
+
+
+@needs_node
+def test_a_batch_that_wrote_everything_closes_at_once_and_one_with_skipped_images_offers_undo():
+    script = (
+        SETUP
+        + """
+    const written = [{ image_id: "i1", rev: 2 }];
+    open({ closeWhenDone: true });
+    respond = (path, init) => (init.method === "POST"
+      ? { id: "j1" } : { id: "j1", state: "done", result: { accepted: 1, images: 1, written, skipped: [] } });
+    dialog().querySelector(".dialog-foot .btn-primary").click();
+    await tick(); await tick(); await tick();
+    const closed = dialog() === null;
+    open({ closeWhenDone: true });
+    const skipped = [{ code: "x" }];
+    respond = (path, init) => (path.endsWith("/undo-likely") ? { undone: 1, skipped: [] }
+      : init.method === "POST" ? { id: "j2" }
+      : { id: "j2", state: "done", result: { accepted: 1, images: 1, written, skipped } });
+    dialog().querySelector(".dialog-foot .btn-primary").click();
+    await tick(); await tick(); await tick();
+    const kept = dialog() !== null;
+    [...dialog().querySelectorAll(".batch-progress .btn")].at(-1).click();
+    await tick(); await tick();
+    const undo = calls.find((c) => c.path.endsWith("/undo-likely"));
+    const said = dialog().querySelector(".batch-progress p").textContent;
+    dialog().querySelector(".dialog-foot .btn-secondary").click();
+    await tick();
+    return { closed, kept, undo, said, done };
+    """
+    )
+    found = dom_run(MODULE, script)
+    assert found["closed"] is True and found["kept"] is True
+    assert found["undo"]["body"] == {"images": [{"image_id": "i1", "rev": 2}]}
+    assert found["said"] == "ui.boxbatch.undone"
+    assert [item["undone"] for item in found["done"]] == [False, True]
