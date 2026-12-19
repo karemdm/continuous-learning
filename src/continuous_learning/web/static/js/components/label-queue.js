@@ -26,7 +26,6 @@ import { boxAt, buildBox, indexOfId, itemAt, paintAll, patchImage, putBack, renu
 
 const PAGE_SIZE = 200;
 const NEAR_END = 30;
-const FIND_PAGES = 10;  // pages read past its old position to find the open image again after a reload
 /** The images kept before a far position the strip jumps to, so the person sees where it is. */
 const BEFORE_JUMP = 50;
 /** How close to the start of the strip (px) a scroll reads the page before it. */
@@ -95,7 +94,7 @@ export function createLabelQueue({ projectId, signal, classes, onSelect, onChang
  */
 function createState(projectId, signal, classes, onSelect, onChange, scope) {
   const s = { projectId, signal, onSelect, onChange, scope, classes: new Map(classes.map((item) => [item.id, item])) };
-  Object.assign(s, { items: [], start: 0, total: 0, filter: ALL, current: -1, loading: false, reading: null, failed: false, orderReady: null, generation: 0, swapping: false });
+  Object.assign(s, { items: [], start: 0, around: null, total: 0, filter: ALL, current: -1, loading: false, reading: null, failed: false, orderReady: null, generation: 0, swapping: false });
   s.list = el("ul", { class: "queue-list", role: "listbox" });
   s.sentinel = el("li", { class: "queue-sentinel", "aria-hidden": "true" });
   s.status = el("p", { class: "muted queue-status", role: "status" });
@@ -236,18 +235,21 @@ function loadBefore(s) {
 /**
  * Give the address of a page of the list.
  * @param {Object} s - the state of the queue.
- * @param {number} offset - the position of its first image.
+ * @param {number} offset - the position of its first image (with `around`, the images shown before that one).
  * @param {number} limit - the most images it holds.
+ * @param {string|null} around - the id of an image the page must hold, or null.
  * @returns {string} the path of the images list.
  */
-function pagePath(s, offset, limit) {
+function pagePath(s, offset, limit, around) {
   // a list (the tags) becomes one parameter per value
   const extra = new URLSearchParams(Object.entries(s.scope).flatMap(([key, value]) => [value].flat().map((one) => [key, one]))).toString();
-  return `/api/projects/${s.projectId}/images?offset=${offset}&limit=${limit}&${filterQuery(s.filter)}${extra ? `&${extra}` : ""}`;
+  const near = around ? `&around=${encodeURIComponent(around)}` : "";
+  return `/api/projects/${s.projectId}/images?offset=${offset}&limit=${limit}${near}&${filterQuery(s.filter)}${extra ? `&${extra}` : ""}`;
 }
 
 /**
- * Read the next page of the list, or the one before the strip, and add it.
+ * Read the next page of the list, or the one before the strip, and add it. The first page after a reload that
+ * keeps an image is the page around that image, wherever it is in the list.
  * @param {Object} s - the state of the queue.
  * @param {boolean} earlier - true for the page before the start of the strip.
  * @returns {Promise<boolean>} true when something was added.
@@ -258,11 +260,15 @@ async function readPage(s, earlier) {
   paintFoot(s);
   notify(s);
   const mine = s.generation;
-  const from = earlier ? Math.max(0, s.start - PAGE_SIZE) : s.start + s.items.length;
+  const around = earlier ? null : s.around;
+  const from = earlier ? Math.max(0, s.start - PAGE_SIZE) : around ? BEFORE_JUMP : s.start + s.items.length;
   try {
-    const data = await api(pagePath(s, from, earlier ? s.start - from : PAGE_SIZE), { quiet: true });
+    const data = await api(pagePath(s, from, earlier ? s.start - from : PAGE_SIZE, around), { quiet: true });
     if (mine !== s.generation || s.signal.aborted) {
       return false;
+    }
+    if (around) {
+      Object.assign(s, { start: data.offset, around: null });
     }
     if (earlier) {
       addEarlier(s, data);
@@ -364,7 +370,7 @@ async function move(s, step) {
  */
 function jump(s, target) {
   s.generation += 1;
-  Object.assign(s, { items: [], start: Math.max(0, target - BEFORE_JUMP), current: -1, loading: false, failed: false });
+  Object.assign(s, { items: [], start: Math.max(0, target - BEFORE_JUMP), around: null, current: -1, loading: false, failed: false });
   s.list.replaceChildren(s.sentinel);
   return loadMore(s);
 }
@@ -440,18 +446,21 @@ function onListKey(s, event) {
 }
 
 /**
- * Find an image again after a reload: by its id, loading pages (up to `FIND_PAGES` beyond its old position).
+ * Find an image again after a reload (the first page is the one around it); when it left the list, read the page
+ * of its old position.
  * @param {Object} s - the state of the queue.
  * @param {{id: string, index: number}} keep - the image and its old position.
- * @returns {Promise<number>} its new position, else the nearest next one by the old position (-1 when empty).
+ * @returns {Promise<number>} its new position, else the nearest next one by the old position.
  */
 async function findAgain(s, keep) {
-  let at = indexOfId(s, keep.id);
-  const limit = keep.index + FIND_PAGES * PAGE_SIZE;
-  while (at === -1 && s.start + s.items.length <= limit && s.start + s.items.length < s.total && (await loadMore(s))) {
-    at = indexOfId(s, keep.id);
+  const at = indexOfId(s, keep.id);
+  if (at !== -1) {
+    return at;
   }
-  return at !== -1 ? at : Math.max(s.start, Math.min(keep.index, s.start + s.items.length - 1));
+  if (keep.index >= s.start + s.items.length && keep.index < s.total) {
+    await jump(s, keep.index);
+  }
+  return Math.max(s.start, Math.min(keep.index, s.start + s.items.length - 1));
 }
 
 /**
@@ -459,8 +468,8 @@ async function findAgain(s, keep) {
  * @param {Object} s - the state of the queue.
  * @param {{kind: string, classIds: string[]}} next - the filter.
  * @param {{id: string, index: number}|null} keep - the image to select again (else the nearest next by its old
- *   position); the strip starts a page before its old position, the old rows stay until the new page is in, and
- *   the selected row keeps its scroll offset.
+ *   position); the first page read is the one around it, the old rows stay until the new page is in, and the
+ *   selected row keeps its scroll offset.
  * @returns {Promise<boolean>} resolves when the first page is shown: false when it could not be read (with `keep` the
  *   old rows and the selection stay as they were).
  */
@@ -469,7 +478,7 @@ async function reload(s, next, keep) {
   const old = keep ? [...s.list.children].filter((child) => child !== s.sentinel) : [];
   const before = { items: s.items, start: s.start, total: s.total, current: s.current, filter: s.filter };
   s.generation += 1;
-  Object.assign(s, { filter: next, items: [], start: keep ? Math.max(0, keep.index - PAGE_SIZE) : 0, total: 0, current: -1, loading: false, failed: false, swapping: old.length > 0 });
+  Object.assign(s, { filter: next, items: [], start: 0, around: keep?.id || null, total: 0, current: -1, loading: false, failed: false, swapping: old.length > 0 });
   s.list.setAttribute("aria-busy", "true");
   if (!s.swapping) {
     s.list.replaceChildren(s.sentinel);
@@ -477,7 +486,7 @@ async function reload(s, next, keep) {
   await loadMore(s);
   s.list.removeAttribute("aria-busy");
   if (s.swapping && s.failed) {  // the list stays as it was; the page says it could not load
-    Object.assign(s, before, { swapping: false, failed: false });
+    Object.assign(s, before, { around: null, swapping: false, failed: false });
     paintFoot(s);
     notify(s);
     return false;

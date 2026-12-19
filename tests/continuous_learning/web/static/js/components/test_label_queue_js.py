@@ -84,10 +84,11 @@ LONG = """
 const asked = [];
 globalThis.fetch = async (url) => {
   const query = new URL(String(url), "http://x").searchParams;
-  asked.push(Number(query.get("offset")));
-  const from = Number(query.get("offset"));
+  asked.push(query.get("around") ? `${query.get("around")}-${query.get("offset")}` : Number(query.get("offset")));
+  const near = query.get("around");
+  const from = near ? Math.max(0, Number(near.slice(1)) - Number(query.get("offset"))) : Number(query.get("offset"));
   const items = Array.from({ length: Math.max(0, Math.min(Number(query.get("limit")), 1000 - from)) }, (_, at) => ({ id: `i${from + at}`, name: `${from + at}.jpg`, label: null }));
-  return { ok: true, status: 200, json: async () => ({ items, total: 1000 }), headers: new Headers() };
+  return { ok: true, status: 200, json: async () => ({ items, total: 1000, offset: from }), headers: new Headers() };
 };
 const queue = mod.createLabelQueue({ projectId: "p1", signal: new AbortController().signal, classes: [], onSelect() {}, onChange() {} });
 document.body.append(queue.element);
@@ -121,3 +122,17 @@ def test_a_far_position_reads_only_the_page_around_it_and_the_strip_grows_back_f
         "index": 0,
         "strip": 200,
     }  # far again: a new stretch from the start
+
+
+@needs_node
+def test_a_reload_that_keeps_an_image_reads_only_the_page_around_it():
+    shown = dom_run(
+        MODULE,
+        LONG
+        + """
+        asked.length = 0;
+        await queue.reload({ kind: "all", classIds: [] }, { id: "i700", index: 0 });
+        return { asked: [...asked], index: queue.index(), id: queue.current().id, first: strip()[0] };
+        """,
+    )
+    assert shown == {"asked": ["i700-50"], "index": 700, "id": "i700", "first": 650}
