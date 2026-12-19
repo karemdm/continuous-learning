@@ -162,6 +162,7 @@ function paintIssues(s) {
     const name = t("ui.checks.chip");
     s.issuesChip.querySelector(".flag-chip-text").textContent = s.issueCount === undefined ? name : t("ui.flags.filter_count", { name, number: formatNumber(s.issueCount) });
     s.issuesChip.setAttribute("aria-pressed", String(Boolean(s.marks.issues)));
+    s.issuesChip.hidden = s.issueCount === 0 && !s.marks.issues;  // nothing to find: the chip comes back with a problem
   }
 }
 

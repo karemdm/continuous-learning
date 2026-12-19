@@ -67,6 +67,29 @@ def test_the_chip_is_added_to_the_upper_row_and_shows_the_count_once_read():
 
 
 @needs_node
+def test_the_chip_hides_with_no_problem_and_stays_while_the_issues_filter_is_on():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        reply = { status: 200, data: { image_count: 0 } };
+        const s = makeState();
+        mod.buildIssuesFilter(s);
+        await tick(); await tick();
+        const none = s.issuesFilter.button.hidden;
+        s.filter = { kind: "issues" };
+        mod.paintIssuesFilter(s);
+        const on = s.issuesFilter.button.hidden;
+        s.filter = null;
+        s.issuesFilter.count = 2;
+        mod.paintIssuesFilter(s);
+        return [none, on, s.issuesFilter.button.hidden];
+        """,
+    )
+    assert shown == [True, False, False]
+
+
+@needs_node
 def test_a_failed_count_read_keeps_the_chip_without_a_number():
     shown = dom_run(
         MODULE,

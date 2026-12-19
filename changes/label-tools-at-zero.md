@@ -1,0 +1,1 @@
+- Label and Data: Check labels and Geometry problems stay out of sight while there is nothing labeled or nothing to fix.
