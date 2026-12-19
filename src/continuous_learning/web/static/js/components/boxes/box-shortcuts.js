@@ -354,7 +354,8 @@ export function registerKeys(s) {
       ]),
       ...inGroup("general", [
         { ...pageKey("label.undo"), description: () => t("ui.label.keys.undo"), handler: () => travel(s, true) },
-        { ...pageKey("box.redo"), match: (event) => keyIs("box.redo", event) || keyIs("box.redo_y", event), description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
+        { ...pageKey("box.redo"), description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
+        { ...pageKey("box.redo_y"), description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
         { codes: ["Escape"], label: "Esc", description: () => s.say("ui.boxes.keys.escape"), handler: () => escapeKey(s) },
       ]),
       ...inGroup("images", [
