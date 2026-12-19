@@ -39,13 +39,13 @@ def test_a_type_card_has_an_icon_and_the_name_of_the_badge_over_its_sentence():
 
 
 @needs_node
-def test_change_type_offers_each_available_type_the_project_lacks_as_a_card():
+def test_change_type_offers_each_type_the_project_lacks_as_a_card():
     shown = dom_run(
         ("components", "type-card.js"),
         """
         globalThis.fetch = async (url) => {
           const types = String(url).endsWith("/api/types")
-            ? [{ id: "classification", available: true }, { id: "detection", available: true }, { id: "anomaly", available: false }]
+            ? [{ id: "classification" }, { id: "detection" }, { id: "anomaly" }]
             : [{ id: "classification" }];
           return { ok: true, status: 200, headers: new Headers(), json: async () => ({ types }) };
         };
@@ -57,7 +57,10 @@ def test_change_type_offers_each_available_type_the_project_lacks_as_a_card():
         return [...dialog.querySelectorAll(".type-card")].map((card) => [card.dataset.type, card.querySelector("strong").id, card.querySelector("input").type]);
         """,
     )
-    assert shown == [["detection", "ct-type-detection-title", "radio"]]
+    assert shown == [
+        ["detection", "ct-type-detection-title", "radio"],
+        ["anomaly", "ct-type-anomaly-title", "radio"],
+    ]
 
 
 def test_a_type_card_is_marked_by_its_border_and_every_type_has_its_words():
