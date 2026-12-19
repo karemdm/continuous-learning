@@ -81,11 +81,12 @@ def type_labels_summary(
             or support; 422 ``invalid_request`` above 50 ids.
 
     Returns:
-        The counts; ``status`` (types of boxes only) has the images of the scope in To label, In progress,
-        Complete and No object; ``damaged`` lists the images whose label file cannot be read; ``suggestions``
-        has the three buckets of the scope (to label, to review, labelled), the suggestions per level and
-        ``model``, the version the suggestions on the images come from (the current one, else the newest),
-        and ``orphaned``, True when images wait for review but that version no longer exists.
+        The counts; ``scope`` (with ``task`` only) has the images of the task or the job, labelled, per
+        class and kept to measure; ``status`` (types of boxes only) has the images of the scope in To label,
+        In progress, Complete and No object; ``damaged`` lists the images whose label file cannot be read;
+        ``suggestions`` has the three buckets of the scope (to label, to review, labelled), the suggestions
+        per level and ``model``, the version the suggestions on the images come from (the current one, else
+        the newest), and ``orphaned``, True when images wait for review but that version no longer exists.
 
     Raises:
         InvalidRequest: if ``job`` is given without ``task``.
@@ -114,8 +115,9 @@ def type_labels_summary(
     folder = labels.projects.path_of(project_id)
     model = suggesting_version(folder, annotation_type)
     orphaned = review.to_review > 0 and not has_version(folder, annotation_type, model)
+    scope = None if only is None else labels.summary(project_id, annotation_type=annotation_type, only=only)
     return summary_out(
-        labels.summary(project_id, annotation_type=annotation_type), review, states, model, orphaned
+        labels.summary(project_id, annotation_type=annotation_type), review, states, model, orphaned, scope
     )
 
 

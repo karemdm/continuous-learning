@@ -45,7 +45,7 @@ export function showEmpty(s, textKey, linkKey, href) {
  * @returns {Promise<Object>} the summary.
  */
 export function readSummary(s) {
-  return s.scope ? readScopeSummary(s.project.id, s.project.type, s.scope) : readProjectSummary(s.base);
+  return s.scope ? readScopeSummary(s.base, s.scope) : readProjectSummary(s.base);
 }
 
 /**

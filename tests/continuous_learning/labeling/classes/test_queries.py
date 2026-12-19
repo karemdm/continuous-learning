@@ -131,6 +131,15 @@ def test_summary_of_a_project_without_images_or_labels(labels, projects, pid):
     assert labels.list_images(pid, "all", 0, 10) == (0, [])
 
 
+def test_a_summary_of_some_images_counts_only_those(labels, pid, ids):
+    labels.bulk_set(pid, ids[:3], "c001")
+    labels.import_reference(pid, ids[4], "c002", "measure_all")
+    # an unknown id is left out
+    summary = labels.summary(pid, only=[ids[0], ids[3], ids[4], "0000000000000fff"])
+    assert (summary.total_images, summary.labeled, summary.unlabeled) == (3, 1, 2)
+    assert summary.per_class == {"c001": 1, "c002": 0} and summary.reference.total == 1
+
+
 def test_removing_images_removes_their_labels(labels, images, pid, ids):
     labels.bulk_set(pid, ids, "c001")
     assert images.remove(pid, [ids[0], ids[1]]) == [ids[0], ids[1]]

@@ -186,12 +186,15 @@ def _page(
 class LabelQueries(BoxLabels):
     """Listing, counting and summarising the labels of a project."""
 
-    def summary(self, project_id: str, *, annotation_type: str = CLASSIFICATION) -> LabelSummary:
+    def summary(
+        self, project_id: str, *, annotation_type: str = CLASSIFICATION, only: Collection[str] | None = None
+    ) -> LabelSummary:
         """Count the labels of an annotation type from the index (no label file is read).
 
         Args:
             project_id: the project id.
             annotation_type: the annotation type.
+            only: count only these images (a task or a job), or None for the whole project.
 
         Returns:
             The totals, the count per class, the reference labels and the damaged label files.
@@ -204,6 +207,8 @@ class LabelQueries(BoxLabels):
         project = self.projects.get(project_id)
         require_type(project, annotation_type)
         known = self.images.active(project_id)
+        if only is not None:
+            known = {image_id: known[image_id] for image_id in only if image_id in known}
         with self.projects.lock(project_id):
             index = self._index(project_id, annotation_type)
             found = [entry for image_id, entry in index.entries.items() if image_id in known]

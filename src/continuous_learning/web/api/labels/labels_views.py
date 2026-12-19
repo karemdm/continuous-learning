@@ -15,6 +15,7 @@ from continuous_learning.web.api.labels.labels_schemas import (
     ReferenceOut,
     RejectionOut,
     ReviewOut,
+    ScopeOut,
     StatusOut,
     SummaryOut,
 )
@@ -145,6 +146,7 @@ def summary_out(
     status: StatusCounts | None = None,
     model: int | None = None,
     orphaned: bool = False,
+    scope: LabelSummary | None = None,
 ) -> SummaryOut:
     """Turn the counts into their JSON shape.
 
@@ -155,6 +157,7 @@ def summary_out(
         model: the version the suggestions come from (``suggestions.model``), or None.
         orphaned: True when images wait for review but that version no longer exists
             (``suggestions.orphaned``).
+        scope: the counts of the task or the job asked, or None for the whole project.
 
     Returns:
         The response model.
@@ -171,4 +174,22 @@ def summary_out(
         complete=summary.complete,
         suggestions=None if review is None else review_out(review, model, orphaned),
         status=None if status is None else StatusOut(**asdict(status)),
+        scope=None if scope is None else scope_out(scope),
+    )
+
+
+def scope_out(summary: LabelSummary) -> ScopeOut:
+    """Turn the counts of a task or a job into their JSON shape.
+
+    Args:
+        summary: the counts of the images of the scope.
+
+    Returns:
+        The response model.
+    """
+    return ScopeOut(
+        total_images=summary.total_images,
+        labeled=summary.labeled,
+        per_class=summary.per_class,
+        references=summary.reference.total,
     )

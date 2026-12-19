@@ -315,11 +315,24 @@ class StatusOut(BaseModel):
     kept: int = 0
 
 
+class ScopeOut(BaseModel):
+    """The images of a task or of a job: how many, how many labelled, per class and kept to measure.
+
+    ``references`` counts the images of the evaluation set: they measure the model and are not work to be
+    done, so a progress bar counts ``labeled`` against ``total_images - references``.
+    """
+
+    total_images: int
+    labeled: int
+    per_class: dict[str, int]
+    references: int
+
+
 class SummaryOut(BaseModel):
     """Answer of ``GET /api/projects/{id}/types/{annotation_type}/labels/summary``.
 
-    ``suggestions`` is counted in the scope of the request (the project, a task or a job); the other counts
-    are of the whole project.
+    ``suggestions`` and ``scope`` are counted in the scope of the request (``scope`` only for a task or a
+    job); the other counts are of the whole project.
     """
 
     type: str
@@ -333,3 +346,4 @@ class SummaryOut(BaseModel):
     complete: int = 0
     suggestions: ReviewOut | None = None
     status: StatusOut | None = None
+    scope: ScopeOut | None = None
