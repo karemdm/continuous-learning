@@ -1,17 +1,18 @@
 """The workspace folder: ``workspace.json``, the id counters and the single-instance ``workspace.lock``.
 
 Only one process may use a workspace at a time. The lock file holds the PID, the host and the start time of
-the
-owner. A lock whose process is gone, or whose PID now belongs to a process started at another time, is an
-orphan
-(a crash or a power loss) and is taken over; a lock of a live process refuses the second instance.
+the owner. A lock whose process is gone, or whose PID now belongs to a process started at another time, is
+an orphan (a crash or a power loss) and is taken over; a lock of a live process refuses the second instance.
+A takeover holds ``workspace.lock.takeover``, so two processes that found the same orphan never both win.
 """
 
+import contextlib
 import hashlib
 import json
 import os
 import socket
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
@@ -23,6 +24,8 @@ from continuous_learning.core.storage import JsonObject, read_json, utc_now, wri
 
 WORKSPACE_FILE = "workspace.json"
 LOCK_FILE = "workspace.lock"
+TAKEOVER_FILE = "workspace.lock.takeover"
+TAKEOVER_TIMEOUT = 10.0  # seconds; an older takeover marker was left by a process that crashed
 FORMAT_VERSION = 1
 START_TOLERANCE = 2.0  # seconds; the process start time is read twice and may differ by rounding
 
@@ -198,18 +201,45 @@ class Workspace:
         Raises:
             WorkspaceInUse: if a live process holds the lock, or wins a race for it.
         """
-        for _ in range(2):
+        for _ in range(3):
             existing = read_lock(self.lock_path)
             if existing is not None and is_alive(existing):
                 raise WorkspaceInUse(self.root, existing.pid, existing.host)
-            self.lock_path.unlink(missing_ok=True)
             try:
-                self._create_lock()
+                if self.lock_path.exists():
+                    self._take_over(existing)
+                else:
+                    self._create_lock()
             except FileExistsError:
                 continue
             return
         owner = read_lock(self.lock_path)
         raise WorkspaceInUse(self.root, owner.pid if owner else 0, owner.host if owner else "")
+
+    def _take_over(self, orphan: LockInfo | None) -> None:
+        """Replace an orphan lock while holding the takeover marker.
+
+        Args:
+            orphan: the owner read from the orphan lock, or None when it was damaged.
+
+        Raises:
+            FileExistsError: if another process holds the marker, or replaced the orphan meanwhile.
+        """
+        marker = self.root / TAKEOVER_FILE
+        try:
+            os.close(os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        except FileExistsError:
+            with contextlib.suppress(FileNotFoundError):
+                if time.time() - marker.stat().st_mtime > TAKEOVER_TIMEOUT:
+                    marker.unlink()
+            raise
+        try:
+            if read_lock(self.lock_path) != orphan:
+                raise FileExistsError(self.lock_path)
+            self.lock_path.unlink(missing_ok=True)
+            self._create_lock()
+        finally:
+            marker.unlink(missing_ok=True)
 
     def _create_lock(self) -> None:
         """Write the lock file exclusively.

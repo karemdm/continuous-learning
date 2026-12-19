@@ -99,6 +99,47 @@ def test_race_with_an_unreadable_winner_reports_no_owner(tmp_path, monkeypatch):
     assert caught.value.params["pid"] == 0
 
 
+class OpenSecondOnce:
+    """Stands in for ``is_alive``: opens a second workspace right after the first one read the orphan."""
+
+    def __init__(self, root):
+        self.root = root
+        self.opened = []
+        self.real = ws.is_alive
+        self.done = False
+
+    def __call__(self, info):
+        if not self.done:
+            self.done = True
+            self.opened.append(Workspace.open(self.root))
+        return self.real(info)
+
+
+def test_two_processes_that_found_the_same_orphan_never_both_win(tmp_path, monkeypatch):
+    write_lock(tmp_path, dead_pid())
+    second = OpenSecondOnce(tmp_path)
+    monkeypatch.setattr(ws, "is_alive", second)
+    with pytest.raises(WorkspaceInUse):
+        Workspace.open(tmp_path)
+    assert len(second.opened) == 1
+    assert ws.read_lock(tmp_path / "workspace.lock").pid == os.getpid()
+    assert not (tmp_path / ws.TAKEOVER_FILE).exists()
+    second.opened[0].close()
+
+
+def test_a_takeover_marker_left_by_a_crash_expires(tmp_path):
+    write_lock(tmp_path, dead_pid())
+    marker = tmp_path / ws.TAKEOVER_FILE
+    marker.touch()
+    with pytest.raises(WorkspaceInUse):
+        Workspace.open(tmp_path)
+    marker.touch()
+    old = marker.stat().st_mtime - ws.TAKEOVER_TIMEOUT - 1
+    os.utime(marker, (old, old))
+    with Workspace.open(tmp_path) as workspace:
+        assert ws.read_lock(workspace.lock_path).pid == os.getpid()
+
+
 def test_counters_are_persisted_and_never_repeat(tmp_path):
     with Workspace.open(tmp_path) as workspace:
         assert [workspace.next_id("project") for _ in range(3)] == [1, 2, 3]
