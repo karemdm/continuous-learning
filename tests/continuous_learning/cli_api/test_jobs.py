@@ -27,7 +27,7 @@ def test_progress_line_shows_state_phase_and_counts():
     )
     assert (
         progress_line(job("j1", "running", kind="import_images", done=12, total=16))
-        == "Importing images: 12 of 16"
+        == "Image import: 12 of 16"
     )
     assert progress_line(job("j1", "running", kind="ml_train", done=3, total=40, unit="batches")).endswith(
         ": 3 of 40 batches"
@@ -64,14 +64,14 @@ def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypat
         ]
     )
     last = wait_for_job(api, {"id": "j1"})
-    assert capsys.readouterr().err.splitlines() == ["Importing images: 1 of 2"]  # "done" is not written twice
+    assert capsys.readouterr().err.splitlines() == ["Image import: 1 of 2"]  # "done" is not written twice
     assert (
         job_text(last)
-        == "Importing images: done (job j1): 0 added, 15 duplicates, 15 masks, 1 label, 1 class made"
+        == "Image import: done (job j1): 0 added, 15 duplicates, 15 masks, 1 label, 1 class made"
     )
     written = {"folder": "/out", "counts": {"images": 126, "boxes": 894, "masks": 0}}
     assert job_text(job("j2", "done", written, kind="export_dataset")) == (
-        "Exporting the dataset: done (job j2): 126 images, 894 boxes written to /out"
+        "Dataset export: done (job j2): 126 images, 894 boxes written to /out"
     )
     shapes = {"counts": {"added": 8}, "labels": {"objects": 1, "boxes": 0}}
     assert job_text(job("j3", "done", shapes, kind="import_images")).endswith(": 8 added, 1 shape")

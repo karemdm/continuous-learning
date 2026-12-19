@@ -465,7 +465,7 @@ its number, marked *not in the names file* in the table and listed in a note. Ov
 The table counts **Regions**; the refused ones say why (a box or point, a crowd region, no area, not readable). The
 report counts the objects imported and kept to measure.
 
-**Export** (a menu next to the imports: *Class folders (ImageFolder)* or *CSV with the images*; and **Export N selected**
+**Export** (a menu next to the imports: *One folder per class (ImageFolder)* or *CSV with the images*; and **Export N selected**
 in the selection bar). One dialog: the destination folder (new or empty; a refusal is written under the field), what to
 export (all, only the labelled, the current selection, each with its count), the layout, the masks checkbox (only when the project has a Segmentation or Anomaly type), **Also export the images kept to measure** (in class folders under `reference/<class>`; without it, Only the labeled images leaves them out and the card counts them) and a note
 that lists the columns of `labels.csv` (with `reference_class`, `tags` and the `images/_unlabeled` folder for the images kept to measure) and says nothing is ever overwritten. A card shows the progress with a Cancel that says nothing is left in the folder, and

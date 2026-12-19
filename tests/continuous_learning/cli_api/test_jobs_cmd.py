@@ -51,8 +51,8 @@ def test_an_unknown_state_is_refused(capsys):
 def test_each_job_is_one_line_and_a_cut_list_says_how_many_more():
     result = {"jobs": [job("j0002", "running"), job("j0001", "failed", project=None)], "total": 5}
     assert list_text(result).splitlines() == [
-        "j0002  p0001  running  2026-12-15T10:00:00+00:00  Importing images: 3 of 9",
-        "j0001  -  failed  2026-12-15T10:00:00+00:00  Importing images",
+        "j0002  p0001  running  2026-12-15T10:00:00+00:00  Image import: 3 of 9",
+        "j0001  -  failed  2026-12-15T10:00:00+00:00  Image import",
         "... and 3 more (use --limit)",
     ]
     assert list_text({"jobs": [], "total": 0}) == "No jobs."
