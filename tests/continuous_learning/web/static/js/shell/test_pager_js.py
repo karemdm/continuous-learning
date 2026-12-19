@@ -29,3 +29,29 @@ def test_the_pager_says_the_range_and_turns_its_buttons_off_at_the_ends():
     assert shown["start"] == {"hidden": False, "previous": True, "next": False}
     assert shown["end"] == {"hidden": False, "previous": False, "next": True, "range": "ui.pager.range"}
     assert shown["steps"] == [1, -1] and shown["name"] == "ui.data.trash.pages"
+
+
+@needs_node
+def test_a_pager_of_many_pages_also_has_first_and_last():
+    shown = dom_run(
+        MODULE,
+        """
+        const calls = [];
+        const pager = mod.createPager({ labelKey: "ui.activity.page.pages", onStep: (step) => calls.push(step), onEnd: (end) => calls.push(end) });
+        const buttons = pager.element.querySelectorAll("button");
+        pager.paint(25, 25, 60);
+        const middle = buttons.map((button) => [button.textContent, button.disabled]);
+        buttons[0].click();
+        buttons[3].click();
+        pager.paint(50, 10, 60);
+        return { middle, calls, end: buttons.map((button) => button.disabled) };
+        """,
+    )
+    assert shown["middle"] == [
+        ["ui.pager.first", False],
+        ["ui.pager.previous", False],
+        ["ui.pager.next", False],
+        ["ui.pager.last", False],
+    ]
+    assert shown["calls"] == ["first", "last"]
+    assert shown["end"] == [False, False, True, True]

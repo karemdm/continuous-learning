@@ -208,11 +208,10 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .activity-page-list .activity-row:last-child { border-block-end: 0; }
 .activity-page-list .activity-project { max-inline-size: none; }
 .activity-page-list .menu-empty { padding: var(--space-5) var(--space-4); }
-.activity-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border); }
-.activity-pager-buttons { display: flex; gap: var(--space-2); }
+.activity-page-card > .pager { padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border); }
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .pager[hidden] { display: none; }
-.pager-buttons { display: flex; gap: var(--space-2); }
+.pager-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* ---------- the bottom bar of a phone ---------- */
 

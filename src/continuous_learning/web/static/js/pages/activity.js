@@ -14,8 +14,8 @@ import { eventRow } from "../shell/activity-versions.js";
 import { FILTERS, FILTER_TEXTS, jobRow, rememberNames } from "../shell/activity.js";
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { createPager } from "../shell/pager.js";
 import { readQuery } from "../shell/routes.js";
 
 /** The rows of one page. */
@@ -75,18 +75,15 @@ function showMessage(s, key) {
 }
 
 /**
- * Draw the pager: the range shown and the buttons (First, Previous, Next, Last), off at the ends.
+ * Draw the pager: the range shown and the buttons (First, Previous, Next, Last), off at the ends; kept on a page past
+ * the end so the person can go back.
  * @param {Object} s - the state of the page.
  * @param {number} shown - the rows on this page.
  * @param {number} total - the rows in all.
  */
 function drawPager(s, shown, total) {
-  const first = (s.choice.page - 1) * PAGE_SIZE;
-  s.range.textContent = total > 0 ? t("ui.activity.page.range", { first: formatNumber(first + 1), last: formatNumber(first + shown), total: formatNumber(total) }) : "";
   s.lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  s.prev.disabled = s.first.disabled = s.choice.page <= 1;
-  s.next.disabled = s.last.disabled = first + shown >= total;
-  s.pager.hidden = total <= PAGE_SIZE && s.choice.page === 1;
+  s.pager.paint((s.choice.page - 1) * PAGE_SIZE, shown, total);
 }
 
 /**
@@ -199,20 +196,16 @@ export function showActivityPage(root) {
     chips: root.querySelector("#activity-page-filters"),
     select: root.querySelector("#activity-page-project"),
     list: root.querySelector("#activity-page-list"),
-    pager: root.querySelector("#activity-pager"),
-    range: root.querySelector("#activity-page-range"),
-    first: root.querySelector("#activity-page-first"),
-    prev: root.querySelector("#activity-page-prev"),
-    next: root.querySelector("#activity-page-next"),
-    last: root.querySelector("#activity-page-last"),
     lastPage: 1,
   };
+  s.pager = createPager({
+    labelKey: "ui.activity.page.pages",
+    onStep: (step) => choose(s, { page: s.choice.page + step }),
+    onEnd: (end) => choose(s, { page: end === "first" ? 1 : s.lastPage }),
+  });
+  root.querySelector(".activity-page-card").append(s.pager.element);
   s.chips.replaceChildren(...Object.keys(FILTERS).map((name) => el("button", { type: "button", class: "chip", "data-activity-filter": name, text: t(FILTER_TEXTS[name]), onclick: () => choose(s, { show: name }) })));
   s.select.addEventListener("change", () => choose(s, { project: s.select.value }));
-  s.prev.addEventListener("click", () => choose(s, { page: s.choice.page - 1 }));
-  s.next.addEventListener("click", () => choose(s, { page: s.choice.page + 1 }));
-  s.first.addEventListener("click", () => choose(s, { page: 1 }));
-  s.last.addEventListener("click", () => choose(s, { page: s.lastPage }));
   fillProjects(s);
   showMessage(s, "ui.loading");
   api("/api/projects", { quiet: true })
