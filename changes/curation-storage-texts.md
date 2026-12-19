@@ -1,1 +1,0 @@
-- Curation and Storage: the map has one Fit to view button, the leak sentence agrees in number in pt, and the embeddings cache help and the unused weights confirmation say what happens.

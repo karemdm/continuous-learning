@@ -1,1 +1,0 @@
-- Label on a phone: in detection projects the Classes, Boxes, Info and Notes tabs under the image can be reached again.

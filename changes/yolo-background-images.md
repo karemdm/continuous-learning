@@ -1,1 +1,0 @@
-- Import YOLO: images without a label file are imported as background images with no object.

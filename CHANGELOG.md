@@ -11,6 +11,52 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.3 - 2026-12-19
+
+- Anomaly Label no longer shows two different minimums of Normal images: below the images the suggestions need, the learn reason only says how many more to label to learn.
+- Classification and anomaly Label offer Accept the Likely (Shift + A): check a sample, then accept every Likely suggestion of the scope as it is.
+- Curation: the class share of a cluster and the class count of a selection say they are taken from the images that teach.
+- Curation's Excluded check shows every excluded image of the scope, a page at a time, instead of the first 200:
+  its count follows the scope, each row has a tick, and Select all reaches every page so Restore brings back the
+  whole list.
+- Curation opens faster on a large project: the health check lists the folders of the image store once instead of checking every file.
+- Curation and Storage: the map has one Fit to view button, the leak sentence agrees in number in pt, and the embeddings cache help and the unused weights confirmation say what happens.
+- Data: with one image selected, the selection bar opens it in Label (**Open in Label**) to review its annotation, and coming back to Data shows the same filters, task and job with that image in view; the viewer opens from **View**.
+- Data and Overview: the export dialog says how many images kept to measure the export leaves out, the finished export names the format as the menu does, the empty-project hint no longer points below, and Activity and task actions use plain titles.
+- Data and Settings read their numbers again after an action: the filter chips, the header and the job ranges
+  refresh after Restore, Keep to measure, Move to task and a role change in Curation, and the Storage and Trash
+  sections of Settings re-read their counts when opened.
+- Data: with one image selected, the selection bar has **View** (the viewer) beside **Open in Label**; "Label N selected" is now **Set class**, Export and Move to trash no longer repeat the count shown in the bar, and on a phone the bar stays above the bottom bar.
+- Data: pressing Enter in the Save these filters dialog now saves the view, like the other name dialogs.
+- Settings: deleting a class also removes the model suggestions that named it, so those images go back to To label instead of waiting in To review with an empty class.
+- The app runs with Docker: a Dockerfile and a compose.yaml (data in a named volume, port on the loopback of
+  the host only), and each release publishes the image to GHCR. `serve --host 0.0.0.0` listens on all
+  interfaces, for use inside a container.
+- The shortcut list says what Shift+M does: it opens the flag control in the Info tab.
+- Import: re-importing a classification export (class folders or CSV) puts back the tags of its images.
+- Label: Full screen stays in the bottom bar on a desktop while the image list is open, and the bar keeps one row.
+- Switching the language on Label rewrites the class goal line, the Note button and the legend of the anomaly map at once.
+- Label keeps its image bar on one row and in the window at 1366 x 768, also in Check labels; Mark complete has its own icon, distinct from Done in draw mode; the empty list of a touch screen names no key; Train names a network once.
+- The heading of the Label image list counts as the open tab, and follows the labels at once.
+- Label opens a large task or job at once: its numbers come counted from the server instead of reading every image
+  first, and a task of more than 5,000 images now shows its images per class too.
+- Label on a phone: in detection projects the Classes, Boxes, Info and Notes tabs under the image can be reached again.
+- Classification and anomaly Label have Redo (button, Ctrl + Y and Ctrl + Shift + Z), as boxes and shapes do.
+- Label: Last, First and a typed image number open that image at once in a long list; the image list reads only
+  the part around it and the earlier images come as you scroll back.
+- Label of boxes and shapes shows a training started in Models > Train, with its progress and Cancel, and keeps Learn and suggest disabled while it runs.
+- Label: Open in Label on an image far down a long list in Data opens that image at once, and a list read again
+  (a newer version's suggestions) keeps the open image without reading the pages before it.
+- On start, suggested boxes and masks of a deleted class are cleared even when another suggestion of the image comes first.
+- Suggestions that named a class deleted earlier are cleared when the app starts; they no longer show an empty class in To review.
+- On a phone, Remove label stays in the bar under the image for classification and anomaly.
+- Projects list: click a column header to sort by it (Name, Type, Classes, Images, Labeled, Updated) and click again to reverse; an arrow shows the order, and a compact sort control stays for the tiles and the phone.
+- The `stop` command stops the app running on a port cleanly, only when it works on the same data folder; `serve`, `bench`, `stop` and the API commands take `--home` to choose the data folder of the run, like `CONTINUOUS_LEARNING_HOME`.
+- `stop` waits until the server process has ended (and ends the workers it left), so the log files and the data folder are free when it says the app stopped; a browser tab left open no longer keeps the server from exiting.
+- Data: the Trash shows a long trash a page at a time, with Previous and Next, and "Select all N images in the
+  trash" restores or deletes every image of it, the pages not shown included.
+- Import YOLO: images without a label file are imported as background images with no object.
+
 ## 0.5.2 - 2026-12-18
 
 - Models > Train no longer shows a raw "weights: none" on a family that downloads no weights, such as boxes from maps.

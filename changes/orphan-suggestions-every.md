@@ -1,1 +1,0 @@
-- On start, suggested boxes and masks of a deleted class are cleared even when another suggestion of the image comes first.
