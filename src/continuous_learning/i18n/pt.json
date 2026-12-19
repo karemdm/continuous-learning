@@ -1395,6 +1395,8 @@
   "ui.label.undo.done": "Última alteração desfeita.",
   "ui.label.undo.conflict": "Não foi possível desfazer: outra aba mudou este rótulo. Veja a imagem e decida de novo.",
   "ui.label.undo.failed": "Não foi possível desfazer. {reason}",
+  "ui.label.redo.conflict": "Não foi possível refazer: outra aba mudou este rótulo. Veja a imagem e decida de novo.",
+  "ui.label.redo.failed": "Não foi possível refazer. {reason}",
   "ui.label.keys.pick": "Rotular com a classe desse número (ordem do projeto)",
   "ui.label.keys.recent": "Rotular com uma classe recente (1 é a última usada)",
   "ui.label.keys.previous": "Imagem anterior, sem rotular",

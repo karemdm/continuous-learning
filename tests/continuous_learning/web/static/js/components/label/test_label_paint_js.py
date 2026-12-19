@@ -18,8 +18,8 @@ const add = (id, tag = "div") => {
 };
 for (const id of ["label-save", "label-zoom", "label-current", "label-note", "label-empty-state",
   "label-empty-state-text", "label-empty", "label-empty-title", "label-empty-text"]) add(id);
-for (const id of ["label-fit", "label-zoom-out", "label-clear", "label-undo", "label-empty-link",
-  "label-empty-state-action"]) add(id, "button");
+for (const id of ["label-fit", "label-zoom-out", "label-clear", "label-undo", "label-redo",
+  "label-empty-link", "label-empty-state-action"]) add(id, "button");
 const classes = [{ id: "c1", name: "Snow", color: "#112233" }, { id: "c2", name: "Rock", color: "#445566" }];
 const s = {
   root,
@@ -38,7 +38,8 @@ const s = {
     state: () => ({ total: 1 }),
     reload: (filter) => calls.push(["queue.reload", filter]),
   },
-  session: { canUndo: () => s.canUndo ?? false, cached: () => s.cache ?? null },
+  session: { canUndo: () => s.canUndo ?? false, canRedo: () => s.canRedo ?? false,
+    cached: () => s.cache ?? null },
   outline: { show: (level) => calls.push(["outline.show", level]), hide: () => calls.push(["outline.hide"]) },
   info: { update: (view) => calls.push(["info.update", view]) },
   heldStrip: document.createElement("div"),
@@ -304,7 +305,7 @@ mod.paintCurrent(s);
 const holder = byId("label-current");
 const view = calls.find((c) => c[0] === "info.update")[1];
 return { labeled: holder.classList.contains("is-labeled"), color: holder.style["--c"],
-  clear: byId("label-clear").disabled, undo: byId("label-undo").disabled,
+  clear: byId("label-clear").disabled, undo: byId("label-undo").disabled, redo: byId("label-redo").disabled,
   state: holder.querySelector(".current-state").textContent,
   how: holder.querySelector(".current-how").textContent,
   view: { name: view.name, item: view.item.name, source: view.source, hasReference: view.hasReference },
@@ -314,7 +315,7 @@ return { labeled: holder.classList.contains("is-labeled"), color: holder.style["
 
     assert shown["labeled"] is True
     assert shown["color"] == "#445566"
-    assert shown["clear"] is False and shown["undo"] is False
+    assert shown["clear"] is False and shown["undo"] is False and shown["redo"] is True
     assert shown["state"] == "ui.label.current.is"
     assert shown["how"] == "ui.label.source.human"
     assert shown["view"] == {"name": "one.jpg", "item": "Rock", "source": "human", "hasReference": False}

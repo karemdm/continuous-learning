@@ -1,0 +1,1 @@
+- Classification and anomaly Label have Redo (button, Ctrl + Y and Ctrl + Shift + Z), as boxes and shapes do.

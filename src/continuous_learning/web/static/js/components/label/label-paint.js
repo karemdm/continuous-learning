@@ -105,6 +105,7 @@ export function paintCurrent(s) {
   holder.style.setProperty("--c", item ? item.color : "transparent");
   q(s, "#label-clear").disabled = !item;
   q(s, "#label-undo").disabled = !s.session.canUndo();
+  q(s, "#label-redo").disabled = !s.session.canRedo();
   const guess = image && !item && s.openSuggestion?.image_id === image.id && !hiddenHeld(s, image) ? s.openSuggestion : null;
   paintHeld(s, image && !item ? image : null);
   const guessed = guess && guess.level !== DONT_KNOW ? (s.byId.get(guess.class_id) ?? null) : null;

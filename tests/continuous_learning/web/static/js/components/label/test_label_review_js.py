@@ -28,7 +28,7 @@ for (const id of ["label-current"]) {
   node.setAttribute("id", id);
   root.append(node);
 }
-for (const id of ["label-clear", "label-undo"]) {
+for (const id of ["label-clear", "label-undo", "label-redo"]) {
   const node = document.createElement("button");
   node.setAttribute("id", id);
   root.append(node);
@@ -59,7 +59,7 @@ const s = {
     state: () => ({ segment: "review" }),
   },
   queue: { current: () => null, state: () => ({ total: 0 }), reload: log("queue.reload") },
-  session: { canUndo: () => false },
+  session: { canUndo: () => false, canRedo: () => false },
   outline: { hide: log("outline.hide"), show: log("outline.show") },
   info: { update: log("info.update") },
   heldStrip: document.createElement("div"),

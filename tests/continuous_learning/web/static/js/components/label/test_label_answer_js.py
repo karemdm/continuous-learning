@@ -24,7 +24,7 @@ for (const id of ["label-current"]) {
   node.setAttribute("id", id);
   root.append(node);
 }
-for (const id of ["label-clear", "label-undo"]) {
+for (const id of ["label-clear", "label-undo", "label-redo"]) {
   const node = document.createElement("button");
   node.setAttribute("id", id);
   root.append(node);
@@ -69,11 +69,13 @@ const s = {
   suggestions: { forget: log("suggestions.forget") },
   session: {
     canUndo: () => false,
+    canRedo: () => false,
     cached: () => null,
     changes: () => 0,
     answer: async (...args) => { calls.push(["session.answer", ...args]); return s.outcome; },
     write: async (...args) => { calls.push(["session.write", ...args]); return s.outcome; },
     undo: async () => s.undone,
+    redo: async () => s.redone,
   },
   outline: { show: log("outline.show"), hide: log("outline.hide") },
   info: { update: log("info.update") },
@@ -369,3 +371,35 @@ return { request: requests[0], ids: s.classes.map((c) => c.id), known: s.byId.ha
     ]
     assert shown["write"] == ["session.write", "i1", "c9", "human", "key"]
     assert shown["toasts"] == ["ui.label.class_created"]
+
+
+@needs_node
+def test_redo_with_nothing_to_make_again_says_so():
+    toasts = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.redone = null;
+await mod.redo(s);
+return toastTexts();
+""",
+    )
+
+    assert toasts == ["ui.boxes.redo_nothing"]
+
+
+@needs_node
+def test_redo_of_a_label_gives_the_class_back_and_says_it_is_done():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.redone = { status: "ok", imageId: "i2", classId: "c2", before: "c1",
+  label: { classId: "c2", rev: 4, source: "human" } };
+await mod.redo(s);
+return { label: s.queue.items[1].label, toasts: toastTexts() };
+""",
+    )
+
+    assert shown["label"] == {"class_id": "c2", "source": "human", "rev": 4}
+    assert shown["toasts"] == ["ui.boxes.redo_done"]

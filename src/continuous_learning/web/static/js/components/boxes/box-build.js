@@ -336,12 +336,11 @@ function shapeWords(s, id) {
 }
 
 /**
- * Build the buttons the bottom bar of the box screen adds: Redo, the fill, the errors, the more menu and Mark complete.
+ * Build the buttons the bottom bar of the box screen adds: the fill, the errors, the more menu and Mark complete.
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function buildBar(s) {
-  s.redo = el("button", { type: "button", class: "btn btn-secondary", id: "label-redo", disabled: true }, icon("redo"), el("span", { "data-text": "ui.boxes.redo" }));
-  s.q("#label-undo").after(s.redo);
+  s.redo = s.q("#label-redo");
   // one copy control: "Copy previous" (`box-copy.js`) and its arrow, choose what to copy (`box-copy-pick.js`)
   const copy = el("div", { class: "copy-split", id: "label-copy-split" });
   copy.append(buildCopyButton(s), buildCopyPick(s));
