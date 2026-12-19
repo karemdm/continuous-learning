@@ -318,6 +318,20 @@ def without_task_images(task: Task, gone: Collection[str]) -> Task:
     return replace(task, images=tuple(images), job_lengths=tuple(lengths), job_states=tuple(kept_states))
 
 
+def without_images(tasks: Sequence[Task], image_ids: Collection[str]) -> list[Task]:
+    """Take images out of the tasks that hold them; a task left without images is dropped.
+
+    Args:
+        tasks: the tasks of the project.
+        image_ids: the images that leave.
+
+    Returns:
+        The tasks that are left, in the same order; each job keeps its images minus the ones that left.
+    """
+    kept = [without_task_images(task, image_ids) for task in tasks]
+    return [task for task in kept if task.images]
+
+
 def with_task_images(task: Task, added: Sequence[str]) -> Task:
     """Append images to a task: they fill its last job while that job is ``new``, then start new jobs.
 

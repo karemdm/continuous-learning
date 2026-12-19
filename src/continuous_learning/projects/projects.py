@@ -119,9 +119,8 @@ class Projects:
         self,
         name: str,
         description: str = "",
-        annotation_type: str = CLASSIFICATION,
         *,
-        types: Sequence[str] | None = None,
+        types: Sequence[str] = (CLASSIFICATION,),
         defect_name: str = DEFECT_NAME,
         classes: tuple[ProjectClass, ...] | None = None,
         next_class: int = 1,
@@ -131,8 +130,7 @@ class Projects:
         Args:
             name: the name; unique ignoring case.
             description: free text, optional.
-            annotation_type: the one type of the project, used when ``types`` is None.
-            types: the annotation types of the project, in display order; only ``AVAILABLE_TYPES``.
+            types: the annotation types of the project, in display order; only ``KNOWN_TYPES``.
             defect_name: the name of the first defect class of an anomaly type.
             classes: the classes it starts with, from a template (none: only what the types start with).
             next_class: the number of the next class id when ``classes`` is given.
@@ -142,12 +140,12 @@ class Projects:
 
         Raises:
             TypeRequired: if ``types`` is empty.
-            TypeNotAvailable: if an annotation type is not implemented yet.
+            TypeNotAvailable: if this version does not know an annotation type.
             NameEmpty: if the name is empty.
             NameTooLong: if the name or the description is too long.
             NameTaken: if another project has the name.
         """
-        chosen = clean_types((annotation_type,) if types is None else types)
+        chosen = clean_types(types)
         clean = clean_name(name)
         text = clean_text(description, DESCRIPTION_MAX)
         with self._registry:
@@ -316,27 +314,6 @@ class Projects:
         text = clean_text(instructions, INSTRUCTIONS_MAX)
         return self.update(project_id, lambda project: replace(project, instructions=text))
 
-    def rename(self, project_id: str, name: str) -> Project:
-        """Change the name of a project; its id stays the same.
-
-        Args:
-            project_id: the project id.
-            name: the new name; unique ignoring case (changing only the case of its own name is allowed).
-
-        Returns:
-            The updated project.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            NameEmpty: if the name is empty.
-            NameTooLong: if the name is too long.
-            NameTaken: if another project has the name.
-        """
-        clean = clean_name(name)
-        with self._registry:
-            self._ensure_free(clean, ignore=project_id)
-            return self.update(project_id, lambda project: replace(project, name=clean))
-
     def update(self, project_id: str, change: Callable[[Project], Project]) -> Project:
         """Read, change and write a project under its lock.
 
@@ -371,7 +348,7 @@ class Projects:
 
         Raises:
             ProjectNotFound: if there is no such project.
-            TypeNotAvailable: if the annotation type is not available yet.
+            TypeNotAvailable: if this version does not know the annotation type.
             TypeExists: if the project already has the annotation type.
         """
         ensure_available(annotation_type)

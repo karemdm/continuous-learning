@@ -27,7 +27,6 @@ from continuous_learning.labeling.classes.records import LabelFile, LabelRecord
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.classes.summaries import LabelCounts
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects import project_models as projects_module
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
@@ -213,8 +212,7 @@ RELEASED_KEYS = [
 
 @pytest.fixture
 def with_detection(monkeypatch):
-    """Make ``detection`` available and let it take image classes, so the code of a second type runs."""
-    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", ("classification", "detection"))
+    """Let ``detection`` take image classes, so the code of a second type runs."""
     monkeypatch.setattr(labels_module, "IMAGE_CLASS_TYPES", frozenset({"classification", "detection"}))
 
 

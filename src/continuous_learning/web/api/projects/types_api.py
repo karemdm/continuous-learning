@@ -18,10 +18,9 @@ router = APIRouter(prefix="/api")
 
 
 class TypeKindOut(BaseModel):
-    """A kind of annotation type and whether it can be added to a project now."""
+    """A kind of annotation type that can be added to a project."""
 
     id: str
-    available: bool
 
 
 class TypeOut(BaseModel):
@@ -76,14 +75,12 @@ def type_out(info: TypeInfo) -> TypeOut:
 
 @router.get("/types")
 def list_type_kinds() -> TypeKindListOut:
-    """List every kind of annotation type in display order, with its availability.
-
-    The interface shows the kinds that are not available yet as disabled.
+    """List every kind of annotation type in display order.
 
     Returns:
         The kinds of annotation type.
     """
-    return TypeKindListOut(types=[TypeKindOut(id=kind.id, available=kind.available) for kind in catalogue()])
+    return TypeKindListOut(types=[TypeKindOut(id=kind) for kind in catalogue()])
 
 
 @router.get("/projects/{project_id}/types")

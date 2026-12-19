@@ -13,9 +13,7 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes import filters as labels_module
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects import annotation_types as types_module
-from continuous_learning.projects import project_models as projects_module
-from continuous_learning.projects.annotation_types import AnnotationTypes, TypeKind, catalogue
+from continuous_learning.projects.annotation_types import AnnotationTypes, catalogue
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
@@ -58,23 +56,13 @@ def store(projects, labels):
 
 @pytest.fixture
 def with_detection(monkeypatch):
-    """Make ``detection`` available (and able to take image classes), as a later release will."""
+    """Let ``detection`` take image classes, so the code of a second type runs."""
     available = ("classification", "detection")
-    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", available)
-    monkeypatch.setattr(types_module, "AVAILABLE_TYPES", available)
     monkeypatch.setattr(labels_module, "IMAGE_CLASS_TYPES", frozenset(available))
 
 
-def test_the_catalogue_lists_every_kind_with_its_availability():
-    kinds = catalogue()
-    assert kinds[0] == TypeKind("classification", True)
-    assert [kind.id for kind in kinds] == [
-        "classification",
-        "detection",
-        "segmentation",
-        "anomaly",
-    ]
-    assert all(kind.available for kind in kinds)
+def test_the_catalogue_lists_every_kind_in_display_order():
+    assert catalogue() == ["classification", "detection", "segmentation", "anomaly"]
 
 
 def test_list_and_info_give_the_classes_and_the_labelled_images(store, projects, classes, labels):

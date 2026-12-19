@@ -129,7 +129,7 @@ def box_project(root):
     """
     workspace = Workspace.open(root)
     projects = Projects(workspace)
-    project = projects.create("P", annotation_type="detection")
+    project = projects.create("P", types=["detection"])
     Classes(projects).add(project.id, "A", annotation_type="detection")
     records = {
         item: ImageRecord(item, f"{item}.jpg", (), ".jpg", "x", 10, 10, 10, "2026-01-01", "g")

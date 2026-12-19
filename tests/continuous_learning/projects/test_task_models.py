@@ -35,6 +35,7 @@ from continuous_learning.projects.task_models import (
     parse_job_size,
     with_job_state,
     with_task_images,
+    without_images,
     without_task_images,
 )
 from continuous_learning.projects.tasks import ImportTarget, Tasks
@@ -364,3 +365,10 @@ def test_deleting_a_job_removes_its_images_and_labels_and_the_later_jobs_move_up
     assert tasks.get(pid, task.id).images == (image_id(1), image_id(2), image_id(5))
     assert [len(job.images) for job in jobs_of(tasks.get(pid, task.id))] == [2, 1]
     assert not labels.path_of(pid, image_id(3)).exists() and labels.path_of(pid, image_id(1)).exists()
+
+
+def test_without_images_keeps_the_order_and_drops_the_empty_tasks():
+    one = Task(1, "a", "t", 1, ("x", "y"), job_states=((2, "done"),))
+    two = Task(2, "b", "t", None, ("z",))
+    assert without_images([one, two], {"y", "z"}) == [Task(1, "a", "t", 1, ("x",), job_lengths=(1,))]
+    assert without_images([one, two], set()) == [one, two]

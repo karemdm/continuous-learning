@@ -35,8 +35,8 @@ function fromChoice(own, current) {
 }
 
 /**
- * Build the cards of the types that can take the place: available and not in the project yet.
- * @param {Array<{id: string, available: boolean}>} targets - the types to offer.
+ * Build the cards of the types that can take the place: those not in the project yet.
+ * @param {Array<{id: string}>} targets - the types to offer.
  * @returns {HTMLElement} the fieldset (a sentence when there is none).
  */
 function toChoice(targets) {
@@ -150,7 +150,7 @@ export async function changeTypeDialog(project, current, onChanged) {
   const from = fromChoice(read.own, current);
   const reason = el("p", { class: "field-error", role: "alert", id: "ct-reason" });
   const notes = el("div", { class: "muted ct-notes" });
-  const targets = read.catalogue.filter((item) => item.available && !owned.has(item.id));
+  const targets = read.catalogue.filter((item) => !owned.has(item.id));
   const body = el("div", { class: "form" }, from.row, reason, toChoice(targets), notes);
   const s = { project, own: read.own, from, reason, notes, body, submit: null, onChanged };
   body.addEventListener("change", () => update(s));

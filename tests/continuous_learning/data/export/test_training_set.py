@@ -147,7 +147,7 @@ def test_a_type_without_labels_or_a_format_it_does_not_write_is_refused(stack):
     empty = projects.create("Empty").id
     with pytest.raises(NothingToExport):
         plan_training_set(images, labels, empty, CLASSIFICATION, SplitOptions())
-    shapes = projects.create("Shapes", annotation_type="segmentation").id
+    shapes = projects.create("Shapes", types=["segmentation"]).id
     with pytest.raises(TrainingSetFormat):
         plan_training_set(images, labels, shapes, "segmentation", SplitOptions(), "coco")
     with pytest.raises(ExportOutputFormat):
@@ -178,7 +178,7 @@ def test_a_folder_that_got_files_is_left_alone(stack, tmp_path, dataset):
 def import_anomaly(stack, root, name="Parts"):
     """Import ``good`` and ``scratch`` folders with masks next to the photos into an anomaly project."""
     projects, images, labels, classes, scheduler = stack
-    project = projects.create(name, annotation_type="anomaly")
+    project = projects.create(name, types=["anomaly"])
     normal = next(entry for entry in project.classes if entry.reserved)
     found = scan_folder(check_folder(str(root)), ROOT, 1)
     choices = [ClassChoice("good", "existing", class_id=normal.id), ClassChoice("scratch", NEW)]

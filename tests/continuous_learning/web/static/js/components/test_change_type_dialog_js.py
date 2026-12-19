@@ -11,10 +11,7 @@ Element.prototype.setAttribute = function (name, value) {
 };
 const calls = [];
 let own = [{ id: "classification", changeable: true }];
-let catalogue = [
-  { id: "classification", available: true }, { id: "detection", available: true },
-  { id: "segmentation", available: false }, { id: "anomaly", available: true },
-];
+let catalogue = [{ id: "classification" }, { id: "detection" }, { id: "segmentation" }, { id: "anomaly" }];
 let post = () => ({});
 globalThis.fetch = async (path, init = {}) => {
   calls.push({ path, method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null });
@@ -66,7 +63,7 @@ def test_the_notes_always_warn_about_classes_and_add_one_for_each_end_that_is_th
 
 
 @needs_node
-def test_only_available_types_the_project_does_not_have_are_offered_and_nothing_is_chosen_yet():
+def test_only_the_types_the_project_does_not_have_are_offered_and_nothing_is_chosen_yet():
     script = (
         SETUP
         + """
@@ -79,7 +76,7 @@ def test_only_available_types_the_project_does_not_have_are_offered_and_nothing_
     """
     )
     found = dom_run(MODULE, script)
-    assert found["offered"] == ["detection", "anomaly"] and found["submitDisabled"] is True
+    assert found["offered"] == ["detection", "segmentation", "anomaly"] and found["submitDisabled"] is True
     assert found["selects"] == 0 and found["from"] == "ui.type.classification.chip"
 
 
@@ -141,8 +138,8 @@ def test_a_project_with_several_types_asks_which_one_to_change_and_blocks_one_th
     )
     found = dom_run(MODULE, script)
     assert found["options"] == ["classification", "detection"]
-    assert found["blocked"] == {"reason": True, "radios": [True], "submit": True, "notes": []}
-    assert found["back"] == {"reason": "", "radios": [False]}
+    assert found["blocked"] == {"reason": True, "radios": [True, True], "submit": True, "notes": []}
+    assert found["back"] == {"reason": "", "radios": [False, False]}
 
 
 @needs_node

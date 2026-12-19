@@ -166,7 +166,7 @@ A project is a dataset: its images are imported once and shared. What is annotat
 - **Class ids are unique in the project**, from one counter shared by the types, so a class id alone names one
   class of one type (labels, exports and model cards never need the pair). Names are unique inside a type
   (`Crack` may exist in two types); the palette is assigned per type.
-- **`classification`, `detection`, `segmentation` and `anomaly` are available**: `GET /api/types` lists every kind with `available`;
+- **`classification`, `detection`, `segmentation` and `anomaly` are available**: `GET /api/types` lists every kind;
   adding or creating with another gives `type_not_available` (422). The data model, the label files, the index
   and the API are already per type, so masks plug in without a migration.
 - **The Projects page reads one route**: `GET /api/project-cards` gives every project with its types (as

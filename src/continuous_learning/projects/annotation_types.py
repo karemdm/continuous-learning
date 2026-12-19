@@ -1,7 +1,7 @@
 """Annotation types of a project: the catalogue, and listing, adding and removing them.
 
 A project is a dataset with one or more annotation types (``projects.py``); classes and labels belong to an
-annotation type. Adding an annotation type is allowed only for the annotation types available now
+annotation type. Adding an annotation type is allowed only for the annotation types this version knows
 (``type_not_available`` for the others). Removing an annotation type deletes its classes and empties its
 labels in every label file, which cannot be undone, so an annotation type with labels is removed only when the
 request confirms with the number of labelled images it saw (``type_has_labels`` otherwise, carrying the
@@ -20,7 +20,6 @@ from typing import Protocol
 
 from continuous_learning.core.errors_projects import ProjectBusy, TypeHasLabels, TypeNotEmpty
 from continuous_learning.projects.project_models import (
-    AVAILABLE_TYPES,
     DEFECT_NAME,
     KNOWN_TYPES,
     ProjectClass,
@@ -32,26 +31,13 @@ from continuous_learning.projects.projects import Projects
 
 
 @dataclass(frozen=True)
-class TypeKind:
-    """A kind of annotation type the data model knows.
-
-    Attributes:
-        id: the annotation type id (the name of the functionality).
-        available: True when it can be added to a project now.
-    """
-
-    id: str
-    available: bool
-
-
-@dataclass(frozen=True)
 class TypeInfo:
     """An annotation type of a project with what the interface shows about it.
 
     Attributes:
         id: the annotation type id.
-        available: True when the type is available in this version (a type of a project always is, unless the
-            workspace was written by a newer version).
+        available: True when this version knows the type (a type of a project always is, unless the workspace
+            was written by a newer version).
         classes: the classes of the annotation type, in display order.
         labeled: the number of images with a label in the annotation type.
         changeable: True when the annotation type holds no work, so another type can take its place.
@@ -77,13 +63,13 @@ def no_versions(project_id: str, annotation_type: str) -> int:
     return 0
 
 
-def catalogue() -> list[TypeKind]:
-    """List every kind of annotation type, in display order, with its availability.
+def catalogue() -> list[str]:
+    """List every kind of annotation type, in display order; each can be added to a project.
 
     Returns:
-        One item per kind of ``KNOWN_TYPES``.
+        The ids of ``KNOWN_TYPES``.
     """
-    return [TypeKind(annotation_type, annotation_type in AVAILABLE_TYPES) for annotation_type in KNOWN_TYPES]
+    return list(KNOWN_TYPES)
 
 
 class TypeLabels(Protocol):
@@ -153,7 +139,7 @@ class AnnotationTypes:
         require_type(project, annotation_type)
         return TypeInfo(
             annotation_type,
-            annotation_type in AVAILABLE_TYPES,
+            annotation_type in KNOWN_TYPES,
             project.classes_of(annotation_type),
             self.labels.count_labeled(project_id, annotation_type),
             not self.in_use(project_id, annotation_type),
@@ -192,7 +178,7 @@ class AnnotationTypes:
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have ``old``.
-            TypeNotAvailable: if ``new`` is not available yet.
+            TypeNotAvailable: if this version does not know ``new``.
             TypeExists: if the project already has ``new``.
             ProjectBusy: if a job is using the project.
             TypeNotEmpty: if ``old`` has a label, a reference, a suggestion or a model version.
@@ -223,7 +209,7 @@ class AnnotationTypes:
 
         Raises:
             ProjectNotFound: if there is no such project.
-            TypeNotAvailable: if the annotation type is not available yet.
+            TypeNotAvailable: if this version does not know the annotation type.
             TypeExists: if the project already has the annotation type.
         """
         self.projects.add_type(project_id, annotation_type, defect_name)

@@ -18,7 +18,6 @@ from continuous_learning.core.errors_projects import (
     WriteFailed,
 )
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.projects import project_models as projects_module
 from continuous_learning.projects.project_models import INSTRUCTIONS_MAX
 from continuous_learning.projects.projects import Projects
 
@@ -43,7 +42,7 @@ def fail(current):
 
 
 def test_create_writes_the_project_file(projects, workspace):
-    project = projects.create("  Flowers ", "Petals", "classification")
+    project = projects.create("  Flowers ", "Petals", types=["classification"])
     assert (project.id, project.name, project.description) == ("p0001", "Flowers", "Petals")
     assert project.types == ("classification",) and project.classes == ()
     data = json.loads((workspace.root / "projects" / "p0001" / "project.json").read_text(encoding="utf-8"))
@@ -56,7 +55,7 @@ def test_create_writes_the_project_file(projects, workspace):
 )
 def test_other_types_are_rejected_with_a_clear_code(projects, annotation_type):
     with pytest.raises(TypeNotAvailable) as caught:
-        projects.create("A", annotation_type=annotation_type)
+        projects.create("A", types=[annotation_type])
     assert caught.value.code == "type_not_available"
     assert caught.value.params["available"] == ("classification, detection, segmentation, anomaly")
     assert projects.list_projects() == []
@@ -68,13 +67,13 @@ def test_names_are_unique_ignoring_case(projects):
         projects.create(" fLOWERS ")
     other = projects.create("Birds")
     with pytest.raises(NameTaken):
-        projects.rename(other.id, "FLOWERS")
-    assert projects.rename(other.id, "BIRDS").name == "BIRDS"  # own name, other case
+        projects.edit(other.id, "FLOWERS")
+    assert projects.edit(other.id, "BIRDS").name == "BIRDS"  # own name, other case
 
 
 def test_rename_keeps_the_id_and_the_folder(projects):
     project = projects.create("Old")
-    renamed = projects.rename(project.id, "New")
+    renamed = projects.edit(project.id, "New")
     assert renamed.id == project.id and projects.get(project.id).name == "New"
     assert [p.id for p in projects.list_projects()] == [project.id]
 
@@ -84,7 +83,7 @@ def test_get_and_update_of_a_missing_project(projects):
         projects.get("p0042")
     assert caught.value.params == {"project": "p0042"}
     with pytest.raises(ProjectNotFound):
-        projects.rename("p0042", "x")
+        projects.edit("p0042", "x")
 
 
 def test_list_is_ordered_by_id_and_empty_at_first(projects):
@@ -275,12 +274,6 @@ def test_ordinary_names_with_symbols_and_emoji_are_still_fine(projects):
     assert projects.create("v1.2").name == "v1.2"
 
 
-@pytest.fixture
-def with_detection(monkeypatch):
-    """Make ``detection`` available, as the release that brings boxes will."""
-    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", ("classification", "detection"))
-
-
 def test_the_released_project_file_reads_as_the_classification_type(released_workspace):
     with Workspace.open(released_workspace) as opened:
         project = Projects(opened).get("p0001")
@@ -326,7 +319,7 @@ def test_a_project_file_without_any_type_list_is_classification(projects):
     assert projects.get(project.id).types == ("classification",)
 
 
-def test_create_with_several_types_keeps_the_order_and_counts_a_repeat_once(projects, with_detection):
+def test_create_with_several_types_keeps_the_order_and_counts_a_repeat_once(projects):
     project = projects.create("A", types=["detection", "classification", "detection"])
     assert project.types == ("detection", "classification")
     data = json.loads((projects.path_of(project.id) / "project.json").read_text(encoding="utf-8"))
@@ -334,7 +327,7 @@ def test_create_with_several_types_keeps_the_order_and_counts_a_repeat_once(proj
     assert projects.get(project.id) == project
 
 
-def test_add_type_appends_it_once_and_refuses_the_rest(projects, with_detection):
+def test_add_type_appends_it_once_and_refuses_the_rest(projects):
     project = projects.create("A")
     with pytest.raises(TypeNotAvailable):
         projects.add_type(project.id, "keypoints")

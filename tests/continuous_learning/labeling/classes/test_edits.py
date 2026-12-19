@@ -28,7 +28,6 @@ from continuous_learning.labeling.classes.constants import (
 )
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects import project_models as projects_module
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
 
@@ -171,7 +170,7 @@ def test_renaming_and_recolouring_a_class_does_not_touch_the_labels(labels, clas
     labels.set_class(pid, ids[0], "c001", 0)
     path = labels.path_of(pid, ids[0])
     before = path.read_bytes()
-    classes.rename(pid, "c001", "Red rose")
+    classes.edit(pid, "c001", "Red rose")
     classes.edit(pid, "c001", color="#112233")
     assert path.read_bytes() == before
     assert labels.summary(pid).per_class["c001"] == 1
@@ -306,8 +305,7 @@ RELEASED_KEYS = [
 
 @pytest.fixture
 def with_detection(monkeypatch):
-    """Make ``detection`` available and let it take image classes, so the code of a second type runs."""
-    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", ("classification", "detection"))
+    """Let ``detection`` take image classes, so the code of a second type runs."""
     monkeypatch.setattr(labels_module, "IMAGE_CLASS_TYPES", frozenset({"classification", "detection"}))
 
 
@@ -358,7 +356,6 @@ def test_a_class_of_another_type_is_refused(labels, two_types):
 
 
 def test_a_type_without_image_classes_takes_no_class(labels, projects, classes, monkeypatch):
-    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", ("classification", "detection"))
     pid = projects.create("Boxes", types=["detection"]).id
     box = classes.add(pid, "Box", annotation_type="detection")
     ids = fake_images(projects, pid, 2)

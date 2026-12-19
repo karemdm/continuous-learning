@@ -90,15 +90,6 @@ KNOWN_TYPES: tuple[str, ...] = (
 )
 
 
-# The annotation types that can be added to a project now; the others give ``type_not_available``.
-AVAILABLE_TYPES: tuple[str, ...] = (
-    CLASSIFICATION,
-    DETECTION,
-    SEGMENTATION,
-    ANOMALY,
-)
-
-
 @dataclass(frozen=True)
 class ProjectClass:
     """A class (label category) of a project.
@@ -306,10 +297,10 @@ def ensure_available(annotation_type: str) -> None:
         annotation_type: the annotation type id.
 
     Raises:
-        TypeNotAvailable: if it is not in ``AVAILABLE_TYPES``.
+        TypeNotAvailable: if it is not in ``KNOWN_TYPES``.
     """
-    if annotation_type not in AVAILABLE_TYPES:
-        raise TypeNotAvailable(annotation_type, ", ".join(AVAILABLE_TYPES))
+    if annotation_type not in KNOWN_TYPES:
+        raise TypeNotAvailable(annotation_type, ", ".join(KNOWN_TYPES))
 
 
 def require_type(project: Project, annotation_type: str) -> None:

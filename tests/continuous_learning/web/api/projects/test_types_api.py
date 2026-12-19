@@ -3,18 +3,14 @@ import pytest
 from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.classes import filters as labels_module
 from continuous_learning.ml.versions.models import card_path
-from continuous_learning.projects import annotation_types as types_module
-from continuous_learning.projects import project_models as projects_module
 
 WAIT = 10
 
 
 @pytest.fixture
 def with_detection(monkeypatch):
-    """Make ``detection`` available (and able to take image classes), as a later release will."""
+    """Let ``detection`` take image classes, so the code of a second type runs."""
     available = ("classification", "detection")
-    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", available)
-    monkeypatch.setattr(types_module, "AVAILABLE_TYPES", available)
     monkeypatch.setattr(labels_module, "IMAGE_CLASS_TYPES", frozenset(available))
 
 
@@ -33,16 +29,9 @@ def ids(client, pid, tmp_path, make_image):
     return [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
 
 
-def test_the_catalogue_says_which_types_can_be_added(client):
+def test_the_catalogue_lists_the_types_that_can_be_added(client):
     kinds = client.get("/api/types").json()["types"]
-    assert kinds[0] == {"id": "classification", "available": True}
-    available = {kind["id"]: kind["available"] for kind in kinds}
-    assert (
-        available["detection"] is True
-        and available["anomaly"] is True
-        and available["segmentation"] is True
-        and available["segmentation"] is True
-    )
+    assert kinds == [{"id": "classification"}, {"id": "detection"}, {"id": "segmentation"}, {"id": "anomaly"}]
 
 
 def test_a_new_project_has_the_classification_type(client, pid):
