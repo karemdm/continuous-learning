@@ -5,15 +5,19 @@ import pytest
 
 from continuous_learning.archive.importer import (
     BUSY_REASON,
+    NAME_TRIES,
     ArchiveImport,
+    create_project,
     free_name,
     import_archive,
     missing_images,
     missing_weights,
     write_bytes,
 )
+from continuous_learning.archive.reader import ArchiveManifest
 from continuous_learning.archive.writer import ExportOptions, write_archive
 from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveNewerFormat
+from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.projects import Projects
 
@@ -154,10 +158,34 @@ def test_a_failure_removes_what_was_written(kit, tmp_path, monkeypatch):
         assert not any((workspace.root / "projects").iterdir())
 
 
-def test_helpers(kit, tmp_path):
+def test_free_name_adds_a_number_to_a_taken_name_and_keeps_the_length_limit(kit):
     assert free_name(kit.projects, "flowers") == "flowers (2)"
     assert free_name(kit.projects, "  ") == "Project"
     assert len(free_name(kit.projects, "x" * 200)) == 80
+
+
+def test_free_name_treats_a_decomposed_name_as_the_same_name(kit):
+    kit.projects.create("A\u00e7\u00e3o")
+    decomposed = "Ac\u0327a\u0303o"
+    chosen = free_name(kit.projects, decomposed)
+    assert chosen == decomposed + " (2)"
+    kit.projects.create(chosen)
+
+
+def test_create_project_gives_up_when_every_chosen_name_is_taken(kit, monkeypatch):
+    calls = []
+
+    def taken(name, *_args, **_kwargs):
+        calls.append(name)
+        raise NameTaken(name)
+
+    monkeypatch.setattr(kit.projects, "create", taken)
+    with pytest.raises(NameTaken):
+        create_project(kit.projects, ArchiveManifest({"project": {"name": "x"}}, {}))
+    assert len(calls) == NAME_TRIES
+
+
+def test_helpers(kit, tmp_path):
     write_bytes(tmp_path / "a" / "b.json", b"{}")
     assert (tmp_path / "a" / "b.json").read_bytes() == b"{}"
     assert missing_weights(tmp_path) == 0

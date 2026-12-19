@@ -37,11 +37,12 @@ from continuous_learning.core.scheduler import JOB_COUNTER
 from continuous_learning.core.storage import JsonObject, replace_file
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
 from continuous_learning.projects.image_records import MASKS_FOLDER, STORE_FOLDER
-from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE
+from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE, name_key
 from continuous_learning.projects.projects import Projects
 
 BUSY_REASON = "import_project"
 CHUNK = 1024 * 1024
+NAME_TRIES = 20  # attempts to create the project when other requests keep taking the chosen name
 TEXT_SUFFIXES = (".json", ".jsonl")
 
 # (done, total, phase) after each file
@@ -148,12 +149,13 @@ def free_name(projects: Projects, wanted: str) -> str:
         wanted: the name in the archive.
 
     Returns:
-        A name no project has (ignoring case), at most ``NAME_MAX`` characters.
+        A name no project has (compared like the project store compares names: ignoring case and
+        Unicode composition), at most ``NAME_MAX`` characters.
     """
-    taken = {project.name.casefold() for project in projects.scan().projects}
+    taken = {name_key(project.name) for project in projects.scan().projects}
     base = wanted.strip()[:NAME_MAX] or "Project"
     name, number = base, 1
-    while name.casefold() in taken:
+    while name_key(name) in taken:
         number += 1
         suffix = f" ({number})"
         name = base[: NAME_MAX - len(suffix)].rstrip() + suffix
@@ -172,16 +174,20 @@ def create_project(projects: Projects, manifest: ArchiveManifest) -> tuple[str, 
 
     Raises:
         TypeNotAvailable: if the archive has an annotation type this version does not have.
+        NameTaken: if other requests took every name chosen, ``NAME_TRIES`` times in a row.
     """
     summary = manifest.project
     types = [str(item) for item in summary.get("types") or ["classification"]]
-    while True:
+    description = str(summary.get("description") or "")
+    for _ in range(NAME_TRIES - 1):
         name = free_name(projects, str(summary.get("name") or ""))
         try:
-            created = projects.create(name, str(summary.get("description") or ""), types=types)
+            created = projects.create(name, description, types=types)
         except NameTaken:  # another request took the name in between
             continue
         return created.id, created.name
+    created = projects.create(free_name(projects, str(summary.get("name") or "")), description, types=types)
+    return created.id, created.name
 
 
 def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> set[str]:
