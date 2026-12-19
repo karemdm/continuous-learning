@@ -11,7 +11,7 @@ import { anchorToasts } from "../../shell/toast.js";
 import { flagKey } from "../label-flags.js";
 import { noteKey } from "../label-notes.js";
 import { wireGoto } from "../label-goto.js";
-import { accept, assign, canAccept, clearLabel, hasSuggestion, reject, takeLabel, undo } from "./label-answer.js";
+import { accept, assign, canAccept, clearLabel, hasSuggestion, redo, reject, takeLabel, undo } from "./label-answer.js";
 import { confirmCheck, isChecking, paintCheck, paintWhich } from "../label-check.js";
 import { AUTO_KEY } from "./label-config.js";
 import { isLetter } from "./label-helpers.js";
@@ -21,7 +21,7 @@ import { chooseReview, openBatch, refreshSummary } from "./label-review.js";
 import { q } from "./label-state.js";
 
 /**
- * Wire the buttons of the screen: first, previous, the position, next and last, zoom, undo, clear, the queue and auto-advance.
+ * Wire the buttons of the screen: first, previous, the position, next and last, zoom, undo, redo, clear, the queue and auto-advance.
  * @param {Object} s - the state of the screen.
  */
 export function wireButtons(s) {
@@ -33,6 +33,7 @@ export function wireButtons(s) {
   q(s, "#label-zoom-out").addEventListener("click", () => s.canvas.zoomBy(-1));
   q(s, "#label-fit").addEventListener("click", () => s.canvas.fit());
   q(s, "#label-undo").addEventListener("click", () => undo(s));
+  q(s, "#label-redo").addEventListener("click", () => redo(s));
   q(s, "#label-clear").addEventListener("click", () => clearLabel(s));
   s.auto = q(s, "#label-advance");
   s.auto.checked = s.autoAdvance;
@@ -58,6 +59,8 @@ export function registerKeys(s) {
       { ...pageKey("label.last"), description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
       { ...pageKey("label.clear"), description: () => t("ui.label.keys.clear"), handler: () => clearLabel(s) },
       { ...pageKey("label.undo"), description: () => t("ui.label.keys.undo"), handler: () => undo(s) },
+      { ...pageKey("box.redo"), description: () => t("ui.boxes.keys.redo"), handler: () => redo(s) },
+      { ...pageKey("box.redo_y"), description: () => t("ui.boxes.keys.redo"), handler: () => redo(s) },
       { ...pageKey("label.search"), description: () => t("ui.label.keys.search"), handler: () => openSearch(s) },
       { ...pageKey("label.zoom_in"), description: () => t("ui.label.keys.zoom_in"), handler: () => s.canvas.zoomBy(1) },
       { ...pageKey("label.zoom_out"), description: () => t("ui.label.keys.zoom_out"), handler: () => s.canvas.zoomBy(-1) },

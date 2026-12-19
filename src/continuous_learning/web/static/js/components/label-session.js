@@ -1,7 +1,7 @@
 /**
  * The writes of the Label screen: reading the label of an image (to know its `rev`), setting or clearing its class,
- * answering its suggestion (accept, correct or reject, `POST .../suggestions/{id}/review`), undoing, and saying
- * whether everything is saved. The undo of an answer is `POST .../suggestions/{id}/undo`: the image is pending
+ * answering its suggestion (accept, correct or reject, `POST .../suggestions/{id}/review`), undoing, redoing what
+ * an undo took back (a new change forgets it), and saying whether everything is saved. The undo of an answer is `POST .../suggestions/{id}/undo`: the image is pending
  * review again.
  *
  * Every write goes through one queue, so quick key presses never overlap and an undo always sees what the
@@ -68,10 +68,32 @@ function fromStored(raw) {
 }
 
 /**
+ * @typedef {Object} Change
+ * @property {string} imageId - the image.
+ * @property {string|null} before - the class it had before.
+ * @property {string|null} [after] - the class it was given (a label).
+ * @property {"human"|"corrected"|"confirmed"} [source] - how the person decided (a label).
+ * @property {boolean} [review] - an answer to the suggestion.
+ * @property {"accept"|"correct"|"reject"} [action] - the answer.
+ * @property {string|null} [classId] - the class chosen instead, for `correct`.
+ */
+
+/**
+ * Keep a change on the undo stack (the oldest ones go past the limit).
+ * @param {SessionState} state - the session.
+ * @param {Change} change - the change.
+ */
+function keepChange(state, change) {
+  state.undoStack.push(change);
+  state.undoStack.splice(0, Math.max(0, state.undoStack.length - UNDO_MAX));
+}
+
+/**
  * @typedef {Object} SessionState
  * @property {string} base - the API path of the annotation type of the project.
  * @property {Map<string, LabelInfo>} known - the labels seen, by image id.
- * @property {Array<{imageId: string, before: string|null, review?: boolean}>} undoStack - what can be undone, last last.
+ * @property {Array<Change>} undoStack - what can be undone, last last.
+ * @property {Array<Change>} redoStack - what an undo took back and can be done again, last last.
  * @property {Promise<void>} tail - the end of the queue of writes.
  * @property {number} pending - the writes queued and not finished.
  * @property {number} changes - how many writes were queued so far: a read that began before one is out of date when it ends.
@@ -132,7 +154,7 @@ function enqueueJob(state, job) {
  * @returns {Promise<Object>} `{status: "ok", label}`, `{status: "conflict", current}` or `{status: "error", error}`.
  */
 async function writeLabel(state, imageId, classId, record, source = "human", how = null) {
-  const { base, known, undoStack } = state;
+  const { base, known } = state;
   try {
     const before = known.get(imageId) ?? (await loadLabel(state, imageId));
     let answer;
@@ -146,8 +168,7 @@ async function writeLabel(state, imageId, classId, record, source = "human", how
     const label = fromApi(answer);
     known.set(imageId, label);
     if (record && before.classId !== classId) {
-      undoStack.push({ imageId, before: before.classId });
-      undoStack.splice(0, Math.max(0, undoStack.length - UNDO_MAX));
+      keepChange(state, { imageId, before: before.classId, after: classId, source });
     }
     return { status: "ok", label, before: before.classId };
   } catch (error) {
@@ -193,7 +214,7 @@ function refusedWrite(state, imageId, error) {
  *   suggestion), `{status: "conflict", current}` or `{status: "error", error}`.
  */
 async function answerSuggestion(state, imageId, action, classId, run) {
-  const { base, known, undoStack } = state;
+  const { base, known } = state;
   try {
     const before = known.get(imageId) ?? (await loadLabel(state, imageId));
     const op = { id: "s1", action, ...(classId ? { class_id: classId } : {}) };
@@ -201,8 +222,7 @@ async function answerSuggestion(state, imageId, action, classId, run) {
     const answer = await api(`${base}/suggestions/${imageId}/review`, { method: "POST", body, quiet: true });
     const label = fromApi(answer);
     known.set(imageId, label);
-    undoStack.push({ imageId, before: before.classId, review: true });
-    undoStack.splice(0, Math.max(0, undoStack.length - UNDO_MAX));
+    keepChange(state, { imageId, before: before.classId, review: true, action, classId });
     return { status: "ok", label, before: before.classId };
   } catch (error) {
     if (error instanceof ApiError && error.code === "suggestion_changed") {
@@ -261,10 +281,29 @@ async function undoLast(state) {
   if (!last) {
     return { status: "nothing" };
   }
-  if (last.review) {
-    return { ...(await undoAnswer(state, last.imageId)), imageId: last.imageId, classId: null, review: true };
+  const outcome = last.review ? await undoAnswer(state, last.imageId) : await writeLabel(state, last.imageId, last.before, false);
+  if (outcome.status === "ok") {
+    state.redoStack.push(last);
   }
-  return { ...(await writeLabel(state, last.imageId, last.before, false)), imageId: last.imageId, classId: last.before };
+  return { ...outcome, imageId: last.imageId, classId: last.review ? null : last.before, ...(last.review ? { review: true } : {}) };
+}
+
+/**
+ * Take the last change an undo took back off the redo stack and make it again (it can be undone again).
+ * @param {SessionState} state - the session.
+ * @returns {Promise<Object>} the outcome plus `imageId`, `classId` (the class the image has now) and `review` (an
+ *   answer to a suggestion), or `{status: "nothing"}` when there is nothing to redo.
+ */
+async function redoLast(state) {
+  const next = state.redoStack.pop();
+  if (!next) {
+    return { status: "nothing" };
+  }
+  if (next.review) {
+    const outcome = await answerSuggestion(state, next.imageId, next.action, next.classId ?? null, null);
+    return { ...outcome, imageId: next.imageId, classId: outcome.label?.classId ?? null, review: true };
+  }
+  return { ...(await writeLabel(state, next.imageId, next.after, true, next.source)), imageId: next.imageId, classId: next.after };
 }
 
 /**
@@ -274,11 +313,12 @@ async function undoLast(state) {
  * @param {string} [options.type] - the annotation type whose labels are written.
  * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error) as writes run.
  * @param {Function} options.onSettled - called when the queue is empty again (the page refreshes its counts).
- * @returns {Object} the session: `load`, `cached`, `changes`, `remember`, `write`, `undo` and `canUndo`.
+ * @returns {Object} the session: `load`, `cached`, `changes`, `remember`, `write`, `undo`, `canUndo`, `redo` and
+ *   `canRedo`.
  */
 export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, onSettled }) {
-  const state = { base: typePath(projectId, type), known: new Map(), undoStack: [], tail: Promise.resolve(), pending: 0, changes: 0, onSave, onSettled };
-  const { known, undoStack } = state;
+  const state = { base: typePath(projectId, type), known: new Map(), undoStack: [], redoStack: [], tail: Promise.resolve(), pending: 0, changes: 0, onSave, onSettled };
+  const { known, undoStack, redoStack } = state;
   return {
     load: (imageId) => loadLabel(state, imageId),
     cached: (imageId) => known.get(imageId),
@@ -301,9 +341,12 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
      * @param {"accept"|"correct"|"reject"} action - the answer.
      * @param {string|null} [classId] - the class chosen instead, for `correct`.
      * @param {string|null} [run] - the run of the suggestion shown (see `answerSuggestion`).
-     * @returns {Promise<Object>} the outcome (see `answerSuggestion`).
+     * @returns {Promise<Object>} the outcome (see `answerSuggestion`); a new answer forgets what can be redone.
      */
-    answer: (imageId, action, classId = null, run = null) => enqueueJob(state, () => answerSuggestion(state, imageId, action, classId, run)),
+    answer(imageId, action, classId = null, run = null) {
+      redoStack.length = 0;
+      return enqueueJob(state, () => answerSuggestion(state, imageId, action, classId, run));
+    },
     /**
      * Keep a label the page learned another way (the list of images, a resolved conflict).
      * @param {string} imageId - the image id.
@@ -318,9 +361,12 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
      * @param {string|null} classId - the class id, or null to clear the label.
      * @param {"human"|"corrected"|"confirmed"} [source] - the provenance (see `writeLabel`).
      * @param {"click"|"key"|null} [how] - how the person picked it (see `writeLabel`).
-     * @returns {Promise<Object>} the outcome (see `writeLabel`).
+     * @returns {Promise<Object>} the outcome (see `writeLabel`); a new label forgets what can be redone.
      */
-    write: (imageId, classId, source = "human", how = null) => enqueueJob(state, () => writeLabel(state, imageId, classId, true, source, how)),
+    write(imageId, classId, source = "human", how = null) {
+      redoStack.length = 0;
+      return enqueueJob(state, () => writeLabel(state, imageId, classId, true, source, how));
+    },
     /**
      * Undo the last change made here (waits for the writes before it).
      * @returns {Promise<Object|null>} the outcome plus `imageId`, `classId` restored and `review` (an answer to a suggestion
@@ -330,5 +376,13 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
       return enqueueJob(state, () => undoLast(state)).then((outcome) => (outcome.status === "nothing" ? null : outcome));
     },
     canUndo: () => undoStack.length > 0,
+    /**
+     * Make again the last change an undo took back (waits for the writes before it).
+     * @returns {Promise<Object|null>} the outcome (see `redoLast`), or null when there is nothing to redo.
+     */
+    redo() {
+      return enqueueJob(state, () => redoLast(state)).then((outcome) => (outcome.status === "nothing" ? null : outcome));
+    },
+    canRedo: () => redoStack.length > 0,
   };
 }

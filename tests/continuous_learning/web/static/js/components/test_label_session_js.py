@@ -40,3 +40,45 @@ def test_the_label_screen_drops_a_read_that_a_write_overtook():
     # the screen compares the count around its read; it is wired inside the whole Label screen
     screen = read_label_screen()
     assert "const wrote = s.session.changes();" in screen and "s.session.changes() !== wrote" in screen
+
+
+@needs_node
+def test_redo_makes_again_what_undo_took_back_until_a_new_change():
+    shown = dom_run(
+        MODULE,
+        """
+        const sent = [];
+        globalThis.fetch = async (url, init = {}) => {
+          const body = init.body ? JSON.parse(init.body) : null;
+          sent.push([init.method ?? "GET", url, body]);
+          const rev = sent.length + 1;
+          const classId = init.method === "DELETE" ? null : (body?.class_id ?? (url.includes("/review") ? body.ops[0].class_id : null));
+          return { ok: true, status: 200, json: async () => ({ rev, class_id: classId }), headers: new Headers() };
+        };
+        const session = mod.createLabelSession({ projectId: "p1", onSave() {}, onSettled() {} });
+        session.remember("a", { rev: 1, classId: null });
+        session.remember("b", { rev: 1, classId: null });
+        await session.write("a", "c1");
+        await session.undo();
+        const before = [session.canUndo(), session.canRedo()];
+        const redone = await session.redo();
+        const after = [session.canUndo(), session.canRedo(), session.cached("a").classId];
+        await session.answer("b", "correct", "c2", "r1");
+        await session.undo();
+        const answered = await session.redo();
+        await session.undo();
+        await session.write("a", "c3");
+        return { before, after, redone: [redone.imageId, redone.classId], answered: [answered.review, sent.at(-3)[1], sent.at(-3)[2].ops],
+          forgot: session.canRedo(), none: await session.redo() };
+        """,
+    )
+    assert shown["before"] == [False, True]
+    assert shown["redone"] == ["a", "c1"]
+    assert shown["after"] == [True, False, "c1"]
+    assert shown["answered"] == [
+        True,
+        "/api/projects/p1/types/classification/suggestions/b/review",
+        [{"id": "s1", "action": "correct", "class_id": "c2"}],
+    ]
+    assert shown["forgot"] is False  # a new change forgets what could be redone
+    assert shown["none"] is None

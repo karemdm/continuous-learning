@@ -1,5 +1,5 @@
 /**
- * Answering on the Label screen: accepting, rejecting, assigning a class, saving, conflicts and undo.
+ * Answering on the Label screen: accepting, rejecting, assigning a class, saving, conflicts, undo and redo.
  * @module components/label/label-answer
  */
 
@@ -411,6 +411,63 @@ export async function undo(s) {
     showToast(t("ui.label.undo.failed", { reason: errorText(outcome.error) }), { kind: "error" });
   }
   paintCurrent(s);
+}
+
+/**
+ * Redo the last change Undo took back and show the image it touched.
+ * @param {Object} s - the state of the editor.
+ */
+export async function redo(s) {
+  const outcome = await s.session.redo();
+  if (s.signal.aborted) {
+    return;
+  }
+  if (outcome === null) {
+    showToast(t("ui.boxes.redo_nothing"));
+    return;
+  }
+  if (outcome.status === "ok") {
+    redone(s, outcome);
+    showToast(t("ui.boxes.redo_done"), { kind: "ok" });
+  } else if (outcome.status === "conflict") {
+    goTo(s, outcome.imageId);
+    showToast(t("ui.label.redo.conflict"), { kind: "error" });
+  } else if (outcome.status === "changed") {
+    showToast(t("error.suggestion_changed", { model: outcome.model ?? "" }), { kind: "error", plain: true });
+  } else {
+    showToast(t("ui.label.redo.failed", { reason: errorText(outcome.error) }), { kind: "error" });
+  }
+  refreshSummary(s);
+  paintCurrent(s);
+}
+
+/**
+ * Show a change made again: in "Suggestions to review" an image that left the list when it was answered leaves it
+ * again, elsewhere its label and suggestion are drawn as the answer left them.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} outcome - the outcome of the redo (`imageId`, `label`, `before` and `review`).
+ */
+function redone(s, outcome) {
+  const { imageId, label } = outcome;
+  const leaves = s.filter.kind === "review" && (outcome.review || outcome.before === null);
+  if (leaves && s.queue.indexOfId(imageId) !== -1) {
+    const removed = s.queue.remove(imageId);
+    s.answered.set(imageId, { image: removed.image, index: removed.index, suggestion: removed.image.suggestion ?? null });
+    s.suggestions.forget(imageId);
+    if (removed.wasCurrent) {
+      openAt(s, removed.index);
+    }
+    return;
+  }
+  if (outcome.review) {
+    s.suggestions.forget(imageId);
+    s.queue.update(imageId, { suggestion: null });
+  }
+  s.queue.setLabel(imageId, label.classId === null ? null : { class_id: label.classId, source: label.source ?? "human", rev: label.rev });
+  goTo(s, imageId);
+  if (s.queue.current()?.id === imageId) {
+    showImage(s, s.queue.index(), s.queue.current());
+  }
 }
 
 /**

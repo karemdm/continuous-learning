@@ -1395,6 +1395,8 @@
   "ui.label.undo.done": "Last change reverted.",
   "ui.label.undo.conflict": "Could not undo: another tab changed this label. Look at the image and decide again.",
   "ui.label.undo.failed": "Could not undo. {reason}",
+  "ui.label.redo.conflict": "Could not redo: another tab changed this label. Look at the image and decide again.",
+  "ui.label.redo.failed": "Could not redo. {reason}",
   "ui.label.keys.pick": "Label with the class of that number (project order)",
   "ui.label.keys.recent": "Label with a recent class (1 is the last one used)",
   "ui.label.keys.previous": "Previous image, without labeling",
