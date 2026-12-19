@@ -1,16 +1,18 @@
 import dataclasses
 import inspect
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
-from continuous_learning.core.errors_projects import WorkspaceInUse
+from continuous_learning.core.errors_projects import DamagedFile, WorkspaceInUse
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.project_models import ProjectListing
 from continuous_learning.projects.projects import Projects
-from continuous_learning.web.app import add_remakes, create_app
+from continuous_learning.web.app import add_remakes, check_projects, create_app
 
 PORT = 8096  # same as conftest.py
 BASE_URL = f"http://127.0.0.1:{PORT}"
@@ -75,6 +77,26 @@ def test_a_damaged_project_does_not_stop_the_start_and_is_listed_as_damaged(app,
     with TestClient(app, base_url=BASE_URL) as client:
         listing = client.get("/api/projects").json()
     assert listing["damaged"] == [{"id": "p0001", "code": "damaged_file", "file": "project.json"}]
+
+
+class FakeLabels:
+    """A label store that clears one suggestion per project and cannot read the project ``bad``."""
+
+    def __init__(self):
+        self.checked = []
+
+    def drop_unknown_classes(self, project):
+        self.checked.append(project.id)
+        if project.id == "bad":
+            raise DamagedFile(Path("labels/x.json"))
+        return 1
+
+
+def test_the_start_clears_suggestions_of_deleted_classes_and_a_bad_project_does_not_stop_it():
+    listing = ProjectListing([SimpleNamespace(id="bad"), SimpleNamespace(id="good")])
+    labels = FakeLabels()
+    check_projects(SimpleNamespace(scan=lambda: listing), labels)
+    assert labels.checked == ["bad", "good"]
 
 
 def test_every_job_that_resumes_is_made_again_by_its_function_with_the_stores_in_order(tmp_path):
