@@ -1,0 +1,1 @@
+- Suggestions that named a class deleted earlier are cleared when the app starts; they no longer show an empty class in To review.

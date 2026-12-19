@@ -13,7 +13,7 @@ from functools import partial
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.store import LabelStore
-from continuous_learning.projects.project_models import require_type
+from continuous_learning.projects.project_models import Project, require_type
 
 # Tells, from the ``model`` of a suggestion (an int, or None when it has none), whether it is removed
 ModelTest = Callable[[object], bool]
@@ -82,6 +82,20 @@ def of_class(class_id: str, item: JsonObject) -> bool:
         True when its ``class`` is ``class_id``.
     """
     return item.get("class") == class_id
+
+
+def of_unknown_class(known: frozenset[str], item: JsonObject) -> bool:
+    """Tell whether a suggestion names a class the annotation type no longer has.
+
+    Args:
+        known: the class ids of the annotation type.
+        item: the suggestion.
+
+    Returns:
+        True when its ``class`` is a class id that is not among ``known``.
+    """
+    class_id = item.get("class")
+    return isinstance(class_id, str) and class_id not in known
 
 
 class SuggestionDrops(LabelStore):
@@ -181,7 +195,45 @@ class SuggestionDrops(LabelStore):
         dropped = self.drop_references(project_id, class_id, annotation_type)
         return dropped + self._drop_where(project_id, annotation_type, partial(of_class, class_id))
 
-    def _drop_where(self, project_id: str, annotation_type: str, gone: Callable[[JsonObject], bool]) -> int:
+    def drop_unknown_classes(self, project: Project) -> int:
+        """Remove the pending suggestions whose class the project no longer has, in every annotation type.
+
+        Deleting a class takes its suggestions with it; this clears the ones a class deleted without them
+        left behind. The images are found from the index, by the class of their first suggestion (the only
+        one of a class of the whole image); labels never change.
+
+        Args:
+            project: the project.
+
+        Returns:
+            How many images lost a suggestion.
+
+        Raises:
+            DamagedFile: if a label file cannot be read.
+            WriteFailed: if a file stays locked by another program.
+        """
+        changed = 0
+        for annotation_type in project.types:
+            known = frozenset(item.id for item in project.classes_of(annotation_type))
+            with self.projects.lock(project.id):
+                entries = self._index(project.id, annotation_type).entries
+                waiting = [
+                    image_id
+                    for image_id, entry in entries.items()
+                    if entry.suggested is not None and entry.suggested not in known
+                ]
+            if waiting:
+                gone = partial(of_unknown_class, known)
+                changed += self._drop_where(project.id, annotation_type, gone, waiting)
+        return changed
+
+    def _drop_where(
+        self,
+        project_id: str,
+        annotation_type: str,
+        gone: Callable[[JsonObject], bool],
+        only: list[str] | None = None,
+    ) -> int:
         """Remove the pending suggestions that a test takes; labels never change.
 
         Each image is one write under the lock of the project. The other suggestions of an image stay.
@@ -190,13 +242,15 @@ class SuggestionDrops(LabelStore):
             project_id: the project id.
             annotation_type: the annotation type.
             gone: tells, from a suggestion, whether it is removed.
+            only: when given, only these image ids are looked at; else every image with a suggestion.
 
         Returns:
             How many images lost a suggestion.
         """
         require_type(self.projects.get(project_id), annotation_type)
         changed = 0
-        for image_id in self._with_suggestions(project_id, annotation_type):
+        waiting = self._with_suggestions(project_id, annotation_type) if only is None else only
+        for image_id in waiting:
             with self.projects.lock(project_id):
                 stored = self._read(project_id, image_id)
                 current = stored.record(annotation_type)

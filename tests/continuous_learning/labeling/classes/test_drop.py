@@ -7,7 +7,14 @@ import pytest
 
 from continuous_learning.core.errors_projects import TypeNotFound
 from continuous_learning.core.storage import write_json
-from continuous_learning.labeling.classes.drop import every_model, is_gone, is_model, of_class, of_models
+from continuous_learning.labeling.classes.drop import (
+    every_model,
+    is_gone,
+    is_model,
+    of_class,
+    of_models,
+    of_unknown_class,
+)
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import DETECTION, SEGMENTATION
@@ -121,6 +128,9 @@ def test_the_suggestion_tests_read_the_version_or_the_class():
     assert of_models(partial(is_model, 2), {"model": 2}) and not of_models(partial(is_model, 2), {"model": 3})
     assert of_class("c001", {"class": "c001"})
     assert not of_class("c001", {"class": "c002"}) and not of_class("c001", {})
+    known = frozenset({"c001"})
+    assert of_unknown_class(known, {"class": "c002"})
+    assert not of_unknown_class(known, {"class": "c001"}) and not of_unknown_class(known, {})
 
 
 def test_a_deleted_class_takes_its_suggestions_and_references_back_to_label(labels, pid, ids):
@@ -140,5 +150,27 @@ def test_a_deleted_class_takes_its_suggested_boxes_and_the_other_boxes_stay(labe
     dust = {"class": "c002", "bbox": [0.5, 0.5, 0.2, 0.2], "score": 0.8, "level": "likely"}
     labels.suggest_boxes_many(pid, [(ids[0], {"boxes": [cell, dust], "model": 2, "run": "j2"})])
     assert labels.drop_class(pid, "c001", DETECTION) == 1
+    left = labels.get(pid, ids[0], annotation_type=DETECTION).suggestions
+    assert [item["class"] for item in left] == ["c002"]
+
+
+def test_suggestions_of_a_class_deleted_without_them_are_cleared(labels, projects, classes, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c001", 2)), (ids[1], guess("c002", 2))])
+    classes.delete(pid, "c001")  # this store of classes leaves the suggestions behind
+    assert labels.review_summary(pid).to_review == 2
+    assert labels.drop_unknown_classes(projects.get(pid)) == 1
+    assert labels.get(pid, ids[0]).suggestions == ()
+    assert labels.get(pid, ids[1]).suggestions[0]["class"] == "c002"
+    assert labels.review_summary(pid).to_review == 1
+    assert labels.drop_unknown_classes(projects.get(pid)) == 0
+
+
+def test_suggested_boxes_of_a_class_deleted_without_them_are_cleared(labels, projects, classes):
+    pid, ids = typed_project(projects, classes, DETECTION)
+    cell = {"class": "c001", "bbox": [0.1, 0.1, 0.2, 0.2], "score": 0.8, "level": "likely"}
+    dust = {"class": "c002", "bbox": [0.5, 0.5, 0.2, 0.2], "score": 0.8, "level": "likely"}
+    labels.suggest_boxes_many(pid, [(ids[0], {"boxes": [cell, dust], "model": 2, "run": "j2"})])
+    classes.delete(pid, "c001", annotation_type=DETECTION)
+    assert labels.drop_unknown_classes(projects.get(pid)) == 1
     left = labels.get(pid, ids[0], annotation_type=DETECTION).suggestions
     assert [item["class"] for item in left] == ["c002"]

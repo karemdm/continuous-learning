@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from continuous_learning import __version__
 from continuous_learning.core.app_settings import AppSettings
 from continuous_learning.core.config import Settings
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.examples import Examples
@@ -181,6 +182,28 @@ def add_remakes(
         scheduler.remakes.add(name, remake)
 
 
+def check_projects(projects: Projects, labels: Labels) -> None:
+    """Log the projects that cannot be read and clear the suggestions of classes the others no longer have.
+
+    A project whose labels cannot be cleared is logged and left as it is; the server still starts.
+
+    Args:
+        projects: the project store.
+        labels: the label store.
+    """
+    listing = projects.scan()
+    for damaged in listing.damaged:
+        LOGGER.warning("project %s cannot be read (%s), listed as damaged", damaged.id, damaged.code)
+    for project in listing.projects:
+        try:
+            cleared = labels.drop_unknown_classes(project)
+        except AppError as error:
+            LOGGER.warning("project %s: suggestions not checked (%s)", project.id, error.code)
+            continue
+        if cleared:
+            LOGGER.info("project %s: %d images lost a suggestion of a deleted class", project.id, cleared)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Open the workspace for the life of the server and release its lock at the end.
@@ -260,8 +283,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         projects.add_busy_source(
             scheduler.busy_reasons
         )  # a queued or running job keeps its project from being emptied
-        for damaged in projects.scan().damaged:
-            LOGGER.warning("project %s cannot be read (%s), listed as damaged", damaged.id, damaged.code)
+        check_projects(projects, labels)
         for removed in clean_interrupted(workspace.root, projects, scheduler.list()):
             LOGGER.info("removed %s, left by a job that does not resume", removed)
         add_remakes(scheduler, images, labels, families, components, probe)
