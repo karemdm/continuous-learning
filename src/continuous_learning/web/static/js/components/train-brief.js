@@ -32,6 +32,22 @@ export function startsBrief(projectId, models, query) {
 }
 
 /**
+ * Name a network once: the family and its size, the size taking the place of the part in brackets of the family
+ * name when it already says it ("Detection by example (SAM 2.1 + DINOv2)" and "SAM 2.1 Hiera-T + DINOv2 ViT-S/14").
+ * @param {string} name - the name of the family.
+ * @param {string} size - the name of the size, or "".
+ * @returns {string} for example "Detection by example (SAM 2.1 Hiera-T + DINOv2 ViT-S/14)".
+ */
+export function networkName(name, size) {
+  if (!size) {
+    return name;
+  }
+  const found = name.match(/^(.*\S)\s*\(([^()]*)\)$/);
+  const words = found ? found[2].split(/[\s+,]+/).filter(Boolean) : [];
+  return words.length > 0 && words.every((word) => size.includes(word)) ? `${found[1]} (${size})` : `${name} (${size})`;
+}
+
+/**
  * Write the sentence of the short start.
  * @param {{family: Object|null, variant: string, families: Array<Object>, examples: string, recommended: boolean}} what -
  *   the family and size chosen, the catalogue (for the name of the size), the examples already worded ("40 examples")
@@ -39,8 +55,7 @@ export function startsBrief(projectId, models, query) {
  * @returns {string} for example "Learns from 40 examples with DINOv2 memory (ViT-S/14), the recommended choice."
  */
 export function briefText({ family, variant, families, examples, recommended }) {
-  const size = variantLabel(families, family?.id, variant);
-  const network = size ? `${localized(family?.name)} (${size})` : localized(family?.name);
+  const network = networkName(localized(family?.name), variantLabel(families, family?.id, variant));
   return t(recommended ? "ui.models.train.brief.recommended" : "ui.models.train.brief.text", { examples, network });
 }
 

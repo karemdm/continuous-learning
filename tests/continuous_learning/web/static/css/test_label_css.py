@@ -235,6 +235,9 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     assert ".threshold-level" not in css
     # the bar of the image keeps one row in a narrow stage; the rows around the picture are 6 px apart
     assert ".label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }" in css
+    bar = css[css.index("@container (max-width: 699px)") :].split("\n  }\n")[0]
+    assert ".label-toolbar .label-complete { padding-inline: 0; inline-size: var(--control-md); }" in bar
+    assert ".label-toolbar #label-copy-pick { inline-size: 1.25rem;" in bar  # also with Copy previous split
     wide = css[css.index(".label-queue { contain: size; }") :].split("\n}\n")[0]
     assert ".label-stage { gap: var(--space-1_5); }" in wide
     # the name line and the state strip share one row on a wide stage; a phone keeps its grid

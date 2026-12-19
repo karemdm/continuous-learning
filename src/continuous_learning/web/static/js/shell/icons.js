@@ -18,6 +18,7 @@ const PATHS = {
   open: "M5 12h14M13 6l6 6-6 6",
   back: "M19 12H5M11 6l-6 6 6 6",
   check: "M5 12l5 5 9-10",
+  complete: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M8 12l3 3 5-6",  // Mark complete: not the check of Done
   status_progress: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M12 3a9 9 0 0 1 0 18z",
   status_none: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
   palette: "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2 0-1.5-1-1.5-1-3 0-1 1-2 2-2h3a3 3 0 0 0 3-3c0-4.5-4-8-9-8z",

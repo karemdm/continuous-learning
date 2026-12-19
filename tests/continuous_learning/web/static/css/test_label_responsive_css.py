@@ -38,8 +38,8 @@ def test_the_shapes_editor_lowers_the_picture_floor_so_the_image_bar_fits():
 def test_check_labels_lowers_the_picture_floor_so_the_bottom_bar_stays_in_the_window():
     css = read_static("css", "label-responsive.css")
     checking = ".label-app:has(.label-check:not([hidden]))"
-    assert checking + " { --picture-min: max(320px, 48dvh); }" in css
-    both = checking + ":has(.label-stage > .poly-options) {\n  --picture-min: max(320px, 40dvh);\n}"
+    assert checking + " { --picture-min: max(300px, 44dvh); }" in css  # the bar stays in a 1366 x 768 window
+    both = checking + ":has(.label-stage > .poly-options) {\n  --picture-min: max(300px, 40dvh);\n}"
     assert both in css
     assert css.index(".label-app:has(.label-stage > .poly-options)") < css.index(checking)
 

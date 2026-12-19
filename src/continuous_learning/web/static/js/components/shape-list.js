@@ -23,6 +23,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { COARSE } from "./boxes/box-editor-state.js";
 import { classSwatch } from "./class-chip.js";
 import { createFlagBox, flagsText } from "./object-flags.js";
 import { levelText } from "./provenance-chip.js";
@@ -310,7 +311,9 @@ function paint(s) {
   // with nothing on the image the one sentence below says it: the title would repeat it
   s.title.hidden = total === 0;
   s.empty.hidden = total > 0;
-  const none = s.marks?.complete ? "ui.boxes.shapes.empty_no_object" : "ui.boxes.shapes.empty";
+  // a touch screen has no keys: the sentence names none
+  const empty = window.matchMedia(COARSE).matches ? "ui.boxes.shapes.empty_touch" : "ui.boxes.shapes.empty";
+  const none = s.marks?.complete ? "ui.boxes.shapes.empty_no_object" : empty;
   s.empty.textContent = words(none);
   list.setAttribute("aria-label", words("ui.boxes.shapes.title"));
   list.hidden = total === 0;

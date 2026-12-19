@@ -352,7 +352,7 @@ export function buildBar(s) {
   s.completeButton = el(
     "button",
     { type: "button", class: "btn btn-secondary label-complete", id: "label-complete", "aria-pressed": "false" },
-    icon("check"),
+    icon("complete"),
     el("span", { class: "label-long" }),
     el("span", { class: "label-short" }),
   );
