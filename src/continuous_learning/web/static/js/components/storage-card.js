@@ -238,6 +238,7 @@ function weightsBlock(data, busy, reload, paths) {
       confirmClear({
         title: t("ui.storage.weights.confirm"),
         what: t("ui.storage.weights.what", { count: unused.length }),
+        note: t("ui.storage.weights.note"),
         label: t("ui.storage.weights.delete"),
         path: "/api/storage/weights/clear",
         done: reload,

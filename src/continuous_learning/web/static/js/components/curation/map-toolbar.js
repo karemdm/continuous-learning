@@ -85,8 +85,7 @@ export function buildToolbar(m, actions) {
   });
   m.clustersSwitch = el("button", { type: "button", role: "switch", class: "btn btn-secondary btn-sm cur-switch", "aria-checked": "true", "aria-label": t("ui.curation.map.show_clusters"), "aria-keyshortcuts": "C", onclick: () => toggleClusters(m) }, el("span", { class: "cur-switch-track", "aria-hidden": "true" }), el("span", { class: "cur-switch-long", text: t("ui.curation.map.show_clusters") }), el("span", { class: "cur-switch-short", "aria-hidden": "true", text: t("ui.curation.map.clusters") }));
   const view = el("div", { class: "cur-toolgroup cur-view" }, el("label", { class: "cur-color-label" }, el("span", { text: t("ui.curation.map.colour_by") }), m.colourSelect), m.clustersSwitch);
-  const fit = el("button", { type: "button", class: "btn btn-icon btn-secondary cur-fit", "aria-label": t("ui.curation.map.fit"), title: t("ui.curation.map.fit"), "aria-keyshortcuts": "0", onclick: () => fitView(m) }, icon("fit"));
-  const group = el("div", { class: "cur-toolgroup cur-mapgroup" }, fit, optionsMenu(m, actions));
+  const group = el("div", { class: "cur-toolgroup cur-mapgroup" }, optionsMenu(m, actions));
   m.toolbar.replaceChildren(tools, view, group);
 }
 

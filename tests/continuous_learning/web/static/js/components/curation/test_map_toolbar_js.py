@@ -91,7 +91,7 @@ def test_map_options_hold_the_layout_and_recompute_and_install_and_run_what_is_c
         + """
         const m = make();
         const group = m.toolbar.querySelector(".cur-mapgroup");
-        const opener = group.querySelectorAll("button")[1];
+        const opener = group.querySelectorAll("button")[0];
         opener.click();
         await tick();
         const panel = group.querySelector(".cur-options");
