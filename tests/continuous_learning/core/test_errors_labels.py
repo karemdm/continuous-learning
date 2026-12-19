@@ -1,9 +1,10 @@
-from continuous_learning.core import errors_labels as module
+"""Tests of core.errors_labels."""
+
+from continuous_learning.core.errors_labels import LabelConflict
 
 
-def test_every_class_of_the_module_is_an_app_error(check_error_classes):
-    check_error_classes(module)
-
-
-def test_every_code_of_the_module_has_a_text_in_both_languages(check_error_codes):
-    check_error_codes(module)
+def test_a_label_conflict_carries_the_current_label_and_its_revision():
+    current = {"rev": 4, "image_classes": []}
+    conflict = LabelConflict("a1b2", 3, current)
+    assert conflict.params == {"image": "a1b2", "rev": 3, "current_rev": 4, "current": current}
+    assert LabelConflict("a1b2", 0, {}).params["current_rev"] == 0

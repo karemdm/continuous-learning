@@ -3,6 +3,9 @@
 A nested ``def``/``async def``/``class`` hides code from tests and from readers: it cannot be imported, called
 or covered on its own. Move it to module level (or to a method of a class). Methods of a class and lambdas are
 fine; what counts is a definition whose nearest enclosing scope is a function.
+
+Only ``src`` is checked. Tests are exempt: a fake defined inside a test (a function it monkeypatches in,
+which closes over the state of that test) belongs to that one test.
 """
 
 import ast
