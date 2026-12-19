@@ -9,8 +9,8 @@ them (``order``), and the reason of each shape refused.
 The rest of the import is shared (``shape_import.py``).
 
 A shape keeps its geometry as the source wrote it (``kind`` and ``data``) and is turned into pixels only when
-needed (``shape_mask``), with the size the image really has: a 5,000 image COCO file is not held as masks in
-memory. The kinds are:
+needed (``scanned_shape_mask``), with the size the image really has: a 5,000 image COCO file is not held as
+masks in memory. The kinds are:
 
 - ``rings``: one or more polygons relative to the image (the parts of one COCO object are joined; inside one
   ring the even-odd rule decides);
@@ -338,7 +338,7 @@ def _cvat_mask(data: CvatRuns, width: int, height: int) -> Mask:
     return found
 
 
-def shape_mask(shape: RawShape, width: int, height: int, files: dict[Path, np.ndarray]) -> Mask:
+def scanned_shape_mask(shape: RawShape, width: int, height: int, files: dict[Path, np.ndarray]) -> Mask:
     """Turn a shape into the pixels of the image it belongs to.
 
     Args:

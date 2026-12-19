@@ -24,14 +24,19 @@ An image with no box is read as it is (an empty YOLO label file, a COCO image wi
 with no shape): whether it is marked complete is the choice of the import (``all_listed``), not of the reader.
 """
 
+import math
 import os
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
+from xml.parsers import expat
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_data import BoxFileUnsafe
 from continuous_learning.data.media.thumbnails import read_image
 from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.projects.image_records import EXTENSIONS, Candidate
@@ -55,6 +60,12 @@ FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, VOC, LABELME)
 
 
 SHAPE = "box_shape"
+
+
+DATASET_FILE_MAX = 1024 * 1024 * 1024  # a file for a whole dataset (COCO, CVAT) larger than this is not read
+
+
+IMAGE_FILE_MAX = 64 * 1024 * 1024  # one file for one image (Pascal VOC, YOLO) larger than this is not read
 
 
 INVALID = "box_invalid"
@@ -338,3 +349,69 @@ class ImageIndex:
                             found.setdefault(name.lower(), []).append(Path(folder) / name)
             self._by_name = found
         return list(dict.fromkeys(self._by_name.get(file_name.lower(), [])))
+
+
+def corner_box(
+    corners: Sequence[str | None], size: Size, name: str, flags: frozenset[str] = frozenset()
+) -> RawBox | str:
+    """Turn the corners of a box in pixels, as an XML file writes them, into a box.
+
+    Args:
+        corners: left, top, right and bottom, as written (None when missing).
+        size: the size of the image in pixels.
+        name: the class name.
+        flags: the flags the source says are on.
+
+    Returns:
+        The box, or ``box_invalid`` when a corner is missing or not a finite number.
+    """
+    try:
+        left, top, right, bottom = (float(value or "") for value in corners)
+    except ValueError:
+        return INVALID
+    if not all(math.isfinite(value) for value in (left, top, right, bottom)):
+        return INVALID
+    return RawBox(name, relative_box(left, top, right - left, bottom - top, size), flags)
+
+
+def _refuse(path: Path, *_: object) -> None:
+    """Refuse a file that declares a DOCTYPE or an entity (the parser calls this when it meets one).
+
+    Args:
+        path: the file being read.
+        _: what the parser passes (unused).
+
+    Raises:
+        BoxFileUnsafe: always.
+    """
+    raise BoxFileUnsafe(str(path))
+
+
+def parse_xml(path: Path) -> ElementTree.Element:
+    """Read an XML file into a tree, refusing a DOCTYPE and any entity declaration.
+
+    The parser of the standard library expands entities, so a file that declares them (a "billion laughs"
+    file) could use all the memory. The tree is built here from the events of the expat parser, which reports
+    the declaration before it is used, so the import refuses it. An encoding expat does not know is refused.
+
+    Args:
+        path: the file.
+
+    Returns:
+        The root element.
+
+    Raises:
+        BoxFileUnsafe: if the file declares a DOCTYPE or an entity.
+        ExpatError: if the file is not well-formed XML.
+        OSError: if the file cannot be read.
+    """
+    builder = ElementTree.TreeBuilder()
+    parser = expat.ParserCreate()
+    parser.StartElementHandler = builder.start
+    parser.EndElementHandler = builder.end
+    parser.CharacterDataHandler = builder.data
+    parser.StartDoctypeDeclHandler = partial(_refuse, path)
+    parser.EntityDeclHandler = partial(_refuse, path)
+    with path.open("rb") as handle:
+        parser.ParseFile(handle)
+    return builder.close()

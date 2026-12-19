@@ -28,7 +28,7 @@ from continuous_learning.data.formats.shape_scan import (
     RawShape,
     Rings,
     ShapeScan,
-    shape_mask,
+    scanned_shape_mask,
 )
 from continuous_learning.data.formats.yolo import scan_yolo_shapes
 from continuous_learning.data.importing.classification.labeled_names import (
@@ -366,7 +366,7 @@ def _instance(
                 None, class_id, POLYGON, points=[list(point) for point in ring], via=IMPORT, flags=shape.flags
             )
             return [polygon], 0
-    mask = shape_mask(shape, width, height, files)
+    mask = scanned_shape_mask(shape, width, height, files)
     if not mask.any():
         return SHAPE_EMPTY
     pieces, specks = without_specks(parts(mask), width * height) if shape.kind == VALUES else ([mask], 0)

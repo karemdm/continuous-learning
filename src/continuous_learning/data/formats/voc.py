@@ -9,10 +9,10 @@ really has (the ``<size>`` the file states is never used). The class is the ``<n
 (``ImageIndex``); when that finds no image, the one with the stem of the XML. Two XML files that name the same
 image have their objects joined. An ``<object>`` with no ``<bndbox>`` but a ``<polygon>`` or a
 ``<segmentation>`` is refused as ``box_shape``; one with a missing or non-numeric corner, or no name, as
-``box_invalid``. A ``<difficult>``, ``<truncated>`` or ``<occluded>`` set to 1 is a flag of the box. The XML
-is read by ``cvat.parse_xml``, which refuses a DOCTYPE and any entity; such a file is refused for the whole
-source. A file that is too large, is not XML or is not a VOC annotation is named in ``BoxScan.unreadable``
-and skipped; a source that is one such file is refused.
+``box_invalid``. A ``<difficult>``, ``<truncated>`` or ``<occluded>`` set to 1 is a flag of the box. The
+XML is read by ``box_scan.parse_xml``, which refuses a DOCTYPE and any entity; such a file is refused for the
+whole source. A file that is too large, is not XML or is not a VOC annotation is named in
+``BoxScan.unreadable`` and skipped; a source that is one such file is refused.
 
 **Writing** (``voc_path`` and ``voc_text``). ``annotations/<stem>.xml``, one file per labelled image:
 ``<annotation>`` with the file name, the size and one ``<object>`` per box (``name`` and ``bndbox`` in
@@ -31,6 +31,7 @@ from xml.parsers import expat
 
 from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.formats.box_scan import (
+    IMAGE_FILE_MAX,
     INVALID,
     SHAPE,
     VOC,
@@ -38,18 +39,16 @@ from continuous_learning.data.formats.box_scan import (
     ImageBoxes,
     ImageIndex,
     RawBox,
+    corner_box,
     image_size,
+    parse_xml,
     read_flags,
-    relative_box,
 )
 from continuous_learning.data.formats.boxes import PIXEL_DIGITS, VOC_FOLDER, BoxImage, number
-from continuous_learning.data.formats.cvat import cvat_xml, parse_xml
+from continuous_learning.data.formats.cvat import cvat_xml
 from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.projects.image_records import EXTENSIONS, Candidate
 from continuous_learning.projects.project_models import ProjectClass
-
-FILE_MAX = 64 * 1024 * 1024  # an XML larger than this is not read
-
 
 ROOT_TAG = "annotation"
 
@@ -73,26 +72,6 @@ def _text(element: ElementTree.Element, tag: str) -> str:
     return (element.findtext(tag) or "").strip()
 
 
-def _corners(element: ElementTree.Element, size: tuple[int, int], name: str) -> RawBox | str:
-    """Turn the ``<bndbox>`` of an ``<object>`` into a box.
-
-    Args:
-        element: the ``<bndbox>``.
-        size: the size of the image in pixels.
-        name: the class name.
-
-    Returns:
-        The box, or ``box_invalid`` when a corner is missing or not a finite number.
-    """
-    try:
-        left, top, right, bottom = (float(_text(element, key)) for key in ("xmin", "ymin", "xmax", "ymax"))
-    except ValueError:
-        return INVALID
-    if any(value != value or abs(value) == float("inf") for value in (left, top, right, bottom)):
-        return INVALID
-    return RawBox(name, relative_box(left, top, right - left, bottom - top, size))
-
-
 def object_box(element: ElementTree.Element, size: tuple[int, int]) -> RawBox | str:
     """Turn an ``<object>`` into a box, or say why it is not one.
 
@@ -107,7 +86,7 @@ def object_box(element: ElementTree.Element, size: tuple[int, int]) -> RawBox | 
     if corners is None:
         return SHAPE if any(element.find(tag) is not None for tag in POLYGON_TAGS) else INVALID
     name = _text(element, "name")
-    made = _corners(corners, size, name)
+    made = corner_box([_text(corners, key) for key in ("xmin", "ymin", "xmax", "ymax")], size, name)
     if isinstance(made, str) or not name:
         return INVALID
     return replace(made, flags=read_flags({flag: _text(element, flag) for flag in FLAGS}))
@@ -195,7 +174,7 @@ def _read(xml: Path) -> ElementTree.Element:
         BoxFileUnsafe: if it declares a DOCTYPE or an entity.
     """
     try:
-        if xml.stat().st_size > FILE_MAX:
+        if xml.stat().st_size > IMAGE_FILE_MAX:
             raise BoxFileNotReadable(str(xml))
         root = parse_xml(xml)
     except (OSError, expat.ExpatError) as error:

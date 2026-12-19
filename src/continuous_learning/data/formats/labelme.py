@@ -170,7 +170,7 @@ def labelme_shapes_text(image: ShapeImage, classes: Sequence[ProjectClass]) -> s
     return _document(image, shapes)
 
 
-FILE_MAX = 512 * 1024 * 1024  # a file larger than this is not read (it may hold the picture as text)
+LABELME_FILE_MAX = 512 * 1024 * 1024  # a file larger than this is not read (it may hold the picture as text)
 
 
 POLYGON = "polygon"
@@ -291,7 +291,7 @@ def read_file(path: Path) -> tuple[str, list[LabelmeShape]]:
         BoxFileNotReadable: if the file is too large, is not JSON or has no list of ``shapes``.
     """
     try:
-        if path.stat().st_size > FILE_MAX:
+        if path.stat().st_size > LABELME_FILE_MAX:
             raise BoxFileNotReadable(str(path))
         data = json.loads(path.read_bytes())
     except (OSError, ValueError) as error:  # ValueError: not JSON, not UTF-8

@@ -37,6 +37,7 @@ import numpy as np
 from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.formats.box_scan import (
     COCO,
+    DATASET_FILE_MAX,
     INVALID,
     SHAPE,
     UNKNOWN_CATEGORY,
@@ -69,8 +70,6 @@ from continuous_learning.labeling.shapes.shapes import MASK
 from continuous_learning.projects.image_records import EXTENSIONS, Candidate
 from continuous_learning.projects.project_models import ProjectClass
 
-FILE_MAX = 1024 * 1024 * 1024  # a COCO file larger than this is refused instead of read whole
-
 
 def finite_number(value: Any) -> float | None:
     """Read a finite number.
@@ -100,7 +99,7 @@ def load_coco(path: Path) -> dict[str, Any]:
             a list of ``images`` and a list of ``annotations``).
     """
     try:
-        if path.stat().st_size > FILE_MAX:
+        if path.stat().st_size > DATASET_FILE_MAX:
             raise BoxFileNotReadable(str(path))
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as error:  # a UnicodeDecodeError is a ValueError
@@ -228,8 +227,8 @@ def _order(annotation: dict[str, Any], position: int) -> tuple[float, ...]:
     Returns:
         ``(id, position)``; an id that is not a number counts as the position.
     """
-    number = finite_number(annotation.get("id"))
-    return (number if number is not None else float(position), float(position))
+    found = finite_number(annotation.get("id"))
+    return (found if found is not None else float(position), float(position))
 
 
 def coco_shape(annotation: dict[str, Any], name: str, size: tuple[int, int], position: int) -> RawShape | str:
@@ -350,7 +349,7 @@ def coco_boxes_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass],
         "info": {"description": project},
         "images": listed,
         "annotations": annotations,
-        "categories": [{"id": number_ + 1, "name": item.name} for number_, item in enumerate(classes)],
+        "categories": [{"id": index + 1, "name": item.name} for index, item in enumerate(classes)],
     }
     return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
 
@@ -444,6 +443,6 @@ def coco_shapes_text(images: Sequence[ShapeImage], classes: Sequence[ProjectClas
         "info": {"description": project},
         "images": listed,
         "annotations": annotations,
-        "categories": [{"id": number_ + 1, "name": item.name} for number_, item in enumerate(classes)],
+        "categories": [{"id": index + 1, "name": item.name} for index, item in enumerate(classes)],
     }
     return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
