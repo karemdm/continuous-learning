@@ -41,6 +41,7 @@ def test_a_line_is_a_box_a_box_with_confidence_a_polygon_or_wrong():
         "0 a 0.5 0.2 0.4",
         "0 nan 0.5 0.2 0.4",
         "-1 0.5 0.5 0.2 0.4",
+        "\u00b2 0.5 0.5 0.2 0.4",
     ):
         assert parse_line(line, names) == "box_invalid"
 
@@ -54,6 +55,7 @@ def test_a_polygon_becomes_the_box_around_it_when_the_import_asks_for_that():
     assert made.bbox == pytest.approx((0.1, 0.2, 0.8, 0.6))
     assert parse_line("0 0.1 0.2 0.3 0.4 0.5 0.6 0.7", names, polygons_as_boxes=True) == "box_invalid"
     assert parse_line("0 0.1 0.2 nan 0.9 0.9 0.9 0.1 0.5", names, polygons_as_boxes=True) == "box_invalid"
+    assert parse_line("\u00b2 0.1 0.2 0.9 0.2 0.9 0.8", names, polygons_as_boxes=True) == "box_invalid"
 
 
 def test_a_yolo_seg_folder_is_read_as_boxes_only_when_asked(tmp_path, make_image):
@@ -183,6 +185,8 @@ def test_a_line_is_a_polygon_a_box_or_invalid():
     assert parse_seg_line("0 0.5 0.5 0.2 0.2", [], 0) == SHAPE_KIND
     assert parse_seg_line("0 0.5 0.5 0.2 0.2 0.9", [], 0) == SHAPE_KIND
     assert parse_seg_line("x 0.1 0.1 0.5 0.1 0.5 0.5", [], 0) == SHAPE_INVALID
+    assert parse_seg_line("\u00b2 0.1 0.1 0.5 0.1 0.5 0.5", [], 0) == SHAPE_INVALID
+    assert parse_seg_line("\u00b2 0.5 0.5 0.2 0.2", [], 0) == SHAPE_INVALID
     assert parse_seg_line("0 0.1 0.1 0.5 0.1 0.5 0.5 0.7", [], 0) == SHAPE_INVALID
     assert parse_seg_line("0 0.1 0.1 0.5 0.1 0.5 y", [], 0) == SHAPE_INVALID
 

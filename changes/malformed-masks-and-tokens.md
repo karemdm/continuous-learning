@@ -1,0 +1,1 @@
+- Mask files with an alpha channel, class numbers written with characters such as "²", and CVAT masks with a box far larger than the image are refused or read instead of stopping the scan.
