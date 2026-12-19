@@ -1,9 +1,10 @@
 """The models of a project: classes, annotation types, names and the JSON of a project file."""
 
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import (
     InvalidName,
     NameEmpty,
@@ -196,16 +197,48 @@ class ProjectListing:
 
 
 def name_key(text: str) -> str:
-    """Give the key used to compare names: Unicode NFC, then case-folded.
+    """Give the key used to compare names: Unicode NFC, case-folded, then NFC again.
 
     Args:
         text: a name.
 
     Returns:
         The key; two names are the same name when their keys are equal ("Ação" typed with composed or with
-        combining characters, "AÇÃO", "ação").
+        combining characters, "AÇÃO", "ação"). Case folding can undo the composition, hence the second NFC.
     """
     return unicodedata.normalize("NFC", unicodedata.normalize("NFC", text).casefold())
+
+
+def checked_name(
+    text: str, limit: int, empty: Callable[[], AppError], too_long: Callable[[int, int], AppError]
+) -> str:
+    """Validate a name with the errors of what it names.
+
+    Args:
+        text: the name as typed.
+        limit: the most characters it may have.
+        empty: builds the error for a name with nothing left after trimming.
+        too_long: builds the error for a name longer than ``limit`` (from its length and the limit).
+
+    Returns:
+        The name in Unicode NFC without spaces at the ends.
+
+    Raises:
+        AppError: ``empty()`` or ``too_long(length, limit)``.
+        InvalidName: if it has a control character, a text-direction or other invisible format character, or
+            is only dots (``.`` or ``..``, which cannot be a folder name).
+    """
+    name = unicodedata.normalize("NFC", text).strip()
+    if not name:
+        raise empty()
+    if len(name) > limit:
+        raise too_long(len(name), limit)
+    for char in name:
+        if unicodedata.category(char) in FORBIDDEN_CATEGORIES:
+            raise InvalidName(f"U+{ord(char):04X}")
+    if not name.strip("."):
+        raise InvalidName(name)
+    return name
 
 
 def clean_name(text: str) -> str:
@@ -223,17 +256,7 @@ def clean_name(text: str) -> str:
         InvalidName: if it has a control character, a text-direction or other invisible format character, or
             is only dots (``.`` or ``..``, which cannot be a folder name).
     """
-    name = unicodedata.normalize("NFC", text).strip()
-    if not name:
-        raise NameEmpty
-    if len(name) > NAME_MAX:
-        raise NameTooLong(len(name), NAME_MAX)
-    for char in name:
-        if unicodedata.category(char) in FORBIDDEN_CATEGORIES:
-            raise InvalidName(f"U+{ord(char):04X}")
-    if not name.strip("."):
-        raise InvalidName(name)
-    return name
+    return checked_name(text, NAME_MAX, NameEmpty, NameTooLong)
 
 
 def clean_text(text: str, limit: int) -> str:
@@ -253,24 +276,6 @@ def clean_text(text: str, limit: int) -> str:
     if len(clean) > limit:
         raise NameTooLong(len(clean), limit)
     return clean
-
-
-def clean_description(text: str) -> str:
-    """Validate a project description.
-
-    Args:
-        text: the description as typed.
-
-    Returns:
-        The description without spaces at the ends.
-
-    Raises:
-        NameTooLong: if it has more than ``DESCRIPTION_MAX`` characters.
-    """
-    description = text.strip()
-    if len(description) > DESCRIPTION_MAX:
-        raise NameTooLong(len(description), DESCRIPTION_MAX)
-    return description
 
 
 def clean_types(types: Sequence[str]) -> tuple[str, ...]:

@@ -21,8 +21,8 @@ from continuous_learning.projects.image_records import (
     THUMBS_FOLDER,
     FreeListener,
     ImageRecord,
+    ImportRun,
     RemovalListener,
-    _Run,
 )
 from continuous_learning.projects.project_models import TRASH_FOLDER
 from continuous_learning.projects.projects import Projects
@@ -463,7 +463,7 @@ class ImageStore:
             for listener in self._free_listeners:
                 listener(freed)
 
-    def _commit(self, project_id: str, run: _Run) -> None:
+    def _commit(self, project_id: str, run: ImportRun) -> None:
         """Write the index when the run changed it since the last write.
 
         Args:

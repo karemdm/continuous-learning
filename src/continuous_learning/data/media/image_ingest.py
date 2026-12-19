@@ -42,11 +42,11 @@ from continuous_learning.projects.image_records import (
     Finished,
     ImageRecord,
     ImportReport,
+    ImportRun,
     MaskRef,
     Progress,
     Refusal,
     Spooled,
-    _Run,
 )
 
 
@@ -183,7 +183,7 @@ class ImageIngest(ImageStore):
         Returns:
             The report.
         """
-        run = _Run(dict(self.load(project_id)), ImportReport(ignored=ignored))
+        run = ImportRun(dict(self.load(project_id)), ImportReport(ignored=ignored))
         places = [(item.folder or item.group, item.name) for item in candidates]
         pairs = find_pairs(places) if detect_masks else Pairs()
         masks_of = pairs.of_image()
@@ -222,7 +222,7 @@ class ImageIngest(ImageStore):
         pending: deque[tuple[int, Future[Prepared]]],
         upcoming: Iterator[int],
         candidates: Sequence[Candidate],
-        run: _Run,
+        run: ImportRun,
         ahead: int,
     ) -> None:
         """Give the threads the next files, so that ``ahead`` of them are prepared or being prepared.
@@ -266,7 +266,7 @@ class ImageIngest(ImageStore):
         position: int,
         ready: Prepared,
         masks_of: dict[int, list[int]],
-        run: _Run,
+        run: ImportRun,
     ) -> None:
         """Record a prepared image, then its masks, and write the index when enough changed.
 
@@ -291,7 +291,7 @@ class ImageIngest(ImageStore):
         if run.dirty >= batch_size(len(run.known)):
             self._commit(project_id, run)
 
-    def _ingest_one(self, candidate: Candidate, run: _Run, ready: Prepared | None = None) -> str | None:
+    def _ingest_one(self, candidate: Candidate, run: ImportRun, ready: Prepared | None = None) -> str | None:
         """Import one file, recording the result in the report of the run.
 
         Args:
@@ -311,7 +311,7 @@ class ImageIngest(ImageStore):
             run.report.refused.append(Refusal(candidate.name, error.code, error.public_params))
             return None
 
-    def _ingest_mask(self, candidate: Candidate, image_id: str | None, run: _Run) -> str | None:
+    def _ingest_mask(self, candidate: Candidate, image_id: str | None, run: ImportRun) -> str | None:
         """Keep a file paired by name as the mask of its image, or import it as an image when unsure.
 
         Args:
@@ -381,7 +381,7 @@ class ImageIngest(ImageStore):
             temp.unlink(missing_ok=True)
             raise
 
-    def _import_file(self, candidate: Candidate, run: _Run, ready: Prepared | None = None) -> str:
+    def _import_file(self, candidate: Candidate, run: ImportRun, ready: Prepared | None = None) -> str:
         """Add a file to the run as a new image or as a duplicate.
 
         Args:
@@ -430,7 +430,7 @@ class ImageIngest(ImageStore):
         except OSError:
             return Probe(refused=ImageRefused("unreadable_file"))
 
-    def _record(self, candidate: Candidate, found: Probe, info: ImageInfo, run: _Run) -> None:
+    def _record(self, candidate: Candidate, found: Probe, info: ImageInfo, run: ImportRun) -> None:
         """Add a stored file to the run as a new image.
 
         Args:
@@ -454,7 +454,7 @@ class ImageIngest(ImageStore):
         run.report.added.append(Added(found.image_id, candidate.name))
         run.dirty += 1
 
-    def _duplicate(self, existing: ImageRecord, candidate: Candidate, run: _Run) -> None:
+    def _duplicate(self, existing: ImageRecord, candidate: Candidate, run: ImportRun) -> None:
         """Record a file whose bytes the project already has; a new name becomes an alias.
 
         Args:

@@ -36,7 +36,7 @@ from typing import Any
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
+from continuous_learning.core.storage import JsonObject, read_json, read_types, utc_now, write_json
 from continuous_learning.ml.versions.card_warnings import shown_warnings
 from continuous_learning.ml.versions.models import (
     card_path,
@@ -92,9 +92,7 @@ def read_current(project_dir: Path, annotation_type: str) -> int | None:
         DamagedFile: if the file cannot be read.
     """
     path = current_path(project_dir)
-    if not path.is_file():
-        return None
-    value = read_json(path, FORMAT_VERSION).get("types", {}).get(annotation_type)
+    value = read_types(path, FORMAT_VERSION).get(annotation_type)
     if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
         raise DamagedFile(path)
     return value
@@ -109,7 +107,7 @@ def write_current(project_dir: Path, annotation_type: str, number: int) -> None:
         number: the version.
     """
     path = current_path(project_dir)
-    types = dict(read_json(path, FORMAT_VERSION).get("types", {})) if path.is_file() else {}
+    types = dict(read_types(path, FORMAT_VERSION))
     types[annotation_type] = number
     write_json(path, {"format_version": FORMAT_VERSION, "types": types})
 

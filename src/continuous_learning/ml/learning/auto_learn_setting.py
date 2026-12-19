@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.core.storage import read_types, write_json
 from continuous_learning.ml.versions.models import models_dir
 
 FORMAT_VERSION = 1
@@ -49,26 +49,6 @@ def auto_learn_path(project_dir: Path) -> Path:
     return models_dir(project_dir) / AUTO_FILE
 
 
-def read_types(path: Path) -> JsonObject:
-    """Read the settings of every type of a file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        The ``types`` object, empty when the file does not exist.
-
-    Raises:
-        DamagedFile: if the file cannot be read or ``types`` is not an object.
-    """
-    if not path.is_file():
-        return {}
-    types = read_json(path, FORMAT_VERSION).get("types", {})
-    if not isinstance(types, dict):
-        raise DamagedFile(path)
-    return types
-
-
 def read_auto_learn(project_dir: Path, annotation_type: str) -> AutoLearnSetting:
     """Give the setting of an annotation type.
 
@@ -83,7 +63,7 @@ def read_auto_learn(project_dir: Path, annotation_type: str) -> AutoLearnSetting
         DamagedFile: if the file cannot be read or holds a value out of range.
     """
     path = auto_learn_path(project_dir)
-    value = read_types(path).get(annotation_type)
+    value = read_types(path, FORMAT_VERSION).get(annotation_type)
     if value is None:
         return AutoLearnSetting()
     enabled = value.get("enabled") if isinstance(value, dict) else None
@@ -112,6 +92,6 @@ def write_auto_learn(project_dir: Path, annotation_type: str, setting: AutoLearn
     if not MIN_EVERY <= setting.every <= MAX_EVERY:
         raise ValueError(f"every must be from {MIN_EVERY} to {MAX_EVERY}")
     path = auto_learn_path(project_dir)
-    types = dict(read_types(path))
+    types = dict(read_types(path, FORMAT_VERSION))
     types[annotation_type] = {"enabled": setting.enabled, "every": setting.every}
     write_json(path, {"format_version": FORMAT_VERSION, "types": types})

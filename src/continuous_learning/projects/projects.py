@@ -51,6 +51,7 @@ from continuous_learning.projects.data_file_probe import DataFileProbe
 from continuous_learning.projects.project_models import (
     CLASSIFICATION,
     DEFECT_NAME,
+    DESCRIPTION_MAX,
     FORMAT_VERSION,
     INSTRUCTIONS_MAX,
     MIGRATIONS,
@@ -62,7 +63,6 @@ from continuous_learning.projects.project_models import (
     Project,
     ProjectClass,
     ProjectListing,
-    clean_description,
     clean_name,
     clean_text,
     clean_types,
@@ -149,7 +149,7 @@ class Projects:
         """
         chosen = clean_types((annotation_type,) if types is None else types)
         clean = clean_name(name)
-        text = clean_description(description)
+        text = clean_text(description, DESCRIPTION_MAX)
         with self._registry:
             self._ensure_free(clean, ignore=None)
             project_id = f"p{self.workspace.next_id(PROJECT_COUNTER):04d}"
@@ -286,7 +286,7 @@ class Projects:
             NameTaken: if another project has the name.
         """
         clean = None if name is None else clean_name(name)
-        text = None if description is None else clean_description(description)
+        text = None if description is None else clean_text(description, DESCRIPTION_MAX)
         with self._registry:
             if clean is not None:
                 self._ensure_free(clean, ignore=project_id)
