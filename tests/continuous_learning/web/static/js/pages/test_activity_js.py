@@ -15,7 +15,8 @@ const words = {
   "ui.activity.filter.all": "All", "ui.activity.filter.active": "Running", "ui.activity.filter.done": "Done",
   "ui.activity.filter.failed": "Failed", "ui.activity.filter.versions": "Versions",
   "ui.activity.none": "Nothing", "ui.activity.none_here": "None here", "ui.loading": "Loading",
-  "ui.activity.page.all_projects": "All projects", "ui.activity.page.range": "{first}-{last} of {total}",
+  "ui.activity.page.all_projects": "All projects", "ui.pager.range": "{first}-{last} of {total}",
+  "ui.pager.first": "First", "ui.pager.previous": "Previous", "ui.pager.next": "Next", "ui.pager.last": "Last",
   "ui.activity.page.versions_pick": "Pick a project", "ui.activity.versions.made": "m{model} made",
   "ui.activity.versions.none": "no history",
 };
@@ -45,10 +46,14 @@ await i18n.setLanguage("en", false);
 const root = document.createElement("div");
 document.body.append(root);
 const make = (tag, id) => { const node = document.createElement(tag); node.setAttribute("id", id); root.append(node); return node; };
-for (const [tag, id] of [["div", "activity-page-filters"], ["select", "activity-page-project"], ["ul", "activity-page-list"], ["nav", "activity-pager"], ["span", "activity-page-range"], ["button", "activity-page-prev"], ["button", "activity-page-next"],
-  ["button", "activity-page-first"], ["button", "activity-page-last"]]) make(tag, id);
+for (const [tag, id] of [["div", "activity-page-filters"], ["select", "activity-page-project"], ["ul", "activity-page-list"]]) make(tag, id);
+const card = document.createElement("section");
+card.setAttribute("class", "activity-page-card");
+root.append(card);
 const settle = async () => { for (let n = 0; n < 8; n += 1) await tick(); };
 const $ = (id) => root.querySelector(`#${id}`);
+const pager = (label) => card.querySelectorAll(".pager button").find((button) => button.textContent === label);
+const range = () => card.querySelector(".pager [role=status]").textContent;
 const chip = (name) => root.querySelector(`[data-activity-filter="${name}"]`);
 const rows = () => $("activity-page-list").children.map((row) => row.textContent);
 """
@@ -85,20 +90,20 @@ def test_the_page_lists_the_jobs_a_page_at_a_time_and_the_filters_go_back_to_the
         window.location.hash = "#/activity";
         mod.showActivityPage(root);
         await settle();
-        const first = { rows: rows().length, range: $("activity-page-range").textContent, prev: $("activity-page-prev").disabled,
+        const first = { rows: rows().length, range: range(), prev: pager("Previous").disabled,
           options: $("activity-page-project").children.map((option) => option.textContent), project: rows()[0] };
-        $("activity-page-next").click();
+        pager("Next").click();
         await settle();
-        const second = { range: $("activity-page-range").textContent, href: addresses.at(-1) };
-        $("activity-page-next").click();
+        const second = { range: range(), href: addresses.at(-1) };
+        pager("Next").click();
         await settle();
-        const last = { rows: rows().length, next: $("activity-page-next").disabled };
-        $("activity-page-first").click();
+        const last = { rows: rows().length, next: pager("Next").disabled };
+        pager("First").click();
         await settle();
-        const back = { href: addresses.at(-1), first: $("activity-page-first").disabled };
-        $("activity-page-last").click();
+        const back = { href: addresses.at(-1), first: pager("First").disabled };
+        pager("Last").click();
         await settle();
-        const end = { href: addresses.at(-1), last: $("activity-page-last").disabled };
+        const end = { href: addresses.at(-1), last: pager("Last").disabled };
         chip("done").click();
         await settle();
         return { first, second, last, back, end, done: { href: addresses.at(-1), pressed: chip("done").getAttribute("aria-pressed"), asked: calls.at(-1) } };
