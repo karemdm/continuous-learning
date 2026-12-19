@@ -1,9 +1,13 @@
-from continuous_learning.core import errors_data as module
+"""Tests of core.errors_data."""
+
+import pytest
+
+from continuous_learning.core.errors import IMAGE_REFUSAL_CODES
+from continuous_learning.core.errors_data import ImageRefused
 
 
-def test_every_class_of_the_module_is_an_app_error(check_error_classes):
-    check_error_classes(module)
-
-
-def test_every_code_of_the_module_has_a_text_in_both_languages(check_error_codes):
-    check_error_codes(module)
+def test_an_image_is_refused_only_with_a_refusal_code():
+    code = sorted(IMAGE_REFUSAL_CODES)[0]
+    assert ImageRefused(code).code == code
+    with pytest.raises(ValueError):
+        ImageRefused("not_a_refusal")

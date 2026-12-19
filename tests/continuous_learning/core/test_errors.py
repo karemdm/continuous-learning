@@ -1,8 +1,21 @@
 """Tests of core.errors."""
 
+import inspect
+import re
+from types import ModuleType
+
 import pytest
 
-from continuous_learning.core import errors, errors_data, errors_labels
+from continuous_learning.core import (
+    errors,
+    errors_archive,
+    errors_data,
+    errors_install,
+    errors_jobs,
+    errors_labels,
+    errors_ml,
+    errors_projects,
+)
 from continuous_learning.core.errors import AppError, choose_plurals, message, texts
 from continuous_learning.data.export.plan import EXPORT_DATASET
 from continuous_learning.data.importing.jobs import IMPORT_IMAGES
@@ -11,6 +24,16 @@ from continuous_learning.ml.embeddings.embed import EMBED
 from continuous_learning.ml.learning.learn import LEARN
 from continuous_learning.ml.versions.model_export import EXPORT
 from continuous_learning.ml.versions.promote import APPLY
+
+ERROR_MODULES = (
+    errors_archive,
+    errors_data,
+    errors_install,
+    errors_jobs,
+    errors_labels,
+    errors_ml,
+    errors_projects,
+)
 
 
 def test_texts_give_a_copy_of_all_the_texts_of_a_language():
@@ -176,3 +199,15 @@ def test_a_value_given_per_language_is_written_in_the_language_of_the_message():
     assert "Training steps" in message("family_params_invalid", params, "en")
     pt = message("family_params_invalid", params, "pt")
     assert "Passos de treino" in pt and "ano-dinomaly" not in pt
+
+
+@pytest.mark.parametrize("module", ERROR_MODULES, ids=lambda module: module.__name__.rsplit(".", 1)[-1])
+def test_every_error_module_defines_app_errors_whose_codes_have_texts_in_both_languages(module: ModuleType):
+    classes = [
+        item for _, item in inspect.getmembers(module, inspect.isclass) if item.__module__ == module.__name__
+    ]
+    assert classes and all(issubclass(item, AppError) for item in classes)
+    codes = re.findall(r'super\(\).__init__\(\s*"([a-z_]+)"', inspect.getsource(module))
+    assert codes
+    for lang in ("pt", "en"):
+        assert all(f"error.{code}" in texts(lang) for code in codes)

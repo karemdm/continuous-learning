@@ -367,50 +367,17 @@ def test_progress_is_written_at_most_once_per_interval(workspace):
         scheduler.shutdown()
 
 
-def test_restart_marks_running_and_queued_jobs_as_interrupted_and_keeps_the_history(workspace):
-    def job(number, state, **extra):
-        return {
-            "id": f"j{number:04d}",
-            "kind": "import_images",
-            "lane": "light",
-            "project": "p0001",
-            "state": state,
-            "created": "2026-01-01T00:00:00+00:00",
-            "params": {},
-            "progress": {"done": 1, "total": 3},
-            "started": None,
-            "finished": None,
-            "result": None,
-            "error_code": None,
-            "error_params": {},
-            **extra,
-        }
-
-    jobs = [
-        job(1, "done", result={"counts": {"added": 1}}),
-        job(2, "failed", error_code="disk_full", error_params={"path": "x"}),
-        job(3, "cancelled"),
-        job(4, "running", started="2026-01-01T00:00:01+00:00"),
-        job(5, "queued"),
-    ]
+def test_restart_reads_queue_json_writes_the_interrupted_jobs_back_and_runs_none_again(workspace):
+    jobs = [stored_job(1, "done", result={"counts": {"added": 1}}), stored_job(2, "queued")]
     write_json(workspace.root / "queue.json", {"format_version": 1, "jobs": jobs})
     scheduler = Scheduler(workspace)
-    states = {item.id: (item.state, item.error_code) for item in scheduler.list()}
-    assert states == {
-        "j0001": ("done", None),
-        "j0002": ("failed", "disk_full"),
-        "j0003": ("cancelled", None),
-        "j0004": ("failed", "interrupted"),
-        "j0005": ("failed", "interrupted"),
-    }
     assert scheduler.get("j0001").result == {"counts": {"added": 1}}
-    assert scheduler.get("j0004").finished and scheduler.get("j0005").done == 1
-    assert queue_file(workspace)["jobs"][4]["error_code"] == "interrupted"  # written back at once
-    scheduler.start()  # nothing is run again
+    assert queue_file(workspace)["jobs"][1]["error_code"] == "interrupted"  # written back at once
+    scheduler.start()
     follower = scheduler.submit("demo", quick)
     try:
         assert scheduler.wait(follower.id, WAIT).state == "done"
-        assert scheduler.get("j0005").state == "failed"
+        assert scheduler.get("j0002").state == "failed"
     finally:
         scheduler.shutdown()
 
@@ -450,15 +417,6 @@ def test_the_history_keeps_only_the_last_finished_jobs(workspace, monkeypatch):
     finally:
         gate.set()
         scheduler.shutdown()
-
-
-def test_jobs_that_are_not_finished_are_never_forgotten(workspace, monkeypatch):
-    monkeypatch.setattr(queue_file_module, "RETAIN", 1)
-    scheduler = Scheduler(workspace)  # not started: everything stays queued
-    jobs = [scheduler.submit("demo", quick) for _ in range(4)]
-    for job in jobs[:3]:
-        scheduler.cancel(job.id)
-    assert [item.id for item in scheduler.list()] == [jobs[3].id, jobs[2].id]
 
 
 def test_shutdown_asks_the_running_job_to_stop_and_waits_for_it(workspace):

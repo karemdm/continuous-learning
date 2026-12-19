@@ -1,9 +1,13 @@
-from continuous_learning.core import errors_archive as module
+"""Tests of core.errors_archive."""
+
+from continuous_learning.core.errors import message
+from continuous_learning.core.errors_archive import ArchiveInvalid, ArchiveNewerFormat
 
 
-def test_every_class_of_the_module_is_an_app_error(check_error_classes):
-    check_error_classes(module)
-
-
-def test_every_code_of_the_module_has_a_text_in_both_languages(check_error_codes):
-    check_error_codes(module)
+def test_an_archive_error_hides_its_path_and_names_the_formats():
+    invalid = ArchiveInvalid("C:/private/p.zip")
+    assert invalid.public_params == {} and invalid.params["path"] == "C:/private/p.zip"
+    newer = ArchiveNewerFormat(3, 2)
+    assert newer.params == {"found": 3, "supported": 2}
+    for lang in ("pt", "en"):
+        assert "3" in message(newer.code, newer.params, lang)

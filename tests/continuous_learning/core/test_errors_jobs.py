@@ -1,9 +1,9 @@
-from continuous_learning.core import errors_jobs as module
+"""Tests of core.errors_jobs."""
+
+from continuous_learning.core.errors_jobs import JobFinished, TaskJobNotFound, TaskNameEmpty
 
 
-def test_every_class_of_the_module_is_an_app_error(check_error_classes):
-    check_error_classes(module)
-
-
-def test_every_code_of_the_module_has_a_text_in_both_languages(check_error_codes):
-    check_error_codes(module)
+def test_job_and_task_errors_carry_what_their_text_needs():
+    assert JobFinished("j0001", "done").params == {"job": "j0001", "state": "done"}
+    assert TaskJobNotFound(2, 5, 3).params == {"task": 2, "job": 5, "jobs": 3}
+    assert TaskNameEmpty().params == {}

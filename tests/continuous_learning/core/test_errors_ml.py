@@ -1,14 +1,5 @@
-from continuous_learning.core import errors_ml as module
 from continuous_learning.core.errors import message
 from continuous_learning.core.errors_ml import GroupsNotAvailable, ModelNotCurrent
-
-
-def test_every_class_of_the_module_is_an_app_error(check_error_classes):
-    check_error_classes(module)
-
-
-def test_every_code_of_the_module_has_a_text_in_both_languages(check_error_codes):
-    check_error_codes(module)
 
 
 def test_a_version_that_is_not_current_names_the_current_one_only_when_there_is_one():
