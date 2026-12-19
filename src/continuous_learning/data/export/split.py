@@ -385,15 +385,19 @@ def cover_classes(
         seed: the seed of the order of the units.
     """
     required = required_classes(counts)
+    held = {part: class_counts(item for unit in units for item in unit) for part, units in placed.items()}
     for name in required:
         for part in open_parts:
-            if class_counts(item for unit in placed[part] for item in unit)[name] > 0:
+            if held[part][name] > 0:
                 continue
             found = donor_unit(placed, name, part, set(required), seed)
             if found is not None:
                 source, unit = found
                 placed[source].remove(unit)
                 placed[part].append(unit)
+                moved = class_counts(unit)
+                held[source].subtract(moved)
+                held[part].update(moved)
 
 
 def donor_unit(

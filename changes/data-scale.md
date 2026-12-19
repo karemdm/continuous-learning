@@ -1,0 +1,1 @@
+- Splitting a dataset with many classes is faster, and a labelled CSV larger than 1 GB is refused instead of read whole.
