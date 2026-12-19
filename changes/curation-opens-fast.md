@@ -1,0 +1,1 @@
+- Curation opens faster on a large project: the health check lists the folders of the image store once instead of checking every file.

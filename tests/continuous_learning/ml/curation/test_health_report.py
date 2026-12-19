@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from continuous_learning.ml.curation.health import Thresholds, write_health
-from continuous_learning.ml.curation.health_report import build_health
+from continuous_learning.ml.curation.health_report import build_health, present_files
 
 GOOD = {
     "readable": True,
@@ -58,3 +58,12 @@ def test_findings_follow_the_thresholds_and_carry_the_measures_and_the_state(tmp
     assert build_health(images, TASKS, "p1", Thresholds(min_sharpness=1.0))["counts"]["blurry"] == 0
     assert data["thresholds"]["min_side"] == 64
     assert blurry["task"] == 2
+
+
+def test_present_files_lists_each_folder_once_and_skips_folders_and_missing_ones(tmp_path):
+    (tmp_path / "ab").mkdir()
+    (tmp_path / "ab" / "ab1.jpg").write_bytes(b"x")
+    (tmp_path / "ab" / "ab2.jpg").mkdir()  # a folder is not a file
+    wanted = [tmp_path / "ab" / "ab1.jpg", tmp_path / "ab" / "ab2.jpg", tmp_path / "ab" / "ab3.jpg"]
+    wanted.append(tmp_path / "cd" / "cd1.jpg")  # a folder that does not exist holds nothing
+    assert present_files(wanted) == {tmp_path / "ab" / "ab1.jpg"}
