@@ -26,7 +26,7 @@ from continuous_learning.labeling.classes.constants import (
     HISTORY_MAX,
     HUMAN,
 )
-from continuous_learning.labeling.classes.filters import cache_name, ensure_image_class_type
+from continuous_learning.labeling.classes.filters import ensure_image_class_type
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects import project_models as projects_module
 from continuous_learning.projects.image_records import ImageRecord
@@ -370,8 +370,6 @@ def test_a_type_without_image_classes_takes_no_class(labels, projects, classes, 
         labels.get(pid, ids[0])  # this project has no classification type
     with pytest.raises(TypeNotAvailable):
         ensure_image_class_type("segmentation")
-    assert cache_name("classification") == "labels.index.json"
-    assert cache_name("anomaly") == "labels.anomaly.index.json"
 
 
 def test_clearing_a_type_with_no_block_writes_nothing(labels, two_types):

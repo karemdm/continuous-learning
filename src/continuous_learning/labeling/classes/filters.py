@@ -12,7 +12,6 @@ from continuous_learning.labeling.boxes.status import STATUSES
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
     BOX_TYPES,
-    CACHE_FILE,
     CLASS_FILTER_MAX,
     CLASSIFIER_TYPES,
     IMAGE_CLASS_TYPES,
@@ -35,7 +34,6 @@ from continuous_learning.labeling.shapes.shapes import (
     mask_paths,
 )
 from continuous_learning.projects.image_records import ImageRecord
-from continuous_learning.projects.project_models import CLASSIFICATION
 
 
 def ensure_image_class_type(annotation_type: str) -> None:
@@ -282,19 +280,6 @@ def useful_rank(
         return 2, after
     position = place.get(record.id)
     return (1, after) if position is None else (0, position)
-
-
-def cache_name(annotation_type: str) -> str:
-    """Give the name of the file where the index of an annotation type is saved.
-
-    Args:
-        annotation_type: the annotation type id.
-
-    Returns:
-        ``labels.index.json`` for ``classification`` (the name the released versions use), else
-        ``labels.<type>.index.json``.
-    """
-    return CACHE_FILE if annotation_type == CLASSIFICATION else f"labels.{annotation_type}.index.json"
 
 
 def derive_support(entries: Iterable[LabelEntry], include_batch_accepted: bool = False) -> dict[str, str]:

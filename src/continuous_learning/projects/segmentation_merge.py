@@ -34,6 +34,7 @@ from continuous_learning.core.storage import (
     utc_now,
     write_json,
 )
+from continuous_learning.projects.data_changes import index_name
 from continuous_learning.projects.project_models import name_key
 
 LOGGER = logging.getLogger(__name__)
@@ -356,7 +357,7 @@ def migrate(project_dir: Path, data: JsonObject) -> JsonObject:
         both += 1 if all(name in blocks for name in OLD_TYPES) else 0
         write_json(path, new)
     for name in (*OLD_TYPES, SEGMENTATION):
-        (project_dir / f"labels.{name}.index.json").unlink(missing_ok=True)
+        (project_dir / index_name(name)).unlink(missing_ok=True)
     lines = log_lines(data, both)
     append_log(project_dir, lines)
     for line in lines:
