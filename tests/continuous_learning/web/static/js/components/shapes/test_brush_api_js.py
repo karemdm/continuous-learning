@@ -112,6 +112,21 @@ def test_the_hud_names_the_class_and_its_digit_and_follows_what_is_selected():
 
 
 @needs_node
+def test_a_selected_mask_is_named_with_its_number_in_the_shapes_list_not_the_key_of_its_class():
+    over = "{ digitOf: () => 1, selected: () => globalThis.chosen ?? null }"
+    found = run(
+        """
+        shapes.push({ id: "m1", kind: "mask", class_id: "c1" }, { id: "m2", kind: "mask", class_id: "c1" });
+        api.setTool("brush");
+        globalThis.chosen = shapes[1];
+        return api.hud(false).params.name;
+        """,
+        over,
+    )
+    assert found == "cat ui.boxes.shapes.number"
+
+
+@needs_node
 def test_the_counter_adds_the_pen_state_when_focused_and_the_alt_hint_only_off_touch():
     found = run("""
     api.setTool("brush");
