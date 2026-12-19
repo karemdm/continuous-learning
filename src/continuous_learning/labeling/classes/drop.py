@@ -12,6 +12,7 @@ from dataclasses import replace
 from functools import partial
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.classes.constants import IMAGE_CLASS_TYPES
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.projects.project_models import Project, require_type
 
@@ -199,8 +200,8 @@ class SuggestionDrops(LabelStore):
         """Remove the pending suggestions whose class the project no longer has, in every annotation type.
 
         Deleting a class takes its suggestions with it; this clears the ones a class deleted without them
-        left behind. The images are found from the index, by the class of their first suggestion (the only
-        one of a class of the whole image); labels never change.
+        left behind. Labels never change. For a class of the whole image the index tells the images (it holds
+        their one suggestion); for objects it holds only the first, so every image with a suggestion is read.
 
         Args:
             project: the project.
@@ -215,6 +216,10 @@ class SuggestionDrops(LabelStore):
         changed = 0
         for annotation_type in project.types:
             known = frozenset(item.id for item in project.classes_of(annotation_type))
+            gone = partial(of_unknown_class, known)
+            if annotation_type not in IMAGE_CLASS_TYPES:
+                changed += self._drop_where(project.id, annotation_type, gone)
+                continue
             with self.projects.lock(project.id):
                 entries = self._index(project.id, annotation_type).entries
                 waiting = [
@@ -223,7 +228,6 @@ class SuggestionDrops(LabelStore):
                     if entry.suggested is not None and entry.suggested not in known
                 ]
             if waiting:
-                gone = partial(of_unknown_class, known)
                 changed += self._drop_where(project.id, annotation_type, gone, waiting)
         return changed
 

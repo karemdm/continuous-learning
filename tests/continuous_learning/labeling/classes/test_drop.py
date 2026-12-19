@@ -174,3 +174,14 @@ def test_suggested_boxes_of_a_class_deleted_without_them_are_cleared(labels, pro
     assert labels.drop_unknown_classes(projects.get(pid)) == 1
     left = labels.get(pid, ids[0], annotation_type=DETECTION).suggestions
     assert [item["class"] for item in left] == ["c002"]
+
+
+def test_a_later_suggested_box_of_a_deleted_class_is_cleared(labels, projects, classes):
+    pid, ids = typed_project(projects, classes, DETECTION)
+    cell = {"class": "c001", "bbox": [0.1, 0.1, 0.2, 0.2], "score": 0.8, "level": "likely"}
+    dust = {"class": "c002", "bbox": [0.5, 0.5, 0.2, 0.2], "score": 0.8, "level": "likely"}
+    labels.suggest_boxes_many(pid, [(ids[0], {"boxes": [dust, cell], "model": 2, "run": "j2"})])
+    classes.delete(pid, "c001", annotation_type=DETECTION)
+    assert labels.drop_unknown_classes(projects.get(pid)) == 1
+    left = labels.get(pid, ids[0], annotation_type=DETECTION).suggestions
+    assert [item["class"] for item in left] == ["c002"]
