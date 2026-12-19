@@ -82,3 +82,34 @@ def test_redo_makes_again_what_undo_took_back_until_a_new_change():
     ]
     assert shown["forgot"] is False  # a new change forgets what could be redone
     assert shown["none"] is None
+
+
+@needs_node
+def test_a_batch_accept_is_undone_by_ctrl_z_or_by_its_message_once_and_never_redone():
+    shown = dom_run(
+        MODULE,
+        """
+        const sent = [];
+        globalThis.fetch = async (url, init = {}) => {
+          sent.push([url, init.body ? JSON.parse(init.body) : null]);
+          return { ok: true, status: 200, json: async () => ({ undone: 2, skipped: [] }), headers: new Headers() };
+        };
+        const session = mod.createLabelSession({ projectId: "p1", onSave() {}, onSettled() {} });
+        session.remember("a", { rev: 1, classId: null });
+        const written = [{ image_id: "a", rev: 2 }, { image_id: "b", rev: 5 }];
+        session.keepBatch(written);
+        session.drop(["a"]);
+        const kept = [session.canUndo(), session.cached("a") === undefined];
+        const undone = await session.undo();
+        const again = await session.undoBatch(written);  // the Undo of its message after Ctrl + Z: nothing
+        session.keepBatch(written);
+        const byMessage = await session.undoBatch(written);
+        return { kept, undone: [undone.status, undone.undone, undone.batch === written], again,
+          byMessage: byMessage.status, sent: sent.map(([url, body]) => [url, body.images.length]),
+          redo: session.canRedo(), left: session.canUndo() };
+        """,
+    )
+    assert shown["kept"] == [True, True]
+    assert shown["undone"] == ["ok", 2, True] and shown["again"] is None and shown["byMessage"] == "ok"
+    assert shown["sent"] == [["/api/projects/p1/types/classification/suggestions/undo-likely", 2]] * 2
+    assert shown["redo"] is False and shown["left"] is False  # a batch is never redone

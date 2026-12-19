@@ -1,0 +1,1 @@
+- Label: "Accept as they are" closes with a message that has Undo, and Ctrl + Z takes the whole batch back; the sample has keys (1 right, 2 wrong, arrows), a "Mark the others right" button and a size that follows the batch.

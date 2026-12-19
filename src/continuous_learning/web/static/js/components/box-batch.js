@@ -2,11 +2,12 @@
  * "Accept the likely" of the Label screen of boxes: the dialog that accepts every Likely
  * suggested box of the scope as it is, after a person checked a sample.
  *
- * The dialog counts the boxes and images, opens a seeded sample of 30 boxes (class by class, cropped from the image)
- * that the person marks right or wrong, and says how rare the wrong ones may still be ("30 of 30 right: up to about
- * 1 in 10 may still be wrong", the `k` comes from the core). Then "Accept as they are" queues a light job (progress,
- * Cancel); the boxes become `accepted_batch`, which is not an example, unless the person ticks "Also use as examples".
- * Images the job could not write are listed with the reason. Nothing is ever called safe.
+ * The dialog counts the boxes and images, opens a seeded sample (a third of the batch, from 10 up to 30 boxes, class by
+ * class, cropped from the image) that the person marks right or wrong, with the mouse or the keys (1 right, 2 wrong,
+ * arrows to move), and says how rare the wrong ones may still be ("30 of 30 right: up to about 1 in 10 may still be
+ * wrong", the `k` comes from the core). Then "Accept as they are" queues a light job (progress, Cancel); the boxes
+ * become `accepted_batch`, which is not an example, unless the person ticks "Also use as examples". Images the job
+ * could not write are listed with the reason, with an Undo that takes the batch back. Nothing is ever called safe.
  *
  * The same dialog serves the segmentation type (`shaped`): the sample is of masks and regions, each crop shows the
  * pixels of the suggestion tinted over the image, the words say masks, and there is no "Also use as examples" (masks
@@ -23,7 +24,8 @@ import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { scopeQuery } from "./scope-bar.js";
 
-const SAMPLE = 30;
+const SAMPLE = 30;  // the most a sample shows
+const SAMPLE_MIN = 10;  // the fewest, when the batch has that many
 const PAD = 0.16;  // how much of the box size shows around it on each side in a crop
 const CROP = 144;  // the width of a crop, in CSS pixels
 const TINT = [255, 64, 160];  // the colour the pixels of a sampled mask are tinted with
@@ -112,6 +114,15 @@ function wholeOf(item) {
 }
 
 /**
+ * Choose how many suggestions the sample shows: a third of the batch, from 10 up to 30 (never more than there are).
+ * @param {number} count - the Likely suggestions of the batch.
+ * @returns {number} the size of the sample.
+ */
+export function sampleSize(count) {
+  return Math.min(count, Math.max(SAMPLE_MIN, Math.min(SAMPLE, Math.ceil(count / 3))));
+}
+
+/**
  * Group the reasons of the skipped images into one line each.
  * @param {Array<{image_id: string, code: string}>} skipped - the images the job could not write.
  * @returns {string[]} lines such as "3 x This image changed".
@@ -132,12 +143,12 @@ function reasonLines(skipped) {
 function createState(options) {
   const { scope, likely, shaped, whole } = options;
   const own = whole ? "ui.boxbatch.class." : shaped ? "ui.maskbatch." : "ui.boxbatch.";  // the words that name the thing; the rest is shared
-  const s = { ...options, own, query: new URLSearchParams(scope ? scopeQuery(scope) : {}), marks: new Map(), running: false, boundTimer: null, sampled: 0, written: false, closing: new AbortController(), dialog: null };
+  const s = { ...options, own, query: new URLSearchParams(scope ? scopeQuery(scope) : {}), marks: new Map(), cards: [], running: false, boundTimer: null, sampled: 0, result: null, undone: false, closing: new AbortController(), dialog: null };
   s.sampleHost = el("div", { class: "batch-sample", hidden: true });
   s.verdict = el("p", { class: "batch-verdict", role: "status", "aria-live": "polite" });
   s.example = el("input", { type: "checkbox", id: "batch-example" });
   const exampleRow = el("div", { class: "batch-example" }, el("span", { class: "batch-example-line" }, s.example, el("label", { for: "batch-example", text: t("ui.boxbatch.example") })), el("p", { class: "muted", text: t("ui.boxbatch.example_hint") }));
-  s.openSample = el("button", { type: "button", class: "btn btn-primary", text: t(`${own}sample`, { count: Math.min(SAMPLE, likely.boxes) }), onclick: () => drawSample(s) });
+  s.openSample = el("button", { type: "button", class: "btn btn-primary", text: t(`${own}sample`, { count: sampleSize(likely.boxes) }), onclick: () => drawSample(s) });
   s.progress = el("div", { class: "batch-progress", hidden: true });
   s.form = el(
     "div",
@@ -208,6 +219,42 @@ function mark(s, place, right, card) {
 }
 
 /**
+ * Mark every sampled box not marked yet as right.
+ * @param {Object} s - the state of the dialog.
+ */
+function markRest(s) {
+  s.cards.forEach((card, place) => {
+    if (!s.marks.has(place)) {
+      mark(s, place, true, card);
+    }
+  });
+}
+
+/**
+ * The keys of the sample: 1 marks the focused card right, 2 wrong (then the next card takes the focus); the arrows
+ * move between the cards.
+ * @param {Object} s - the state of the dialog.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onSampleKey(s, event) {
+  const place = s.cards.indexOf(event.target.closest?.(".batch-card"));
+  if (place < 0 || event.ctrlKey || event.metaKey || event.altKey) {
+    return;
+  }
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (event.key === "1" || event.key === "2") {
+    mark(s, place, event.key === "1", s.cards[place]);
+    s.cards[Math.min(place + 1, s.cards.length - 1)].focus();
+  } else if (step !== undefined) {
+    s.cards[Math.min(Math.max(place + step, 0), s.cards.length - 1)].focus();
+  } else {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+/**
  * Draw one card of the sample: the crop, the class and the two buttons.
  * @param {Object} s - the state of the dialog.
  * @param {Object} item - the sampled box.
@@ -215,7 +262,7 @@ function mark(s, place, right, card) {
  * @returns {HTMLElement} the card.
  */
 function cardOf(s, item, place) {
-  const card = el("li", { class: "batch-card" });
+  const card = el("li", { class: "batch-card", tabindex: "0" });
   const right = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-pressed": "false", text: t("ui.boxbatch.right"), onclick: () => mark(s, place, true, card) });
   const wrong = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-pressed": "false", text: t("ui.boxbatch.wrong"), onclick: () => mark(s, place, false, card) });
   right.dataset.right = "true";
@@ -235,7 +282,7 @@ async function drawSample(s) {
   try {
     const params = new URLSearchParams(s.query);
     params.set("level", "likely");
-    params.set("n", String(SAMPLE));
+    params.set("n", String(sampleSize(s.likely.boxes)));
     params.set("seed", String(Math.floor(Math.random() * 1_000_000)));
     const out = await api(`${s.base}/suggestions/sample?${params}`, { quiet: true });
     s.marks.clear();
@@ -243,10 +290,16 @@ async function drawSample(s) {
     const drawn = s.shaped ? out.masks : out.boxes;
     s.sampled = drawn.length;
     s.sampleHost.hidden = false;
+    s.cards = drawn.map((item, place) => cardOf(s, item, place));
+    const grid = el("ul", { class: "batch-grid" }, ...s.cards);
+    grid.addEventListener("keydown", (event) => onSampleKey(s, event));
+    const rest = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.boxbatch.rest_right"), onclick: () => markRest(s) });
     s.sampleHost.replaceChildren(
-      el("p", { class: "muted", text: drawn.length === 0 ? t(`${s.own}sample_empty`) : t(`${s.own}sample_note`, { count: drawn.length }) }),
-      el("ul", { class: "batch-grid" }, ...drawn.map((item, place) => cardOf(s, item, place))),
+      el("p", { class: "muted", text: drawn.length === 0 ? t(`${s.own}sample_empty`) : `${t(`${s.own}sample_note`, { count: drawn.length })} ${t("ui.boxbatch.keys")}` }),
+      grid,
+      ...(drawn.length === 0 ? [] : [rest]),
     );
+    s.cards[0]?.focus();
     await paintVerdict(s);
   } catch (error) {
     s.sampleHost.hidden = false;
@@ -267,13 +320,69 @@ function showEnd(s, job) {
     return;
   }
   const result = job.result ?? {};
-  const text = t(result.cancelled ? `${s.own}stopped` : `${s.own}done`, { boxes: formatNumber(result.accepted ?? 0), images: formatNumber(result.images ?? 0) });
+  const written = result.written ?? [];
+  s.result = written.length > 0 ? result : null;
+  if (written.length > 0 && !result.cancelled && (result.skipped ?? []).length === 0 && s.closeWhenDone) {
+    s.dialog.close();  // the screen says it with a message that has Undo
+    return;
+  }
+  const text = batchDoneText(s.own, result);
   const skipped = result.skipped ?? [];
   s.progress.replaceChildren(el("p", { role: "status", text }));
   if (skipped.length > 0) {
     s.progress.append(el("p", { class: "muted", text: t("ui.boxbatch.skipped", { count: skipped.length }) }), el("ul", { class: "refused-list" }, ...reasonLines(skipped).map((line) => el("li", { text: line }))));
   }
-  s.written = s.written || (result.accepted ?? 0) > 0;
+  if (written.length > 0) {
+    s.progress.append(el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.label.undo"), onclick: (event) => undoFromEnd(s, event.currentTarget) }));
+  }
+}
+
+/**
+ * Say what a finished batch did: how many boxes (or images) were accepted, or how many before a stop.
+ * @param {string} own - the prefix of the words of the kind (`ui.boxbatch.`, `ui.maskbatch.`, `ui.boxbatch.class.`).
+ * @param {Object} result - the result of the job.
+ * @returns {string} the sentence.
+ */
+export function batchDoneText(own, result) {
+  return t(result.cancelled ? `${own}stopped` : `${own}done`, { boxes: formatNumber(result.accepted ?? 0), images: formatNumber(result.images ?? 0) });
+}
+
+/**
+ * Take back what a batch accept wrote: each image is pending review again, unless it changed since.
+ * @param {string} base - the type path of the project.
+ * @param {Array<{image_id: string, rev: number}>} written - the images the batch wrote (`written` of the job result).
+ * @returns {Promise<{undone: number, skipped: Array<{image_id: string, code: string}>}>} what was taken back.
+ */
+export function undoBatch(base, written) {
+  return api(`${base}/suggestions/undo-likely`, { method: "POST", body: { images: written }, quiet: true });
+}
+
+/**
+ * Say how an undo of a batch went: how many images are pending review again and how many changed since.
+ * @param {{undone: number, skipped: Array}} out - the answer of `undoBatch`.
+ * @returns {string} the sentence.
+ */
+export function undoneText(out) {
+  const back = t("ui.boxbatch.undone", { count: formatNumber(out.undone) });
+  return out.skipped.length === 0 ? back : `${back} ${t("ui.boxbatch.undo_kept", { count: formatNumber(out.skipped.length) })}`;
+}
+
+/**
+ * The Undo of the end of the dialog: take the batch back and say how it went.
+ * @param {Object} s - the state of the dialog.
+ * @param {HTMLButtonElement} button - the Undo button.
+ * @returns {Promise<void>} resolves when the answer is on screen.
+ */
+async function undoFromEnd(s, button) {
+  button.disabled = true;
+  try {
+    const out = await undoBatch(s.base, s.result.written);
+    s.progress.replaceChildren(el("p", { role: "status", text: undoneText(out) }));
+    s.undone = true;
+  } catch (error) {
+    button.disabled = false;
+    s.progress.append(el("p", { class: "notice notice-error", role: "alert", text: errorText(error) }));
+  }
 }
 
 /**
@@ -355,8 +464,8 @@ async function accept(s) {
 function onClose(s) {
   window.clearTimeout(s.boundTimer);
   s.closing.abort();
-  if (s.written) {
-    s.onDone();
+  if (s.result !== null) {
+    s.onDone(s.result, s.undone);
   }
 }
 
@@ -370,12 +479,15 @@ function onClose(s) {
  * @param {boolean} [options.shaped] - true for the segmentation type (masks and regions).
  * @param {boolean} [options.whole] - true for a type of a class of the whole image (one suggestion per image).
  * @param {Function} options.className - gives the name of a class by its id.
- * @param {Function} options.onDone - called when the dialog closes after the job wrote some boxes (the screen
- *   starts again from what is stored).
+ * @param {Function} options.onDone - called when the dialog closes after the job wrote some boxes, with the result of
+ *   the job (`accepted`, `images`, `written`) and true when the end of the dialog took it back (the screen reads again
+ *   what is stored).
+ * @param {boolean} [options.closeWhenDone] - true: a job that wrote everything closes the dialog at once (the screen
+ *   says it, with an Undo); false: the end stays in the dialog.
  * @returns {{element: HTMLDialogElement, close: Function}} the dialog.
  */
-export function openBoxBatch({ base, scope, likely, className, onDone, shaped = false, whole = false }) {
-  const s = createState({ base, scope, likely, className, onDone, shaped, whole });
+export function openBoxBatch({ base, scope, likely, className, onDone, shaped = false, whole = false, closeWhenDone = false }) {
+  const s = createState({ base, scope, likely, className, onDone, shaped, whole, closeWhenDone });
   s.dialog = openDialog({
     title: t(`${s.own}title`),
     body: s.body,

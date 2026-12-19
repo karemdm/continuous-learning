@@ -4,7 +4,7 @@ from continuous_learning.core.errors_ml import NoSuggestion
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.boxes.accept import job_kind, pending_pool, run_accept_likely
+from continuous_learning.labeling.boxes.accept import job_kind, pending_pool, run_accept_likely, undo_accepted
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
@@ -79,6 +79,11 @@ def test_the_likely_boxes_of_the_scope_are_accepted_as_a_batch_and_the_uncertain
     assert box["source"] == "accepted_batch" and not box.get("use_as_example")
     assert len(labels.get(pid, ids[0], annotation_type="detection").suggestions) == 1  # Uncertain stays
     assert accepted(labels, pid, ids[2]) == []  # outside the scope
+    written = [(item["image_id"], item["rev"]) for item in result["written"]]
+    back = undo_accepted(labels, pid, "detection", written)
+    assert back == {"undone": 2, "skipped": []} and accepted(labels, pid, ids[0]) == []
+    pending = labels.get(pid, ids[0], annotation_type="detection")
+    assert len(pending.suggestions) == 2  # the Likely box is back
 
 
 def test_the_explicit_opt_in_makes_the_boxes_examples(kit):
@@ -138,6 +143,14 @@ def test_the_likely_class_of_whole_images_is_accepted_as_a_batch(tmp_path):
         assert (done["accepted"], done["images"], done["skipped"]) == (2, 2, [])
         assert labels.get(pid, ids[0]).class_label.source == "accepted_batch"
         assert labels.get(pid, ids[1]).class_label is None
+        assert [item["image_id"] for item in done["written"]] == [ids[0], ids[2]]
+        labels.set_class(pid, ids[2], "c001", rev=done["written"][1]["rev"])  # changed since: kept
+        written = [(item["image_id"], item["rev"]) for item in done["written"]]
+        back = undo_accepted(labels, pid, "classification", written)
+        assert back == {"undone": 1, "skipped": [{"image_id": ids[2], "code": "label_conflict"}]}
+        again = labels.get(pid, ids[0])
+        assert again.class_label is None and again.suggestions  # pending review again
+        assert labels.get(pid, ids[2]).class_label.class_id == "c001"
         assert job_kind("classification") == "class_accept_likely"
         assert (job_kind("detection"), job_kind("segmentation")) == (
             "box_accept_likely",

@@ -386,3 +386,8 @@ def test_the_likely_classes_of_a_scope_are_counted_sampled_and_accepted_as_a_bat
     label = client.get(f"/api/projects/{project}/{TYPE}/labels/{ids[0]}").json()
     assert label["source"] == "accepted_batch"
     assert client.get(f"{base}/summary").json()["images"] == {"likely": 0, "uncertain": 1}
+    assert client.post(f"{base}/undo-likely", json={"images": []}).status_code == 422
+    back = client.post(f"{base}/undo-likely", json={"images": done["result"]["written"]})
+    assert back.status_code == 200 and back.json() == {"undone": 2, "skipped": []}
+    pending = client.get(f"{base}/summary").json()["images"]
+    assert pending == {"likely": 2, "uncertain": 1}  # pending review again

@@ -7,7 +7,8 @@ one mask object per connected part) and never examples, and so is the suggested 
 (it teaches only when the project counts batch-accepted labels). One image is one atomic write
 (``Labels.review``); an image that cannot be written (it changed meanwhile, a class is marked "not here") is
 skipped and listed with its reason, and the others go on. A cancel stops between two images and keeps what was
-written.
+written. The result lists the images written with their new revision, so the batch can be undone image by
+image (``undo_accepted``) while nobody changed them since.
 """
 
 from collections.abc import Sequence
@@ -79,11 +80,11 @@ def run_accept_likely(
         context: the job context.
 
     Returns:
-        ``{accepted, images, skipped: [{image_id, code}], cancelled}``.
+        ``{accepted, images, written: [{image_id, rev}], skipped: [{image_id, code}], cancelled}``.
     """
     pool = pending_pool(labels, project_id, annotation_type, only)
     accepted = 0
-    images = 0
+    written: list[JsonObject] = []
     skipped: list[JsonObject] = []
     for done, (image_id, suggestions) in enumerate(pool):
         if context.cancelled():
@@ -94,7 +95,7 @@ def run_accept_likely(
             continue
         try:
             record = labels.get(project_id, image_id, annotation_type=annotation_type)
-            labels.review(
+            after = labels.review(
                 project_id,
                 image_id,
                 record.rev,
@@ -108,6 +109,39 @@ def run_accept_likely(
             skipped.append({"image_id": image_id, "code": error.code})
             continue
         accepted += len(likely)
-        images += 1
+        written.append({"image_id": image_id, "rev": after.rev})
     context.progress(len(pool), len(pool))
-    return {"accepted": accepted, "images": images, "skipped": skipped, "cancelled": context.cancelled()}
+    return {
+        "accepted": accepted,
+        "images": len(written),
+        "written": written,
+        "skipped": skipped,
+        "cancelled": context.cancelled(),
+    }
+
+
+def undo_accepted(
+    labels: Labels, project_id: str, annotation_type: str, written: Sequence[tuple[str, int]]
+) -> JsonObject:
+    """Take back a batch accept: each image it wrote is pending review again, unless it changed since.
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type.
+        written: ``(image_id, rev)`` of each image the batch wrote, with the revision it left.
+
+    Returns:
+        ``{undone, skipped: [{image_id, code}]}``: an image changed since (or no longer listed) is skipped
+        with the reason and keeps its label.
+    """
+    undone = 0
+    skipped: list[JsonObject] = []
+    for image_id, rev in written:
+        try:
+            labels.undo_review(project_id, image_id, rev, annotation_type=annotation_type)
+        except AppError as error:
+            skipped.append({"image_id": image_id, "code": error.code})
+            continue
+        undone += 1
+    return {"undone": undone, "skipped": skipped}

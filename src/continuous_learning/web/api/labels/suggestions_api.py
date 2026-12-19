@@ -10,7 +10,7 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import SuggestionsNotOrphaned
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import LIGHT
-from continuous_learning.labeling.boxes.accept import job_kind, run_accept_likely
+from continuous_learning.labeling.boxes.accept import job_kind, run_accept_likely, undo_accepted
 from continuous_learning.labeling.boxes.batch import (
     SAMPLE_DEFAULT,
     SAMPLE_MAX,
@@ -50,6 +50,8 @@ from continuous_learning.web.api.labels.suggestion_schemas import (
     MaskSampleOut,
     ReviewSet,
     SuggestionOut,
+    UndoLikelyIn,
+    UndoLikelyOut,
 )
 from continuous_learning.web.api.labels.suggestion_views import (
     box_suggestion_out,
@@ -218,7 +220,8 @@ def accept_likely(
 
     Returns:
         The queued ``box_accept_likely`` (``mask_accept_likely``, ``class_accept_likely``) job; its result has
-        ``accepted``, ``images`` and ``skipped`` (images that could not be written, with the reason). 404
+        ``accepted``, ``images``, ``written`` (each image with the revision the batch left, what
+        ``undo-likely`` takes back) and ``skipped`` (images that could not be written, with the reason). 404
         ``task_not_found`` for a task the project lacks, 422 ``invalid_request`` for a ``job`` without a
         ``task`` or ``use_as_example`` for a type that is not of boxes.
     """
@@ -235,6 +238,27 @@ def accept_likely(
     if body.job is not None:
         params["job"] = body.job
     return job_out(scheduler.submit(job_kind(annotation_type), run, project_id, params, lane=LIGHT))
+
+
+@router.post(TYPE_PATH + "/suggestions/undo-likely", dependencies=[AfterLabelWrite])
+def undo_likely(
+    project_id: str, annotation_type: str, body: UndoLikelyIn, labels: LabelsDep
+) -> UndoLikelyOut:
+    """Take back a batch accept: every image it wrote is pending review again, unless it changed since.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        body: the images the batch wrote (``written`` of the job result), each with the revision it left.
+        labels: the label store.
+
+    Returns:
+        ``undone`` and ``skipped``: an image changed since keeps its label and is listed with the reason
+        (``label_conflict``, ``nothing_to_undo``, ``image_not_found``).
+    """
+    require_scope_type(annotation_type)
+    written = [(item.image_id, item.rev) for item in body.images]
+    return UndoLikelyOut.model_validate(undo_accepted(labels, project_id, annotation_type, written))
 
 
 @router.get(TYPE_PATH + "/suggestions/{image_id}")

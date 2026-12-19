@@ -12,7 +12,7 @@ import { DONT_KNOW } from "../provenance-chip.js";
 import { checkChanged, confirmCheck, isChecking } from "../label-check.js";
 import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js";
 import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
-import { refreshSummary, scheduleSummary, shiftReview } from "./label-review.js";
+import { batchUndone, refreshSummary, scheduleSummary, shiftReview } from "./label-review.js";
 import { q } from "./label-state.js";
 
 /**
@@ -374,6 +374,10 @@ export async function undo(s) {
   }
   if (outcome === null) {
     showToast(t("ui.label.undo.nothing"));
+    return;
+  }
+  if (outcome.batch) {
+    batchUndone(s, outcome);
     return;
   }
   if (outcome.status === "ok" && outcome.review) {

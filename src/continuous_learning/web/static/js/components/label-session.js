@@ -13,6 +13,7 @@
 
 import { ApiError, api } from "../shell/api.js";
 import { CLASSIFICATION, typePath } from "../shell/types.js";
+import { undoBatch } from "./box-batch.js";
 
 const UNDO_MAX = 50;
 
@@ -76,6 +77,7 @@ function fromStored(raw) {
  * @property {boolean} [review] - an answer to the suggestion.
  * @property {"accept"|"correct"|"reject"} [action] - the answer.
  * @property {string|null} [classId] - the class chosen instead, for `correct`.
+ * @property {Array<{image_id: string, rev: number}>} [batch] - the images an "Accept as they are" wrote.
  */
 
 /**
@@ -272,6 +274,23 @@ async function forgetRejections(state, imageId, classId, restore) {
 }
 
 /**
+ * Take back an "Accept as they are": its images are pending review again (those changed since keep their label).
+ * @param {SessionState} state - the session.
+ * @param {Array<{image_id: string, rev: number}>} written - the images the batch wrote.
+ * @returns {Promise<Object>} `{status: "ok", batch, undone, skipped}` or `{status: "error", batch, error}`.
+ */
+async function undoAccepted(state, written) {
+  for (const item of written) {
+    state.known.delete(item.image_id);  // their `rev` changes: read again when opened
+  }
+  try {
+    return { status: "ok", batch: written, ...(await undoBatch(state.base, written)) };
+  } catch (error) {
+    return { status: "error", batch: written, error };
+  }
+}
+
+/**
  * Take the last change off the undo stack and undo it.
  * @param {SessionState} state - the session.
  * @returns {Promise<Object>} the outcome plus `imageId` and `classId`, or `{status: "nothing"}` when there is nothing to undo.
@@ -280,6 +299,9 @@ async function undoLast(state) {
   const last = state.undoStack.pop();
   if (!last) {
     return { status: "nothing" };
+  }
+  if (last.batch) {
+    return undoAccepted(state, last.batch);  // a batch is never redone: a new sample decides again
   }
   const outcome = last.review ? await undoAnswer(state, last.imageId) : await writeLabel(state, last.imageId, last.before, false);
   if (outcome.status === "ok") {
@@ -313,8 +335,8 @@ async function redoLast(state) {
  * @param {string} [options.type] - the annotation type whose labels are written.
  * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error) as writes run.
  * @param {Function} options.onSettled - called when the queue is empty again (the page refreshes its counts).
- * @returns {Object} the session: `load`, `cached`, `changes`, `remember`, `write`, `undo`, `canUndo`, `redo` and
- *   `canRedo`.
+ * @returns {Object} the session: `load`, `cached`, `changes`, `remember`, `write`, `keepBatch`, `drop`, `undoBatch`,
+ *   `undo`, `canUndo`, `redo` and `canRedo`.
  */
 export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, onSettled }) {
   const state = { base: typePath(projectId, type), known: new Map(), undoStack: [], redoStack: [], tail: Promise.resolve(), pending: 0, changes: 0, onSave, onSettled };
@@ -374,6 +396,36 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
      */
     undo() {
       return enqueueJob(state, () => undoLast(state)).then((outcome) => (outcome.status === "nothing" ? null : outcome));
+    },
+    /**
+     * Keep an "Accept as they are" on the undo stack, so Ctrl + Z takes it back.
+     * @param {Array<{image_id: string, rev: number}>} written - the images the batch wrote.
+     */
+    keepBatch(written) {
+      redoStack.length = 0;
+      keepChange(state, { batch: written });
+    },
+    /**
+     * Forget the labels kept of some images: they changed under the screen and are read again when opened.
+     * @param {string[]} imageIds - the images.
+     */
+    drop(imageIds) {
+      for (const imageId of imageIds) {
+        known.delete(imageId);
+      }
+    },
+    /**
+     * Take back an "Accept as they are" kept on the undo stack (the Undo of its message).
+     * @param {Array<{image_id: string, rev: number}>} written - the images of the batch, as given to `keepBatch`.
+     * @returns {Promise<Object|null>} the outcome (see `undoAccepted`), or null when it was already undone.
+     */
+    undoBatch(written) {
+      const at = undoStack.findIndex((change) => change.batch === written);
+      if (at < 0) {
+        return Promise.resolve(null);
+      }
+      undoStack.splice(at, 1);
+      return enqueueJob(state, () => undoAccepted(state, written));
     },
     canUndo: () => undoStack.length > 0,
     /**
