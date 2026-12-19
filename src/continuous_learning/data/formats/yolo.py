@@ -34,6 +34,7 @@ from pathlib import Path
 
 from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.formats.box_scan import (
+    IMAGE_FILE_MAX,
     INVALID,
     SHAPE,
     UNKNOWN_CATEGORY,
@@ -65,9 +66,6 @@ LABELS = "labels"
 
 
 IMAGES = "images"
-
-
-LABEL_MAX = 64 * 1024 * 1024  # a label file larger than this is refused
 
 
 BOX_VALUES = 5  # class cx cy w h
@@ -216,7 +214,7 @@ def read_names(folders: list[Path]) -> tuple[list[str], str | None]:
     return [], None
 
 
-def label_path(image: Path, root: Path) -> list[Path]:
+def yolo_label_candidates(image: Path, root: Path) -> list[Path]:
     """Give where the label file of an image may be.
 
     Args:
@@ -253,7 +251,7 @@ def read_lines(file: Path) -> list[str]:
         BoxFileNotReadable: if the file is too large or not text.
     """
     try:
-        if file.stat().st_size > LABEL_MAX:
+        if file.stat().st_size > IMAGE_FILE_MAX:
             raise BoxFileNotReadable(str(file))
         text = file.read_text(encoding="utf-8-sig")
     except (OSError, ValueError) as error:
@@ -282,10 +280,10 @@ def polygon_box(tokens: Sequence[str], names: Sequence[str]) -> RawBox | str:
     if not all(math.isfinite(value) for value in values):
         return INVALID
     left, top = min(values[0::2]), min(values[1::2])
-    number = int(tokens[0])
-    if names and number >= len(names):
+    class_number = int(tokens[0])
+    if names and class_number >= len(names):
         return UNKNOWN_CATEGORY
-    name = names[number] if number < len(names) else tokens[0]
+    name = names[class_number] if class_number < len(names) else tokens[0]
     return RawBox(name, (left, top, max(values[0::2]) - left, max(values[1::2]) - top))
 
 
@@ -312,10 +310,10 @@ def parse_line(line: str, names: list[str], polygons_as_boxes: bool = False) -> 
         return INVALID
     if not all(math.isfinite(value) for value in (cx, cy, width, height)):
         return INVALID
-    number = int(tokens[0])
-    if names and number >= len(names):
+    class_number = int(tokens[0])
+    if names and class_number >= len(names):
         return UNKNOWN_CATEGORY
-    name = names[number] if number < len(names) else tokens[0]
+    name = names[class_number] if class_number < len(names) else tokens[0]
     return RawBox(name, (cx - width / 2, cy - height / 2, width, height))
 
 
@@ -344,7 +342,7 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
                 labels_seen += 1
             if file_name.startswith("._") or image.suffix.lower() not in EXTENSIONS:
                 continue
-            label = next((item for item in label_path(image, root) if item.is_file()), None)
+            label = next((item for item in yolo_label_candidates(image, root) if item.is_file()), None)
             entry = ImageBoxes(Candidate(image, image.name, str(image.parent)))
             if label is None:
                 background.append(entry)
@@ -405,8 +403,8 @@ def parse_seg_line(line: str, names: list[str], position: int) -> RawShape | str
     ring = relative_ring(numbers, (1, 1))
     if ring is None:
         return SHAPE_INVALID
-    number = int(tokens[0])
-    name = names[number] if number < len(names) else tokens[0]
+    class_number = int(tokens[0])
+    name = names[class_number] if class_number < len(names) else tokens[0]
     return RawShape(name, RINGS, (ring,), (float(position),))
 
 
@@ -419,10 +417,10 @@ def seg_label_paths(image: Path, root: Path, images_root: Path) -> list[Path]:
         images_root: the folder of the images (``root`` when they are together).
 
     Returns:
-        The places of ``label_path``, then, when the images are in another folder, the ``.txt`` at the same
-        place under ``root`` and the one of the same name right in ``root``.
+        The places of ``yolo_label_candidates``, then, when the images are in another folder, the ``.txt`` at
+        the same place under ``root`` and the one of the same name right in ``root``.
     """
-    found = label_path(image, images_root)
+    found = yolo_label_candidates(image, images_root)
     if images_root != root:
         found += [root / image.relative_to(images_root).with_suffix(".txt"), root / f"{image.stem}.txt"]
     return found

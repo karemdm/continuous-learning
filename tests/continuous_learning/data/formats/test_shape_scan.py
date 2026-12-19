@@ -15,7 +15,7 @@ from continuous_learning.data.formats.shape_scan import (
     decode_coco_string,
     mask_values,
     relative_ring,
-    shape_mask,
+    scanned_shape_mask,
 )
 from continuous_learning.labeling.shapes.mask_pixels import rle_encode
 
@@ -86,21 +86,21 @@ def test_every_kind_becomes_the_pixels_of_the_image(tmp_path):
     ]
     files = {}
     for shape in shapes:
-        assert (shape_mask(shape, WIDTH, HEIGHT, files) == mask).all()
+        assert (scanned_shape_mask(shape, WIDTH, HEIGHT, files) == mask).all()
     assert file in files  # read once, kept for the next shape of the image
 
 
 def test_a_cvat_mask_is_cut_to_the_image_and_must_fill_its_box():
-    cut = shape_mask(RawShape("a", CVAT_MASK, ((0, 16), 18, 8, 4, 4)), WIDTH, HEIGHT, {})
+    cut = scanned_shape_mask(RawShape("a", CVAT_MASK, ((0, 16), 18, 8, 4, 4)), WIDTH, HEIGHT, {})
     assert cut.sum() == 4 and cut[8:10, 18:20].all()
     with pytest.raises(ValueError):
-        shape_mask(RawShape("a", CVAT_MASK, ((0, 3), 0, 0, 2, 2)), WIDTH, HEIGHT, {})
+        scanned_shape_mask(RawShape("a", CVAT_MASK, ((0, 3), 0, 0, 2, 2)), WIDTH, HEIGHT, {})
 
 
 def test_a_cvat_mask_box_much_larger_than_the_image_is_refused_before_it_is_drawn():
     side = 100_000
     with pytest.raises(ValueError):
-        shape_mask(RawShape("a", CVAT_MASK, ((0, side * side), 0, 0, side, side)), WIDTH, HEIGHT, {})
+        scanned_shape_mask(RawShape("a", CVAT_MASK, ((0, side * side), 0, 0, side, side)), WIDTH, HEIGHT, {})
 
 
 def test_a_mask_file_with_an_alpha_channel_gives_its_grey_or_colour_values(tmp_path):
@@ -109,7 +109,9 @@ def test_a_mask_file_with_an_alpha_channel_gives_its_grey_or_colour_values(tmp_p
     grey[..., 1] = 255
     Image.fromarray(grey, "LA").save(tmp_path / "la.png")
     assert mask_values(tmp_path / "la.png")[2, 3] == 7
-    assert shape_mask(RawShape("a", VALUES, (tmp_path / "la.png", (7,))), WIDTH, HEIGHT, {}).sum() == 4
+    assert (
+        scanned_shape_mask(RawShape("a", VALUES, (tmp_path / "la.png", (7,))), WIDTH, HEIGHT, {}).sum() == 4
+    )
     colour = np.zeros((HEIGHT, WIDTH, 4), dtype=np.uint8)
     colour[0, 0] = (1, 2, 3, 255)
     Image.fromarray(colour, "RGBA").save(tmp_path / "rgba.png")
@@ -118,13 +120,13 @@ def test_a_mask_file_with_an_alpha_channel_gives_its_grey_or_colour_values(tmp_p
 
 def test_geometry_that_does_not_fit_the_image_is_refused(tmp_path):
     with pytest.raises(ValueError):
-        shape_mask(RawShape("a", COCO_RLE, {"size": [5, 5], "counts": [25]}), WIDTH, HEIGHT, {})
+        scanned_shape_mask(RawShape("a", COCO_RLE, {"size": [5, 5], "counts": [25]}), WIDTH, HEIGHT, {})
     with pytest.raises(ValueError):
-        shape_mask(RawShape("a", COCO_RLE, ["not", "a", "map"]), WIDTH, HEIGHT, {})
+        scanned_shape_mask(RawShape("a", COCO_RLE, ["not", "a", "map"]), WIDTH, HEIGHT, {})
     file = tmp_path / "small.png"
     Image.fromarray(np.zeros((3, 3), dtype=np.uint8)).save(file)
     with pytest.raises(ValueError):
-        shape_mask(RawShape("a", VALUES, (file, (1,))), WIDTH, HEIGHT, {})
+        scanned_shape_mask(RawShape("a", VALUES, (file, (1,))), WIDTH, HEIGHT, {})
 
 
 def test_located_finds_each_file_once_and_keeps_what_it_did_not_find(tmp_path, make_image):

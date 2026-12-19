@@ -20,34 +20,34 @@ shape with no label or with values that are not numbers is refused (``shape_inva
 ordered by ``z_order`` and then by their place in the file.
 
 A file is refused when it declares a DOCTYPE or an entity: the standard library expands entities, so the tree
-is built from the events of the expat parser, which reports the declaration before it is used (``parse_xml``,
-also used for Pascal VOC).
+is built from the events of the expat parser, which reports the declaration before it is used
+(``box_scan.parse_xml``, also used for Pascal VOC).
 
 **Writing** (``cvat_boxes_text`` and ``cvat_shapes_text``): the layout and the rules of an export are told in
 ``boxes.py`` and ``shapes.py``.
 """
 
 from collections.abc import Sequence
-from functools import partial
 from pathlib import Path
 from xml.etree import ElementTree
 from xml.parsers import expat
 
 import numpy as np
 
-from continuous_learning.core.errors_data import BoxFileNotReadable, BoxFileUnsafe, BoxFileUnsupported
+from continuous_learning.core.errors_data import BoxFileNotReadable, BoxFileUnsupported
 from continuous_learning.data.formats.box_scan import (
     CVAT,
+    DATASET_FILE_MAX,
     INVALID,
     SHAPE,
     BoxScan,
     ImageBoxes,
     ImageIndex,
-    RawBox,
     annotation_roots,
+    corner_box,
     image_size,
+    parse_xml,
     read_flags,
-    relative_box,
 )
 from continuous_learning.data.formats.boxes import CVAT_ATTRIBUTES, PIXEL_DIGITS, BoxImage, number
 from continuous_learning.data.formats.shape_scan import (
@@ -68,9 +68,6 @@ from continuous_learning.labeling.shapes.shapes import MASK
 from continuous_learning.projects.image_records import EXTENSIONS, Candidate
 from continuous_learning.projects.project_models import ProjectClass
 
-FILE_MAX = 1024 * 1024 * 1024
-
-
 SHAPES: frozenset[str] = frozenset({"polygon", "polyline", "points", "mask", "ellipse", "cuboid", "skeleton"})
 
 
@@ -85,69 +82,6 @@ def cvat_flags(element: ElementTree.Element) -> frozenset[str]:
     """
     marks = {item.attrib.get("name", ""): (item.text or "") for item in element.findall("attribute")}
     return read_flags({"occluded": element.attrib.get("occluded")}, marks)
-
-
-def _corners(element: ElementTree.Element, size: tuple[int, int], label: str) -> RawBox | str:
-    """Turn a ``<box>`` into a box.
-
-    Args:
-        element: the element.
-        size: the size of the image in pixels.
-        label: the class name.
-
-    Returns:
-        The box, or ``box_invalid`` when a corner is missing or not a finite number.
-    """
-    try:
-        left, top, right, bottom = (float(element.attrib[key]) for key in ("xtl", "ytl", "xbr", "ybr"))
-    except (KeyError, ValueError):
-        return INVALID
-    if any(value != value or abs(value) == float("inf") for value in (left, top, right, bottom)):
-        return INVALID
-    return RawBox(label, relative_box(left, top, right - left, bottom - top, size), cvat_flags(element))
-
-
-def _refuse(path: Path, *_: object) -> None:
-    """Refuse a file that declares a DOCTYPE or an entity (the parser calls this when it meets one).
-
-    Args:
-        path: the file being read.
-        _: what the parser passes (unused).
-
-    Raises:
-        BoxFileUnsafe: always.
-    """
-    raise BoxFileUnsafe(str(path))
-
-
-def parse_xml(path: Path) -> ElementTree.Element:
-    """Read an XML file into a tree, refusing a DOCTYPE and any entity declaration.
-
-    The parser of the standard library expands entities, so a file that declares them (a "billion laughs"
-    file) could use all the memory. The tree is built here from the events of the expat parser, which reports
-    the declaration before it is used, so the import refuses it. An encoding expat does not know is refused.
-
-    Args:
-        path: the file.
-
-    Returns:
-        The root element.
-
-    Raises:
-        BoxFileUnsafe: if the file declares a DOCTYPE or an entity.
-        ExpatError: if the file is not well-formed XML.
-        OSError: if the file cannot be read.
-    """
-    builder = ElementTree.TreeBuilder()
-    parser = expat.ParserCreate()
-    parser.StartElementHandler = builder.start
-    parser.EndElementHandler = builder.end
-    parser.CharacterDataHandler = builder.data
-    parser.StartDoctypeDeclHandler = partial(_refuse, path)
-    parser.EntityDeclHandler = partial(_refuse, path)
-    with path.open("rb") as handle:
-        parser.ParseFile(handle)
-    return builder.close()
 
 
 def declared_labels(root: ElementTree.Element) -> list[str]:
@@ -180,7 +114,7 @@ def scan_cvat(path: Path, images_folder: Path | None = None) -> BoxScan:
         BoxFileUnsupported: if it is not a CVAT file for images (a video export has ``<track>``).
     """
     try:
-        if path.stat().st_size > FILE_MAX:
+        if path.stat().st_size > DATASET_FILE_MAX:
             raise BoxFileNotReadable(str(path))
         root = parse_xml(path)
     except (OSError, expat.ExpatError) as error:
@@ -205,7 +139,12 @@ def scan_cvat(path: Path, images_folder: Path | None = None) -> BoxScan:
             if shape.tag in SHAPES:
                 entry.refused.append(SHAPE)
             elif shape.tag == "box":
-                made = _corners(shape, size, shape.attrib.get("label", "").strip())
+                made = corner_box(
+                    [shape.attrib.get(key) for key in ("xtl", "ytl", "xbr", "ybr")],
+                    size,
+                    shape.attrib.get("label", "").strip(),
+                    cvat_flags(shape),
+                )
                 if isinstance(made, str):
                     entry.refused.append(made)
                 elif not made.name:
@@ -316,7 +255,7 @@ def scan_cvat_shapes(path: Path, images_folder: Path | None = None) -> ShapeScan
         BoxFileUnsupported: if it is not a CVAT file for images.
     """
     try:
-        if path.stat().st_size > FILE_MAX:
+        if path.stat().st_size > DATASET_FILE_MAX:
             raise BoxFileNotReadable(str(path))
         root = parse_xml(path)
     except (OSError, expat.ExpatError) as error:

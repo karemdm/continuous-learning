@@ -6,12 +6,12 @@ from continuous_learning.data.formats import yolo as yolo_format
 from continuous_learning.data.formats.box_scan import RawBox
 from continuous_learning.data.formats.shape_scan import RINGS, SHAPE_INVALID, SHAPE_KIND
 from continuous_learning.data.formats.yolo import (
-    label_path,
     parse_line,
     parse_seg_line,
     parse_yaml_names,
     scan_yolo,
     scan_yolo_shapes,
+    yolo_label_candidates,
 )
 
 SIZE = (100, 50)
@@ -86,13 +86,13 @@ def test_a_yolo_folder_of_boxes_has_no_polygons(tmp_path, make_image):
 
 def test_the_label_is_next_to_the_image_or_in_the_mirrored_labels_folder(tmp_path):
     root = tmp_path / "set"
-    assert label_path(root / "a.jpg", root) == [root / "a.txt"]
-    assert label_path(root / "images" / "train" / "a.jpg", root) == [
+    assert yolo_label_candidates(root / "a.jpg", root) == [root / "a.txt"]
+    assert yolo_label_candidates(root / "images" / "train" / "a.jpg", root) == [
         root / "images" / "train" / "a.txt",
         root / "labels" / "train" / "a.txt",
     ]
     images = tmp_path / "images"
-    assert label_path(images / "sub" / "a.jpg", images)[1] == tmp_path / "labels" / "sub" / "a.txt"
+    assert yolo_label_candidates(images / "sub" / "a.jpg", images)[1] == tmp_path / "labels" / "sub" / "a.txt"
 
 
 def build(root, make_image):
@@ -167,7 +167,7 @@ def test_a_label_file_that_is_too_large_is_named_too(tmp_path, make_image, monke
     (tmp_path / "labels").mkdir()
     make_image(tmp_path / "a.jpg", seed=1, size=SIZE)
     (tmp_path / "a.txt").write_text("0 0.5 0.5 0.5 0.5\n", encoding="utf-8")
-    monkeypatch.setattr(yolo_format, "LABEL_MAX", 3)
+    monkeypatch.setattr(yolo_format, "IMAGE_FILE_MAX", 3)
     assert scan_yolo(tmp_path).unreadable == ["a.txt"]
 
 
