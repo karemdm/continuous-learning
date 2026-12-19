@@ -32,6 +32,7 @@ import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
 
 const LEARN = "learn_and_suggest";
+const TRAIN = "ml_train";  // a type of objects learns in a job of Models > Train
 const AUTO_POLL = 3000;  // ms between two reads of the state while a learning that started on its own runs
 
 /**
@@ -525,13 +526,27 @@ async function finish(s, ended) {
 }
 
 /**
- * Follow the learning (or the embedding before it) that was queued before the panel was drawn, if there is one.
+ * Tell whether a job of the project is a learning of the type of the panel.
+ * @param {Object} s - the state of the panel.
+ * @param {Object} item - a job of the project.
+ * @returns {boolean} true for its learning, the embedding before it, or its training when the type learns in Train.
+ */
+function ownJob(s, item) {
+  const { type } = s;
+  if (item.kind === EMBED) {
+    return item.params.learn_type === type;
+  }
+  return item.params.type === type && (item.kind === LEARN || (s.toTrain && item.kind === TRAIN));
+}
+
+/**
+ * Follow the learning (or the embedding before it, or the training of Train) that was queued before the panel was
+ * drawn, if there is one.
  * @param {Object} s - the state of the panel.
  * @returns {Promise<void>} resolves when that job ended, or at once when there is none.
  */
 async function adopt(s) {
-  const { type } = s;
-  const job = await findActiveJob(s.projectId, (item) => (item.kind === LEARN && item.params.type === type) || (item.kind === EMBED && item.params.learn_type === type));
+  const job = await findActiveJob(s.projectId, (item) => ownJob(s, item));
   if (job === null || s.running !== null || s.signal.aborted) {
     return;
   }
