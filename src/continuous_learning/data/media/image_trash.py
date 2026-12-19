@@ -75,12 +75,12 @@ class ImageTrash:
             self.tasks.discard(project_id, moved)
             return moved
 
-    def restore(self, project_id: str, image_ids: Iterable[str]) -> list[str]:
+    def restore(self, project_id: str, image_ids: Iterable[str] | None = None) -> list[str]:
         """Bring images back from the trash into the project.
 
         Args:
             project_id: the project id.
-            image_ids: the ids; ids not in the trash are ignored.
+            image_ids: the ids (ids not in the trash are ignored); None brings back the whole trash.
 
         Returns:
             The ids that are back in the project.
@@ -89,12 +89,12 @@ class ImageTrash:
             ProjectNotFound: if there is no such project.
             ProjectBusy: if a job (an import included) is using the project.
         """
-        wanted = set(image_ids)
         self.images.projects.get(project_id)
         folder = self.images.projects.path_of(project_id)
         with self.images.projects.lock(project_id):
             self._ensure_idle(project_id)
             trash = read_trash(folder)
+            wanted = set(trash) if image_ids is None else set(image_ids)
             chosen = [item for key, item in trash.items() if key in wanted]
             added = self.images.restore(project_id, [item.record for item in chosen])
             places = {item.record.id: item.place for item in chosen if item.place is not None}

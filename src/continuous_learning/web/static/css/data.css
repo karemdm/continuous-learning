@@ -626,7 +626,8 @@
 }
 
 .trash-all { display: inline-flex; align-items: center; gap: var(--space-2); justify-self: start; cursor: pointer; }
-.trash-all[hidden] { display: none; }
+.trash-all-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.trash-all-row[hidden] { display: none; }
 .trash-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--space-2); max-block-size: 50vh; overflow: auto; }
 .trash-item label { position: relative; display: grid; gap: var(--space-1); cursor: pointer; }
 .trash-item input { position: absolute; inset-block-start: var(--space-2); inset-inline-start: var(--space-2); z-index: 1; }

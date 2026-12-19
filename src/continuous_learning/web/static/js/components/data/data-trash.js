@@ -1,8 +1,9 @@
 /**
- * The Trash of the Data page: the images moved to the trash of the project, with what the person can do with the
- * ticked ones (restore, delete for good); "Select all" ticks every image, so deleting them all empties the trash. A
- * trashed image keeps its labels and suggestions until it is deleted for good. The server refuses every change while
- * a job uses the project.
+ * The Trash of the Data page: the images moved to the trash of the project, a page at a time with Previous and Next,
+ * with what the person can do with the ticked ones (restore, delete for good). "Select all" ticks the images of the
+ * page; when the trash holds more, "Select all N in the trash" ticks every one of them, so restoring or deleting acts
+ * on the whole trash without reading it. A trashed image keeps its labels and suggestions until it is deleted for
+ * good. The server refuses every change while a job uses the project.
  * @module components/data/data-trash
  */
 
@@ -10,7 +11,11 @@ import { ApiError, api, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { clear, el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
+import { createPager } from "../../shell/pager.js";
 import { showToast } from "../../shell/toast.js";
+
+/** The images of a page of the trash. */
+export const TRASH_PAGE = 100;
 
 /**
  * Open the Trash dialog.
@@ -19,14 +24,16 @@ import { showToast } from "../../shell/toast.js";
  * @returns {Promise<void>} resolves when the dialog is open.
  */
 export async function openTrash(s, onChanged) {
-  const view = { project: s.project, onChanged, chosen: new Set(), items: [], total: 0 };
+  const view = { project: s.project, onChanged, chosen: new Set(), every: false, items: [], total: 0, offset: 0 };
   view.list = el("ul", { class: "trash-grid", "data-trash-list": "" });
   view.summary = el("p", { class: "muted", role: "status" });
   view.failure = el("p", { class: "field-error", role: "alert" });
   view.all = el("input", { type: "checkbox", class: "trash-all-box" });
   view.all.addEventListener("change", () => chooseAll(view, view.all.checked));
-  view.allRow = el("label", { class: "trash-all", hidden: true }, view.all, el("span", { text: t("ui.data.trash.select_all") }));
-  view.body = el("div", { class: "form" }, el("p", { class: "muted", text: t("ui.data.trash.help") }), view.summary, view.allRow, view.list, view.failure);
+  view.everyButton = el("button", { type: "button", class: "btn btn-link", hidden: true, onclick: () => chooseEvery(view) });
+  view.allRow = el("div", { class: "trash-all-row", hidden: true }, el("label", { class: "trash-all" }, view.all, el("span", { text: t("ui.data.trash.select_all") })), view.everyButton);
+  view.pager = createPager({ labelKey: "ui.data.trash.pages", onStep: (step) => turn(view, step) });
+  view.body = el("div", { class: "form" }, el("p", { class: "muted", text: t("ui.data.trash.help") }), view.summary, view.allRow, view.list, view.pager.element, view.failure);
   showTrash(view);
   await read(view);
 }
@@ -66,7 +73,7 @@ function showTrash(view) {
     body: view.body,
     actions: [
       { label: t("ui.data.trash.delete"), kind: "danger", onClick: () => confirmDelete(view) },
-      { label: t("ui.data.trash.restore"), kind: "primary", onClick: () => change(view, "restore", { ids: [...view.chosen] }, "ui.data.trash.restored", true) },
+      { label: t("ui.data.trash.restore"), kind: "primary", onClick: () => change(view, "restore", choiceBody(view), "ui.data.trash.restored", true) },
     ],
   });
   paintButtons(view);
@@ -80,7 +87,7 @@ function showTrash(view) {
 function paintButtons(view) {
   for (const button of view.dialog?.element.querySelectorAll(".dialog-foot .btn-danger, .dialog-foot .btn-primary") ?? []) {
     button.hidden = view.total === 0;
-    button.disabled = view.chosen.size === 0;
+    button.disabled = chosenCount(view) === 0;
   }
 }
 
@@ -92,11 +99,11 @@ function paintButtons(view) {
  */
 function confirmDelete(view) {
   view.failure.textContent = "";
-  if (view.chosen.size === 0) {
+  if (chosenCount(view) === 0) {
     view.failure.textContent = t("ui.data.trash.choose");
     return false;
   }
-  const body = deleteBody(view);
+  const body = choiceBody(view);
   const count = body.ids ? body.ids.length : view.total;
   const text = el("div", {}, el("p", { text: t("ui.data.trash.confirm.what", { count }) }), el("p", { class: "muted", text: t("ui.trash.confirm.final") }));
   const dialog = openDialog({
@@ -110,13 +117,17 @@ function confirmDelete(view) {
 }
 
 /**
- * Read the trash again and draw it.
+ * Read the page of the trash shown and draw it (the page before when this one is now empty).
  * @param {Object} view - the state of the dialog.
  * @returns {Promise<void>} resolves when drawn.
  */
 async function read(view) {
   try {
-    const answer = await api(`/api/projects/${view.project.id}/images/trash?limit=500`, { quiet: true });
+    let answer = await api(`/api/projects/${view.project.id}/images/trash?offset=${view.offset}&limit=${TRASH_PAGE}`, { quiet: true });
+    if (answer.items.length === 0 && view.offset > 0) {
+      view.offset = Math.max(0, Math.floor((answer.total - 1) / TRASH_PAGE) * TRASH_PAGE);
+      answer = await api(`/api/projects/${view.project.id}/images/trash?offset=${view.offset}&limit=${TRASH_PAGE}`, { quiet: true });
+    }
     view.items = answer.items;
     view.total = answer.total;
   } catch (error) {
@@ -126,53 +137,104 @@ async function read(view) {
     view.failure.textContent = errorText(error);
     return;
   }
-  view.chosen = new Set([...view.chosen].filter((id) => view.items.some((item) => item.id === id)));
   draw(view);
 }
 
 /**
- * Tick every image of the trash shown, or none.
+ * Show the previous or the next page (the ticks stay).
+ * @param {Object} view - the state of the dialog.
+ * @param {number} step - -1 or 1.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+function turn(view, step) {
+  view.offset = Math.max(0, view.offset + step * TRASH_PAGE);
+  return read(view);
+}
+
+/**
+ * Say whether an image is ticked (every image is while the whole trash is chosen).
+ * @param {Object} view - the state of the dialog.
+ * @param {string} id - the image.
+ * @returns {boolean} true when it is ticked.
+ */
+function isChosen(view, id) {
+  return view.every || view.chosen.has(id);
+}
+
+/**
+ * Count the ticked images.
+ * @param {Object} view - the state of the dialog.
+ * @returns {number} the whole trash while it is all chosen, else the ticked ids of every page.
+ */
+function chosenCount(view) {
+  return view.every ? view.total : view.chosen.size;
+}
+
+/**
+ * Tick every image of the page shown, or none.
  * @param {Object} view - the state of the dialog.
  * @param {boolean} on - true to tick them all.
  */
 function chooseAll(view, on) {
-  view.chosen = new Set(on ? view.items.map((item) => item.id) : []);
+  view.every = false;
+  for (const item of view.items) {
+    view.chosen[on ? "add" : "delete"](item.id);
+  }
   draw(view);
 }
 
 /**
- * Tick or untick one image, and paint the count and "Select all" again.
+ * Tick every image of the trash, the pages not shown included.
+ * @param {Object} view - the state of the dialog.
+ */
+function chooseEvery(view) {
+  view.every = true;
+  draw(view);
+}
+
+/**
+ * Tick or untick one image, and paint the count and "Select all" again; unticking one while the whole trash is
+ * chosen keeps the other images of the page ticked.
  * @param {Object} view - the state of the dialog.
  * @param {string} id - the image.
  * @param {boolean} on - true to tick it.
  */
 function chooseOne(view, id, on) {
+  if (view.every && !on) {
+    view.every = false;
+    view.chosen = new Set(view.items.map((item) => item.id));
+  }
   view.chosen[on ? "add" : "delete"](id);
   paintChoice(view);
 }
 
 /**
- * Give the body of "Delete selected for good": the ticked ids, or nothing (the whole trash) when every image is
- * ticked, so the images the dialog does not list go too.
+ * Give the ids of a change: the ticked ids, or nothing (the whole trash) when every image of it is ticked, so the
+ * images of the pages not shown go too.
  * @param {Object} view - the state of the dialog.
- * @returns {{ids?: string[]}} the JSON body of `images/trash/empty`.
+ * @returns {{ids?: string[]}} the JSON body of `images/trash/restore` and `images/trash/empty`.
  */
-export function deleteBody(view) {
-  const every = view.items.length > 0 && view.items.every((item) => view.chosen.has(item.id));
-  return every ? {} : { ids: [...view.chosen] };
+function choiceBody(view) {
+  return view.every || (view.total > 0 && view.chosen.size === view.total) ? {} : { ids: [...view.chosen] };
 }
 
 /**
- * Write the summary line (how many images, how many ticked) and the state of "Select all".
+ * Write the summary line (how many images, how many ticked), the state of "Select all" and the offer to tick the
+ * whole trash when it holds more than the page.
  * @param {Object} view - the state of the dialog.
  */
 function paintChoice(view) {
   const count = view.total === 0 ? t("ui.data.trash.none") : t("ui.data.trash.count", { count: view.total });
-  const picked = view.chosen.size === 0 ? "" : ` ${t("ui.data.trash.selected", { count: view.chosen.size })}`;
+  const chosen = chosenCount(view);
+  const picked = chosen === 0 ? "" : ` ${t("ui.data.trash.selected", { count: chosen })}`;
   view.summary.textContent = count + picked;
+  const ticked = view.items.filter((item) => isChosen(view, item.id)).length;
   view.allRow.hidden = view.items.length === 0;
-  view.all.checked = view.items.length > 0 && view.chosen.size === view.items.length;
-  view.all.indeterminate = view.chosen.size > 0 && view.chosen.size < view.items.length;
+  view.all.checked = view.items.length > 0 && ticked === view.items.length;
+  view.all.indeterminate = ticked > 0 && ticked < view.items.length;
+  view.everyButton.textContent = t("ui.data.trash.select_every", { count: view.total });
+  view.everyButton.hidden = view.every || !view.all.checked || view.total <= view.items.length;
+  view.pager.paint(view.offset, view.items.length, view.total);
   paintButtons(view);
   window.setTimeout(() => paintButtons(view), 0);  // after the dialog gave the button back its state
 }
@@ -184,7 +246,7 @@ function paintChoice(view) {
 function draw(view) {
   clear(view.list);
   for (const item of view.items) {
-    const box = el("input", { type: "checkbox", checked: view.chosen.has(item.id), "aria-label": item.name });
+    const box = el("input", { type: "checkbox", checked: isChosen(view, item.id), "aria-label": item.name });
     box.addEventListener("change", () => chooseOne(view, item.id, box.checked));
     view.list.append(el("li", { class: "trash-item" }, el("label", {}, box, el("img", { src: `/api/images/${item.id}/thumb`, alt: "", loading: "lazy", decoding: "async" }), el("span", { class: "trash-name", text: item.name }))));
   }
@@ -202,7 +264,7 @@ function draw(view) {
  */
 async function change(view, action, body, doneKey, needsChoice = false) {
   view.failure.textContent = "";
-  if (needsChoice && view.chosen.size === 0) {
+  if (needsChoice && chosenCount(view) === 0) {
     view.failure.textContent = t("ui.data.trash.choose");
     return false;
   }
@@ -217,6 +279,7 @@ async function change(view, action, body, doneKey, needsChoice = false) {
     return false;
   }
   view.chosen.clear();
+  view.every = false;
   await read(view);
   view.onChanged();
   return false;

@@ -40,8 +40,8 @@ class IdsOut(BaseModel):
     ids: list[str]
 
 
-class EmptyIn(Strict):
-    """Body of ``POST /api/projects/{id}/images/trash/empty``: the ids, or none for the whole trash."""
+class TrashIds(Strict):
+    """Body of the trash ``restore`` and ``empty`` routes: the ids, or none for the whole trash."""
 
     ids: list[str] | None = Field(default=None, max_length=REMOVE_MAX)
 
@@ -94,12 +94,12 @@ def list_trash(
 
 
 @router.post("/projects/{project_id}/images/trash/restore")
-def restore_from_trash(project_id: str, body: ImageIds, trash: ImageTrashDep) -> IdsOut:
-    """Bring images back from the trash into the project.
+def restore_from_trash(project_id: str, body: TrashIds, trash: ImageTrashDep) -> IdsOut:
+    """Bring images back from the trash into the project (all of them when no ids are given).
 
     Args:
         project_id: the project id.
-        body: the ids; ids not in the trash are ignored.
+        body: the ids (ids not in the trash are ignored), or none for the whole trash.
         trash: the image trash.
 
     Returns:
@@ -109,7 +109,7 @@ def restore_from_trash(project_id: str, body: ImageIds, trash: ImageTrashDep) ->
 
 
 @router.post("/projects/{project_id}/images/trash/empty")
-def empty_trash(project_id: str, body: EmptyIn, trash: ImageTrashDep) -> IdsOut:
+def empty_trash(project_id: str, body: TrashIds, trash: ImageTrashDep) -> IdsOut:
     """Delete trashed images for good (all of them when no ids are given).
 
     Args:

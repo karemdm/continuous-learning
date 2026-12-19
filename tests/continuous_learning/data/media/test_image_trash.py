@@ -54,6 +54,8 @@ def test_restore_puts_images_back_and_empties_their_entries(world):
     assert trash.restore(project, [ids[0], ids[0], "f" * 16]) == [ids[0]]
     assert set(images.load(project)) == {ids[0], ids[2]}
     assert [item.record.id for item in trash.entries(project)] == [ids[1]]
+    assert trash.restore(project) == [ids[1]]  # no ids: the whole trash
+    assert trash.entries(project) == []
 
 
 def test_restored_images_go_back_to_their_job_or_to_one_task_when_theirs_is_gone(world):

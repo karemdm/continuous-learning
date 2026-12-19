@@ -48,6 +48,9 @@ def test_a_trashed_image_keeps_its_label_and_comes_back_with_it(client, pid, ids
     restored = client.post(f"/api/projects/{pid}/images/trash/restore", json={"ids": [ids[0]]})
     assert restored.json() == {"ids": [ids[0]]}
     assert ids[0] in listed(client, pid)
+    every = client.post(f"/api/projects/{pid}/images/trash/restore", json={})
+    assert every.json() == {"ids": [ids[1]]}  # no ids: the whole trash
+    assert client.get(f"/api/projects/{pid}/images/trash").json()["total"] == 0
     back = client.get(f"/api/projects/{pid}/types/classification/labels/{ids[0]}").json()
     assert back["class_id"] == "c001"
 
