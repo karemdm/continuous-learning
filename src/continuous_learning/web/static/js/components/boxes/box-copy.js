@@ -17,10 +17,11 @@ import { t } from "../../shell/i18n.js";
 import { keysOf } from "../../shell/key-catalog.js";
 import { icon } from "../../shell/icons.js";
 import { dismissToastGroups, showToast } from "../../shell/toast.js";
+import { hideTip } from "../../shell/tooltip.js";
 import { copiedItems } from "./box-copy-items.js";
 import { nextBoxId } from "./box-geometry.js";
 import { leftMeasure, recount, uncheck } from "./box-marks.js";
-import { announce, currentState, paintCurrent, paintShapes } from "./box-paint.js";
+import { announce, currentState, paintCurrent, paintSave, paintShapes } from "./box-paint.js";
 
 const COPY_GROUP = "box-copy";  // the toasts of the copy replace each other
 const NOTE_KIND = "copy";  // `data-kind` of the line under the strip that says the copy is not saved yet
@@ -239,6 +240,8 @@ function stageCopy(s, image, source, items) {
   s.editor.setBoxes(s.session.state(image.id).boxes, s.session.seen(image.id));
   s.editor.select(copies[0].id);
   s.canvas.element.focus({ preventScroll: true });
+  hideTip();  // the tooltip of the button spoke of the copy before it was made
+  paintSave(s, "pending");
   paintShapes(s);
   paintCurrent(s);
   announce(s, s.say("ui.boxes.copy.note", { count: copies.length, name: source.name }));
@@ -290,6 +293,8 @@ export function undoCopy(s) {
   }
   s.copies.delete(image.id);
   s.editor.setBoxes(state.boxes, s.session.seen(image.id));
+  hideTip();  // the tooltip of the button spoke of the copy that is gone
+  settlePending(s);
   paintShapes(s);
   paintCurrent(s);
   announce(s, t("ui.label.undo.done"));
@@ -308,5 +313,16 @@ export function dropPendingCopies(s, openId) {
       s.session.discard(id);
       s.copies.delete(id);
     }
+  }
+  settlePending(s);
+}
+
+/**
+ * Say Saved again once no copy waits: what is on screen is what was saved before the copy.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+function settlePending(s) {
+  if (s.q("#label-save")?.dataset.state === "pending") {
+    paintSave(s, "saved");
   }
 }

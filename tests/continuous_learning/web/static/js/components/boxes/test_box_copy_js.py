@@ -112,3 +112,13 @@ def test_the_label_copy_commands_have_a_key_and_an_id_and_the_palette_has_a_butt
     assert "copyPickKey(s)" in shortcuts
     base = (STATIC_DIR.parent / "templates" / "base.html").read_text(encoding="utf-8")
     assert 'id="palette-button"' in base and "ui.palette.title" in base
+
+
+def test_a_copy_says_not_saved_until_kept_or_undone_and_drops_the_tooltip_of_the_button():
+    copy = read_static("js", "components", "boxes", "box-copy.js")
+    staged = copy[copy.index("function stageCopy(") :].split("\n}\n")[0]
+    assert 'paintSave(s, "pending");' in staged and "hideTip();" in staged
+    for name in ("export function undoCopy(", "export function dropPendingCopies("):
+        assert "settlePending(s);" in copy[copy.index(name) :].split("\n}\n")[0]
+    settle = copy[copy.index("function settlePending(") :].split("\n}\n")[0]
+    assert '=== "pending"' in settle and 'paintSave(s, "saved");' in settle

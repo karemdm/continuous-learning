@@ -72,7 +72,7 @@ export function paintHelp(s) {
 /**
  * Write the saving / saved / error state.
  * @param {Object} s - the state of the screen (`createState`).
- * @param {"saving"|"saved"|"error"} state - what the writes are doing.
+ * @param {"saving"|"saved"|"pending"|"error"} state - what the writes are doing (`pending`: a copy waits for Keep).
  * @param {Error} [error] - the error, for "error".
  */
 export function paintSave(s, state, error) {
@@ -95,7 +95,7 @@ export function paintSave(s, state, error) {
   }
   s.retryLast = null;
   holder.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, state === "saved" ? icon("check") : null), el("span", { text: t(`ui.label.save.${state}`) }));
-  s.draw?.save.replaceChildren(state === "saved" ? icon("check") : el("span", { class: "draw-saving" }));
+  s.draw?.save.replaceChildren(...(state === "pending" ? [] : [state === "saved" ? icon("check") : el("span", { class: "draw-saving" })]));
   s.draw?.save.setAttribute("data-state", state);
 }
 

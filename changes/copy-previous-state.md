@@ -1,0 +1,1 @@
+- Label (boxes): after Copy previous the header says "Not saved yet" until Keep or Undo, and the tooltip of the button no longer stays on screen after Undo.
