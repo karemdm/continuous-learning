@@ -440,3 +440,12 @@ def test_undo_needs_a_review_as_the_last_write(labels, shapes_project):
         labels.undo_review(pid, ids[0], drawn.rev, annotation_type=SEGMENTATION)
     with pytest.raises(LabelConflict):
         labels.undo_review(pid, ids[0], saved.rev, annotation_type=SEGMENTATION)
+
+
+def test_an_unknown_annotation_type_is_not_found_before_its_kind_is_checked(labels, pid, ids):
+    with pytest.raises(TypeNotFound):
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")], annotation_type="nothing")
+    with pytest.raises(TypeNotFound):
+        labels.undo_review(pid, ids[0], 0, annotation_type="nothing")
+    with pytest.raises(TypeNotFound):
+        labels.forget_rejection(pid, ids[0], 0, "c001", annotation_type="nothing")

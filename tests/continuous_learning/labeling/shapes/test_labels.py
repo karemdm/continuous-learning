@@ -223,43 +223,16 @@ def test_a_missing_mask_file_is_a_damaged_file(labels, shapes_project):
         fresh.mask_file(pid, ids[0], "o1", annotation_type=SEGMENTATION)
 
 
-def test_mask_reads_hold_the_lock_of_the_project(labels, shapes_project, monkeypatch):
+def test_mask_reads_hold_the_lock_of_the_project(labels, shapes_project, lock_probe):
     pid, ids = shapes_project
     shapes = [ShapeInput(None, "c004", MASK, mask=block_mask(0, 0, 5, 5))]
     labels.set_shapes(pid, ids[0], shapes, 0, annotation_type=SEGMENTATION, complete=True)
-    held = []
-    lock = labels.projects.lock
-    read = labels._read
-    load = labels.images.load
-    monkeypatch.setattr(labels.projects, "lock", lambda project_id: HeldLock(lock(project_id)))
-    monkeypatch.setattr(labels, "_read", lambda *args: held_call(held, "read", read, *args))
-    monkeypatch.setattr(labels.images, "load", lambda *args: held_call(held, "load", load, *args))
+    lock_probe.watch(labels, "_read")
+    lock_probe.watch(labels.images, "load")
     labels.mask_file(pid, ids[0], "o1", annotation_type=SEGMENTATION)
     labels.regions(pid, ids[0], annotation_type=SEGMENTATION)
     labels.shape_dataset(pid)
-    assert held and all(depth > 0 for _, depth in held)
-
-
-class HeldLock:
-    """Count how deep the lock of the project is held while the wrapped lock is."""
-
-    depth = 0
-
-    def __init__(self, inner):
-        self.inner = inner
-
-    def __enter__(self):
-        self.inner.__enter__()
-        HeldLock.depth += 1
-
-    def __exit__(self, *details):
-        HeldLock.depth -= 1
-        return self.inner.__exit__(*details)
-
-
-def held_call(calls, name, function, *args):
-    calls.append((name, HeldLock.depth))
-    return function(*args)
+    assert lock_probe.depths("_read") == lock_probe.depths("load") == {True}
 
 
 def test_set_shapes_checks_the_type_the_classes_and_absent(labels, shapes_project, pid, ids):

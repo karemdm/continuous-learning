@@ -1,5 +1,8 @@
 """Fixtures of the label tests: a workspace with a project and fake images."""
 
+from contextlib import contextmanager
+from functools import partial
+
 import pytest
 
 from continuous_learning.core.storage import write_json
@@ -70,3 +73,38 @@ def pid(project):
 @pytest.fixture
 def ids(projects, pid):
     return fake_images(projects, pid, 6)
+
+
+class LockProbe:
+    """Record how deep the lock of a project is held when some methods of the label store run."""
+
+    def __init__(self, labels, monkeypatch):
+        self.depth = 0
+        self.calls = []
+        self.monkeypatch = monkeypatch
+        self.lock = labels.projects.lock
+        monkeypatch.setattr(labels.projects, "lock", self.locked)
+
+    @contextmanager
+    def locked(self, project_id):
+        with self.lock(project_id):
+            self.depth += 1
+            try:
+                yield
+            finally:
+                self.depth -= 1
+
+    def watch(self, owner, name):
+        self.monkeypatch.setattr(owner, name, partial(self.call, name, getattr(owner, name)))
+
+    def call(self, name, function, *args, **kwargs):
+        self.calls.append((name, self.depth))
+        return function(*args, **kwargs)
+
+    def depths(self, name):
+        return {depth > 0 for called, depth in self.calls if called == name}
+
+
+@pytest.fixture
+def lock_probe(labels, monkeypatch):
+    return LockProbe(labels, monkeypatch)

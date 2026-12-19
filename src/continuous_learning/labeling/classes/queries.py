@@ -4,7 +4,6 @@ from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from itertools import islice
 
-from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.labels import BoxLabels
 from continuous_learning.labeling.boxes.status import has_status
@@ -263,17 +262,12 @@ class LabelQueries(BoxLabels):
                 for image_id, entry in index.entries.items()
                 if image_id in known and entry.labeled and index.stamps[image_id][0] >= since_ns
             ]
-            times: list[str] = []
-            for image_id in wanted:
-                try:
-                    record = self._read_path(self.path_of(project_id, image_id), image_id).record(
-                        annotation_type
-                    )
-                except AppError:
-                    continue
-                stamp = record.updated or {}
-                if stamp.get("by") in LABEL_SOURCES and stamp.get("via") != "import" and "at" in stamp:
-                    times.append(str(stamp["at"]))  # an import is not a pace of labeling
+        times: list[str] = []
+        for image_id in wanted:
+            record = self._peek(project_id, image_id, annotation_type)
+            stamp = (record.updated if record is not None else None) or {}
+            if stamp.get("by") in LABEL_SOURCES and stamp.get("via") != "import" and "at" in stamp:
+                times.append(str(stamp["at"]))  # an import is not a pace of labeling
         return times
 
     def list_images(
@@ -357,7 +351,8 @@ class LabelQueries(BoxLabels):
         statuses = status_filter(status, annotation_type)
         known = self.images.excluded(project_id) if excluded else self.images.active(project_id)
         records = _records_of(known, only, name)
-        entries = self._index(project_id, annotation_type).entries
+        with self.projects.lock(project_id):
+            entries = dict(self._index(project_id, annotation_type).entries)
         levels = () if level is None else (level,) if isinstance(level, str) else tuple(level)
         chosen = _choose(
             records,
@@ -505,15 +500,13 @@ class LabelQueries(BoxLabels):
                 for image_id, entry in entries.items()
                 if entry.source in (CONFIRMED, CORRECTED) and image_id in known
             ]
-            found: list[tuple[str, JsonObject]] = []
-            for image_id in ids:
-                try:
-                    item = self._read(project_id, image_id).record(annotation_type).class_label
-                except AppError:
-                    continue
-                if item is not None and item.origin is not None:
-                    found.append((item.source, item.origin))
-            return found
+        found: list[tuple[str, JsonObject]] = []
+        for image_id in ids:
+            record = self._peek(project_id, image_id, annotation_type)
+            item = record.class_label if record is not None else None
+            if item is not None and item.origin is not None:
+                found.append((item.source, item.origin))
+        return found
 
     def evaluation_stamps(self, project_id: str, annotation_type: str) -> dict[str, tuple[int, int]]:
         """Give the stamp of the label file of every image in the evaluation (a cheap way to see a change).
@@ -524,7 +517,12 @@ class LabelQueries(BoxLabels):
 
         Returns:
             Image id to (modified time, size) for the images that keep a reference no person has labelled.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
         """
+        require_type(self.projects.get(project_id), annotation_type)
         with self.projects.lock(project_id):
             index = self._index(project_id, annotation_type)
             return {

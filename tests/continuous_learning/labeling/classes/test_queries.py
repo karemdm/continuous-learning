@@ -512,3 +512,25 @@ def test_recent_label_times_give_only_what_a_person_labeled_recently(labels, pid
     assert labels.recent_label_times(pid, time.time_ns() + 10**12) == []  # no file changed after that moment
     with pytest.raises(TypeNotFound):
         labels.recent_label_times(pid, 0, annotation_type="detection")
+
+
+def test_evaluation_stamps_refuse_a_type_the_project_does_not_have(labels, pid, ids):
+    with pytest.raises(TypeNotFound):
+        labels.evaluation_stamps(pid, "detection")
+    assert not (labels.projects.path_of(pid) / "labels.detection.index.json").exists()
+
+
+def test_the_listing_reads_the_index_under_the_lock_and_file_reads_go_outside(labels, pid, ids, lock_probe):
+    labels.suggest_many(pid, [(ids[0], guess("c001"))])
+    labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")])
+    lock_probe.watch(labels, "_index")
+    lock_probe.watch(labels, "_peek")
+    lock_probe.watch(labels, "_read")
+    lock_probe.watch(labels, "_read_path")
+    labels.list_images(pid, "all", 0, 10)
+    assert lock_probe.depths("_index") == {True}
+    lock_probe.calls.clear()
+    assert len(labels.recent_label_times(pid, 0)) == 1
+    assert len(labels.reviewed_origins(pid, "classification")) == 1
+    assert lock_probe.depths("_peek") == {False}
+    assert not lock_probe.depths("_read") | lock_probe.depths("_read_path")

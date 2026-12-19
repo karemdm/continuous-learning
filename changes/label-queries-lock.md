@@ -1,0 +1,1 @@
+- Large projects stay responsive while the labeling pace and the review of a round are computed, and an unknown annotation type gives a clear "type not found" error.
