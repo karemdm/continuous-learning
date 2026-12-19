@@ -2,13 +2,13 @@
 
 import csv
 import json
-import random
 import shutil
 import threading
 from collections import Counter
 from pathlib import Path
 
 import pytest
+from tests.continuous_learning.data.export.conftest import BOX_SIZE, NAMES, build_yolo
 
 from continuous_learning.core.errors_projects import ProjectBusy
 from continuous_learning.core.scheduler import Scheduler
@@ -522,39 +522,6 @@ def test_an_export_without_the_task_store_has_no_tasks_in_the_manifest(stack, tm
 
 
 # ---------- boxes: COCO, YOLO and CVAT XML ----------
-
-BOX_SIZE = (97, 53)  # odd sizes, so the pixel coordinates are never round numbers
-
-
-NAMES = ["Crack", "Free", "Blow"]
-
-
-def relative_boxes(seed):
-    """Boxes with six decimals, as the label store keeps them (``[x, y, w, h]``)."""
-    rng = random.Random(seed)
-    return [
-        (
-            rng.randrange(3),
-            tuple(round(rng.uniform(0.0, 0.7), 6) for _ in range(2))
-            + tuple(round(rng.uniform(0.06, 0.25), 6) for _ in range(2)),
-        )
-        for _ in range(rng.randrange(1, 4))
-    ]
-
-
-def build_yolo(root, make_image, count=6):
-    """A YOLO folder: ``count`` images with random boxes, one with an empty label file, one with no label."""
-    expected = {}
-    for number in range(count):
-        name = f"img{number}"
-        make_image(root / "images" / f"{name}.jpg", seed=number + 1, size=BOX_SIZE)
-        boxes = [] if number == 1 else relative_boxes(number)
-        lines = [f"{c} {x + w / 2:.7f} {y + h / 2:.7f} {w:.6f} {h:.6f}" for c, (x, y, w, h) in boxes]
-        (root / "labels").mkdir(exist_ok=True)
-        (root / "labels" / f"{name}.txt").write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
-        expected[f"{name}.jpg"] = sorted((NAMES[c], tuple(box)) for c, box in boxes)
-    (root / "classes.txt").write_text("".join(f"{name}\n" for name in NAMES), encoding="utf-8")
-    return expected
 
 
 def new_project(stack, name):

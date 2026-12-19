@@ -1,11 +1,11 @@
 """Tests of export.plan."""
 
 import json
-import random
 import threading
 from pathlib import Path, PurePosixPath
 
 import pytest
+from tests.continuous_learning.data.export.conftest import NAMES, build_yolo
 
 from continuous_learning.core.errors_data import BoxFormatUnknown, ExportFolderNotEmpty, NothingToExport
 from continuous_learning.core.errors_jobs import TaskNotFound
@@ -272,40 +272,6 @@ def test_an_export_can_be_limited_to_one_task(stack, tmp_path, two_tasks):
 
 # ---------- boxes: COCO, YOLO and CVAT XML ----------
 
-BOX_SIZE = (97, 53)  # odd sizes, so the pixel coordinates are never round numbers
-
-
-NAMES = ["Crack", "Free", "Blow"]
-
-
-def relative_boxes(seed):
-    """Boxes with six decimals, as the label store keeps them (``[x, y, w, h]``)."""
-    rng = random.Random(seed)
-    return [
-        (
-            rng.randrange(3),
-            tuple(round(rng.uniform(0.0, 0.7), 6) for _ in range(2))
-            + tuple(round(rng.uniform(0.06, 0.25), 6) for _ in range(2)),
-        )
-        for _ in range(rng.randrange(1, 4))
-    ]
-
-
-def build_yolo(root, make_image, count=6):
-    """A YOLO folder: ``count`` images with random boxes, one with an empty label file, one with no label."""
-    expected = {}
-    for number in range(count):
-        name = f"img{number}"
-        make_image(root / "images" / f"{name}.jpg", seed=number + 1, size=BOX_SIZE)
-        boxes = [] if number == 1 else relative_boxes(number)
-        lines = [f"{c} {x + w / 2:.7f} {y + h / 2:.7f} {w:.6f} {h:.6f}" for c, (x, y, w, h) in boxes]
-        (root / "labels").mkdir(exist_ok=True)
-        (root / "labels" / f"{name}.txt").write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
-        expected[f"{name}.jpg"] = sorted((NAMES[c], tuple(box)) for c, box in boxes)
-    make_image(root / "images" / "nolabel.jpg", seed=99, size=BOX_SIZE)  # no label file: not imported
-    (root / "classes.txt").write_text("".join(f"{name}\n" for name in NAMES), encoding="utf-8")
-    return expected
-
 
 def new_project(stack, name):
     projects, _, _, classes, _ = stack
@@ -327,7 +293,7 @@ def import_boxes(stack, pid, path, annotation_format, **options):
 @pytest.fixture
 def boxes_source(stack, tmp_path, make_image):
     """A detection project made from a YOLO folder with three classes; the second image is complete."""
-    expected = build_yolo(tmp_path / "yolo", make_image)
+    expected = build_yolo(tmp_path / "yolo", make_image, unlabeled=True)
     pid = new_project(stack, "Boxes")
     import_boxes(stack, pid, tmp_path / "yolo", "yolo")
     return pid, expected
@@ -335,7 +301,7 @@ def boxes_source(stack, tmp_path, make_image):
 
 def test_reference_boxes_are_never_exported(stack, tmp_path, make_image):
     root = tmp_path / "src"
-    build_yolo(root, make_image, 4)
+    build_yolo(root, make_image, 4, unlabeled=True)
     pid = new_project(stack, "Reference")
     projects, images, labels, classes, scheduler = stack
     scan = scan_boxes(root, "yolo")
