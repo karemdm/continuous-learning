@@ -5,7 +5,9 @@
  *
  * The list is loaded in pages as the person gets near the end, for the filter chosen (unlabelled first by
  * default) and for the `scope`: extra query parameters of the images list that narrow it to a part of the
- * project (for example the images of one job), so the screen scopes the queue without changing this module. Labelling an image keeps it in the strip with its new mark, so positions never jump under the
+ * project (for example the images of one job), so the screen scopes the queue without changing this module. The
+ * strip holds one stretch of the list: going to a far position (Last, a typed number) reads only the page around
+ * it, and the pages before it come as the person scrolls or steps back, so a long list never fills the page. Labelling an image keeps it in the strip with its new mark, so positions never jump under the
  * person's eyes and an undo can go back to it; in the review of suggestions the screen takes a validated image out
  * at once (`remove`) and puts it back at its place on undo or on a failed write (`restore`). Pages are asked from
  * `offset = loaded`, so a list that shrinks on the server as it shrinks here never skips an image, and an image
@@ -20,11 +22,15 @@ import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { ALL, CHECKING, filterQuery, ISSUES } from "../shell/image-filter.js";
-import { buildBox, indexOfId, paintAll, patchImage, putBack, renumber, rowOffset, setBoxes, setClasses } from "./queue-box.js";
+import { boxAt, buildBox, indexOfId, itemAt, paintAll, patchImage, putBack, renumber, rowOffset, setBoxes, setClasses } from "./queue-box.js";
 
 const PAGE_SIZE = 200;
 const NEAR_END = 30;
 const FIND_PAGES = 10;  // pages read past its old position to find the open image again after a reload
+/** The images kept before a far position the strip jumps to, so the person sees where it is. */
+const BEFORE_JUMP = 50;
+/** How close to the start of the strip (px) a scroll reads the page before it. */
+const NEAR_START_PX = 400;
 /**
  * Create the queue.
  * @param {Object} options - how it works.
@@ -48,6 +54,7 @@ export function createLabelQueue({ projectId, signal, classes, onSelect, onChang
   signal.addEventListener("abort", () => observer.disconnect(), { once: true });
   s.list.addEventListener("click", (event) => onListClick(s, event));
   s.list.addEventListener("keydown", (event) => onListKey(s, event));
+  s.list.addEventListener("scroll", () => s.start > 0 && s.list.scrollTop + s.list.scrollLeft < NEAR_START_PX && loadBefore(s), { passive: true });
   return {
     element: s.element,
     reload: (next, keep = null) => reload(s, next, keep),
@@ -58,9 +65,9 @@ export function createLabelQueue({ projectId, signal, classes, onSelect, onChang
     goTo: (index) => goTo(s, index),
     loadMore: () => loadMore(s),
     focus: () => focusCurrent(s),
-    current: () => s.items[s.current] ?? null,
+    current: () => itemAt(s, s.current),
     index: () => s.current,
-    itemAt: (index) => s.items[index] ?? null,
+    itemAt: (index) => itemAt(s, index),
     indexOfId: (id) => indexOfId(s, id),
     setLabel: (imageId, label) => patchImage(s, imageId, { label }),
     update: (imageId, patch) => patchImage(s, imageId, patch),
@@ -82,13 +89,13 @@ export function createLabelQueue({ projectId, signal, classes, onSelect, onChang
  * @param {Function} onSelect - called when an image becomes the current one.
  * @param {Function} onChange - called when the list changes.
  * @param {Object<string, string>} scope - extra query parameters for the images list.
- * @returns {Object} the state: `orderReady` is the `order.ready` of the last page in the most useful order (else
- *   null) and `swapping` is true while a reload that keeps the place swaps the rows (the old rows stay until the
- *   new page is in).
+ * @returns {Object} the state: `start` is the position of the first image held, `orderReady` is the `order.ready` of
+ *   the last page in the most useful order (else null) and `swapping` is true while a reload that keeps the place
+ *   swaps the rows (the old rows stay until the new page is in).
  */
 function createState(projectId, signal, classes, onSelect, onChange, scope) {
   const s = { projectId, signal, onSelect, onChange, scope, classes: new Map(classes.map((item) => [item.id, item])) };
-  Object.assign(s, { items: [], total: 0, filter: ALL, current: -1, loading: false, reading: null, failed: false, orderReady: null, generation: 0, swapping: false });
+  Object.assign(s, { items: [], start: 0, total: 0, filter: ALL, current: -1, loading: false, reading: null, failed: false, orderReady: null, generation: 0, swapping: false });
   s.list = el("ul", { class: "queue-list", role: "listbox" });
   s.sentinel = el("li", { class: "queue-sentinel", "aria-hidden": "true" });
   s.status = el("p", { class: "muted queue-status", role: "status" });
@@ -158,16 +165,40 @@ function refresh(s) {
  * @param {{items: Object[], total: number, order?: Object}} data - the page.
  */
 function addPage(s, data) {
-  s.total = data.items.length === 0 ? s.items.length : data.total;
+  s.total = data.items.length === 0 ? s.start + s.items.length : data.total;
   s.orderReady = data.order ? data.order.ready : null;
   s.sentinel.remove();
   const fragment = document.createDocumentFragment();
   const known = new Set(s.items.map((image) => image.id));
   for (const image of data.items.filter((item) => !known.has(item.id))) {
-    fragment.append(buildBox(s, image, s.items.length));
+    fragment.append(buildBox(s, image, s.start + s.items.length));
     s.items.push(image);
   }
   s.list.append(fragment, s.sentinel);
+}
+
+/**
+ * Add the page just before the strip at its start, keeping the rows on screen where they are.
+ * @param {Object} s - the state of the queue.
+ * @param {{items: Object[], total: number}} data - the page.
+ */
+function addEarlier(s, data) {
+  s.total = data.total;
+  const known = new Set(s.items.map((image) => image.id));
+  const fresh = data.items.filter((item) => !known.has(item.id));
+  const anchor = s.list.firstElementChild;
+  const before = anchor.getBoundingClientRect();
+  s.start = fresh.length === 0 ? 0 : Math.max(0, s.start - fresh.length);  // nothing new: stop asking
+  const fragment = document.createDocumentFragment();
+  fresh.forEach((image, at) => fragment.append(buildBox(s, image, s.start + at)));
+  s.items.unshift(...fresh);
+  s.list.prepend(fragment);
+  if (fresh.length === 0) {
+    renumber(s, 0);
+  }
+  const after = anchor.getBoundingClientRect();
+  s.list.scrollTop += after.top - before.top;
+  s.list.scrollLeft += after.left - before.left;
 }
 
 /**
@@ -179,33 +210,65 @@ function loadMore(s) {
   if (s.loading && s.reading) {
     return s.reading;
   }
-  if (s.loading || s.signal.aborted || (s.items.length > 0 && s.items.length >= s.total)) {
+  if (s.loading || s.signal.aborted || (s.items.length > 0 && s.start + s.items.length >= s.total)) {
     return Promise.resolve(false);
   }
-  s.reading = readPage(s);
+  s.reading = readPage(s, false);
   return s.reading;
 }
 
 /**
- * Read the next page of the list and add it.
+ * Ask for the page before the start of the strip and add it (after the page being read, if any).
  * @param {Object} s - the state of the queue.
  * @returns {Promise<boolean>} true when something was added.
  */
-async function readPage(s) {
+function loadBefore(s) {
+  if (s.loading && s.reading) {
+    return s.reading.then(() => loadBefore(s));
+  }
+  if (s.loading || s.signal.aborted || s.start === 0) {
+    return Promise.resolve(false);
+  }
+  s.reading = readPage(s, true);
+  return s.reading;
+}
+
+/**
+ * Give the address of a page of the list.
+ * @param {Object} s - the state of the queue.
+ * @param {number} offset - the position of its first image.
+ * @param {number} limit - the most images it holds.
+ * @returns {string} the path of the images list.
+ */
+function pagePath(s, offset, limit) {
+  // a list (the tags) becomes one parameter per value
+  const extra = new URLSearchParams(Object.entries(s.scope).flatMap(([key, value]) => [value].flat().map((one) => [key, one]))).toString();
+  return `/api/projects/${s.projectId}/images?offset=${offset}&limit=${limit}&${filterQuery(s.filter)}${extra ? `&${extra}` : ""}`;
+}
+
+/**
+ * Read the next page of the list, or the one before the strip, and add it.
+ * @param {Object} s - the state of the queue.
+ * @param {boolean} earlier - true for the page before the start of the strip.
+ * @returns {Promise<boolean>} true when something was added.
+ */
+async function readPage(s, earlier) {
   s.loading = true;
   s.failed = false;
   paintFoot(s);
   notify(s);
   const mine = s.generation;
+  const from = earlier ? Math.max(0, s.start - PAGE_SIZE) : s.start + s.items.length;
   try {
-    // a list (the tags) becomes one parameter per value
-    const extra = new URLSearchParams(Object.entries(s.scope).flatMap(([key, value]) => [value].flat().map((one) => [key, one]))).toString();
-    const path = `/api/projects/${s.projectId}/images?offset=${s.items.length}&limit=${PAGE_SIZE}&${filterQuery(s.filter)}${extra ? `&${extra}` : ""}`;
-    const data = await api(path, { quiet: true });
+    const data = await api(pagePath(s, from, earlier ? s.start - from : PAGE_SIZE), { quiet: true });
     if (mine !== s.generation || s.signal.aborted) {
       return false;
     }
-    addPage(s, data);
+    if (earlier) {
+      addEarlier(s, data);
+    } else {
+      addPage(s, data);
+    }
     return data.items.length > 0;
   } catch (error) {
     if (mine === s.generation) {
@@ -238,8 +301,9 @@ function bring(s, box) {
  * @param {Object} s - the state of the queue.
  */
 function reveal(s) {
-  if (s.list.children[s.current]) {
-    bring(s, s.list.children[s.current]);
+  const box = boxAt(s, s.current);
+  if (box) {
+    bring(s, box);
   }
 }
 
@@ -249,20 +313,22 @@ function reveal(s) {
  * @param {number} index - its position (must be loaded).
  */
 function select(s, index) {
-  const image = s.items[index];
+  const image = itemAt(s, index);
   if (!image) {
     return;
   }
-  s.list.children[s.current]?.setAttribute("aria-selected", "false");
-  s.list.children[s.current]?.setAttribute("tabindex", "-1");
+  boxAt(s, s.current)?.setAttribute("aria-selected", "false");
+  boxAt(s, s.current)?.setAttribute("tabindex", "-1");
   s.current = index;
-  const box = s.list.children[index];
+  const box = boxAt(s, index);
   box.setAttribute("aria-selected", "true");
   box.setAttribute("tabindex", "0");
   bring(s, box);
   s.onSelect(index, image);
-  if (index >= s.items.length - NEAR_END) {
+  if (index >= s.start + s.items.length - NEAR_END) {
     loadMore(s);
+  } else if (index < s.start + NEAR_END) {
+    loadBefore(s);
   }
 }
 
@@ -277,10 +343,13 @@ async function move(s, step) {
   if (target < 0 || !s.canLeave()) {
     return false;
   }
-  if (target >= s.items.length && !(await loadMore(s))) {
+  if (target >= s.start + s.items.length && !(await loadMore(s))) {
     return false;
   }
-  if (target >= s.items.length) {
+  if (target < s.start && !(await loadBefore(s))) {
+    return false;
+  }
+  if (!itemAt(s, target)) {
     return false;
   }
   select(s, target);
@@ -288,7 +357,21 @@ async function move(s, step) {
 }
 
 /**
- * Go to an image by its position (First, Last, a typed position), reading the pages up to it first.
+ * Hold a new stretch of the list from a far position: only the page around it is read.
+ * @param {Object} s - the state of the queue.
+ * @param {number} target - the position to show.
+ * @returns {Promise<boolean>} true when the page was read.
+ */
+function jump(s, target) {
+  s.generation += 1;
+  Object.assign(s, { items: [], start: Math.max(0, target - BEFORE_JUMP), current: -1, loading: false, failed: false });
+  s.list.replaceChildren(s.sentinel);
+  return loadMore(s);
+}
+
+/**
+ * Go to an image by its position (First, Last, a typed position): a near one reads the pages up to it, a far one
+ * only the page around it.
  * @param {Object} s - the state of the queue.
  * @param {number} index - the position, kept inside the list.
  * @returns {Promise<boolean>} true when it moved.
@@ -298,11 +381,17 @@ async function goTo(s, index) {
   if (target !== s.current && !s.canLeave()) {
     return false;
   }
+  if (target < s.start - PAGE_SIZE || target >= s.start + s.items.length + PAGE_SIZE) {
+    await jump(s, target);
+  }
   let more = true;
-  while (target >= s.items.length && more) {
+  while (target >= s.start + s.items.length && more) {
     more = await loadMore(s);
   }
-  if (!s.items[target] || target === s.current) {
+  while (target < s.start && more) {
+    more = await loadBefore(s);
+  }
+  if (!itemAt(s, target) || target === s.current) {
     return false;
   }
   select(s, target);
@@ -315,8 +404,8 @@ async function goTo(s, index) {
  * @returns {boolean} true when the row took the focus.
  */
 function focusCurrent(s) {
-  const box = s.list.children[s.current];
-  if (!box || box === s.sentinel || !box.offsetParent) {
+  const box = boxAt(s, s.current);
+  if (!box || !box.offsetParent) {
     return false;
   }
   box.focus({ preventScroll: true });
@@ -359,10 +448,10 @@ function onListKey(s, event) {
 async function findAgain(s, keep) {
   let at = indexOfId(s, keep.id);
   const limit = keep.index + FIND_PAGES * PAGE_SIZE;
-  while (at === -1 && s.items.length <= limit && s.items.length < s.total && (await loadMore(s))) {
+  while (at === -1 && s.start + s.items.length <= limit && s.start + s.items.length < s.total && (await loadMore(s))) {
     at = indexOfId(s, keep.id);
   }
-  return at !== -1 ? at : Math.min(keep.index, s.items.length - 1);
+  return at !== -1 ? at : Math.max(s.start, Math.min(keep.index, s.start + s.items.length - 1));
 }
 
 /**
@@ -370,16 +459,17 @@ async function findAgain(s, keep) {
  * @param {Object} s - the state of the queue.
  * @param {{kind: string, classIds: string[]}} next - the filter.
  * @param {{id: string, index: number}|null} keep - the image to select again (else the nearest next by its old
- *   position); the old rows stay until the new page is in, and the selected row keeps its scroll offset.
+ *   position); the strip starts a page before its old position, the old rows stay until the new page is in, and
+ *   the selected row keeps its scroll offset.
  * @returns {Promise<boolean>} resolves when the first page is shown: false when it could not be read (with `keep` the
  *   old rows and the selection stay as they were).
  */
 async function reload(s, next, keep) {
   const offset = keep ? rowOffset(s) : null;
   const old = keep ? [...s.list.children].filter((child) => child !== s.sentinel) : [];
-  const before = { items: s.items, total: s.total, current: s.current, filter: s.filter };
+  const before = { items: s.items, start: s.start, total: s.total, current: s.current, filter: s.filter };
   s.generation += 1;
-  Object.assign(s, { filter: next, items: [], total: 0, current: -1, loading: false, failed: false, swapping: old.length > 0 });
+  Object.assign(s, { filter: next, items: [], start: keep ? Math.max(0, keep.index - PAGE_SIZE) : 0, total: 0, current: -1, loading: false, failed: false, swapping: old.length > 0 });
   s.list.setAttribute("aria-busy", "true");
   if (!s.swapping) {
     s.list.replaceChildren(s.sentinel);
@@ -433,9 +523,9 @@ function remove(s, imageId) {
     return null;
   }
   const wasCurrent = index === s.current;
-  const [image] = s.items.splice(index, 1);
-  s.list.children[index].remove();
-  s.total = Math.max(s.items.length, s.total - 1);
+  boxAt(s, index).remove();
+  const [image] = s.items.splice(index - s.start, 1);
+  s.total = Math.max(s.start + s.items.length, s.total - 1);
   if (wasCurrent) {
     s.current = -1;
   } else if (s.current > index) {
@@ -443,7 +533,7 @@ function remove(s, imageId) {
   }
   renumber(s, index);
   notify(s);
-  if (s.items.length - index < NEAR_END) {
+  if (s.start + s.items.length - index < NEAR_END) {
     loadMore(s);
   }
   return { image, index, wasCurrent };
@@ -461,10 +551,10 @@ function restore(s, image, index) {
   if (here !== -1) {
     return here;
   }
-  const at = Math.max(0, Math.min(index, s.items.length));
-  s.items.splice(at, 0, image);
+  const at = Math.max(s.start, Math.min(index, s.start + s.items.length));
+  s.items.splice(at - s.start, 0, image);
   s.total += 1;
-  s.list.insertBefore(buildBox(s, image, at), s.list.children[at] ?? s.sentinel);
+  s.list.insertBefore(buildBox(s, image, at), s.list.children[at - s.start] ?? s.sentinel);
   if (s.current >= at) {
     s.current += 1;
   }
