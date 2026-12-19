@@ -6,6 +6,7 @@ project has: an id nobody lists is a 404, so the store is never browsable.
 """
 
 from dataclasses import dataclass
+from functools import partial
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -19,13 +20,12 @@ from continuous_learning.projects.image_records import IMAGE_EXCLUDED
 from continuous_learning.projects.project_models import ANOMALY, DEFECT_COLOR
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
 from continuous_learning.web.api.images.images_mark_filter import MarkFilterDep
+from continuous_learning.web.api.images.images_paging import PageQueryDep, start_of
 from continuous_learning.web.api.images.images_schemas import (
     CACHE_FOREVER,
     IDS_QUERY_MAX,
     NAME_QUERY_MAX,
     NOT_MODIFIED,
-    PAGE_DEFAULT,
-    PAGE_MAX,
     ImageIds,
     ImageListOut,
     LevelName,
@@ -176,8 +176,7 @@ def list_images(
     tasks: TasksDep,
     marked: MarkFilterDep,
     review: ReviewQueryDep,
-    offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=PAGE_MAX)] = PAGE_DEFAULT,
+    paging: PageQueryDep,
     state: Literal["all", "unlabeled", "labeled"] = "all",
     class_id: Annotated[list[str] | None, Query()] = None,
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
@@ -196,8 +195,7 @@ def list_images(
     Args:
         project_id: the project id.
         labels: the label store.
-        offset: how many images to skip.
-        limit: the most images to return (up to 500).
+        paging: ``offset``, ``limit`` and ``around``: see ``images_paging.py``.
         state: ``all``, ``labeled`` (has a label in the type) or ``unlabeled``; the total counts the matches.
         class_id: only the images of this class: labelled with it or, for boxes, with a box of it (in a
             ``suggested`` or ``level`` list: shown with a suggestion of it); repeat it for several classes
@@ -245,12 +243,11 @@ def list_images(
     useful = review.sort == "useful" and review.suggested is not None
     number, kept = useful_of(labels, project_id, annotation_type) if useful else (None, None)
     reasons = dict(kept or [])
-    total, page = labels.list_images(
+    read = partial(
+        labels.list_images,
         project_id,
         state,
-        offset,
-        limit,
-        class_id,
+        class_id=class_id,
         annotation_type=annotation_type,
         only=marked.narrow(project_id, annotation_type, only),
         role=role,
@@ -265,11 +262,13 @@ def list_images(
         name=q,
         excluded=image_state == IMAGE_EXCLUDED,
     )
+    offset = start_of(read, paging)
+    total, page = read(offset, paging.limit)
     shown = (review.show_reference, review.include_reference)
     items = listed_items(tasks, project_id, page, *shown, reasons, image_state)
     marked.fill(project_id, annotation_type, items)
     order = OrderOut(ready=kept is not None, model=number) if useful else None
-    return ImageListOut(total=total, offset=offset, limit=limit, items=items, order=order)
+    return ImageListOut(total=total, offset=offset, limit=paging.limit, items=items, order=order)
 
 
 @router.delete("/projects/{project_id}/images")
