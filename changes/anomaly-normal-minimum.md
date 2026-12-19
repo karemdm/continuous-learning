@@ -1,0 +1,1 @@
+- Anomaly Label no longer shows two different minimums of Normal images: below the images the suggestions need, the learn reason only says how many more to label to learn.

@@ -1478,6 +1478,8 @@
   "ui.learn.reason.few": "Needs at least 2 classes with 2 examples each (so far {ready}).",
   "ui.learn.reason.need_normal.one": "Label {shown} more image as Normal to learn: this model needs at least {minimum}.",
   "ui.learn.reason.need_normal.other": "Label {shown} more images as Normal to learn: this model needs at least {minimum}.",
+  "ui.learn.reason.need_normal_first.one": "Label {shown} more image as Normal to learn.",
+  "ui.learn.reason.need_normal_first.other": "Label {shown} more images as Normal to learn.",
   "ui.learn.reason.need_normal_for_suggestions": "Normal images still to label before suggestions: {n}.",
   "ui.learn.reason.later": "Learning for this annotation type comes later.",
   "ui.learn.model_chosen": "Learns with {name}, chosen in Models > Train.",

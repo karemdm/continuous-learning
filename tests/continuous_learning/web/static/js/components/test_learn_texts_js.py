@@ -148,15 +148,21 @@ def test_an_anomaly_version_is_named_by_its_bank_in_the_train_panel():
 
 
 @needs_node
-def test_the_reason_learn_is_off_names_the_normal_images_the_chosen_family_needs():
+def test_the_reason_learn_is_off_names_the_normal_images_the_chosen_family_needs_above_the_suggestions_minimum():
     shown = dom_run(
         MODULE,
         SETUP
         + """
-        return [mod.missingText({ reason: "need_normal", needed: 3, min_classes: 16 }), mod.missingText({ reason: "other", needed: 1 })];
+        return [mod.missingText({ reason: "need_normal", needed: 3, min_classes: 16 }), mod.missingText({ reason: "other", needed: 1 }),
+          mod.missingText({ reason: "need_normal", needed: 1, min_classes: 1 })];
         """,
     )
-    assert shown == ["Label 3 more images as Normal to learn: this model needs at least 16.", ""]
+    # below the Normal images of the suggestions, the goal line gives the one number to reach
+    assert shown == [
+        "Label 3 more images as Normal to learn: this model needs at least 16.",
+        "",
+        "Label 1 more image as Normal to learn.",
+    ]
     for language in ("en", "pt"):
         language_words = texts(language)
         assert "ui.learn.reason.need_normal" not in language_words
