@@ -1371,6 +1371,7 @@
   "ui.label.class.key": "key {key}",
   "ui.label.save.saving": "Saving…",
   "ui.label.save.saved": "Saved",
+  "ui.label.save.pending": "Not saved yet",
   "ui.label.save.offline": "Could not reach the app, so the label was not saved.",
   "ui.label.save.failed": "The label was not saved. {reason}",
   "ui.label.current.none": "Not labeled yet. Choose a class.",

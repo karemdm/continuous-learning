@@ -83,6 +83,22 @@ def test_the_save_state_shows_saving_then_saved_and_keeps_the_draw_bar_in_step()
 
 
 @needs_node
+def test_a_copy_waiting_for_keep_says_not_saved_yet_with_no_check_or_spinner():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const draw = { save: node("span") };
+        const holder = root.querySelector("#label-save");
+        mod.paintSave(make({ draw }), "pending");
+        return [holder.dataset.state, holder.textContent, holder.querySelectorAll("svg").length,
+          draw.save.getAttribute("data-state"), draw.save.childNodes.length];
+        """,
+    )
+    assert shown == ["pending", "ui.label.save.pending", 0, "pending", 0]
+
+
+@needs_node
 def test_a_failed_save_offers_a_retry_that_flushes_the_session():
     shown = dom_run(
         MODULE,

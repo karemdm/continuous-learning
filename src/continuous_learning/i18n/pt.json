@@ -1371,6 +1371,7 @@
   "ui.label.class.key": "tecla {key}",
   "ui.label.save.saving": "Salvando…",
   "ui.label.save.saved": "Salvo",
+  "ui.label.save.pending": "Ainda não salvo",
   "ui.label.save.offline": "Não foi possível falar com o app, então o rótulo não foi salvo.",
   "ui.label.save.failed": "O rótulo não foi salvo. {reason}",
   "ui.label.current.none": "Ainda sem rótulo. Escolha uma classe.",
