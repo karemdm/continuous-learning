@@ -13,6 +13,7 @@ from continuous_learning.data.formats.shape_scan import (
     Located,
     RawShape,
     decode_coco_string,
+    mask_values,
     relative_ring,
     shape_mask,
 )
@@ -94,6 +95,25 @@ def test_a_cvat_mask_is_cut_to_the_image_and_must_fill_its_box():
     assert cut.sum() == 4 and cut[8:10, 18:20].all()
     with pytest.raises(ValueError):
         shape_mask(RawShape("a", CVAT_MASK, ((0, 3), 0, 0, 2, 2)), WIDTH, HEIGHT, {})
+
+
+def test_a_cvat_mask_box_much_larger_than_the_image_is_refused_before_it_is_drawn():
+    side = 100_000
+    with pytest.raises(ValueError):
+        shape_mask(RawShape("a", CVAT_MASK, ((0, side * side), 0, 0, side, side)), WIDTH, HEIGHT, {})
+
+
+def test_a_mask_file_with_an_alpha_channel_gives_its_grey_or_colour_values(tmp_path):
+    grey = np.zeros((HEIGHT, WIDTH, 2), dtype=np.uint8)
+    grey[2:4, 3:5, 0] = 7
+    grey[..., 1] = 255
+    Image.fromarray(grey, "LA").save(tmp_path / "la.png")
+    assert mask_values(tmp_path / "la.png")[2, 3] == 7
+    assert shape_mask(RawShape("a", VALUES, (tmp_path / "la.png", (7,))), WIDTH, HEIGHT, {}).sum() == 4
+    colour = np.zeros((HEIGHT, WIDTH, 4), dtype=np.uint8)
+    colour[0, 0] = (1, 2, 3, 255)
+    Image.fromarray(colour, "RGBA").save(tmp_path / "rgba.png")
+    assert mask_values(tmp_path / "rgba.png")[0, 0] == (1 << 16) | (2 << 8) | 3
 
 
 def test_geometry_that_does_not_fit_the_image_is_refused(tmp_path):

@@ -120,7 +120,7 @@ def mask_counts(path: Path) -> dict[int, int]:
 
     Raises:
         OSError: if the file cannot be read.
-        ValueError: if it is not an image.
+        ValueError: if it is not an image, or its channels are not grey or 8-bit colour.
     """
     values, counts = np.unique(mask_values(path), return_counts=True)
     return {int(value): int(count) for value, count in zip(values.tolist(), counts.tolist(), strict=True)}

@@ -220,7 +220,7 @@ def polygon_box(tokens: Sequence[str], names: Sequence[str]) -> RawBox | str:
         or holds a value that is not a finite number.
     """
     points = tokens[1:]
-    if not tokens[0].isdigit() or len(points) < MIN_POLYGON_VALUES or len(points) % 2:
+    if not tokens[0].isdecimal() or len(points) < MIN_POLYGON_VALUES or len(points) % 2:
         return INVALID
     try:
         values = [float(item) for item in points]
@@ -251,7 +251,7 @@ def parse_line(line: str, names: list[str], polygons_as_boxes: bool = False) -> 
     tokens = line.split()
     if len(tokens) > WITH_CONFIDENCE:
         return polygon_box(tokens, names) if polygons_as_boxes else SHAPE
-    if len(tokens) not in (BOX_VALUES, WITH_CONFIDENCE) or not tokens[0].isdigit():
+    if len(tokens) not in (BOX_VALUES, WITH_CONFIDENCE) or not tokens[0].isdecimal():
         return INVALID
     try:
         cx, cy, width, height = (float(token) for token in tokens[1:BOX_VALUES])
@@ -341,9 +341,9 @@ def parse_seg_line(line: str, names: list[str], position: int) -> RawShape | str
         The polygon, or the reason it was refused (``shape_kind`` for a box, ``shape_invalid`` otherwise).
     """
     tokens = line.split()
-    if len(tokens) in (BOX_VALUES, WITH_CONFIDENCE) and tokens[0].isdigit():
+    if len(tokens) in (BOX_VALUES, WITH_CONFIDENCE) and tokens[0].isdecimal():
         return SHAPE_KIND
-    if not tokens or not tokens[0].isdigit():
+    if not tokens or not tokens[0].isdecimal():
         return SHAPE_INVALID
     try:
         numbers = [float(token) for token in tokens[1:]]

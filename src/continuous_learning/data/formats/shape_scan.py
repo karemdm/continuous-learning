@@ -71,6 +71,9 @@ SHAPE_CROWD = "shape_crowd"
 SHAPE_EMPTY = "shape_empty"
 
 
+GREY_OR_COLOUR_CHANNELS = (1, 2, 3, 4)  # grey, grey and alpha, colour, colour and alpha
+
+
 RING_MIN = 3  # vertices of the smallest polygon
 
 
@@ -316,9 +319,12 @@ def _cvat_mask(data: CvatRuns, width: int, height: int) -> Mask:
         ``(height, width)`` booleans; the part of the box outside the image is cut.
 
     Raises:
-        ValueError: if the runs do not fill the box.
+        ValueError: if the box is larger than the image (beyond one pixel of rounding) or the runs do not
+            fill it.
     """
     counts, left, top, box_width, box_height = data
+    if box_width > width + 1 or box_height > height + 1:
+        raise ValueError("box larger than the image")
     if box_width <= 0 or box_height <= 0 or sum(counts) != box_width * box_height:
         raise ValueError("runs do not fill the box")
     values = np.zeros(len(counts), dtype=np.bool_)
@@ -373,11 +379,23 @@ def mask_values(path: Path) -> np.ndarray:
         path: a PNG or TIFF kept as the mask of an image.
 
     Returns:
-        ``(height, width)`` integers: the palette index, the grey level or, in colour, ``r<<16 | g<<8 | b``.
+        ``(height, width)`` integers: the palette index, the grey level or, in colour, ``r<<16 | g<<8 | b``
+        (the alpha channel of a grey or colour picture is left out).
+
+    Raises:
+        ValueError: if the picture has colour channels of more than 8 bits, or a layout of channels that is
+            neither grey nor colour.
+        OSError: if the file cannot be read.
     """
     with Image.open(path) as image:
         pixels = np.asarray(image)
-    if pixels.ndim == 3:
-        rgb = pixels[..., :3].astype(np.int64)
-        return (rgb[..., 0] << 16) | (rgb[..., 1] << 8) | rgb[..., 2]
-    return pixels.astype(np.int64)
+    if pixels.ndim == 2:
+        return pixels.astype(np.int64)
+    if pixels.ndim != 3 or pixels.shape[2] not in GREY_OR_COLOUR_CHANNELS:
+        raise ValueError("mask file with an unknown layout of channels")
+    if pixels.shape[2] <= 2:  # grey, grey and alpha
+        return pixels[..., 0].astype(np.int64)
+    if pixels.dtype.itemsize > 1:
+        raise ValueError("colour mask file with more than 8 bits per channel")
+    rgb = pixels[..., :3].astype(np.int64)
+    return (rgb[..., 0] << 16) | (rgb[..., 1] << 8) | rgb[..., 2]
