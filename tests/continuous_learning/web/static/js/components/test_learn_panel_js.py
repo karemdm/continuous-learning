@@ -117,6 +117,25 @@ def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again
 
 
 @needs_node
+def test_a_training_of_train_that_runs_is_followed_by_the_panel_of_objects_only():
+    """A detection job started in Models > Train shows on Label and keeps Learn disabled while it runs."""
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/api/families"] = [200, { families: [{ id: "f1", functionality: "detection" }] }];
+        routes["/api/jobs?project"] = [200, { jobs: [{ id: "t1", kind: "ml_train", state: "running", params: { type: "detection" } }] }];
+        routes["/api/jobs/t1"] = [200, { id: "t1", kind: "ml_train", state: "running", progress: { phase: "train", done: 1, total: 4 } }];
+        const objects = await panelOf({ type: "detection", toTrain: true });
+        const other = await panelOf({ projectId: "p2", type: "detection" });
+        return { busy: objects.panel.busy(), disabled: objects.button.disabled, working: objects.panel.card.querySelector(".learn-working").hidden,
+          otherBusy: other.panel.busy() };
+        """,
+    )
+    assert shown == {"busy": True, "disabled": True, "working": False, "otherBusy": False}
+
+
+@needs_node
 def test_the_learn_panel_reads_the_models_state_when_it_is_created_so_the_button_is_right_on_opening():
     shown = dom_run(
         MODULE,

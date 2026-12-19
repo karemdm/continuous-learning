@@ -1,0 +1,1 @@
+- Label of boxes and shapes shows a training started in Models > Train, with its progress and Cancel, and keeps Learn and suggest disabled while it runs.
