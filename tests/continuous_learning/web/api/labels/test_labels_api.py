@@ -179,6 +179,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
             "orphaned": False,
         },
         "status": None,  # only a type of boxes has the states
+        "scope": None,  # only a task or a job has its own counts
     }
     labeled = client.get(f"/api/projects/{pid}/images", params={"state": "labeled"}).json()
     assert labeled["total"] == 3 and [item["id"] for item in labeled["items"]] == ids[:3]
@@ -215,7 +216,12 @@ def test_the_review_list_and_counts_follow_suggestions_scope_and_the_reference_r
     )
     assert client.get(base, params={"include_reference": True}).json()["suggestions"]["to_review"] == 3
     assert client.get(base, params={"job": 1}).status_code == 422
-    assert client.get(base, params={"task": 1, "job": 1}).json()["suggestions"]["total"] == 4
+    scoped = client.get(base, params={"task": 1, "job": 1}).json()
+    assert scoped["suggestions"]["total"] == 4
+    # the counts of the job: a suggestion is not a label, the image kept to measure is not work
+    expected = {"total_images": 4, "labeled": 1, "per_class": {"c001": 1, "c002": 0}, "references": 1}
+    assert scoped["scope"] == expected
+    assert client.get(base).json()["scope"] is None
     listed = client.get(f"/api/projects/{pid}/images", params={"suggested": True, "sort": "review"}).json()
     assert [item["id"] for item in listed["items"]] == [ids[1], ids[2]]
     assert [item["suggestion"]["level"] for item in listed["items"]] == ["uncertain", "dont_know"]

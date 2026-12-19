@@ -12,14 +12,14 @@ from continuous_learning.web.pages import STATIC_DIR
 
 MODULE = ("components", "label-scope.js")
 
-# the server: the labels summary of the project and one page of a task of three images, one kept to measure
+# the server: the labels summary of the project and, asked with a task, of a task of three images, one kept to measure
 SERVER = """
 const asked = [];
 globalThis.fetch = async (url) => {
   const path = decodeURIComponent(String(url));
   asked.push(path);
-  const body = path.includes("/labels/summary") ? { total_images: 20, labeled: 5, unlabeled: 15, per_class: { c1: 5 }, reference: { total: 6 } }
-    : { total: 3, items: [{ id: "a", label: { class_id: "c1" } }, { id: "b", label: null }, { id: "c", label: null, reference: { seen: false } }] };
+  const scope = path.includes("task=") ? { total_images: 3, labeled: 1, per_class: { c1: 1 }, references: 1 } : null;
+  const body = { total_images: 20, labeled: 5, unlabeled: 15, per_class: { c1: 5 }, reference: { total: 6 }, scope };
   return { ok: true, status: 200, json: async () => body, headers: new Headers() };
 };
 """
@@ -84,18 +84,6 @@ def test_the_label_scope_is_kept_per_project_as_text_and_read_back():
 
 
 @needs_node
-def test_an_image_marked_complete_counts_as_labeled_in_the_scope_progress_and_one_in_progress_does_not():
-    expression = (
-        "[hasLabel({label: {class_id: 'c1'}, boxes: 0, complete: false}),"
-        " hasLabel({label: null, boxes: 3, complete: true}),"
-        " hasLabel({label: null, boxes: 0, complete: true}),"
-        " hasLabel({label: null, boxes: 3, complete: false}), hasLabel({label: null})]"
-    )
-    seen = node_json(("components", "label-scope.js"), "hasLabel", expression)
-    assert seen == [True, True, True, False, False]
-
-
-@needs_node
 def test_every_progress_counts_against_the_images_a_person_can_label():
     # the images kept to measure are not work: the project and a task leave them out
     shown = dom_run(
@@ -103,7 +91,7 @@ def test_every_progress_counts_against_the_images_a_person_can_label():
         SERVER
         + """
         const project = await mod.readProjectSummary("/api/projects/p1/types/classification");
-        const task = await mod.readScopeSummary("p1", "classification", { task: 3, job: null });
+        const task = await mod.readScopeSummary("/api/projects/p1/types/classification", { task: 3, job: null });
         return [[project.total_images, project.unlabeled], [task.total_images, task.labeled, task.unlabeled, task.per_class]];
         """,
     )
@@ -117,7 +105,7 @@ def test_a_project_whose_images_are_all_kept_to_measure_does_not_say_it_has_no_i
         SERVER
         + """
         const project = await mod.readProjectSummary("/api/projects/p1/types/classification");
-        const task = await mod.readScopeSummary("p1", "classification", { task: 3, job: null });
+        const task = await mod.readScopeSummary("/api/projects/p1/types/classification", { task: 3, job: null });
         return [project.kept, task.kept, mod.noWorkKey({ kept: 200 }), mod.noWorkKey({ kept: 0 }), mod.noWorkKey({})];
         """,
     )
@@ -136,7 +124,7 @@ def test_the_other_screens_count_their_progress_against_the_images_a_person_can_
 
 @needs_node
 def test_a_label_screen_asks_for_the_summary_once_while_it_opens():
-    """The numbers of the scope and the review buckets come from one `labels/summary`."""
+    """The numbers of the scope and the review buckets come from one `labels/summary`, with no list of images."""
     shown = dom_run(
         MODULE,
         SERVER
@@ -146,7 +134,7 @@ def test_a_label_screen_asks_for_the_summary_once_while_it_opens():
         const whole = await mod.readOpening(base, project, null, ["c1"], true);
         const first = asked.splice(0);
         const job = await mod.readOpening(base, project, { task: 3, job: 2 }, ["c1"], false);
-        return { first, whole: [whole.summary.total_images, whole.review.total_images], job: asked.filter((path) => path.includes("/labels/summary")), jobTotal: job.summary.total_images };
+        return { first, whole: [whole.summary.total_images, whole.review.total_images], job: asked.slice(), jobTotal: job.summary.total_images };
         """,
     )
     assert shown["first"] == [

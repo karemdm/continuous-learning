@@ -22,7 +22,7 @@ import { paintCurrent, paintLegend, showEnd } from "./label-paint.js";
  * @returns {Promise<Object>} `{total_images, labeled, unlabeled, per_class}`.
  */
 export function readSummary(s) {
-  return s.scope ? readScopeSummary(s.project.id, s.project.type, s.scope) : readProjectSummary(s.base);
+  return s.scope ? readScopeSummary(s.base, s.scope) : readProjectSummary(s.base);
 }
 
 /**

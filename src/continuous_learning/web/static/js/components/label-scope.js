@@ -16,13 +16,10 @@ import { icon } from "../shell/icons.js";
 import { labelableImages } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
-import { readLabelSummary, summaryQuery } from "./review-scope.js";
+import { summaryQuery } from "./review-scope.js";
 import { scopeQuery } from "./scope-bar.js";
 
-const PAGE = 500;
 const PROJECT = "project";
-/** Most images of a scope read one by one to count the classes (a bigger job shows the totals without classes). */
-const COUNT_LIMIT = 5000;
 
 /**
  * Show why Label could not open: the message, a way out and no keyboard shortcuts (there is nothing to label). When
@@ -91,16 +88,6 @@ export async function scopeExists(projectId, type, scope, tasks) {
 }
 
 /**
- * Tell whether an image of the list has a label in the annotation type: a class (classification) or the complete
- * mark (boxes and regions), as the server counts the labeled ones; objects without the mark are in progress.
- * @param {{label: ?Object, boxes: ?number, complete: ?boolean}} image - the item of the images list.
- * @returns {boolean} true when the image is labeled.
- */
-export function hasLabel(image) {
-  return Boolean(image.label) || Boolean(image.complete);
-}
-
-/**
  * Read the numbers of the whole project in the shape of the labels summary, counted like a task or a job: against
  * the images a person can label (those kept to measure are not work), so every screen says the same thing.
  * @param {string} base - the path of the annotation type of the project (`/api/projects/<id>/<type>`).
@@ -132,72 +119,43 @@ export function noWorkKey(summary) {
 }
 
 /**
- * Read the numbers a Label screen opens with, asking `labels/summary` once. On the whole project one
- * answer holds both the numbers of the project and the review of the screen, since the classes and the images kept
- * to measure change only its `suggestions` and `status`; on a task or a job the numbers come from its images and the
- * review from the summary of the scope.
+ * Read the numbers a Label screen opens with, asking `labels/summary` once: one answer holds both the numbers of the
+ * project, task or job and the review of the screen, since the classes and the images kept to measure change only its
+ * `suggestions` and `status`.
  * @param {string} base - the path of the annotation type of the project (`typePath`).
  * @param {{id: string, type: string}} project - the project, with the annotation type worked on.
  * @param {{task: number, job: number|null}|null} scope - the task or the job, or null for the whole project.
  * @param {string[]} classIds - the classes the review counts (none: every class).
  * @param {boolean} includeHeld - count the images kept to measure in the review too.
  * @returns {Promise<{summary: Object, review: Object|null}>} the numbers, as `readProjectSummary` and
- *   `readScopeSummary` give them, and the answer the review reads (null when it could not be read); rejects when the
- *   numbers cannot be read.
+ *   `readScopeSummary` give them, and the answer the review reads; rejects when the numbers cannot be read.
  */
 export async function readOpening(base, project, scope, classIds, includeHeld) {
-  if (scope) {
-    const [summary, review] = await Promise.all([readScopeSummary(project.id, project.type, scope), readLabelSummary(base, scope, classIds, includeHeld)]);
-    return { summary, review };
-  }
-  const answer = await api(`${base}/labels/summary?${summaryQuery(null, classIds, includeHeld)}`, { quiet: true });
-  return { summary: projectNumbers(answer), review: answer };
+  const answer = await api(`${base}/labels/summary?${summaryQuery(scope, classIds, includeHeld)}`, { quiet: true });
+  return { summary: scope ? scopeNumbers(answer) : projectNumbers(answer), review: answer };
 }
 
 /**
  * Read the numbers of a task or of one of its jobs in the shape of the labels summary of a type.
- * @param {string} projectId - the project.
- * @param {string} type - the annotation type whose labels are counted.
+ * @param {string} base - the path of the annotation type of the project (`typePath`).
  * @param {{task: number, job: number|null}} scope - the task and, optionally, the job.
  * @returns {Promise<{total_images: number, labeled: number, unlabeled: number, per_class: Object<string, number>}>}
- *   the totals and the images per class id (empty for a scope of more than `COUNT_LIMIT` images, whose totals
- *   come from the jobs route).
+ *   the totals counted against the images a person can label, and the images per class id.
  */
-export async function readScopeSummary(projectId, type, scope) {
-  const query = new URLSearchParams({ state: "all", type, ...scopeQuery(scope) });
-  const perClass = {};
-  let total = 0;
-  let labeled = 0;
-  let references = 0;  // images that keep a hidden reference label: they measure, they are not work
-  let offset = 0;
-  while (offset === 0 || offset < Math.min(total, COUNT_LIMIT)) {
-    const page = await api(`/api/projects/${projectId}/images?${query}&offset=${offset}&limit=${PAGE}`, { quiet: true });
-    total = page.total;
-    for (const image of page.items) {
-      if (hasLabel(image)) {
-        labeled += 1;
-        if (image.label) {
-          perClass[image.label.class_id] = (perClass[image.label.class_id] ?? 0) + 1;
-        }
-      } else if (image.reference && !image.reference.seen) {
-        references += 1;
-      }
-    }
-    offset += page.items.length;
-    if (page.items.length === 0) {
-      break;
-    }
-  }
-  if (total > COUNT_LIMIT) {
-    const listing = await api(`/api/projects/${projectId}/tasks/${scope.task}/jobs?type=${encodeURIComponent(type)}`, { quiet: true });
-    const wanted = scope.job === null ? listing.jobs : listing.jobs.filter((job) => job.n === scope.job);
-    labeled = wanted.reduce((sum, job) => sum + job.labeled, 0);
-    references = wanted.reduce((sum, job) => sum + (job.references ?? 0), 0);
-    const work = labelableImages(total, references);
-    return { total_images: work, labeled, unlabeled: work - labeled, per_class: {}, kept: references };
-  }
+export async function readScopeSummary(base, scope) {
+  return scopeNumbers(await api(`${base}/labels/summary?${new URLSearchParams(scopeQuery(scope))}`, { quiet: true }));
+}
+
+/**
+ * Count the scope of an answer of the labels summary like the whole project: against the images a person can label.
+ * @param {Object} answer - the answer of `GET .../labels/summary` asked with a task (and a job).
+ * @returns {{total_images: number, labeled: number, unlabeled: number, per_class: Object<string, number>, kept: number}}
+ *   the numbers of the task or the job.
+ */
+function scopeNumbers(answer) {
+  const { total_images: total, labeled, per_class: perClass, references } = answer.scope;
   const work = labelableImages(total, references);
-  return { total_images: work, labeled, unlabeled: work - labeled, per_class: perClass, kept: references };
+  return { total_images: work, labeled, unlabeled: Math.max(0, work - labeled), per_class: perClass, kept: references };
 }
 
 /**
