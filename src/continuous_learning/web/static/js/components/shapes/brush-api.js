@@ -18,9 +18,13 @@ function brushHud(s, focused) {
   const chosen = s.host.selected();
   const item = s.host.currentClass();
   const digit = item ? s.host.digitOf(item.id) : null;
-  const name = item ? (digit === null ? item.name : `${item.name} (${digit})`) : "";
   const eraser = chosen?.kind === "polygon" ? "ui.brush.hud.eraser_polygon" : "ui.brush.hud.eraser";
   const key = s.tool === "eraser" ? eraser : chosen?.kind === "mask" ? "ui.brush.hud.extend" : "ui.brush.hud.brush";
+  // a mask that grows is named as in the Shapes list ("person #2"); the brush names the class and its key
+  const place = s.host.shapes().findIndex((shape) => shape.id === chosen?.id) + 1;
+  const name = key === "ui.brush.hud.extend" && place > 0
+    ? `${s.host.classOf(chosen.class_id)?.name ?? chosen.class_id} ${t("ui.boxes.shapes.number", { number: place })}`
+    : item ? (digit === null ? item.name : `${item.name} (${digit})`) : "";
   const penText = focused && (s.pen || s.byKeys) ? t(s.pen ? "ui.brush.pen_down" : "ui.brush.pen_up") : "";
   const altText = s.tool === "brush" && !s.host.coarse() ? t("ui.brush.alt_hint") : "";
   // the size is written once, next to its slider: the counter keeps the pen and the Alt hint

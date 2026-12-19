@@ -298,6 +298,15 @@ function paintFooter(s) {
 }
 
 /**
+ * Lay out the details of a row as pieces kept whole on their line ("#2", "12 × 30 px, 2 pieces"), joined by " · ".
+ * @param {string[]} texts - the details; empty ones are left out.
+ * @returns {Node[]} the pieces and the separators between them.
+ */
+function metaParts(texts) {
+  return texts.filter(Boolean).flatMap((text, at) => [...(at > 0 ? [" · "] : []), el("span", { text })]);
+}
+
+/**
  * Draw the rows again.
  * @param {Object} s - the state of the list.
  */
@@ -357,7 +366,7 @@ function paintRow(s, box, guess, selectedKey, index) {
     },
     eye,
     classSwatch(item ?? { color: "transparent" }),
-    el("span", { class: "shape-name", title: `${name} ${number}, ${detailOf(box)}` }, name, el("span", { class: "shape-meta muted" }, guess ? sizeOf(box) : [number, sizeOf(box), marks].filter(Boolean).join(" · "))),
+    el("span", { class: "shape-name", title: `${name} ${number}, ${detailOf(box)}` }, name, el("span", { class: "shape-meta muted" }, ...metaParts(guess ? [sizeOf(box)] : [number, sizeOf(box), marks]))),
     source,
     actions,
   );

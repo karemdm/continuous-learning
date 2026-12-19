@@ -79,6 +79,7 @@
 .shape-row[aria-selected="true"] { background: var(--brand-soft); box-shadow: inset 2px 0 0 var(--brand); }
 .shape-name { min-inline-size: 0; overflow-wrap: anywhere; line-height: 1.25; padding-block: var(--space-1); }  /* the name and its details wrap, never cut */
 .shape-meta { display: inline-block; margin-inline-start: var(--space-2); font-family: var(--mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }  /* the number of the box and its size, to tell rows of one class apart */
+.shape-meta > span { white-space: nowrap; }  /* a line breaks between the details, never inside one */
 .shape-source { display: grid; place-items: center; }
 .shape-source .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 /* the eye and the action buttons show on hover, on focus and on the selected row, not as a column of icons; an eye

@@ -56,6 +56,7 @@ def test_the_details_of_a_shape_row_wrap_and_every_language_names_the_number():
     css = read_label_css()
     assert ".shape-name { min-inline-size: 0; overflow-wrap: anywhere;" in css
     assert ".shape-meta { display: inline-block;" in css
+    assert ".shape-meta > span { white-space: nowrap; }" in css  # a detail such as "2 pieces" never splits
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         for key in ("hide_one", "duplicate_one", "delete_one"):
