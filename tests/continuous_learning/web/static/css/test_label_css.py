@@ -268,7 +268,7 @@ def test_a_phone_keeps_the_review_levels_in_one_row_and_the_boxes_bar_in_two_row
     # one row of four chips, not a 2 x 2 grid
     assert ".review-levels { display: flex; flex-wrap: nowrap;" in css
     # the zoom buttons are shown, only the reading is not
-    assert "#label-zoom, #label-clear { display: none; }" in css
+    assert '#label-zoom, .label-app:not([data-kind="classes"]) #label-clear { display: none; }' in css
     assert ".label-toolbar > .toolbar-break { order: 2; flex: 0 0 100%;" in css
     # the errors toggle shares row two with undo, redo, more and Mark complete: it never stands alone on a row
     assert ".label-toolbar > #label-errors { order: 4; }" in css
