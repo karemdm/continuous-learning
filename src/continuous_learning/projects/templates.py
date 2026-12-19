@@ -1,16 +1,17 @@
 """Project templates: the classes, the annotation types and the type settings of a project, without its work.
 
 A template is one plain file of the home folder, ``<workspace>/templates/<id>.json``. It keeps what a
-repeated inspection starts with: the annotation types, the classes of each type (name, colour, order) and the
-settings of each type. It never keeps images, labels, tasks or versions. Where it overlaps the project file
-it uses the same keys (``types``, and ``name``, ``color`` and ``type`` for a class), so a person can read one
-next to the other. Class ids are not kept: a project made from a template numbers its classes again.
+repeated inspection starts with: the annotation types, the classes of each type (name, colour, description,
+order), the labeling instructions and the settings of each type. It never keeps images, labels, tasks or
+versions. Where it overlaps the project file it uses the same keys (``types`` and ``instructions``, and
+``name``, ``color``, ``description`` and ``type`` for a class), so a person can read one next to the other.
+Class ids are not kept: a project made from a template numbers its classes again.
 """
 
 import logging
 import threading
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
@@ -25,8 +26,10 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.classes import COLOR_PATTERN
 from continuous_learning.projects.project_models import (
     ANOMALY,
+    CLASS_DESCRIPTION_MAX,
     CLASSIFICATION,
     DESCRIPTION_MAX,
+    INSTRUCTIONS_MAX,
     NORMAL_COLOR,
     NORMAL_NAME,
     Project,
@@ -34,6 +37,7 @@ from continuous_learning.projects.project_models import (
     clean_name,
     clean_text,
     clean_types,
+    moved_classes,
     name_key,
 )
 
@@ -52,11 +56,13 @@ class TemplateClass:
         name: the visible name.
         color: ``#rrggbb``.
         annotation_type: the annotation type it belongs to.
+        description: how to label it (optional).
     """
 
     name: str
     color: str
     annotation_type: str = CLASSIFICATION
+    description: str = ""
 
 
 @dataclass(frozen=True)
@@ -71,6 +77,7 @@ class Template:
         classes: the classes of every type; the order of those of one type is their display order.
         settings: the settings of each annotation type (``{type: {"auto_learn": {"enabled", "every"}}}``).
         created: creation time, ISO 8601 UTC.
+        instructions: the labeling instructions of the project (optional).
     """
 
     id: str
@@ -80,6 +87,7 @@ class Template:
     classes: tuple[TemplateClass, ...]
     settings: JsonObject = field(default_factory=dict)
     created: str = ""
+    instructions: str = ""
 
     def classes_of(self, annotation_type: str) -> tuple[TemplateClass, ...]:
         """Give the classes of one annotation type.
@@ -103,7 +111,7 @@ def template_classes(project: Project) -> tuple[TemplateClass, ...]:
         One entry per class, without ids.
     """
     return tuple(
-        TemplateClass(item.name, item.color, annotation_type)
+        TemplateClass(item.name, item.color, annotation_type, item.description)
         for annotation_type in project.types
         for item in project.classes_of(annotation_type)
     )
@@ -112,7 +120,9 @@ def template_classes(project: Project) -> tuple[TemplateClass, ...]:
 def project_classes(template: Template) -> tuple[tuple[ProjectClass, ...], int]:
     """Number the classes of a template again for a new project.
 
-    The anomaly type always starts with its reserved Normal: a template without one gets it first.
+    The anomaly type always starts with its reserved Normal, as when classes move to it
+    (``project_models.moved_classes``): a class named Normal in any case becomes it and goes first, and a
+    template without one gets it first.
 
     Args:
         template: the template (or a draft taken from a project).
@@ -122,13 +132,15 @@ def project_classes(template: Template) -> tuple[tuple[ProjectClass, ...], int]:
     """
     made: list[ProjectClass] = []
     for annotation_type in template.types:
-        wanted = list(template.classes_of(annotation_type))
-        if annotation_type == ANOMALY and not any(
-            name_key(item.name) == name_key(NORMAL_NAME) for item in wanted
-        ):
-            wanted.insert(0, TemplateClass(NORMAL_NAME, NORMAL_COLOR, ANOMALY))
-        for item in wanted:
-            made.append(ProjectClass(f"c{len(made) + 1:03d}", item.name, item.color, annotation_type))
+        given = [
+            ProjectClass("", item.name, item.color, CLASSIFICATION, item.description)
+            for item in template.classes_of(annotation_type)
+        ]
+        typed = list(moved_classes(given, annotation_type))
+        if annotation_type == ANOMALY and not any(item.reserved for item in typed):
+            typed.insert(0, ProjectClass("", NORMAL_NAME, NORMAL_COLOR, ANOMALY))
+        for item in typed:
+            made.append(replace(item, id=f"c{len(made) + 1:03d}"))
     return tuple(made), len(made) + 1
 
 
@@ -142,7 +154,16 @@ def draft_of(project: Project, settings: JsonObject | None = None) -> Template:
     Returns:
         A template with no id and no name of its own.
     """
-    return Template("", project.name, "", project.types, template_classes(project), settings or {}, "")
+    return Template(
+        "",
+        project.name,
+        "",
+        project.types,
+        template_classes(project),
+        settings or {},
+        "",
+        project.instructions,
+    )
 
 
 def clean_classes(classes: Sequence[TemplateClass], types: Sequence[str]) -> tuple[TemplateClass, ...]:
@@ -169,7 +190,8 @@ def clean_classes(classes: Sequence[TemplateClass], types: Sequence[str]) -> tup
         if item.annotation_type not in types or not COLOR_PATTERN.fullmatch(item.color):
             raise ValueError("a class needs a type of the template and a #rrggbb colour")
         seen.add(key)
-        checked.append(TemplateClass(name, item.color.lower(), item.annotation_type))
+        description = clean_text(item.description, CLASS_DESCRIPTION_MAX)
+        checked.append(TemplateClass(name, item.color.lower(), item.annotation_type, description))
     return tuple(checked)
 
 
@@ -187,8 +209,10 @@ def to_json(template: Template) -> JsonObject:
         entry: JsonObject = {"name": item.name, "color": item.color}
         if item.annotation_type != CLASSIFICATION:
             entry["type"] = item.annotation_type
+        if item.description:
+            entry["description"] = item.description
         classes.append(entry)
-    return {
+    data: JsonObject = {
         "format_version": FORMAT_VERSION,
         "id": template.id,
         "name": template.name,
@@ -198,6 +222,9 @@ def to_json(template: Template) -> JsonObject:
         "classes": classes,
         "settings": template.settings,
     }
+    if template.instructions:
+        data["instructions"] = template.instructions
+    return data
 
 
 def from_json(data: JsonObject, path: Path) -> Template:
@@ -216,7 +243,12 @@ def from_json(data: JsonObject, path: Path) -> Template:
     try:
         types = tuple(data["types"])
         classes = tuple(
-            TemplateClass(str(item["name"]), str(item["color"]), str(item.get("type", CLASSIFICATION)))
+            TemplateClass(
+                str(item["name"]),
+                str(item["color"]),
+                str(item.get("type", CLASSIFICATION)),
+                str(item.get("description", "")),
+            )
             for item in data["classes"]
         )
         settings = data.get("settings", {})
@@ -230,6 +262,7 @@ def from_json(data: JsonObject, path: Path) -> Template:
             clean_classes(classes, types),
             settings,
             str(data.get("created", "")),
+            clean_text(str(data.get("instructions", "")), INSTRUCTIONS_MAX),
         )
     except (KeyError, TypeError, ValueError, AppError) as error:
         raise DamagedFile(path) from error
@@ -314,7 +347,14 @@ class Templates:
                 raise TemplateNameTaken(clean)
             number = self.workspace.next_id(TEMPLATE_COUNTER)
             template = Template(
-                f"t{number:04d}", clean, text, project.types, template_classes(project), settings, utc_now()
+                f"t{number:04d}",
+                clean,
+                text,
+                project.types,
+                template_classes(project),
+                settings,
+                utc_now(),
+                project.instructions,
             )
             write_json(self.folder / f"{template.id}.json", to_json(template))
         return template

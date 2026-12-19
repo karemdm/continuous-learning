@@ -68,7 +68,7 @@ def test_save_keeps_the_classes_types_and_settings_in_order(templates, source):
 def test_the_file_holds_no_images_labels_or_ids_of_classes(templates, source, workspace):
     saved = templates.save("T", "", source, {})
     data = json.loads((workspace.root / "templates" / f"{saved.id}.json").read_text(encoding="utf-8"))
-    assert set(data) == {
+    assert set(data) == {  # no instructions and no class descriptions: their keys are left out
         "format_version",
         "id",
         "name",
@@ -153,3 +153,31 @@ def test_from_json_round_trips_and_refuses_a_broken_file(tmp_path):
 def test_draft_of_a_project_has_no_id(source):
     draft = draft_of(source)
     assert draft.id == "" and draft.name == "Welds" and len(draft.classes) == len(source.classes)
+
+
+def test_a_class_named_normal_in_any_case_becomes_the_reserved_normal_first():
+    template = Template(
+        "t0001",
+        "T",
+        "",
+        ("anomaly",),
+        (TemplateClass("Scratch", "#222222", "anomaly"), TemplateClass("NORMAL", "#333333", "anomaly")),
+    )
+    classes, _ = project_classes(template)
+    assert [(c.id, c.name, c.reserved) for c in classes] == [
+        ("c001", "Normal", True),
+        ("c002", "Scratch", False),
+    ]
+
+
+def test_the_descriptions_and_the_instructions_go_with_the_template(templates, projects, source, tmp_path):
+    crack = next(item for item in source.classes if item.name == "Crack")
+    Classes(projects).describe(source.id, crack.id, "a dark line")
+    project = projects.instruct(source.id, "Label every weld.")
+    saved = templates.save("T", "", project, {})
+    again = templates.get(saved.id)
+    assert again.instructions == "Label every weld." and again.classes[1].description == "a dark line"
+    assert from_json(to_json(again), tmp_path / "t.json") == again
+    classes, _ = project_classes(again)
+    assert classes[1].description == "a dark line"
+    assert draft_of(project).instructions == "Label every weld."
