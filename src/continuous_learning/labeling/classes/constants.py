@@ -8,8 +8,6 @@ FORMAT_VERSION = 2
 LEGACY_VERSION = 1  # a file with only the classification block (what the released versions write)
 CLASS_FILTER_MAX = 50  # the most class ids a list or a summary takes in one filter
 LABELS_FOLDER = "labels"
-# The saved index of classification; another annotation type saves to labels.<type>.index.json
-CACHE_FILE = "labels.index.json"
 TYPES_KEY = "types"  # the blocks of the annotation types other than classification
 # Annotation types whose label is the class of the whole image: only they take a class (set, bulk, import,
 # suggestion).

@@ -25,8 +25,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from continuous_learning.labeling.classes.constants import CACHE_FILE
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
+from continuous_learning.projects.data_changes import is_index
 
 DATA = "data"
 WEIGHTS = "weights"
@@ -37,7 +37,6 @@ UNFINISHED = "unfinished"
 UNKNOWN = "unknown"
 
 CACHE_FOLDERS = frozenset({"cache", "tmp", "checkpoint"})
-CACHE_FILES = frozenset({CACHE_FILE})
 EMBEDDING_FILES = frozenset({"vectors.npy", "normal_vectors.npy", "text.npy"})
 WORKER_FILES = frozenset({"spec.json", "cancel", "reserved.json"})
 TEMPORARY_SUFFIXES = (".part", ".tmp")
@@ -125,11 +124,7 @@ def file_reason(path: Path) -> str | None:
     name = path.name
     lowered = name.lower()
     reason: str | None = None
-    if (
-        name in CACHE_FILES
-        or (name.startswith("labels.") and name.endswith(".index.json"))
-        or lowered.endswith(BACKUP_SUFFIXES)
-    ):
+    if is_index(name) or lowered.endswith(BACKUP_SUFFIXES):
         reason = CACHE
     elif name in EMBEDDING_FILES:
         reason = EMBEDDINGS

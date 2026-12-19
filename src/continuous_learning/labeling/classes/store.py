@@ -12,7 +12,7 @@ from continuous_learning.core.errors_labels import LabelConflict
 from continuous_learning.core.errors_projects import DamagedFile, WriteFailed
 from continuous_learning.core.storage import JsonObject, backup_of, read_json, utc_now, write_json
 from continuous_learning.labeling.classes.constants import FORMAT_VERSION, HUMAN, IMPORT, LABELS_FOLDER
-from continuous_learning.labeling.classes.filters import cache_name, file_masks
+from continuous_learning.labeling.classes.filters import file_masks
 from continuous_learning.labeling.classes.label_index import (
     LABEL_SUFFIX,
     SAVE_EVERY,
@@ -27,6 +27,7 @@ from continuous_learning.labeling.classes.review import (
 )
 from continuous_learning.labeling.classes.summaries import is_image_id
 from continuous_learning.labeling.shapes.mask_files import prune, remove_image
+from continuous_learning.projects.data_changes import index_name
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 from continuous_learning.projects.projects import Projects
@@ -346,7 +347,7 @@ class LabelStore:
         Returns:
             ``<project>/labels.index.json`` for classification, ``<project>/labels.<type>.index.json`` else.
         """
-        return self.projects.path_of(project_id) / cache_name(annotation_type)
+        return self.projects.path_of(project_id) / index_name(annotation_type)
 
     def _loaded(self, project_id: str) -> list[LabelIndex]:
         """Give the indexes of a project that are in memory.
