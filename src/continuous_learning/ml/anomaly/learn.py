@@ -45,9 +45,11 @@ from typing import Any
 from continuous_learning.core.download import DownloadCancelled
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import NotEnoughNormal
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce, download_progress
 from continuous_learning.core.restart import Resume
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.groups import kept_apart, load_groups
 from continuous_learning.data.media.images import Images

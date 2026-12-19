@@ -10,7 +10,8 @@ from tests.continuous_learning.ml.segmentation.test_segment import SegmentKit
 
 from continuous_learning.core.errors_ml import NotEnoughExamples
 from continuous_learning.core.errors_projects import ProjectNotFound
-from continuous_learning.core.scheduler import FINISHED_STATES, Scheduler
+from continuous_learning.core.job import FINISHED_STATES
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput

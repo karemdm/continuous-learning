@@ -32,7 +32,9 @@ from continuous_learning.core.errors_data import (
     TrainingSetFormat,
 )
 from continuous_learning.core.errors_projects import TypeNotAvailable
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.data.export.files import Written, copy_all, roll_back, write_error
 from continuous_learning.data.export.plan import (

@@ -4,7 +4,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response, status
 
-from continuous_learning.core.scheduler import Job
+from continuous_learning.core.job import Job
 from continuous_learning.data.groups import load_groups
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.ml.anomaly.compare_anomaly import compare_anomaly

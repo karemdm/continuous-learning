@@ -62,7 +62,9 @@ from pathlib import Path
 
 from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_data import ExportFolderNotEmpty
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.data.export.files import (
     Written,

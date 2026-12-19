@@ -16,7 +16,7 @@ from continuous_learning.core.errors_data import (
     FolderNotFound,
 )
 from continuous_learning.core.errors_projects import DamagedFile, DiskFull, WriteFailed
-from continuous_learning.core.scheduler import JobContext
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.export.plan import (
     CSV_COLUMNS,

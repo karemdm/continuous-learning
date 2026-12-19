@@ -34,19 +34,18 @@ from continuous_learning.core.errors import UNKNOWN_CODE, AppError, Params
 from continuous_learning.core.errors_install import MlEnvBusy
 from continuous_learning.core.errors_jobs import JobActive, JobFinished, JobNotFound
 from continuous_learning.core.finish_listeners import FinishListeners
-from continuous_learning.core.job import (  # the job and its states are imported from here too
-    ACTIVE_STATES as ACTIVE_STATES,
+from continuous_learning.core.job import (
+    ACTIVE_STATES,
+    CANCELLED,
+    FINISHED_STATES,
+    QUEUED,
+    RUNNING,
+    Job,
 )
-from continuous_learning.core.job import CANCELLED as CANCELLED
-from continuous_learning.core.job import DONE as DONE
-from continuous_learning.core.job import FAILED as FAILED
-from continuous_learning.core.job import FINISHED_STATES as FINISHED_STATES
-from continuous_learning.core.job import QUEUED as QUEUED
-from continuous_learning.core.job import RUNNING as RUNNING
-from continuous_learning.core.job import Job as Job
 from continuous_learning.core.job_entry import (
     Cleanup,
     Entry,
+    JobContext,
     Run,
     StepKey,
     clean_up,
@@ -54,9 +53,6 @@ from continuous_learning.core.job_entry import (
     lane_queue,
     record_end,
     record_step,
-)
-from continuous_learning.core.job_entry import (
-    JobContext as JobContext,  # jobs import their context from here too
 )
 from continuous_learning.core.logs import CURRENT_JOB
 from continuous_learning.core.queue_file import INTERRUPTED, QUEUE_FILE, prune, read_queue, write_queue
@@ -427,6 +423,30 @@ class Scheduler:
                 entry.cancel_seen = True
             return entry.cancel_requested
 
+    def ahead(self, job_id: str) -> int:
+        """Count the jobs that run before a queued job: the one running in its lane and those queued first.
+
+        Args:
+            job_id: the job.
+
+        Returns:
+            How many jobs it waits for (0 for a job that is not queued).
+
+        Raises:
+            JobNotFound: if the job does not exist.
+        """
+        with self._cond:
+            entry = self._entry(job_id)
+            if entry.job.state != QUEUED:
+                return 0
+            lane = entry.job.lane
+            running = sum(
+                1 for other in self._entries.values() if other.job.lane == lane and other.job.state == RUNNING
+            )
+            return running + [other.job.id for other in lane_queue(self._entries.values(), lane)].index(
+                job_id
+            )
+
     def _start_lane(self, lane: str) -> None:
         """Start the worker thread of a lane unless it has one. The caller holds the lock.
 
@@ -535,32 +555,6 @@ class Scheduler:
         queued = lane_queue(self._entries.values(), lane)
         return queued[0] if queued else None
 
-    def ahead(self, job_id: str) -> int:
-        """Count the jobs that run before a queued job: the one running in its lane and those queued first.
-
-        Args:
-            job_id: the job.
-
-        Returns:
-            How many jobs it waits for (0 for a job that is not queued).
-
-        Raises:
-            JobNotFound: if the job does not exist.
-        """
-        with self._cond:
-            entry = self._entries.get(job_id)
-            if entry is None:
-                raise JobNotFound(job_id)
-            if entry.job.state != QUEUED:
-                return 0
-            lane = entry.job.lane
-            running = sum(
-                1 for other in self._entries.values() if other.job.lane == lane and other.job.state == RUNNING
-            )
-            return running + [other.job.id for other in lane_queue(self._entries.values(), lane)].index(
-                job_id
-            )
-
     def _execute(self, entry: Entry) -> None:
         """Run a job and record how it ended.
 
@@ -590,6 +584,7 @@ class Scheduler:
             job = entry.job
             if back:  # stopped by the app closing: it goes on at the next start
                 job.state, job.started, entry.run, entry.cleanup = QUEUED, None, None, None
+                job.done, job.total, job.phase, job.eta_seconds = 0, 0, None, None  # it starts again
                 self._save()
                 return
             record_end(entry, result, code, params)

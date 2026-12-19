@@ -15,7 +15,8 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors_ml import ModelInUse, ModelIsCurrent
-from continuous_learning.core.scheduler import ACTIVE_STATES, Scheduler
+from continuous_learning.core.job import ACTIVE_STATES
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.drop import is_model
 from continuous_learning.labeling.labels import Labels

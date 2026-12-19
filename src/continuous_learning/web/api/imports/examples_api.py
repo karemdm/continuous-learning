@@ -17,7 +17,8 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_install import ExampleNotDownloaded
 from continuous_learning.core.errors_projects import NameTaken
-from continuous_learning.core.scheduler import Job, Scheduler
+from continuous_learning.core.job import Job
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.data.example_download import folder_of, is_ready, submit_example_download
 from continuous_learning.data.examples import Example
 from continuous_learning.data.formats.box_scan import VOC

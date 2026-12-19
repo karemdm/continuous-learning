@@ -26,7 +26,7 @@ _HIDDEN_OR_SYSTEM = getattr(stat, "FILE_ATTRIBUTE_HIDDEN", 0) | getattr(stat, "F
 
 
 @dataclass(frozen=True)
-class Entry:
+class FolderEntry:
     """One line of a listing: a subfolder, a drive or a wanted file."""
 
     name: str
@@ -48,7 +48,7 @@ class Listing:
     parent: str | None
     home: str
     drives: list[str]
-    entries: list[Entry]
+    entries: list[FolderEntry]
     truncated: bool
 
 
@@ -104,7 +104,7 @@ def _entry_kind(entry: os.DirEntry[str], extension: str | None) -> str | None:
     return None
 
 
-def _scan(folder: str, extension: str | None) -> tuple[list[Entry], bool]:
+def _scan(folder: str, extension: str | None) -> tuple[list[FolderEntry], bool]:
     """Read one folder.
 
     Args:
@@ -121,7 +121,7 @@ def _scan(folder: str, extension: str | None) -> tuple[list[Entry], bool]:
     if not os.path.isdir(folder):
         raise FolderNotFound(folder)
     system = {os.path.normcase(str(root.resolve())) for root in system_roots()}
-    found: list[Entry] = []
+    found: list[FolderEntry] = []
     try:
         with os.scandir(folder) as scan:
             for entry in scan:
@@ -130,7 +130,7 @@ def _scan(folder: str, extension: str | None) -> tuple[list[Entry], bool]:
                     continue
                 if kind == FILE and entry.name.startswith("."):
                     continue
-                found.append(Entry(entry.name, entry.path, kind))
+                found.append(FolderEntry(entry.name, entry.path, kind))
     except OSError as problem:
         raise FolderNotReadable(folder) from problem
     found.sort(key=lambda item: (item.kind != FOLDER, item.name.casefold()))
@@ -159,7 +159,7 @@ def browse(
     roots = list_drives()
     extension = FILE_KINDS.get(files) if files else None
     if drives and roots:
-        return Listing("", None, base, roots, [Entry(root, root, FOLDER) for root in roots], False)
+        return Listing("", None, base, roots, [FolderEntry(root, root, FOLDER) for root in roots], False)
     wanted = path or base
     if not os.path.isabs(wanted):
         raise FolderNotFound(wanted)

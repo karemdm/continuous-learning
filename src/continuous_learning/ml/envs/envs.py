@@ -32,7 +32,9 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors_install import InstallConsentRequired, MlEnvCreateFailed, MlEnvExternal
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.extras import removable_packages
 from continuous_learning.ml.core.runner import CREATION_FLAGS

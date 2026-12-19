@@ -7,7 +7,7 @@ queue there; removing it leaves the labels and the suggestions as they are.
 
 from typing import Any
 
-from continuous_learning.core.scheduler import QUEUED, RUNNING, Job
+from continuous_learning.core.job import QUEUED, RUNNING, Job
 from continuous_learning.ml.core.train_run import TRAIN
 from continuous_learning.ml.learning.learn import LEARN
 from continuous_learning.ml.versions.versions import FINETUNE_RUN, MEMORY_RUN, TRAIN_ORIGIN

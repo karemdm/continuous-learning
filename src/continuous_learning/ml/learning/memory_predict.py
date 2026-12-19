@@ -13,8 +13,10 @@ from typing import Any
 
 import numpy as np
 
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import SUGGEST, announce
-from continuous_learning.core.scheduler import LIGHT, Job, JobContext, Scheduler
+from continuous_learning.core.scheduler import LIGHT, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import shown_level_counts

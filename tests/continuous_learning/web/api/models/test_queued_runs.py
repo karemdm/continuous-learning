@@ -1,6 +1,6 @@
 """Tests of queued_runs."""
 
-from continuous_learning.core.scheduler import Job
+from continuous_learning.core.job import Job
 from continuous_learning.web.api.models.queued_runs import (
     forget_attempt,
     live_progress,

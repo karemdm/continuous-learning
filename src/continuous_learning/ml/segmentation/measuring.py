@@ -6,10 +6,12 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors_ml import ModelNotPredictable
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import MEASURE as MEASURE_PHASE
 from continuous_learning.core.phases import announce
 from continuous_learning.core.restart import Resume
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images

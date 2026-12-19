@@ -33,8 +33,10 @@ from dataclasses import replace
 from functools import partial
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import LABELS
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats.shape_scan import SHAPE_INVALID, ShapeScan
 from continuous_learning.data.groups import load_groups

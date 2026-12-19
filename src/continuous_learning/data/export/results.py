@@ -30,7 +30,9 @@ from typing import Literal
 
 from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_data import ExportFolderNotEmpty, NoResultsToExport
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.export.files import Written, roll_back, write_error, write_text
 from continuous_learning.data.export.plan import BUSY_REASON, EXPORT_DATASET

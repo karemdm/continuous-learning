@@ -13,7 +13,8 @@ from typing import Literal
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.scheduler import Job, Scheduler
+from continuous_learning.core.job import Job
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.data.importing.classification.labeled_plan import REPLACE
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes

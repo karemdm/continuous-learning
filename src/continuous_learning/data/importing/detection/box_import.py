@@ -51,8 +51,10 @@ split: ``purpose``, ``per_class``,
 from collections.abc import Sequence
 from functools import partial
 
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import LABELS
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats.box_scan import UNLISTED_IMAGE, BoxScan
 from continuous_learning.data.groups import load_groups

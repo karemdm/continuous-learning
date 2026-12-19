@@ -54,9 +54,11 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import (
     ModelNotFound,
 )
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce
 from continuous_learning.core.restart import Resume
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_box_type

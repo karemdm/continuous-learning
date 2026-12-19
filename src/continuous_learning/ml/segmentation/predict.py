@@ -5,8 +5,10 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors_ml import ModelNotCurrent, ModelNotPredictable
+from continuous_learning.core.job import Job
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.restart import Resume
-from continuous_learning.core.scheduler import Job, JobContext, Scheduler
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_shape_type

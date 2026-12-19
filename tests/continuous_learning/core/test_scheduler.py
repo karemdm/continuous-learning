@@ -774,6 +774,7 @@ def test_a_remake_that_queues_another_kind_adds_that_job_and_the_old_one_ends_in
 
 def remember_resume(started, seen, context):
     """A job that works until it is asked to stop, and remembers whether it would go on later."""
+    context.progress(3, 10, phase="train")
     started.set()
     while not context.cancelled():
         threading.Event().wait(0.001)
@@ -791,7 +792,8 @@ def test_a_clean_shutdown_sends_a_running_job_that_can_be_made_again_back_to_the
     assert started.wait(WAIT)
     scheduler.shutdown()
     assert seen == [True]  # it knew to keep its files
-    assert (scheduler.get(job.id).state, scheduler.get(job.id).started) == ("queued", None)
+    back = scheduler.get(job.id)
+    assert (back.state, back.started, back.done, back.total, back.phase) == ("queued", None, 0, 0, None)
     stored = {item["id"]: item for item in queue_file(workspace)["jobs"]}
     assert stored[job.id]["resume"] == {"name": "demo", "args": {"value": 5}}
     again = Scheduler(workspace)

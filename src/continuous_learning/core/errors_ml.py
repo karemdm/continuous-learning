@@ -47,7 +47,7 @@ class WorkerOutOfMemory(AppError):
     """A worker ran out of memory (of the system or of the graphics card)."""
 
     def __init__(self) -> None:
-        super().__init__("worker_out_of_memory", {})
+        super().__init__("worker_out_of_memory")
 
 
 class WorkerStalled(AppError):
@@ -249,7 +249,7 @@ class DetectionVersionMissing(AppError):
     """A family that derives its masks from the boxes of a detection version has none to read."""
 
     def __init__(self) -> None:
-        super().__init__("detection_version_missing", {})
+        super().__init__("detection_version_missing")
 
 
 class DetectionClassesMissing(AppError):

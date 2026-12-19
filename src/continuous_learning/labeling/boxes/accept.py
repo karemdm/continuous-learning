@@ -14,7 +14,7 @@ image (``undo_accepted``) while nobody changed them since.
 from collections.abc import Sequence
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.scheduler import JobContext
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.constants import IMAGE_CLASS_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.review import ACCEPT, LIKELY, ReviewOp

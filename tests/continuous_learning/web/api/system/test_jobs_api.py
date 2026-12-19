@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from continuous_learning.core.errors_projects import DiskFull
-from continuous_learning.core.scheduler import Job
+from continuous_learning.core.job import Job
 from continuous_learning.web.api.system.jobs_api import job_out
 from continuous_learning.web.app import create_app
 

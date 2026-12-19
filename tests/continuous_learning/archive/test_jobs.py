@@ -41,7 +41,7 @@ def test_requests_are_refused_before_anything_is_queued(kit, tmp_path):
 
 def test_a_cancelled_export_leaves_no_file(kit, tmp_path, monkeypatch):
     target = tmp_path / "a.zip"
-    monkeypatch.setattr("continuous_learning.core.scheduler.JobContext.cancelled", lambda self: True)
+    monkeypatch.setattr("continuous_learning.core.job_entry.JobContext.cancelled", lambda self: True)
     job = submit_export(kit.scheduler, kit.projects, kit.pid, target)
     kit.scheduler.cancel(job.id)
     assert kit.scheduler.wait(job.id, 60).state == "cancelled"

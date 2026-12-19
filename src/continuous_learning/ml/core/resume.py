@@ -19,7 +19,8 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
-from continuous_learning.core.scheduler import ACTIVE_STATES, Job, JobContext
+from continuous_learning.core.job import ACTIVE_STATES, Job
+from continuous_learning.core.job_entry import JobContext
 from continuous_learning.ml.core.run_folder import RUNS_DIR, run_dir
 from continuous_learning.ml.versions.models import drop_unfinished
 from continuous_learning.projects.projects import Projects
