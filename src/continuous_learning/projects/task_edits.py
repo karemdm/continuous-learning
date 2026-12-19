@@ -12,7 +12,7 @@ that leave make their own job smaller; a job left empty goes with its state and 
 (``task_models.with_task_images``).
 """
 
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from functools import partial
 
 from continuous_learning.core.errors_data import ImageNotFound
@@ -30,23 +30,9 @@ from continuous_learning.projects.task_models import (
     job_of,
     with_job_state,
     with_task_images,
-    without_task_images,
+    without_images,
 )
 from continuous_learning.projects.tasks import Tasks
-
-
-def without_images(tasks: Sequence[Task], image_ids: Collection[str]) -> list[Task]:
-    """Take images out of the tasks that hold them; a task left without images is dropped.
-
-    Args:
-        tasks: the tasks of the project.
-        image_ids: the images that leave.
-
-    Returns:
-        The tasks that are left, in the same order; each job keeps its images minus the ones that left.
-    """
-    kept = [without_task_images(task, image_ids) for task in tasks]
-    return [task for task in kept if task.images]
 
 
 def checked_ids(state: TaskState, image_ids: Sequence[str]) -> list[str]:

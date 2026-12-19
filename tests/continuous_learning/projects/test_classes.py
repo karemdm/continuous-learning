@@ -15,7 +15,6 @@ from continuous_learning.core.errors_projects import (
     TypeNotFound,
 )
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.projects import project_models as projects_module
 from continuous_learning.projects.classes import PALETTE, Classes, clean_color, find, next_color, no_labels
 from continuous_learning.projects.project_models import ANOMALY, CLASS_DESCRIPTION_MAX, NORMAL_NAME
 from continuous_learning.projects.projects import Projects
@@ -100,14 +99,14 @@ def test_palette_is_valid_hex_without_duplicates():
 
 def test_rename_keeps_id_colour_and_position(classes, projects, project):
     a, b = classes.add(project.id, "A"), classes.add(project.id, "B")
-    renamed = classes.rename(project.id, a.id, "Alpha")
+    renamed = classes.edit(project.id, a.id, "Alpha")
     assert (renamed.id, renamed.color) == (a.id, a.color)
     assert names(projects, project.id) == ["Alpha", "B"]
-    assert classes.rename(project.id, b.id, "b").name == "b"  # own name, other case
+    assert classes.edit(project.id, b.id, "b").name == "b"  # own name, other case
     with pytest.raises(NameTaken):
-        classes.rename(project.id, b.id, "ALPHA")
+        classes.edit(project.id, b.id, "ALPHA")
     with pytest.raises(ClassNotFound):
-        classes.rename(project.id, "c999", "x")
+        classes.edit(project.id, "c999", "x")
 
 
 def test_edit_color(classes, projects, project):
@@ -172,7 +171,7 @@ def test_delete_is_refused_while_the_project_is_busy(classes, projects, project)
     with pytest.raises(ProjectBusy):
         classes.delete(project.id, a.id)
     classes.add(project.id, "B")  # adding and renaming stay free
-    classes.rename(project.id, a.id, "A2")
+    classes.edit(project.id, a.id, "A2")
     projects.clear_busy(project.id, "job j7")
     classes.delete(project.id, a.id)
 
@@ -187,7 +186,7 @@ def test_classes_survive_reopen_and_a_project_rename(tmp_path):
         projects = Projects(workspace)
         project = projects.create("Flowers")
         Classes(projects).add(project.id, "Rose")
-        projects.rename(project.id, "Garden")
+        projects.edit(project.id, "Garden")
     with Workspace.open(tmp_path) as workspace:
         project = Projects(workspace).get("p0001")
         assert project.name == "Garden"
@@ -231,9 +230,8 @@ def test_class_names_are_compared_in_nfc_and_refuse_invisible_characters(classes
 
 
 @pytest.fixture
-def two_types(projects, monkeypatch):
-    """A project with the classification and detection types (detection made available for the test)."""
-    monkeypatch.setattr(projects_module, "AVAILABLE_TYPES", ("classification", "detection"))
+def two_types(projects):
+    """A project with the classification and detection types."""
     return projects.create("Tiles", types=["classification", "detection"])
 
 
@@ -256,11 +254,11 @@ def test_classes_belong_to_one_type_with_ids_shared_by_the_project(classes, proj
 def test_a_class_is_found_only_in_its_type(classes, projects, two_types):
     box = classes.add(two_types.id, "Box", annotation_type="detection")
     with pytest.raises(ClassNotFound):
-        classes.rename(two_types.id, box.id, "Other")
+        classes.edit(two_types.id, box.id, "Other")
     with pytest.raises(ClassNotFound):
         find(projects.get(two_types.id), box.id, "classification")
     assert find(projects.get(two_types.id), box.id) == box
-    renamed = classes.rename(two_types.id, box.id, "Other", annotation_type="detection")
+    renamed = classes.edit(two_types.id, box.id, "Other", annotation_type="detection")
     assert renamed.name == "Other"
     assert classes.edit(two_types.id, box.id, color="#123456", annotation_type="detection").color == "#123456"
 
@@ -329,7 +327,7 @@ def test_the_reserved_class_cannot_be_renamed_deleted_or_moved(projects, classes
     project = anomaly_project(projects)
     normal, defect = project.classes_of(ANOMALY)
     with pytest.raises(ClassReserved) as caught:
-        classes.rename(project.id, normal.id, "Fine", annotation_type=ANOMALY)
+        classes.edit(project.id, normal.id, "Fine", annotation_type=ANOMALY)
     assert caught.value.code == "class_reserved"
     with pytest.raises(ClassReserved):
         classes.delete(project.id, normal.id, annotation_type=ANOMALY)
@@ -343,8 +341,8 @@ def test_the_reserved_class_can_change_colour_and_defects_are_free(projects, cla
     project = anomaly_project(projects)
     normal, defect = project.classes_of(ANOMALY)
     assert classes.edit(project.id, normal.id, color="#112233", annotation_type=ANOMALY).color == "#112233"
-    assert classes.rename(project.id, normal.id, NORMAL_NAME, annotation_type=ANOMALY).name == NORMAL_NAME
-    assert classes.rename(project.id, defect.id, "Scratch", annotation_type=ANOMALY).name == "Scratch"
+    assert classes.edit(project.id, normal.id, NORMAL_NAME, annotation_type=ANOMALY).name == NORMAL_NAME
+    assert classes.edit(project.id, defect.id, "Scratch", annotation_type=ANOMALY).name == "Scratch"
     extra = classes.add(project.id, "Dent", annotation_type=ANOMALY)
     order = [normal.id, extra.id, defect.id]
     assert [c.id for c in classes.reorder(project.id, order, annotation_type=ANOMALY)] == order
@@ -357,14 +355,14 @@ def test_no_other_class_can_take_the_name_normal(projects, classes):
     with pytest.raises(NameTaken):
         classes.add(project.id, "normal", annotation_type=ANOMALY)
     with pytest.raises(NameTaken):
-        classes.rename(project.id, defect.id, "NORMAL", annotation_type=ANOMALY)
+        classes.edit(project.id, defect.id, "NORMAL", annotation_type=ANOMALY)
 
 
 def test_a_classification_class_called_normal_is_not_reserved(projects, classes):
     project = projects.create("A", types=["classification", ANOMALY])
     item = classes.add(project.id, "Normal")
     assert item.reserved is False
-    classes.rename(project.id, item.id, "Fine")
+    classes.edit(project.id, item.id, "Fine")
 
 
 def test_describe_sets_and_clears_the_description_of_a_class_and_keeps_it_on_disk(classes, projects, project):

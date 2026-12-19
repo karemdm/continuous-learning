@@ -63,7 +63,7 @@ from continuous_learning.projects.task_models import (
     jobs_of,
     unique_name,
     with_task_images,
-    without_task_images,
+    without_images,
 )
 
 RESTORED_NAME = "Restored from trash"
@@ -457,8 +457,7 @@ class Tasks:
             if not self.projects.path_of(project_id).joinpath(TASKS_FILE).exists():
                 return
             state = self.state(project_id)
-            kept = [without_task_images(task, gone) for task in state.tasks]
-            kept = [task for task in kept if task.images]
+            kept = without_images(state.tasks, gone)
             if len(kept) != len(state.tasks) or gone & state.placed:
                 self.save(project_id, state.next_id, tuple(kept))
 

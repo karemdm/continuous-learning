@@ -9,8 +9,8 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
-from continuous_learning.projects.task_edits import TaskEdits, without_images
-from continuous_learning.projects.task_models import Task, jobs_of
+from continuous_learning.projects.task_edits import TaskEdits
+from continuous_learning.projects.task_models import jobs_of
 from continuous_learning.projects.tasks import Tasks
 
 
@@ -86,13 +86,6 @@ def test_a_new_task_from_images_is_checked_before_anything_changes(setup):
     with pytest.raises(ValueError, match="at least one image"):
         edits.create_from(pid, [])
     assert [len(item.images) for item in tasks.load(pid)] == [5]
-
-
-def test_without_images_keeps_the_order_and_drops_the_empty_tasks():
-    one = Task(1, "a", "t", 1, ("x", "y"), job_states=((2, "done"),))
-    two = Task(2, "b", "t", None, ("z",))
-    assert without_images([one, two], {"y", "z"}) == [Task(1, "a", "t", 1, ("x",), job_lengths=(1,))]
-    assert without_images([one, two], set()) == [one, two]
 
 
 def test_images_move_to_the_end_of_a_task_and_leave_theirs(setup):

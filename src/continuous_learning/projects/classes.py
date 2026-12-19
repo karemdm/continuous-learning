@@ -231,30 +231,6 @@ class Classes:
         project = self.projects.update(project_id, partial(self._with_new, annotation_type, clean, chosen))
         return project.classes[-1]
 
-    def rename(
-        self, project_id: str, class_id: str, name: str, *, annotation_type: str = CLASSIFICATION
-    ) -> ProjectClass:
-        """Rename a class; its id stays the same.
-
-        Args:
-            project_id: the project id.
-            class_id: the class id.
-            name: the new name; unique in the annotation type ignoring case.
-            annotation_type: the annotation type of the class.
-
-        Returns:
-            The updated class.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            TypeNotFound: if the project does not have the annotation type.
-            ClassNotFound: if the annotation type has no such class.
-            NameEmpty: if the name is empty.
-            NameTooLong: if the name is too long.
-            NameTaken: if another class of the annotation type has the name.
-        """
-        return self.edit(project_id, class_id, name=name, annotation_type=annotation_type)
-
     def edit(
         self,
         project_id: str,
