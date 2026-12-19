@@ -26,6 +26,7 @@ from pathlib import Path, PurePosixPath
 from continuous_learning.archive.manifest import (
     ARCHIVE_FORMAT,
     ARCHIVE_FORMAT_VERSION,
+    CHUNK,
     MANIFEST_NAME,
     PROJECT_PREFIX,
     ArchiveEntry,
@@ -34,10 +35,9 @@ from continuous_learning.archive.media import IMAGES_PREFIX
 from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid, ArchiveNewerFormat
 from continuous_learning.core.errors_data import FileNotFound
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.projects.image_records import ID_LENGTH
 
 PROJECT_FILE_NAME = PROJECT_PREFIX + "project.json"
-CHUNK = 1024 * 1024
-ID_LENGTH = 16
 _UNSAFE_PART = re.compile(r"^\.{1,2}$|[:\\]")
 
 # True when the check should stop (between files)
@@ -152,9 +152,29 @@ def parse_manifest(raw: bytes, path: Path) -> ArchiveManifest:
     if not isinstance(listed, list):
         raise ArchiveInvalid(str(path))
     files = {entry.path: entry for entry in (entry_of(item, path) for item in listed)}
-    if PROJECT_FILE_NAME not in files or len(files) != len(listed):
+    if PROJECT_FILE_NAME not in files or len(files) != len(listed) or not well_shaped(data):
         raise ArchiveInvalid(str(path))
     return ArchiveManifest(data, files)
+
+
+def well_shaped(data: JsonObject) -> bool:
+    """Tell whether the parts of a manifest the import uses have the shape it expects.
+
+    Args:
+        data: the manifest.
+
+    Returns:
+        True when ``project`` is an object whose ``types`` (when given) is a list of names, and ``skipped``
+        (when given) is an object of whole numbers.
+    """
+    project = data.get("project", {})
+    if not isinstance(project, dict):
+        return False
+    types = project.get("types")
+    if types is not None and not (isinstance(types, list) and all(isinstance(item, str) for item in types)):
+        return False
+    skipped = data.get("skipped", {})
+    return isinstance(skipped, dict) and all(type(value) is int for value in skipped.values())
 
 
 def open_zip(path: Path) -> zipfile.ZipFile:

@@ -1,0 +1,1 @@
+- Importing a project archive whose manifest has malformed types or skipped counts is refused as invalid, and a failure at the start or end of an import leaves no project behind. An exported archive is never named after a name Windows reserves (such as CON) and never overwrites a file created during the export.

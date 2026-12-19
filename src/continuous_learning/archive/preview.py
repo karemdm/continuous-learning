@@ -13,6 +13,7 @@ from continuous_learning.archive.contents import WEIGHTS, plan_project
 from continuous_learning.archive.media import version_weights
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.export.plan import safe_name
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.versions.models import MODELS_FOLDER
 
@@ -70,11 +71,11 @@ def archive_stem(name: str) -> str:
         name: the name of the project.
 
     Returns:
-        The name without the characters a file name cannot hold, at most 80 characters; ``project`` when
-        nothing is left.
+        The name without the characters a file name cannot hold, at most 80 characters and never a name
+        Windows reserves (``CON``, ``NUL``...); ``project`` when nothing is left.
     """
     stem = _UNSAFE.sub(" ", name).strip().strip(".").strip()
-    return stem[:STEM_MAX].strip() or DEFAULT_STEM
+    return safe_name(stem, DEFAULT_STEM, STEM_MAX)
 
 
 def free_target(folder: Path, name: str) -> Path:

@@ -11,8 +11,8 @@ from continuous_learning.archive.media import IMAGE_MISSING
 from continuous_learning.archive.scrub import user_names
 from continuous_learning.archive.writer import (
     PART_SUFFIX,
-    Counter,
     ExportOptions,
+    ExportReport,
     file_bytes,
     never_cancelled,
     no_progress,
@@ -105,6 +105,25 @@ def test_an_existing_file_is_never_overwritten(kit, tmp_path):
     assert target.read_bytes() == b"mine"
 
 
+def test_a_file_created_while_the_archive_is_written_is_never_overwritten(kit, tmp_path):
+    target = tmp_path / "flowers.zip"
+
+    def someone_else_writes(done, total):
+        if not target.exists():
+            target.write_bytes(b"theirs")
+
+    with pytest.raises(ArchiveExists):
+        write_archive(kit.projects, kit.pid, target, None, someone_else_writes)
+    assert target.read_bytes() == b"theirs"
+    assert list(tmp_path.glob("*" + PART_SUFFIX)) == []
+
+
+def test_export_report_json_is_a_copy():
+    report = ExportReport({"images": 1}, 2, 3, {"cache": 1})
+    report.to_json()["skipped"]["cache"] = 5
+    assert report.skipped == {"cache": 1}
+
+
 def test_a_cancel_leaves_nothing(kit, tmp_path):
     seen = []
     progress = lambda done, total: seen.append(done)  # noqa: E731
@@ -126,14 +145,12 @@ def test_a_failure_removes_the_partial_archive(kit, tmp_path, monkeypatch):
     assert list(tmp_path.glob("a.zip*")) == []
 
 
-def test_helpers(tmp_path):
-    counter = Counter()
-    counter.see("snapshots/s1.json", b"{}")
-    counter.see("labels/x.json", b"not json")
-    counter.see("models/m1/answers.json", b"{}")
-    assert counter.counts == {"snapshots": 1, "labels": 0, "references": 0}
-    no_progress(1, 2)
+def test_the_default_progress_and_cancel_do_nothing():
+    assert no_progress(1, 2) is None
     assert never_cancelled() is False
+
+
+def test_a_file_that_cannot_be_cleaned_is_left_out_and_json_lines_are_cleaned(tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_bytes(b"{")
     assert file_bytes(scrub.Scrubber(users=()), Planned("bad.json", bad, DATA)) is None

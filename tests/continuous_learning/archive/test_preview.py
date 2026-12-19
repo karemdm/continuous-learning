@@ -19,6 +19,7 @@ def test_the_file_is_named_after_the_project_without_unsafe_characters():
     assert archive_stem('a/b:c*"d') == "a b c d"
     assert archive_stem("  ..  ") == "project"
     assert len(archive_stem("x" * 200)) == 80
+    assert archive_stem("CON") == "_CON" and archive_stem("nul.") == "_nul"
 
 
 def test_a_free_name_is_chosen_so_nothing_is_overwritten(tmp_path):

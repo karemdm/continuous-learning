@@ -3,6 +3,7 @@ import zipfile
 
 import pytest
 
+from continuous_learning.archive import importer
 from continuous_learning.archive.importer import (
     BUSY_REASON,
     NAME_TRIES,
@@ -183,6 +184,19 @@ def test_create_project_gives_up_when_every_chosen_name_is_taken(kit, monkeypatc
     with pytest.raises(NameTaken):
         create_project(kit.projects, ArchiveManifest({"project": {"name": "x"}}, {}))
     assert len(calls) == NAME_TRIES
+
+
+@pytest.mark.parametrize("step", ["mark_busy", "report_of"])
+def test_a_failure_before_or_after_the_files_leaves_no_project(kit, tmp_path, monkeypatch, step):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    before = sorted(project.id for project in kit.projects.scan().projects)
+    if step == "mark_busy":
+        monkeypatch.setattr(kit.projects, "mark_busy", broken)
+    else:
+        monkeypatch.setattr(importer, "report_of", broken)
+    with pytest.raises(OSError):
+        import_archive(kit.projects, tmp_path / "a.zip", no_progress, never)
+    assert sorted(project.id for project in kit.projects.scan().projects) == before
 
 
 def test_helpers(kit, tmp_path):
