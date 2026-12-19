@@ -60,3 +60,9 @@ def test_the_error_bound_is_the_rule_of_three_or_the_wilson_bound():
     assert error_bound(1, 0) == 1
     assert error_bound(0, 0) is None
     assert error_bound(30, 1) < error_bound(30, 0)  # one wrong box can only make the bound worse
+
+
+def test_the_suggested_class_of_a_whole_image_is_sampled_with_the_whole_image():
+    whole = {"id": "s1", "kind": "class", "class": "c1", "score": 0.9, "level": "likely"}
+    (drawn,) = sample([("i1", [whole])], "likely", 5, 0)
+    assert (drawn["bbox"], drawn["kind"], drawn["class_id"]) == ([0.0, 0.0, 1.0, 1.0], "class", "c1")

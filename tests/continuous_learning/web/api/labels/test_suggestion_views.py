@@ -6,13 +6,13 @@ from continuous_learning.web.api.labels.suggestion_schemas import ReviewOpIn, Re
 from continuous_learning.web.api.labels.suggestion_views import SCOPE_TYPES, edited_size, scope_pool
 
 
-def test_the_scope_is_the_types_of_boxes_and_shapes():
-    assert SCOPE_TYPES == {"detection", "segmentation"}
+def test_the_scope_is_the_types_of_boxes_shapes_and_classes_of_the_image():
+    assert SCOPE_TYPES == {"detection", "segmentation", "classification", "anomaly"}
 
 
 def test_a_pool_refuses_a_type_without_suggestions_to_review_and_a_job_without_a_task():
     with pytest.raises(TypeNotAvailable):
-        scope_pool(None, None, "p0001", "classification", None, None)
+        scope_pool(None, None, "p0001", "nothing", None, None)
     with pytest.raises(InvalidRequest):
         scope_pool(None, None, "p0001", "detection", None, 1)
 

@@ -234,7 +234,7 @@ def test_the_summary_sample_and_bound_of_a_scope_of_masks(client, tmp_path, make
     assert client.get(scope(pid, "bound"), params={"checked": 30}).json()["k"] == 10
     assert client.get(scope(pid, "bound"), params={"checked": 3, "wrong": 4}).status_code == 422
     assert client.get(scope(pid, "summary"), params={"job": 1}).status_code == 422
-    flat = f"/api/projects/{pid}/types/classification/suggestions"
+    flat = f"/api/projects/{pid}/types/nothing/suggestions"
     assert client.get(f"{flat}/summary").status_code == 422
 
 

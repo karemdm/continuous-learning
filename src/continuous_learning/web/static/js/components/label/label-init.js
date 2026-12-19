@@ -52,6 +52,7 @@ import { describeClass, paintLegend, paintQueue, paintSave, paintZoom, showEmpty
 import {
   applyReview,
   forget,
+  openBatch,
   refreshSummary,
   scheduleSummary,
   showChosenLevel,
@@ -198,6 +199,7 @@ export function buildFilters(s) {
     onChange: (...args) => applyReview(s, ...args),
     onShow: (...args) => showNewer(s, ...args),
     onClear: (count) => clearOrphans(s.base, count, () => showNewer(s, null)),
+    onBatch: () => openBatch(s),
     onEverything: () => buildFiltersOnEverything(s),
   });
   s.reviewFilter.set({ segment: reviewSegment(s.filter), level: s.filter.level ?? null, includeReference: s.includeHeld, order: s.order });

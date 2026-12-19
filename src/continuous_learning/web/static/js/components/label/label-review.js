@@ -4,12 +4,14 @@
  * @module components/label/label-review
  */
 
-import { api } from "../../shell/api.js";
+import { api, errorText } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
+import { openBoxBatch } from "../box-batch.js";
 import { readCheckCounts } from "../label-check.js";
 import { readProjectSummary, readScopeSummary, syncJobFinish } from "../label-scope.js";
 import { readLabelSummary, showSegment } from "../review-scope.js";
+import { scopeQuery } from "../scope-bar.js";
 import { SUMMARY_DELAY_MS } from "./label-config.js";
 import { loadSuggestion } from "./label-nav.js";
 import { paintCurrent, paintLegend, showEnd } from "./label-paint.js";
@@ -219,4 +221,33 @@ export function shiftReview(s, level, to, step) {
   }
   s.reviewFilter.setCounts(s.review, s.loadedModel);
   paintLegend(s);
+}
+
+/**
+ * Open the dialog that accepts the Likely suggestions of the scope as they are, after a sample was checked (the
+ * counts are of the whole scope, whatever classes the list shows).
+ * @param {Object} s - the state of the editor.
+ * @returns {Promise<void>} resolves when the dialog is open (a toast says why when the counts could not be read).
+ */
+export async function openBatch(s) {
+  if (s.batchOpen || (s.review?.likely ?? 0) === 0) {
+    return;
+  }
+  s.batchOpen = true;
+  try {
+    const query = new URLSearchParams(s.scope ? scopeQuery(s.scope) : {});
+    const out = await api(`${s.base}/suggestions/summary?${query}`, { quiet: true });
+    const dialog = openBoxBatch({
+      base: s.base,
+      scope: s.scope,
+      whole: true,
+      likely: { boxes: out.boxes.likely ?? 0, images: out.images.likely ?? 0 },
+      className: (id) => s.byId.get(id)?.name ?? id,
+      onDone: () => window.location.reload(),  // the labels changed under every cached image: start from what is stored
+    });
+    dialog.element.addEventListener("close", () => { s.batchOpen = false; }, { once: true });
+  } catch (error) {
+    s.batchOpen = false;
+    showToast(errorText(error), { kind: "error" });
+  }
 }

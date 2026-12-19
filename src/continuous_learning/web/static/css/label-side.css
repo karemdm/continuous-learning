@@ -188,6 +188,7 @@
 .batch-card[data-mark="right"] { border-color: var(--ok); }
 .batch-card[data-mark="wrong"] { border-color: var(--danger); }
 .batch-crop { inline-size: 100%; block-size: auto; aspect-ratio: 1; border-radius: var(--radius-sm, 4px); background: var(--surface-3); }
+.batch-whole { object-fit: cover; }
 .batch-class { font-size: var(--text-sm); color: var(--text); overflow-wrap: anywhere; }
 .batch-buttons { display: flex; gap: var(--space-1); }
 .batch-buttons { gap: 0; }

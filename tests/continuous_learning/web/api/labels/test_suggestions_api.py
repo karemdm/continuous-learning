@@ -362,3 +362,27 @@ def test_suggestions_whose_version_exists_are_not_cleared(client, project, ids):
     refused = client.post(f"{base}/suggestions/clear")
     assert refused.status_code == 409 and refused.json()["code"] == "suggestions_not_orphaned"
     assert client.get(f"{base}/labels/summary").json()["suggestions"]["to_review"] == 1
+
+
+def test_the_likely_classes_of_a_scope_are_counted_sampled_and_accepted_as_a_batch(client, project, ids):
+    client.app.state.labels.suggest_many(
+        project,
+        [
+            (image, {"class": "c001", "score": 0.9 - n / 100, "level": level, "model": 1, "run": "r1"})
+            for n, (image, level) in enumerate(zip(ids[:3], ("likely", "likely", "uncertain"), strict=True))
+        ],
+    )
+    base = f"/api/projects/{project}/{TYPE}/suggestions"
+    found = client.get(f"{base}/summary").json()
+    assert (found["boxes"], found["images"]) == ({"likely": 2, "uncertain": 1}, {"likely": 2, "uncertain": 1})
+    drawn = client.get(f"{base}/sample", params={"n": 5}).json()["boxes"]
+    assert sorted(item["image_id"] for item in drawn) == sorted(ids[:2])
+    assert {tuple(item["bbox"]) for item in drawn} == {(0.0, 0.0, 1.0, 1.0)}
+    assert client.post(f"{base}/accept-likely", json={"use_as_example": True}).status_code == 422
+    queued = client.post(f"{base}/accept-likely", json={})
+    assert queued.status_code == 202 and queued.json()["kind"] == "class_accept_likely"
+    done = poll(client, queued.json()["id"])
+    assert done["state"] == "done" and (done["result"]["accepted"], done["result"]["images"]) == (2, 2)
+    label = client.get(f"/api/projects/{project}/{TYPE}/labels/{ids[0]}").json()
+    assert label["source"] == "accepted_batch"
+    assert client.get(f"{base}/summary").json()["images"] == {"likely": 0, "uncertain": 1}

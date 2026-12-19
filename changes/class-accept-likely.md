@@ -1,0 +1,1 @@
+- Classification and anomaly Label offer Accept the Likely (Shift + A): check a sample, then accept every Likely suggestion of the scope as it is.

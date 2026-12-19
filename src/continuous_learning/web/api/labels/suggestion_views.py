@@ -7,9 +7,11 @@ from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.boxes.accept import pending_pool
 from continuous_learning.labeling.boxes.review import standing_rejections
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
+    IMAGE_CLASS_TYPES,
     SHAPE_TYPES,
 )
 from continuous_learning.labeling.classes.records import LabelRecord
@@ -30,18 +32,19 @@ from continuous_learning.web.api.labels.suggestion_schemas import (
 )
 from continuous_learning.web.api.models.learn_schemas import NearOut, TopOut
 
-SCOPE_TYPES = BOX_TYPES | SHAPE_TYPES  # the types whose suggestions a scope can count, sample and accept
+# the types whose suggestions a scope can count, sample and accept
+SCOPE_TYPES = BOX_TYPES | SHAPE_TYPES | IMAGE_CLASS_TYPES
 SCOPE_NAMES = ", ".join(sorted(SCOPE_TYPES))  # what ``type_not_available`` names for another type
 
 
 def require_scope_type(annotation_type: str) -> None:
-    """Refuse a type whose suggestions are not boxes or shapes (a classification has no such scope).
+    """Refuse a type whose suggestions a scope cannot count, sample and accept.
 
     Args:
         annotation_type: the annotation type.
 
     Raises:
-        TypeNotAvailable: if the type is not of boxes or of polygons and masks.
+        TypeNotAvailable: if the type is not of boxes, of polygons and masks, or of a class of the image.
     """
     if annotation_type not in SCOPE_TYPES:
         raise TypeNotAvailable(annotation_type, SCOPE_NAMES)
@@ -212,13 +215,13 @@ def scope_pool(
     task: int | None,
     job: int | None,
 ) -> list[tuple[str, tuple[dict[str, Any], ...]]]:
-    """Read the suggested boxes, masks or regions of the images pending review in a project, task or job.
+    """Read the suggestions of the images pending review in a project, task or job (see ``pending_pool``).
 
     Args:
         labels: the label store.
         tasks: the task store.
         project_id: the project.
-        annotation_type: the annotation type (of boxes, or of polygons and masks).
+        annotation_type: the annotation type (of boxes, of polygons and masks, or of a class of the image).
         task: the task, or None for the whole project.
         job: the job of the task, or None.
 
@@ -233,9 +236,7 @@ def scope_pool(
     if job is not None and task is None:
         raise InvalidRequest("job")
     only = None if task is None else tasks.image_ids(project_id, task, job)
-    if annotation_type in SHAPE_TYPES:
-        return labels.pending_mask_suggestions(project_id, annotation_type, only)
-    return labels.pending_box_suggestions(project_id, annotation_type, only)
+    return pending_pool(labels, project_id, annotation_type, only)
 
 
 def edited_size(

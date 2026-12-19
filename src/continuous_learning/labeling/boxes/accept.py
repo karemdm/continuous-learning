@@ -1,11 +1,13 @@
-"""Accept the Likely suggested boxes, masks and regions of a scope as a light job ("Accept as they are").
+"""Accept the Likely suggestions of a scope as a light job ("Accept as they are").
 
 The job answers every Likely suggestion of the images pending review with the batch action: the boxes are
 written as ``accepted_batch`` (reviewed, never examples) or, when the person ticked "Also use as examples",
 with the explicit ``use_as_example`` flag. Masks and regions are always ``accepted_batch`` (a region becomes
-one mask object per connected part) and never examples. One image is one atomic write (``Labels.review``);
-an image that cannot be written (it changed meanwhile, a class is marked "not here") is skipped and listed
-with its reason, and the others go on. A cancel stops between two images and keeps what was written.
+one mask object per connected part) and never examples, and so is the suggested class of a whole image
+(it teaches only when the project counts batch-accepted labels). One image is one atomic write
+(``Labels.review``); an image that cannot be written (it changed meanwhile, a class is marked "not here") is
+skipped and listed with its reason, and the others go on. A cancel stops between two images and keeps what was
+written.
 """
 
 from collections.abc import Sequence
@@ -13,12 +15,49 @@ from collections.abc import Sequence
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import JobContext
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.classes.constants import SHAPE_TYPES
+from continuous_learning.labeling.classes.constants import IMAGE_CLASS_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.review import ACCEPT, LIKELY, ReviewOp
 from continuous_learning.labeling.labels import Labels
 
 ACCEPT_LIKELY = "box_accept_likely"
 ACCEPT_LIKELY_MASKS = "mask_accept_likely"
+ACCEPT_LIKELY_CLASSES = "class_accept_likely"
+
+Pool = list[tuple[str, tuple[JsonObject, ...]]]
+
+
+def pending_pool(labels: Labels, project_id: str, annotation_type: str, only: Sequence[str] | None) -> Pool:
+    """Read the suggestions of the images pending review that a batch counts, samples and accepts.
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type (of boxes, of polygons and masks, or of a class of the image).
+        only: only these image ids (a task or a job), or None for the whole project.
+
+    Returns:
+        ``[(image_id, suggestions)]`` in import order: the suggested boxes, the masks and regions, or the one
+        suggested class of the image.
+    """
+    if annotation_type in SHAPE_TYPES:
+        return labels.pending_mask_suggestions(project_id, annotation_type, only)
+    if annotation_type in IMAGE_CLASS_TYPES:
+        return labels.pending_class_suggestions(project_id, annotation_type, only)
+    return labels.pending_box_suggestions(project_id, annotation_type, only)
+
+
+def job_kind(annotation_type: str) -> str:
+    """Name the job that accepts the Likely suggestions of an annotation type.
+
+    Args:
+        annotation_type: the annotation type.
+
+    Returns:
+        ``mask_accept_likely``, ``class_accept_likely`` or ``box_accept_likely``.
+    """
+    if annotation_type in SHAPE_TYPES:
+        return ACCEPT_LIKELY_MASKS
+    return ACCEPT_LIKELY_CLASSES if annotation_type in IMAGE_CLASS_TYPES else ACCEPT_LIKELY
 
 
 def run_accept_likely(
@@ -34,7 +73,7 @@ def run_accept_likely(
     Args:
         labels: the label store.
         project_id: the project.
-        annotation_type: the annotation type (of boxes, or of polygons and masks).
+        annotation_type: the annotation type (of boxes, of polygons and masks, or of a class of the image).
         only: only these image ids (a task or a job), or None for the whole project.
         use_as_example: True for the explicit opt-in that the accepted boxes also teach (boxes only).
         context: the job context.
@@ -42,11 +81,7 @@ def run_accept_likely(
     Returns:
         ``{accepted, images, skipped: [{image_id, code}], cancelled}``.
     """
-    pool = (
-        labels.pending_mask_suggestions(project_id, annotation_type, only)
-        if annotation_type in SHAPE_TYPES
-        else labels.pending_box_suggestions(project_id, annotation_type, only)
-    )
+    pool = pending_pool(labels, project_id, annotation_type, only)
     accepted = 0
     images = 0
     skipped: list[JsonObject] = []

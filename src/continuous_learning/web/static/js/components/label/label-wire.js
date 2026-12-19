@@ -17,7 +17,7 @@ import { AUTO_KEY } from "./label-config.js";
 import { isLetter } from "./label-helpers.js";
 import { openSearch, setQueueOpen } from "./label-nav.js";
 import { paintCurrent, paintQueue, paintSave, paintScope, paintZoom } from "./label-paint.js";
-import { chooseReview, refreshSummary } from "./label-review.js";
+import { chooseReview, openBatch, refreshSummary } from "./label-review.js";
 import { q } from "./label-state.js";
 
 /**
@@ -67,6 +67,7 @@ export function registerKeys(s) {
       // X answers a suggestion wherever one is on screen, so it never falls into the class search
       { ...keyMatch("label.reject", () => s.filter.kind === "review" || hasSuggestion(s)), description: () => t("ui.review.keys.reject"), handler: () => reject(s) },
       { ...keyMatch("label.undo_answer", () => s.filter.kind === "review"), description: () => t("ui.review.keys.undo"), handler: () => undo(s) },
+      { ...keyMatch("label.accept_likely", () => s.filter.kind === "review"), description: () => t("ui.label.keys.accept_likely"), handler: () => openBatch(s) },
       { ...keyMatch("label.newer", () => s.reviewFilter.newer() !== null), description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },
       { ...pageKey("label.open_review"), description: () => t("ui.review.keys.open"), handler: () => registerKeysHandler3(s) },
       ...(s.where ? [{ ...pageKey("label.where"), description: () => t("ui.anomaly.where.key"), handler: () => s.where.toggle() }] : []),

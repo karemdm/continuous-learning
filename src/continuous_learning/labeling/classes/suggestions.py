@@ -147,6 +147,28 @@ class ClassSuggestions(LabelStore):
                 written += 1
         return written
 
+    def pending_class_suggestions(
+        self, project_id: str, annotation_type: str, only: Sequence[str] | None = None
+    ) -> list[tuple[str, tuple[JsonObject, ...]]]:
+        """Read the suggested class of the images pending review (none kept to measure).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type of a class of the whole image.
+            only: when given, only these image ids (a task or a job); ids the project does not have are
+                skipped.
+
+        Returns:
+            ``[(image_id, (suggestion,))]`` in import order: the one suggestion a person answers per image.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if a label file cannot be read.
+        """
+        found = self._pending_suggestions(project_id, annotation_type, only, frozenset({SUGGESTION_KIND}))
+        return [(image_id, suggestions[:1]) for image_id, suggestions in found]
+
     def review_summary(
         self,
         project_id: str,

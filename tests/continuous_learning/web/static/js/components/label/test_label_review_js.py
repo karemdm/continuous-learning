@@ -300,3 +300,30 @@ return { none, calls: calls.filter((c) => c[0] === "forget"), toasts: toastTexts
     assert shown["none"] == 0
     assert shown["calls"] == [["forget", "i1", "c1"]]
     assert shown["toasts"] == ["ui.review.not_saved"]
+
+
+@needs_node
+def test_open_batch_counts_the_whole_scope_and_opens_the_dialog_of_whole_images_once():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.review = { likely: 0 };
+await mod.openBatch(s);
+const none = requests.length;
+s.review = { likely: 4 };
+routes = { "/suggestions/summary": { boxes: { likely: 3 }, images: { likely: 3 } } };
+await mod.openBatch(s);
+await mod.openBatch(s);
+const dialog = document.body.querySelector("dialog");
+return { none, asked: requests.filter((url) => url.includes("/suggestions/summary")).length,
+  title: dialog.querySelector(".dialog-title").textContent,
+  intro: dialog.querySelector(".batch-form p").textContent };
+""",
+    )
+    assert shown == {
+        "none": 0,
+        "asked": 1,
+        "title": "ui.boxbatch.class.title",
+        "intro": "ui.boxbatch.class.intro",
+    }

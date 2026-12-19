@@ -63,6 +63,7 @@ export const LABEL_PAGE_KEYS = [
   fixed("label.accept", "A", "ui.label.keys.accept", { codes: ["KeyA"] }),
   fixed("label.reject", "X", "ui.review.keys.reject", { codes: ["KeyX"] }),
   fixed("label.undo_answer", "U", "ui.review.keys.undo", { codes: ["KeyU"] }),
+  fixed("label.accept_likely", "Shift + A", "ui.label.keys.accept_likely", { codes: ["KeyA"], shift: true }),
   fixed("label.newer", "Shift + N", "ui.review.keys.newer", { codes: ["KeyN"], shift: true }),
   fixed("label.open_review", "Shift + R", "ui.review.keys.open", { codes: ["KeyR"], shift: true }),
   fixed("label.where", "M", "ui.anomaly.where.key", { codes: ["KeyM"] }),
