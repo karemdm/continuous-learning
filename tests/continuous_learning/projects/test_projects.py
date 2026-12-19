@@ -171,8 +171,14 @@ def test_damaged_project_file_surfaces_damaged_file(projects):
     (projects.path_of(project.id) / "project.json").write_text("{oops", encoding="utf-8")
     with pytest.raises(DamagedFile):
         projects.get(project.id)
-    with pytest.raises(DamagedFile):
-        projects.list_projects()
+    assert projects.list_projects() == []
+
+
+def test_the_name_of_a_project_with_a_damaged_data_file_stays_taken(projects):
+    project = projects.create("A")
+    (projects.path_of(project.id) / "tasks.json").write_text("{oops", encoding="utf-8")
+    with pytest.raises(NameTaken):
+        projects.create("a")
 
 
 def test_update_that_raises_writes_nothing(projects):

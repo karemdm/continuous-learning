@@ -27,7 +27,7 @@ project that still names one is migrated on disk the first time it is read (``se
 import os
 import threading
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
@@ -164,17 +164,19 @@ class Projects:
         return project
 
     def list_projects(self) -> list[Project]:
-        """List all projects.
+        """List the projects whose ``project.json`` can be read, without probing their data files.
+
+        A folder whose ``project.json`` is missing, damaged or newer is left out (``scan`` lists it apart).
 
         Returns:
             The projects ordered by id (so by creation).
-
-        Raises:
-            AppError: if a ``project.json`` cannot be read (use ``scan`` to list around damaged ones).
         """
-        if not self.folder.is_dir():
-            return []
-        return [self.get(path.name) for path in sorted(self.folder.iterdir()) if path.is_dir()]
+        found: list[Project] = []
+        for path in sorted(self.folder.iterdir()) if self.folder.is_dir() else []:
+            if path.is_dir():
+                with suppress(AppError):
+                    found.append(self.get(path.name))
+        return found
 
     def scan(self) -> ProjectListing:
         """List the projects that can be read and, apart, the folders that cannot.
@@ -579,7 +581,7 @@ class Projects:
             NameTaken: if another project has it.
         """
         wanted = name_key(name)
-        for project in self.scan().projects:
+        for project in self.list_projects():
             if project.id != ignore and name_key(project.name) == wanted:
                 raise NameTaken(name)
 
