@@ -106,7 +106,7 @@ class ShapePreview:
         ambiguous: the images listed whose name matches more than one file, up to ``MISSING_KEPT``.
         ambiguous_count: how many.
         orphans: label files with no image (YOLO-seg) or masks that matched several images (mask folder).
-        unreadable: the LabelMe files that cannot be read, up to ``MISSING_KEPT``.
+        unreadable: the LabelMe or YOLO label files that cannot be read, up to ``MISSING_KEPT``.
         unreadable_count: how many.
         clipped: polygons that reach outside the image and are clipped to it when applied.
         specks: tiny pieces of the values of mask files that are left out (``without_specks``).

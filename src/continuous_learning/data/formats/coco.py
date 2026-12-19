@@ -18,7 +18,8 @@ segmentation only) is refused (``box_shape``) and one whose ``bbox`` is not four
 (a polygon with fewer than 3 points or a value that is not a number refuses the object, ``shape_invalid``),
 or a run-length ``{"size": [height, width], "counts": ...}``, ``counts`` a list of runs or the compressed
 string of the COCO API. ``iscrowd`` marks a region of many objects (``RawShape.crowd``), which the import
-refuses. An annotation with no ``segmentation`` is refused (``shape_kind``). The annotations are ordered by
+refuses. An annotation with no ``segmentation`` is refused (``shape_kind``). Unlike a box, a shape whose
+``category_id`` is not in ``categories`` is kept, its class named by the id. The annotations are ordered by
 their ``id`` (then by place in the file), the order of the objects of each image.
 
 **Writing** (``coco_boxes_text`` and ``coco_shapes_text``): the layout and the rules of an export are told in

@@ -17,8 +17,10 @@ For boxes, a line has five numbers or six when a confidence follows; more number
 else is ``box_invalid``. A label file that is not text (or is too large) is not an error of the folder: its
 image is imported with no box, counted as refused (``box_unreadable``) and named in ``BoxScan.unreadable``.
 For polygons, a line is a class number and at least 3 points from 0 to 1; a line of five or six numbers is a
-box (``shape_kind``) and any other line is refused (``shape_invalid``). The lines keep their order, the order
-of the objects of each image.
+box (``shape_kind``) and any other line is refused (``shape_invalid``). Unlike a box, a polygon whose class
+number is past the names is kept, its class named by the number. A label file that is not text (or is too
+large) is named in ``ShapeScan.unreadable`` and its image is imported with no shape, counted as refused
+(``shape_invalid``). The lines keep their order, the order of the objects of each image.
 
 **Writing** (``yolo_boxes_label``, ``yolo_shapes_label``, ``yolo_classes`` and the ``data.yaml``): the
 layout and the rules of an export are told in ``boxes.py`` and ``shapes.py``.
@@ -98,8 +100,57 @@ def _unquote(text: str) -> str:
     return text.split(" #")[0].strip()
 
 
+def _inline_items(body: str) -> list[str]:
+    """Split the inside of an inline YAML list or map at its commas, keeping the commas inside quotes.
+
+    Args:
+        body: the text between the brackets or the braces.
+
+    Returns:
+        The items as written (quotes kept), without the empty ones.
+    """
+    parts: list[str] = []
+    current: list[str] = []
+    quote = ""
+    for char in body:
+        if quote:
+            quote = "" if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char == ",":
+            parts.append("".join(current))
+            current = []
+            continue
+        current.append(char)
+    parts.append("".join(current))
+    return [part for part in parts if part.strip()]
+
+
+def _inline_map(body: str) -> list[str] | None:
+    """Read an inline YAML map of class number to name (``{0: Crack, 2: Blow}``).
+
+    Args:
+        body: the text between the braces.
+
+    Returns:
+        The names ordered by class number (a gap is named by its number), or None when an item is not
+        ``number: name``.
+    """
+    found: dict[int, str] = {}
+    for item in _inline_items(body):
+        key, colon, name = item.partition(":")
+        if not colon or not key.strip().isdecimal():
+            return None
+        found[int(key)] = _unquote(name)
+    if not found:
+        return None
+    return [found.get(number, str(number)) for number in range(max(found) + 1)]
+
+
 def parse_yaml_names(text: str) -> list[str] | None:
     """Read the ``names`` of a YOLO ``data.yaml`` (a list or a map of number to name; nothing else is read).
+
+    Both may be written inline (``[a, 'b, c']``, ``{0: a, 1: b}``) or one item per line.
 
     Args:
         text: the content of the file.
@@ -115,7 +166,9 @@ def parse_yaml_names(text: str) -> list[str] | None:
         inline = match.group(1).strip()
         if inline.startswith("["):
             body = inline.strip("[]")
-            return [_unquote(part) for part in body.split(",") if part.strip()] or None
+            return [_unquote(part) for part in _inline_items(body)] or None
+        if inline.startswith("{"):
+            return _inline_map(inline.strip("{}"))
         found: dict[int, str] = {}
         sequence: list[str] = []
         for after in lines[position + 1 :]:
@@ -403,15 +456,13 @@ def scan_yolo_shapes(root: Path, images_folder: Path | None = None) -> ShapeScan
 
     Returns:
         The scan, with the class names found and the file they came from.
-
-    Raises:
-        BoxFileNotReadable: if a label file is too large or is not text.
     """
     images_root = images_folder or root
     names, names_file = read_names([root, root / LABELS, root.parent])
     items: list[ImageShapes] = []
     unlisted = 0
     background: list[ImageShapes] = []
+    unreadable: list[str] = []
     labels_seen = count_label_files(root, names_file)
     for folder, subfolders, files in os.walk(images_root):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
@@ -430,7 +481,13 @@ def scan_yolo_shapes(root: Path, images_folder: Path | None = None) -> ShapeScan
             if label is None:
                 background.append(entry)
                 continue
-            for position, line in enumerate(read_lines(label)):
+            try:
+                lines = read_lines(label)
+            except BoxFileNotReadable:
+                unreadable.append(label.relative_to(root).as_posix())
+                entry.refused.append(SHAPE_INVALID)
+                continue
+            for position, line in enumerate(lines):
                 made = parse_seg_line(line, names, position)
                 if isinstance(made, str):
                     entry.refused.append(made)
@@ -440,7 +497,15 @@ def scan_yolo_shapes(root: Path, images_folder: Path | None = None) -> ShapeScan
     if len(items) == len(background):  # no image has a label file: not a YOLO folder, nothing is background
         return ShapeScan(YOLO, [], names, [], unlisted + len(background), names_file, orphans=orphans)
     return ShapeScan(
-        YOLO, items, names, [], unlisted, names_file, orphans=orphans, background=len(background)
+        YOLO,
+        items,
+        names,
+        [],
+        unlisted,
+        names_file,
+        orphans=orphans,
+        unreadable=unreadable,
+        background=len(background),
     )
 
 
