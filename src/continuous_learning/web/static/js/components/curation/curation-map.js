@@ -344,8 +344,8 @@ function paintLegend(m) {
 }
 
 /**
- * Give the name of a cluster in the list: its number and size, and its main class with its share, or "all"
- * when every labeled image of it has that class.
+ * Give the name of a cluster in the list: its number and size, and the main class of its taught images with
+ * its share among them, or "every taught one" when they all have it (the images kept to measure stay blind).
  * @param {{id: number, size: number, class: string|null, share: number|null}} cluster - a cluster of the map.
  * @returns {string} the translated name.
  */
