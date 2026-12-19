@@ -7,11 +7,12 @@ small ``LabelEntry`` per file (revision, class, provenance, number of objects, b
 its objects). The index is built on first use by scanning the folder and is then kept up to date by every
 write, so a count or a filter never touches the files.
 
-The index is also saved to ``labels.index.json`` so a restart does not read every file again. That file is a
-cache and always disposable: each row carries the ``(mtime_ns, size)`` stamp of the label file it describes,
-and on the next start only the files whose stamp changed (or that are new) are read again; rows of files that
-no longer exist are dropped, and so is a row of a reference of objects that an older version saved without
-the classes of the reference (its file is read again). Deleting the cache only makes the next start slower.
+The index is also saved to ``labels.index.json`` (``labels.<type>.index.json`` for a type other than
+classification) so a restart does not read every file again. That file is a cache and always disposable: each
+row carries the ``(mtime_ns, size)`` stamp of the label file it describes, and on the next start only the
+files whose stamp changed (or that are new) are read again; rows of files that no longer exist are dropped,
+and so is a row of a reference of objects that an older version saved without the classes of the reference
+(its file is read again). Deleting the cache only makes the next start slower.
 It is saved after a scan that read files, every ``SAVE_EVERY`` writes and when the server stops, never on each
 write (rewriting 50,000 rows for each click would cost more than the label itself).
 """
@@ -281,7 +282,7 @@ def load_cache(cache_file: Path) -> dict[str, tuple[LabelEntry | None, Stamp]]:
     """Read the saved index; anything wrong with it just means "no cache".
 
     Args:
-        cache_file: ``labels.index.json``.
+        cache_file: ``labels.index.json``, or ``labels.<type>.index.json`` for another annotation type.
 
     Returns:
         The rows by image id; empty when the file is missing, damaged or of another version. A row an older
@@ -304,7 +305,7 @@ def save_cache(index: LabelIndex, cache_file: Path) -> None:
 
     Args:
         index: the index.
-        cache_file: ``labels.index.json``.
+        cache_file: ``labels.index.json``, or ``labels.<type>.index.json`` for another annotation type.
     """
     rows = {key: encode_row(entry, index.stamps[key]) for key, entry in index.entries.items()}
     for key in index.damaged:
@@ -325,7 +326,7 @@ def scan(
 
     Args:
         folder: ``labels/`` of the project (may not exist).
-        cache_file: ``labels.index.json``.
+        cache_file: ``labels.index.json``, or ``labels.<type>.index.json`` for another annotation type.
         read_entry: reads one label file into its entry; it raises ``AppError`` when the file is damaged.
         is_id: tells whether a file stem is an image id (anything else in the folder is ignored).
 

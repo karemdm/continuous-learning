@@ -14,9 +14,9 @@ polygons or masks needs no migration::
 
 - ``image_classes``: the class of the whole image (classification). ``class`` is the stable class id, so
   renaming or recolouring a class never touches a label. Today it has at most one item.
-- ``objects``: items with a ``kind`` (``box``, ``polygon``, ``mask``), a ``class`` and a ``source``; kept
-  untouched by every operation here until the annotation types that use them are available.
-- ``source`` is the provenance of D5: ``human``, ``corrected``, ``confirmed`` and ``accepted_batch`` can be
+- ``objects``: items with a ``kind`` (``box``, ``polygon``, ``mask``), a ``class`` and a ``source``: the
+  label of an annotation type of boxes or of polygons and masks.
+- ``source`` is the provenance: ``human``, ``corrected``, ``confirmed`` and ``accepted_batch`` can be
   stored as a label; ``model`` and ``rejected`` only live in ``suggestions`` and ``rejected_suggestions``,
   apart from the labels, so a guess can never replace what a person decided.
 - ``rev`` counts the changes to the labels (class or objects). Every write says which ``rev`` it saw; another
@@ -29,8 +29,8 @@ polygons or masks needs no migration::
   each with who replaced it and when (``{"class", "source", "at", "via"?, "replaced_at", "replaced_by",
   "replaced_via"?}``), so a changed label can always be traced. It keeps the last ``HISTORY_MAX`` items. The
   released versions read only the keys they know, so a format 1 file with a history stays readable by them.
-- ``state``: ``labeled`` when there is a class or an object, else ``unlabeled`` (``reviewed`` and ``skipped``
-  arrive with the review). A cleared label keeps its file (and its ``rev``), so a ``rev`` is never reused.
+- ``state``: ``labeled`` when there is a class or an object, else ``unlabeled``. A cleared label keeps its
+  file (and its ``rev``), so a ``rev`` is never reused.
 
 **Annotation types.** Labels belong to an annotation type of the project. The block above (``rev``, ``state``,
 ``image_classes``, ``objects``, ``suggestions``, ``rejected_suggestions``, ``updated``) is the label of one

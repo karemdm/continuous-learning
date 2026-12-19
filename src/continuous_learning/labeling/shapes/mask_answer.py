@@ -1,7 +1,7 @@
 """Answering suggested masks and regions: accept, correct, reject and undo, one review unit at a time.
 
 The suggestions of a segmentation model (``mask_review.py``) wait in the label of the image, apart from the
-objects. A person answers one at a time, as for boxes (``box_review.py``):
+objects. A person answers one at a time, as for boxes (``boxes/review.py``):
 
 - ``accept`` adds the suggestion to the label as ``confirmed`` (``accepted_batch`` for the batch action,
   "Accept Likely in this image"): a ``mask`` becomes one object, a ``region`` one object per connected part

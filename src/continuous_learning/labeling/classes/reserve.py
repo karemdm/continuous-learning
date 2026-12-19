@@ -17,9 +17,8 @@ from collections.abc import Iterable
 SHARE_MIN = 5  # the same bounds as the share typed in the dialog
 SHARE_MAX = 90
 DEFAULT_SHARE = 20
-NO_CLASS = (
-    ""  # the stratum of an image that has no class (a box type image with no box, only marked complete)
-)
+# The stratum of an image that has no class (a box type image with no box, only marked complete)
+NO_CLASS = ""
 
 
 def default_seed(project_id: str) -> int:

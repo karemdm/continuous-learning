@@ -171,8 +171,8 @@ class LabelRecord:
     Attributes:
         image_id: the image id.
         rev: the revision of the label of this annotation type; 0 for an image that never had a change in it.
-        image_classes: the class of the image (at most one for now).
-        objects: boxes, polygons and masks (not used yet; kept untouched).
+        image_classes: the class of the image (at most one).
+        objects: the boxes, polygons and masks of the image (annotation types of objects).
         suggestions: guesses of a model, apart from the labels.
         rejected_suggestions: guesses a person refused.
         updated: ``{"by": provenance, "at": time}`` of the last change, None before the first.

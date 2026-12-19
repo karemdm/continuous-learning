@@ -82,7 +82,7 @@ class MergedShapes:
 
     Attributes:
         objects: the objects of the label after the edit.
-        files: the PNG of each new mask file by name (``shapes.mask_name``).
+        files: the PNG of each new mask file by name (``mask_pixels.mask_name``).
     """
 
     objects: tuple[JsonObject, ...]

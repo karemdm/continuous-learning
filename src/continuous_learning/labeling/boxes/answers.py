@@ -133,7 +133,7 @@ class BoxAnswers(ReviewStore):
         """Flag the images marked as having no object where a version found boxes (suggestions to check).
 
         An image marked complete with no box, or with a class marked absent and no box, keeps its label; the
-        boxes of the answer that contradict a mark (``box_review.contradicting``) become suggestions with
+        boxes of the answer that contradict a mark (``boxes.review.contradicting``) become suggestions with
         ``check: true``, which replace its previous checks. An image whose answer contradicts nothing loses
         its previous checks. An image that still has other suggestions to review, or where a person already
         rejected a check of the same version, is left alone, as is a box that repeats a rejection.
