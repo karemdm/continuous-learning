@@ -48,7 +48,7 @@ import { isChecking, paintWhich } from "../label-check.js";
 import { AUTO_KEY, ORDER_KEY, QUEUE_KEY, QUEUE_OPEN_FROM, TAB_KEY } from "./label-config.js";
 import { readScope } from "./label-helpers.js";
 import { changeScope, setQueueOpen, showImage } from "./label-nav.js";
-import { describeClass, paintLegend, paintQueue, paintSave, paintZoom, showEmpty, showNewer } from "./label-paint.js";
+import { describeClass, paintLegend, paintQueue, paintSave, paintZoom, showEmpty, showListEmpty, showNewer } from "./label-paint.js";
 import {
   applyReview,
   forget,
@@ -397,8 +397,12 @@ export function buildPanels(s) {
  * @param {...*} args - what the caller passes.
  */
 function buildPanelsOnState(s, data) {
+  const had = s.hasModel;
   s.hasModel = data.models.length > 0;
   s.reviewFilter.setModel(s.hasModel);
+  if (had !== s.hasModel && s.queue?.state().total === 0) {
+    showListEmpty(s);  // an empty list drawn before the models were read says "Learn first", not "all reviewed"
+  }
 }
 
 /**

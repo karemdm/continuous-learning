@@ -63,6 +63,24 @@ def test_the_segment_that_is_off_stays_focusable_says_why_and_does_not_change_th
 
 
 @needs_node
+def test_suggestions_to_review_asked_before_any_suggestion_show_no_levels_no_order_and_no_second_note():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const { filter } = make({ ordering: true, onLearn() {} });
+        filter.setModel(false);
+        filter.set({ segment: "review", level: null, includeReference: false });
+        const find = (cls) => filter.element.querySelector(cls);
+        const off = [find(".review-levels").hidden, find(".review-order").hidden, find(".review-learn-first").hidden];
+        filter.setModel(true);
+        return { off, on: [find(".review-levels").hidden, find(".review-order").hidden] };
+        """,
+    )
+    assert shown == {"off": [True, True, True], "on": [False, False]}
+
+
+@needs_node
 def test_suggestions_without_a_version_turn_the_review_segment_on_and_the_arrows_skip_it_when_off():
     """Suggestions of a deleted version still count as suggestions to review."""
     shown = dom_run(

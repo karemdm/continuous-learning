@@ -406,7 +406,7 @@ function paintBatch(s, reviewing) {
 function paint(s) {
   s.segments.setAttribute("aria-label", t("ui.review.segments"));
   s.segments.replaceChildren(...SEGMENTS.map((segment) => segmentButton(s, segment)));
-  const reviewing = s.state.segment === "review";
+  const reviewing = s.state.segment === "review" && canReview(s);  // before any suggestion: only "Learn first"
   paintChips(s, reviewing);
   const held = count(s, "held_back") ?? 0;
   s.includeRow.hidden = !reviewing || (held === 0 && !s.state.includeReference);
@@ -414,14 +414,14 @@ function paint(s) {
   s.includeText.textContent = t("ui.review.include", { count: formatNumber(held) });
   s.includeHelp.textContent = t("ui.review.include_help");
   s.includeRow.title = s.includeHelp.textContent;
-  s.learnNote.hidden = canReview(s);
+  s.learnNote.hidden = canReview(s) || s.state.segment === "review";  // there the empty list says it
   s.learnText.textContent = t("ui.review.learn_first");
   if (s.learnLink) {
     s.learnLink.textContent = t("ui.review.learn_first_link");
   }
   paintLikely(s, reviewing);
   paintSource(s);
-  paintOrder(s);
+  paintOrder(s, s.state.segment !== "review" || reviewing);
   if (s.everything) {
     s.everything.textContent = t("ui.review.everything");
     s.everything.setAttribute("aria-pressed", String(s.state.segment === null));
@@ -526,6 +526,6 @@ function setLikely(s, likely) {
 function setOrderReady(s, ready) {
   if (ready !== s.orderReady) {
     s.orderReady = ready;
-    paintOrder(s);
+    paintOrder(s, s.state.segment !== "review" || canReview(s));
   }
 }
