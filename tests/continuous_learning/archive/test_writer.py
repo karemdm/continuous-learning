@@ -11,7 +11,7 @@ from continuous_learning.archive.media import IMAGE_MISSING
 from continuous_learning.archive.scrub import user_names
 from continuous_learning.archive.writer import (
     PART_SUFFIX,
-    ExportOptions,
+    ArchiveOptions,
     ExportReport,
     file_bytes,
     never_cancelled,
@@ -161,7 +161,7 @@ def test_a_file_that_cannot_be_cleaned_is_left_out_and_json_lines_are_cleaned(tm
 
 def test_images_and_weights_go_in_when_asked_with_their_licences(kit, tmp_path):
     report = write_archive(
-        kit.projects, kit.pid, tmp_path / "all.zip", ExportOptions(images=True, weights=True)
+        kit.projects, kit.pid, tmp_path / "all.zip", ArchiveOptions(images=True, weights=True)
     )
     files = archived(tmp_path / "all.zip")
     manifest = json.loads(files[MANIFEST_NAME])
@@ -188,6 +188,6 @@ def test_images_and_weights_go_in_when_asked_with_their_licences(kit, tmp_path):
 def test_an_image_the_store_lost_is_counted_and_the_export_goes_on(kit, tmp_path):
     image_id, record = next(iter(kit.images.load(kit.pid).items()))
     kit.images.original_path(image_id, record.extension).unlink()
-    report = write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ExportOptions(images=True))
+    report = write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(images=True))
     assert report.skipped[IMAGE_MISSING] == 1
     assert f"images/{image_id}{record.extension}" not in archived(tmp_path / "a.zip")

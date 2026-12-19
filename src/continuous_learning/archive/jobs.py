@@ -11,7 +11,7 @@ from pathlib import Path
 
 from continuous_learning.archive.importer import import_archive
 from continuous_learning.archive.reader import read_manifest
-from continuous_learning.archive.writer import ExportOptions, write_archive
+from continuous_learning.archive.writer import ArchiveOptions, write_archive
 from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_archive import ArchiveExists, ArchiveFolderNotFound
 from continuous_learning.core.job import Job
@@ -30,7 +30,7 @@ def run_export(
     projects: Projects,
     project_id: str,
     target: Path,
-    options: ExportOptions,
+    options: ArchiveOptions,
     families: Families | None,
     context: JobContext,
 ) -> JsonObject:
@@ -64,7 +64,7 @@ def submit_export(
     projects: Projects,
     project_id: str,
     target: Path,
-    options: ExportOptions | None = None,
+    options: ArchiveOptions | None = None,
     families: Families | None = None,
 ) -> Job:
     """Queue the export of a project into one archive.
@@ -87,7 +87,7 @@ def submit_export(
         ArchiveExists: if the target already exists.
     """
     projects.get(project_id)
-    chosen = options or ExportOptions()
+    chosen = options or ArchiveOptions()
     if not target.parent.is_dir():
         raise ArchiveFolderNotFound(str(target.parent))
     if target.exists():

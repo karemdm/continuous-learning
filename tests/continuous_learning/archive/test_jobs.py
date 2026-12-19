@@ -1,14 +1,14 @@
 import pytest
 
 from continuous_learning.archive.jobs import EXPORT_PROJECT, IMPORT_PROJECT, submit_export, submit_import
-from continuous_learning.archive.writer import ExportOptions
+from continuous_learning.archive.writer import ArchiveOptions
 from continuous_learning.core.errors_archive import ArchiveExists, ArchiveFolderNotFound, ArchiveInvalid
 from continuous_learning.core.errors_data import FileNotFound
 
 
 def test_export_then_import_as_jobs(kit, tmp_path):
     target = tmp_path / "flowers.zip"
-    job = submit_export(kit.scheduler, kit.projects, kit.pid, target, ExportOptions(images=True))
+    job = submit_export(kit.scheduler, kit.projects, kit.pid, target, ArchiveOptions(images=True))
     assert job.kind == EXPORT_PROJECT and job.project == kit.pid
     assert job.params == {"file": "flowers.zip", "images": True, "weights": False}
     done = kit.scheduler.wait(job.id, 60)

@@ -16,7 +16,7 @@ from continuous_learning.archive.importer import (
     write_bytes,
 )
 from continuous_learning.archive.reader import ArchiveManifest
-from continuous_learning.archive.writer import ExportOptions, write_archive
+from continuous_learning.archive.writer import ArchiveOptions, write_archive
 from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveNewerFormat
 from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.workspace import Workspace
@@ -48,7 +48,7 @@ def store_files(root):
 
 
 def test_round_trip_gives_the_same_labels_classes_check_set_and_measure(kit, tmp_path):
-    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ExportOptions(weights=True))
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(weights=True))
     before = {project.id for project in kit.projects.list_projects()}
     report = import_archive(kit.projects, tmp_path / "a.zip", no_progress, never)
     assert report.project not in before and report.name == "Flowers (2)"
@@ -98,7 +98,7 @@ def test_into_another_workspace_without_images_the_report_says_they_are_missing(
 
 
 def test_images_come_with_the_archive_into_another_store(kit, tmp_path):
-    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ExportOptions(images=True))
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(images=True))
     with Workspace.open(tmp_path / "other") as workspace:
         report = import_archive(Projects(workspace), tmp_path / "a.zip", no_progress, never)
         assert report.restored["images"] == len(kit.images.load(kit.pid))
@@ -106,7 +106,7 @@ def test_images_come_with_the_archive_into_another_store(kit, tmp_path):
 
 
 def test_a_refused_archive_changes_nothing(kit, tmp_path):
-    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ExportOptions(images=True))
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(images=True))
     with zipfile.ZipFile(tmp_path / "a.zip") as source, zipfile.ZipFile(tmp_path / "bad.zip", "w") as target:
         for info in source.infolist():
             data = source.read(info)
@@ -133,7 +133,7 @@ def test_a_newer_format_changes_nothing(kit, tmp_path):
 
 
 def test_a_cancel_leaves_no_project_and_no_new_image(kit, tmp_path):
-    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ExportOptions(images=True))
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(images=True))
     with Workspace.open(tmp_path / "other") as workspace:
         projects = Projects(workspace)
         phases = []
