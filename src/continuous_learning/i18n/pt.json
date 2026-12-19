@@ -1322,6 +1322,7 @@
   "ui.label.all_kept_title": "Nada para rotular ainda",
   "ui.label.go_data": "Ir para Dados",
   "ui.label.queue.title": "Imagens para rotular",
+  "ui.label.queue.title_all": "Todas as imagens",
   "ui.label.queue.title_review": "Sugestões para revisar",
   "ui.label.queue.title_labeled": "Imagens rotuladas",
   "ui.label.queue.title_status": "Imagens por estado",

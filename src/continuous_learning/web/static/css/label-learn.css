@@ -173,6 +173,8 @@
 .person-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person-chip.is-batch .person-glyph { opacity: 0.7; }
 .person-tag { flex: none; padding: 0 var(--space-1); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-2); font-size: var(--text-sm); }
+/* on a thumbnail the class name comes first: the muted glyph and the tooltip say it was accepted in a batch */
+.person-chip.is-mini .person-tag { display: none; }
 .queue-mark .person-chip, .thumb-class .person-chip { max-inline-size: 100%; }
 @container (max-width: 72px) { .queue-mark .person-name { display: none; } }
 

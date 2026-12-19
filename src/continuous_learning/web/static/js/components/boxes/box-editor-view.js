@@ -157,16 +157,16 @@ export function render(s) {
   const nodes = drawOrder(s.boxes.filter((box) => !s.hiddenIds.has(box.id))).map((box) => shapeNode(s, box, rect));
   s.shapes.replaceChildren(...nodes);
   s.surface.classList.toggle("is-dense", s.boxes.length >= DENSE_BOXES_FROM);
-  hideCoveringChips(nodes);
+  moveCoveringChips(nodes);
   keepChipsInside(s.surface, ".box-chip");
 }
 
 /**
- * Hide the chip of every box that is neither selected nor hovered when the chip would cover another box. The
- * boxes keep their size (small boxes are real objects); only the tag steps aside.
+ * Move inside its box the chip of every box that is neither selected nor hovered when, above the box, the chip would
+ * cover another box. The boxes keep their size (small boxes are real objects); only the tag steps aside, never away.
  * @param {HTMLElement[]} nodes - the box elements just drawn.
  */
-function hideCoveringChips(nodes) {
+function moveCoveringChips(nodes) {
   const rects = nodes.map((node) => node.getBoundingClientRect());
   nodes.forEach((node, index) => {
     const label = node.querySelector(":scope > .box-chip");
@@ -175,6 +175,8 @@ function hideCoveringChips(nodes) {
     }
     const c = label.getBoundingClientRect();
     const covers = rects.some((r, other) => other !== index && c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top);
-    label.classList.toggle("is-covering", covers);
+    if (covers) {
+      label.classList.add("is-inside");
+    }
   });
 }

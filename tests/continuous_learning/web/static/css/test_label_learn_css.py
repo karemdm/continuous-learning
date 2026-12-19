@@ -20,7 +20,7 @@ def test_the_reason_learn_is_disabled_keeps_learn_at_the_top_right_of_label():
     assert ".label-learn .learn-reason { order: -1; flex: 0 1 12rem;" in wide
     assert "text-overflow: ellipsis; white-space: nowrap;" in wide
     learn = read_static("js", "components", "learn-panel.js")
-    assert "reason.title = reason.textContent = why || missing;" in learn  # whole in the tooltip
+    assert "reason.title = reason.textContent = said;" in learn  # whole in the tooltip
 
 
 def test_clear_suggestions_stays_on_one_line_on_a_phone():

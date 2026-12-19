@@ -63,7 +63,7 @@ def test_the_heading_of_the_list_names_the_mode_on_screen():
     shown = dom_run(
         MODULE,
         """
-        return ["to_label", "review", "labeled", "status", "checking", "issues", "all"]
+        return ["to_label", "review", "labeled", "status", "checking", "issues", "all", "class"]
           .map((kind) => mod.queueTitle({ kind })).concat(mod.queueTitle(null));
         """,
     )
@@ -74,7 +74,8 @@ def test_the_heading_of_the_list_names_the_mode_on_screen():
         "ui.label.queue.title_status",
         "ui.label.queue.title_check",
         "ui.label.queue.title_issues",
-        "ui.label.queue.title",
+        "ui.label.queue.title_all",
+        "ui.label.queue.title_labeled",
         "ui.label.queue.title",
     ]
 

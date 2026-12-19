@@ -63,12 +63,14 @@ export function paintSave(s, state, error) {
 }
 
 /**
- * Write the heading of the list with its count: the number of the open tab, which follows the labels at once, or
- * the images of the list when a chip narrows it.
+ * Write the heading of the list: its title, and the number of its images only when a level or a state narrows the
+ * open tab (the tab has its own number).
  * @param {Object} s - the state of the editor.
  */
 export function paintQueueCount(s) {
-  q(s, "#label-queue-count").textContent = t("ui.data.count", { count: s.reviewFilter.openCount() ?? s.queue.state().total });
+  const count = q(s, "#label-queue-count");
+  count.textContent = s.reviewFilter.openCount() === null ? t("ui.data.count", { count: s.queue.state().total }) : "";
+  count.hidden = !count.textContent;
   q(s, "#label-queue-title").textContent = t(queueTitle(s.filter));
 }
 
