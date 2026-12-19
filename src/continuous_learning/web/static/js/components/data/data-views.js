@@ -251,9 +251,16 @@ function askName(s, view) {
   s.viewsPopover.close(false);
   const input = el("input", { type: "text", class: "input", value: view?.name ?? "", maxlength: String(VIEW_NAME_MAX), "aria-label": t("ui.views.name") });
   const failure = el("p", { class: "field-error", role: "alert" });
+  const body = el("div", { class: "form" }, el("label", {}, el("span", { text: t("ui.views.name") }), input), failure);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      body.closest("dialog").querySelector(".dialog-foot .btn-primary").click();
+    }
+  });
   openDialog({
     title: view ? t("ui.views.rename_title") : t("ui.views.save_title"),
-    body: el("div", { class: "form" }, el("label", {}, el("span", { text: t("ui.views.name") }), input), failure),
+    body,
     initialFocus: "input",
     actions: [{ label: view ? t("ui.views.rename_save") : t("ui.views.save_button"), kind: "primary", onClick: () => sendName(s, view, input.value, failure) }],
   });

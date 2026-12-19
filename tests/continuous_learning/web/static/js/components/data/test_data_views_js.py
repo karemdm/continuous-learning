@@ -232,3 +232,22 @@ def test_tags_and_saved_filters_explain_themselves_and_pt_says_filtros_salvos():
     for lang in (pt, en):
         views = [key for key in lang if key.startswith(("ui.views.", "error.view_"))]
         assert not [key for key in views if re.search(r"\bviews?\b", lang[key], re.IGNORECASE)]
+
+
+@needs_node
+def test_enter_in_the_name_dialog_saves_the_view_like_the_button():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.filter = { kind: "class", classIds: ["c2"] };
+        button().click();
+        panel().querySelector(".data-views-save").click();
+        const input = dialog().querySelector("input");
+        input.value = "Cats";
+        input.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: "Enter" }));
+        await settle();
+        return { names: sent.map((item) => item.name), viewId: s.viewId };
+        """,
+    )
+    assert shown["names"] == ["Cats"] and shown["viewId"] == "v2"
