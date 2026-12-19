@@ -1,4 +1,4 @@
-"""The kinds of job the queue runs. For now: ``import_images`` (a folder, or files a browser uploaded).
+"""The kinds of job the queue runs: ``import_images`` (a folder, or files a browser uploaded).
 
 A kind is a function that takes the context of the job last (``functools.partial`` fixes the rest) and returns
 the JSON result stored in the job. The result of an import is the numbers and the refused files, not the list

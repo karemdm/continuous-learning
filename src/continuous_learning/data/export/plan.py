@@ -150,8 +150,7 @@ class ExportOptions:
         annotation_type: the annotation type whose classes and labels are exported.
         task: when given, only the images of this task (the scope applies inside it).
         format: for a type of boxes, ``coco``, ``yolo``, ``cvat``, ``voc`` or ``labelme``
-        (``box_formats.py``); empty for
-            classes.
+            (``box_formats.py``); empty for classes.
         output: for polygons and masks, what the files describe: ``instance`` (each object) or ``semantic``
             (the class of each pixel).
         include_reference: also export the boxes, polygons and masks an import kept to measure (the reference

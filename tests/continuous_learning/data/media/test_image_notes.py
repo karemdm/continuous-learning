@@ -45,6 +45,8 @@ def test_notes_are_listed_by_type_image_and_state(world):
     assert [note.id for note in notes.notes(project, "detection", state="resolved")] == [1]
     assert notes.open_images(project, "detection") == {"b": 1}
     assert notes.open_images(project, "segmentation") == {"a": 1}
+    with pytest.raises(ValueError):
+        notes.notes(project, "detection", state="closed")
 
 
 def test_resolve_keeps_its_time_and_can_open_again(world):

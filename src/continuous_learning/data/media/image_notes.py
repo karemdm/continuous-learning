@@ -25,6 +25,7 @@ from continuous_learning.data.media.side_files import refuse_unreadable
 from continuous_learning.projects.projects import Projects
 
 NOTES_FILE = "notes.json"
+NOTE_STATES = ("open", "resolved", "all")
 FORMAT_VERSION = 1
 TEXT_MAX = 500
 AUTHOR = "you"  # the app has one person; the field keeps room for a name
@@ -129,7 +130,12 @@ class ImageNotes:
 
         Returns:
             The notes.
+
+        Raises:
+            ValueError: if ``state`` is another word (a programming error).
         """
+        if state not in NOTE_STATES:
+            raise ValueError(f"unknown note state {state!r}")
         return [
             note
             for note in self._load(project_id).notes
