@@ -1405,7 +1405,7 @@
   "ui.label.full.enter": "Full screen (F)",
   "ui.label.full.leave": "Leave full screen (F)",
   "ui.label.keys.full": "Enter or leave full screen",
-  "ui.label.keys.flag": "Flag this image for review (Info tab)",
+  "ui.label.keys.flag": "Open the flag control (Info tab)",
   "ui.label.keys.type": "Start typing a class name to search",
   "ui.label.keys.type_letters": "Search the classes by typing a letter",
   "ui.label.nav": "Previous, next, zoom and undo",
