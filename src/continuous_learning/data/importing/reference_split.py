@@ -29,13 +29,14 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+from continuous_learning.data.groups import NEAR_PREFIX
+
 TEACH_SOME = "teach_some"  # N per class teach, the rest is kept to measure (the default)
 MEASURE_ALL = "measure_all"  # every label is kept to measure
 TEACH_ALL = "teach_all"  # every label teaches
 PURPOSES: tuple[str, ...] = (TEACH_SOME, MEASURE_ALL, TEACH_ALL)
 DEFAULT_PER_CLASS = 10
 SEED_BYTES = 4
-NEAR_PREFIX = "near:"  # a folder name never has a colon on Windows, and the ids are hex: no clash
 
 
 @dataclass(frozen=True)

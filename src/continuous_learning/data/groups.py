@@ -40,6 +40,8 @@ from continuous_learning.labeling.classes.label_index import LabelEntry
 
 FORMAT_VERSION = 1
 GROUPS_FILE = "groups.json"
+# a group of near-copies is named this and an image id; other groups are a folder path or an upload name
+NEAR_PREFIX = "near:"
 DEFAULT_THRESHOLD = 0.95
 MIN_THRESHOLD = 0.5
 MAX_THRESHOLD = 1.0
@@ -118,7 +120,7 @@ def _find(parent: list[int], item: int) -> int:
 def near_duplicate_groups(
     ids: Sequence[str], vectors: np.ndarray, threshold: float = DEFAULT_THRESHOLD, block: int = BLOCK
 ) -> dict[str, str]:
-    """Group images whose embeddings are at least ``threshold`` apart in cosine (connected components).
+    """Group images whose embeddings have a cosine of at least ``threshold`` (connected components).
 
     Args:
         ids: the image ids, one per row.

@@ -152,6 +152,7 @@ class Tags:
         Raises:
             TagNameEmpty: if the tag is empty.
             TagNameTooLong: if it is too long.
+            TagNameSeparator: if the tag has ``;``.
         """
         name = tag_name(text)
         key = tag_key(name)
@@ -179,6 +180,7 @@ class Tags:
         Raises:
             TagNameEmpty: if the tag is empty.
             TagNameTooLong: if it is too long.
+            TagNameSeparator: if the tag has ``;``.
         """
         key = tag_key(tag_name(text))
         with self.projects.lock(project_id):
@@ -205,6 +207,7 @@ class Tags:
             TagNotFound: if no image has the tag.
             TagNameEmpty: if a name is empty.
             TagNameTooLong: if a name is too long.
+            TagNameSeparator: if a name has ``;``.
         """
         key = tag_key(tag_name(text))
         new_name = tag_name(new_text)

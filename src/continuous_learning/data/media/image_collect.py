@@ -24,7 +24,7 @@ def now_group() -> str:
     """Name the group of a browser upload, which has no folder.
 
     Returns:
-        ``upload-`` and the local time to the second.
+        ``upload-`` and the UTC time to the second.
     """
     return "upload-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
 

@@ -22,7 +22,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.importing.reference_split import NEAR_PREFIX
+from continuous_learning.data.groups import NEAR_PREFIX
 from continuous_learning.projects.image_records import ID_LENGTH
 
 GROUP_KEY = "group"
@@ -38,6 +38,8 @@ _HOME_PATH = re.compile(r"(?<![\w.:/~\\])~[\\/][^\s\"'<>|*?]*")
 _SEPARATORS = re.compile(r"[\\/]+")
 # The ids the project files use: an image (hex), a job (``j<N>``) or a class (``c<N>``)
 _ID = re.compile(rf"[0-9a-f]{{{ID_LENGTH}}}|[jc]\d+")
+# The group of near-copies: the prefix and an image id (a folder path never looks like this)
+_NEAR_GROUP = re.compile(rf"{re.escape(NEAR_PREFIX)}[0-9a-f]{{{ID_LENGTH}}}")
 
 
 def user_names() -> tuple[str, ...]:
@@ -110,7 +112,7 @@ class Scrubber:
         """
         if _ID.fullmatch(value):
             return value
-        if key == GROUP_KEY and value and not value.startswith(NEAR_PREFIX):
+        if key == GROUP_KEY and value and not _NEAR_GROUP.fullmatch(value):
             return self._group(value)
         if is_path(value):
             value = last_part(value)
