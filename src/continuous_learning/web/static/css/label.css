@@ -382,6 +382,11 @@
 @media (min-width: 768px) {
   @container (max-width: 699px) {
     .label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }
+    /* Mark complete shows its own icon only (its text stays for screen readers and the title), so it keeps the row
+       of the bar at 1366 px with the queue and the side panel open, also with the arrow of Copy previous */
+    .label-toolbar .label-complete span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .label-toolbar .label-complete { padding-inline: 0; inline-size: var(--control-md); }
+    .label-toolbar #label-copy-pick { inline-size: 1.25rem; min-inline-size: 0; padding-inline: 0; }  /* the arrow of a split button */
   }
 }
 

@@ -88,6 +88,7 @@ def test_draw_mode_has_a_top_bar_and_a_bottom_bar_of_five_slots_that_reach_the_s
           top: stage.firstElementChild.className, slots, tiles, calls,
           undo: stage.querySelector(".draw-undo").disabled,
           complete: stage.querySelector(".draw-complete").getAttribute("aria-pressed"),
+          looks: [".draw-complete", ".draw-done"].map((name) => stage.querySelector(`${name} path`).getAttribute("d")),
         };
         """,
     )
@@ -96,6 +97,7 @@ def test_draw_mode_has_a_top_bar_and_a_bottom_bar_of_five_slots_that_reach_the_s
     assert shown["tiles"] == ["select", "box", "pan"]
     assert shown["calls"] == [["undo"], ["complete"], ["peek", True], ["peek", False], ["tool", "box"]]
     assert shown["undo"] is True and shown["complete"] == "true"
+    assert shown["looks"][0] != shown["looks"][1]  # Complete and Done do not look alike
 
 
 def test_the_styles_of_draw_mode_fill_a_phone_and_keep_the_slots_large():

@@ -4,6 +4,7 @@ import json
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, read_label_css
 
+from continuous_learning.core.errors import texts
 from continuous_learning.web.pages import STATIC_DIR
 
 # two boxes of one class; the words show their key and the values they were given
@@ -116,9 +117,16 @@ def test_an_empty_list_says_it_once_and_a_no_object_image_says_so():
         list.update([], null, { complete: false, absent: [] });
         const fresh = [title.hidden, empty.textContent];
         list.update([], null, { complete: true, absent: [] });
-        return { full, fresh, done: empty.textContent };
+        const done = empty.textContent;
+        globalThis.matchMedia = (query) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} });
+        list.update([], null, { complete: false, absent: [] });
+        return { full, fresh, done, touch: empty.textContent };
         """,
     )
     assert shown["full"] == [False, True, "ui.boxes.hide_all"]
     assert shown["fresh"] == [True, "ui.boxes.shapes.empty"]
     assert shown["done"] == "ui.boxes.shapes.empty_no_object"
+    assert shown["touch"] == "ui.boxes.shapes.empty_touch"  # a touch screen has no key to name
+    for lang in ("pt", "en"):
+        words = texts(lang)
+        assert all("(" not in words[f"ui.{kind}.shapes.empty_touch"] for kind in ("boxes", "shapes"))

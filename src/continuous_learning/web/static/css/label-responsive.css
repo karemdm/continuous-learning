@@ -11,10 +11,10 @@
 .label-app { --picture-min: max(320px, 60dvh); }
 /* polygons and masks add the row of their tools over the picture: a lower floor keeps the image bar in the window */
 .label-app:has(.label-stage > .poly-options) { --picture-min: max(320px, 52dvh); }
-/* Check labels adds its bar over the picture: a lower floor keeps the bottom bar in a 1440 x 900 window */
-.label-app:has(.label-check:not([hidden])) { --picture-min: max(320px, 48dvh); }
+/* Check labels adds its bar over the picture: a lower floor keeps the bottom bar in a 1366 x 768 window */
+.label-app:has(.label-check:not([hidden])) { --picture-min: max(300px, 44dvh); }
 .label-app:has(.label-check:not([hidden])):has(.label-stage > .poly-options) {
-  --picture-min: max(320px, 40dvh);
+  --picture-min: max(300px, 40dvh);
 }
 @media (min-width: 768px) {
   body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh; min-block-size: 0; grid-template-rows: minmax(0, 1fr); }

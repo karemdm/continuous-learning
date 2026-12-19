@@ -1,0 +1,1 @@
+- Label keeps its image bar on one row and in the window at 1366 x 768, also in Check labels; Mark complete has its own icon, distinct from Done in draw mode; the empty list of a touch screen names no key; Train names a network once.

@@ -53,7 +53,7 @@ function createState(options) {
   s.toolWrap = el("div", { class: "draw-pop draw-pop-tool" }, s.toolButton, s.toolPanel);
   s.classPill = el("button", { type: "button", class: "draw-class", "aria-haspopup": "dialog" });
   s.undoButton = barButton("undo", "btn-secondary draw-undo");
-  s.completeButton = barButton("check", "btn-secondary draw-complete");
+  s.completeButton = barButton("complete", "btn-secondary draw-complete");
   s.doneButton = barButton("check", "btn-primary draw-done");
   s.bar = el("div", { class: "draw-bar", role: "toolbar" }, s.toolWrap, s.classPill, s.undoButton, s.completeButton, s.doneButton);
   s.classAction = barButton("tag", "btn-secondary draw-action-class");
