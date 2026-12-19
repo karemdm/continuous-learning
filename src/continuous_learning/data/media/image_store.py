@@ -439,26 +439,29 @@ class ImageStore:
         """Delete the files of removed images that no project lists, and tell the free listeners.
 
         A file that cannot be deleted (another program has it open) is left for the garbage collection.
+        Nothing is deleted while an import runs in the workspace: it may reuse the original of an id before
+        its index lists it. The files left then go with the next clean of the store (``free_orphans``).
 
         Args:
             gone: the records of the images just removed from a project (their index is already written).
         """
-        used = self._used_elsewhere()
-        if used is None:
-            return
-        images, masks = used
         freed: list[str] = []
-        for record in gone:
-            if record.id in images:
-                continue
-            paths = [self.original_path(record.id, record.extension), self.thumb_path(record.id)]
-            paths += [self.mask_path(mask.id, mask.ext) for mask in record.masks if mask.id not in masks]
-            for path in paths:
-                try:
-                    path.unlink(missing_ok=True)
-                except OSError:
+        with self._guard:  # an import cannot start while the files go
+            used = None if self._active else self._used_elsewhere()
+            if used is None:
+                return
+            images, masks = used
+            for record in gone:
+                if record.id in images:
                     continue
-            freed.append(record.id)
+                paths = [self.original_path(record.id, record.extension), self.thumb_path(record.id)]
+                paths += [self.mask_path(mask.id, mask.ext) for mask in record.masks if mask.id not in masks]
+                for path in paths:
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError:
+                        continue
+                freed.append(record.id)
         if freed:
             for listener in self._free_listeners:
                 listener(freed)

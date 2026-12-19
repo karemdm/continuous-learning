@@ -515,6 +515,26 @@ def test_free_deletes_nothing_when_an_index_cannot_be_read(store, projects, pid,
     assert store.original_path(image_id, ".png").is_file() and log == []
 
 
+def test_free_keeps_an_original_that_an_import_in_another_project_reuses_before_its_commit(
+    store, projects, pid, src, make_image
+):
+    other = projects.create("Other").id
+    make_image(src / "a.png")
+    import_files(store, pid, src)
+    image_id = next(iter(store.load(pid)))
+    removed = []
+
+    def remove_from_the_first(done, total):
+        if done == total and not removed:  # the file is stored, the index of the import not yet written
+            removed.extend(store.remove(pid, [image_id], free=True))
+
+    import_files(store, other, src, progress=remove_from_the_first)
+    assert removed == [image_id]
+    assert list(store.load(other)) == [image_id]
+    assert store.original_path(image_id, ".png").is_file()
+    assert store.thumb_path(image_id).is_file()
+
+
 def test_free_goes_on_when_a_file_cannot_be_deleted(store, pid, src, make_image, monkeypatch):
     make_image(src / "a.png")
     import_files(store, pid, src)
