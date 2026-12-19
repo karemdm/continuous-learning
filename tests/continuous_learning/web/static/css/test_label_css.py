@@ -52,10 +52,10 @@ def test_the_label_stylesheet_fits_the_window_and_gives_the_phone_half_the_scree
     assert "delete document.body.dataset.workspace" in screen
 
 
-def test_below_1100_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_canvas_keeps_a_floor():
+def test_below_900_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_canvas_keeps_a_floor():
     css = read_label_css()
-    block = css[css.index("/* 768 to 1099 (a tablet") : css.index("/* under 768: one column")]
-    assert "(min-width: 768px) and (max-width: 1099px)" in block
+    block = css[css.index("/* 768 to 899 (a tablet") : css.index("/* 900 to 1099")]
+    assert "(min-width: 768px) and (max-width: 899px)" in block
     assert "(min-height: 760px)" not in block  # upright or sideways, the same stacked layout
     assert "grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto;" in block
     assert ".label-classes { grid-column: 1; grid-row: 3;" in css
@@ -238,7 +238,7 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     bar = css[css.index("@container (max-width: 699px)") :].split("\n  }\n")[0]
     assert ".label-toolbar .label-complete { padding-inline: 0; inline-size: var(--control-md); }" in bar
     assert ".label-toolbar #label-copy-pick { inline-size: 1.25rem;" in bar  # also with Copy previous split
-    wide = css[css.index(".label-queue { contain: size; }") :].split("\n}\n")[0]
+    wide = css[css.index("@media (min-width: 1100px) {") :].split("\n}\n")[0]
     assert ".label-stage { gap: var(--space-1_5); }" in wide
     # the name line and the state strip share one row on a wide stage; a phone keeps its grid
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")

@@ -134,7 +134,7 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 6rem;
 }
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   .queue-item { flex: none; inline-size: 5.5rem; }  /* the queue is a filmstrip under the image */
 }
 .queue-item:hover { border-color: var(--control-border); }

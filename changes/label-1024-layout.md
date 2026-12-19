@@ -1,0 +1,1 @@
+- Label at 900 to 1099 px wide (1024 x 768): the classes and the list of images stay beside the image instead of falling below it.
