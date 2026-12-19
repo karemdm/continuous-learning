@@ -1,0 +1,1 @@
+- Removing a network, clearing caches and adding an example no longer fail when one project is damaged; a project with a damaged data file keeps its name reserved.
