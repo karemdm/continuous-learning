@@ -3,6 +3,7 @@ import json
 import pytest
 
 from continuous_learning.core.errors_data import FlagNoteTooLong
+from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_marks import (
     MARKS_FILE,
@@ -13,6 +14,11 @@ from continuous_learning.data.media.image_marks import (
     flag_note,
 )
 from continuous_learning.projects.projects import Projects
+
+UNREADABLE = pytest.mark.parametrize(
+    ("content", "error"),
+    [("{not json", DamagedFile), (json.dumps({"format_version": 99}), UnsupportedFormatVersion)],
+)
 
 
 @pytest.fixture
@@ -88,8 +94,13 @@ def test_images_deleted_for_good_lose_their_marks(world):
     assert list(marks.checked(project, "classification", {"a": 1, "b": 1})) == ["b"]
 
 
-def test_a_damaged_file_reads_as_no_marks(world):
+@UNREADABLE
+def test_an_unreadable_file_reads_as_no_marks_and_is_never_replaced(world, content, error):
     projects, marks, project = world
-    (projects.path_of(project) / MARKS_FILE).write_text("{not json", encoding="utf-8")
+    path = projects.path_of(project) / MARKS_FILE
+    path.write_text(content, encoding="utf-8")
     assert marks.flags(project) == {}
     assert marks.checked(project, "classification", {"a": 1}) == {}
+    with pytest.raises(error):
+        marks.flag(project, ["a"], "check")
+    assert path.read_text(encoding="utf-8") == content

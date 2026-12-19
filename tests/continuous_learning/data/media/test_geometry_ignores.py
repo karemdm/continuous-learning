@@ -2,11 +2,18 @@ import json
 
 import pytest
 
+from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.geometry_ignores import IGNORES_FILE, GeometryIgnores
 from continuous_learning.projects.projects import Projects
 
 TYPE = "detection"
+
+
+UNREADABLE = pytest.mark.parametrize(
+    ("content", "error"),
+    [("{not json", DamagedFile), (json.dumps({"format_version": 99}), UnsupportedFormatVersion)],
+)
 
 
 @pytest.fixture
@@ -71,8 +78,12 @@ def test_deleting_images_for_good_forgets_their_ignores(world):
     assert ignores.ignored(project, TYPE) == {}
 
 
-def test_a_damaged_file_reads_as_no_ignores(world):
+@UNREADABLE
+def test_an_unreadable_file_reads_as_no_ignores_and_is_never_replaced(world, content, error):
     projects, ignores, project = world
-    (projects.path_of(project) / IGNORES_FILE).write_text("{not json", encoding="utf-8")
+    path = projects.path_of(project) / IGNORES_FILE
+    path.write_text(content, encoding="utf-8")
     assert ignores.ignored(project, TYPE) == {}
-    assert ignores.ignore(project, TYPE, "a", "o1") is True
+    with pytest.raises(error):
+        ignores.ignore(project, TYPE, "a", "o1")
+    assert path.read_text(encoding="utf-8") == content

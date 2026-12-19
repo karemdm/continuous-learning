@@ -21,6 +21,7 @@ from pathlib import Path
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import NoteEmpty, NoteNotFound, NoteTooLong
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
+from continuous_learning.data.media.side_files import refuse_unreadable
 from continuous_learning.projects.projects import Projects
 
 NOTES_FILE = "notes.json"
@@ -252,13 +253,19 @@ class ImageNotes:
         Args:
             project_id: the project id.
             found: the notes.
+
+        Raises:
+            DamagedFile: if the file on disk cannot be read (it is kept as it is).
+            UnsupportedFormatVersion: if the file on disk was written by a newer version (it is kept).
         """
+        path = self._path(project_id)
+        refuse_unreadable(path, FORMAT_VERSION)
         data: JsonObject = {
             "format_version": FORMAT_VERSION,
             "next_id": found.next_id,
             "notes": [note.to_json() for note in found.notes],
         }
-        write_json(self._path(project_id), data)
+        write_json(path, data)
 
 
 def _read(path: Path) -> NoteFile:

@@ -3,9 +3,15 @@ import json
 import pytest
 
 from continuous_learning.core.errors_data import NoteEmpty, NoteNotFound, NoteTooLong
+from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_notes import NOTES_FILE, TEXT_MAX, ImageNotes, note_text
 from continuous_learning.projects.projects import Projects
+
+UNREADABLE = pytest.mark.parametrize(
+    ("content", "error"),
+    [("{not json", DamagedFile), (json.dumps({"format_version": 99}), UnsupportedFormatVersion)],
+)
 
 
 @pytest.fixture
@@ -65,8 +71,12 @@ def test_ids_are_never_reused_and_discard_drops_the_notes_of_deleted_images(worl
     assert stored["next_id"] == 4 and [item["image"] for item in stored["notes"]] == ["c"]
 
 
-def test_a_damaged_file_reads_as_no_notes(world):
+@UNREADABLE
+def test_an_unreadable_file_reads_as_no_notes_and_is_never_replaced(world, content, error):
     projects, notes, project = world
-    (projects.path_of(project) / NOTES_FILE).write_text("{broken", encoding="utf-8")
+    path = projects.path_of(project) / NOTES_FILE
+    path.write_text(content, encoding="utf-8")
     assert notes.notes(project, "detection") == []
-    assert notes.add(project, "a", "detection", "again").id == 1
+    with pytest.raises(error):
+        notes.add(project, "a", "detection", "again")
+    assert path.read_text(encoding="utf-8") == content

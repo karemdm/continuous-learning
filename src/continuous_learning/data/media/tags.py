@@ -22,6 +22,7 @@ from pathlib import Path
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import TagNameEmpty, TagNameSeparator, TagNameTooLong, TagNotFound
 from continuous_learning.core.storage import read_json, write_json
+from continuous_learning.data.media.side_files import refuse_unreadable
 from continuous_learning.projects.projects import Projects
 
 TAGS_FILE = "tags.json"
@@ -278,8 +279,13 @@ class Tags:
         Args:
             project_id: the project id.
             found: the tags.
+
+        Raises:
+            DamagedFile: if the file on disk cannot be read (it is kept as it is).
+            UnsupportedFormatVersion: if the file on disk was written by a newer version (it is kept).
         """
         path = self._path(project_id)
+        refuse_unreadable(path, FORMAT_VERSION)
         images = {image: keys for image, keys in found.images.items() if keys}
         used = {key for keys in images.values() for key in keys}
         if not images:
@@ -296,7 +302,7 @@ def _read(path: Path) -> TagFile:
         path: the file.
 
     Returns:
-        The tags; empty when the file is damaged (tags never decide what a model learns, so nothing is lost).
+        The tags; empty when the file is damaged (a write then refuses to replace it).
     """
     try:
         data = read_json(path, FORMAT_VERSION)
