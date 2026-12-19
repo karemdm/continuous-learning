@@ -6,6 +6,7 @@ from continuous_learning.archive.manifest import (
     ARCHIVE_FORMAT_VERSION,
     COUNT_KEYS,
     ArchiveEntry,
+    Counter,
     Manifest,
     has_label,
     has_reference,
@@ -48,3 +49,11 @@ def test_labels_and_references_are_found_in_every_annotation_type():
     assert not has_label(empty) and has_label(boxes) and has_label({"image_classes": [{"class": "c001"}]})
     assert not has_reference(boxes) and has_reference(kept)
     assert has_reference({"reference": {"class": "c001"}})
+
+
+def test_the_counter_counts_snapshots_labels_and_references_and_skips_what_is_not_json():
+    counter = Counter()
+    counter.see("snapshots/s1.json", b"{}")
+    counter.see("labels/x.json", b"not json")
+    counter.see("models/m1/answers.json", b"{}")
+    assert counter.counts == {"snapshots": 1, "labels": 0, "references": 0}

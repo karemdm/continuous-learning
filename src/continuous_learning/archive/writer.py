@@ -18,12 +18,13 @@ from pathlib import Path
 
 from continuous_learning.archive.contents import WEIGHTS, Plan, Planned, plan_project
 from continuous_learning.archive.manifest import (
+    CHUNK,
     MANIFEST_NAME,
     PROJECT_PREFIX,
     ArchiveEntry,
+    Counter,
     Manifest,
-    has_label,
-    has_reference,
+    json_object,
 )
 from continuous_learning.archive.media import (
     IMAGE_MISSING,
@@ -40,7 +41,6 @@ from continuous_learning.ml.versions.models import MODELS_FOLDER
 from continuous_learning.projects.projects import Projects
 
 PART_SUFFIX = ".part"
-CHUNK = 1024 * 1024  # bytes copied at a time, so a big image or weights file is never loaded whole
 
 # (done, total) after each file
 Progress = Callable[[int, int], None]
@@ -85,64 +85,12 @@ class ExportReport:
         Returns:
             ``{"counts", "files", "bytes", "skipped"}``.
         """
-        return {"counts": dict(self.counts), "files": self.files, "bytes": self.size, "skipped": self.skipped}
-
-
-class Counter:
-    """Counts what the manifest says the project holds while its files are written."""
-
-    def __init__(self) -> None:
-        self.counts: dict[str, int] = {}
-
-    def add(self, key: str, count: int = 1) -> None:
-        """Add to a count.
-
-        Args:
-            key: one of ``COUNT_KEYS``.
-            count: how much.
-        """
-        self.counts[key] = self.counts.get(key, 0) + count
-
-    def see(self, relative: str, data: bytes) -> None:
-        """Count what one file of the project holds.
-
-        Args:
-            relative: its path in the project folder, with ``/``.
-            data: its bytes as written (JSON for the files counted).
-        """
-        parts = relative.split("/")
-        if relative == "images.json":
-            self.add("images", len(_object(data).get("images") or {}))
-        elif relative == "project.json":
-            self.add("classes", len(_object(data).get("classes") or []))
-        elif relative == "tags.json":
-            self.add("tags", len(_object(data).get("names") or {}))
-        elif parts[0] == "labels" and len(parts) == 2 and relative.endswith(".json"):
-            label = _object(data)
-            self.add("labels", int(has_label(label)))
-            self.add("references", int(has_reference(label)))
-        elif parts[0] == "snapshots" and relative.endswith(".json"):
-            self.add("snapshots")
-        elif parts[0] == "models" and len(parts) == 3 and parts[2] == "card.json":
-            self.add("versions")
-        elif parts[:2] == ["models", "runs"] and len(parts) == 3:
-            self.add("runs")
-
-
-def _object(data: bytes) -> JsonObject:
-    """Read the bytes of a JSON object, empty when they are something else.
-
-    Args:
-        data: the bytes.
-
-    Returns:
-        The object, or ``{}``.
-    """
-    try:
-        value = json.loads(data.decode("utf-8"))
-    except ValueError:
-        return {}
-    return value if isinstance(value, dict) else {}
+        return {
+            "counts": dict(self.counts),
+            "files": self.files,
+            "bytes": self.size,
+            "skipped": dict(self.skipped),
+        }
 
 
 def project_summary(scrubber: Scrubber, project_dir: Path) -> JsonObject:
@@ -155,7 +103,7 @@ def project_summary(scrubber: Scrubber, project_dir: Path) -> JsonObject:
     Returns:
         ``{"id", "name", "description", "types"}``.
     """
-    data = _object((project_dir / "project.json").read_bytes())
+    data = json_object((project_dir / "project.json").read_bytes())
     types = data.get("types", data.get("tasks", ["classification"]))
     summary = {
         "id": data.get("id"),
@@ -372,6 +320,21 @@ def fill(
     return writer.store_files(files, progress, cancelled, total)
 
 
+def claim(target: Path) -> None:
+    """Create the archive file empty, failing when it exists, so no other file is ever overwritten.
+
+    Args:
+        target: the ``.zip`` about to be moved into place.
+
+    Raises:
+        ArchiveExists: if a file of that name exists.
+    """
+    try:
+        target.open("xb").close()
+    except FileExistsError as error:
+        raise ArchiveExists(str(target)) from error
+
+
 def write_archive(
     projects: Projects,
     project_id: str,
@@ -417,9 +380,12 @@ def write_archive(
         if not finished:
             part.unlink(missing_ok=True)
             return None
-        if target.exists():
-            raise ArchiveExists(str(target))
-        os.replace(part, target)
+        claim(target)
+        try:
+            os.replace(part, target)
+        except BaseException:
+            target.unlink(missing_ok=True)  # the empty file this export claimed
+            raise
     except BaseException:
         part.unlink(missing_ok=True)
         raise

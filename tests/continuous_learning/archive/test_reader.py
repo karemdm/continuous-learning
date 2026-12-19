@@ -76,6 +76,11 @@ def test_a_cancel_stops_the_check(tmp_path):
         manifest_of({"project/project.json": PROJECT}, files=[{"path": "../x", "sha256": "0", "bytes": 1}]),
         manifest_of({"project/project.json": PROJECT, "other/x": b""}),
         manifest_of({"project/project.json": PROJECT}, files=[1]),
+        manifest_of({"project/project.json": PROJECT}, project="Flowers"),
+        manifest_of({"project/project.json": PROJECT}, project={"types": "detection"}),
+        manifest_of({"project/project.json": PROJECT}, project={"types": [1]}),
+        manifest_of({"project/project.json": PROJECT}, skipped=["cache"]),
+        manifest_of({"project/project.json": PROJECT}, skipped={"cache": "1"}),
     ],
 )
 def test_what_is_not_a_project_archive_is_refused(tmp_path, manifest):

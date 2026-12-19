@@ -31,6 +31,7 @@ A project archive is one ``.zip``::
 """
 
 import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
@@ -41,6 +42,7 @@ ARCHIVE_FORMAT = "continuous-learning-project"
 ARCHIVE_FORMAT_VERSION = 1
 MANIFEST_NAME = "manifest.json"
 PROJECT_PREFIX = "project/"
+CHUNK = 1024 * 1024  # bytes copied at a time, so a big image or weights file is never loaded whole
 COUNT_KEYS = ("images", "classes", "labels", "references", "tags", "snapshots", "versions", "runs")
 
 
@@ -173,3 +175,60 @@ def has_reference(label: Mapping[str, object]) -> bool:
         True when one block has a ``reference``.
     """
     return any(block.get("reference") for block in label_blocks(label))
+
+
+class Counter:
+    """Counts what the manifest says the project holds while its files are written."""
+
+    def __init__(self) -> None:
+        self.counts: dict[str, int] = {}
+
+    def add(self, key: str, count: int = 1) -> None:
+        """Add to a count.
+
+        Args:
+            key: one of ``COUNT_KEYS``.
+            count: how much.
+        """
+        self.counts[key] = self.counts.get(key, 0) + count
+
+    def see(self, relative: str, data: bytes) -> None:
+        """Count what one file of the project holds.
+
+        Args:
+            relative: its path in the project folder, with ``/``.
+            data: its bytes as written (JSON for the files counted).
+        """
+        parts = relative.split("/")
+        if relative == "images.json":
+            self.add("images", len(json_object(data).get("images") or {}))
+        elif relative == "project.json":
+            self.add("classes", len(json_object(data).get("classes") or []))
+        elif relative == "tags.json":
+            self.add("tags", len(json_object(data).get("names") or {}))
+        elif parts[0] == "labels" and len(parts) == 2 and relative.endswith(".json"):
+            label = json_object(data)
+            self.add("labels", int(has_label(label)))
+            self.add("references", int(has_reference(label)))
+        elif parts[0] == "snapshots" and relative.endswith(".json"):
+            self.add("snapshots")
+        elif parts[0] == "models" and len(parts) == 3 and parts[2] == "card.json":
+            self.add("versions")
+        elif parts[:2] == ["models", "runs"] and len(parts) == 3:
+            self.add("runs")
+
+
+def json_object(data: bytes) -> JsonObject:
+    """Read the bytes of a JSON object, empty when they are something else.
+
+    Args:
+        data: the bytes.
+
+    Returns:
+        The object, or ``{}``.
+    """
+    try:
+        value = json.loads(data.decode("utf-8"))
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}

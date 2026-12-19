@@ -27,11 +27,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from continuous_learning.archive.contents import weight_files
-from continuous_learning.archive.manifest import PROJECT_PREFIX
+from continuous_learning.archive.manifest import CHUNK, PROJECT_PREFIX, Counter
 from continuous_learning.archive.media import IMAGES_PREFIX, MASKS_PREFIX, read_records
 from continuous_learning.archive.reader import ArchiveManifest, open_zip, verify
 from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
-from continuous_learning.archive.writer import Counter
 from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.scheduler import JOB_COUNTER
 from continuous_learning.core.storage import JsonObject, replace_file
@@ -41,7 +40,6 @@ from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE, 
 from continuous_learning.projects.projects import Projects
 
 BUSY_REASON = "import_project"
-CHUNK = 1024 * 1024
 NAME_TRIES = 20  # attempts to create the project when other requests keep taking the chosen name
 TEXT_SUFFIXES = (".json", ".jsonl")
 
@@ -202,9 +200,9 @@ def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> set[
     """
     found: set[str] = set()
     for name in manifest.files:
-        relative = name[len(PROJECT_PREFIX) :]
         if not name.startswith(PROJECT_PREFIX):
             continue
+        relative = name[len(PROJECT_PREFIX) :]
         job = run_file_job(relative)
         if job is not None:
             found.add(job)
@@ -422,19 +420,20 @@ def import_archive(
         job = ArchiveImport(projects, archive, manifest)
         project_id, name = create_project(projects, manifest)
         job.written.project_dir = projects.path_of(project_id)
-        projects.mark_busy(project_id, BUSY_REASON)
+        report = None
         try:
+            projects.mark_busy(project_id, BUSY_REASON)
             finished = job.project_files(project_id, name, progress, cancelled) and job.store_files(
                 progress, cancelled
             )
             if finished:
                 projects.get(project_id)  # read back as the app reads it
+                report = report_of(job, project_id, name)
         except BaseException:
             job.written.undo()
             raise
         finally:
             projects.clear_busy(project_id, BUSY_REASON)
-    if not finished:
+    if report is None:
         job.written.undo()
-        return None
-    return report_of(job, project_id, name)
+    return report
