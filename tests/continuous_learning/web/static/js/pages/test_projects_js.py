@@ -6,12 +6,14 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json, re
 def test_the_projects_list_is_a_table_with_search_sort_and_a_remembered_view(client):
     page = client.get("/").text
     assert 'id="project-rows"' in page and 'id="projects-search"' in page and 'id="projects-sort"' in page
+    sortable = re.findall(r'<th scope="col"[^>]* data-sort="(\w+)" aria-sort="none"><button', page)
+    assert sortable == ["name", "type", "classes", "images", "labeled", "updated"]
     assert re.findall(r'data-view="(\w+)"', page) == ["list", "tiles"]
-    headers = re.findall(r'<th scope="col"[^>]*data-i18n="ui\.projects\.col\.(\w+)"', page)
+    headers = re.findall(r'<span data-i18n="ui\.projects\.col\.(\w+)"', page)
     assert headers == ["name", "type", "classes", "images", "labeled", "updated"]
     script = read_static("js", "pages", "projects.js")
     assert 'readSetting("projects_view"' in script and 'writeSetting("projects_view"' in script
-    assert all(f"{key}:" in script for key in ("updated", "name", "images"))
+    assert all(f"{key}:" in script for key in ("name", "type", "classes", "images", "labeled", "updated"))
 
 
 def test_a_new_project_opens_after_it_is_created():
@@ -34,6 +36,14 @@ def test_the_search_finds_a_project_by_its_id_and_the_type_chips_count_and_keep_
     detection: ids(visibleProjects(all, "", "name", "detection")),
     every: ids(visibleProjects(all, "", "name", "")),
     byId: ids(visibleProjects(all, "p0003", "name")),
+    newest: ids(visibleProjects(all, "", "updated")),
+    oldest: ids(visibleProjects(all, "", "updated", "", false)),
+    zToA: ids(visibleProjects(all, "", "name", "", true)),
+    byType: ids(visibleProjects(all, "", "type")),
+    newest: ids(visibleProjects(all, "", "updated")),
+    oldest: ids(visibleProjects(all, "", "updated", "", false)),
+    zToA: ids(visibleProjects(all, "", "name", "", true)),
+    byType: ids(visibleProjects(all, "", "type")),
     both: ids(visibleProjects(all, "boa", "name", "segmentation")),
   };
 })()"""  # noqa: E501 (JavaScript lines)
@@ -41,6 +51,8 @@ def test_the_search_finds_a_project_by_its_id_and_the_type_chips_count_and_keep_
     assert result["counts"] == [["classification", 1], ["detection", 2], ["segmentation", 1]]
     assert result["detection"] == ["p0002", "p0003"] and result["every"] == ["p0002", "p0003", "p0001"]
     assert result["byId"] == ["p0003"] and result["both"] == ["p0002"]
+    assert result["newest"] == ["p0003", "p0002", "p0001"] and result["oldest"] == ["p0001", "p0002", "p0003"]
+    assert result["zToA"] == ["p0001", "p0003", "p0002"] and result["byType"] == ["p0001", "p0003", "p0002"]
     script = read_static("js", "pages", "projects.js")
     assert 'readSetting("projects_type"' in script and 'writeSetting("projects_type"' in script
 
