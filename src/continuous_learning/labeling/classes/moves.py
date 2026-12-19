@@ -15,7 +15,7 @@ from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.labeling.boxes.boxes import FROM_MODEL
 from continuous_learning.labeling.classes.constants import CORRECTED, HUMAN, OBJECT_TYPES
-from continuous_learning.labeling.classes.records import LabelRecord
+from continuous_learning.labeling.classes.records import LabelRecord, stamp_of
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.classes.summaries import BulkFailure, BulkReport
 from continuous_learning.projects.classes import find
@@ -60,7 +60,7 @@ def with_class_moved(current: LabelRecord, from_id: str, to_id: str, stamp: str)
         rev=current.rev + 1,
         objects=objects,
         absent=tuple(class_id for class_id in current.absent if class_id != to_id),
-        updated={"by": HUMAN, "at": stamp},
+        updated=stamp_of(HUMAN, stamp, None),
     )
     return changed, moved
 

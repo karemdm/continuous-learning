@@ -21,7 +21,13 @@ from continuous_learning.labeling.classes.label_index import (
     save_cache,
     scan,
 )
-from continuous_learning.labeling.classes.records import MIGRATIONS, LabelFile, LabelRecord, ReferenceLabel
+from continuous_learning.labeling.classes.records import (
+    MIGRATIONS,
+    LabelFile,
+    LabelRecord,
+    ReferenceLabel,
+    stamp_of,
+)
 from continuous_learning.labeling.classes.review import (
     is_pending,
 )
@@ -156,7 +162,7 @@ class LabelStore:
                 emptied = LabelRecord(
                     image_id,
                     current.rev + 1,
-                    updated={"by": HUMAN, "at": utc_now()},
+                    updated=stamp_of(HUMAN, utc_now(), None),
                     annotation_type=annotation_type,
                 )
                 self._store(project_id, stored.with_record(emptied), annotation_type)

@@ -112,7 +112,7 @@ class BoxLabels(LabelStore):
                 objects=objects,
                 complete=complete,
                 absent=wanted_absent,
-                updated={"by": HUMAN, "at": stamp},
+                updated=stamp_of(HUMAN, stamp, None),
                 reference=self._after_label(current.reference, None, stamp),
             )
             self._store(project_id, stored.with_record(changed), annotation_type)

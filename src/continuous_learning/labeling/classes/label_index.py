@@ -28,7 +28,7 @@ from continuous_learning.core.storage import JsonObject, Stamp, write_json
 
 LOGGER = logging.getLogger(__name__)
 
-FORMAT_VERSION = 1
+INDEX_VERSION = 1
 LABEL_SUFFIX = ".json"
 SAVE_EVERY = 500  # writes between two saves of the cache file
 SEPARATOR = "|"
@@ -289,7 +289,7 @@ def load_cache(cache_file: Path) -> dict[str, tuple[LabelEntry | None, Stamp]]:
     """
     try:
         data = json.loads(cache_file.read_text(encoding="utf-8"))
-        if data["format_version"] != FORMAT_VERSION:
+        if data["format_version"] != INDEX_VERSION:
             return {}
         rows = {key: decode_row(key, text) for key, text in data["rows"].items()}
     except (OSError, KeyError, TypeError, ValueError, AttributeError):
@@ -309,7 +309,7 @@ def save_cache(index: LabelIndex, cache_file: Path) -> None:
     rows = {key: encode_row(entry, index.stamps[key]) for key, entry in index.entries.items()}
     for key in index.damaged:
         rows[key] = encode_row(None, index.stamps[key])
-    data: JsonObject = {"format_version": FORMAT_VERSION, "rows": rows}
+    data: JsonObject = {"format_version": INDEX_VERSION, "rows": rows}
     try:
         write_json(cache_file, data)
     except (AppError, OSError) as error:

@@ -25,10 +25,10 @@ from continuous_learning.labeling.classes.constants import (
     SHAPE_TYPES,
 )
 from continuous_learning.labeling.classes.filters import (
-    _stratum,
     clean_source,
     ensure_image_class_type,
     object_kinds,
+    stratum,
 )
 from continuous_learning.labeling.classes.records import (
     ClassLabel,
@@ -309,7 +309,7 @@ class ClassEdits(LabelStore):
         totals: Counter[str] = Counter()
         for entry in entries:
             totals.update(dict(entry.boxes))
-        strata = {entry.image_id: _stratum(entry, totals) for entry in entries}
+        strata = {entry.image_id: stratum(entry, totals) for entry in entries}
         chosen = choose_reserved(strata.items(), percent, default_seed(project_id))
         return {image_id: strata[image_id] for image_id in chosen}
 

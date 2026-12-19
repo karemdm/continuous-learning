@@ -1,7 +1,8 @@
 """The suggested masks and regions of an image: the answers of a person and the suggestions of a model."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from functools import partial
+from pathlib import Path
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.storage import JsonObject, utc_now
@@ -26,6 +27,7 @@ from continuous_learning.labeling.shapes.mask_review import (
     require_size,
     without_rejected_masks,
 )
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import SEGMENTATION, require_type
 
 
@@ -88,6 +90,32 @@ class ShapeAnswers(ShapeLabels, ReviewStore):
         """
         return self._undo_review(project_id, image_id, rev, annotation_type, undo_masks)
 
+    def _mask_scope(
+        self, project_id: str, kind: str, annotation_type: str
+    ) -> tuple[Mapping[str, ImageRecord], Path]:
+        """Check a batch of suggested masks or regions and give the images and the folder of the project.
+
+        Args:
+            project_id: the project id.
+            kind: ``mask`` (separate objects) or ``region`` (the pixels of a class).
+            annotation_type: the annotation type; its label must be a set of polygons and masks.
+
+        Returns:
+            The images of the project by id, and the folder of the project (where the masks are written).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
+            InvalidRequest: if ``kind`` is not ``mask`` or ``region``.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_shape_type(annotation_type)
+        if kind not in MASK_SUGGESTION_KINDS:
+            raise InvalidRequest("kind")
+        return self.images.load(project_id), self.projects.path_of(project_id)
+
     def suggest_masks_many(
         self,
         project_id: str,
@@ -126,20 +154,16 @@ class ShapeAnswers(ShapeLabels, ReviewStore):
             DamagedFile: if a label file cannot be read.
             WriteFailed: if a file stays locked by another program.
         """
-        require_type(self.projects.get(project_id), annotation_type)
-        ensure_shape_type(annotation_type)
-        if kind not in MASK_SUGGESTION_KINDS:
-            raise InvalidRequest("kind")
-        known = self.images.load(project_id)
-        folder = self.projects.path_of(project_id)
+        known, folder = self._mask_scope(project_id, kind, annotation_type)
         written = 0
         for image_id, guesses, model, run in answers:
             if image_id not in known:
                 continue
             require_size(guesses, known[image_id].width, known[image_id].height)
             with self.projects.lock(project_id):
-                classes = (guess.class_id for guess in guesses)
-                stored, current = self._suggestion_target(project_id, image_id, classes, annotation_type)
+                stored, current = self._suggestion_target(
+                    project_id, image_id, (guess.class_id for guess in guesses), annotation_type
+                )
                 if current.state == LABELED:
                     continue
                 shown = without_rejected_masks(guesses, current.rejected_suggestions, kind, folder, image_id)
@@ -189,20 +213,16 @@ class ShapeAnswers(ShapeLabels, ReviewStore):
             DamagedFile: if a label file cannot be read.
             WriteFailed: if a file stays locked by another program.
         """
-        require_type(self.projects.get(project_id), annotation_type)
-        ensure_shape_type(annotation_type)
-        if kind not in MASK_SUGGESTION_KINDS:
-            raise InvalidRequest("kind")
-        known = self.images.load(project_id)
-        folder = self.projects.path_of(project_id)
+        known, folder = self._mask_scope(project_id, kind, annotation_type)
         flagged = 0
         for image_id, guesses, model, run in answers:
             if image_id not in known:
                 continue
             require_size(guesses, known[image_id].width, known[image_id].height)
             with self.projects.lock(project_id):
-                classes = (guess.class_id for guess in guesses)
-                stored, current = self._suggestion_target(project_id, image_id, classes, annotation_type)
+                stored, current = self._suggestion_target(
+                    project_id, image_id, (guess.class_id for guess in guesses), annotation_type
+                )
                 if not waits_for_check(current, model):
                     continue
                 found = contradicting_masks(guesses, current.complete, current.absent)

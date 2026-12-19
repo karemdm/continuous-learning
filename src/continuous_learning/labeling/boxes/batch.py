@@ -33,6 +33,7 @@ WILSON_Z = 1.96  # 95%
 
 WHOLE_IMAGE = (0.0, 0.0, 1.0, 1.0)  # the ``bbox`` of the suggested class of a whole image
 
+# The suggestions of a scope, ``[(image_id, suggestions)]``, as the summary and the sample read them
 Pool = Sequence[tuple[str, Sequence[JsonObject]]]
 
 
