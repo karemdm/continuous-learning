@@ -320,7 +320,7 @@ class ImportReport:
 
 
 @dataclass
-class _Run:
+class ImportRun:
     """The state of one import.
 
     Attributes:

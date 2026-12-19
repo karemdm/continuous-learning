@@ -44,6 +44,8 @@ DAMAGED_SUFFIX = ".damaged"
 LOGGER = logging.getLogger(__name__)
 
 JsonObject = dict[str, Any]
+# (mtime_ns, size) of a file: if both are the same, the file is taken as unchanged
+Stamp = tuple[int, int]
 # Turns the content of version N into the content of version N + 1.
 Migration = Callable[[JsonObject], JsonObject]
 
@@ -232,6 +234,27 @@ def read_json(
         version += 1
         data[FORMAT_VERSION] = version
     return data
+
+
+def read_types(path: Path, format_version: int) -> JsonObject:
+    """Read the ``types`` object of a file that keeps one setting per annotation type.
+
+    Args:
+        path: the file.
+        format_version: the format version the file is written in.
+
+    Returns:
+        The ``types`` object, empty when the file does not exist.
+
+    Raises:
+        DamagedFile: if the file cannot be read or ``types`` is not an object.
+    """
+    if not path.is_file():
+        return {}
+    types = read_json(path, format_version).get("types", {})
+    if not isinstance(types, dict):
+        raise DamagedFile(path)
+    return types
 
 
 def load_versioned(path: Path) -> JsonObject:

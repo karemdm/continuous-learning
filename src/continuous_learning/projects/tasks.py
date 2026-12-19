@@ -46,13 +46,13 @@ from continuous_learning.core.errors_jobs import (
     TaskNotFound,
 )
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
+from continuous_learning.core.storage import JsonObject, Stamp, read_json, utc_now, write_json
+from continuous_learning.projects.project_models import name_key
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_models import (
     FORMAT_VERSION,
     STALE_UPLOAD_SECONDS,
     TASKS_FILE,
-    Stamp,
     Task,
     TaskState,
     check_job_size,
@@ -61,7 +61,6 @@ from continuous_learning.projects.task_models import (
     into_job,
     job_of,
     jobs_of,
-    task_key,
     unique_name,
     with_task_images,
     without_task_images,
@@ -522,9 +521,9 @@ class Tasks:
         Raises:
             TaskNameTaken: if another task has the name.
         """
-        wanted = task_key(name)
+        wanted = name_key(name)
         for task in self.load(project_id):
-            if task.id != own_id and task_key(task.name) == wanted:
+            if task.id != own_id and name_key(task.name) == wanted:
                 raise TaskNameTaken(task.name)
 
     def change(self, project_id: str, task_id: int, update: Callable[[Task], Task]) -> Task:
@@ -583,9 +582,8 @@ class Tasks:
             now,
             job_size,
             tuple(image_ids),
-            keep_open,
-            False,
-            now if keep_open else "",
+            open=keep_open,
+            touched=now if keep_open else "",
         )
         self.save(project_id, state.next_id + 1, (*others, task))
         return task

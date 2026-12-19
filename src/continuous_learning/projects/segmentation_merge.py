@@ -34,18 +34,16 @@ from continuous_learning.core.storage import (
     utc_now,
     write_json,
 )
-from continuous_learning.projects.data_changes import index_name
-from continuous_learning.projects.project_models import name_key
+from continuous_learning.projects.data_changes import LABELS_FOLDER, index_name
+from continuous_learning.projects.project_models import SEGMENTATION, name_key
 
 LOGGER = logging.getLogger(__name__)
 
-SEGMENTATION = "segmentation"
 INSTANCE_SEGMENTATION = "instance_segmentation"
 SEMANTIC_SEGMENTATION = "semantic_segmentation"
 # The old segmentation types, in the order their objects are kept
 OLD_TYPES: tuple[str, ...] = (INSTANCE_SEGMENTATION, SEMANTIC_SEGMENTATION)
 # The names the label store uses (``labels.py``), repeated here so this module does not need it
-LABELS_FOLDER = "labels"
 LABEL_SUFFIX = ".json"
 LABEL_FORMAT_VERSION = 2
 LABEL_NAME = re.compile(r"^[0-9a-f]+\.json$")  # ``<image id>.json``; the other files are not labels

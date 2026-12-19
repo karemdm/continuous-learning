@@ -12,7 +12,7 @@ A type that has no entry has ``DEFAULT_PER_CLASS``. The goal is a plan, never a 
 from pathlib import Path
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.core.storage import read_types, write_json
 
 FORMAT_VERSION = 1
 GOAL_FILE = "goal.json"
@@ -33,26 +33,6 @@ def goal_path(project_dir: Path) -> Path:
     return project_dir / GOAL_FILE
 
 
-def _read_types(path: Path) -> JsonObject:
-    """Read the ``types`` object of the file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        The goals by type, empty when the file does not exist.
-
-    Raises:
-        DamagedFile: if the file cannot be read or ``types`` is not an object.
-    """
-    if not path.is_file():
-        return {}
-    types = read_json(path, FORMAT_VERSION).get("types", {})
-    if not isinstance(types, dict):
-        raise DamagedFile(path)
-    return types
-
-
 def read_goal(project_dir: Path, annotation_type: str) -> int:
     """Give the goal of an annotation type.
 
@@ -67,7 +47,7 @@ def read_goal(project_dir: Path, annotation_type: str) -> int:
         DamagedFile: if the file cannot be read or holds a value out of range.
     """
     path = goal_path(project_dir)
-    value = _read_types(path).get(annotation_type)
+    value = read_types(path, FORMAT_VERSION).get(annotation_type)
     if value is None:
         return DEFAULT_PER_CLASS
     per_class = value.get("per_class") if isinstance(value, dict) else None
@@ -94,6 +74,6 @@ def write_goal(project_dir: Path, annotation_type: str, per_class: int) -> None:
     if not MIN_PER_CLASS <= per_class <= MAX_PER_CLASS:
         raise ValueError(f"per_class must be from {MIN_PER_CLASS} to {MAX_PER_CLASS}")
     path = goal_path(project_dir)
-    types = dict(_read_types(path))
+    types = dict(read_types(path, FORMAT_VERSION))
     types[annotation_type] = {"per_class": per_class}
     write_json(path, {"format_version": FORMAT_VERSION, "types": types})

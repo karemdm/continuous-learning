@@ -26,12 +26,13 @@ from continuous_learning.projects.classes import COLOR_PATTERN
 from continuous_learning.projects.project_models import (
     ANOMALY,
     CLASSIFICATION,
+    DESCRIPTION_MAX,
     NORMAL_COLOR,
     NORMAL_NAME,
     Project,
     ProjectClass,
-    clean_description,
     clean_name,
+    clean_text,
     clean_types,
     name_key,
 )
@@ -307,7 +308,7 @@ class Templates:
             TemplateNameTaken: if another template has the name.
         """
         clean = clean_name(name)
-        text = clean_description(description)
+        text = clean_text(description, DESCRIPTION_MAX)
         with self._guard:
             if any(name_key(item.name) == name_key(clean) for item in self.list_templates()):
                 raise TemplateNameTaken(clean)

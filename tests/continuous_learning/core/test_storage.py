@@ -352,3 +352,13 @@ def test_a_damaged_file_without_a_copy_logs_only_the_file_itself(tmp_path, caplo
     with pytest.raises(DamagedFile):
         storage.read_json(target, 1, backup=True)
     assert ".bak" not in caplog.text
+
+
+def test_read_types_gives_the_types_object_and_refuses_another_value(tmp_path):
+    path = tmp_path / "settings.json"
+    assert storage.read_types(path, 1) == {}
+    storage.write_json(path, {"format_version": 1, "types": {"detection": 3}})
+    assert storage.read_types(path, 1) == {"detection": 3}
+    storage.write_json(path, {"format_version": 1, "types": [3]})
+    with pytest.raises(DamagedFile):
+        storage.read_types(path, 1)

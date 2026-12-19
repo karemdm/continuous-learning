@@ -18,6 +18,7 @@ from functools import partial
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_jobs import TaskNameTaken, TaskNotFound
 from continuous_learning.core.storage import utc_now
+from continuous_learning.projects.project_models import name_key
 from continuous_learning.projects.task_models import (
     JobState,
     Task,
@@ -27,7 +28,6 @@ from continuous_learning.projects.task_models import (
     clean_task_name,
     default_name,
     job_of,
-    task_key,
     with_job_state,
     with_task_images,
     without_task_images,
@@ -134,7 +134,7 @@ class TaskEdits:
         with self.tasks.projects.lock(project_id):
             state = self.tasks.state(project_id)
             ids = checked_ids(state, image_ids)
-            taken = next((t.name for t in state.tasks if clean and task_key(t.name) == task_key(clean)), None)
+            taken = next((t.name for t in state.tasks if clean and name_key(t.name) == name_key(clean)), None)
             if taken is not None:
                 raise TaskNameTaken(taken)
             task = Task(state.next_id, clean or default_name(state.tasks), utc_now(), size, tuple(ids))

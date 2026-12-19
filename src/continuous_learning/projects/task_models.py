@@ -1,7 +1,6 @@
 """The models of a task and its jobs, the sizes of a job and the names tasks get."""
 
 import re
-import unicodedata
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
@@ -12,9 +11,8 @@ from continuous_learning.core.errors_jobs import (
     TaskNameEmpty,
     TaskNameTooLong,
 )
-from continuous_learning.core.errors_projects import InvalidName
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.projects.project_models import FORBIDDEN_CATEGORIES
+from continuous_learning.projects.project_models import checked_name, name_key
 
 FORMAT_VERSION = 1
 
@@ -38,10 +36,6 @@ JobState = Literal["new", "in_progress", "done"]
 
 
 JOB_STATES: tuple[JobState, ...] = ("new", "in_progress", "done")
-
-
-# (mtime_ns, size) of a file: if both are the same, the file is taken as unchanged
-Stamp = tuple[int, int]
 
 
 @dataclass(frozen=True)
@@ -184,17 +178,7 @@ def clean_task_name(text: str) -> str:
         TaskNameTooLong: if it has more than ``NAME_MAX`` characters.
         InvalidName: if it has a control, invisible format or line separator character, or is only dots.
     """
-    name = unicodedata.normalize("NFC", text).strip()
-    if not name:
-        raise TaskNameEmpty
-    if len(name) > NAME_MAX:
-        raise TaskNameTooLong(len(name), NAME_MAX)
-    for char in name:
-        if unicodedata.category(char) in FORBIDDEN_CATEGORIES:
-            raise InvalidName(f"U+{ord(char):04X}")
-    if not name.strip("."):
-        raise InvalidName(name)
-    return name
+    return checked_name(text, NAME_MAX, TaskNameEmpty, TaskNameTooLong)
 
 
 def check_job_size(job_size: int | None) -> int | None:
@@ -473,25 +457,13 @@ def unique_name(name: str, tasks: Iterable[Task]) -> str:
     Returns:
         A name no task has, of at most ``NAME_MAX`` characters.
     """
-    taken = {task_key(task.name) for task in tasks}
+    taken = {name_key(task.name) for task in tasks}
     candidate, number = name, 1
-    while task_key(candidate) in taken:
+    while name_key(candidate) in taken:
         number += 1
         suffix = f" ({number})"
         candidate = f"{name[: NAME_MAX - len(suffix)]}{suffix}"
     return candidate
-
-
-def task_key(name: str) -> str:
-    """Give the form of a name that is compared to find repeated names.
-
-    Args:
-        name: a task name.
-
-    Returns:
-        The name in NFC without case.
-    """
-    return unicodedata.normalize("NFC", name).casefold()
 
 
 @dataclass(frozen=True)

@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.storage import JsonObject, write_json
+from continuous_learning.core.storage import JsonObject, Stamp, write_json
 
 LOGGER = logging.getLogger(__name__)
 
@@ -43,9 +43,6 @@ DAMAGED_FLAG = "d"
 ROW_CELLS: tuple[str, ...] = ("mtime", "size", "rev", "class", "source", "flag")
 # The cells of a full row: ``ROW_CELLS`` and the ten optional ones.
 FULL_ROW = len(ROW_CELLS) + 10
-
-# (mtime_ns, size) of a file: if both are the same, the file is taken as unchanged
-Stamp = tuple[int, int]
 
 
 @dataclass(frozen=True)
