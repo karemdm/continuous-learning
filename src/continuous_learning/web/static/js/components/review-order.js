@@ -17,9 +17,11 @@ const ORDERED_SEGMENTS = ["to_label", "review"];
 /**
  * Draw the menu Order, its explanation button and the explanation (one sentence per option, in words).
  * @param {Object} s - the state of the filter.
+ * @param {boolean} [offered=true] - false while the segment has nothing to order ("Suggestions to review" before any
+ *   suggestion).
  */
-export function paintOrder(s) {
-  const shown = s.ordering && ORDERED_SEGMENTS.includes(s.state.segment);
+export function paintOrder(s, offered = true) {
+  const shown = offered && s.ordering && ORDERED_SEGMENTS.includes(s.state.segment);
   s.orderBox.hidden = !shown;
   const notReady = s.orderReady === false && s.state.order === "useful";
   s.orderInfo.classList.toggle("is-marked", notReady);  // the popover has a word on the order not ready yet
