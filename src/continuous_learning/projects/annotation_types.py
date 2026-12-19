@@ -76,7 +76,11 @@ class TypeLabels(Protocol):
     """What the annotation types need of the label store: count the labels of a type and empty them."""
 
     def count_labeled(self, project_id: str, annotation_type: str) -> int:
-        """Give how many images of a project have a label of an annotation type."""
+        """Give how many images of a project hold work of an annotation type, in progress too."""
+        ...
+
+    def count_settled(self, project_id: str, annotation_type: str) -> int:
+        """Give how many images of a project are labeled in an annotation type, as Label counts them."""
         ...
 
     def type_in_use(self, project_id: str, annotation_type: str) -> bool:
@@ -141,7 +145,7 @@ class AnnotationTypes:
             annotation_type,
             annotation_type in KNOWN_TYPES,
             project.classes_of(annotation_type),
-            self.labels.count_labeled(project_id, annotation_type),
+            self.labels.count_settled(project_id, annotation_type),
             not self.in_use(project_id, annotation_type),
         )
 
