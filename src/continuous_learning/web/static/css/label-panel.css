@@ -6,10 +6,10 @@
 /* ---------- the right panel: tabs ---------- */
 
 .label-classes { position: relative; padding: var(--space-1) var(--space-3) var(--space-3); }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   .label-classes { contain: size; }  /* the side panel takes the height of the stage, not of its list (which scrolls inside it) */
 }
-@media (min-width: 768px) and (max-width: 1099px) {
+@media (min-width: 768px) and (max-width: 899px) {
   .label-classes { grid-column: 1; grid-row: 3; block-size: clamp(11rem, 30dvh, 17rem); }
 }
 @media (max-width: 767px) {
