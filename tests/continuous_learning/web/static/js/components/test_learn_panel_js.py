@@ -358,6 +358,26 @@ def test_the_learn_button_of_the_anomaly_type_counts_its_normal_images():
 
 
 @needs_node
+def test_label_leaves_the_first_normal_images_to_its_goal_line_and_the_button_names_no_count_at_zero():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        await english();
+        routes["/classes"] = [200, { classes: [{ id: "a1", reserved: false }, { id: "n1", reserved: true }] }];
+        const first = state({ can_learn: false, reason: "need_normal", needed: 1, per_class: {}, min_classes: 1 });
+        routes["/models"] = [200, { models: [], current: null, state: first }];
+        const data = await panelOf({ type: "anomaly" });
+        const labelScreen = await panelOf({ projectId: "p2", type: "anomaly", goalLine: true });
+        return [label(data.button), data.reason.textContent, labelScreen.reason.hidden, labelScreen.button.title];
+        """,
+    )
+    assert shown[0] == "Learn and suggest"
+    assert shown[1] == "Label 1 more image as Normal to learn."
+    assert shown[2] is True and shown[3].startswith("Label 1 more image as Normal to learn.")
+
+
+@needs_node
 def test_the_learn_button_sends_nothing_while_a_value_of_the_choice_is_wrong():
     posts = dom_run(
         MODULE,

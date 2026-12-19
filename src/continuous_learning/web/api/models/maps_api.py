@@ -42,8 +42,9 @@ def get_anomaly_map(project_id: str, annotation_type: str, image_id: str, labels
 
     Returns:
         The map; 404 ``no_anomaly_map`` with ``reason`` ``kept_to_measure`` for an image kept to measure (it
-        never shows a map), ``no_version`` before the first version, ``no_map`` when the version did not
-        suggest for the image; 422 ``type_not_available`` for another type.
+        never shows a map), ``no_version`` before the first version, ``labeled`` for an image that had a label
+        when the version learned (maps are made for the images still to label), ``no_map`` when the version
+        did not suggest for another reason; 422 ``type_not_available`` for another type.
     """
     if annotation_type != ANOMALY:
         raise TypeNotAvailable(annotation_type, ANOMALY)
@@ -57,7 +58,7 @@ def get_anomaly_map(project_id: str, annotation_type: str, image_id: str, labels
         raise NoAnomalyMap(image_id, "no_version")
     path = version_dir(project_dir, number) / MAPS_FOLDER / f"{image_id}.npy"
     if not path.is_file():
-        raise NoAnomalyMap(image_id, "no_map")
+        raise NoAnomalyMap(image_id, "no_map" if record.class_label is None else "labeled")
     levels = read_card(project_dir, number).get("levels") or {}
     threshold = Threshold(
         levels.get("threshold"), levels.get("median"), int(levels.get("normal_images") or 0)

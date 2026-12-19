@@ -441,6 +441,7 @@
 .tool-button[aria-pressed="true"] .icon { color: var(--brand); }
 .tool-button.is-disabled { color: var(--muted); cursor: not-allowed; }
 .tool-button.is-disabled:hover { background: transparent; color: var(--muted); }
+.tool-button[hidden] { display: none; }
 .tool-caption { display: none; }  /* the name is the tooltip and the accessible name */
 .tool-dot { display: none; position: absolute; inset-block-start: 5px; inset-inline-end: 5px; inline-size: 0.6rem; block-size: 0.6rem; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 2px var(--surface); }
 .tool-button.is-marked .tool-dot { display: block; }

@@ -104,6 +104,7 @@ def test_the_anomaly_learn_writes_a_version_and_the_maps_of_the_images_nobody_la
     assert all(0.0 <= value <= 1.0 for value in answer["values"])
     gone = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['n0.png']}")
     assert (gone.status_code, gone.json()["code"]) == (404, "no_anomaly_map")
+    assert gone.json()["params"]["reason"] == "labeled"  # maps are made for the images still to label
 
 
 def test_the_map_of_an_image_kept_to_measure_is_never_shown(client, parts):

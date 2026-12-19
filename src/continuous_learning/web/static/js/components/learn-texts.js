@@ -159,6 +159,16 @@ export function phaseKey(job) {
 }
 
 /**
+ * Tell whether the type only waits for its first Normal images: a family that learns from fewer Normal images than
+ * the suggestions need.
+ * @param {Object} state - the learn state of the type (`reason`, `min_classes`).
+ * @returns {boolean} true while that is all it misses.
+ */
+export function needsFirstNormal(state) {
+  return state.reason === "need_normal" && state.min_classes < MIN_NORMAL_IMAGES;
+}
+
+/**
  * Say what the type still misses to learn, in its own words (the anomaly type: Normal images to learn, or to suggest).
  * A family that learns from fewer Normal images than the suggestions need names no minimum of its own, so the Normal
  * images of the goal line stay the one number to reach.
@@ -166,8 +176,7 @@ export function phaseKey(job) {
  * @returns {string} the sentence, or "" when the reason has no words of its own.
  */
 export function missingText(state) {
-  const first = state.reason === "need_normal" && state.min_classes < MIN_NORMAL_IMAGES;
-  const key = first ? "ui.learn.reason.need_normal_first" : REASON_KEYS[state.reason];
+  const key = needsFirstNormal(state) ? "ui.learn.reason.need_normal_first" : REASON_KEYS[state.reason];
   return key ? t(key, { n: state.needed, count: state.needed, shown: formatNumber(state.needed), minimum: formatNumber(state.min_classes) }) : "";
 }
 

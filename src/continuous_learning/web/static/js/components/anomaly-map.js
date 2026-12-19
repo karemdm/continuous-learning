@@ -17,6 +17,7 @@ const KEY = "where_";
 const REASONS = {
   kept_to_measure: "ui.anomaly.where.kept_to_measure",
   no_version: "ui.anomaly.where.no_version",
+  labeled: "ui.anomaly.where.labeled",
   no_map: "ui.anomaly.where.no_map",
 };
 

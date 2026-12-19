@@ -267,7 +267,10 @@ class NotEnoughNormal(AppError):
 
 
 class NoAnomalyMap(AppError):
-    """An image has no score map to show: ``reason`` is ``kept_to_measure``, ``no_version`` or ``no_map``."""
+    """An image has no score map to show.
+
+    ``reason`` is ``kept_to_measure``, ``no_version``, ``labeled`` or ``no_map``.
+    """
 
     def __init__(self, image_id: str, reason: str) -> None:
         super().__init__("no_anomaly_map", {"image": image_id, "reason": reason})
