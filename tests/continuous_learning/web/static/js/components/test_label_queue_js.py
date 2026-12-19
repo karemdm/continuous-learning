@@ -77,3 +77,47 @@ def test_the_heading_of_the_list_names_the_mode_on_screen():
         "ui.label.queue.title",
         "ui.label.queue.title",
     ]
+
+
+# a list of 1000 images read by pages of whatever the queue asks
+LONG = """
+const asked = [];
+globalThis.fetch = async (url) => {
+  const query = new URL(String(url), "http://x").searchParams;
+  asked.push(Number(query.get("offset")));
+  const from = Number(query.get("offset"));
+  const items = Array.from({ length: Math.max(0, Math.min(Number(query.get("limit")), 1000 - from)) }, (_, at) => ({ id: `i${from + at}`, name: `${from + at}.jpg`, label: null }));
+  return { ok: true, status: 200, json: async () => ({ items, total: 1000 }), headers: new Headers() };
+};
+const queue = mod.createLabelQueue({ projectId: "p1", signal: new AbortController().signal, classes: [], onSelect() {}, onChange() {} });
+document.body.append(queue.element);
+await queue.reload({ kind: "all", classIds: [] });
+const strip = () => [...queue.element.querySelectorAll(".queue-item")].map((box) => Number(box.dataset.index));
+"""
+
+
+@needs_node
+def test_a_far_position_reads_only_the_page_around_it_and_the_strip_grows_back_from_there():
+    shown = dom_run(
+        MODULE,
+        LONG
+        + """
+        await queue.goTo(999);
+        const last = { asked: asked.slice(1), index: queue.index(), id: queue.current().id, strip: [strip()[0], strip().at(-1), strip().length] };
+        asked.length = 0;
+        await queue.move(-1);
+        await queue.goTo(800);
+        const back = { asked: [...asked], index: queue.index(), first: strip()[0], item: queue.itemAt(800).id };
+        asked.length = 0;
+        await queue.goTo(0);
+        return { last, back, first: { asked: [...asked], index: queue.index(), strip: strip().length } };
+        """,
+    )
+    assert shown["last"] == {"asked": [949], "index": 999, "id": "i999", "strip": [949, 999, 51]}
+    assert shown["back"]["asked"] == [749] and shown["back"]["first"] == 749  # one page before the strip
+    assert (shown["back"]["index"], shown["back"]["item"]) == (800, "i800")
+    assert shown["first"] == {
+        "asked": [0],
+        "index": 0,
+        "strip": 200,
+    }  # far again: a new stretch from the start

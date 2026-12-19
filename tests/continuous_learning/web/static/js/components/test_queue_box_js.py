@@ -6,7 +6,7 @@ MODULE = ("components", "queue-box.js")
 
 QUEUE = """
 const classes = new Map([["c1", { id: "c1", name: "Crack", color: "#c00" }]]);
-const s = { list: document.createElement("ul"), classes, total: 2, filter: { kind: "all", classIds: [] }, current: 0, items: [
+const s = { list: document.createElement("ul"), classes, start: 0, total: 2, filter: { kind: "all", classIds: [] }, current: 0, items: [
   { id: "i1", name: "a.jpg", reason: "unsure" },
   { id: "i2", name: "b.jpg", label: { class_id: "c1", source: "person" } },
 ] };
@@ -67,3 +67,25 @@ def test_a_change_of_an_image_or_of_its_boxes_draws_its_box_again():
     )
     assert shown["boxes"]["boxes"] == "3" and shown["boxes"]["labeled"]
     assert shown["labeled"]["labeled"] and shown["colour"] == "#0c0"
+
+
+@needs_node
+def test_a_strip_that_starts_further_in_the_list_gives_positions_of_the_whole_list():
+    shown = dom_run(
+        MODULE,
+        QUEUE.replace("start: 0, total: 2", "start: 100, total: 300").replace(
+            "buildBox(s, image, index)", "buildBox(s, image, 100 + index)"
+        )
+        + """
+        mod.renumber(s, 101);
+        return { at: mod.indexOfId(s, "i2"), item: mod.itemAt(s, 101).id, before: mod.itemAt(s, 99), box: mod.boxAt(s, 100) === boxOf(0), past: mod.boxAt(s, 102), second: read(1) };
+        """,
+    )
+    assert (shown["at"], shown["item"], shown["before"], shown["box"], shown["past"]) == (
+        101,
+        "i2",
+        None,
+        True,
+        None,
+    )
+    assert (shown["second"]["number"], shown["second"]["index"]) == ("102", "101")

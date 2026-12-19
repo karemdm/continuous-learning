@@ -19,10 +19,31 @@ const REASON_ICONS = { unsure: "warning", looks_new: "question", variety: "layer
  * Find an image among the loaded ones.
  * @param {Object} s - the state of the queue.
  * @param {string} id - the image id.
- * @returns {number} its position, or -1.
+ * @returns {number} its position in the whole list, or -1.
  */
 export function indexOfId(s, id) {
-  return s.items.findIndex((image) => image.id === id);
+  const at = s.items.findIndex((image) => image.id === id);
+  return at === -1 ? -1 : s.start + at;
+}
+
+/**
+ * Give a loaded image by its position in the whole list (the strip holds the positions from `s.start` on).
+ * @param {Object} s - the state of the queue.
+ * @param {number} index - the position.
+ * @returns {Object|null} the image, or null when it is not loaded.
+ */
+export function itemAt(s, index) {
+  return index >= s.start ? (s.items[index - s.start] ?? null) : null;
+}
+
+/**
+ * Give the box of a loaded image by its position in the whole list.
+ * @param {Object} s - the state of the queue.
+ * @param {number} index - the position.
+ * @returns {HTMLElement|null} the list item, or null when it is not loaded.
+ */
+export function boxAt(s, index) {
+  return itemAt(s, index) ? s.list.children[index - s.start] : null;
 }
 
 /**
@@ -87,7 +108,7 @@ function paintBox(s, box, image, index) {
  * @param {Object} s - the state of the queue.
  */
 export function paintAll(s) {
-  s.items.forEach((image, index) => paintBox(s, s.list.children[index], image, index));
+  s.items.forEach((image, at) => paintBox(s, s.list.children[at], image, s.start + at));
 }
 
 /**
@@ -119,14 +140,15 @@ export function buildBox(s, image, index) {
  * @param {number} from - the first position that moved.
  */
 export function renumber(s, from) {
-  for (let index = 0; index < Math.min(from, s.items.length); index += 1) {
-    s.list.children[index].setAttribute("aria-label", describe(s, s.items[index], index));
+  const end = s.start + s.items.length;
+  for (let index = s.start; index < Math.min(from, end); index += 1) {
+    boxAt(s, index).setAttribute("aria-label", describe(s, itemAt(s, index), index));
   }
-  for (let index = from; index < s.items.length; index += 1) {
-    const box = s.list.children[index];
+  for (let index = Math.max(from, s.start); index < end; index += 1) {
+    const box = boxAt(s, index);
     box.dataset.index = String(index);
     box.querySelector(".queue-number").textContent = String(index + 1);
-    paintBox(s, box, s.items[index], index);
+    paintBox(s, box, itemAt(s, index), index);
   }
 }
 
@@ -136,8 +158,8 @@ export function renumber(s, from) {
  * @returns {{top: number, left: number}|null} its offset from the top left of the list, or null without one.
  */
 export function rowOffset(s) {
-  const box = s.list.children[s.current];
-  if (!box || box === s.sentinel) {
+  const box = boxAt(s, s.current);
+  if (!box) {
     return null;
   }
   const view = s.list.getBoundingClientRect();
@@ -151,7 +173,7 @@ export function rowOffset(s) {
  * @param {{top: number, left: number}|null} offset - what `rowOffset` measured.
  */
 export function putBack(s, offset) {
-  const box = s.list.children[s.current];
+  const box = boxAt(s, s.current);
   if (!box || offset === null) {
     return;
   }
@@ -170,8 +192,8 @@ export function putBack(s, offset) {
 export function patchImage(s, imageId, patch) {
   const index = indexOfId(s, imageId);
   if (index !== -1) {
-    Object.assign(s.items[index], patch);
-    paintBox(s, s.list.children[index], s.items[index], index);
+    Object.assign(itemAt(s, index), patch);
+    paintBox(s, boxAt(s, index), itemAt(s, index), index);
   }
 }
 
@@ -183,7 +205,8 @@ export function patchImage(s, imageId, patch) {
  */
 export function setBoxes(s, imageId, marks) {
   const index = indexOfId(s, imageId);
-  if (index !== -1 && (s.items[index].boxes !== marks.boxes || s.items[index].complete !== marks.complete)) {
+  const image = itemAt(s, index);
+  if (image && (image.boxes !== marks.boxes || image.complete !== marks.complete)) {
     patchImage(s, imageId, { boxes: marks.boxes, complete: marks.complete });
   }
 }
