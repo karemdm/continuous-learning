@@ -553,7 +553,6 @@ def build_yolo(root, make_image, count=6):
         (root / "labels").mkdir(exist_ok=True)
         (root / "labels" / f"{name}.txt").write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
         expected[f"{name}.jpg"] = sorted((NAMES[c], tuple(box)) for c, box in boxes)
-    make_image(root / "images" / "nolabel.jpg", seed=99, size=BOX_SIZE)  # no label file: not imported
     (root / "classes.txt").write_text("".join(f"{name}\n" for name in NAMES), encoding="utf-8")
     return expected
 
