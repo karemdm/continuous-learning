@@ -1405,7 +1405,7 @@
   "ui.label.full.enter": "Tela cheia (F)",
   "ui.label.full.leave": "Sair da tela cheia (F)",
   "ui.label.keys.full": "Entrar ou sair da tela cheia",
-  "ui.label.keys.flag": "Sinalizar esta imagem para revisar (aba Informações)",
+  "ui.label.keys.flag": "Abrir o controle de sinalização (aba Info)",
   "ui.label.keys.type": "Comece a digitar o nome de uma classe para buscar",
   "ui.label.keys.type_letters": "Buscar classes digitando uma letra",
   "ui.label.nav": "Anterior, próxima, zoom e desfazer",
