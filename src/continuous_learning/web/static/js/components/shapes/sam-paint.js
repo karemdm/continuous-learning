@@ -24,22 +24,23 @@ export function active(s) {
 }
 
 /**
- * Write one button of the picker: the name of the network, the licence of its weights as a chip, and "Not installed"
- * when the ML environment lacks its component (choosing it then offers the install).
+ * Write one button of the picker: the name of the network, a chip only when its weights are for research alone (the
+ * licence of the others stays in the tooltip and in the settings of the models), and "Not installed" when the ML
+ * environment lacks its component (choosing it then offers the install).
  * @param {Object} s - the state of the editor.
  * @param {Object} item - a network of `GET /api/ml/sam/engines`.
  * @returns {HTMLElement} the button.
  */
 function engineButton(s, item) {
   const missing = item.installed === false;
-  const chip = el("span", { class: `sam-engine-licence${item.research_only ? " is-restricted" : ""}`, text: item.licence });
+  const chip = item.research_only ? el("span", { class: "sam-engine-licence is-restricted", text: item.licence }) : null;
   const note = missing ? el("span", { class: "sam-engine-missing", text: t("ui.sam.engine.not_installed") }) : null;
   const title = [`${t("ui.sam.engine.licence")} ${item.licence}`, ...(missing ? [t("ui.sam.engine.not_installed")] : [])].join(" · ");
   return el("button", { type: "button", class: `segmented-btn sam-engine${missing ? " is-missing" : ""}`, "data-engine": item.component, "aria-pressed": String(item.component === s.engine), title }, el("span", { text: t(`ui.sam.engine.${item.component}`) }), chip, note);
 }
 
 /**
- * Write the picker of the network: one button per network with the licence of its weights as a chip.
+ * Write the picker of the network: one button per network (`engineButton`).
  * @param {Object} s - the state of the editor.
  */
 export function paintEngines(s) {

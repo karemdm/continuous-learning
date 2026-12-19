@@ -494,6 +494,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  inline-size: max-content;  /* not shrunk to the half of the canvas right of its anchor */
   max-inline-size: calc(100% - 2 * var(--space-3));
   min-block-size: 28px;
   padding: 0 var(--space-1) 0 var(--space-3);
@@ -504,7 +505,8 @@
   font-size: var(--text-sm);
 }
 .sam-pill[hidden] { display: none; }
-.sam-pill-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sam-pill-text { min-inline-size: 0; }  /* the whole sentence, on two lines when the canvas is narrow */
+.sam-pill > .btn { flex: none; white-space: nowrap; }  /* Cancel keeps one line */
 /* the popover of the candidates: three thumbnails next to the last point */
 .sam-candidates {
   position: absolute;
