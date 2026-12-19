@@ -1,17 +1,19 @@
 """Tasks and jobs of a project: the images are imported in tasks and each task is read in jobs.
 
 A project holds **tasks**: every import or upload makes a new one (named ``Task <n>`` unless the person named
-it) and every image of the project belongs to exactly one task. A task is split into **jobs** of a fixed
-number of images chosen when it is created (``job_size``, empty for one job with everything): job *k* of a
-task is ``images[(k - 1) * job_size : k * job_size]``. Jobs are computed, never stored, so they cannot get out
-of date. (The jobs of the queue, ``scheduler.py``, are another thing; an annotation type, ``projects.py``, is
-what is annotated on the images.)
+it) and every image of the project belongs to exactly one task. A task is split into **jobs**: the number of
+images of each job is stored (``job_lengths``), starting as chunks of the size chosen when the task is created
+(``job_size``, empty for one job with everything), so a job keeps its images when others leave or arrive; a
+task saved before the lengths were stored is read as chunks of ``job_size``. (The jobs of the queue,
+``scheduler.py``, are another thing; an annotation type, ``projects.py``, is what is annotated on the
+images.)
 
 The tasks of a project are saved in ``<project>/tasks.json``::
 
     {"format_version": 1, "next_id": 3, "tasks": [
         {"id": 1, "name": "Task 1", "created": "<iso>", "job_size": 20, "open": false,
-         "incomplete": false, "touched": "", "job_states": {"2": "done"}, "images": ["<image id>", ...]}]}
+         "incomplete": false, "touched": "", "job_states": {"2": "done"}, "job_lengths": [20, 18],
+         "images": ["<image id>", ...]}]}
 
 Rules:
 
@@ -27,7 +29,7 @@ Rules:
   that is still open when another task is created, was cut off: it is closed and marked ``incomplete``.
 - Deleting a task, or one job of it, deletes its images from the project (their labels, and the files and
   embeddings that no other project uses), after the caller confirms the number of images. The jobs after a
-  deleted one move up, because job *k* is always the *k*-th slice, and their states move up with them.
+  deleted one move up (their numbers follow the stored lengths), and their states move up with them.
 - A job has a state the person marks (``new``, ``in_progress``, ``done``; see ``task_edits.py``).
 """
 
@@ -213,7 +215,6 @@ class Tasks:
             ProjectNotFound: if there is no such project.
             TaskNotFound: if ``task_id`` is not a task of the project.
             TaskClosed: if that task is closed.
-            TaskNameEmpty: never for a missing name; a name with only spaces counts as missing.
             TaskNameTooLong: if the name has more than ``NAME_MAX`` characters.
             InvalidName: if the name has a character that cannot be in a name.
             TaskNameTaken: if another task already has the name.
