@@ -42,17 +42,16 @@ from dataclasses import dataclass, replace
 
 from continuous_learning.core.errors_labels import BoxDegenerate, BoxInvalid, BoxOutside
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, CONFIRMED, CORRECTED, DIGITS
 
 BOX = "box"
 ID_PREFIX = "o"
 REFERENCE_PREFIX = "r"  # ids of the boxes of a reference label
-DIGITS = 6  # coordinates are rounded to 1e-6, as in the label hash
 
 
 SAME_PIXELS = 1.0  # a box that moved less than this on every side is the same box (rounding of a format)
 # A model made these: an edit by a person turns them into ``corrected``.
-FROM_MODEL: frozenset[str] = frozenset({"confirmed", "accepted_batch"})
-CORRECTED = "corrected"
+FROM_MODEL: frozenset[str] = frozenset({CONFIRMED, ACCEPTED_BATCH})
 
 FLAGS: tuple[str, ...] = ("occluded", "truncated", "difficult")  # the flags of a box or a polygon
 

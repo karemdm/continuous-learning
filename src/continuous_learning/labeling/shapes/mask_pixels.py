@@ -13,7 +13,8 @@ from PIL import Image, UnidentifiedImageError
 
 from continuous_learning.core.errors_labels import MaskInvalid, MaskTooLarge
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.shapes.geometry import DIGITS, Mask
+from continuous_learning.labeling.classes.constants import DIGITS
+from continuous_learning.labeling.shapes.geometry import Mask
 
 MASK_BYTES_MAX = 16 * 1024 * 1024  # a PNG sent for one mask
 

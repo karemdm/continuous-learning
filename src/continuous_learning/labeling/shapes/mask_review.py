@@ -20,7 +20,7 @@ the mean probability under its own pixels.
 ``bbox`` and ``area`` are relative to the image. The level is ``likely`` or ``uncertain``, never shown as a
 number. The suggestions of an image are ordered Uncertain first, then Likely, best score first inside a level
 (``review.suggestion_rank``). A mask that overlaps a mask a person rejected on the image, of the same
-class and by ``MASK_IOU`` or more, is left out until the rejection is forgotten.
+class and by ``REJECTED_IOU`` or more, is left out until the rejection is forgotten.
 
 A **check** (``check: true``) is a suggestion on an image a person marked as having no object (complete with
 no shape, or a class marked "not here") that contradicts the mark (``contradicting_masks``), as for boxes
@@ -38,6 +38,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_labels import MaskInvalid
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.review import CHECK, SUGGESTION_PREFIX
+from continuous_learning.labeling.classes.constants import REJECTED_IOU
 from continuous_learning.labeling.review import suggestion_rank
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import relative_path, resolve
@@ -52,13 +53,11 @@ from continuous_learning.labeling.shapes.mask_pixels import (
 KIND_MASK = "mask"
 KIND_REGION = "region"
 KINDS = frozenset({KIND_MASK, KIND_REGION})
-MASK_IOU = 0.5  # a new suggestion that overlaps a rejected mask of its class this much is left out
 
 __all__ = [
     "KINDS",
     "KIND_MASK",
     "KIND_REGION",
-    "MASK_IOU",
     "MaskGuess",
     "contradicting_masks",
     "guess_score",
@@ -127,7 +126,7 @@ def without_rejected_masks(
     project_dir: Path,
     image_id: str,
 ) -> list[MaskGuess]:
-    """Leave out the guesses a person already rejected on the image: same class, IoU at least ``MASK_IOU``.
+    """Leave out the guesses a person already rejected on the image: same class, IoU ``REJECTED_IOU`` or more.
 
     Args:
         guesses: the answer of a model for the image.
@@ -151,7 +150,7 @@ def without_rejected_masks(
         guess
         for guess in guesses
         if not any(
-            other is not None and name == guess.class_id and iou(other, guess.mask) >= MASK_IOU
+            other is not None and name == guess.class_id and iou(other, guess.mask) >= REJECTED_IOU
             for name, other in pixels
         )
     ]

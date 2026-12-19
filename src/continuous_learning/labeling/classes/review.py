@@ -50,6 +50,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH
 from continuous_learning.labeling.classes.label_index import LabelEntry
 
 LIKELY = "likely"
@@ -66,7 +67,6 @@ REJECT = "reject"
 UNDO = "undo"
 FORGET = "forget"  # the ``via`` of a write that takes a rejection back (it stays in the history)
 ACTIONS: tuple[str, ...] = (ACCEPT, CORRECT, REJECT)
-BATCH_SOURCE = "accepted_batch"  # a label accepted in bulk: a person's, but it does not teach unless opted in
 REJECTED_MAX = 5  # the classes rejected on one image that the index keeps (the newest last)
 TOP_SHOWN = 3  # the classes a suggestion shows in its ``top``
 TOP_KEPT = TOP_SHOWN + REJECTED_MAX  # the ranking a model stores per image: enough to skip every rejection
@@ -356,7 +356,7 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
         total += 1
         if entry is not None and entry.labeled and not is_pending(entry, (), include_reference):
             labeled += 1
-            batch += int(entry.source == BATCH_SOURCE)
+            batch += int(entry.source == ACCEPTED_BATCH)
             continue
         if is_held_back(entry):
             held += 1

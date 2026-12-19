@@ -27,16 +27,11 @@ from numpy.typing import NDArray
 
 from continuous_learning.core.errors_labels import MaskInvalid, ShapeDegenerate, ShapeInvalid
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.boxes import CORRECTED, FROM_MODEL, flags_of, next_id, with_flags
+from continuous_learning.labeling.boxes.boxes import FROM_MODEL, flags_of, next_id, with_flags
+from continuous_learning.labeling.classes.constants import CORRECTED, HUMAN, IMPORT
 from continuous_learning.labeling.shapes.geometry import Mask, Polygon, clean_ring
 from continuous_learning.labeling.shapes.mask_files import relative_path, resolve
 from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_extent, mask_name
-
-HUMAN = "human"
-
-
-IMPORT = "import"  # ``via`` of an object that came with an imported dataset
-
 
 POLYGON = "polygon"
 
