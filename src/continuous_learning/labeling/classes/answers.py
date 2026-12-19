@@ -67,7 +67,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
 
         The class, model, run and level come from the stored suggestion, never from the client, and the label
         keeps them in ``from``. ``updated.via`` says which answer it was, so ``undo_review`` can take it back.
-        For an annotation type of boxes the unit is one suggested box (``box_review.py``).
+        For an annotation type of boxes the unit is one suggested box (``boxes/review.py``).
 
         Args:
             project_id: the project id.

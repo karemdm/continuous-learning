@@ -28,7 +28,7 @@ def relative_path(image_id: str, name: str) -> str:
 
     Args:
         image_id: the image id.
-        name: the file name (``shapes.mask_name``).
+        name: the file name (``mask_pixels.mask_name``).
 
     Returns:
         ``masks/<image_id>/<name>``.
@@ -64,7 +64,7 @@ def write_mask(project_dir: Path, image_id: str, name: str, data: bytes) -> None
     Args:
         project_dir: the folder of the project.
         image_id: the image id.
-        name: the file name (``shapes.mask_name``).
+        name: the file name (``mask_pixels.mask_name``).
         data: the bytes of the PNG.
 
     Raises:

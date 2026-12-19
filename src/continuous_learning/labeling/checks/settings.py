@@ -20,10 +20,17 @@ from continuous_learning.projects.projects import Projects
 
 SETTINGS_FILE = "geometry_checks.json"
 FORMAT_VERSION = 1
+# The range of each threshold, as Settings accepts it; a hand-edited value outside it reads as the default
+RANGES: dict[str, tuple[float, float]] = {
+    "min_area": (0.0, 1.0),
+    "duplicate_iou": (0.0, 1.0),
+    "island_pixels": (1, 100_000_000),
+    "island_count": (1, 100_000),
+}
 
 
 def limits_of(data: object) -> Limits:
-    """Read the thresholds of a stored object, a default for each one missing or of the wrong kind.
+    """Read stored thresholds: the default for each one missing, of a wrong kind or out of range.
 
     Args:
         data: the ``limits`` object of the file.
@@ -37,6 +44,9 @@ def limits_of(data: object) -> Limits:
     for item in fields(Limits):
         value = data.get(item.name)
         if isinstance(value, bool) or not isinstance(value, int | float):
+            continue
+        low, high = RANGES[item.name]
+        if not low <= value <= high:
             continue
         found[item.name] = int(value) if item.type is int else float(value)
     return Limits(**found)

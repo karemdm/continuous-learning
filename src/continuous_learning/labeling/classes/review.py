@@ -25,7 +25,7 @@ write of an image: the image is pending again.
 counts always add up to the images of the scope: *to label* (no label, not pending, not kept to measure),
 *to review* (no label, pending), *labeled* (has a label) and *kept* (kept to measure, not work to do).
 A suggestion is never a label: it never counts in "labeled". An image of boxes marked as having no object
-that still has a suggested box (a check of a version, ``box_review.py``) is pending too: it is *to check*
+that still has a suggested box (a check of a version, ``boxes/review.py``) is pending too: it is *to check*
 (``is_check``), a part of "to review" counted apart.
 
 **Rejections.** A rejection says "not this class here" about one image; it is never a negative example and
@@ -95,7 +95,7 @@ class ReviewOp:
 
 @dataclass(frozen=True)
 class ReviewCounts:
-    """The images of a scope in the three buckets, and the suggestions to review per level.
+    """The images of a scope in the four buckets, and the suggestions to review per level.
 
     Attributes:
         total: images in the scope.
@@ -341,7 +341,7 @@ def review_rank(entry: LabelEntry | None) -> int:
 
 
 def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool = False) -> ReviewCounts:
-    """Count the images of a scope in the three buckets, and the suggestions per level.
+    """Count the images of a scope in the four buckets, and the suggestions per level.
 
     Args:
         entries: the entry of each image of the scope (None for an image without a label file).

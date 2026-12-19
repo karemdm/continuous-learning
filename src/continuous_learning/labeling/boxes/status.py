@@ -39,7 +39,8 @@ class StatusCounts:
 
     Attributes:
         to_label: images with no label and nothing to review (images with a suggestion to review are not
-        here). in_progress: images with boxes or an absent mark, not marked complete.
+            here).
+        in_progress: images with boxes or an absent mark, not marked complete.
         complete: images marked complete with at least one box.
         no_object: images marked complete with no box.
         kept: images kept to measure that nobody has seen (in no state).

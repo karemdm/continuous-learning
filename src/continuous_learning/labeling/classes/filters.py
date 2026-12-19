@@ -1,4 +1,8 @@
-"""Filters, checks and ranks over the labels of a project, and the support derived from them."""
+"""Filters, checks and ranks over the labels of a project, and the support derived from them.
+
+Also the masks a label file names, the stratum of an image when keeping images to measure, the check of
+a provenance and the answer block of a label of objects.
+"""
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from functools import partial
@@ -43,8 +47,7 @@ def ensure_image_class_type(annotation_type: str) -> None:
         annotation_type: the annotation type id.
 
     Raises:
-        TypeNotAvailable: if the annotation type labels something else (boxes, masks, ...), which is not
-            available yet.
+        TypeNotAvailable: if the annotation type labels something else (boxes, masks, ...).
     """
     if annotation_type not in IMAGE_CLASS_TYPES:
         raise TypeNotAvailable(annotation_type, ", ".join(sorted(IMAGE_CLASS_TYPES)))
@@ -285,7 +288,7 @@ def useful_rank(
 def derive_support(entries: Iterable[LabelEntry], include_batch_accepted: bool = False) -> dict[str, str]:
     """Derive the training support from the labels. It is never stored.
 
-    The support is ``human``, ``corrected`` and ``confirmed`` labels (D5); ``accepted_batch`` only when the
+    The support is ``human``, ``corrected`` and ``confirmed`` labels; ``accepted_batch`` only when the
     project opted in. A model guess is never part of it (it is not a label at all).
 
     Args:

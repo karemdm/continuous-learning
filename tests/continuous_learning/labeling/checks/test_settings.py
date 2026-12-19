@@ -43,4 +43,6 @@ def test_a_missing_or_wrong_value_takes_its_default():
     assert limits_of({"min_area": 0.2, "island_count": True, "island_pixels": "9"}) == Limits(min_area=0.2)
     assert limits_of({"island_pixels": 12.0}).island_pixels == 12
     assert limits_of([1, 2]) == Limits()
+    out_of_range = {"min_area": 5, "duplicate_iou": -0.1, "island_pixels": 0, "island_count": float("nan")}
+    assert limits_of(out_of_range) == Limits()
     assert json.loads(json.dumps(limits_of({}).__dict__))["duplicate_iou"] == 0.9

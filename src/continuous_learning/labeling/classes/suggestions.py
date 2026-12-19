@@ -186,8 +186,8 @@ class ClassSuggestions(LabelStore):
                 of the filtered scope and the counts of a segment equal the total of its list.
 
         Returns:
-            The counts, from the index (no label file is read); the three buckets add up to the images of the
-            scope.
+            The counts, from the index (no label file is read); the four buckets (to label, to review,
+            labelled, kept) add up to the images of the scope.
 
         Raises:
             ProjectNotFound: if there is no such project.
