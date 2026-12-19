@@ -18,6 +18,7 @@ from typing import Any
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ViewNameEmpty, ViewNameTaken, ViewNameTooLong, ViewNotFound
 from continuous_learning.core.storage import read_json, write_json
+from continuous_learning.data.media.side_files import refuse_unreadable
 from continuous_learning.projects.projects import Projects
 
 VIEWS_FILE = "views.json"
@@ -228,6 +229,11 @@ def _write(path: Path, counter: int, views: list[View]) -> None:
         path: the file.
         counter: the number of the next id.
         views: the views, in the order they were saved.
+
+    Raises:
+        DamagedFile: if the file on disk cannot be read (it is kept as it is).
+        UnsupportedFormatVersion: if the file on disk was written by a newer version (it is kept).
     """
+    refuse_unreadable(path, FORMAT_VERSION)
     items = [{"id": view.id, "name": view.name, "filter": view.filter} for view in views]
     write_json(path, {"format_version": FORMAT_VERSION, "next": counter, "views": items})

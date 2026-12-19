@@ -3,9 +3,15 @@ import json
 import pytest
 
 from continuous_learning.core.errors_data import TagNameEmpty, TagNameSeparator, TagNameTooLong, TagNotFound
+from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.tags import NAME_MAX, TAGS_FILE, Tags, tag_key, tag_name
 from continuous_learning.projects.projects import Projects
+
+UNREADABLE = pytest.mark.parametrize(
+    ("content", "error"),
+    [("{not json", DamagedFile), (json.dumps({"format_version": 99}), UnsupportedFormatVersion)],
+)
 
 
 @pytest.fixture
@@ -71,10 +77,15 @@ def test_rename_changes_the_case_or_joins_another_tag(world):
         tags.rename(project, "night", "x")
 
 
-def test_a_damaged_file_lists_no_tag(world):
+@UNREADABLE
+def test_an_unreadable_file_lists_no_tag_and_is_never_replaced(world, content, error):
     projects, tags, project = world
-    (projects.path_of(project) / TAGS_FILE).write_text("not json")
+    path = projects.path_of(project) / TAGS_FILE
+    path.write_text(content, encoding="utf-8")
     assert tags.counts(project) == []
+    with pytest.raises(error):
+        tags.add(project, ["a"], "night")
+    assert path.read_text(encoding="utf-8") == content
 
 
 def test_matching_finds_the_images_with_any_or_all_of_the_tags(world):

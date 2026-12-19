@@ -23,6 +23,7 @@ from pathlib import Path
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
+from continuous_learning.data.media.side_files import refuse_unreadable
 from continuous_learning.projects.projects import Projects
 
 EXCLUSIONS_FILE = "exclusions.json"
@@ -225,8 +226,13 @@ class Exclusions:
         Args:
             project_id: the project id.
             entries: the excluded images.
+
+        Raises:
+            DamagedFile: if the file on disk cannot be read (it is kept as it is).
+            UnsupportedFormatVersion: if the file on disk was written by a newer version (it is kept).
         """
         path = self._path(project_id)
+        refuse_unreadable(path, FORMAT_VERSION)
         if not entries:
             path.unlink(missing_ok=True)
             return

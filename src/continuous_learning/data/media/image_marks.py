@@ -22,6 +22,7 @@ from pathlib import Path
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import FlagNoteTooLong
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
+from continuous_learning.data.media.side_files import refuse_unreadable
 from continuous_learning.projects.projects import Projects
 
 MARKS_FILE = "marks.json"
@@ -271,8 +272,13 @@ class ImageMarks:
         Args:
             project_id: the project id.
             found: the marks.
+
+        Raises:
+            DamagedFile: if the file on disk cannot be read (it is kept as it is).
+            UnsupportedFormatVersion: if the file on disk was written by a newer version (it is kept).
         """
         path = self._path(project_id)
+        refuse_unreadable(path, FORMAT_VERSION)
         checked = {kind: checks for kind, checks in found.checked.items() if checks}
         if not found.flags and not checked:
             path.unlink(missing_ok=True)
@@ -309,8 +315,7 @@ def _read(path: Path) -> MarkFile:
         path: the file.
 
     Returns:
-        The marks; empty when the file is damaged (marks never decide what a model learns, so nothing is
-        lost).
+        The marks; empty when the file is damaged (a write then refuses to replace it).
     """
     try:
         data = read_json(path, FORMAT_VERSION)

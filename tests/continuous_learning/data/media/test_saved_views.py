@@ -3,7 +3,7 @@ import json
 import pytest
 
 from continuous_learning.core.errors_data import ViewNameEmpty, ViewNameTaken, ViewNameTooLong, ViewNotFound
-from continuous_learning.core.errors_projects import ProjectNotFound
+from continuous_learning.core.errors_projects import DamagedFile, ProjectNotFound, UnsupportedFormatVersion
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.saved_views import (
     NAME_MAX,
@@ -18,6 +18,12 @@ from continuous_learning.data.media.saved_views import (
 from continuous_learning.projects.projects import Projects
 
 NIGHT = {"kind": "review", "tags": ["night"]}
+
+
+UNREADABLE = pytest.mark.parametrize(
+    ("content", "error"),
+    [("{not json", DamagedFile), (json.dumps({"format_version": 99}), UnsupportedFormatVersion)],
+)
 
 
 @pytest.fixture
@@ -71,3 +77,14 @@ def test_a_damaged_file_gives_no_views(world):
     (projects.path_of(project) / VIEWS_FILE).write_text(json.dumps({"format_version": 1, "views": 3}))
     assert list_views(projects, project) == []
     assert add_view(projects, project, "Night", NIGHT).id == "v001"
+
+
+@UNREADABLE
+def test_an_unreadable_file_gives_no_views_and_is_never_replaced(world, content, error):
+    projects, project = world
+    path = projects.path_of(project) / VIEWS_FILE
+    path.write_text(content, encoding="utf-8")
+    assert list_views(projects, project) == []
+    with pytest.raises(error):
+        add_view(projects, project, "Night", NIGHT)
+    assert path.read_text(encoding="utf-8") == content
