@@ -199,7 +199,7 @@ return { urls: requests, summary: s.summary, review: s.review, loaded: s.loadedM
     assert shown["review"]["to_review"] == 2 and shown["loaded"] == 1
     assert shown["calls"][:3] == ["progress.update", "goal.refresh", "picker.setCounts"]
     assert "learn.refresh" in shown["calls"]
-    assert shown["heading"] == "ui.data.count"  # the count of the open tab, written again with the counts
+    assert shown["heading"] == ""  # the open tab has its number: the heading does not repeat it
 
 
 @needs_node

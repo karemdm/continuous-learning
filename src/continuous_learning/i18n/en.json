@@ -1322,6 +1322,7 @@
   "ui.label.all_kept_title": "Nothing to label yet",
   "ui.label.go_data": "Go to Data",
   "ui.label.queue.title": "Images to label",
+  "ui.label.queue.title_all": "All images",
   "ui.label.queue.title_review": "Suggestions to review",
   "ui.label.queue.title_labeled": "Labeled images",
   "ui.label.queue.title_status": "Images by state",

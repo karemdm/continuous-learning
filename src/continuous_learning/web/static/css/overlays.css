@@ -128,7 +128,6 @@
   pointer-events: none;
 }
 .box-shape.is-selected > .box-chip:not(.is-inside) { margin-block-end: calc(var(--k) * 13); }  /* above the ring */
-.box-chip.is-covering { display: none; }  /* it would cover another box: only the selected or hovered box shows it */
 .box-chip.is-inside { bottom: auto; top: 0; left: 0; margin: calc(var(--k) * 2); transform-origin: 0 0; }
 .box-chip.is-short .box-chip-source { display: none; }
 /* a chip that would end past the right edge of the image is anchored to the right edge of its box (components/chip-fit.js) */

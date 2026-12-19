@@ -1,3 +1,5 @@
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
 
 
@@ -12,3 +14,20 @@ def test_a_class_name_is_cut_at_eighteen_characters_and_an_empty_list_names_its_
     assert "classNames.length > 0" in empty and "ui.filter.show_all_classes" in empty
     bar = read_static("js", "components", "filter-bar.js")
     assert "createClassFilter" in bar and "chip-class" not in bar
+
+
+@needs_node
+def test_one_class_chip_is_cleared_by_its_own_x_and_clear_comes_from_two_classes_on():
+    shown = dom_run(
+        ("components", "class-filter.js"),
+        """
+        globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+        const classes = [{ id: "c1", name: "Cat", color: "#123456" }, { id: "c2", name: "Dog", color: "#654321" }];
+        const filter = mod.createClassFilter({ projectId: "p1", type: "classification", classes, onChange() {} });
+        filter.set(["c1"]);
+        const one = [filter.element.querySelectorAll(".class-chip-remove").length, filter.element.querySelector(".class-clear") !== null];
+        filter.set(["c1", "c2"]);
+        return { one, two: filter.element.querySelector(".class-clear") !== null };
+        """,
+    )
+    assert shown == {"one": [1, False], "two": True}

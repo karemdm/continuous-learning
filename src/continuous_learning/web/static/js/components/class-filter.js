@@ -206,7 +206,7 @@ function chip(s, item, index) {
 }
 
 /**
- * Draw the button, the chips, "+N" and "Clear".
+ * Draw the button, the chips, "+N" and "Clear" (from two classes on).
  * @param {Object} s - the state of the filter.
  */
 function paint(s) {
@@ -220,7 +220,7 @@ function paint(s) {
     const label = t("ui.filter.more_classes", { count: items.length - limit });
     rest.push(el("button", { type: "button", class: "btn btn-ghost btn-sm class-more", text: `+${items.length - limit}`, title: label, "aria-label": label, onclick: () => choose(s) }));
   }
-  if (items.length > 0) {
+  if (items.length > 1) {  // one chip is cleared by its own x
     rest.push(el("button", { type: "button", class: "btn btn-ghost btn-sm class-clear", text: t("ui.filter.clear"), onclick: () => clear(s) }));
   }
   s.chips.replaceChildren(...items.slice(0, limit).map((item, index) => chip(s, item, index)));

@@ -122,6 +122,8 @@ function notify(s) {
 
 /** The heading of the list for each kind of filter; the others are the images to label. */
 const QUEUE_TITLES = {
+  all: "ui.label.queue.title_all",
+  class: "ui.label.queue.title_labeled",  // classes alone list labeled images
   review: "ui.label.queue.title_review",
   labeled: "ui.label.queue.title_labeled",
   status: "ui.label.queue.title_status",
