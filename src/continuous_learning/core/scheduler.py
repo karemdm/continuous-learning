@@ -324,7 +324,9 @@ class Scheduler:
                 self._save()
                 self._cond.notify_all()
             view = self._view(entry)
-        clean_up(cleanup)
+        if state != RUNNING:
+            clean_up(cleanup)
+            self.finished.call(entry.job)
         return view
 
     def forget(self, job_id: str) -> Job:

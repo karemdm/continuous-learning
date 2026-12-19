@@ -16,8 +16,9 @@ class FinishListeners[Item]:
         """Register a function.
 
         Args:
-            listener: called with each job that ends, on the thread of the lane that ran it, outside the
-                queue lock (the job is no longer active, so the function may read the queue).
+            listener: called with each job that ends, on the thread of the lane that ran it (or of the
+                caller that cancelled it while it waited), outside the queue lock (the job is no longer
+                active, so the function may read the queue).
         """
         self._listeners.append(listener)
 
