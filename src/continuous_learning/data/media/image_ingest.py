@@ -256,7 +256,8 @@ class ImageIngest(ImageStore):
             return Prepared(found)
         try:
             return Prepared(found, self._store(candidate.path, found.image_id))
-        except Exception as error:  # noqa: BLE001 - the job thread raises or reports it in the order of the files
+        except Exception as error:  # noqa: BLE001
+            # the job thread raises or reports it in the order of the files
             return Prepared(found, error)
 
     def _take(
@@ -542,7 +543,7 @@ class ImageIngest(ImageStore):
         kept: list[bytes] | None = []
         size = 0
         try:
-            with source.open("rb") as reader, os.fdopen(descriptor, "wb") as writer:
+            with os.fdopen(descriptor, "wb") as writer, source.open("rb") as reader:
                 while chunk := reader.read(CHUNK):
                     digest.update(chunk)
                     writer.write(chunk)

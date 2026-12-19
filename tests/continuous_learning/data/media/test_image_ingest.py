@@ -239,6 +239,13 @@ def test_unreadable_source_while_copying_is_refused(store, pid, src, make_image,
     assert codes(import_files(store, pid, src)) == {"a.png": "unreadable_file"}
 
 
+def test_a_source_gone_before_the_copy_is_refused_and_leaves_no_temporary_file(store, workspace, src):
+    with pytest.raises(ImageRefused) as refused:
+        store._copy(src / "gone.png", "aa11bb22cc33dd44")
+    assert refused.value.code == "unreadable_file"
+    assert list((workspace.root / "store").rglob("*.tmp")) == []
+
+
 def test_full_disk_while_copying_raises_disk_full(store, projects, pid, src, make_image, monkeypatch):
     make_image(src / "a.png", seed=1)
     monkeypatch.setattr(os, "fsync", lambda fd: (_ for _ in ()).throw(OSError(errno.ENOSPC, "full")))

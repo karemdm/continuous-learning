@@ -1,0 +1,1 @@
+- An image that disappears or is locked while an import copies it is listed as unreadable instead of stopping the whole import.
