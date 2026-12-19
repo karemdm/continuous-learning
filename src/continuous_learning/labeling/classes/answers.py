@@ -108,7 +108,6 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
         if len(ops) != 1:
             raise InvalidRequest("ops")
         (op,) = ops
-        ensure_image_class_type(annotation_type)
         if use_as_example or op.bbox is not None:
             raise InvalidRequest("use_as_example" if use_as_example else "bbox")
         if op.action not in (ACCEPT, CORRECT, REJECT) or (batch and op.action != ACCEPT):
@@ -116,6 +115,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
         with self.projects.lock(project_id):
             project = self.projects.get(project_id)
             require_type(project, annotation_type)
+            ensure_image_class_type(annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
             guess = current.suggestions[0] if current.class_label is None and current.suggestions else None
@@ -176,9 +176,9 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             return self._undo_box(project_id, image_id, rev, annotation_type)
         if annotation_type in SHAPE_TYPES:
             return self._undo_mask(project_id, image_id, rev, annotation_type)
-        ensure_image_class_type(annotation_type)
         with self.projects.lock(project_id):
             require_type(self.projects.get(project_id), annotation_type)
+            ensure_image_class_type(annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
             via = (current.updated or {}).get("via")
@@ -250,8 +250,6 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             WriteFailed: if the file stays locked by another program.
             DiskFull: if the disk has no space left.
         """
-        if annotation_type not in OBJECT_TYPES:
-            ensure_image_class_type(annotation_type)
         kinds = (
             {BOX_KIND}
             if annotation_type in BOX_TYPES
@@ -261,6 +259,8 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
         )
         with self.projects.lock(project_id):
             require_type(self.projects.get(project_id), annotation_type)
+            if annotation_type not in OBJECT_TYPES:
+                ensure_image_class_type(annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
             stamp = utc_now()

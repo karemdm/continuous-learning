@@ -113,7 +113,7 @@ class LabelStore:
             waiting = [image_id for image_id in wanted if is_pending(entries.get(image_id))]
         found: list[tuple[str, tuple[JsonObject, ...]]] = []
         for image_id in waiting:
-            record = self.get(project_id, image_id, annotation_type=annotation_type)
+            record = self._read(project_id, image_id).record(annotation_type)
             kept = tuple(item for item in record.suggestions if item.get("kind") in kinds)
             if kept:
                 found.append((image_id, kept))
@@ -291,6 +291,28 @@ class LabelStore:
             return LabelFile.from_json(image_id, read_json(path, FORMAT_VERSION, MIGRATIONS, backup=True))
         except (KeyError, TypeError, ValueError, AttributeError) as error:
             raise DamagedFile(path) from error
+
+    def _peek(self, project_id: str, image_id: str, annotation_type: str) -> LabelRecord | None:
+        """Read the label of an image without the lock of the project and without restoring its backup.
+
+        A write meanwhile replaces the file atomically, so the read gives the old or the new label; a file
+        that cannot be read is left to the next locked read, which restores it.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            annotation_type: the annotation type.
+
+        Returns:
+            The label, or None when the file is missing or cannot be read.
+        """
+        path = self.path_of(project_id, image_id)
+        try:
+            return LabelFile.from_json(image_id, read_json(path, FORMAT_VERSION, MIGRATIONS)).record(
+                annotation_type
+            )
+        except (AppError, OSError, KeyError, TypeError, ValueError, AttributeError):
+            return None
 
     @staticmethod
     def _entry_of(annotation_type: str, path: Path) -> LabelEntry:

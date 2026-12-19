@@ -25,7 +25,7 @@ from continuous_learning.labeling.classes.review import (
 )
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION, require_type
+from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION, Project, require_type
 
 
 class ClassSuggestions(LabelStore):
@@ -115,10 +115,13 @@ class ClassSuggestions(LabelStore):
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
             TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
-            ClassNotFound: if a guess names a class the annotation type does not have.
+            ClassNotFound: if a guess names no class or a class the annotation type does not have; the
+                images before it are already written.
             DamagedFile: if a label file cannot be read.
             WriteFailed: if a file stays locked by another program.
         """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_image_class_type(annotation_type)
         known = self.images.active(project_id)
         written = 0
         for image_id, guess in guesses:
@@ -126,20 +129,12 @@ class ClassSuggestions(LabelStore):
                 continue
             with self.projects.lock(project_id):
                 project = self.projects.get(project_id)
-                find(project, str(guess["class"]), annotation_type)
-                ensure_image_class_type(annotation_type)
+                find(project, str(guess.get("class", "")), annotation_type)
                 stored = self._read(project_id, image_id)
                 current = stored.record(annotation_type)
                 if current.class_label is not None:
                     continue
-                classes = project.classes_of(annotation_type)
-                existing = {item.id for item in classes}
-                rejected: Sequence[str] = [
-                    name for name in rejected_classes(current.rejected_suggestions) if name in existing
-                ]
-                if annotation_type == ANOMALY:
-                    rejected = side_rejections(rejected, [item.id for item in classes if not item.reserved])
-                shown = apply_rejections(guess, rejected)
+                shown = apply_rejections(guess, _standing_rejections(project, current, annotation_type))
                 changed = replace(
                     current, suggestions=({"id": SUGGESTION_ID, "kind": SUGGESTION_KIND, **shown},)
                 )
@@ -249,3 +244,27 @@ class ClassSuggestions(LabelStore):
             if classes:
                 found = (entry for entry in found if in_class_scope(entry, classes))
             return status_counts(found, include_reference)
+
+
+def _standing_rejections(project: Project, current: LabelRecord, annotation_type: str) -> Sequence[str]:
+    """Give the classes a person rejected on an image that a new guess must skip.
+
+    Args:
+        project: the project.
+        current: the label of the image in the annotation type.
+        annotation_type: the annotation type.
+
+    Returns:
+        The rejected classes that still exist; in the anomaly type a rejected defect class stands for every
+        defect class (``review.side_rejections``).
+    """
+    if not current.rejected_suggestions:
+        return ()
+    classes = project.classes_of(annotation_type)
+    existing = {item.id for item in classes}
+    rejected: Sequence[str] = [
+        name for name in rejected_classes(current.rejected_suggestions) if name in existing
+    ]
+    if annotation_type == ANOMALY:
+        rejected = side_rejections(rejected, [item.id for item in classes if not item.reserved])
+    return rejected

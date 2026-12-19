@@ -39,6 +39,12 @@ def test_guesses_for_unknown_images_or_classes_are_refused_or_skipped(labels, pi
         labels.suggest_many(pid, [(ids[0], guess("c099"))])
     with pytest.raises(TypeNotFound):
         labels.suggest_many(pid, [(ids[0], guess("c001"))], annotation_type="nothing")
+    with pytest.raises(TypeNotFound):
+        labels.suggest_many(pid, [], annotation_type="nothing")
+    nameless = {key: value for key, value in guess("c001").items() if key != "class"}
+    with pytest.raises(ClassNotFound):
+        labels.suggest_many(pid, [(ids[1], guess("c001")), (ids[0], nameless)])
+    assert labels.get(pid, ids[1]).suggestions  # the image before the bad guess is written
 
 
 def test_the_review_summary_counts_a_scope_and_its_buckets_add_up(labels, pid, ids):
