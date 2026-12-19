@@ -52,6 +52,29 @@ def test_the_box_session_saves_the_whole_image_with_its_revision_and_hands_a_con
 
 
 @needs_node
+def test_a_write_that_finds_the_image_gone_forgets_it_and_says_saved_not_error():
+    shown = node_run(
+        MODULE,
+        """
+const saves = [];
+const gone = [];
+globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({ code: "image_not_found", params: {} }), headers: new Headers() });
+const session = mod.createBoxSession({
+  projectId: "p", type: "segmentation", shapes: true, delay: 1e9, onSave: (state) => saves.push(state),
+  onSaved: () => undefined, onConflict: () => undefined, onGone: (imageId, error) => gone.push([imageId, error.code]),
+});
+session.adopt("i1", { rev: 1, complete: false, absent: [], objects: [] });
+session.change("i1", { ...session.state("i1"), complete: true });
+await session.flush();
+return { saves, gone, state: session.state("i1"), pending: session.pending() };
+        """,
+    )
+    assert shown["saves"] == ["saving", "saved"]
+    assert shown["gone"] == [["i1", "image_not_found"]]
+    assert shown["state"] is None and shown["pending"] is False
+
+
+@needs_node
 def test_a_segmentation_session_writes_its_shapes_to_their_own_address():
     shown = node_run(
         MODULE,

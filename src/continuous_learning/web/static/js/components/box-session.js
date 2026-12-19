@@ -199,7 +199,7 @@ function written(s, imageId, sending, out) {
 }
 
 /**
- * Tell a failed write: a conflict with another tab, or an error.
+ * Tell a failed write: a conflict with another tab, an image that is gone, or an error.
  * @param {Object} s - the state of the session.
  * @param {string} imageId - the image.
  * @param {Object} sending - the state that was sent.
@@ -210,6 +210,12 @@ function notWritten(s, imageId, sending, error) {
   if (error instanceof ApiError && error.code === "label_conflict") {
     s.onSave("saved");
     s.onConflict(imageId, read(s, error.params.current ?? {}), sending);
+    return;
+  }
+  if (error instanceof ApiError && error.code === "image_not_found") {
+    s.images.delete(imageId);  // the image left the project (the trash, another tab): nothing of it can be written
+    s.onSave("saved");
+    s.onGone(imageId, error);
     return;
   }
   s.onSave("error", error);
@@ -464,6 +470,8 @@ async function flush(s) {
  * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error).
  * @param {Function} options.onSaved - called with `(imageId, state)` after a write the server accepted.
  * @param {Function} options.onConflict - called with `(imageId, theirs, mine)` when another tab changed the image.
+ * @param {Function} [options.onGone] - called with `(imageId, error)` when a write finds the image gone from the project
+ *   (the session forgets it).
  * @param {Function} [options.maskPng] - gives the PNG (base64) a save sends for a mask, `(imageId, mask, before)`,
  *   or null when its stored pixels stay (the brush).
  * @param {number} [options.delay] - how long after the last change the save starts, ms.
@@ -472,9 +480,9 @@ async function flush(s) {
  *   `keepMine`, `keepTheirs`, `flush`, `settle` (saves one image now and resolves when the server has it) and
  *   `pending`.
  */
-export function createBoxSession({ projectId, type, shapes = false, onSave, onSaved, onConflict, maskPng = null, delay = SAVE_DELAY_MS }) {
+export function createBoxSession({ projectId, type, shapes = false, onSave, onSaved, onConflict, onGone = () => undefined, maskPng = null, delay = SAVE_DELAY_MS }) {
   /** @type {{images: Map<string, {saved: Object, current: Object, past: Object[], future: Object[], seen: Set<string>, timer: number|null, writing: Promise|null}>}} */
-  const s = { base: typePath(projectId, type), shapes, onSave, onSaved, onConflict, maskPng, delay, images: new Map() };
+  const s = { base: typePath(projectId, type), shapes, onSave, onSaved, onConflict, onGone, maskPng, delay, images: new Map() };
   return {
     load: (imageId) => load(s, imageId),
     state: (imageId) => s.images.get(imageId)?.current ?? null,

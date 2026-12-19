@@ -48,7 +48,7 @@ import { buildCopyPick } from "./box-copy-pick.js";
 import { applyReview, createClass, maskUrl, openBatch, readSteps, refreshSummary, segmentService, showNewer } from "./box-data.js";
 import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, showEverything, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
 import { askConflict, changed, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
-import { canLeave, chooseClass, cycleFill, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
+import { canLeave, chooseClass, cycleFill, imageGone, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
 import { announce, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom, placeActions } from "./box-paint.js";
 import { AUTO_KEY, HELP_NOTE, QUEUE_KEY } from "./box-state.js";
 import { paintCanvasKeys, paintStrip } from "./box-strip.js";
@@ -117,6 +117,7 @@ export function buildStage(s) {
     onSave: (state, error) => paintSave(s, state, error),
     onSaved: (imageId, state) => saved(s, imageId, state),
     onConflict: (imageId, theirs, mine) => askConflict(s, imageId, theirs, mine),
+    onGone: (imageId, error) => imageGone(s, imageId, error),
     // a painted mask sends its PNG, at the size of the image; the save waits a little longer after a stroke
     maskPng: (imageId, item, before) => s.editor.maskPng(item, before, maskUrl(s, imageId, item.id)),
     delay: s.shaped ? MASK_SAVE_DELAY_MS : undefined,

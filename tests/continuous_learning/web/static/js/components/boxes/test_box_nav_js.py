@@ -253,3 +253,20 @@ def test_an_empty_to_label_list_with_held_images_names_them_and_offers_to_review
     }
     assert shown["done"] == "ui.boxes.empty.done.title"
     assert shown["doneLink"] is True
+
+
+@needs_node
+def test_an_image_gone_from_the_project_leaves_the_list_with_the_whole_message_and_the_next_one_opens():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        globalThis.fetch = () => new Promise(() => undefined);  // the counts are read again, never answered
+        s.queue = { remove: (id) => (calls.push(["queue.remove", id]), { index: 1, wasCurrent: true }),
+          itemAt: (index) => ({ id: `i${index}` }), select: log("queue.select") };
+        mod.imageGone(s, "i9", { code: "image_not_found", params: {}, message: "" });
+        return { calls: calls.filter((c) => c[0].startsWith("queue")), toasts: toastTexts() };
+        """,
+    )
+    assert shown["calls"] == [["queue.remove", "i9"], ["queue.select", 1]]
+    assert shown["toasts"] == ["ui.label.save.failed"]
