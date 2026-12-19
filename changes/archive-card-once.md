@@ -1,0 +1,1 @@
+- Exporting a project archive reads the card of each model version once, so the export and its preview stay fast for versions with many files.
