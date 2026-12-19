@@ -58,6 +58,7 @@ export function paintIssuesFilter(s) {
   f.text.textContent = f.count === undefined ? name : t("ui.flags.filter_count", { name, number: formatNumber(f.count) });
   f.button.title = t("ui.checks.filter_help");
   f.button.setAttribute("aria-pressed", String(isIssues(s)));
+  f.button.hidden = f.count === 0 && !isIssues(s);  // nothing to fix: it comes back with the first problem
 }
 
 /**

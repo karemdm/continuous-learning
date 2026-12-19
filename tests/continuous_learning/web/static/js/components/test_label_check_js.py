@@ -106,6 +106,25 @@ def test_the_end_of_the_walk_offers_the_labels_still_waiting_elsewhere_and_leave
 
 
 @needs_node
+def test_the_button_hides_while_nothing_is_labeled_and_shows_once_counts_say_so():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        const button = upper.querySelector(".label-check-open");
+        const unread = button.hidden;
+        s.check.counts = { labeled: 0, not_checked: 0 };
+        mod.paintCheck(s);
+        const none = button.hidden;
+        s.check.counts = { labeled: 3, not_checked: 2 };
+        mod.paintCheck(s);
+        return [unread, none, button.hidden];
+        """,
+    )
+    assert shown == [False, True, False]
+
+
+@needs_node
 def test_overview_starts_the_walk_and_label_opens_on_it():
     shown = dom_run(
         ("components", "labels-card.js"),
