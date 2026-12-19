@@ -35,16 +35,18 @@ def words(language):
 
 
 @needs_node
-def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_which_version_it_makes():
+def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_the_hint_names_the_version():
     shown = dom_run(
         MODULE,
         SETUP
         + """
         const s = { type: "classification" };
-        return [mod.learnLabel(s, null), mod.learnLabel(s, { number: 2 }), mod.againText(2, 5, null), mod.againText(2, 0, 1)];
+        return [mod.learnLabel(s, null), mod.learnLabel(s, { number: 2 }), mod.againText(2, 5, null), mod.againText(2, 0, 1),
+          mod.learnLabel(s, { number: 2 }, { new_since_last: 5 })];
         """,
     )
-    assert shown[:2] == ["Learn and suggest", "Learn again (m3)"]
+    assert shown[:2] == ["Learn and suggest", "Learn again"]
+    assert shown[4] == "Learn again · 5 new"
     assert shown[2].startswith(
         "5 new examples since m2. Learning again creates m3 and replaces the suggestions"
     )
@@ -109,12 +111,12 @@ def test_a_family_that_works_from_sentences_learns_without_a_count_of_images():
     )
     assert shown == [
         "Learn and suggest",
-        "Learn again from the sentences alone (m2)",
+        "Learn again from the sentences alone",
         "Learn and suggest · 4 Normal",
     ]  # one name for the main action in every type, as the notices call it
     for language in ("en", "pt"):
         assert "{count}" not in words(language)["ui.learn.button_prompts"]
-        assert "{model}" in words(language)["ui.learn.button_again_prompts"]
+        assert "{model}" not in words(language)["ui.learn.button_again"]  # the button never names a version
 
 
 @needs_node
