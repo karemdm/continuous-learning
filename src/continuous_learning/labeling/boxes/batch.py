@@ -3,8 +3,9 @@
 The functions work on the pool of a scope: ``[(image_id, suggestions)]`` with the suggestions of kind ``box``
 of every image pending review (``Labels.pending_box_suggestions``), or the suggestions of kind ``mask`` and
 ``region`` of the segmentation type (``Labels.pending_mask_suggestions``): both carry ``class``, ``bbox``,
-``score`` and ``level``, so the same counts, steps and sample serve them. Nothing here is a label and nothing
-is written.
+``score`` and ``level``, so the same counts, steps and sample serve them. The suggested class of a whole
+image (``Labels.pending_class_suggestions``) has no ``bbox``: it covers the image. Nothing here is a label
+and nothing is written.
 
 - ``summarize`` counts boxes and images per level and gives the ``thresholds`` of the slider of the Label
   screen: score cutoffs placed by *rank* of the scores of the scope, so every step of the slider adds a
@@ -29,6 +30,8 @@ STEPS = 20  # the slider has this many positions above "everything"
 SAMPLE_DEFAULT = 30  # a sample of 30 boxes bounds the error at about 1 in 10 when all are right
 SAMPLE_MAX = 300
 WILSON_Z = 1.96  # 95%
+
+WHOLE_IMAGE = (0.0, 0.0, 1.0, 1.0)  # the ``bbox`` of the suggested class of a whole image
 
 Pool = Sequence[tuple[str, Sequence[JsonObject]]]
 
@@ -115,7 +118,7 @@ def sample(pool: Pool, level: str, count: int, seed: int) -> list[JsonObject]:
                         "id": str(item["id"]),
                         "kind": str(item.get("kind", "box")),
                         "class_id": str(item["class"]),
-                        "bbox": [float(value) for value in item["bbox"]],
+                        "bbox": [float(value) for value in item.get("bbox", WHOLE_IMAGE)],
                         "level": level,
                     }
                 )

@@ -70,11 +70,13 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @param {Function} [options.onClear] - called with the number of images to review when the person presses Clear
  *   suggestions, on the line of the model when the version of the suggestions no longer exists (`orphaned` of the
  *   summary); the button is not drawn without it.
+ * @param {Function} [options.onBatch] - called when the person presses "Accept the Likely…" (after the levels of
+ *   "Suggestions to review"; off while no suggestion is Likely); the button is not drawn without it.
  * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`,
  *   `setNewer(model)`, `setOrderReady(ready)`, `show()` (as the Show button) and `refresh()` (texts again).
  */
-export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, onLearn = null, onClear = null, words = t }) {
-  const s = createState({ onChange, onEverything, boxes, onShow, ordering, onLearn, onClear, words });
+export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, onLearn = null, onClear = null, onBatch = null, words = t }) {
+  const s = createState({ onChange, onEverything, boxes, onShow, ordering, onLearn, onClear, onBatch, words });
   buildElements(s);
   s.include.addEventListener("change", () => change(s, { includeReference: s.include.checked }));
   s.segments.addEventListener("keydown", (event) => onSegmentKey(s, event));
@@ -129,6 +131,7 @@ function buildElements(s) {
   s.learnLink = s.onLearn ? el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => s.onLearn() }) : null;
   s.learnNote = el("p", { class: "muted review-learn-first", id: "review-learn-first" }, s.learnText, " ", s.learnLink);
   s.levels = el("div", { class: "review-levels", role: "group" });
+  s.batch = s.onBatch ? el("button", { type: "button", class: "btn btn-secondary btn-sm review-batch", onclick: () => s.onBatch() }) : null;
   s.statuses = el("div", { class: "review-statuses", role: "group" });
   s.include = el("input", { type: "checkbox", class: "review-include-box" });
   s.includeText = el("span");
@@ -150,7 +153,7 @@ function buildElements(s) {
   // and (when there is something to say) the levels or the states and the toggle of the images kept to measure; the
   // model line is the tooltip of the segment unless a newer one is offered
   const upper = el("div", { class: "review-row review-row-upper" }, s.segments, s.orderBox, s.includeRow, s.everything);
-  const lower = el("div", { class: "review-row review-row-lower" }, s.levels, s.statuses);
+  const lower = el("div", { class: "review-row review-row-lower" }, s.levels, s.statuses, s.batch);
   s.element = el("div", { class: "review-filter" }, upper, s.learnNote, lower, s.likelyNote, s.source, s.live);
 }
 
@@ -361,6 +364,23 @@ function paintChips(s, reviewing) {
   s.statuses.hidden = !states;
   s.statuses.setAttribute("aria-label", t("ui.status.group"));
   s.statuses.replaceChildren(...(states ? [statusChip(s, null), ...STATUS_CHIPS.map((status) => statusChip(s, status))] : []));
+  paintBatch(s, reviewing);
+}
+
+/**
+ * Draw "Accept the Likely…": under "Suggestions to review", off (with the reason) while no suggestion is Likely.
+ * @param {Object} s - the state of the filter.
+ * @param {boolean} reviewing - "Suggestions to review" is open.
+ */
+function paintBatch(s, reviewing) {
+  if (!s.batch) {
+    return;
+  }
+  const none = (count(s, "likely") ?? 0) === 0;
+  s.batch.hidden = !reviewing;
+  s.batch.textContent = t("ui.boxbatch.button");
+  s.batch.disabled = none;
+  s.batch.title = none ? t("ui.boxbatch.class.none") : t("ui.boxbatch.class.hint");
 }
 
 /**

@@ -4,7 +4,7 @@ from continuous_learning.core.errors_ml import NoSuggestion
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.boxes.accept import run_accept_likely
+from continuous_learning.labeling.boxes.accept import job_kind, pending_pool, run_accept_likely
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
@@ -107,3 +107,39 @@ def test_a_cancel_stops_between_two_images_and_keeps_what_was_written(kit):
     labels, pid, ids = kit
     result = run_accept_likely(labels, pid, "detection", None, False, Context(cancel_after=2))
     assert result["cancelled"] is True and 0 < result["images"] < 3
+
+
+def test_the_likely_class_of_whole_images_is_accepted_as_a_batch(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        labels = Labels(projects, Images(projects))
+        pid = projects.create("Flowers").id
+        classes = Classes(projects, labels.count_class)
+        classes.add(pid, "Rose")
+        classes.add(pid, "Tulip")
+        ids = [f"{n:016x}" for n in range(1, 4)]
+        records = {
+            key: ImageRecord(key, f"{key}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g") for key in ids
+        }
+        write_json(
+            projects.path_of(pid) / "images.json",
+            {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}},
+        )
+        labels.suggest_many(
+            pid,
+            [
+                (ids[0], {"class": "c001", "score": 0.9, "level": "likely", "model": 1, "run": "r1"}),
+                (ids[1], {"class": "c002", "score": 0.4, "level": "uncertain", "model": 1, "run": "r1"}),
+                (ids[2], {"class": "c002", "score": 0.8, "level": "likely", "model": 1, "run": "r1"}),
+            ],
+        )
+        assert [image for image, _ in pending_pool(labels, pid, "classification", None)] == ids
+        done = run_accept_likely(labels, pid, "classification", None, False, Context())
+        assert (done["accepted"], done["images"], done["skipped"]) == (2, 2, [])
+        assert labels.get(pid, ids[0]).class_label.source == "accepted_batch"
+        assert labels.get(pid, ids[1]).class_label is None
+        assert job_kind("classification") == "class_accept_likely"
+        assert (job_kind("detection"), job_kind("segmentation")) == (
+            "box_accept_likely",
+            "mask_accept_likely",
+        )

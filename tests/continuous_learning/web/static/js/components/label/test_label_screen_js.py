@@ -31,6 +31,7 @@ def test_the_label_page_registers_every_shortcut_it_documents():
         "fit",
         "type",
         "accept",
+        "accept_likely",
         "confirm",
     }
     assert {key.rsplit(".", 1)[1] for key in described} == expected

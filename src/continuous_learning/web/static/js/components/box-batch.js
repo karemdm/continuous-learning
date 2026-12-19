@@ -10,7 +10,8 @@
  *
  * The same dialog serves the segmentation type (`shaped`): the sample is of masks and regions, each crop shows the
  * pixels of the suggestion tinted over the image, the words say masks, and there is no "Also use as examples" (masks
- * and regions never teach this way).
+ * and regions never teach this way). It also serves the types of a class of the whole image (`whole`): the sample
+ * shows the images with their suggested class, and there is no "Also use as examples" either.
  * @module components/box-batch
  */
 
@@ -102,6 +103,15 @@ function cropOf(item, maskUrl) {
 }
 
 /**
+ * Show the thumbnail of a sampled image whose suggestion is the class of the whole image.
+ * @param {{image_id: string}} item - the sampled suggestion.
+ * @returns {HTMLImageElement} the thumbnail.
+ */
+function wholeOf(item) {
+  return el("img", { class: "batch-crop batch-whole", src: `/api/images/${item.image_id}/thumb`, alt: "", loading: "lazy" });
+}
+
+/**
  * Group the reasons of the skipped images into one line each.
  * @param {Array<{image_id: string, code: string}>} skipped - the images the job could not write.
  * @returns {string[]} lines such as "3 x This image changed".
@@ -120,8 +130,8 @@ function reasonLines(skipped) {
  * @returns {Object} the state.
  */
 function createState(options) {
-  const { scope, likely, shaped } = options;
-  const own = shaped ? "ui.maskbatch." : "ui.boxbatch.";  // the words that name the thing; the rest is shared
+  const { scope, likely, shaped, whole } = options;
+  const own = whole ? "ui.boxbatch.class." : shaped ? "ui.maskbatch." : "ui.boxbatch.";  // the words that name the thing; the rest is shared
   const s = { ...options, own, query: new URLSearchParams(scope ? scopeQuery(scope) : {}), marks: new Map(), running: false, boundTimer: null, sampled: 0, written: false, closing: new AbortController(), dialog: null };
   s.sampleHost = el("div", { class: "batch-sample", hidden: true });
   s.verdict = el("p", { class: "batch-verdict", role: "status", "aria-live": "polite" });
@@ -136,7 +146,7 @@ function createState(options) {
     el("p", { class: "muted", text: t(`${own}note`) }),
     s.openSample,
     s.sampleHost,
-    ...(shaped ? [] : [exampleRow]),
+    ...(shaped || whole ? [] : [exampleRow]),
     s.verdict,
   );
   s.body = el("div", { class: "batch-dialog" }, s.form, s.progress);
@@ -210,7 +220,8 @@ function cardOf(s, item, place) {
   const wrong = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-pressed": "false", text: t("ui.boxbatch.wrong"), onclick: () => mark(s, place, false, card) });
   right.dataset.right = "true";
   wrong.dataset.right = "false";
-  card.append(cropOf(item, s.shaped ? `${s.base}/suggestions/${item.image_id}/masks/${item.id}.png` : null), el("span", { class: "batch-class", text: s.className(item.class_id) }), el("span", { class: "batch-buttons" }, right, wrong));
+  const picture = s.whole ? wholeOf(item) : cropOf(item, s.shaped ? `${s.base}/suggestions/${item.image_id}/masks/${item.id}.png` : null);
+  card.append(picture, el("span", { class: "batch-class", text: s.className(item.class_id) }), el("span", { class: "batch-buttons" }, right, wrong));
   return card;
 }
 
@@ -297,7 +308,7 @@ function paintRunning(s, line, now) {
  * @returns {Object} the body.
  */
 function requestOf(s) {
-  const request = s.shaped ? {} : { use_as_example: s.example.checked };
+  const request = s.shaped || s.whole ? {} : { use_as_example: s.example.checked };
   if (s.scope?.task) {
     request.task = s.scope.task;
     if (s.scope.job) {
@@ -357,13 +368,14 @@ function onClose(s) {
  * @param {{boxes: number, images: number}} options.likely - the Likely boxes (or masks and regions) and the images that
  *   have one.
  * @param {boolean} [options.shaped] - true for the segmentation type (masks and regions).
+ * @param {boolean} [options.whole] - true for a type of a class of the whole image (one suggestion per image).
  * @param {Function} options.className - gives the name of a class by its id.
  * @param {Function} options.onDone - called when the dialog closes after the job wrote some boxes (the screen
  *   starts again from what is stored).
  * @returns {{element: HTMLDialogElement, close: Function}} the dialog.
  */
-export function openBoxBatch({ base, scope, likely, className, onDone, shaped = false }) {
-  const s = createState({ base, scope, likely, className, onDone, shaped });
+export function openBoxBatch({ base, scope, likely, className, onDone, shaped = false, whole = false }) {
+  const s = createState({ base, scope, likely, className, onDone, shaped, whole });
   s.dialog = openDialog({
     title: t(`${s.own}title`),
     body: s.body,

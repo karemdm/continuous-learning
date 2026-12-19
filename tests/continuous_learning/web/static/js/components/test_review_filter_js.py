@@ -180,3 +180,30 @@ def test_labeled_of_a_type_of_objects_offers_all_complete_and_no_object_and_no_n
         "5",
         None,
     ]  # an image in progress is to label, not labeled
+
+
+@needs_node
+def test_accept_the_likely_shows_under_suggestions_to_review_and_is_off_without_a_likely_one():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        let opened = 0;
+        const { filter } = make({ onBatch: () => { opened += 1; } });
+        const batch = () => filter.element.querySelector(".review-batch");
+        filter.setCounts({ to_review: 3, likely: 2 });
+        const labeling = batch().hidden;
+        filter.set({ segment: "review" });
+        const on = [batch().hidden, batch().disabled, batch().title];
+        batch().click();
+        filter.setCounts({ to_review: 1, likely: 0 });
+        return [labeling, on, [batch().disabled, batch().title], opened, make().filter.element.querySelector(".review-batch")];
+        """,
+    )
+    assert shown == [
+        True,
+        [False, False, "ui.boxbatch.class.hint"],
+        [True, "ui.boxbatch.class.none"],
+        1,
+        None,
+    ]

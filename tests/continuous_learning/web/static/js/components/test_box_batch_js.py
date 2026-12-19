@@ -248,3 +248,30 @@ def test_a_refused_start_shows_the_error_and_leaves_the_dialog_open():
     """
     )
     assert dom_run(MODULE, script) == {"error": "Another job is running", "open": True}
+
+
+@needs_node
+def test_the_dialog_for_whole_images_shows_the_images_and_asks_for_no_example():
+    script = (
+        SETUP
+        + """
+    open({ whole: true, base: "/api/projects/p1/types/classification" });
+    const title = dialog().querySelector(".dialog-title").textContent;
+    const example = dialog().querySelector("#batch-example") !== null;
+    await sample();
+    const pictures = [...dialog().querySelectorAll("img.batch-whole")].map((n) => n.getAttribute("src"));
+    respond = (path) => (path.includes("accept-likely")
+      ? { id: "j1", state: "queued" } : { id: "j1", state: "done", result: {} });
+    const foot = [...dialog().querySelectorAll(".dialog-foot .btn")];
+    foot.find((b) => b.textContent === "ui.boxbatch.accept").click();
+    await tick();
+    await tick();
+    const sent = calls.find((call) => call.path.endsWith("/suggestions/accept-likely"));
+    const canvases = dialog().querySelectorAll("canvas").length;
+    return { title, example, pictures, canvases, body: sent?.body };
+    """
+    )
+    found = dom_run(MODULE, script)
+    assert found["title"] == "ui.boxbatch.class.title" and found["example"] is False
+    assert found["pictures"] == ["/api/images/i1/thumb", "/api/images/i2/thumb"] and found["canvases"] == 0
+    assert found["body"] == {}

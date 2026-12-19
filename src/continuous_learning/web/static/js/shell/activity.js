@@ -35,6 +35,7 @@ const PAGES = {
   ml_apply_model: "data",
   box_accept_likely: "data",
   mask_accept_likely: "data",
+  class_accept_likely: "data",
   text_search: "data",
   ml_embed: "curation",
   curation_map: "curation",

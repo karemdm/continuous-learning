@@ -162,3 +162,12 @@ def test_the_summary_of_a_class_filter_is_of_the_filtered_scope(labels, pid, ids
     assert both.total == 4 and both.labeled == labels.list_images(pid, "labeled", 0, 10, ["c001", "c002"])[0]
     assert both.to_review == labels.list_images(pid, "all", 0, 10, ["c001", "c002"], suggested=True)[0]
     assert labels.review_summary(pid, class_id="c099").total == 0
+
+
+def test_the_pending_class_suggestions_are_those_of_the_images_nobody_labelled(labels, pid, ids):
+    labels.suggest(pid, ids[0], "c001", 0.9, 1, "r1")
+    labels.suggest(pid, ids[1], "c002", 0.8, 1, "r1")
+    labels.set_class(pid, ids[1], "c001", 0)  # a person answered: it waits for no one
+    found = labels.pending_class_suggestions(pid, "classification")
+    assert [(image, [item["class"] for item in items]) for image, items in found] == [(ids[0], ["c001"])]
+    assert labels.pending_class_suggestions(pid, "classification", only=[ids[1]]) == []
