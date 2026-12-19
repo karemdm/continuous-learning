@@ -10,11 +10,18 @@
 .learn-button .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .learn-reason { margin: 0; max-inline-size: 24rem; font-size: var(--text-base); }
 .learn-reason[hidden] { display: none; }
-/* in the Label header, why Learn is disabled is one 12/16 line before the button that ends in an ellipsis (whole in
-   its tooltip), so Learn stays at the top right for every type, as in Data; a phone keeps it whole under the button */
+/* in the Label header, Learn ends the first row in every state and for every type, as in Data: the goal line and
+   "Learn again on its own" take the second row; why Learn is disabled is at most two 12/16 lines before the button
+   (whole in its tooltip); a phone keeps it whole under the button */
 @media (min-width: 768px) {
+  .label-head > .label-learn { order: 1; margin-inline-start: auto; }
+  .label-head > :is(.label-goal, .label-auto) { order: 2; }
+  .label-head:has(> .label-goal:not(:empty), > .label-auto:not(:empty))::after { content: ""; order: 1; flex-basis: 100%; }
   .label-learn .learn-host { flex-wrap: nowrap; }
-  .label-learn .learn-reason { order: -1; flex: 0 1 12rem; min-inline-size: 4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); line-height: 1rem; color: var(--text-2); text-align: end; }
+  .label-learn .learn-reason {
+    order: -1; flex: 0 1 16rem; min-inline-size: 6rem; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2; font-size: var(--text-sm); line-height: 1rem; color: var(--text-2); text-align: end;
+  }
 }
 .learn-card-host:empty { display: none; }
 .learn-card {

@@ -338,7 +338,7 @@ def test_a_learning_with_nothing_new_asks_and_learns_again_on_purpose():
 
 
 @needs_node
-def test_the_learn_button_of_the_anomaly_type_counts_its_normal_images():
+def test_the_learn_button_counts_the_normal_images_then_only_what_is_new():
     shown = dom_run(
         MODULE,
         PANEL
@@ -349,12 +349,15 @@ def test_the_learn_button_of_the_anomaly_type_counts_its_normal_images():
         const first = label((await panelOf({ type: "anomaly" })).button);
         routes["/models"] = [200, { models: [card(1)], current: 1, state: state({ per_class: { n1: 1 }, min_classes: 1 }) }];
         const again = label((await panelOf({ projectId: "p2", type: "anomaly" })).button);
-        return [first, again];
+        routes["/models"] = [200, { models: [card(1)], current: 1, state: state({ per_class: { n1: 4 }, min_classes: 1, new_since_last: 3 }) }];
+        const fresh = label((await panelOf({ projectId: "p3", type: "anomaly" })).button);
+        return [first, again, fresh];
         """,
     )
-    first, again = shown
+    first, again, fresh = shown
     assert "7" in first and "2" not in first
-    assert "1" in again and "2" in again  # one Normal image, for version m2
+    assert again == "Learn again"  # nothing new since m1: no count and no version name
+    assert fresh == "Learn again · 3 new"
 
 
 @needs_node

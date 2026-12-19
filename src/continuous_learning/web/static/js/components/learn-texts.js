@@ -118,23 +118,30 @@ export function againText(newest, fresh, current) {
 }
 
 /**
- * Write the label of the button; the anomaly type says how many Normal images it learns from.
+ * Write the label of the button. Before the first version the anomaly type says how many Normal images it learns
+ * from; once a version exists the button says how many examples came since, when any did ("Learn again · 3 new").
  * @param {Object} s - the state of the panel.
  * @param {Object|null} newest - the newest model card, or null before the first learning.
- * @param {Object|undefined} state - the learn state of the type, when it is read.
+ * @param {Object|undefined} state - the learn state of the type, when it is read (`new_since_last`, `per_class`).
  * @returns {string} the text of the button.
  */
 export function learnLabel(s, newest, state) {
+  if (newest) {
+    const fresh = state?.new_since_last ?? 0;
+    if (fresh > 0) {
+      return t("ui.learn.button_again_new", { shown: formatNumber(fresh) });
+    }
+    const prompts = s.type === "anomaly" && state && state.min_classes === 0 && (s.normalId === null || !state.per_class[s.normalId]);
+    return t(prompts ? "ui.learn.button_again_prompts" : "ui.learn.button_again");
+  }
   if (s.type === "anomaly" && state) {
     const count = s.normalId === null ? 0 : (state.per_class[s.normalId] ?? 0);
     if (count === 0 && state.min_classes === 0) {  // a family that works from sentences: no count to show
-      return newest ? t("ui.learn.button_again_prompts", { model: newest.number + 1 }) : t("ui.learn.button_prompts");
+      return t("ui.learn.button_prompts");
     }
-    return newest
-      ? t("ui.learn.button_again_normal", { count, shown: formatNumber(count), model: newest.number + 1 })
-      : t("ui.learn.button_normal", { count, shown: formatNumber(count) });
+    return t("ui.learn.button_normal", { count, shown: formatNumber(count) });
   }
-  return newest ? t("ui.learn.button_again", { model: newest.number + 1 }) : t("ui.learn.button");
+  return t("ui.learn.button");
 }
 
 /**

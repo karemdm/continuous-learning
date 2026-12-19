@@ -13,12 +13,16 @@ def test_the_chosen_grid_segment_keeps_the_weight_of_the_others():
 
 
 def test_the_reason_learn_is_disabled_keeps_learn_at_the_top_right_of_label():
-    """A long reason pushed Learn to the second row of the header (anomaly, with no Normal image)."""
+    """A long reason, or none, moved Learn between the rows of the header; at 1024 px the reason was cut."""
     css = read_static("css", "label-learn.css")
-    wide = css[css.index("@media (min-width: 768px) {\n  .label-learn .learn-host") :]
+    wide = css[css.index("@media (min-width: 768px) {\n  .label-head > .label-learn") :].split("\n}\n")[0]
     assert ".label-learn .learn-host { flex-wrap: nowrap; }" in wide
-    assert ".label-learn .learn-reason { order: -1; flex: 0 1 12rem;" in wide
-    assert "text-overflow: ellipsis; white-space: nowrap;" in wide
+    # the reason takes two lines and is never cut at 1024
+    assert "order: -1; flex: 0 1 16rem;" in wide and "-webkit-line-clamp: 2;" in wide
+    # Learn ends the first row in every state: the goal line and the automatic learning take the second
+    assert ".label-head > .label-learn { order: 1; margin-inline-start: auto; }" in wide
+    assert ".label-head > :is(.label-goal, .label-auto) { order: 2; }" in wide
+    assert '::after { content: ""; order: 1; flex-basis: 100%; }' in wide
     learn = read_static("js", "components", "learn-panel.js")
     assert "reason.title = reason.textContent = said;" in learn  # whole in the tooltip
 
