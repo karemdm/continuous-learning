@@ -145,6 +145,9 @@ function onLanguage(s) {
     s.learn.refreshTexts();
     paintWhich(s);
     paintCheck(s);
+    s.goal.refresh();
+    s.notes.refresh();
+    s.where?.refresh();
   }
 
 /**

@@ -85,6 +85,18 @@ async function refreshMap(s) {
 }
 
 /**
+ * Write the words of the legend in the language in use.
+ * @param {HTMLElement} legend - the legend of the map.
+ */
+function paintLegend(legend) {
+  legend.setAttribute("aria-label", t("ui.anomaly.where.legend"));
+  legend.querySelector(".legend-title").textContent = t("ui.anomaly.where.legend");
+  legend.querySelector(".legend-low").textContent = t("ui.anomaly.where.low");
+  legend.querySelector(".legend-high").textContent = t("ui.anomaly.where.high");
+  legend.querySelector(".legend-note").textContent = t("ui.anomaly.where.note");
+}
+
+/**
  * Create "Show where" for a project.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project (the choice is remembered for it).
@@ -96,19 +108,20 @@ async function refreshMap(s) {
  * @param {Function} options.onBlocked - called with the text that says why there is no map, when the person asks for it
  *   and there is none.
  * @param {Function} [options.hasVersion] - tells whether the project has a version; without one no map is asked for.
- * @returns {{legend: HTMLElement, isOn: Function, toggle: Function, setImage: Function}} the legend (hidden until a
+ * @returns {{legend: HTMLElement, isOn: Function, toggle: Function, setImage: Function, refresh: Function}} the legend (hidden until a
  *   map is drawn), whether the map is on, `toggle()` (while there is no map it changes nothing, so the control never
  *   looks pressed without one, and calls `onBlocked` with the text that says why), and `setImage(imageId)` (null when there is no
- *   image).
+ *   image), and `refresh()`, which writes the words of the legend again in the language in use.
  */
 export function createAnomalyMap({ projectId, base, layer, onChange, onBlocked, hasVersion = () => true }) {
   const canvas = el("canvas", { class: "overlay-heat anomaly-map", "aria-hidden": "true" });
   canvas.hidden = true;
   layer.append(canvas);
   const ramp = el("div", { class: "legend-ramp", "aria-hidden": "true" });
-  const scale = el("div", { class: "legend-scale" }, el("span", { text: t("ui.anomaly.where.low") }), el("span", { text: t("ui.anomaly.where.high") }));
-  const legend = el("div", { class: "legend anomaly-legend", role: "group", "aria-label": t("ui.anomaly.where.legend") }, el("span", { class: "legend-title", text: t("ui.anomaly.where.legend") }), ramp, scale, el("span", { class: "legend-note", text: t("ui.anomaly.where.note") }));
+  const scale = el("div", { class: "legend-scale" }, el("span", { class: "legend-low" }), el("span", { class: "legend-high" }));
+  const legend = el("div", { class: "legend anomaly-legend", role: "group" }, el("span", { class: "legend-title" }), ramp, scale, el("span", { class: "legend-note" }));
   legend.hidden = true;
+  paintLegend(legend);
   const s = { on: readSetting(KEY + projectId, "off") === "on", imageId: null, token: 0, reason: null, base, canvas, legend, hasVersion, onChange };
 
   return {
@@ -128,5 +141,6 @@ export function createAnomalyMap({ projectId, base, layer, onChange, onBlocked, 
       return refreshMap(s);
     },
     reasonText: (key) => t(REASONS[key] ?? REASONS.no_map),
+    refresh: () => paintLegend(legend),
   };
 }

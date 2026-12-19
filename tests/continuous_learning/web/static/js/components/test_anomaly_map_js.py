@@ -143,3 +143,24 @@ def test_the_label_screen_wires_show_where_and_the_defect_region_to_its_layers_r
     assert 'canvas.layer("labels")' in screen and "region?.setImage(image)" in screen
     assert 'pageKey("label.region")' in screen and "hasVersion: () => s.loadedModel !== null," in screen
     assert ".canvas-layer .anomaly-region" in read_label_css()
+
+
+@needs_node
+def test_the_legend_writes_its_words_again_when_asked():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const { where } = build();
+        where.legend.querySelector(".legend-title").textContent = "old";
+        where.legend.querySelector(".legend-note").textContent = "old";
+        where.refresh();
+        return [...where.legend.querySelectorAll("span")].map((item) => item.textContent);
+        """,
+    )
+    assert shown == [
+        "ui.anomaly.where.legend",
+        "ui.anomaly.where.low",
+        "ui.anomaly.where.high",
+        "ui.anomaly.where.note",
+    ]
