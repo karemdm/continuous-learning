@@ -223,12 +223,14 @@ def test_cancel_a_queued_job_takes_effect_at_once_and_it_never_runs(queue):
     recorder, gate, started = Recorder(), threading.Event(), threading.Event()
     queue.submit("demo", partial(hold, started, gate))
     assert started.wait(WAIT)
-    cleaned = []
+    cleaned, heard = [], []
+    queue.finished.add(heard.append)
     waiting = queue.submit(
         "demo", partial(record, recorder, "never", None), cleanup=partial(cleaned.append, "x")
     )
     cancelled = queue.cancel(waiting.id)
     assert cancelled.state == "cancelled" and cancelled.finished and cleaned == ["x"]
+    assert [job.id for job in heard] == [waiting.id]
     gate.set()
     follower = queue.submit("demo", partial(record, recorder, "after", None))
     assert queue.wait(follower.id, WAIT).state == "done"
