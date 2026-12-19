@@ -81,7 +81,7 @@ class ImportReport:
 
 
 @dataclass
-class Written:
+class ImportWritten:
     """What an import wrote so far, to remove it all when it stops.
 
     Attributes:
@@ -251,7 +251,7 @@ class ArchiveImport:
         self.projects = projects
         self.archive = archive
         self.manifest = manifest
-        self.written = Written()
+        self.written = ImportWritten()
         self.counter = Counter()
 
     def project_files(self, project_id: str, name: str, progress: Progress, cancelled: Cancelled) -> bool:

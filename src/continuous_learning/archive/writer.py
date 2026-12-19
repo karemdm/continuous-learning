@@ -50,7 +50,7 @@ Cancelled = Callable[[], bool]
 
 
 @dataclass(frozen=True)
-class ExportOptions:
+class ArchiveOptions:
     """What an archive carries besides the labels.
 
     Attributes:
@@ -148,7 +148,7 @@ class ArchiveWriter:
     """
 
     def __init__(
-        self, archive: zipfile.ZipFile, manifest: Manifest, scrubber: Scrubber, options: ExportOptions
+        self, archive: zipfile.ZipFile, manifest: Manifest, scrubber: Scrubber, options: ArchiveOptions
     ) -> None:
         self.archive = archive
         self.manifest = manifest
@@ -339,7 +339,7 @@ def write_archive(
     projects: Projects,
     project_id: str,
     target: Path,
-    options: ExportOptions | None = None,
+    options: ArchiveOptions | None = None,
     progress: Progress = no_progress,
     cancelled: Cancelled = never_cancelled,
     families: Families | None = None,
@@ -363,7 +363,7 @@ def write_archive(
         ArchiveExists: if the target already exists.
         OSError: if the archive cannot be written (it is then removed).
     """
-    chosen = options or ExportOptions()
+    chosen = options or ArchiveOptions()
     project_dir = projects.path_of(projects.get(project_id).id)
     if target.exists():
         raise ArchiveExists(str(target))

@@ -13,7 +13,7 @@ from fastapi import APIRouter, status
 
 from continuous_learning.archive.jobs import submit_export, submit_import
 from continuous_learning.archive.preview import free_target, weights_preview
-from continuous_learning.archive.writer import ExportOptions
+from continuous_learning.archive.writer import ArchiveOptions
 from continuous_learning.core.errors_archive import ArchiveFolderNotFound
 from continuous_learning.core.errors_data import ExportFolderInsideWorkspace, FileNotFound
 from continuous_learning.core.storage import JsonObject
@@ -110,7 +110,7 @@ def export_archive(
     ensure_confirmed(body.folder, body.confirmed)
     folder = archive_folder(body.folder, projects.workspace.root)
     target = free_target(folder, project.name)
-    options = ExportOptions(images=body.images, weights=body.weights)
+    options = ArchiveOptions(images=body.images, weights=body.weights)
     return job_out(submit_export(scheduler, projects, project_id, target, options, families))
 
 

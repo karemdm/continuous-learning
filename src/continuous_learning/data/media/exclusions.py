@@ -57,6 +57,27 @@ class Exclusion:
         return {"reason": self.reason, "by": self.by, "when": self.when, "role_before": self.role_before}
 
 
+def read_entries(path: Path) -> dict[str, Exclusion]:
+    """Read the exclusions file of a project.
+
+    Args:
+        path: the file.
+
+    Returns:
+        The entries; empty when the file is damaged.
+    """
+    try:
+        data = read_json(path, FORMAT_VERSION)
+        return {
+            str(key): Exclusion(
+                str(item["reason"]), str(item["by"]), str(item["when"]), item.get("role_before")
+            )
+            for key, item in data["images"].items()
+        }
+    except (AppError, KeyError, TypeError, AttributeError):
+        return {}
+
+
 def excluded_in(project_dir: Path) -> frozenset[str]:
     """Read the excluded ids of a project from its folder (for what only has the folder).
 
@@ -67,7 +88,7 @@ def excluded_in(project_dir: Path) -> frozenset[str]:
         The ids; empty when there is no file or it cannot be read.
     """
     path = project_dir / EXCLUSIONS_FILE
-    return frozenset(Exclusions._read(path)) if path.is_file() else frozenset()
+    return frozenset(read_entries(path)) if path.is_file() else frozenset()
 
 
 def exclusion_fingerprint(excluded: Iterable[str]) -> str:
@@ -113,7 +134,7 @@ class Exclusions:
             cached = self._cache.get(project_id)
             if cached is not None and cached[0] == stamp:
                 return dict(cached[1])
-        found = self._read(path)
+        found = read_entries(path)
         with self._guard:
             self._cache[project_id] = (stamp, found)
         return dict(found)
@@ -198,27 +219,6 @@ class Exclusions:
             ``<project>/exclusions.json``.
         """
         return self.projects.path_of(project_id) / EXCLUSIONS_FILE
-
-    @staticmethod
-    def _read(path: Path) -> dict[str, Exclusion]:
-        """Read a file.
-
-        Args:
-            path: the file.
-
-        Returns:
-            The entries; empty when the file is damaged.
-        """
-        try:
-            data = read_json(path, FORMAT_VERSION)
-            return {
-                str(key): Exclusion(
-                    str(item["reason"]), str(item["by"]), str(item["when"]), item.get("role_before")
-                )
-                for key, item in data["images"].items()
-            }
-        except (AppError, KeyError, TypeError, AttributeError):
-            return {}
 
     def _write(self, project_id: str, entries: Mapping[str, Exclusion]) -> None:
         """Write the file of a project; no entry removes it.
