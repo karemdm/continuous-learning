@@ -52,6 +52,12 @@
 .cur-row-text { display: grid; min-inline-size: 0; }
 .cur-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cur-row-actions { display: flex; gap: var(--space-2); }
+.cur-row-pick { grid-template-columns: auto auto minmax(0, 1fr); cursor: pointer; }
+.cur-excluded { display: grid; gap: var(--space-3); }
+.cur-excluded-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.cur-excluded-head > .btn-sm { margin-inline-start: auto; }
+.cur-excluded-head > [hidden] { display: none; }
+.cur-excluded-all { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
 .cur-limits { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .cur-slider { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-2); font-size: var(--text-sm); min-inline-size: 16rem; }
 .cur-slider-count { grid-column: 1 / -1; font-size: var(--text-xs); }
@@ -224,6 +230,7 @@
   .cur-groups { grid-template-columns: 1fr; }
   .cur-row { grid-template-columns: auto 1fr; }
   .cur-row-actions { grid-column: 1 / -1; }
+  .cur-row-pick { grid-template-columns: auto auto minmax(0, 1fr); }
   .cur-actions .btn { flex: 1 1 auto; }
   /* the bar stays above the bottom bar of the app, with [×] Label N · View · ⋯ on one row */
   .cur-bar-host { inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }

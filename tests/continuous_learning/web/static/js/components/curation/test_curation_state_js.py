@@ -23,7 +23,8 @@ def test_a_new_state_starts_on_leaks_with_default_limits_that_are_not_shared():
           signal: null });
         a.limits.min_side = 999;
         return { check: a.check, task: a.task, ids: a.ids, project: a.project.id, total: a.getTotal(),
-                 own: b.limits.min_side, defaults: mod.DEFAULT_LIMITS.min_side, parts: a.parts };
+                 own: b.limits.min_side, defaults: mod.DEFAULT_LIMITS.min_side, parts: a.parts,
+                 excluded: [a.excludedView.offset, a.excludedView.chosen.size, a.excludedView.every] };
         """,
     )
     assert shown["check"] == "leaks"
@@ -32,6 +33,7 @@ def test_a_new_state_starts_on_leaks_with_default_limits_that_are_not_shared():
     assert shown["total"] == 3
     assert shown["own"] == shown["defaults"] == 64
     assert shown["parts"] == {"findings": None, "labelCheck": None, "health": None, "excluded": None}
+    assert shown["excluded"] == [0, 0, False]  # the first page of the excluded images, nothing ticked
 
 
 @needs_node
@@ -113,7 +115,7 @@ def test_counts_follow_the_scope_and_wait_for_the_similar_check():
             group(2)], similar: [group(1)] },
           labelCheck: { ready: true, suspects: [{ task: 1 }, { task: 2 }, { task: 2 }] },
           health,
-          excluded: { items: [{ task: 1 }, { task: 2 }] },
+          excluded: { total: 1, items: [{ task: 2 }] },  // the server reads the scope
         };
         const all = mod.countChecks({ parts, task: null, picks: { picks: [{}, {}] } });
         const one = mod.countChecks({ parts, task: 2, picks: null });

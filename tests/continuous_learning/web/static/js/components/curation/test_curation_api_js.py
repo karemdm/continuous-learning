@@ -34,9 +34,26 @@ def test_reading_curation_asks_every_part_with_the_type_and_the_limits():
         "/api/projects/p1/curation/findings?type=detection",
         "/api/projects/p1/curation/health?min_side=64&dark=0.08",
         "/api/projects/p1/curation/label-check?type=detection",
-        "/api/projects/p1/images?image_state=excluded&limit=200&type=detection",
     ]
-    assert shown["keys"] == ["findings", "labelCheck", "health", "excluded"]
+    assert shown["keys"] == ["findings", "labelCheck", "health"]
+
+
+@needs_node
+def test_the_excluded_images_are_read_a_page_at_a_time_in_the_scope_by_the_server():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        await mod.readExcludedPage("p1", "detection", null, 0, 50);
+        await mod.readExcludedPage("p1", "detection", 3, 100, 50);
+        broken = ["image_state"];
+        const failed = await mod.readExcludedPage("p1", "detection", null, 0, 50);
+        return { urls: requests.map((r) => r.url), failed };
+        """,
+    )
+    base = "/api/projects/p1/images?image_state=excluded&type=detection"
+    assert shown["urls"][:2] == [f"{base}&offset=0&limit=50", f"{base}&offset=100&limit=50&task=3"]
+    assert shown["failed"] is None
 
 
 @needs_node
@@ -48,10 +65,10 @@ def test_a_part_that_fails_is_null_and_the_others_still_arrive():
         broken = ["label-check"];
         const parts = await mod.readCuration("p1", "segmentation", {});
         return { labelCheck: parts.labelCheck, findings: parts.findings !== null,
-                 excluded: parts.excluded !== null, toast: document.querySelectorAll(".toast").length };
+                 health: parts.health !== null, toast: document.querySelectorAll(".toast").length };
         """,
     )
-    assert shown == {"labelCheck": None, "findings": True, "excluded": True, "toast": 0}
+    assert shown == {"labelCheck": None, "findings": True, "health": True, "toast": 0}
 
 
 @needs_node
@@ -81,6 +98,8 @@ def test_the_actions_post_their_ids_to_the_right_paths():
         await mod.readSelection("p1", "detection", ["a", "b"], 2);
         await mod.excludeImages("p1", ["a"], "blurry");
         await mod.restoreImages("p1", ["a"]);
+        await mod.restoreImages("p1", null, 4);
+        await mod.restoreImages("p1", null);
         await mod.sendToReview("p1", "detection", ["b"]);
         await mod.switchRole("p1", "detection", ["a"], "measure", false);
         return requests.map((r) => [r.method, r.url, r.body]);
@@ -96,6 +115,8 @@ def test_the_actions_post_their_ids_to_the_right_paths():
         ],
         ["POST", f"{base}/images/exclude", {"ids": ["a"], "reason": "blurry"}],
         ["POST", f"{base}/images/restore", {"ids": ["a"]}],
+        ["POST", f"{base}/images/restore", {"task": 4}],  # every excluded image of the task
+        ["POST", f"{base}/images/restore", {}],  # every excluded image
         ["POST", f"{base}/curation/review", {"ids": ["b"], "type": "detection"}],
         [
             "POST",

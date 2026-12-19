@@ -67,6 +67,19 @@ def test_restore_brings_the_image_back_with_its_label_and_counts(client, pid, id
     assert listed(client, pid, image_state="excluded")["total"] == 0
 
 
+def test_restore_without_ids_brings_back_every_excluded_image_of_the_scope(client, pid, ids):
+    tasks = client.get(f"/api/projects/{pid}/tasks").json()["tasks"]
+    client.post(f"/api/projects/{pid}/images/exclude", json={"ids": ids})
+    client.post(f"/api/projects/{pid}/images/trash", json={"ids": [ids[3]]})
+    restore = f"/api/projects/{pid}/images/restore"
+    assert client.post(restore, json={"task": 99}).json()["code"] == "task_not_found"
+    assert client.post(restore, json={"task": tasks[0]["id"]}).json() == {"ids": ids[:3]}
+    client.post(f"/api/projects/{pid}/images/exclude", json={"ids": ids[:2]})
+    assert client.post(restore, json={}).json() == {"ids": ids[:2]}
+    # the image in the trash keeps its exclusion
+    assert client.app.state.images.exclusions.excluded_ids(pid) == {ids[3]}
+
+
 def test_an_excluded_image_in_the_trash_keeps_its_exclusion_and_delete_for_good_forgets_it(client, pid, ids):
     client.post(f"/api/projects/{pid}/images/exclude", json={"ids": ids[:2]})
     client.post(f"/api/projects/{pid}/images/trash", json={"ids": ids[:2]})

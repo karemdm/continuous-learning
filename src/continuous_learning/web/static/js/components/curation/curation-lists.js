@@ -1,6 +1,6 @@
 /**
- * The row lists of Curation: possible mislabels, health findings with their thresholds, diverse picks and the
- * excluded images. Every row has a thumbnail, what the check says about the image and the actions that make sense.
+ * The row lists of Curation: possible mislabels, health findings with their thresholds and diverse picks. Every row
+ * has a thumbnail, what the check says about the image and the actions that make sense.
  * @module components/curation/curation-lists
  */
 
@@ -212,22 +212,4 @@ export function pickDistanceText(distance, index, taught) {
     return t("ui.curation.pick_distance", { value });
   }
   return index === 0 ? t("ui.curation.pick_first") : t("ui.curation.pick_distance_picks", { value });
-}
-
-/**
- * Draw the excluded images with the button that brings them back.
- * @param {Object} s - the state of the tab.
- * @param {Object} act - the actions of the tab (`select`, `restore`).
- * @returns {HTMLElement} the list, or a sentence when there is none.
- */
-export function drawExcluded(s, act) {
-  const data = s.parts.excluded;
-  if (data === null) {
-    return el("p", { class: "muted", text: t("ui.curation.unavailable") });
-  }
-  const rows = data.items.filter((item) => inScope(item, s.task));
-  if (rows.length === 0) {
-    return el("p", { class: "muted", text: t("ui.curation.none_excluded") });
-  }
-  return el("ul", { class: "cur-rows" }, ...rows.map((item) => row(item.id, item.name, "", small(t("ui.curation.restore"), () => act.restore([item.id])))));
 }

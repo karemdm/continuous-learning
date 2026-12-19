@@ -12,9 +12,10 @@ from fastapi import APIRouter
 from pydantic import Field
 
 from continuous_learning.core.errors_projects import ProjectBusy
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX, ImageIds
 from continuous_learning.web.api.images.images_trash_api import IdsOut
+from continuous_learning.web.api.projects.projects_api import Strict
 
 router = APIRouter(prefix="/api")
 
@@ -26,6 +27,16 @@ class ExcludeIn(ImageIds):
 
     ids: list[str] = Field(max_length=REMOVE_MAX)
     reason: Reason = "other"
+
+
+class RestoreIn(Strict):
+    """Body of ``POST /api/projects/{id}/images/restore``: the ids, or none for every excluded image.
+
+    Without ids, ``task`` keeps only the excluded images of that task (the list of one scope).
+    """
+
+    ids: list[str] | None = Field(default=None, max_length=REMOVE_MAX)
+    task: int | None = Field(default=None, ge=1)
 
 
 def ensure_idle(images: ImagesDep, project_id: str) -> None:
@@ -70,16 +81,22 @@ def exclude_images(project_id: str, body: ExcludeIn, images: ImagesDep, labels: 
 
 
 @router.post("/projects/{project_id}/images/restore")
-def restore_excluded_images(project_id: str, body: ImageIds, images: ImagesDep) -> IdsOut:
+def restore_excluded_images(project_id: str, body: RestoreIn, images: ImagesDep, tasks: TasksDep) -> IdsOut:
     """Bring excluded images back as they were (their labels and role were never touched).
 
     Args:
         project_id: the project id.
-        body: the ids; ids that are not excluded are ignored.
+        body: the ids (ids that are not excluded are ignored), or none for every excluded image the project
+            lists (not those in the trash), of ``task`` when it is given (404 ``task_not_found``).
         images: the image store.
+        tasks: the task store.
 
     Returns:
         The ids that are active again; 409 ``project_busy`` while a job uses the project.
     """
     ensure_idle(images, project_id)
-    return IdsOut(ids=images.exclusions.restore(project_id, body.ids))
+    if body.ids is not None:
+        return IdsOut(ids=images.exclusions.restore(project_id, body.ids))
+    listed = images.excluded(project_id)  # an excluded image in the trash keeps its exclusion
+    scope = listed if body.task is None else set(tasks.image_ids(project_id, body.task))
+    return IdsOut(ids=images.exclusions.restore(project_id, [key for key in listed if key in scope]))

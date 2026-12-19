@@ -21,6 +21,14 @@ export const SELECTION_GRID_MAX = 500;  // the image list takes this many ids at
 function ignore() {}
 
 /**
+ * Give the place in the list of the excluded images and its ticks for a new list (a new scope).
+ * @returns {{offset: number, chosen: Set<string>, every: boolean}} the first page, nothing ticked.
+ */
+export function freshExcluded() {
+  return { offset: 0, chosen: new Set(), every: false };
+}
+
+/**
  * Make the state of the tab.
  * @param {Object} options - what the tab works on.
  * @param {{id: string, type: string}} options.project - the project and its annotation type.
@@ -44,6 +52,7 @@ export function createState({ project, classes, getTasks, getTotal, onChanged = 
     check: "leaks",
     task: null,
     parts: { findings: null, labelCheck: null, health: null, excluded: null },
+    excludedView: freshExcluded(),
     limits: { ...DEFAULT_LIMITS },
     picks: null,
     ids: [],
@@ -112,7 +121,7 @@ export function countChecks(s) {
     similar: findings?.ready && findings.similar_ready ? groupsInScope(findings.similar, task).length : null,
     mislabels: labelCheck?.ready ? labelCheck.suspects.filter((row) => inScope(row, task)).length : null,
     picks: s.picks === null ? null : s.picks.picks.length,
-    excluded: excluded === null ? null : excluded.items.filter((row) => inScope(row, task)).length,
+    excluded: excluded === null ? null : excluded.total,  // read for the scope by the server
   };
   for (const [tile, issues] of Object.entries(HEALTH_ISSUES)) {
     counts[tile] = health?.ready ? healthRows(health, issues, task).length : null;
