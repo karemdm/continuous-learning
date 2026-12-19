@@ -1,0 +1,1 @@
+- Curation: the class share of a cluster and the class count of a selection say they are taken from the images that teach.
