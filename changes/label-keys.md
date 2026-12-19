@@ -1,0 +1,1 @@
+- Label: after Go to and Enter the keys label the opened image again; the shortcuts list shows one row per meaning; clearer names for the Label key handlers.

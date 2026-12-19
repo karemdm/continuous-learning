@@ -2761,7 +2761,7 @@
   "ui.boxes.keys.resize": "Resize the selected box from its bottom-right corner (Shift: 10)",
   "ui.boxes.keys.walk": "Select the next box (Shift: the previous one); after the last one, Tab moves on",
   "ui.boxes.keys.delete": "Delete the selected box (a suggested box is rejected)",
-  "ui.boxes.keys.redo": "Redo (also Ctrl / ⌘ + Y)",
+  "ui.boxes.keys.redo": "Redo",
   "ui.boxes.keys.escape": "Cancel the drawing, then deselect, then back to Select",
   "ui.boxes.keys.fill": "Fill of the boxes: 0, 20, 35, 70, 100%",
   "ui.boxes.keys.type": "Next annotation type of the project",

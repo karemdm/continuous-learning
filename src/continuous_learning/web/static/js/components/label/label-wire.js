@@ -51,8 +51,8 @@ export function registerKeys(s) {
   // ---------- keys (listed in the shortcuts dialog, switched off by the Settings choice) ----------
   registerScopedHotkeys(
     [
-      { ...pageKey("label.pick"), description: () => t("ui.label.keys.pick"), handler: (...args) => registerKeysHandler(s, ...args) },
-      { ...pageKey("label.recent"), description: () => t("ui.label.keys.recent"), handler: (...args) => registerKeysHandler2(s, ...args) },
+      { ...pageKey("label.pick"), description: () => t("ui.label.keys.pick"), handler: (event) => pickClass(s, event) },
+      { ...pageKey("label.recent"), description: () => t("ui.label.keys.recent"), handler: (event) => pickRecent(s, event) },
       { ...pageKey("label.previous"), description: () => t("ui.label.keys.previous"), handler: () => s.queue.move(-1) },
       { ...pageKey("label.next"), description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
       { ...pageKey("label.first"), description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
@@ -72,7 +72,7 @@ export function registerKeys(s) {
       { ...keyMatch("label.undo_answer", () => s.filter.kind === "review"), description: () => t("ui.review.keys.undo"), handler: () => undo(s) },
       { ...keyMatch("label.accept_likely", () => s.filter.kind === "review"), description: () => t("ui.label.keys.accept_likely"), handler: () => openBatch(s) },
       { ...keyMatch("label.newer", () => s.reviewFilter.newer() !== null), description: () => t("ui.review.keys.newer"), handler: () => s.reviewFilter.show() },
-      { ...pageKey("label.open_review"), description: () => t("ui.review.keys.open"), handler: () => registerKeysHandler3(s) },
+      { ...pageKey("label.open_review"), description: () => t("ui.review.keys.open"), handler: () => openReview(s) },
       ...(s.where ? [{ ...pageKey("label.where"), description: () => t("ui.anomaly.where.key"), handler: () => s.where.toggle() }] : []),
       ...(s.region ? [{ ...pageKey("label.region"), description: () => t("ui.anomaly.region.key"), handler: () => s.region.toggle() }] : []),
       { ...keyMatch("label.confirm", () => isChecking(s)), description: () => t("ui.label.keys.confirm"), handler: () => confirmCheck(s) },
@@ -85,29 +85,37 @@ export function registerKeys(s) {
 }
 
 /**
- * The `handler` callback of `registerKeys`.
+ * A digit key gives the image the class at that place in the class list.
  * @param {Object} s - the state of the screen.
- * @param {...*} args - what the caller passes.
+ * @param {KeyboardEvent} event - the key ("Digit3" picks the third class).
  */
-function registerKeysHandler(s, event) {
-  const item = s.classes[Number(event.code.slice(-1)) - 1]; if (item) { assign(s, item, "key"); }
+function pickClass(s, event) {
+  const item = s.classes[Number(event.code.slice(-1)) - 1];
+  if (item) {
+    assign(s, item, "key");
+  }
 }
 
 /**
- * The `handler` callback of `registerKeys`.
+ * Shift and a digit give the image one of the classes used lately.
  * @param {Object} s - the state of the screen.
- * @param {...*} args - what the caller passes.
+ * @param {KeyboardEvent} event - the key (Shift + 1 picks the class used last).
  */
-function registerKeysHandler2(s, event) {
-  const item = s.byId.get(s.recent[Number(event.code.slice(-1)) - 1]); if (item) { assign(s, item, "key"); }
+function pickRecent(s, event) {
+  const item = s.byId.get(s.recent[Number(event.code.slice(-1)) - 1]);
+  if (item) {
+    assign(s, item, "key");
+  }
 }
 
 /**
- * The `handler` callback of `registerKeys`.
+ * Open the suggestions to review, when a learned version made them.
  * @param {Object} s - the state of the screen.
  */
-function registerKeysHandler3(s) {
-  if (s.hasModel) { chooseReview(s, { segment: "review" }); }
+function openReview(s) {
+  if (s.hasModel) {
+    chooseReview(s, { segment: "review" });
+  }
 }
 
 /**
@@ -132,27 +140,27 @@ function onFocus(s) {
  * @param {Object} s - the state of the screen.
  */
 function onLanguage(s) {
-    paintScope(s);
-    s.progress.refresh();
-    s.filters.refresh();
-    s.reviewFilter.refresh();
-    s.picker.refresh();
-    s.queue.refresh();
-    s.legend.refresh();
-    s.rail.refresh();
-    s.tabs.refresh();
-    s.tune.refresh();
-    paintQueue(s);
-    paintZoom(s, s.canvas.zoom());
-    paintSave(s, q(s, "#label-save").dataset.state ?? "saved");
-    paintCurrent(s);
-    s.learn.refreshTexts();
-    paintWhich(s);
-    paintCheck(s);
-    s.goal.refresh();
-    s.notes.refresh();
-    s.where?.refresh();
-  }
+  paintScope(s);
+  s.progress.refresh();
+  s.filters.refresh();
+  s.reviewFilter.refresh();
+  s.picker.refresh();
+  s.queue.refresh();
+  s.legend.refresh();
+  s.rail.refresh();
+  s.tabs.refresh();
+  s.tune.refresh();
+  paintQueue(s);
+  paintZoom(s, s.canvas.zoom());
+  paintSave(s, q(s, "#label-save").dataset.state ?? "saved");
+  paintCurrent(s);
+  s.learn.refreshTexts();
+  paintWhich(s);
+  paintCheck(s);
+  s.goal.refresh();
+  s.notes.refresh();
+  s.where?.refresh();
+}
 
 /**
  * Listen to the focus of the tab and to the change of the language.

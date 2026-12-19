@@ -121,15 +121,19 @@ def test_leaving_the_screen_frees_the_keys_and_the_keys_are_listed_with_what_the
         const controller = new AbortController();
         const where = { toggle: () => calls.push("where") };
         mod.registerKeys(makeScreen({ signal: controller.signal, where }));
-        const labels = hotkeys.listHotkeys().map((item) => item.label);
+        const rows = hotkeys.listHotkeys();
+        const labels = rows.map((item) => item.label);
+        const meanings = rows.map((item) => `${item.group}:${item.description}`);
         press("KeyM", "m");
         const withWhere = calls.splice(0);
         controller.abort();
         press("ArrowRight", "ArrowRight");
-        return { labels, withWhere, after: calls.splice(0) };
+        return { labels, meanings, withWhere, after: calls.splice(0) };
         """,
     )
     assert {"Shift + M", "C", "Shift + T", "←", "→", "A–Z", "M"} <= set(found["labels"])
+    assert {"Enter, A", "Ctrl / ⌘ + Shift + Z, Ctrl / ⌘ + Y"} <= set(found["labels"])  # one row per meaning
+    assert len(found["meanings"]) == len(set(found["meanings"]))
     assert found["withWhere"] == ["where"] and found["after"] == []
 
 

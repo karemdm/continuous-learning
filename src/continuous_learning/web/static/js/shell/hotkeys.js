@@ -247,14 +247,26 @@ function isShadowed(item) {
 
 /**
  * List the shortcuts that work on the page on screen: the page's own and the global ones it does not take over
- * (on the Label screen the digits label, so "1 Go to Projects" is not listed there).
+ * (on the Label screen the digits label, so "1 Go to Projects" is not listed there). Keys with the same meaning
+ * in the same group share one row ("Ctrl / ⌘ + Shift + Z, Ctrl / ⌘ + Y").
  * @returns {Array<{label: string, description: string, group: string|null}>} the key, its translated
  *   meaning and its group (null: the general one).
  */
 export function listHotkeys() {
-  return [...scoped, ...bindings.filter((item) => !isShadowed(item))]
-    .filter((item) => isAvailable(item) && item.label !== "")
-    .map((item) => ({ label: item.label, description: item.description(), group: item.group }));
+  const rows = [];
+  for (const item of [...scoped, ...bindings.filter((binding) => !isShadowed(binding))]) {
+    if (!isAvailable(item) || item.label === "") {
+      continue;
+    }
+    const description = item.description();
+    const same = rows.find((row) => row.description === description && row.group === item.group);
+    if (same === undefined) {
+      rows.push({ label: item.label, description, group: item.group });
+    } else if (!same.label.split(", ").includes(item.label)) {
+      same.label = `${same.label}, ${item.label}`;  // two keys that do the same thing share one row
+    }
+  }
+  return rows;
 }
 
 /**
