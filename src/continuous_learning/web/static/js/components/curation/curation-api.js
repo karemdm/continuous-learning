@@ -25,18 +25,34 @@ async function readPart(path) {
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type.
  * @param {Object<string, number>} limits - the thresholds of the health filters.
- * @returns {Promise<{findings: Object|null, labelCheck: Object|null, health: Object|null, excluded: Object|null}>} the parts.
+ * @returns {Promise<{findings: Object|null, labelCheck: Object|null, health: Object|null}>} the parts.
  */
 export async function readCuration(projectId, type, limits) {
   const base = `/api/projects/${projectId}`;
   const query = new URLSearchParams(Object.entries(limits).map(([key, value]) => [key, String(value)]));
-  const [findings, labelCheck, health, excluded] = await Promise.all([
+  const [findings, labelCheck, health] = await Promise.all([
     readPart(`${base}/curation/findings?type=${type}`),
     readPart(`${base}/curation/label-check?type=${type}`),
     readPart(`${base}/curation/health?${query}`),
-    readPart(`${base}/images?image_state=excluded&limit=200&type=${type}`),
   ]);
-  return { findings, labelCheck, health, excluded };
+  return { findings, labelCheck, health };
+}
+
+/**
+ * Read a page of the excluded images, of one task or of the whole project.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {number|null} task - the task of the scope, or null for all.
+ * @param {number} offset - the position of the first image, from 0.
+ * @param {number} limit - the images of the page.
+ * @returns {Promise<{total: number, items: Object[]}|null>} the page and the total, or null after a failure.
+ */
+export function readExcludedPage(projectId, type, task, offset, limit) {
+  const query = new URLSearchParams({ image_state: "excluded", type, offset: String(offset), limit: String(limit) });
+  if (task !== null) {
+    query.set("task", String(task));
+  }
+  return readPart(`/api/projects/${projectId}/images?${query}`);
 }
 
 /**
@@ -87,11 +103,13 @@ export function excludeImages(projectId, ids, reason) {
 /**
  * Bring excluded images back.
  * @param {string} projectId - the project.
- * @param {string[]} ids - the images.
+ * @param {string[]|null} ids - the images, or null for every excluded image of the scope.
+ * @param {number|null} [task] - with no ids, the task whose excluded images come back (null: every task).
  * @returns {Promise<{ids: string[]}>} the images that are active again.
  */
-export function restoreImages(projectId, ids) {
-  return api(`/api/projects/${projectId}/images/restore`, { method: "POST", body: { ids }, quiet: true });
+export function restoreImages(projectId, ids, task = null) {
+  const body = ids !== null ? { ids } : task === null ? {} : { task };
+  return api(`/api/projects/${projectId}/images/restore`, { method: "POST", body, quiet: true });
 }
 
 /**

@@ -6,7 +6,7 @@ MODULE = ("components", "curation", "curation-lists.js")
 PAGE = """
 const calls = [];
 const act = {
-  select: (ids) => calls.push(["select", ids]), restore: (ids) => calls.push(["restore", ids]),
+  select: (ids) => calls.push(["select", ids]),
   pick: (count) => calls.push(["pick", count]), runHealth: () => calls.push(["run"]),
   setLimit: (name, value) => calls.push(["limit", name, value]),
 };
@@ -138,27 +138,6 @@ def test_picks_ask_for_a_clamped_count_and_list_the_images_picked():
     assert shown["none"] == 0
     assert shown["rows"] == ["a.png", "b.png"]
     assert "ui.curation.embed_on_map" in shown["notReady"]
-
-
-@needs_node
-def test_excluded_images_can_be_restored_one_by_one_within_the_scope():
-    shown = dom_run(
-        MODULE,
-        PAGE
-        + """
-        const excluded = { items: [{ id: "a", name: "a.png", task: 1 }, { id: "b", name: "b.png",
-          task: 2 }] };
-        const list = mod.drawExcluded(state({ excluded }, { task: 2 }), act);
-        list.querySelector("button").click();
-        return { rows: names(list), calls,
-                 empty: mod.drawExcluded(state({ excluded }, { task: 9 }), act).textContent,
-                 missing: mod.drawExcluded(state({ excluded: null }), act).textContent };
-        """,
-    )
-    assert shown["rows"] == ["b.png"]
-    assert shown["calls"] == [["restore", ["b"]]]
-    assert shown["empty"] == "ui.curation.none_excluded"
-    assert shown["missing"] == "ui.curation.unavailable"
 
 
 @needs_node

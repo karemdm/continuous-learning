@@ -63,12 +63,12 @@ export async function excludeNow(s, ids, reason, done) {
 /**
  * Bring images back and tell how many.
  * @param {Object} s - the state of the tab.
- * @param {string[]} ids - the images.
+ * @param {string[]|null} ids - the images, or null for every excluded image of the scope (`s.task`).
  * @param {Function} done - read the screen again.
  * @returns {Promise<void>} resolves when done.
  */
 export async function restoreNow(s, ids, done) {
-  const answer = await attempt(() => restoreImages(s.project.id, ids));
+  const answer = await attempt(() => restoreImages(s.project.id, ids, s.task));
   if (answer !== null) {
     showToast(t("ui.curation.restored_done", { count: answer.ids.length }), { kind: "ok" });
     done();

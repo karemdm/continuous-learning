@@ -23,8 +23,9 @@ import { joinEmbed } from "./curation-embed.js";
 import { decorateFinding, emptySelection, gridLineText } from "./curation-findings-view.js";
 import { drawGroups } from "./curation-groups.js";
 import { waitForJob } from "./curation-jobs.js";
-import { drawExcluded, drawHealth, drawMislabels, drawPicks } from "./curation-lists.js";
-import { createState, HEALTH_ISSUES } from "./curation-state.js";
+import { drawExcluded, readExcluded, reloadExcluded, turnExcluded } from "./curation-excluded.js";
+import { drawHealth, drawMislabels, drawPicks } from "./curation-lists.js";
+import { createState, freshExcluded, HEALTH_ISSUES } from "./curation-state.js";
 import { actionIds, refreshSelection } from "./curation-selection.js";
 import { checkHelp, checkLabel } from "./curation-text.js";
 import { drawTiles } from "./curation-tiles.js";
@@ -256,11 +257,11 @@ function show(s, on) {
 async function reload(s) {
   s.generation += 1;
   const mine = s.generation;
-  const parts = await readCuration(s.project.id, s.project.type, s.limits);
+  const [parts, excluded] = await Promise.all([readCuration(s.project.id, s.project.type, s.limits), readExcluded(s)]);
   if (mine !== s.generation) {
     return;
   }
-  s.parts = parts;
+  s.parts = { ...parts, excluded };
   await Promise.all([refreshSelection(s), reloadRegions(s), s.map.load(), refreshPicks(s)]);
   paint(s);
 }
@@ -307,7 +308,9 @@ function paintScope(s) {
 function setScope(s) {
   s.task = s.scopeSelect.value === "" ? null : Number(s.scopeSelect.value);
   s.picks = null;
+  s.excludedView = freshExcluded();
   paint(s);
+  reloadExcluded(s, () => paintChecks(s));
   s.map.load().then(() => repaintMap(s));
   narrowSelection(s);
 }
@@ -331,6 +334,15 @@ async function narrowSelection(s) {
 }
 
 /**
+ * Draw the tiles and the panel of the active check again (after the excluded images of the scope were read).
+ * @param {Object} s - the state of the tab.
+ */
+function paintChecks(s) {
+  drawTiles(s, s.tilesRow, (check) => setCheck(s, check));
+  paintPanel(s);
+}
+
+/**
  * Make a check the active one.
  * @param {Object} s - the state of the tab.
  * @param {string} check - the check.
@@ -348,7 +360,8 @@ function paintPanel(s) {
   const act = {
     select: (ids) => select(s, ids, checkLabel(s.check)),
     excludeRest: (ids) => excludeNow(s, ids, "duplicate", () => reload(s)),
-    restore: (ids) => restoreNow(s, ids, () => reload(s)),
+    restore: (ids) => restoreNow(s, ids, () => Promise.all([reloadExcluded(s, () => paintChecks(s)), reload(s)])),
+    excludedPage: (step) => turnExcluded(s, step, () => paintChecks(s)),
     runHealth: () => runHealth(s),
     setLimit: (name, value) => setLimit(s, name, value),
     pick: (count) => pick(s, count),
