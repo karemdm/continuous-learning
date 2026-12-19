@@ -63,6 +63,16 @@ export function paintSave(s, state, error) {
 }
 
 /**
+ * Write the heading of the list with its count: the number of the open tab, which follows the labels at once, or
+ * the images of the list when a chip narrows it.
+ * @param {Object} s - the state of the editor.
+ */
+export function paintQueueCount(s) {
+  q(s, "#label-queue-count").textContent = t("ui.data.count", { count: s.reviewFilter.openCount() ?? s.queue.state().total });
+  q(s, "#label-queue-title").textContent = t(queueTitle(s.filter));
+}
+
+/**
  * Show the queue count and enable the buttons that depend on the position.
  * @param {Object} s - the state of the editor.
  */
@@ -74,8 +84,7 @@ export function paintQueue(s) {
   q(s, "#label-prev").disabled = index <= 0;
   q(s, "#label-next").disabled = index < 0 || index >= total - 1;
   paintGoto((selector) => q(s, selector), index, total);
-  q(s, "#label-queue-count").textContent = t("ui.data.count", { count: total });
-  q(s, "#label-queue-title").textContent = t(queueTitle(s.filter));
+  paintQueueCount(s);
   s.reviewFilter.setOrderReady(s.queue.state().orderReady);
   if (!s.queue.state().loading) {
     s.filters.announce(total);
