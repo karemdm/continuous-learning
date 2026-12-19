@@ -39,6 +39,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.boxes import next_id
 from continuous_learning.labeling.boxes.review import CHECK, UNMARKED, live_guess, rejection
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, BATCH, CONFIRMED, CORRECTED, HUMAN
+from continuous_learning.labeling.classes.records import stamp_of
 from continuous_learning.labeling.classes.review import ACCEPT, CORRECT, REJECT, UNDO, ReviewOp
 from continuous_learning.labeling.review import (
     AnswerBlock,
@@ -438,4 +439,4 @@ def undo_masks(block: AnswerBlock, updated: JsonObject | None, stamp: str) -> tu
     if unmarked:  # an accepted check took the "no object" marks off: they come back
         absent = tuple(dict.fromkeys([*block.absent, *[str(name) for name in unmarked.get("absent", [])]]))
         block = replace(block, complete=block.complete or bool(unmarked.get("complete")), absent=absent)
-    return block, {"by": HUMAN, "at": stamp, "via": UNDO}
+    return block, stamp_of(HUMAN, stamp, UNDO)

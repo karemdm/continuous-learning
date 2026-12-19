@@ -372,6 +372,27 @@ class LabelQueries(BoxLabels):
             chosen = _with_status(chosen, entries, statuses, include_reference)
         return _page(chosen, entries, offset, limit, useful_order if suggested is not None else None)
 
+    def _active_entries(self, project_id: str, annotation_type: str) -> dict[str, LabelEntry]:
+        """Copy, under the lock of the project, the index entries of the images it lists (none in the trash).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            Image id to its entry in the index, in the order of the index.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.active(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            return {image_id: entry for image_id, entry in entries.items() if image_id in known}
+
     def support(
         self, project_id: str, include_batch_accepted: bool = False, *, annotation_type: str = CLASSIFICATION
     ) -> dict[str, str]:
@@ -390,12 +411,11 @@ class LabelQueries(BoxLabels):
             TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
-        require_type(self.projects.get(project_id), annotation_type)
         known = self.images.active(project_id)
-        with self.projects.lock(project_id):
-            entries = self._index(project_id, annotation_type).entries
-            found = [entries[image_id] for image_id in known if image_id in entries]
-        return derive_support(found, include_batch_accepted)
+        entries = self._active_entries(project_id, annotation_type)
+        return derive_support(
+            [entries[image_id] for image_id in known if image_id in entries], include_batch_accepted
+        )
 
     def labeled_ids(self, project_id: str, annotation_type: str) -> set[str]:
         """Give the ids of the images with a label in an annotation type (from the index: no file is read).
@@ -412,11 +432,8 @@ class LabelQueries(BoxLabels):
             TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
-        require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.active(project_id)
-        with self.projects.lock(project_id):
-            entries = self._index(project_id, annotation_type).entries
-            return {image_id for image_id, entry in entries.items() if entry.labeled and image_id in known}
+        entries = self._active_entries(project_id, annotation_type)
+        return {image_id for image_id, entry in entries.items() if entry.labeled}
 
     def ids_of_classes(self, project_id: str, annotation_type: str, class_ids: Collection[str]) -> set[str]:
         """Give the ids of the images labeled with one of some classes (from the index: no file is read).
@@ -434,15 +451,8 @@ class LabelQueries(BoxLabels):
             TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
-        require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.active(project_id)
-        with self.projects.lock(project_id):
-            entries = self._index(project_id, annotation_type).entries
-            return {
-                image_id
-                for image_id, entry in entries.items()
-                if image_id in known and has_any_class(entry, class_ids)
-            }
+        entries = self._active_entries(project_id, annotation_type)
+        return {image_id for image_id, entry in entries.items() if has_any_class(entry, class_ids)}
 
     def revisions(self, project_id: str, annotation_type: str, started: bool = False) -> dict[str, int]:
         """Give the ``rev`` of the label of every labelled image in an annotation type (from the index).
@@ -461,15 +471,12 @@ class LabelQueries(BoxLabels):
             TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
-        require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.active(project_id)
-        with self.projects.lock(project_id):
-            entries = self._index(project_id, annotation_type).entries
-            return {
-                image_id: entry.rev
-                for image_id, entry in entries.items()
-                if (entry.started if started else entry.labeled) and image_id in known
-            }
+        entries = self._active_entries(project_id, annotation_type)
+        return {
+            image_id: entry.rev
+            for image_id, entry in entries.items()
+            if (entry.started if started else entry.labeled)
+        }
 
     def reviewed_origins(self, project_id: str, annotation_type: str) -> list[tuple[str, JsonObject]]:
         """Give the origin of every label a person made from a suggestion, one by one (the review of a round).
@@ -491,16 +498,9 @@ class LabelQueries(BoxLabels):
             TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
             DamagedFile: if ``images.json`` cannot be read.
         """
-        require_type(self.projects.get(project_id), annotation_type)
+        entries = self._active_entries(project_id, annotation_type)
         ensure_image_class_type(annotation_type)
-        known = self.images.active(project_id)
-        with self.projects.lock(project_id):
-            entries = self._index(project_id, annotation_type).entries
-            ids = [
-                image_id
-                for image_id, entry in entries.items()
-                if entry.source in (CONFIRMED, CORRECTED) and image_id in known
-            ]
+        ids = [image_id for image_id, entry in entries.items() if entry.source in (CONFIRMED, CORRECTED)]
         found: list[tuple[str, JsonObject]] = []
         for image_id in ids:
             record = self._peek(project_id, image_id, annotation_type)
@@ -547,15 +547,8 @@ class LabelQueries(BoxLabels):
             TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
-        require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.active(project_id)
-        with self.projects.lock(project_id):
-            entries = self._index(project_id, annotation_type).entries
-            return {
-                image_id
-                for image_id, entry in entries.items()
-                if role_of(entry) == ROLE_REFERENCE and image_id in known
-            }
+        entries = self._active_entries(project_id, annotation_type)
+        return {image_id for image_id, entry in entries.items() if role_of(entry) == ROLE_REFERENCE}
 
     def count_class(self, project_id: str, class_id: str, annotation_type: str = CLASSIFICATION) -> int:
         """Count the images labelled with a class or with a box of it (to refuse deleting a used class).
@@ -574,13 +567,11 @@ class LabelQueries(BoxLabels):
             TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
-        require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.active(project_id)
-        with self.projects.lock(project_id):
-            entries = self._index(project_id, annotation_type).entries
-            return sum(
-                1 for image_id, entry in entries.items() if has_class(entry, class_id) and image_id in known
-            )
+        return sum(
+            1
+            for entry in self._active_entries(project_id, annotation_type).values()
+            if has_class(entry, class_id)
+        )
 
     def count_labeled(self, project_id: str, annotation_type: str) -> int:
         """Count the images with work in an annotation type, in progress too (what removing the type deletes).
@@ -597,11 +588,7 @@ class LabelQueries(BoxLabels):
             TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
-        require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.active(project_id)
-        with self.projects.lock(project_id):
-            entries = self._index(project_id, annotation_type).entries
-            return sum(1 for image_id, entry in entries.items() if entry.started and image_id in known)
+        return sum(1 for entry in self._active_entries(project_id, annotation_type).values() if entry.started)
 
     def type_in_use(self, project_id: str, annotation_type: str) -> bool:
         """Tell whether an annotation type holds work: a label, a reference or a suggestion on any image.

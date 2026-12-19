@@ -23,7 +23,13 @@ from continuous_learning.labeling.classes.constants import (
     SUGGESTION_KIND,
 )
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
-from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord, changed_guess, with_history
+from continuous_learning.labeling.classes.records import (
+    ClassLabel,
+    LabelRecord,
+    changed_guess,
+    stamp_of,
+    with_history,
+)
 from continuous_learning.labeling.classes.review import (
     ACCEPT,
     ACTIONS,
@@ -137,7 +143,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
                     rejected_suggestions=(*current.rejected_suggestions, {**guess, "rejected_at": stamp})[
                         -HISTORY_MAX:
                     ],
-                    updated={"by": HUMAN, "at": stamp, "via": REJECT},
+                    updated=stamp_of(HUMAN, stamp, REJECT),
                 )
             else:
                 changed = self._answered(project, annotation_type, current, guess, op, batch, stamp)
@@ -185,7 +191,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             via = (current.updated or {}).get("via")
             item = current.class_label
             stamp = utc_now()
-            updated: JsonObject = {"by": HUMAN, "at": stamp, "via": UNDO}
+            updated: JsonObject = stamp_of(HUMAN, stamp, UNDO)
             if via in (ACCEPT, CORRECT) and item is not None and item.origin is not None:
                 changed = replace(
                     current,
@@ -282,7 +288,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
                 current,
                 rev=current.rev + 1,
                 rejected_suggestions=tuple(items),
-                updated={"by": HUMAN, "at": stamp, "via": FORGET},
+                updated=stamp_of(HUMAN, stamp, FORGET),
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
@@ -340,6 +346,6 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             current,
             rev=current.rev + 1,
             image_classes=(ClassLabel(class_id, source, stamp, via, origin),),
-            updated={"by": source, "at": stamp, "via": op.action},
+            updated=stamp_of(source, stamp, op.action),
             reference=self._after_label(current.reference, via, stamp),
         )

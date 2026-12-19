@@ -24,10 +24,13 @@ ACCEPT_LIKELY = "box_accept_likely"
 ACCEPT_LIKELY_MASKS = "mask_accept_likely"
 ACCEPT_LIKELY_CLASSES = "class_accept_likely"
 
-Pool = list[tuple[str, tuple[JsonObject, ...]]]
+# The suggestions pending review, ``[(image_id, suggestions)]``: a ``batch.Pool`` that can be indexed and kept
+PendingPool = list[tuple[str, tuple[JsonObject, ...]]]
 
 
-def pending_pool(labels: Labels, project_id: str, annotation_type: str, only: Sequence[str] | None) -> Pool:
+def pending_pool(
+    labels: Labels, project_id: str, annotation_type: str, only: Sequence[str] | None
+) -> PendingPool:
     """Read the suggestions of the images pending review that a batch counts, samples and accepts.
 
     Args:

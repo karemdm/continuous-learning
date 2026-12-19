@@ -303,7 +303,7 @@ def derive_support(entries: Iterable[LabelEntry], include_batch_accepted: bool =
     }
 
 
-def _stratum(entry: LabelEntry, totals: Mapping[str, int]) -> str:
+def stratum(entry: LabelEntry, totals: Mapping[str, int]) -> str:
     """Give the class an image is drawn for when keeping images to measure.
 
     Args:

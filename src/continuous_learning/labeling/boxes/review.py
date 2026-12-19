@@ -54,6 +54,7 @@ from continuous_learning.labeling.classes.constants import (
     HUMAN,
     REJECTED_IOU,
 )
+from continuous_learning.labeling.classes.records import stamp_of
 from continuous_learning.labeling.classes.review import (
     ACCEPT,
     CORRECT,
@@ -445,7 +446,7 @@ def undo_boxes(block: AnswerBlock, updated: JsonObject | None, stamp: str) -> tu
     via = (updated or {}).get("via")
     unit = (updated or {}).get("suggestion")
     many = (updated or {}).get("suggestions")
-    after: JsonObject = {"by": HUMAN, "at": stamp, "via": UNDO}
+    after: JsonObject = stamp_of(HUMAN, stamp, UNDO)
     if unit is None or via not in (ACCEPT, CORRECT, REJECT):
         raise NothingToUndo(str(unit))
     units = [str(item) for item in many] if isinstance(many, list) and many else [str(unit)]
