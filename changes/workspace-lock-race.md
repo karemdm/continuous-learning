@@ -1,0 +1,1 @@
+- Two copies of the app started together on a workspace left by a crash can no longer both open it.
