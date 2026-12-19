@@ -35,6 +35,20 @@ def test_the_settings_of_a_project_round_trip_through_a_template(projects):
     )
     made = create_from(projects, template, "Made", "")
     assert settings_of(projects.path_of(made.id), made) == template.settings
+    assert made.instructions == ""
+
+
+def test_a_project_made_from_a_template_gets_its_instructions_and_class_descriptions(projects):
+    template = Template(
+        "t0001",
+        "T",
+        "",
+        ("classification",),
+        (TemplateClass("a", "#111111", description="round spots"),),
+        instructions="Look twice.",
+    )
+    made = projects.get(create_from(projects, template, "Made", "").id)
+    assert made.instructions == "Look twice." and made.classes[0].description == "round spots"
 
 
 def test_a_setting_that_is_not_valid_is_left_out(projects, tmp_path):

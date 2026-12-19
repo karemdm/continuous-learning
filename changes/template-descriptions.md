@@ -1,0 +1,1 @@
+- Templates now keep the labeling instructions and the class descriptions, and a class named Normal in any case becomes the reserved Normal of the anomaly type.

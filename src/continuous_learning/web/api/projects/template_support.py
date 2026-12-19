@@ -102,7 +102,7 @@ def source_of(
 
 
 def create_from(projects: Projects, source: Template, name: str, description: str) -> Project:
-    """Make a project with the types and the classes of a source (and the type settings of a saved template).
+    """Make a project with the types, classes and instructions of a source (and the settings of a template).
 
     Args:
         projects: the project store.
@@ -115,5 +115,7 @@ def create_from(projects: Projects, source: Template, name: str, description: st
     """
     classes, next_class = project_classes(source)
     project = projects.create(name, description, types=source.types, classes=classes, next_class=next_class)
+    if source.instructions:
+        project = projects.instruct(project.id, source.instructions)
     apply_settings(projects.path_of(project.id), source)
     return project
