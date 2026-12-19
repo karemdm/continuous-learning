@@ -161,7 +161,7 @@ class ShapeScan:
         names_file: the file the class names of a folder were read from, or None.
         ambiguous: the images listed whose name matches more than one file (none was taken).
         orphans: label files of a YOLO folder with no image next to them.
-        unreadable: the LabelMe files that cannot be read, relative to the folder.
+        unreadable: the LabelMe or YOLO label files that cannot be read, relative to the folder.
         background: images of a YOLO folder with no label file: background images, imported with no shape.
     """
 

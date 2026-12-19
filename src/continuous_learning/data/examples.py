@@ -266,12 +266,13 @@ def validate_example(data: Any, path: Path) -> Example:
     if len(sha256) != HEX64 or any(char not in "0123456789abcdef" for char in sha256):
         raise ExampleError("sha256", "must be 64 hex digits")
     classes = data.get("classes")
+    fewest = 1 if data.get("type") == DETECTION else 2  # one object to find is enough; one class is not
     if (
         not isinstance(classes, list)
-        or len(classes) < 2
+        or len(classes) < fewest
         or not all(isinstance(item, str) and item for item in classes)
     ):
-        raise ExampleError("classes", "needs at least two names")
+        raise ExampleError("classes", "needs a name" if fewest == 1 else "needs at least two names")
     for key in ("url", "source", "licence_url"):
         if not _text(data, key).startswith("https://"):
             raise ExampleError(key, "must be an https address")

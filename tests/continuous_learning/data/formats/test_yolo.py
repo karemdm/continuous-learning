@@ -24,6 +24,9 @@ def test_the_names_of_a_yaml_come_from_a_list_or_a_map():
     assert parse_yaml_names("names:\n") is None
     assert parse_yaml_names("train: x") is None
     assert parse_yaml_names("names: []") is None
+    assert parse_yaml_names("names: ['a, b', \"c\", d]") == ["a, b", "c", "d"]
+    assert parse_yaml_names("names: {0: Crack, 2: 'Blow, big'}") == ["Crack", "1", "Blow, big"]
+    assert parse_yaml_names("names: {a: Crack}") is None
 
 
 def test_a_line_is_a_box_a_box_with_confidence_a_polygon_or_wrong():
@@ -207,6 +210,18 @@ def test_a_folder_gives_the_images_with_a_label_file(tmp_path, make_image):
     assert [shape.name for shape in a.shapes] == ["Cell"] and a.refused == [SHAPE_KIND]
     assert b.shapes == [] and b.size == SIZE
     assert c.shapes == [] and c.size == SIZE  # no label file: a background image
+
+
+def test_a_polygon_label_file_that_is_not_text_is_named_and_the_folder_is_still_read(tmp_path, make_image):
+    for name in ("a", "b"):
+        make_image(tmp_path / f"{name}.jpg", seed=1, size=SIZE)
+    (tmp_path / "a.txt").write_bytes(b"\xff\xfe\x00bad")
+    (tmp_path / "b.txt").write_text("0 0.1 0.1 0.5 0.1 0.5 0.5\n", encoding="utf-8")
+    scan = scan_yolo_shapes(tmp_path)
+    assert scan.unreadable == ["a.txt"]
+    a, b = scan.images
+    assert (a.shapes, a.refused) == ([], [SHAPE_INVALID])
+    assert len(b.shapes) == 1
 
 
 def test_a_labels_folder_reads_the_images_of_the_images_folder(tmp_path, make_image):

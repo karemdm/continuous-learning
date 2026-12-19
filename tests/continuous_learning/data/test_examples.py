@@ -63,6 +63,16 @@ def test_a_detection_entry_names_two_plain_folders_and_pins_file_names(example_k
     assert raised.value.field == field
 
 
+def test_a_detection_entry_may_have_a_single_class(example_kit):
+    example_kit.build_boxes()
+    path = example_kit.folder / "tiles.json"
+    data = {**json.loads(path.read_text(encoding="utf-8")), "classes": ["tile"]}
+    assert validate_example(data, path).classes == ("tile",)
+    with pytest.raises(ExampleError) as raised:
+        validate_example({**data, "classes": []}, path)
+    assert raised.value.field == "classes"
+
+
 def test_an_example_that_is_not_in_the_catalogue_is_not_found(example_kit):
     with pytest.raises(ExampleNotFound):
         example_kit.build().get("other")

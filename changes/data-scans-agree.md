@@ -1,0 +1,1 @@
+- A YOLO-seg folder with a label file that is not text is still read (the file is listed), a `data.yaml` with quoted commas or an inline map of names is read correctly, and a detection example may have a single class.
