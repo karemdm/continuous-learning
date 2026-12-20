@@ -36,7 +36,7 @@ import numpy as np
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.core.storage import JsonObject, read_json, write_bytes, write_json
 from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.exclusions import excluded_in, exclusion_fingerprint
 from continuous_learning.labeling.classes.label_index import LabelEntry
@@ -317,11 +317,7 @@ def write_head(project_dir: Path, number: int, arrays: dict[str, np.ndarray]) ->
         The file, ``<project>/models/m<number>/head.npz``.
     """
     path = version_dir(project_dir, number) / HEAD_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(HEAD_FILE + ".tmp")
-    with temp.open("wb") as handle:
-        np.savez(handle, allow_pickle=False, **arrays)
-    temp.replace(path)
+    write_bytes(path, lambda handle: np.savez(handle, allow_pickle=False, **arrays))
     return path
 
 

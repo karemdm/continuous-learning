@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation.map_store import (
@@ -33,6 +34,21 @@ def test_a_map_is_written_and_read_back_and_a_damaged_one_reads_none(tmp_path):
     assert read_map(tmp_path, "fp").clustering == "ward:6"
     map_path(tmp_path, "fp").write_bytes(b"not a map")
     assert read_map(tmp_path, "fp") is None
+
+
+def test_a_failed_write_keeps_the_previous_map_and_leaves_no_partial_file(tmp_path, monkeypatch):
+    xy = np.array([[0, 1]], dtype=np.float32)
+    write_map(tmp_path, "fp", StoredMap("old", ["a"], xy, np.array([0]), "umap"))
+
+    def broken(*args, **kwargs):
+        raise OSError("disk error")
+
+    monkeypatch.setattr(np, "savez", broken)
+    with pytest.raises(OSError, match="disk error"):
+        write_map(tmp_path, "fp", StoredMap("new", ["a"], xy, np.array([0]), "umap"))
+    monkeypatch.undo()
+    assert read_map(tmp_path, "fp").key == "old"
+    assert [item.name for item in map_path(tmp_path, "fp").parent.iterdir()] == ["map-fp.npz"]
 
 
 def test_the_points_are_the_active_images_that_have_a_vector(tmp_path):

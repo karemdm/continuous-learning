@@ -32,10 +32,11 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors_install import InstallConsentRequired, MlEnvCreateFailed, MlEnvExternal
+from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.storage import JsonObject
+from continuous_learning.core.storage import FORMAT_VERSION, JsonObject, read_json, read_text, write_json
 from continuous_learning.ml.catalog.extras import removable_packages
 from continuous_learning.ml.core.runner import CREATION_FLAGS
 from continuous_learning.ml.envs.devices import CPU, CUDA, DeviceProbe, Probe
@@ -45,6 +46,7 @@ LOGGER = logging.getLogger(__name__)
 CREATE = "ml_env_create"
 ENV_FOLDER = ("envs", "ml")  # under the home of the application
 STATE_FILE = "state.json"
+STATE_VERSION = 1
 VENV_MARKER = "pyvenv.cfg"
 CREATE_TIMEOUT = 600.0  # seconds ``python -m venv`` may take (it runs ensurepip)
 MANAGED = "managed"
@@ -303,26 +305,45 @@ def read_state(folder: Path) -> EnvState:
     Returns:
         The state; an empty one when the file is missing or damaged.
     """
+    path = folder / STATE_FILE
     try:
-        data = json.loads((folder / STATE_FILE).read_text(encoding="utf-8"))
+        data = read_json(path, STATE_VERSION)
+    except DamagedFile:
+        data = legacy_state(path)
+    except UnsupportedFormatVersion:
+        return EnvState()
+    try:
         extras = tuple(sorted({str(item) for item in data.get("extras", [])}))
         return EnvState(extras=extras, torch_index=str(data.get("torch_index", CPU_INDEX)))
-    except (OSError, ValueError, AttributeError, TypeError):
+    except (AttributeError, TypeError):
         return EnvState()
 
 
+def legacy_state(path: Path) -> JsonObject:
+    """Read a ``state.json`` written before it carried a ``format_version``.
+
+    Args:
+        path: the file.
+
+    Returns:
+        Its content; empty when the file is missing, damaged or not an object.
+    """
+    try:
+        data = json.loads(read_text(path))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def write_state(folder: Path, state: EnvState) -> None:
-    """Write ``state.json`` of the managed environment (through a temporary file).
+    """Write ``state.json`` of the managed environment (atomically).
 
     Args:
         folder: the folder of the environment.
         state: what to record.
     """
-    data = {"extras": sorted(state.extras), "torch_index": state.torch_index}
-    path = folder / STATE_FILE
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    os.replace(temporary, path)
+    data = {FORMAT_VERSION: STATE_VERSION, "extras": sorted(state.extras), "torch_index": state.torch_index}
+    write_json(folder / STATE_FILE, data)
 
 
 def record_extra(folder: Path, extra: str) -> None:
