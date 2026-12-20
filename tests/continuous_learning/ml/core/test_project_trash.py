@@ -4,10 +4,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from continuous_learning.core.errors_projects import CacheBusy, NameTaken, ProjectInList, TrashCopyNotFound
+from continuous_learning.core.errors_projects import (
+    CacheBusy,
+    NameTaken,
+    ProjectInList,
+    TrashCopyNotFound,
+    WriteFailed,
+)
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
-from continuous_learning.ml.core import project_trash
+from continuous_learning.ml.core import project_trash, purge
 from continuous_learning.projects.projects import Projects
 
 IDLE = SimpleNamespace(list=lambda *_: [])
@@ -76,3 +82,13 @@ def test_delete_for_good_waits_for_the_queue_then_removes_the_copy(images):
     assert project_trash.list_trash(root) == [] and not (root / "trash" / copy).exists()
     with pytest.raises(TrashCopyNotFound):
         project_trash.delete_copy(IDLE, root, images, "../projects")
+
+
+def test_a_copy_that_cannot_be_removed_stays_in_the_trash(images, monkeypatch):
+    root = images.projects.workspace.root
+    images.projects.delete(images.projects.create("Held").id)
+    copy = project_trash.list_trash(root)[0].id
+    monkeypatch.setattr(purge.shutil, "rmtree", lambda *_, **__: None)  # a file held open keeps the folder
+    with pytest.raises(WriteFailed):
+        project_trash.delete_copy(IDLE, root, images, copy)
+    assert project_trash.list_trash(root)[0].id == copy

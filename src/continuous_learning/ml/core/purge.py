@@ -20,7 +20,7 @@ import shutil
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_projects import CacheBusy
+from continuous_learning.core.errors_projects import CacheBusy, WriteFailed
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.data.media.image_trash_file import read_trash
 from continuous_learning.data.media.images import Images
@@ -46,6 +46,20 @@ def image_records(images: Images, project_id: str) -> list[ImageRecord]:
         return [*images.load(project_id).values(), *(item.record for item in read_trash(folder).values())]
     except AppError:
         return []
+
+
+def remove_for_good(folder: Path) -> None:
+    """Remove a folder for good, or say that another program keeps it.
+
+    Args:
+        folder: the folder.
+
+    Raises:
+        WriteFailed: if the folder is still there (a file held open by another program).
+    """
+    shutil.rmtree(folder, ignore_errors=True)
+    if folder.exists():
+        raise WriteFailed(folder)
 
 
 def free_store(workspace_root: Path, images: Images) -> list[str]:
@@ -88,6 +102,8 @@ def delete_project(
         ProjectNotFound: if there is no such project.
         ProjectBusy: if the project is marked busy.
         CacheBusy: if ``purge`` is set and a job is queued or running (nothing is deleted then).
+        WriteFailed: if another program keeps a file of the project open; the project stays in the trash
+            and the files of its images stay.
     """
     if not purge:
         images.projects.delete(project_id)
@@ -95,7 +111,7 @@ def delete_project(
     cleanup.ensure_idle(scheduler)
     records = image_records(images, project_id)
     ids = [record.id for record in records]
-    shutil.rmtree(images.projects.delete(project_id), ignore_errors=True)
+    remove_for_good(images.projects.delete(project_id))
     images.free_unlisted(records)
     drop_everywhere(workspace_root, ids)
     drop_patches(workspace_root, ids)

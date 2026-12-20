@@ -338,7 +338,8 @@ def delete_project(
         purge_caches: remove the project for good, with its caches and the weights nothing uses.
 
     Returns:
-        An empty 204 response; 404 ``project_not_found``, 409 ``project_busy`` or ``cache_busy``.
+        An empty 204 response; 404 ``project_not_found``, 409 ``project_busy``, ``cache_busy`` or
+        ``write_failed`` (another program keeps a file of the project open).
     """
     root: Path = request.app.state.workspace.root
     purge.delete_project(scheduler, root, images, families, project_id, purge_caches)

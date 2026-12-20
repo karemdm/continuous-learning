@@ -9,7 +9,6 @@ any more, with their embeddings (``purge.free_store``); both wait until no job i
 
 import json
 import re
-import shutil
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -166,8 +165,9 @@ def delete_copy(scheduler: Scheduler, root: Path, images: Images, copy_id: str) 
     Raises:
         TrashCopyNotFound: if the trash holds no such copy.
         CacheBusy: if a job is queued or running (nothing is deleted then).
+        WriteFailed: if another program keeps a file of the copy open (the copy stays in the trash).
     """
     item = find_copy(root, copy_id)
     cleanup.ensure_idle(scheduler)
-    shutil.rmtree(root / TRASH_FOLDER / item.id, ignore_errors=True)
+    purge.remove_for_good(root / TRASH_FOLDER / item.id)
     purge.free_store(root, images)
