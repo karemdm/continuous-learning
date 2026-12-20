@@ -20,6 +20,9 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
 
+/** How long the strip keeps its room while the next image and its issues are read (it hides after that). */
+const WAIT_MS = 1500;
+
 /** The sentence of each kind of issue, as the API names them (`labeling/checks/issues.py`). */
 export const KIND_TEXT = {
   tiny: "ui.checks.kind.tiny",
@@ -160,6 +163,14 @@ export async function readIssues(s, imageId) {
     return;
   }
   const kept = g.imageId === imageId ? keyOf(g.issues[g.index]) : null;
+  if (g.imageId !== imageId) {
+    // another image: the strip keeps its room until its issues and objects are read, so the image does not jump
+    g.waitUntil = g.imageId !== null && g.shownFor === g.imageId ? Date.now() + WAIT_MS : 0;
+    g.read = null;
+    // the issues of the image before are not about this one (object ids repeat from image to image)
+    g.issues = [];
+    g.ignored = [];
+  }
   g.imageId = imageId;
   const mine = ++g.serial;
   if (imageId === null) {
@@ -180,6 +191,7 @@ export async function readIssues(s, imageId) {
   }
   g.issues = issues.filter((item) => !item.ignored);
   g.ignored = issues.filter((item) => item.ignored);
+  g.read = imageId;
   g.index = Math.max(0, g.issues.findIndex((item) => keyOf(item) === kept));
   paintGeometry(s);
 }
@@ -236,9 +248,13 @@ export function paintGeometry(s) {
   const shown = g.past ? past : open;
   g.index = Math.min(g.index, Math.max(shown.length - 1, 0));
   const issue = shown[g.index];
-  g.element.hidden = (open.length === 0 && past.length === 0) || g.hidden.has(g.imageId);
+  const hide = (open.length === 0 && past.length === 0) || g.hidden.has(g.imageId);
+  const wait = hide && waiting(s);
+  g.element.hidden = hide && !wait;
+  g.element.classList.toggle("is-waiting", wait);
   g.shown = shown;
-  if (g.element.hidden) {
+  g.shownFor = hide ? g.shownFor : g.imageId;
+  if (hide) {
     g.surface.replaceChildren();
     return;
   }
@@ -263,6 +279,31 @@ export function paintGeometry(s) {
   } else {
     g.surface.replaceChildren();
   }
+}
+
+/**
+ * Tell whether the strip keeps its room, empty, for a moment after another image was opened: its issues are not
+ * read yet, or they are and the objects they name are not on screen yet. Hiding it and showing it again would
+ * make the image grow and shrink back. Past `WAIT_MS` it hides anyway (it is drawn again then).
+ * @param {Object} s - the state of the screen.
+ * @returns {boolean} true while it waits.
+ */
+function waiting(s) {
+  const g = s.geometry;
+  const left = (g.waitUntil ?? 0) - Date.now();
+  if (left <= 0 || g.hidden.has(g.imageId)) {
+    g.waitUntil = 0;
+    return false;
+  }
+  const objects = new Set(s.editor.boxes().map((box) => box.id));
+  const pending = [...g.issues, ...g.ignored].some((item) => !objects.has(item.object_id));
+  if (g.read === g.imageId && !(pending && objects.size === 0)) {
+    g.waitUntil = 0;
+    return false;
+  }
+  window.clearTimeout(g.waitTimer);
+  g.waitTimer = window.setTimeout(() => paintGeometry(s), left);
+  return true;
 }
 
 /**

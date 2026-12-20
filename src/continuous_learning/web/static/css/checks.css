@@ -15,6 +15,8 @@
   font-size: var(--text-sm);
 }
 .geo-strip[hidden] { display: none; }
+/* the next image is being read: the strip keeps its room, empty, so the image does not grow and shrink back */
+.geo-strip.is-waiting > * { visibility: hidden; }
 .geo-strip > .icon { flex: none; inline-size: var(--icon-sm); block-size: var(--icon-sm); color: var(--warn); }
 .geo-text { flex: 1 1 16rem; min-inline-size: 0; margin: 0; }
 .geo-actions { display: flex; flex: none; align-items: center; gap: var(--space-1); margin-inline-start: auto; }
