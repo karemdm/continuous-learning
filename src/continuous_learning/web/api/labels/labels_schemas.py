@@ -291,13 +291,17 @@ class ReservePreviewOut(BaseModel):
 
 
 class ReferenceOut(BaseModel):
-    """The reference labels of a project: the evaluation set, what left it and how a person agrees with it."""
+    """The reference labels of a project: the evaluation set, what left it and how a person agrees with it.
+
+    ``floor`` is the least reference images a class needs before the measure shows a number for it.
+    """
 
     total: int
     per_class: dict[str, int]
     seen: int
     paired: int
     agree: int
+    floor: int
 
 
 class ReviewOut(BaseModel):

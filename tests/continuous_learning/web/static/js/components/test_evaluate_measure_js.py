@@ -113,7 +113,7 @@ def test_the_bar_of_a_class_kept_to_measure_fills_to_the_floor_and_warns_below_i
         MODULE,
         """
         const classes = [{ id: "a", name: "A", color: "#ff0000" }, { id: "b", name: "B", color: "#00ff00" }];
-        const drawn = mod.drawReferenceSet({ total: 260, per_class: { a: 250, b: 10 }, paired: 0 }, classes, 20);
+        const drawn = mod.drawReferenceSet({ total: 260, per_class: { a: 250, b: 10 }, paired: 0, floor: 20 }, classes);
         return drawn.querySelectorAll("progress").map((bar) => [bar.className, bar.getAttribute("max"), bar.getAttribute("value"), bar.getAttribute("aria-label")]);
         """,
     )

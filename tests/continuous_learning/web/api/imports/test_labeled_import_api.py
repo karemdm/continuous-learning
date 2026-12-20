@@ -410,6 +410,7 @@ def test_the_default_teaches_ten_per_class_and_keeps_the_rest_as_reference(clien
         "seen": 0,
         "paired": 0,
         "agree": 0,
+        "floor": 10,
     }
 
 

@@ -37,9 +37,6 @@ import { allLeftOut, curvePoints, isUnscored, measureN, measureStatus } from "..
 import { modelsHref, projectHref } from "../shell/routes.js";
 import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, typePath, withTypes } from "../shell/types.js";
 
-/** The least reference images a class needs to be measured (the same floor as the server's). */
-const FLOOR = 10;
-
 /**
  * Read what the page shows.
  * @param {Object} project - the project with its types.
@@ -259,7 +256,7 @@ function mountEvaluate(root, project, data, signal) {
   drawFlaggedReference(flagLine, project);
   const { subtitle, errorsButton, errorsHost, groups, likely, threshold, measure, nextHost } = s;
 
-  const referenceBody = objects ? el("p", { text: t("ui.evaluate.reference.total", { count: data.reference.total, shown: formatNumber(data.reference.total) }) }) : drawReferenceSet(data.reference, project.classes, FLOOR);
+  const referenceBody = objects ? el("p", { text: t("ui.evaluate.reference.total", { count: data.reference.total, shown: formatNumber(data.reference.total) }) }) : drawReferenceSet(data.reference, project.classes);
   const referenceSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-reference-title" }, el("h2", { id: "evaluate-reference-title", text: t(objects ? "ui.evaluate.box.reference_title" : "ui.evaluate.reference.title") }), referenceBody);
   const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null, boxes ? errorsButton : null), ...(options ? [options.element] : []), flagLine, measure);
   const shape = shapes ? shapeCurve(cards, data.current) : null;
