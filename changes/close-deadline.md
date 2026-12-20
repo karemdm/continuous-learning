@@ -1,0 +1,1 @@
+- Stopping the app waits for its Label workers and job lanes together within one deadline, so a learning that can resume goes back to the queue instead of being cut.

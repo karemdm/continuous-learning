@@ -1,6 +1,7 @@
 """The application factory: the workspace is opened on startup and closed (lock released) on shutdown."""
 
 import logging
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
@@ -118,6 +119,7 @@ from continuous_learning.web.guard import LocalOnly
 from continuous_learning.web.headers import SecurityHeaders
 
 LOGGER = logging.getLogger(__name__)
+CLOSE_SECONDS = 30.0  # the close of the server: its warm workers and job lanes all stop within it
 
 
 def count_versions(projects: Projects, project_id: str, annotation_type: str) -> int:
@@ -212,8 +214,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     run on first use, or at start when the server is served) and ``scheduler``. Before the queue starts,
     what the interrupted jobs that do not resume left is removed (``clean_interrupted``) and the queue learns
     how to make again the ones that do (``add_remakes``). On shutdown the running job is asked to cancel (a
-    job that can resume goes back to the queue), the queue stops, and the label index is saved before the
-    lock is released.
+    job that can resume goes back to the queue), the queue and the warm workers stop together within
+    ``CLOSE_SECONDS``, and the label index is saved before the lock is released.
 
     Args:
         app: the application; ``app.state.settings`` tells which workspace to open.
@@ -281,8 +283,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
-            app.state.sam_helpers.shutdown()  # the warm workers of click-to-segment
-            scheduler.shutdown()
+            deadline = time.monotonic() + CLOSE_SECONDS  # one deadline for the whole close
+            scheduler.request_stop()  # the lanes stop while the warm workers of click-to-segment do
+            app.state.sam_helpers.shutdown(deadline)
+            scheduler.shutdown(deadline=deadline)
             labels.flush()
     finally:
         workspace.close()

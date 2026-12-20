@@ -25,8 +25,9 @@ from continuous_learning.core.workspace import workspace_key
 from continuous_learning.ml.core.runner import kill_tree
 
 STOP_PATH = "/api/server/stop"
-# time for the server to end by itself: the open connections of a browser (10 s), then each warm worker of
-# click-to-segment and each lane of the job queue in turn; after it the server and its processes are ended
+# time for the server to end by itself: the open connections of a browser (10 s), then its warm workers of
+# click-to-segment and the lanes of the job queue together (``CLOSE_SECONDS``, 30 s); after it the server
+# and its processes are ended
 WAIT_SECONDS = 60.0
 END_SECONDS = 10.0  # time for the processes to go once they are ended
 POLL_SECONDS = 0.5
