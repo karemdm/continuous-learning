@@ -38,6 +38,17 @@ export const TOOLS = {
 };
 
 /**
+ * Give the tools of a type that the rail lists: none when the type has a single tool, always on (classification
+ * classifies), since a button with nothing to switch only takes room.
+ * @param {string} type - the annotation type.
+ * @returns {Array<Object>} the tools, in the order of the rail.
+ */
+export function railTools(type) {
+  const tools = TOOLS[type] ?? [];
+  return tools.length > 1 ? tools : [];
+}
+
+/**
  * Write the name, caption and state of one button.
  * @param {Map<string, Object>} state - the items by id.
  * @param {Map<string, HTMLElement>} buttons - the buttons by id.

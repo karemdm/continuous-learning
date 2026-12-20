@@ -64,3 +64,14 @@ def test_the_tabs_of_the_label_screen_list_only_panels_that_exist():
     # the tabs are wired inside the whole Label screen, which does not run in Node
     ids = re.findall(r'\{ id: "([a-z]+)", label: "ui\.label\.(?:classes|tab\.[a-z]+)"', read_label_screen())
     assert ids == ["classes", "info"]
+
+
+@needs_node
+def test_the_rail_leaves_out_a_tool_with_nothing_to_switch():
+    shown = dom_run(
+        MODULE,
+        """
+        return Object.fromEntries(["classification", "detection", "anomaly"].map((type) => [type, mod.railTools(type).map((tool) => tool.id)]));
+        """,
+    )
+    assert shown == {"classification": [], "detection": ["select", "box", "pan"], "anomaly": []}
