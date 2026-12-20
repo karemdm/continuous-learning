@@ -10,9 +10,11 @@ import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 
+from continuous_learning.core.storage import write_bytes
 from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
@@ -137,20 +139,25 @@ def write_map(project_dir: Path, extractor_fp: str, stored: StoredMap) -> None:
         extractor_fp: the extractor.
         stored: the map.
     """
-    path = map_path(project_dir, extractor_fp)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_suffix(".part")
-    with part.open("wb") as handle:
-        np.savez(
-            handle,
-            key=np.array(stored.key),
-            ids=np.array(stored.ids),
-            xy=stored.xy.astype(np.float32),
-            cluster=stored.cluster.astype(np.int64),
-            method=np.array(stored.method),
-            clustering=np.array(stored.clustering),
-        )
-    part.replace(path)
+    write_bytes(map_path(project_dir, extractor_fp), lambda handle: save_map(handle, stored))
+
+
+def save_map(handle: BinaryIO, stored: StoredMap) -> None:
+    """Put a map in an open file.
+
+    Args:
+        handle: the file, open for binary writing.
+        stored: the map.
+    """
+    np.savez(
+        handle,
+        key=np.array(stored.key),
+        ids=np.array(stored.ids),
+        xy=stored.xy.astype(np.float32),
+        cluster=stored.cluster.astype(np.int64),
+        method=np.array(stored.method),
+        clustering=np.array(stored.clustering),
+    )
 
 
 def read_map(project_dir: Path, extractor_fp: str) -> StoredMap | None:

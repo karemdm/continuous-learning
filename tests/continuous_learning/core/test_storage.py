@@ -109,6 +109,27 @@ def test_failure_while_writing_the_temp_file_keeps_the_original(tmp_path, monkey
     assert leftovers(tmp_path) == []
 
 
+def test_write_bytes_puts_the_content_in_place_and_leaves_no_temp(tmp_path):
+    target = tmp_path / "sub" / "a.bin"
+    storage.write_bytes(target, lambda handle: handle.write(b"abc"))
+    assert target.read_bytes() == b"abc"
+    assert leftovers(tmp_path / "sub") == []
+
+
+def test_write_bytes_failing_writer_keeps_the_original_and_leaves_no_temp(tmp_path):
+    target = tmp_path / "a.bin"
+    target.write_bytes(b"old")
+
+    def broken(handle):
+        handle.write(b"half")
+        raise ValueError("cannot encode")
+
+    with pytest.raises(ValueError, match="cannot encode"):
+        storage.write_bytes(target, broken)
+    assert target.read_bytes() == b"old"
+    assert leftovers(tmp_path) == []
+
+
 def test_disk_full_becomes_an_app_error(tmp_path, monkeypatch):
     def full(descriptor):
         raise OSError(errno.ENOSPC, "no space")

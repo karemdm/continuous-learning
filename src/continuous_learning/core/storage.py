@@ -22,7 +22,7 @@ import uuid
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from continuous_learning.core.errors_projects import (
     DamagedFile,
@@ -105,6 +105,37 @@ def copy_aside(source: Path, target: Path) -> None:
             temp.unlink()
 
 
+def write_bytes(path: Path, write: Callable[[BinaryIO], object]) -> None:
+    """Write a file atomically: to a temporary file in the same folder, flushed to disk, then moved over it.
+
+    Args:
+        path: the target file; its folder is created when missing.
+        write: puts the content in the open temporary file.
+
+    Raises:
+        DiskFull: if the disk has no space left.
+        WriteFailed: if the target stayed locked by another program through every retry.
+        OSError: for any other failure of the disk.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
+    temp = Path(temp_name)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            write(handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        replace_file(temp, path)
+    except OSError as error:
+        temp.unlink(missing_ok=True)
+        if error.errno == errno.ENOSPC:
+            raise DiskFull(path) from error
+        raise
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+
+
 def write_json(path: Path, data: JsonObject, *, backup: bool = False) -> None:
     """Write a JSON file atomically.
 
@@ -121,26 +152,10 @@ def write_json(path: Path, data: JsonObject, *, backup: bool = False) -> None:
     """
     if type(data.get(FORMAT_VERSION)) is not int:
         raise ValueError(f"{FORMAT_VERSION} is required to write {path}")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
-    descriptor, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
-    temp = Path(temp_name)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
-        if backup and path.is_file():
-            copy_aside(path, backup_of(path))
-        replace_file(temp, path)
-    except OSError as error:
-        temp.unlink(missing_ok=True)
-        if error.errno == errno.ENOSPC:
-            raise DiskFull(path) from error
-        raise
-    except BaseException:
-        temp.unlink(missing_ok=True)
-        raise
+    content = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    if backup and path.is_file():
+        copy_aside(path, backup_of(path))
+    write_bytes(path, lambda handle: handle.write(content))
 
 
 def replace_file(source: Path, target: Path) -> None:

@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import threading
@@ -234,7 +235,16 @@ def test_the_state_is_written_read_and_extended(tmp_path):
     record_extra(tmp_path, "ml")
     record_extra(tmp_path, "ml")
     assert read_state(tmp_path) == EnvState(("ml", "sam"), "cu126")
-    assert not (tmp_path / "state.tmp").exists()
+    assert [item.name for item in tmp_path.iterdir()] == ["state.json"]
+
+
+def test_the_state_carries_a_format_version_and_an_older_file_is_still_read(tmp_path):
+    write_state(tmp_path, EnvState(("sam",), "cu126"))
+    assert json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))["format_version"] == 1
+    (tmp_path / "state.json").write_text('{"extras": ["ml"], "torch_index": "cpu"}', encoding="utf-8")
+    assert read_state(tmp_path) == EnvState(("ml",), "cpu")
+    (tmp_path / "state.json").write_text('{"format_version": 99, "extras": ["ml"]}', encoding="utf-8")
+    assert read_state(tmp_path) == EnvState()
 
 
 def test_the_install_target(tmp_path):
