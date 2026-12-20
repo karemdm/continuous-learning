@@ -68,6 +68,16 @@ def test_a_running_job_that_can_be_made_again_goes_back_to_the_queue_from_the_st
     assert entries["j0001"].resume == Resume("demo", {})
 
 
+def test_a_running_job_a_person_asked_to_cancel_ends_cancelled(path):
+    resume = {"name": "demo", "args": {}}
+    write_json(
+        path, {"format_version": 1, "jobs": [stored_job(1, "running", resume=resume, cancel_requested=True)]}
+    )
+    entries, changed = read_queue(path)
+    job = entries["j0001"].job
+    assert changed and job.state == "cancelled" and job.finished and job.cancel_requested
+
+
 def test_finished_jobs_change_nothing(path):
     write_json(path, {"format_version": 1, "jobs": [stored_job(1, "done")]})
     assert read_queue(path)[1] is False

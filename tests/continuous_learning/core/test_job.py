@@ -17,6 +17,7 @@ def test_a_job_written_to_queue_json_reads_back_the_same_without_its_eta():
         eta_seconds=40,
         device="cpu",
         resumed=1,
+        cancel_requested=True,
     )
     again = Job.from_json(job.to_json())
     assert again == Job(**{**job.__dict__, "eta_seconds": None})

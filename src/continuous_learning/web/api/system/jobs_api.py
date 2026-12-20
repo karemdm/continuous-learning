@@ -38,7 +38,8 @@ class JobOut(BaseModel):
     ``device`` is the device a heavy job runs on (its lane), null for a light job. ``resumed`` counts the
     times the job went back to the queue because the app ended abruptly while it ran (it then went on from
     where it stopped). ``ahead`` (only in ``GET /api/jobs/{id}``) counts the jobs a queued job waits for in
-    its lane: the running one and those queued before it.
+    its lane: the running one and those queued before it. ``cancel_requested`` is true once a person asked to
+    cancel a running job: it is still ``running`` until its next check; screens show it as cancelling.
     """
 
     id: str
@@ -57,6 +58,7 @@ class JobOut(BaseModel):
     error_params: dict[str, str | int | dict[str, str]]
     device: str | None
     resumed: int = 0
+    cancel_requested: bool = False
     ahead: int = 0
 
 
@@ -100,6 +102,7 @@ def job_out(job: Job, ahead: int = 0) -> JobOut:
         error_params=job.error_params,
         device=job.device,
         resumed=job.resumed,
+        cancel_requested=job.cancel_requested,
         ahead=ahead,
     )
 

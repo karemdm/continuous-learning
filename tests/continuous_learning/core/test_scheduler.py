@@ -257,7 +257,9 @@ def test_asking_twice_to_cancel_a_running_job_is_harmless(queue):
     started, gate = threading.Event(), threading.Event()
     job = queue.submit("demo", partial(hold, started, gate))
     assert started.wait(WAIT)
-    assert queue.cancel(job.id).state == "running"
+    assert not queue.get(job.id).cancel_requested
+    asked = queue.cancel(job.id)
+    assert asked.state == "running" and asked.cancel_requested and queue.get(job.id).cancel_requested
     assert queue.cancel(job.id).state == "running"
     gate.set()
     # the job never looked at the flag, so it was not stopped: it finished
