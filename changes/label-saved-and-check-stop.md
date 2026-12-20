@@ -1,0 +1,1 @@
+- Label shows Saved only on an image with a label, and stopping Check labels stays on the image on screen.

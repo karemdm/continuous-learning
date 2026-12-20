@@ -263,11 +263,13 @@ export function enterCheck(s, which) {
 }
 
 /**
- * Leave "Check labels" for the labeled images (the classes chosen stay).
+ * Leave "Check labels" for the labeled images (the classes chosen stay), at the image on screen.
  * @param {Object} s - the state of the screen.
  */
 export function leaveCheck(s) {
-  s.check.screen.chooseReview(s, { segment: "labeled", level: null });
+  const image = s.queue.current();
+  const keep = image ? { id: image.id, index: Math.max(0, s.queue.index()) } : null;
+  s.check.screen.chooseReview(s, { segment: "labeled", level: null }, keep);
   paintCheck(s);
   s.canvas.element.focus({ preventScroll: true });
 }

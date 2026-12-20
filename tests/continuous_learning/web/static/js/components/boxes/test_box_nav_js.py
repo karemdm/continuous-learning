@@ -1,6 +1,8 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
+from continuous_learning.web.pages import STATIC_DIR
+
 MODULE = ("components", "boxes", "box-nav.js")
 
 SCREEN = """
@@ -270,3 +272,17 @@ def test_an_image_gone_from_the_project_leaves_the_list_with_the_whole_message_a
     )
     assert shown["calls"] == [["queue.remove", "i9"], ["queue.select", 1]]
     assert shown["toasts"] == ["ui.label.save.failed"]
+
+
+@needs_node
+def test_saved_shows_only_on_an_image_with_a_label():
+    shown = dom_run(
+        MODULE,
+        """
+        const images = [{}, { boxes: 0, complete: false }, { boxes: 2 }, { masks: 1 }, { complete: true }];
+        return [...images, { absent: 1 }].map(mod.hasLabels);
+        """,
+    )
+    assert shown == [False, False, True, True, True, True]
+    source = (STATIC_DIR / "js" / "components" / "boxes" / "box-nav.js").read_text(encoding="utf-8")
+    assert '=== "saved" && !hasLabels(image)' in source

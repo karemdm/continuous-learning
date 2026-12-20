@@ -33,7 +33,8 @@ import { q } from "./label-state.js";
 export function showImage(s, index, image) {
   showNote(s, null);
   showEmptyState(s, null);
-  q(s, "#label-save").hidden = !image;
+  // nothing is saved before an image is on screen, and "Saved" says nothing on an image nobody labeled yet
+  q(s, "#label-save").hidden = !image || (q(s, "#label-save").dataset.state === "saved" && !image.label);
   q(s, "#label-picker-host").inert = !image;  // no class can be given to an image that is not in the list
   paintQueue(s);
   q(s, "#label-name").textContent = image ? image.name : "";

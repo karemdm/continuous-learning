@@ -71,9 +71,10 @@ export function reviewOf(out) {
  * @param {Object} s - the state of the screen (`createState`).
  * @param {{segment: string|null, level: string|null, status: string|null, includeReference: boolean}} state - the
  *   review filter.
+ * @param {{id: string, index: number}|null} [keep] - the image to open in the new list, else its first.
  */
-export function applyReview(s, state) {
-  const held = showSegment(s, state);
+export function applyReview(s, state, keep = null) {
+  const held = showSegment(s, state, keep);
   if (state.segment !== null) {
     writeSetting(s.segmentKey, state.segment);  // "Show everything" is not a tab: the last tab stays remembered
   }
@@ -223,11 +224,12 @@ export async function createClass(s, name) {
  * Change the review filter from the screen itself (a button of the empty state) as if the person had.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {Object} next - the parts of the review filter to change (`segment`, `level`, `status`, `includeReference`).
+ * @param {{id: string, index: number}|null} [keep] - the image to open in the new list, else its first.
  */
-export function chooseReview(s, next) {
+export function chooseReview(s, next, keep = null) {
   const state = { segment: s.filter.kind === "status" ? statusSegment(s.filter) : s.filter.kind, level: s.filter.level ?? null, status: null, includeReference: s.includeHeld, order: s.order, ...next };
   s.reviewFilter.set(state);
-  applyReview(s, state);
+  applyReview(s, state, keep);
 }
 
 /**

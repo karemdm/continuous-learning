@@ -94,6 +94,9 @@ export function paintSave(s, state, error) {
     return;
   }
   s.retryLast = null;
+  if (state !== "saved") {
+    holder.hidden = false;  // a write of this image: from now on it says how it went
+  }
   holder.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, state === "saved" ? icon("check") : null), el("span", { text: t(`ui.label.save.${state}`) }));
   s.draw?.save.replaceChildren(...(state === "pending" ? [] : [state === "saved" ? icon("check") : el("span", { class: "draw-saving" })]));
   s.draw?.save.setAttribute("data-state", state);
