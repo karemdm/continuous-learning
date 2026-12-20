@@ -175,8 +175,8 @@ def test_the_strip_over_the_image_keeps_one_height_and_one_line():
     css = read_label_css()
     assert "block-size: 36px; min-block-size: 36px; flex-wrap: nowrap; container-type: inline-size;" in css
     assert (
-        "@container (max-width: 900px) { .current-how { display: none; }" in css
-        and ".current-how.current-first, .current-how.current-editing { display: inline; }" in css
+        "@container (max-width: 900px) {\n  .current-how { display: none; }" in css
+        and ".current-how.current-editing, .current-how.current-selected { display: inline; }" in css
     )
     assert ".label-nothing" not in css  # Mark complete is the one button for an image with nothing to find
     box = read_box_screen()

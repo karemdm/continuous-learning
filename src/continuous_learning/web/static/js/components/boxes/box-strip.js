@@ -110,6 +110,8 @@ export function paintStrip(s) {
       el("span", { class: "current-state", text: s.say("ui.boxes.selected") }),
       // the class only: the side panel already lists the size and the source of the shape
       el("span", { class: "class-chip current-chip", style: `--c: ${item?.color ?? "transparent"}` }, item ? classSwatch(item) : null, el("span", { class: "class-chip-name", text: item?.name ?? box.class_id })),
+      // the arrows move the selected shape, so the strip says how to leave it and change image
+      el("span", { class: "muted current-how current-selected", text: t("ui.boxes.selected_keys"), title: t("ui.boxes.selected_keys") }),
     );
     return;
   }
