@@ -746,6 +746,10 @@ def test_the_bound_of_a_checked_sample_follows_the_count_of_wrong_boxes(client, 
     assert client.get(f"{types}/bound", params={"checked": 3, "wrong": 4}).status_code == 422
     flat = f"/api/projects/{pid}/types/nothing/suggestions/bound"
     assert client.get(flat, params={"checked": 3}).json()["code"] == "type_not_available"
+    gone = client.get("/api/projects/nope/types/detection/suggestions/bound", params={"checked": 3})
+    assert gone.status_code == 404 and gone.json()["code"] == "project_not_found"
+    lacking = client.get(f"/api/projects/{pid}/types/segmentation/suggestions/bound", params={"checked": 3})
+    assert lacking.status_code == 404 and lacking.json()["code"] == "type_not_found"
 
 
 def test_accept_likely_is_a_light_job_that_writes_a_batch_and_never_the_uncertain_boxes(
@@ -962,3 +966,13 @@ def test_the_shapes_of_a_class_move_to_another_class(client, pid, ids):
         {"c003": 0, "c004": 1},
         {"c003": 0, "c004": 1},
     )
+
+
+def test_accept_likely_queues_nothing_for_a_missing_project_or_type(client, pid):
+    jobs = client.app.state.scheduler
+    before = len(jobs.list())
+    gone = client.post("/api/projects/nope/types/detection/suggestions/accept-likely", json={})
+    assert gone.status_code == 404 and gone.json()["code"] == "project_not_found"
+    lacking = client.post(f"/api/projects/{pid}/types/segmentation/suggestions/accept-likely", json={})
+    assert lacking.status_code == 404 and lacking.json()["code"] == "type_not_found"
+    assert len(jobs.list()) == before

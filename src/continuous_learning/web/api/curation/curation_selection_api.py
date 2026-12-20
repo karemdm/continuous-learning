@@ -157,8 +157,9 @@ def clear_review(project_id: str, images: ImagesDep) -> JsonObject:
         images: the image store.
 
     Returns:
-        ``{"ids": []}``.
+        ``{"ids": []}``; 404 ``project_not_found``.
     """
+    images.projects.get(project_id)
     write_queue(images.projects.path_of(project_id), [])
     return {"ids": []}
 

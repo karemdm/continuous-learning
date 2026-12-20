@@ -28,7 +28,7 @@ from continuous_learning.labeling.classes.review import ACCEPT, ReviewOp
 from continuous_learning.ml.versions.models import has_version
 from continuous_learning.ml.versions.versions import suggesting_version
 from continuous_learning.projects.project_models import require_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep, SchedulerDep, TasksDep
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, ProjectsDep, SchedulerDep, TasksDep
 from continuous_learning.web.api.labels.labels_schemas import LabelOut
 from continuous_learning.web.api.labels.labels_views import label_out
 from continuous_learning.web.api.labels.mask_suggestions import (
@@ -149,23 +149,28 @@ def get_box_sample(
 
 @router.get(TYPE_PATH + "/suggestions/bound")
 def get_box_bound(
+    project_id: str,
     annotation_type: str,
+    projects: ProjectsDep,
     checked: Annotated[int, Query(ge=1, le=SAMPLE_MAX)],
     wrong: Annotated[int, Query(ge=0, le=SAMPLE_MAX)] = 0,
 ) -> BoxBoundOut:
     """Say how rare the wrong boxes or masks of a batch may still be after a sample was checked.
 
     Args:
+        project_id: the project.
         annotation_type: the annotation type (of boxes, of polygons and masks, or of a class of the image).
+        projects: the project store.
         checked: how many of the sample the person checked.
         wrong: how many of them were wrong (at most ``checked``).
 
     Returns:
         ``k`` for "up to about 1 in k may still be wrong": the rule of three for no wrong one, the Wilson 95%
         bound otherwise. 422 ``type_not_available`` for an unknown type,
-        ``invalid_request`` for ``wrong`` above ``checked``.
+        ``invalid_request`` for ``wrong`` above ``checked``; 404 ``project_not_found`` or ``type_not_found``.
     """
     require_scope_type(annotation_type)
+    require_type(projects.get(project_id), annotation_type)
     if wrong > checked:
         raise InvalidRequest("wrong")
     return BoxBoundOut(checked=checked, wrong=wrong, k=error_bound(checked, wrong) or 1)
@@ -222,10 +227,12 @@ def accept_likely(
         The queued ``box_accept_likely`` (``mask_accept_likely``, ``class_accept_likely``) job; its result has
         ``accepted``, ``images``, ``written`` (each image with the revision the batch left, what
         ``undo-likely`` takes back) and ``skipped`` (images that could not be written, with the reason). 404
-        ``task_not_found`` for a task the project lacks, 422 ``invalid_request`` for a ``job`` without a
-        ``task`` or ``use_as_example`` for a type that is not of boxes.
+        ``project_not_found``, ``type_not_found`` or ``task_not_found`` before anything is queued, 422
+        ``invalid_request`` for a ``job`` without a ``task`` or ``use_as_example`` for a type that is not of
+        boxes.
     """
     require_scope_type(annotation_type)
+    require_type(labels.projects.get(project_id), annotation_type)
     if body.job is not None and body.task is None:
         raise InvalidRequest("job")
     if annotation_type not in BOX_TYPES and body.use_as_example:
