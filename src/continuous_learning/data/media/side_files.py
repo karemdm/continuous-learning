@@ -138,7 +138,22 @@ class SideFile[T]:
         Returns:
             The value; empty when the file is damaged (a write then refuses to replace it).
         """
-        try:
-            return self.spec.parse(read_json(path, self.spec.version))
-        except (AppError, KeyError, TypeError, AttributeError, ValueError):
-            return self.spec.empty()
+        return read_value(path, self.spec)
+
+
+def read_value[T](path: Path, spec: SideFormat[T]) -> T:
+    """Read a side file without a store (for what only has the project folder).
+
+    Args:
+        path: the file.
+        spec: how the file is read.
+
+    Returns:
+        The value; empty when the file is missing, damaged or written by a newer version.
+    """
+    if not path.is_file():
+        return spec.empty()
+    try:
+        return spec.parse(read_json(path, spec.version))
+    except (AppError, KeyError, TypeError, AttributeError, ValueError):
+        return spec.empty()
