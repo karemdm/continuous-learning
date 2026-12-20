@@ -195,6 +195,12 @@ def test_a_run_left_running_when_the_app_closed_is_failed_once(tmp_path):
     assert reconcile_runs(tmp_path, "classification", {"j2"}, "later") == 0
 
 
+def test_a_run_whose_job_is_still_active_when_asked_again_stays_running(tmp_path):
+    RunLog(tmp_path, "j3", {"type": "classification", "state": "running"}).write()
+    assert reconcile_runs(tmp_path, "classification", set(), "now", None, "j3".__eq__) == 0
+    assert list_runs(tmp_path, "classification")[0]["state"] == "running"
+
+
 def test_an_interrupted_run_ends_when_its_job_was_last_written_not_when_it_is_read(tmp_path):
     for job in ("j1", "j2"):
         RunLog(tmp_path, job, {"type": "classification", "state": "running"}).write()

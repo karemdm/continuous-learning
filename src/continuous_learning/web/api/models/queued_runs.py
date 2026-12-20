@@ -7,7 +7,9 @@ queue there; removing it leaves the labels and the suggestions as they are.
 
 from typing import Any
 
-from continuous_learning.core.job import QUEUED, RUNNING, Job
+from continuous_learning.core.errors_jobs import JobNotFound
+from continuous_learning.core.job import ACTIVE_STATES, QUEUED, RUNNING, Job
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.ml.core.train_run import TRAIN
 from continuous_learning.ml.learning.learn import LEARN
 from continuous_learning.ml.versions.versions import FINETUNE_RUN, MEMORY_RUN, TRAIN_ORIGIN
@@ -141,3 +143,19 @@ def live_progress(jobs: list[Job]) -> dict[str, dict[str, Any]]:
         for job in jobs
         if job.state == RUNNING
     }
+
+
+def is_active(scheduler: Scheduler, job_id: str) -> bool:
+    """Tell whether a job is queued or running now.
+
+    Args:
+        scheduler: the job queue.
+        job_id: the job.
+
+    Returns:
+        True while it is queued or running; False when it ended or the queue no longer knows it.
+    """
+    try:
+        return scheduler.get(job_id).state in ACTIVE_STATES
+    except JobNotFound:
+        return False

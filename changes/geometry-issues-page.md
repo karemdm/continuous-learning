@@ -1,0 +1,1 @@
+- The list of geometry issues comes by page, with the counts of every image with issues.

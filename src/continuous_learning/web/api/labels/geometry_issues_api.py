@@ -21,6 +21,7 @@ from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 router = APIRouter(prefix="/api")
 
 PIXELS_MAX = 100_000_000  # the most pixels a tiny island may have; larger is no island
+PAGE_MAX = 500  # the most images of one page of issues
 
 
 class IssueOut(BaseModel):
@@ -49,12 +50,14 @@ class LimitsOut(BaseModel):
 
 
 class GeometryIssuesOut(BaseModel):
-    """The images of a type with geometry issues, the thresholds used and the counts."""
+    """A page of the images of a type with geometry issues, the thresholds used and the counts of all."""
 
     limits: LimitsOut
     images: list[ImageIssuesOut]
     image_count: int
     issue_count: int
+    offset: int
+    limit: int
 
 
 class IgnoreIn(BaseModel):
@@ -116,6 +119,8 @@ def list_geometry_issues(
     include_ignored: bool = False,
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=0, le=PAGE_MAX)] = 100,
 ) -> GeometryIssuesOut:
     """List the geometry issues of the labelled images of an annotation type.
 
@@ -133,9 +138,12 @@ def list_geometry_issues(
         include_ignored: True to list the ignored issues too (each carries ``ignored``).
         task: only the images of this task (404 ``task_not_found``).
         job: only the images of this job of the task, from 1 (404 ``task_job_not_found``); it needs ``task``.
+        offset: how many images with issues to skip.
+        limit: the most images in the page (0 for the counts alone).
 
     Returns:
-        The images with issues, in import order, with the thresholds used and the counts; 404
+        A page of the images with issues, in import order, with the thresholds used and the counts of every
+        image with issues (``image_count``, ``issue_count``); 404
         ``project_not_found`` or ``type_not_found``; 422 for a threshold out of range.
 
     Raises:
@@ -150,18 +158,17 @@ def list_geometry_issues(
         "island_count": island_count,
     }
     limits = chosen_limits(settings.limits(project_id), asked)
-    found = shown_issues(labels, ignores, (project_id, annotation_type), limits, include_ignored)
     only = None if task is None else set(tasks.image_ids(project_id, task, job))
-    images = [
-        ImageIssuesOut(image_id=image_id, issues=[issues_out(item) for item in items])
-        for image_id, items in found.items()
-        if only is None or image_id in only
-    ]
+    found = shown_issues(labels, ignores, (project_id, annotation_type), limits, include_ignored, only)
+    page = list(found.items())[offset : offset + limit]
+    shown = [ImageIssuesOut(image_id=key, issues=[issues_out(item) for item in items]) for key, items in page]
     return GeometryIssuesOut(
         limits=LimitsOut(**asdict(limits)),
-        images=images,
-        image_count=len(images),
-        issue_count=sum(len(item.issues) for item in images),
+        images=shown,
+        image_count=len(found),
+        issue_count=sum(len(items) for items in found.values()),
+        offset=offset,
+        limit=limit,
     )
 
 

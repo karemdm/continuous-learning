@@ -9,6 +9,7 @@ same reference images; a fine-tuned version, a memory version with its head or a
 dense head or a fine-tuned network is exported to ONNX with ``POST .../models/{n}/export``.
 """
 
+from functools import partial
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, status
@@ -67,6 +68,7 @@ from continuous_learning.web.api.models.model_schemas import (
 )
 from continuous_learning.web.api.models.queued_runs import (
     forget_attempt,
+    is_active,
     live_progress,
     old_attempts,
     queued_rows,
@@ -205,15 +207,16 @@ def runs(
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
-    jobs = scheduler.list(project_id)
-    active = {job.id for job in jobs if job.state in ("queued", "running")}
-    ends = {job.id: job.finished for job in jobs if job.finished}
+    with images.projects.lock(project_id):
+        jobs = scheduler.list(project_id)
+        active = {job.id for job in jobs if job.state in ("queued", "running")}
+        ends = {job.id: job.finished for job in jobs if job.finished}
+        rebuild_runs(project_dir, annotation_type, active)
+        still = partial(is_active, scheduler)  # a job queued since the list was read is not interrupted
+        reconcile_runs(project_dir, annotation_type, active, utc_now(), ends, still)
     restarted = {job.id: job.resumed for job in jobs if job.resumed}
     queued_ids = {job.id for job in jobs if job.state == "queued"}
     live = live_progress(jobs)
-    with images.projects.lock(project_id):
-        rebuild_runs(project_dir, annotation_type, active)
-        reconcile_runs(project_dir, annotation_type, active, utc_now(), ends)
     found = list_runs(project_dir, annotation_type)
     old = old_attempts(jobs, found)
     found = [run for run in found if not (run.get("job") in old and run.get("job") in queued_ids)]

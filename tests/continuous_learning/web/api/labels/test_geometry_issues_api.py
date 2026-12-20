@@ -1,11 +1,13 @@
 """Tests of the routes of the geometry checks."""
 
 import base64
+from functools import partial
 
 import numpy as np
 import pytest
 
 from continuous_learning.labeling.shapes.mask_pixels import encode_png
+from continuous_learning.web.api.labels import geometry_issues_api
 
 WAIT = 10
 
@@ -199,3 +201,29 @@ def test_the_issues_follow_the_task_and_job_asked_for(client, pid, ids):
     assert second["image_count"] == 1 and second["images"][0]["image_id"] == ids[2]
     url = f"{base}/types/detection/geometry-issues"
     assert client.get(url, params={"job": 1}).status_code == 422
+
+
+def test_the_issues_come_by_page_with_the_counts_of_all(client, pid, ids):
+    twins = [{"class_id": "c002", "bbox": [0.1, 0.1, 0.4, 0.4]}] * 2
+    for image_id in ids:
+        put_boxes(client, pid, image_id, twins)
+    page = issues(client, pid, offset=1, limit=1)
+    assert [item["image_id"] for item in page["images"]] == [ids[1]]
+    assert page["image_count"] == 3 and page["issue_count"] == 3
+    counts = issues(client, pid, limit=0)
+    assert counts["images"] == [] and counts["image_count"] == 3
+
+
+def record_only(real, asked, *args):
+    asked.append(args[-1])  # the images to look at
+    return real(*args)
+
+
+def test_a_task_limits_the_images_read_not_only_the_answer(client, pid, ids, monkeypatch):
+    base = f"/api/projects/{pid}"
+    task = client.post(f"{base}/tasks/from-images", json={"image_ids": ids[:1]}).json()["id"]
+    asked = []
+    spy = partial(record_only, geometry_issues_api.shown_issues, asked)
+    monkeypatch.setattr(geometry_issues_api, "shown_issues", spy)
+    issues(client, pid, task=task)
+    assert asked == [{ids[0]}]

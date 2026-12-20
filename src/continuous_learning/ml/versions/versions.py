@@ -29,7 +29,7 @@ the step running.
 """
 
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -491,6 +491,7 @@ def reconcile_runs(
     active: Collection[str],
     finished: str,
     ends: Mapping[str, str] | None = None,
+    still_active: Callable[[str], bool] | None = None,
 ) -> int:
     """Mark as failed the runs still ``running`` whose job is no longer running (the app closed meanwhile).
 
@@ -500,6 +501,8 @@ def reconcile_runs(
         active: the ids of the jobs queued or running now (a job that resumes after a restart is queued).
         finished: the time written as the end of a run whose job is not in ``ends``.
         ends: job id to the time its job ended (an interrupted job: the last time it was written).
+        still_active: asked again, after the runs are read, about a job not in ``active`` (one submitted
+            since ``active`` was read has written its run by now); None asks nothing.
 
     Returns:
         How many runs were rewritten.
@@ -507,7 +510,9 @@ def reconcile_runs(
     stale = [
         run
         for run in list_runs(project_dir, annotation_type)
-        if run.get("state") == RUNNING and str(run.get("job")) not in active
+        if run.get("state") == RUNNING
+        and str(run.get("job")) not in active
+        and not (still_active is not None and still_active(str(run.get("job"))))
     ]
     for run in stale:
         job = str(run["job"])
