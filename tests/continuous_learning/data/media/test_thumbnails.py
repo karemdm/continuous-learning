@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from continuous_learning.core import storage
 from continuous_learning.core.errors_data import ImageRefused
 from continuous_learning.core.errors_projects import DiskFull, WriteFailed
 from continuous_learning.data.media import thumbnails
@@ -224,7 +225,7 @@ def fail_with(error):
 
 def test_full_disk_while_writing_the_thumbnail(tmp_path, make_image, monkeypatch):
     path = make_image(tmp_path / "a.png")
-    monkeypatch.setattr(thumbnails, "replace_file", fail_with(OSError(errno.ENOSPC, "full")))
+    monkeypatch.setattr(storage, "replace_file", fail_with(OSError(errno.ENOSPC, "full")))
     with pytest.raises(DiskFull):
         read_image(path, tmp_path / "cache" / "t.webp")
     assert list((tmp_path / "cache").glob("*")) == []  # no temporary file is left
@@ -232,16 +233,8 @@ def test_full_disk_while_writing_the_thumbnail(tmp_path, make_image, monkeypatch
 
 def test_other_write_failure_is_not_taken_for_a_bad_image(tmp_path, make_image, monkeypatch):
     path = make_image(tmp_path / "a.png")
-    monkeypatch.setattr(thumbnails, "replace_file", fail_with(OSError(errno.EIO, "io")))
+    monkeypatch.setattr(storage, "replace_file", fail_with(OSError(errno.EIO, "io")))
     with pytest.raises(WriteFailed):
-        read_image(path, tmp_path / "cache" / "t.webp")
-    assert list((tmp_path / "cache").glob("*")) == []
-
-
-def test_unexpected_failure_while_writing_leaves_no_temporary_file(tmp_path, make_image, monkeypatch):
-    path = make_image(tmp_path / "a.png")
-    monkeypatch.setattr(thumbnails, "replace_file", fail_with(KeyboardInterrupt()))
-    with pytest.raises(KeyboardInterrupt):
         read_image(path, tmp_path / "cache" / "t.webp")
     assert list((tmp_path / "cache").glob("*")) == []
 

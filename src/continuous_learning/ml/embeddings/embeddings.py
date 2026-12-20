@@ -21,9 +21,7 @@ folder at once. ``missing(ids)`` tells what is left to compute, which makes ever
 
 import json
 import logging
-import os
 import secrets
-import tempfile
 import threading
 import time
 from collections.abc import Iterable, Sequence
@@ -34,7 +32,7 @@ from typing import Any
 import numpy as np
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
+from continuous_learning.core.storage import JsonObject, read_json, write_bytes, write_json
 
 LOGGER = logging.getLogger(__name__)
 
@@ -183,17 +181,7 @@ class EmbeddingStore:
         self.folder.mkdir(parents=True, exist_ok=True)
         name = f"s{time.time_ns():020d}{secrets.token_hex(4)}"
         target = self.folder / f"{name}.npy"
-        descriptor, temp_name = tempfile.mkstemp(dir=self.folder, prefix=f"{name}.", suffix=".tmp")
-        temp = Path(temp_name)
-        try:
-            with os.fdopen(descriptor, "wb") as handle:
-                np.save(handle, matrix)
-                handle.flush()
-                os.fsync(handle.fileno())
-            replace_file(temp, target)
-        except BaseException:
-            temp.unlink(missing_ok=True)
-            raise
+        write_bytes(target, lambda handle: np.save(handle, matrix))
         commit = self.folder / f"{name}.json"
         write_json(commit, {"format_version": FORMAT_VERSION, "ids": list(ids), "dim": int(matrix.shape[1])})
         return commit

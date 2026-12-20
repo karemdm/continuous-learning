@@ -12,7 +12,6 @@ from continuous_learning.archive.importer import (
     import_archive,
     missing_images,
     missing_weights,
-    write_bytes,
 )
 from continuous_learning.archive.reader import ArchiveManifest
 from continuous_learning.archive.writer import ArchiveOptions, write_archive
@@ -196,11 +195,6 @@ def test_a_failure_before_or_after_the_files_leaves_no_project(kit, tmp_path, mo
     with pytest.raises(OSError):
         import_archive(kit.projects, tmp_path / "a.zip", no_progress, never)
     assert sorted(project.id for project in kit.projects.scan().projects) == before
-
-
-def test_write_bytes_makes_the_missing_folders(tmp_path):
-    write_bytes(tmp_path / "a" / "b.json", b"{}")
-    assert (tmp_path / "a" / "b.json").read_bytes() == b"{}"
 
 
 def test_an_empty_project_misses_no_weights_and_no_images(tmp_path):

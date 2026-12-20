@@ -105,12 +105,12 @@ def copy_aside(source: Path, target: Path) -> None:
             temp.unlink()
 
 
-def write_bytes(path: Path, write: Callable[[BinaryIO], object]) -> None:
+def write_bytes(path: Path, content: bytes | Callable[[BinaryIO], object]) -> None:
     """Write a file atomically: to a temporary file in the same folder, flushed to disk, then moved over it.
 
     Args:
         path: the target file; its folder is created when missing.
-        write: puts the content in the open temporary file.
+        content: the bytes, or a function that puts them in the open temporary file.
 
     Raises:
         DiskFull: if the disk has no space left.
@@ -122,7 +122,10 @@ def write_bytes(path: Path, write: Callable[[BinaryIO], object]) -> None:
     temp = Path(temp_name)
     try:
         with os.fdopen(descriptor, "wb") as handle:
-            write(handle)
+            if isinstance(content, bytes):
+                handle.write(content)
+            else:
+                content(handle)
             handle.flush()
             os.fsync(handle.fileno())
         replace_file(temp, path)
@@ -155,7 +158,7 @@ def write_json(path: Path, data: JsonObject, *, backup: bool = False) -> None:
     content = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if backup and path.is_file():
         copy_aside(path, backup_of(path))
-    write_bytes(path, lambda handle: handle.write(content))
+    write_bytes(path, content)
 
 
 def replace_file(source: Path, target: Path) -> None:
