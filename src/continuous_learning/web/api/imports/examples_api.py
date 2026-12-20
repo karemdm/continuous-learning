@@ -9,6 +9,7 @@ folder (the labelled import), for detection one class per object name of the Pas
 import). In both, the images of ``_unlabeled`` come in with no label.
 """
 
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -325,6 +326,7 @@ def create_example_project(
     Raises:
         ExampleNotFound: (404) if there is no such example.
         ExampleNotDownloaded: (409) if its images were not downloaded.
+        AppError: whatever stops the import from being queued; the new project is removed then.
     """
     example = examples.get(example_id)
     root = workspace_root(request)
@@ -335,5 +337,10 @@ def create_example_project(
     project = projects.create(free_name(projects, (body.name or shown).strip()), "", types=[kind])
     start = import_boxes if kind == DETECTION else import_classes
     stores = Stores(scheduler, images, labels, classes)
-    job = start(stores, project.id, folder_of(root, example), example, tasks.target(project.id, None, None))
+    folder = folder_of(root, example)
+    try:
+        job = start(stores, project.id, folder, example, tasks.target(project.id, None, None))
+    except Exception:  # no import was queued: the new project goes, so no empty project is left behind
+        shutil.rmtree(projects.delete(project.id), ignore_errors=True)
+        raise
     return ExampleProjectOut(project=project_out(project), job=job_out(job))
