@@ -6,7 +6,8 @@ left out), how many of them are active, and whether it was drawn on the layout o
 ``POST`` saves one from ids or a cluster of the map, with an outline drawn in the browser (or none, for a hull
 made later); ``PATCH`` renames, recolours or reshapes it (a new outline comes with the images it holds now);
 ``DELETE`` removes only the region and gives it back so the screen can offer to undo; ``POST .../restore``
-puts it back with its id. No route touches an image or a tag.
+puts it back with its id. No route touches an image or a tag. Each change of the regions file holds the
+project lock, so requests made at the same time keep each other's regions and ids.
 """
 
 from typing import Any
@@ -125,7 +126,8 @@ def save_region(
     kind = body.annotation_type or default_type(images.projects.get(project_id))
     ids = selected_ids(images, labels, tasks, project_id, kind, body.ids, body.cluster, body.task)
     folder = images.projects.path_of(project_id)
-    region = new_region(folder, body.name, body.color, body.task, body.shape, body.layout, ids)
+    with images.projects.lock(project_id):
+        region = new_region(folder, body.name, body.color, body.task, body.shape, body.layout, ids)
     return region_out(region, images, project_id, current_layout(images, project_id))
 
 
@@ -144,7 +146,8 @@ def edit_region(project_id: str, region_id: str, body: RegionPatch, images: Imag
     """
     images.projects.get(project_id)
     changes = body.model_dump(exclude_unset=True)
-    region = change_region(images.projects.path_of(project_id), region_id, changes)
+    with images.projects.lock(project_id):
+        region = change_region(images.projects.path_of(project_id), region_id, changes)
     return region_out(region, images, project_id, current_layout(images, project_id))
 
 
@@ -161,7 +164,8 @@ def delete_region(project_id: str, region_id: str, images: ImagesDep) -> JsonObj
         The region that was deleted, to put it back with ``.../restore``; 404 ``region_not_found``.
     """
     images.projects.get(project_id)
-    return remove_region(images.projects.path_of(project_id), region_id)
+    with images.projects.lock(project_id):
+        return remove_region(images.projects.path_of(project_id), region_id)
 
 
 @router.post("/projects/{project_id}/curation/regions/restore", status_code=201)
@@ -177,5 +181,6 @@ def restore_region(project_id: str, body: dict[str, Any], images: ImagesDep) -> 
         The region (201); 422 ``invalid_request`` when a field is not valid or the id is in use.
     """
     images.projects.get(project_id)
-    region = put_back(images.projects.path_of(project_id), body)
+    with images.projects.lock(project_id):
+        region = put_back(images.projects.path_of(project_id), body)
     return region_out(region, images, project_id, current_layout(images, project_id))

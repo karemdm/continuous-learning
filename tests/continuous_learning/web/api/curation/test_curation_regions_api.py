@@ -1,5 +1,7 @@
 """Tests of the region routes of Curation."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 import pytest
 
@@ -7,6 +9,7 @@ from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 WAIT = 10
+PARALLEL = 16
 LASSO = {"kind": "lasso", "points": [[-1, -1], [1, -1], [0, 1]]}
 
 
@@ -106,3 +109,12 @@ def test_a_region_knows_whether_it_was_drawn_on_the_layout_of_now(client, pid, i
     assert fresh["fresh"] is True and stale["fresh"] is False
     redrawn = client.patch(f"{url}/{stale['id']}", json={"shape": LASSO, "layout": layout}).json()
     assert redrawn["fresh"] is True
+
+
+def test_regions_saved_in_parallel_are_all_kept_with_their_own_ids(client, pid, ids):
+    url = f"/api/projects/{pid}/curation/regions"
+    with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
+        answers = list(pool.map(lambda _: client.post(url, json={"ids": ids[:1]}), range(PARALLEL)))
+    assert all(answer.status_code == 201 for answer in answers)
+    saved = regions(client, pid)["regions"]
+    assert len(saved) == PARALLEL and len({item["id"] for item in saved}) == PARALLEL

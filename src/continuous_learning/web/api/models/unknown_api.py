@@ -67,5 +67,6 @@ def ignore_unknown(
     known = images.load(project_id)
     chosen = {image_id for image_id in body.image_ids if image_id in known}
     folder = images.projects.path_of(project_id)
-    (unignore if body.undo else ignore)(folder, chosen)
+    with images.projects.lock(project_id):
+        (unignore if body.undo else ignore)(folder, chosen)
     return {"image_ids": sorted(chosen)}
