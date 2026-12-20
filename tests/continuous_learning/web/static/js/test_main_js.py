@@ -24,7 +24,7 @@ def test_the_data_area_is_drawn_from_its_own_template_and_stylesheet(client):
 def test_the_label_area_is_drawn_from_its_own_template(client):
     router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
     assert 'label: "view-label"' in router and "showLabel(" in router
-    assert "view-soon" in client.get("/").text  # the placeholder stays for areas without a screen
+    assert "view-soon" not in client.get("/").text  # every section has its own screen
 
 
 def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_progress():

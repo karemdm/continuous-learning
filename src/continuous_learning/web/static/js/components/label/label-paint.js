@@ -53,7 +53,7 @@ export function paintSave(s, state, error) {
     const action = canRetry(error)
       ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.retry"), onclick: () => s.retryLast?.() })
       : gone
-        ? el("a", { class: "btn btn-secondary", href: "#/projects", text: t("ui.soon.go_projects"), onclick: () => setCurrentProject(null) })
+        ? el("a", { class: "btn btn-secondary", href: "#/projects", text: t("ui.nav.go_projects"), onclick: () => setCurrentProject(null) })
         : null;
     box.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text }), ...(action ? [action] : []));
   } else {
