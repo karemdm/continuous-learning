@@ -45,9 +45,6 @@ SHAPE_KINDS: frozenset[str] = frozenset({POLYGON, MASK})
 HOLES_MAX = 500  # holes of one polygon
 
 
-TOLERANCE_MAX = 20.0  # pixels: the largest tolerance a request may ask for
-
-
 @dataclass(frozen=True)
 class ShapeInput:
     """A polygon or a mask as the client sends it.
@@ -344,28 +341,6 @@ def mask_paths(objects: Sequence[JsonObject]) -> set[str]:
         if isinstance(origin, dict) and isinstance(origin.get("png"), str):
             found.add(str(origin["png"]))
     return found
-
-
-def kept_shape(item: JsonObject) -> ShapeInput:
-    """Give a stored polygon or mask as the client would send it unchanged.
-
-    Args:
-        item: a stored object of kind ``polygon`` or ``mask``.
-
-    Returns:
-        The input: the vertices of a polygon, no pixels for a mask (its file stays).
-    """
-    kind = str(item.get("kind"))
-    if kind == POLYGON:
-        return ShapeInput(
-            str(item["id"]),
-            str(item["class"]),
-            kind,
-            points=item.get("points"),
-            holes=item.get("holes", ()),
-            flags=flags_of(item),
-        )
-    return ShapeInput(str(item["id"]), str(item["class"]), kind)
 
 
 def shape_signature(objects: Sequence[JsonObject]) -> tuple[tuple[str, str, str], ...]:

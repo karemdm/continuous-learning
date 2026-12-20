@@ -1,4 +1,4 @@
-"""The polygons and masks of an image: setting them, converting them and the dataset view."""
+"""The polygons and masks of an image: setting them and the dataset view."""
 
 from collections.abc import Sequence
 from dataclasses import replace
@@ -20,7 +20,6 @@ from continuous_learning.labeling.classes.records import LabelFile, LabelRecord,
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.shapes.geometry import (
     Mask,
-    mask_to_polygons,
     polygon_to_mask,
 )
 from continuous_learning.labeling.shapes.mask_files import resolve, write_mask
@@ -32,7 +31,6 @@ from continuous_learning.labeling.shapes.shapes import (
     ShapeInput,
     as_imported,
     class_map,
-    kept_shape,
     merge_shapes,
     polygon_of,
     shape_dataset_item,
@@ -42,7 +40,7 @@ from continuous_learning.projects.project_models import SEGMENTATION, require_ty
 
 
 class ShapeLabels(LabelStore):
-    """The polygons and masks of an image: setting them, converting them and the dataset view."""
+    """The polygons and masks of an image: setting them and the dataset view."""
 
     def set_shapes(
         self,
@@ -94,85 +92,6 @@ class ShapeLabels(LabelStore):
         """
         with self.projects.lock(project_id):
             return self._write_shapes(project_id, image_id, shapes, rev, annotation_type, complete, absent)
-
-    def convert_shape(
-        self,
-        project_id: str,
-        image_id: str,
-        object_id: str,
-        rev: int,
-        to: str,
-        *,
-        annotation_type: str,
-        tolerance: float | None = None,
-    ) -> LabelRecord:
-        """Turn a polygon into a mask, or a mask into polygons, keeping its class, place and provenance rule.
-
-        A mask of several parts (pixels joined by a side) gives one polygon per part: the largest keeps the
-        id, the others are new objects right after it. The change is an edit of the geometry (``confirmed`` or
-        ``accepted_batch`` becomes ``corrected``).
-
-        Args:
-            project_id: the project id.
-            image_id: the image id.
-            object_id: the id of the polygon or mask.
-            rev: the revision of the label in the annotation type that the client saw.
-            to: ``mask`` or ``polygon``.
-            annotation_type: the annotation type; its label must be a set of polygons and masks.
-            tolerance: for a mask, how far (in pixels) a vertex may be left out of the outline; None for a
-                tolerance by the size of each ring (``mask_to_polygons``).
-
-        Returns:
-            The label as written; the same label when the object is already of that kind.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            TypeNotFound: if the project does not have the annotation type.
-            TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
-            ImageNotFound: if the project does not list the image.
-            InvalidRequest: if ``to`` is not a kind of shape, or the image has no such object.
-            LabelConflict: if ``rev`` is not the current revision.
-            DamagedFile: if the label file or the mask file cannot be read.
-            WriteFailed: if a file stays locked by another program.
-            DiskFull: if the disk has no space left.
-        """
-        if to not in SHAPE_KINDS:
-            raise InvalidRequest("to")
-        with self.projects.lock(project_id):
-            require_type(self.projects.get(project_id), annotation_type)
-            ensure_shape_type(annotation_type)
-            record = self.images.load(project_id).get(image_id)
-            if record is None:
-                raise ImageNotFound(image_id)
-            _, current = self._checked(project_id, image_id, annotation_type, rev)
-            shapes = [item for item in current.objects if item.get("kind") in SHAPE_KINDS]
-            target = next((item for item in shapes if item.get("id") == object_id), None)
-            if target is None:
-                raise InvalidRequest("object_id")
-            if target.get("kind") == to:
-                return current
-            incoming: list[ShapeInput] = []
-            for item in shapes:
-                if item is not target:
-                    incoming.append(kept_shape(item))
-                elif to == MASK:
-                    pixels = polygon_to_mask(polygon_of(item), record.width, record.height)
-                    incoming.append(ShapeInput(object_id, str(item["class"]), MASK, mask=pixels))
-                else:
-                    pixels = self._mask_pixels(project_id, image_id, item, record.width, record.height)
-                    for number, polygon in enumerate(mask_to_polygons(pixels, tolerance)):
-                        incoming.append(
-                            ShapeInput(
-                                object_id if number == 0 else None,
-                                str(item["class"]),
-                                POLYGON,
-                                points=polygon.points,
-                                holes=polygon.holes,
-                            )
-                        )
-            return self._write_shapes(
-                project_id, image_id, incoming, rev, annotation_type, current.complete, current.absent
-            )
 
     def mask_file(self, project_id: str, image_id: str, object_id: str, *, annotation_type: str) -> Path:
         """Give the PNG file of a mask of the label of an image (a reference is never served).

@@ -77,12 +77,6 @@ def test_polygons_and_masks_are_saved_served_counted_and_converted(client, pid, 
     summary = client.get(f"{url}/summary").json()
     assert summary["boxes_per_class"] == {"c003": 0, "c004": 1, "c005": 0, "c006": 0}
     assert summary["status"]["complete"] == 1
-    converted = client.post(f"{url}/{ids[0]}/shapes/o2/convert", json={"rev": 2, "to": "polygon"})
-    assert converted.status_code == 200 and converted.json()["objects"][0]["kind"] == "polygon"
-    stale = client.post(f"{url}/{ids[0]}/shapes/o2/convert", json={"rev": 2, "to": "mask"})
-    assert stale.status_code == 409 and stale.json()["params"]["current"]["type"] == "segmentation"
-    too_far = client.post(f"{url}/{ids[0]}/shapes/o2/convert", json={"rev": 3, "to": "mask", "tolerance": 99})
-    assert too_far.status_code == 422
 
 
 def test_semantic_regions_are_read_per_class(client, pid, ids, masks):

@@ -1,5 +1,6 @@
 import dataclasses
 import inspect
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -60,6 +61,19 @@ def test_interactive_docs_are_off_and_the_schema_is_under_api(client):
     schema = client.get("/api/openapi.json")
     assert schema.status_code == 200
     assert "/api/health" in schema.json()["paths"]
+
+
+def test_the_schema_is_built_without_a_duplicate_operation_id(app):
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        schema = app.openapi()
+    assert not [str(item.message) for item in caught if "Duplicate Operation ID" in str(item.message)]
+    assert "head" not in schema["paths"]["/api/images/{image_id}/thumb"]
+
+
+def test_the_image_files_answer_head_as_well_as_get(client):
+    for name in ("thumb", "file", "view"):
+        assert client.head(f"/api/images/{'f' * 16}/{name}").status_code == 404
 
 
 def test_spooled_uploads_of_a_stopped_run_are_removed_on_startup(app, settings):

@@ -20,9 +20,8 @@ from continuous_learning.core.errors_projects import (
 )
 from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.shapes.geometry import polygon_to_mask
-from continuous_learning.labeling.shapes.mask_pixels import iou, mask_name
-from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput, polygon_of
+from continuous_learning.labeling.shapes.mask_pixels import mask_name
+from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.projects.image_records import ImageRecord
 
 
@@ -146,36 +145,6 @@ def test_a_changed_mask_replaces_its_file_and_the_backup_keeps_its_own(labels, s
     restored = fresh.get(pid, ids[0], annotation_type=SEGMENTATION)
     assert restored.rev == 2
     assert fresh.mask_file(pid, ids[0], "o1", annotation_type=SEGMENTATION).name == mask_name("o1", second)
-
-
-def test_convert_turns_a_polygon_into_a_mask_and_back(labels, shapes_project):
-    pid, ids = shapes_project
-    made = [ShapeInput(None, "c002", POLYGON, points=TRIANGLE, source="confirmed")]
-    polygon = labels.set_shapes(pid, ids[0], made, 0, annotation_type=SEGMENTATION).objects[0]
-    as_mask = labels.convert_shape(pid, ids[0], "o1", 1, "mask", annotation_type=SEGMENTATION)
-    assert as_mask.objects[0]["kind"] == "mask" and as_mask.objects[0]["source"] == "corrected"
-    assert labels.convert_shape(pid, ids[0], "o1", 2, "mask", annotation_type=SEGMENTATION) == as_mask
-    back = labels.convert_shape(pid, ids[0], "o1", 2, "polygon", annotation_type=SEGMENTATION, tolerance=0)
-    painted = polygon_to_mask(polygon_of(back.objects[0]), 40, 30)
-    assert iou(painted, polygon_to_mask(polygon_of(polygon), 40, 30)) > 0.98
-    assert len(mask_files_of(labels, pid, ids[0])) == 1  # the backup of the label points at the mask
-    with pytest.raises(InvalidRequest):
-        labels.convert_shape(pid, ids[0], "o9", 3, "mask", annotation_type=SEGMENTATION)
-    with pytest.raises(InvalidRequest):
-        labels.convert_shape(pid, ids[0], "o1", 3, "box", annotation_type=SEGMENTATION)
-    with pytest.raises(ImageNotFound):
-        labels.convert_shape(pid, "f" * 16, "o1", 3, "mask", annotation_type=SEGMENTATION)
-
-
-def test_a_mask_of_two_parts_becomes_two_polygons(labels, shapes_project):
-    pid, ids = shapes_project
-    pixels = block_mask(0, 0, 5, 5) | block_mask(10, 10, 25, 30)
-    labels.set_shapes(
-        pid, ids[0], [ShapeInput(None, "c004", MASK, mask=pixels)], 0, annotation_type=SEGMENTATION
-    )
-    split = labels.convert_shape(pid, ids[0], "o1", 1, "polygon", annotation_type=SEGMENTATION)
-    assert [item["id"] for item in split.objects] == ["o1", "o2"]
-    assert [item["kind"] for item in split.objects] == ["polygon", "polygon"]
 
 
 def test_semantic_regions_are_the_union_per_class_with_the_later_one_on_top(labels, shapes_project):

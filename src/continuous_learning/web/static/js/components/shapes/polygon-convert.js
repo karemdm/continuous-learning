@@ -10,7 +10,7 @@ import { bitsFrom } from "./mask-pixels.js";
 
 /** The tolerance of the slider of a traced polygon that does not carry its own, in pixels. */
 export const TOLERANCE_DEFAULT = 0.5;
-/** The largest tolerance of the slider, in pixels (`TOLERANCE_MAX` on the server). */
+/** The largest tolerance of the slider, in pixels. */
 export const TOLERANCE_MAX = 20;
 /** The step of the slider, in pixels. */
 export const TOLERANCE_STEP = 0.5;
