@@ -587,3 +587,20 @@ def test_free_orphans_deletes_only_the_files_no_project_lists(store, projects, p
     assert store.free_orphans() == [own.id] and log == [[own.id]]
     assert not store.original_path(own.id, own.extension).exists() and not store.thumb_path(own.id).exists()
     assert store.original_path(shared.id, shared.extension).is_file() and stray.read_text() == "kept"
+
+
+def test_remove_forgets_the_tags_marks_notes_and_ignores_of_the_image(store, pid, src, make_image):
+    for n in range(2):
+        make_image(src / f"{n}.png", seed=n)
+    import_files(store, pid, src)
+    gone, kept = list(store.load(pid))
+    for image_id in (gone, kept):
+        store.tags.add(pid, [image_id], "sunny")
+        store.marks.flag(pid, [image_id], "blurred")
+        store.notes.add(pid, image_id, "detection", "check the edge")
+        store.geometry_ignores.ignore(pid, "detection", image_id, "o1")
+    store.remove(pid, [gone])
+    assert store.tags.of_images(pid) == {kept: ["sunny"]}
+    assert list(store.marks.flags(pid)) == [kept]
+    assert list(store.notes.open_images(pid, "detection")) == [kept]
+    assert list(store.geometry_ignores.ignored(pid, "detection")) == [kept]

@@ -9,8 +9,12 @@ from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_projects import DamagedFile, ProjectBusy
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.media.exclusions import Exclusions
+from continuous_learning.data.media.geometry_ignores import GeometryIgnores
+from continuous_learning.data.media.image_marks import ImageMarks
+from continuous_learning.data.media.image_notes import ImageNotes
 from continuous_learning.data.media.image_trash_file import TRASH_FILE, read_trash
 from continuous_learning.data.media.store_sweep import unlisted
+from continuous_learning.data.media.tags import Tags
 from continuous_learning.data.media.thumbnails import read_image, thumb_name
 from continuous_learning.projects.image_records import (
     FORMAT_VERSION,
@@ -29,7 +33,11 @@ from continuous_learning.projects.projects import Projects
 
 
 class ImageStore:
-    """The store of the images: the index of a project, the paths of the files, listing and removal."""
+    """The store of the images: the index of a project, the paths of the files, listing and removal.
+
+    It also holds the side files kept per image (the hidden images, tags, marks, notes and geometry ignores),
+    and is where each one is told when images are deleted for good.
+    """
 
     def __init__(self, projects: Projects) -> None:
         self.projects = projects
@@ -37,7 +45,12 @@ class ImageStore:
         self._active: set[str] = set()
         self._cache: dict[str, tuple[tuple[int, int], dict[str, ImageRecord]]] = {}
         self.exclusions = Exclusions(projects)
-        self._removal_listeners: list[RemovalListener] = [self.exclusions.discard]
+        self.tags = Tags(projects)
+        self.marks = ImageMarks(projects)
+        self.notes = ImageNotes(projects)
+        self.geometry_ignores = GeometryIgnores(projects)
+        side_files = (self.exclusions, self.tags, self.marks, self.notes, self.geometry_ignores)
+        self._removal_listeners: list[RemovalListener] = [store.discard for store in side_files]
         self._free_listeners: list[FreeListener] = []
 
     def add_free_listener(self, listener: FreeListener) -> None:

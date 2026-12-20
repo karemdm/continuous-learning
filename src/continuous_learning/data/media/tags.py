@@ -14,15 +14,12 @@ again, and so does an image imported again, whose id is the hash of its bytes); 
 them (``discard``, a removal listener).
 """
 
-import threading
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import Path
 
-from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import TagNameEmpty, TagNameSeparator, TagNameTooLong, TagNotFound
-from continuous_learning.core.storage import read_json, write_json
-from continuous_learning.data.media.side_files import refuse_unreadable
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.media.side_files import SideFile, SideFormat
 from continuous_learning.projects.projects import Projects
 
 TAGS_FILE = "tags.json"
@@ -85,8 +82,7 @@ class Tags:
 
     def __init__(self, projects: Projects) -> None:
         self.projects = projects
-        self._guard = threading.Lock()
-        self._cache: dict[str, tuple[tuple[int, int], TagFile]] = {}
+        self._file = SideFile(projects, TAG_FORMAT)
 
     def counts(self, project_id: str) -> list[tuple[str, int]]:
         """List the tags of a project with how many images have each.
@@ -97,7 +93,7 @@ class Tags:
         Returns:
             ``(name, images)`` pairs, sorted by name without regard to case.
         """
-        found = self._load(project_id)
+        found = self._file.load(project_id)
         counts: dict[str, int] = dict.fromkeys(found.names, 0)
         for keys in found.images.values():
             for key in keys:
@@ -115,7 +111,7 @@ class Tags:
         Returns:
             The names, sorted without regard to case, by image id.
         """
-        found = self._load(project_id)
+        found = self._file.load(project_id)
         return {
             image: sorted((found.names.get(key, key) for key in keys), key=tag_key)
             for image, keys in found.images.items()
@@ -133,7 +129,7 @@ class Tags:
             The image ids.
         """
         wanted = {tag_key(" ".join(text.split())) for text in texts}
-        found = self._load(project_id)
+        found = self._file.load(project_id)
         if every:
             return {image for image, keys in found.images.items() if wanted <= set(keys)}
         return {image for image, keys in found.images.items() if wanted & set(keys)}
@@ -157,13 +153,13 @@ class Tags:
         name = tag_name(text)
         key = tag_key(name)
         with self.projects.lock(project_id):
-            found = self._load(project_id)
+            found = self._file.load(project_id)
             added = [image for image in dict.fromkeys(image_ids) if key not in found.images.get(image, [])]
             for image in added:
                 found.images.setdefault(image, []).append(key)
             if added:
                 found.names.setdefault(key, name)
-                self._write(project_id, found)
+                self._file.save(project_id, found)
             return added
 
     def remove(self, project_id: str, image_ids: Iterable[str], text: str) -> list[str]:
@@ -184,12 +180,12 @@ class Tags:
         """
         key = tag_key(tag_name(text))
         with self.projects.lock(project_id):
-            found = self._load(project_id)
+            found = self._file.load(project_id)
             removed = [image for image in dict.fromkeys(image_ids) if key in found.images.get(image, [])]
             for image in removed:
                 found.images[image].remove(key)
             if removed:
-                self._write(project_id, found)
+                self._file.save(project_id, found)
             return removed
 
     def rename(self, project_id: str, text: str, new_text: str) -> tuple[str, int]:
@@ -213,7 +209,7 @@ class Tags:
         new_name = tag_name(new_text)
         new_key = tag_key(new_name)
         with self.projects.lock(project_id):
-            found = self._load(project_id)
+            found = self._file.load(project_id)
             tagged = [image for image, keys in found.images.items() if key in keys]
             if not tagged:
                 raise TagNotFound(text)
@@ -223,7 +219,7 @@ class Tags:
             name = found.names.get(new_key, new_name) if new_key != key else new_name
             found.names.pop(key, None)
             found.names[new_key] = name
-            self._write(project_id, found)
+            self._file.save(project_id, found)
             return name, len(tagged)
 
     def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
@@ -233,84 +229,67 @@ class Tags:
             project_id: the project id.
             image_ids: the ids; ids without tags are ignored.
         """
-        with self.projects.lock(project_id):
-            found = self._load(project_id)
-            gone = [image for image in dict.fromkeys(image_ids) if image in found.images]
-            for image in gone:
-                del found.images[image]
-            if gone:
-                self._write(project_id, found)
-
-    def _path(self, project_id: str) -> Path:
-        """Give the file of a project.
-
-        Args:
-            project_id: the project id.
-
-        Returns:
-            ``<project>/tags.json``.
-        """
-        return self.projects.path_of(project_id) / TAGS_FILE
-
-    def _load(self, project_id: str) -> TagFile:
-        """Read the tags of a project, from the cache while the file is unchanged.
-
-        Args:
-            project_id: the project id.
-
-        Returns:
-            A copy the caller may change; empty when the project has no file or it cannot be read.
-        """
-        path = self._path(project_id)
-        try:
-            stat = path.stat()
-        except OSError:
-            return TagFile({}, {})
-        stamp = (stat.st_mtime_ns, stat.st_size)
-        with self._guard:
-            cached = self._cache.get(project_id)
-        if cached is None or cached[0] != stamp:
-            cached = (stamp, _read(path))
-            with self._guard:
-                self._cache[project_id] = cached
-        found = cached[1]
-        return TagFile(dict(found.names), {image: list(keys) for image, keys in found.images.items()})
-
-    def _write(self, project_id: str, found: TagFile) -> None:
-        """Write the file of a project, leaving out images without tags and tags without images.
-
-        Args:
-            project_id: the project id.
-            found: the tags.
-
-        Raises:
-            DamagedFile: if the file on disk cannot be read (it is kept as it is).
-            UnsupportedFormatVersion: if the file on disk was written by a newer version (it is kept).
-        """
-        path = self._path(project_id)
-        refuse_unreadable(path, FORMAT_VERSION)
-        images = {image: keys for image, keys in found.images.items() if keys}
-        used = {key for keys in images.values() for key in keys}
-        if not images:
-            path.unlink(missing_ok=True)
-            return
-        names: Mapping[str, str] = {key: found.names.get(key, key) for key in sorted(used)}
-        write_json(path, {"format_version": FORMAT_VERSION, "names": dict(names), "images": images})
+        self._file.discard(project_id, image_ids)
 
 
-def _read(path: Path) -> TagFile:
-    """Read a file.
+def _parse(data: JsonObject) -> TagFile:
+    """Read the tags from the content of the file.
 
     Args:
-        path: the file.
+        data: the JSON object of the file.
 
     Returns:
-        The tags; empty when the file is damaged (a write then refuses to replace it).
+        The tags.
     """
-    try:
-        data = read_json(path, FORMAT_VERSION)
-        names = {str(key): str(name) for key, name in data["names"].items()}
-        images = {str(image): [str(key) for key in keys] for image, keys in data["images"].items()}
-    except (AppError, KeyError, TypeError, AttributeError):
-        return TagFile({}, {})
+    names = {str(key): str(name) for key, name in data["names"].items()}
+    images = {str(image): [str(key) for key in keys] for image, keys in data["images"].items()}
     return TagFile(names, images)
+
+
+def _dump(found: TagFile) -> JsonObject | None:
+    """Give the content of the file, leaving out images without tags and tags without images.
+
+    Args:
+        found: the tags.
+
+    Returns:
+        ``names`` and ``images``; None when no image has a tag (the file is removed).
+    """
+    images = {image: keys for image, keys in found.images.items() if keys}
+    if not images:
+        return None
+    used = {key for keys in images.values() for key in keys}
+    return {"names": {key: found.names.get(key, key) for key in sorted(used)}, "images": images}
+
+
+def _copy(found: TagFile) -> TagFile:
+    """Copy the tags so the caller may change them.
+
+    Args:
+        found: the tags.
+
+    Returns:
+        A copy.
+    """
+    return TagFile(dict(found.names), {image: list(keys) for image, keys in found.images.items()})
+
+
+def _forget(found: TagFile, gone: set[str]) -> bool:
+    """Drop the tags of images deleted for good.
+
+    Args:
+        found: the tags, changed in place.
+        gone: the ids of the images.
+
+    Returns:
+        True when an image had tags.
+    """
+    dropped = gone & found.images.keys()
+    for image in dropped:
+        del found.images[image]
+    return bool(dropped)
+
+
+TAG_FORMAT: SideFormat[TagFile] = SideFormat(
+    TAGS_FILE, FORMAT_VERSION, _parse, _dump, _copy, lambda: TagFile({}, {}), _forget
+)
