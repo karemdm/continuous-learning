@@ -24,7 +24,8 @@ globalThis.fetch = async (url, init) => {
   const path = String(url);
   asked.push(`${init?.method ?? "GET"} ${path}`);
   const found = Object.entries(answers).find(([start]) => path.startsWith(start));
-  const answer = found ? found[1] : { id: "j1", state, progress: { done: 1, total: 4 } };
+  const cancelAsked = asked.some((line) => line.startsWith("POST /api/jobs/j1/cancel"));
+  const answer = found ? found[1] : { id: "j1", state, cancel_requested: cancelAsked && state === "running", progress: { done: 1, total: 4 } };
   return { ok: true, status: 200, headers: new Headers(), json: async () => (typeof answer === "function" ? answer() : answer) };
 };
 const settle = async (n = 6) => { for (let i = 0; i < n; i += 1) await new Promise((done) => fast(done, 2)); };
@@ -38,7 +39,6 @@ def test_cancelling_a_download_says_so_at_once_and_keeps_the_button_off_until_it
         JOBS
         + """
         answers["/api/examples/e1/download"] = { id: "j1" };
-        answers["/api/jobs/j1/cancel"] = {};
         answers["/api/examples"] = { examples: [{ id: "e1", ready: false, name: { en: "Cats" }, description: { en: "d" }, images: 4, classes: ["a"], author: "x", source: "#", licence: "MIT", licence_url: "#" }] };
         await mod.openExampleDialog();
         document.querySelector("[data-example-start]").click();
@@ -69,7 +69,6 @@ def test_cancelling_a_comparison_says_so_at_once_and_keeps_its_button_off():
         + """
         Object.defineProperty(Element.prototype, "options", { get() { return this.children.filter((node) => node.localName === "option"); } });
         answers["/api/projects/p1/models/compare"] = { job: { id: "j1", state: "queued" } };
-        answers["/api/jobs/j1/cancel"] = {};
         const panels = await import("""
         + PANEL_URL
         + """);

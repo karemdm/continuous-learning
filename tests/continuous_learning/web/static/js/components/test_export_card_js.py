@@ -141,13 +141,12 @@ def test_progress_updates_move_the_bar_without_rebuilding_the_cancel_button():
 
 
 @needs_node
-def test_marking_it_cancelling_disables_the_button_and_a_new_job_clears_that():
+def test_a_job_whose_cancel_was_asked_shows_cancelling_even_on_a_new_card_and_a_new_job_clears_that():
     script = (
         SETUP
         + """
     const card = make();
-    card.update(running());
-    card.markCancelling();
+    card.update(running({ cancel_requested: true }));
     const during = { title: text(card, ".import-title"),
       disabled: card.element.querySelector("button").disabled };
     card.update(running({ id: "j2" }));

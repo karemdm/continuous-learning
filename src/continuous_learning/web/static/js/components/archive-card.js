@@ -197,9 +197,9 @@ function paintEnded(s, job) {
  * @param {Object} job - the job.
  * @returns {string} the translated title.
  */
-function runningTitle(s, job) {
+function runningTitle(job) {
   const exported = job.kind === "export_project";
-  if (s.cancelling) {
+  if (job.cancel_requested === true) {
     return t("ui.archive.card.cancelling");
   }
   if (job.state === "queued") {
@@ -221,7 +221,7 @@ function showNumbers(s, job) {
     s.liveBar.removeAttribute("value");
   }
   s.liveLine.textContent = total > 0 ? t("ui.archive.card.progress", { done, total, count: total }) : "";
-  s.liveTitle.textContent = runningTitle(s, job);
+  s.liveTitle.textContent = runningTitle(job);
 }
 
 /**
@@ -236,8 +236,9 @@ function paintRunning(s, job) {
   s.liveLine = el("span", { class: "import-line" });
   s.liveTitle = el("h2", { class: "import-title", id: "archive-card-title" });
   showNumbers(s, job);
-  const label = s.cancelling ? t("ui.archive.card.cancelling") : t(exported ? "ui.archive.card.cancel_export" : "ui.archive.card.cancel_import");
-  const cancel = el("button", { type: "button", class: "btn btn-secondary", disabled: s.cancelling, onclick: () => s.onCancel(job.id) }, icon("stop"), el("span", { text: label }));
+  const cancelling = job.cancel_requested === true;
+  const label = cancelling ? t("ui.archive.card.cancelling") : t(exported ? "ui.archive.card.cancel_export" : "ui.archive.card.cancel_import");
+  const cancel = el("button", { type: "button", class: "btn btn-secondary", disabled: cancelling, onclick: () => s.onCancel(job.id) }, icon("stop"), el("span", { text: label }));
   const source = t(exported ? "ui.archive.card.to" : "ui.archive.card.from", { file: job.params.file ?? "" });
   return [
     el("div", { class: "import-head" }, el("span", { class: "import-icon", "aria-hidden": "true" }, icon(exported ? "download" : "upload")), el("div", { class: "import-text" }, s.liveTitle, el("p", { class: "muted import-source", text: source })), cancel),
@@ -269,7 +270,7 @@ function paint(s) {
     return;
   }
   const ended = FINISHED_STATES.includes(job.state);
-  const shown = `${ended}:${job.state}:${s.cancelling}:${job.id}`;
+  const shown = `${ended}:${job.state}:${job.cancel_requested === true}:${job.id}`;
   if (!ended && shown === s.signature && s.liveBar !== null) {  // only the numbers moved: keep Cancel (and its focus)
     showNumbers(s, job);
     return;
@@ -280,24 +281,12 @@ function paint(s) {
 }
 
 /**
- * Draw a state of a job (a new job starts without Cancelling).
+ * Draw a state of a job; a job whose cancel was asked shows Cancelling.
  * @param {Object} s - the state of the card.
  * @param {Object|null} next - the job, or null to empty the card.
  */
 function update(s, next) {
-  if (next === null || s.job === null || s.job.id !== next.id) {
-    s.cancelling = false;
-  }
   s.job = next;
-  paint(s);
-}
-
-/**
- * Say that the cancel was asked.
- * @param {Object} s - the state of the card.
- */
-function markCancelling(s) {
-  s.cancelling = true;
   paint(s);
 }
 
@@ -308,11 +297,11 @@ function markCancelling(s) {
  * @param {Function} options.onDismiss - called with the job id when Hide is pressed.
  * @param {Function} options.onOpen - called with the id of the imported project when Open project is pressed.
  * @param {Function} options.folder - gives the folder of the last export ("" when unknown).
- * @returns {{element: HTMLElement, update: Function, markCancelling: Function}} the card; `update(job)` draws a
- *   state (null empties it) and `markCancelling()` says the cancel was asked.
+ * @returns {{element: HTMLElement, update: Function}} the card; `update(job)` draws a state (null empties
+ *   it).
  */
 export function createArchiveCard({ onCancel, onDismiss, onOpen, folder }) {
   const element = el("section", { class: "import-card archive-card", id: "archive-card", hidden: true, "aria-live": "polite" });
-  const s = { onCancel, onDismiss, onOpen, folder, job: null, cancelling: false, signature: "", liveBar: null, liveLine: null, liveTitle: null, element };
-  return { element, update: (next) => update(s, next), markCancelling: () => markCancelling(s) };
+  const s = { onCancel, onDismiss, onOpen, folder, job: null, signature: "", liveBar: null, liveLine: null, liveTitle: null, element };
+  return { element, update: (next) => update(s, next) };
 }

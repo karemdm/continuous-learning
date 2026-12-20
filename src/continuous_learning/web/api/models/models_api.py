@@ -199,8 +199,9 @@ def runs(
         (``queued``, ``running``, ``done``, ``cancelled`` or ``failed`` with ``error``), ``step``, ``history``
         (loss and validation macro-F1 per epoch of a training), ``epochs`` and ``best``, the version made
         (``model``, ``model_exists``) with what it measured and suggested (from its card), ``resumed`` (how
-        many times the app was restarted while its job ran and the job started again), ``progress`` and
-        ``eta_seconds`` while its job runs (``live_progress``); ``total`` and ``next``.
+        many times the app was restarted while its job ran and the job started again), ``progress``,
+        ``eta_seconds`` and ``cancel_requested`` while its job runs (``live_progress``); ``total`` and
+        ``next``.
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)

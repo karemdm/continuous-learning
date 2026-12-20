@@ -1859,7 +1859,6 @@
   "ui.models.run.cancel": "Cancelar",
   "ui.models.run.stopping": "Parando",
   "ui.models.run.remove_queue": "Remover da fila",
-  "ui.models.run.removing": "Removendo",
   "ui.models.run.epoch": "Epoch",
   "ui.models.run.epoch_of": "{done} de {total}",
   "ui.models.run.at_most": "no máximo; pode parar antes",

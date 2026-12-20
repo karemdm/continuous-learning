@@ -98,7 +98,7 @@ function familyText(ctx, run) {
  * @returns {Object} the state.
  */
 function createState(ctx) {
-  const s = { ctx, feed: ctx.feed, selected: null, stopping: null, older: [], failure: null, readAt: null, loaded: false, states: new Map(), view: { open: false } };
+  const s = { ctx, feed: ctx.feed, selected: null, older: [], failure: null, readAt: null, loaded: false, states: new Map(), view: { open: false } };
   s.empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("sparkle")), el("h2", { text: t("ui.models.runs.empty_title") }), el("p", { text: t("ui.models.runs.empty_text") }), el("button", { type: "button", class: "btn btn-primary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
   s.banner = el("div", { class: "notice notice-warn run-history-error", hidden: true });
   s.table = el("div", { class: "table-frame run-history-table" });
@@ -114,13 +114,12 @@ function createState(ctx) {
 }
 
 /**
- * Ask a running learning to stop, or take a queued one out of the queue (at once; it leaves no run).
+ * Ask a running learning to stop, or take a queued one out of the queue (at once; it leaves no run). The list is
+ * read again: a running one then says Stopping (`cancel_requested`) until it ends.
  * @param {Object} s - the state of the tab.
  * @param {string} job - the job id.
  */
 async function cancel(s, job) {
-  s.stopping = job;
-  paint(s);
   try {
     await cancelJob(job);
   } catch (error) {
@@ -237,11 +236,12 @@ function factRows(run, card, family) {
  * @returns {HTMLElement} the head.
  */
 function cardHead(s, run) {
-  const { ctx, stopping } = s;
+  const { ctx } = s;
   const heading = el("h3", { tabindex: "-1", class: "run-card-title", text: runName(run) });
   const open = run.model && run.model_exists !== false && ctx.hasVersion(run.model) ? el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => ctx.openVersion(run.model) }, el("span", { text: t("ui.models.run.open_version", { model: run.model }) })) : null;
-  const words = run.state === "queued" ? ["ui.models.run.removing", "ui.models.run.remove_queue"] : ["ui.models.run.stopping", "ui.models.run.cancel"];
-  const cancelButton = ["running", "queued"].includes(run.state) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: stopping === run.job, onclick: () => cancel(s, run.job) }, icon("stop"), el("span", { text: t(words[stopping === run.job ? 0 : 1]) })) : null;
+  const stopping = run.cancel_requested === true;
+  const words = run.state === "queued" ? "ui.models.run.remove_queue" : stopping ? "ui.models.run.stopping" : "ui.models.run.cancel";
+  const cancelButton = ["running", "queued"].includes(run.state) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: stopping, onclick: () => cancel(s, run.job) }, icon("stop"), el("span", { text: t(words) })) : null;
   return el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(run.state), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null), el("div", { class: "card-actions" }, open, cancelButton));
 }
 

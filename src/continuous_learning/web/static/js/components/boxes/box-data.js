@@ -6,6 +6,7 @@
 import { api } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { withClassIds, statusSegment } from "../../shell/image-filter.js";
+import { cancelJob } from "../../shell/poll.js";
 import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { openBoxBatch } from "../box-batch.js";
@@ -258,7 +259,7 @@ export function segmentService(s) {
     decode: (body) => api(`${path}/decode`, { method: "POST", body, quiet: true }),
     outline: (body) => api(`${path}/outline`, { method: "POST", body, quiet: true }),
     job: (id) => api(`/api/jobs/${encodeURIComponent(id)}`, { quiet: true }),
-    cancel: (id) => api(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST", quiet: true }),
+    cancel: cancelJob,
     consent: (error) => askConsent(error.params, "ui.sam.consent_accept", `${SAM_NAMES[error.params?.component] ?? "SAM 2.1"} ${error.params?.variant ?? ""}`.trim()),
     close: () => navigator.sendBeacon?.("/api/ml/sam/close"),
   };

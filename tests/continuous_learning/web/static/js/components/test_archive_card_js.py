@@ -39,6 +39,24 @@ def test_the_archive_card_cancels_an_import():
 
 
 @needs_node
+def test_a_job_whose_cancel_was_asked_shows_cancelling_from_the_job():
+    shown = dom_run(
+        MODULE,
+        CARD
+        + """
+        card.update(job({ state: "running", cancel_requested: true, progress: { phase: "images", done: 2, total: 4 } }));
+        const button = card.element.querySelector(".import-head .btn");
+        return { title: card.element.querySelector("h2").textContent, label: button.textContent, disabled: button.disabled };
+        """,
+    )
+    assert shown == {
+        "title": "ui.archive.card.cancelling",
+        "label": "ui.archive.card.cancelling",
+        "disabled": True,
+    }
+
+
+@needs_node
 def test_the_archive_card_reports_what_was_restored_and_skipped_and_a_file_without_images_says_so():
     shown = dom_run(
         MODULE,

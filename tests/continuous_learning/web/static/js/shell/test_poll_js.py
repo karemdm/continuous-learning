@@ -173,12 +173,15 @@ globalThis.fetch = async (url, init = {}) => {
   posts.push([String(url), init.method]);
   return realFetch(url, init);
 };
-answers = [{ status: 200 }, { status: 409, body: { code: "job_finished" } }, { status: 500 }];
-await mod.cancelJob("j 1");
-await mod.cancelJob("j 1");
+const finished = { status: 409, body: { code: "job_finished" } };
+answers = [job("running", { cancel_requested: true }), finished, { status: 500 }];
+const asked = await mod.cancelJob("j 1");
+const ended = await mod.cancelJob("j 1");
 const refused = await mod.cancelJob("j 1").then(() => "returned", (error) => error.status);
-return { posts, refused };
+return { posts, refused, asked, ended };
 """,
     )
     assert seen["posts"] == [["/api/jobs/j%201/cancel", "POST"]] * 3
     assert seen["refused"] == 500
+    assert seen["asked"]["cancel_requested"] is True
+    assert seen["ended"] is None

@@ -21,15 +21,27 @@ function drawCard(text, actions) {
 }
 
 /**
- * Ask the server to cancel the job of a measure; the card shows that it is being cancelled.
+ * Draw the Cancel button from the job: once a cancel was asked it says Cancelling and stays disabled.
+ * @param {{cancel: HTMLElement}} run - the Cancel button.
+ * @param {{cancel_requested: boolean}} job - the job as the API gives it.
+ */
+function showJob(run, job) {
+  const cancelling = job.cancel_requested === true;
+  run.cancel.disabled = cancelling;
+  run.cancel.textContent = t(cancelling ? "ui.evaluate.box.measure_cancelling" : "ui.evaluate.box.measure_cancel");
+}
+
+/**
+ * Ask the server to cancel the job of a measure; the card draws the job the cancel gives back.
  * @param {{job: ?{id: string}, cancel: HTMLElement}} run - the job (once started) and its Cancel button.
  * @returns {Promise<void>} resolves when the request ended.
  */
 async function cancelMeasure(run) {
-  run.cancel.disabled = true;
-  run.cancel.textContent = t("ui.evaluate.box.measure_cancelling");
   try {
-    await cancelJob(run.job.id);
+    const job = await cancelJob(run.job.id);
+    if (job) {
+      showJob(run, job);
+    }
   } catch (cause) {
     /* the job may have ended in the meantime: the poll shows how */
   }
@@ -53,7 +65,7 @@ export async function measureAgain({ base, number, host, signal }) {
   host.replaceChildren(drawCard(t("ui.evaluate.box.measuring"), [run.cancel]));
   try {
     run.job = await api(`${base}/models/${number}/measure`, { method: "POST", body: {}, quiet: true });
-    const ended = await pollJob(run.job.id, () => undefined, signal);
+    const ended = await pollJob(run.job.id, (job) => showJob(run, job), signal);
     if (ended === null) {
       return false;
     }

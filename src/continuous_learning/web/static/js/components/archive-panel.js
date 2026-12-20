@@ -60,8 +60,7 @@ function dismiss(s, jobId) {
  * @param {string} jobId - the job.
  */
 function cancel(s, jobId) {
-  s.card.markCancelling();
-  cancelJob(jobId).catch(() => undefined);
+  cancelJob(jobId).then((job) => job && s.card.update(job), () => undefined);
 }
 
 /**

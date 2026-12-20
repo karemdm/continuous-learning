@@ -45,8 +45,7 @@ export function openExport(s, layout, selected = [], task = null) {
  * @param {string} jobId - the job.
  */
 export function cancelExportJob(s, jobId) {
-  s.exportCard.markCancelling();
-  cancelJob(jobId).catch(() => showToast(t("ui.error.network"), { kind: "error" }));
+  cancelJob(jobId).then((job) => job && s.exportCard.update(job), () => showToast(t("ui.error.network"), { kind: "error" }));
 }
 
 /**

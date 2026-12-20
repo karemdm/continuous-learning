@@ -202,7 +202,7 @@ function paint(s) {
   paintButton(s, state, newest);
   s.working.hidden = running === null;
   s.cancel.lastElementChild.textContent = t("ui.learn.cancel");
-  s.cancel.disabled = running?.stopping === true;
+  s.cancel.disabled = stopping(s);
   const shown = shownModel(s);
   line.textContent = shown && !s.compact && !s.toTrain ? resultLine(shown) : "";
   line.hidden = running !== null || !line.textContent || s.failure !== null;
@@ -287,7 +287,7 @@ function paintPhase(s) {
   const { job } = s.phase;
   const total = job.progress?.total ?? 0;
   const download = job.state === "running" && job.progress?.unit === "bytes";
-  const text = s.running.stopping ? t("ui.learn.phase.stopping") : t(phaseKey(job));
+  const text = stopping(s) ? t("ui.learn.phase.stopping") : t(phaseKey(job));
   s.title.textContent = text;
   s.bar.hidden = !(job.state === "running" && total > 0);
   if (!s.bar.hidden) {
@@ -362,17 +362,28 @@ function watchAuto(s) {
 }
 
 /**
+ * Tell whether a cancel was asked for the job that runs (the API says so on the job).
+ * @param {Object} s - the state of the panel.
+ * @returns {boolean} true while the job is being cancelled.
+ */
+function stopping(s) {
+  return s.running !== null && s.phase?.job.cancel_requested === true;
+}
+
+/**
  * Ask a running job to stop (the job ends as cancelled and keeps what it already finished).
  * @param {Object} s - the state of the panel.
  */
 async function stop(s) {
-  if (s.running === null || s.running.stopping) {
+  if (s.running === null || s.phase === null || stopping(s)) {
     return;
   }
-  s.running.stopping = true;
-  paint(s);
   try {
-    await cancelJob(s.phase.job.id);
+    const job = await cancelJob(s.phase.job.id);
+    if (job && s.phase?.job.id === job.id) {
+      setPhase(s, job);
+      paint(s);
+    }
   } catch (error) {
     /* the job may have ended in the meantime: the polling shows the outcome */
   }
@@ -476,7 +487,7 @@ async function start(s, consent, again = false) {
   if (s.running !== null || !s.info?.state?.can_learn) {
     return;
   }
-  Object.assign(s, { running: { stopping: false }, failure: null, failureCode: "" });
+  Object.assign(s, { running: {}, failure: null, failureCode: "" });
   paint(s);
   let ended = null;
   try {
@@ -553,7 +564,7 @@ async function adopt(s) {
   if (job === null || s.running !== null || s.signal.aborted) {
     return;
   }
-  Object.assign(s, { running: { stopping: false }, failure: null, failureCode: "" });
+  Object.assign(s, { running: {}, failure: null, failureCode: "" });
   let ended = null;
   try {
     paint(s);

@@ -67,8 +67,15 @@ def test_what_an_ended_attempt_did_is_forgotten():
     assert row == {"job": "j1", "history": [], "epochs": 0, "step": None, "state": "running"}
 
 
-def test_a_running_learning_gives_its_count_and_time_left():
+def test_a_running_learning_gives_its_count_time_left_and_whether_a_cancel_was_asked():
     running = job("j0002", state="running")
     running.done, running.total, running.phase, running.eta_seconds = 2, 31, "predict", 1818
+    running.cancel_requested = True
     found = live_progress([job("j0003"), running])
-    assert found == {"j0002": {"progress": {"done": 2, "total": 31, "phase": "predict"}, "eta_seconds": 1818}}
+    assert found == {
+        "j0002": {
+            "progress": {"done": 2, "total": 31, "phase": "predict"},
+            "eta_seconds": 1818,
+            "cancel_requested": True,
+        }
+    }
