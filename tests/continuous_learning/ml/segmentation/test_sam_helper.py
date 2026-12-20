@@ -1,7 +1,9 @@
 import base64
 import importlib.util
 import io
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -158,3 +160,27 @@ def test_a_worker_that_cannot_start_or_answer_is_an_error(tmp_path, choice, embe
     assert not slow.alive()
     with pytest.raises(WorkerCrashed):
         slow.decode(embedding, {"points": [[1, 1, 1]]}, True)
+
+
+def stubborn_helper(tmp_path, name):
+    """A worker that ignores the stop line and keeps running until its tree is stopped."""
+    folder = tmp_path / name
+    folder.mkdir()
+    helper = SamHelper(PYTHON, folder, {}, time.monotonic)
+    helper.process = subprocess.Popen(
+        [str(PYTHON), "-c", "import time; time.sleep(60)"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    )
+    return helper
+
+
+def test_shutdown_stops_every_worker_within_one_deadline(tmp_path):
+    helpers = SamHelpers(tmp_path, test=FAKE)
+    stubborn = [stubborn_helper(tmp_path, f"w{number}") for number in range(3)]
+    for number, helper in enumerate(stubborn):
+        helpers.helpers[("python", "sam21", f"v{number}", "cpu")] = helper
+    began = time.monotonic()
+    processes = [helper.process for helper in stubborn]
+    helpers.shutdown(time.monotonic() + 0.5)
+    assert time.monotonic() - began < 4  # one shared deadline, not a grace of 5 s for each worker
+    assert all(process.poll() is not None for process in processes) and helpers.running() == 0
+    assert not any(helper.folder.exists() for helper in stubborn)

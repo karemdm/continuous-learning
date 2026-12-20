@@ -123,14 +123,11 @@ class Scheduler:
         with self._cond:
             return list(self._threads)
 
-    def shutdown(self, timeout: float = SHUTDOWN_TIMEOUT) -> None:
-        """Stop the workers: running jobs are asked to cancel and waited for, up to a timeout.
+    def request_stop(self) -> None:
+        """Ask the lanes to stop without waiting: running jobs are asked to cancel, no job starts any more.
 
-        Jobs still queued stay in ``queue.json`` for the next start (``core/restart.py``), as does a job that
-        did not stop in time; a running job that can resume and stops goes back to the queue.
-
-        Args:
-            timeout: seconds to wait for each lane.
+        ``shutdown`` waits for them; a caller that stops other things too asks here first, so the lanes
+        stop while it waits for the rest.
         """
         with self._cond:
             self._stopping = True
@@ -139,9 +136,23 @@ class Scheduler:
                     entry.app_stop = entry.app_stop or not entry.cancel_requested  # a person's cancel stays
                     entry.cancel_requested = True
             self._cond.notify_all()
+
+    def shutdown(self, timeout: float = SHUTDOWN_TIMEOUT, deadline: float | None = None) -> None:
+        """Stop the workers: running jobs are asked to cancel and waited for, up to one deadline for all.
+
+        Jobs still queued stay in ``queue.json`` for the next start (``core/restart.py``), as does a job that
+        did not stop in time; a running job that can resume and stops goes back to the queue.
+
+        Args:
+            timeout: seconds to wait for all the lanes together, when no deadline is given.
+            deadline: the ``time.monotonic()`` value by which every lane must have stopped.
+        """
+        self.request_stop()
+        end = time.monotonic() + timeout if deadline is None else deadline
+        with self._cond:
             threads = dict(self._threads)
         for thread in threads.values():
-            thread.join(timeout)
+            thread.join(max(0.0, end - time.monotonic()))
         with self._cond:
             self._threads = {lane: thread for lane, thread in threads.items() if thread.is_alive()}
             self._started = False

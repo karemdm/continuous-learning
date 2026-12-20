@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import threading
+import time
 from functools import partial
 
 import pytest
@@ -448,6 +449,38 @@ def test_shutdown_gives_up_on_a_job_that_does_not_stop(workspace):
     assert Scheduler(workspace).get(job.id).error_code == "interrupted"  # what the next start will see
     gate.set()
     scheduler.shutdown()  # now it ends
+
+
+def test_shutdown_waits_for_all_the_lanes_within_one_deadline(workspace):
+    scheduler = Scheduler(workspace)
+    scheduler.start()
+    gate = threading.Event()
+    starts = [threading.Event() for _ in range(3)]
+    jobs = [
+        scheduler.submit("demo", partial(hold, starts[0], gate)),
+        scheduler.submit("embed", partial(hold, starts[1], gate), lane="cpu"),
+        scheduler.submit("embed", partial(hold, starts[2], gate), lane="cuda:0"),
+    ]
+    try:
+        assert all(started.wait(WAIT) for started in starts)
+        began = time.monotonic()
+        scheduler.shutdown(timeout=0.4)
+        assert time.monotonic() - began < 0.7  # the lanes share the deadline instead of 0.4 s each
+        assert {scheduler.get(job.id).state for job in jobs} == {"running"}
+    finally:
+        gate.set()
+        scheduler.shutdown()
+
+
+def test_a_stop_request_cancels_the_running_job_before_anyone_waits(workspace):
+    scheduler = Scheduler(workspace)
+    scheduler.start()
+    started = threading.Event()
+    job = scheduler.submit("demo", partial(spin, started))
+    assert started.wait(WAIT)
+    scheduler.request_stop()
+    assert scheduler.wait(job.id, WAIT).state == "cancelled"
+    scheduler.shutdown(deadline=time.monotonic())
 
 
 def test_start_twice_does_not_add_workers(queue):

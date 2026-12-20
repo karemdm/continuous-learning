@@ -298,16 +298,34 @@ class SamHelper:
         """
         return self.clock() - self.used
 
-    def stop(self) -> None:
-        """Ask the worker to end, then stop its process tree if it does not; remove the run folder."""
+    def ask_stop(self) -> None:
+        """Ask the worker to end without waiting (a ``stop`` line, then its stdin closes); ``stop`` waits."""
+        process = self.process
+        if process is None or process.poll() is not None:
+            return
+        stdin = process.stdin
+        if stdin is None or stdin.closed:
+            return
+        try:
+            stdin.write(b'{"op": "stop"}\n')
+            stdin.close()
+        except (OSError, ValueError):
+            kill_tree(process.pid)
+
+    def stop(self, deadline: float | None = None) -> None:
+        """Ask the worker to end, then stop its process tree if it does not; remove the run folder.
+
+        Args:
+            deadline: the ``time.monotonic()`` value by which it must have ended; None gives it
+                ``STOP_GRACE`` seconds from now.
+        """
         process = self.process
         if process is not None and process.poll() is None:
+            self.ask_stop()
+            end = time.monotonic() + STOP_GRACE if deadline is None else deadline
             try:
-                assert process.stdin is not None
-                process.stdin.write(b'{"op": "stop"}\n')
-                process.stdin.close()
-                process.wait(STOP_GRACE)
-            except (OSError, ValueError, AssertionError, subprocess.TimeoutExpired):
+                process.wait(max(0.0, end - time.monotonic()))
+            except subprocess.TimeoutExpired:
                 kill_tree(process.pid)
                 process.wait()
         if process is not None:
@@ -452,10 +470,22 @@ class SamHelpers:
             helper.stop()
         return count
 
-    def shutdown(self) -> None:
-        """Stop every worker and the timer thread."""
+    def shutdown(self, deadline: float | None = None) -> None:
+        """Stop every worker and the timer thread: all are asked at once, then waited for together.
+
+        Args:
+            deadline: the ``time.monotonic()`` value by which every worker must have ended (the ones left are
+                stopped with their tree); None gives them ``STOP_GRACE`` seconds from now.
+        """
         self.stopping.set()
-        self.close()
+        with self.lock:
+            helpers = list(self.helpers.values())
+            self.helpers.clear()
+        for helper in helpers:
+            helper.ask_stop()
+        end = time.monotonic() + STOP_GRACE if deadline is None else deadline
+        for helper in helpers:
+            helper.stop(end)
 
     def _watch(self) -> None:
         """Start the timer thread that stops the idle workers, once (called with the lock held)."""
