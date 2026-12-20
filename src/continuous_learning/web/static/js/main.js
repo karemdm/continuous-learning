@@ -148,18 +148,6 @@ function drawChrome() {
 }
 
 /**
- * Fill the page of a section that has no screen yet: its name, one honest sentence, and where to work meanwhile.
- * @param {HTMLElement} page - the page.
- */
-function fillComingNext(page) {
-  const { section, projectId } = route;
-  page.querySelector("h1").dataset.i18n = `area.${section}`;
-  page.querySelector("[data-soon-text]").dataset.i18n = `ui.soon.${section}`;
-  page.querySelector(".empty-icon").append(document.querySelector(`#project-nav [data-nav="${section}"] svg`).cloneNode(true));
-  page.querySelector("[data-soon-link]").setAttribute("href", projectHref(projectId, "label"));
-}
-
-/**
  * Show the page named by the address.
  * @param {boolean} moveFocus - move the focus to the page title (after a click or a shortcut, not at start).
  * @returns {Promise<void>} resolves when the page is drawn.
@@ -196,9 +184,7 @@ async function renderRoute(moveFocus) {
   page.className = "view-page";
   page.append(document.getElementById(id).content.cloneNode(true));
   view.replaceChildren(page);
-  if (id === "view-soon") {
-    fillComingNext(page);
-  } else if (id === "view-notfound") {
+  if (id === "view-notfound") {
     page.querySelector("#notfound-text").textContent = t("ui.notfound.body");
   } else if (id === "view-offline") {
     page.querySelector("#offline-text").textContent = errorText(failure);

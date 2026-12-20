@@ -134,7 +134,6 @@ def test_the_views_of_the_routes_exist_and_the_pickers_of_the_old_pages_are_gone
         "view-project",
         "view-data",
         "view-label",
-        "view-soon",
         "view-notfound",
         "view-settings",
         "view-activity",

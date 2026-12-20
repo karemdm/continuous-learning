@@ -146,7 +146,7 @@ def test_a_save_that_failed_because_the_project_is_gone_links_to_the_projects():
         };
         """,
     )
-    assert shown == {"buttons": 0, "link": ["ui.soon.go_projects", "#/projects"]}
+    assert shown == {"buttons": 0, "link": ["ui.nav.go_projects", "#/projects"]}
 
 
 @needs_node

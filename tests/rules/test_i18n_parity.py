@@ -100,6 +100,58 @@ def used_keys() -> set[str]:
     return {key for key in found if "{" not in key}
 
 
+# the parts of a key the batch dialog adds to the words of its kind: `${own}intro`, `${s.own}running`
+BATCH_PART = re.compile(r"\$\{(?:s\.)?own\}([a-z_.]+[a-z_])")
+BATCH_PREFIXES = ("ui.boxbatch.", "ui.maskbatch.", "ui.boxbatch.class.")
+SHAPE_HINTS = re.compile(r"const HINTS = new Set\(\[([^\]]*)\]\)")
+
+
+def batch_keys() -> set[str]:
+    """The keys of the batch dialog built from the words of its kind and a part written in the script.
+
+    Returns:
+        Every prefix of a kind joined with every part, whether the text exists or not.
+    """
+    parts: set[str] = set()
+    for path in (WEB / "static" / "js").rglob("*.js"):
+        parts.update(BATCH_PART.findall(path.read_text(encoding="utf-8")))
+    return {prefix + part for prefix in BATCH_PREFIXES for part in parts}
+
+
+def base_of(key: str) -> str:
+    """The key without its plural form.
+
+    Args:
+        key: a text key, for example ``ui.boxes.count.other``.
+
+    Returns:
+        ``ui.boxes.count`` for a plural form, else the key itself.
+    """
+    head, _, last = key.rpartition(".")
+    return head if last in PLURAL_FORMS else key
+
+
+def shape_twin(key: str, texts: dict[str, str]) -> bool:
+    """Whether a ``ui.shapes.*`` key is the shape text of a key of boxes (see ``shapeKey`` in shape-words.js).
+
+    Args:
+        key: a text key, without its plural form.
+        texts: the texts of one language.
+
+    Returns:
+        True when the key mirrors a ``ui.boxes.*`` text, a ``ui.draw.*`` text or one of the hints of boxes.
+    """
+    if not key.startswith("ui.shapes."):
+        return False
+    tail = key.removeprefix("ui.shapes.")
+    script = (WEB / "static" / "js" / "components" / "shape-words.js").read_text(encoding="utf-8")
+    match = SHAPE_HINTS.search(script)
+    hints = set(re.findall(r'"([a-z_.]+)"', match.group(1))) if match else set()
+    plain = f"ui.{tail}"
+    bases = {base_of(name) for name in texts}
+    return f"ui.boxes.{tail}" in bases or (tail.startswith("draw.") and plain in bases) or plain in hints
+
+
 def test_every_key_used_by_the_pages_exists_in_both_languages():
     keys = used_keys()
     assert "ui.close" in keys and "ui.hotkeys.title" in keys  # the scan really found keys
@@ -113,11 +165,13 @@ def test_every_key_used_by_the_pages_exists_in_both_languages():
 def test_no_text_is_defined_that_the_pages_never_use():
     texts = load("en")
     keys = used_keys()
+    built = batch_keys()  # with a plural form: ui.boxbatch.done.other is the key ui.boxbatch.done
+    built |= {f"{key}.{form}" for key in built for form in PLURAL_FORMS}
+    # ui.shapes.<key of ui.boxes or ui.draw> are the words of a segmentation type (shape_twin);
     # keys built at run time: area.<name>, ui.theme.<choice>, ui.language.<code>, ui.toast.<kind>,
     # ui.type.<type>.title|hint|chip, ui.next.<step>.title|text, ui.label.save.<state>,
     # ui.label.source.<source>, ui.reason.<why a project is busy>, ui.learn.level.<level of a suggestion>,
     # ui.activity.kind.<kind of a queue job>, ui.activity.phase.<its phase>,
-    # ui.soon.<section without a screen yet>,
     # ui.boxes.done.<kind of change of a box>, ui.boxes.source.<source of a box>,
     # ui.label.via.<how a label was written>, ui.review.segment.<segment of the review>,
     # ui.review.order.<order of a segment>, ui.review.reason.<reason in the most useful order>,
@@ -154,7 +208,6 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.learn.level.",
         "ui.activity.kind.",
         "ui.activity.phase.",  # ui.activity.phase.<phase of a queue job> (shell/activity.js)
-        "ui.soon.",
         "ui.help.screen.",  # ui.help.screen.<screen>.what|do and ui.help.loop.<step> (shell/help-dialog.js)
         "ui.help.loop.",
         "ui.help.terms.",  # ui.help.terms.<term> (shell/help-dialog.js)
@@ -175,9 +228,8 @@ def test_no_text_is_defined_that_the_pages_never_use():
         "ui.components.name.",  # ui.components.name.<extra>
         "ui.components.env.",  # ui.components.env.<rebuild or delete>.<text>, kind.<kind>, note.<kind>
         "ui.storage.kind.",  # ui.storage.kind.<pip, hub, thumbs or runs>.<text>
-        "ui.shapes.",  # ui.shapes.<key of ui.boxes or ui.draw>: words of a segmentation type (shape-words.js)
-        "ui.boxbatch.",  # ui.<boxbatch or maskbatch>.<words of the batch dialog> (box-batch.js)
-        "ui.maskbatch.",
+        "ui.shapes.done.",  # the shape text of ui.boxes.done.<kind of change> (box-marks.js)
+        "ui.shapes.copy.pick.kind.",  # ui.shapes.copy.pick.kind.<kind of a shape> (box-copy-pick.js)
         "ui.jobs.state.",  # ui.jobs.state.<state of a job> (task-list.js)
         "ui.hotkeys.group.",  # ui.hotkeys.group.<group of a shortcut> (shortcuts-dialog.js)
     )
@@ -188,6 +240,8 @@ def test_no_text_is_defined_that_the_pages_never_use():
         and key not in keys
         and key.rsplit(".", 1)[0] not in keys
         and not key.startswith(dynamic)
+        and key not in built
+        and not shape_twin(base_of(key), texts)
     )
     assert not unused, f"texts nothing uses: {unused}"
 
