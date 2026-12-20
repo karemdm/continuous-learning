@@ -1,4 +1,4 @@
-"""The small per-project files kept per image (tags, notes, marks, views, ignores), in one store.
+"""The small per-project side files (hidden images, tags, notes, marks, views, ignores), in one store.
 
 These files hold what people wrote by hand. ``SideFile`` reads one with its ``format_version``, keeps it
 in memory while the file on disk does not change, writes it atomically under the lock of the project and

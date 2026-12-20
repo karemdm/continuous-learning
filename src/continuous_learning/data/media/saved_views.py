@@ -12,13 +12,11 @@ learns, measures or counts reads it.
 """
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ViewNameEmpty, ViewNameTaken, ViewNameTooLong, ViewNotFound
-from continuous_learning.core.storage import read_json, write_json
-from continuous_learning.data.media.side_files import refuse_unreadable
+from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.media.side_files import SideFile, SideFormat
 from continuous_learning.projects.projects import Projects
 
 VIEWS_FILE = "views.json"
@@ -39,6 +37,19 @@ class View:
     id: str
     name: str
     filter: dict[str, Any]
+
+
+@dataclass
+class ViewFile:
+    """The views of a project as the file holds them.
+
+    Attributes:
+        next: the number of the next id.
+        views: the views, in the order they were saved.
+    """
+
+    next: int
+    views: list[View]
 
 
 def view_name(text: str) -> str:
@@ -72,7 +83,7 @@ def list_views(projects: Projects, project_id: str) -> list[View]:
     Returns:
         The views in the order they were saved; none when the file is missing or cannot be read.
     """
-    return _read(_path(projects, project_id))[1]
+    return _store(projects, project_id).load(project_id).views
 
 
 def add_view(projects: Projects, project_id: str, text: str, filter_: dict[str, Any]) -> View:
@@ -94,11 +105,11 @@ def add_view(projects: Projects, project_id: str, text: str, filter_: dict[str, 
     """
     name = view_name(text)
     with projects.lock(project_id):
-        path = _path(projects, project_id)
-        counter, views = _read(path)
-        _check_free(views, name, None)
-        view = View(f"v{counter:03d}", name, dict(filter_))
-        _write(path, counter + 1, [*views, view])
+        store = _store(projects, project_id)
+        found = store.load(project_id)
+        _check_free(found.views, name, None)
+        view = View(f"v{found.next:03d}", name, dict(filter_))
+        store.save(project_id, ViewFile(found.next + 1, [*found.views, view]))
         return view
 
 
@@ -122,12 +133,13 @@ def rename_view(projects: Projects, project_id: str, view_id: str, text: str) ->
     """
     name = view_name(text)
     with projects.lock(project_id):
-        path = _path(projects, project_id)
-        counter, views = _read(path)
-        old = _find(views, view_id)
-        _check_free(views, name, view_id)
+        store = _store(projects, project_id)
+        found = store.load(project_id)
+        old = _find(found.views, view_id)
+        _check_free(found.views, name, view_id)
         renamed = View(old.id, name, old.filter)
-        _write(path, counter, [renamed if view.id == view_id else view for view in views])
+        views = [renamed if view.id == view_id else view for view in found.views]
+        store.save(project_id, ViewFile(found.next, views))
         return renamed
 
 
@@ -146,10 +158,10 @@ def remove_view(projects: Projects, project_id: str, view_id: str) -> View:
         ViewNotFound: if the project has no such view.
     """
     with projects.lock(project_id):
-        path = _path(projects, project_id)
-        counter, views = _read(path)
-        gone = _find(views, view_id)
-        _write(path, counter, [view for view in views if view.id != view_id])
+        store = _store(projects, project_id)
+        found = store.load(project_id)
+        gone = _find(found.views, view_id)
+        store.save(project_id, ViewFile(found.next, [view for view in found.views if view.id != view_id]))
         return gone
 
 
@@ -187,53 +199,74 @@ def _check_free(views: list[View], name: str, keep: str | None) -> None:
         raise ViewNameTaken(name)
 
 
-def _path(projects: Projects, project_id: str) -> Path:
-    """Give the file of a project, checking that the project exists.
+def _store(projects: Projects, project_id: str) -> SideFile[ViewFile]:
+    """Give the store of the views file, checking that the project exists.
 
     Args:
         projects: the projects of the workspace.
         project_id: the project id.
 
     Returns:
-        ``<project>/views.json``.
-    """
-    projects.get(project_id)
-    return projects.path_of(project_id) / VIEWS_FILE
-
-
-def _read(path: Path) -> tuple[int, list[View]]:
-    """Read a file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        The number of the next id and the views; ``(1, [])`` when the file is missing or damaged (a view is
-        only a shortcut, so nothing the model needs is lost).
-    """
-    if not path.is_file():
-        return 1, []
-    try:
-        data = read_json(path, FORMAT_VERSION)
-        views = [View(str(item["id"]), str(item["name"]), dict(item["filter"])) for item in data["views"]]
-        counter = max(int(data["next"]), 1)
-    except (AppError, KeyError, TypeError, ValueError, AttributeError):
-        return 1, []
-    return counter, views
-
-
-def _write(path: Path, counter: int, views: list[View]) -> None:
-    """Write the file of a project.
-
-    Args:
-        path: the file.
-        counter: the number of the next id.
-        views: the views, in the order they were saved.
+        The store of ``<project>/views.json``.
 
     Raises:
-        DamagedFile: if the file on disk cannot be read (it is kept as it is).
-        UnsupportedFormatVersion: if the file on disk was written by a newer version (it is kept).
+        ProjectNotFound: if there is no such project.
     """
-    refuse_unreadable(path, FORMAT_VERSION)
-    items = [{"id": view.id, "name": view.name, "filter": view.filter} for view in views]
-    write_json(path, {"format_version": FORMAT_VERSION, "next": counter, "views": items})
+    projects.get(project_id)
+    return SideFile(projects, VIEW_FORMAT)
+
+
+def _parse(data: JsonObject) -> ViewFile:
+    """Read the views from the content of the file.
+
+    Args:
+        data: the JSON object of the file.
+
+    Returns:
+        The views.
+    """
+    views = [View(str(item["id"]), str(item["name"]), dict(item["filter"])) for item in data["views"]]
+    return ViewFile(max(int(data["next"]), 1), views)
+
+
+def _dump(found: ViewFile) -> JsonObject:
+    """Give the content of the file (kept with no view, so an id is never given twice).
+
+    Args:
+        found: the views.
+
+    Returns:
+        ``next`` and ``views``.
+    """
+    items = [{"id": view.id, "name": view.name, "filter": view.filter} for view in found.views]
+    return {"next": found.next, "views": items}
+
+
+def _copy(found: ViewFile) -> ViewFile:
+    """Copy the views so the caller may change them.
+
+    Args:
+        found: the views.
+
+    Returns:
+        A copy.
+    """
+    return ViewFile(found.next, list(found.views))
+
+
+def _forget(found: ViewFile, gone: set[str]) -> bool:
+    """Keep the views when images are deleted for good: a view names no image.
+
+    Args:
+        found: the views.
+        gone: the ids of the images.
+
+    Returns:
+        False.
+    """
+    return False
+
+
+VIEW_FORMAT: SideFormat[ViewFile] = SideFormat(
+    VIEWS_FILE, FORMAT_VERSION, _parse, _dump, _copy, lambda: ViewFile(1, []), _forget
+)
