@@ -28,6 +28,10 @@ QUOTED = re.compile(r"'([^']*)'")
 STATUS_BY_CODE: dict[str, int] = {
     "host_not_allowed": HTTPStatus.FORBIDDEN,
     "origin_not_allowed": HTTPStatus.FORBIDDEN,
+    "request_too_large": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+    "too_many_files": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+    "too_many_fields": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+    "form_part_too_large": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
     "not_found": HTTPStatus.NOT_FOUND,
     "project_not_found": HTTPStatus.NOT_FOUND,
     "template_not_found": HTTPStatus.NOT_FOUND,
@@ -214,6 +218,31 @@ CODE_BY_STATUS: dict[int, str] = {
     HTTPStatus.NOT_FOUND: "not_found",
     HTTPStatus.METHOD_NOT_ALLOWED: "method_not_allowed",
 }
+# the limits of the parser of a file upload (Starlette's texts, which carry the number of the limit)
+FORM_LIMITS: tuple[tuple[re.Pattern[str], str, str], ...] = (
+    (re.compile(r"Too many files\. Maximum number of files is (\d+)"), "too_many_files", "limit"),
+    (re.compile(r"Too many fields\. Maximum number of fields is (\d+)"), "too_many_fields", "limit"),
+    (re.compile(r"(?:Part|Field) exceeded maximum size of (\d+)KB"), "form_part_too_large", ""),
+)
+
+
+def form_limit(detail: object) -> tuple[str, Params] | None:
+    """Name the limit of a file upload that a framework error reports.
+
+    Args:
+        detail: the ``detail`` of the framework error.
+
+    Returns:
+        The code and its params (the number of the limit; none for a size), or None when the error is not one
+        of them.
+    """
+    if not isinstance(detail, str):
+        return None
+    for pattern, code, name in FORM_LIMITS:
+        found = pattern.search(detail)
+        if found is not None:
+            return code, {name: int(found.group(1))} if name else {}
+    return None
 
 
 def pick_language(header: str | None, default: str) -> str:
@@ -347,9 +376,14 @@ async def http_error_handler(request: Request, exc: Exception) -> JSONResponse:
         exc: the error (a Starlette ``HTTPException``).
 
     Returns:
-        The response, with the code ``not_found``, ``method_not_allowed`` or ``unknown``.
+        The response, with the code ``not_found``, ``method_not_allowed``, a limit of a file upload
+        (``too_many_files``, ``too_many_fields``, ``form_part_too_large``, 413) or ``unknown``.
     """
-    status = cast(StarletteHTTPException, exc).status_code
+    error = cast(StarletteHTTPException, exc)
+    limit = form_limit(error.detail) if error.status_code == HTTPStatus.BAD_REQUEST else None
+    if limit is not None:
+        return error_response(*limit, request_language(request))
+    status = error.status_code
     code = CODE_BY_STATUS.get(status, UNKNOWN_CODE)
     params: Params = {} if code != UNKNOWN_CODE else {"code": str(status)}
     response = error_response(code, params, request_language(request))

@@ -2,9 +2,9 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
-from continuous_learning.web.api.labels.labels_schemas import PNG_TEXT_MAX
+from continuous_learning.web.api.labels.labels_schemas import PNG_TEXT_MAX, check_png_total
 from continuous_learning.web.api.labels.mask_suggestions import (
     MaskSuggestionOut,
 )
@@ -220,6 +220,16 @@ class ReviewSet(Strict):
     batch: bool = False
     use_as_example: bool = False
     run: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def png_total(self) -> "ReviewSet":
+        """Check the size of the PNGs together.
+
+        Returns:
+            The body.
+        """
+        check_png_total(self.ops)
+        return self
 
 
 class ClearOut(BaseModel):

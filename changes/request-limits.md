@@ -1,0 +1,1 @@
+- A request body larger than the app reads is refused at once with 413 `request_too_large`, an upload with too many files names the limit (`too_many_files`) instead of an unexpected error, and the masks of one label or review are limited together before they are decoded.
