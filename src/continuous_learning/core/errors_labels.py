@@ -132,6 +132,13 @@ class OriginNotAllowed(AppError):
         super().__init__("origin_not_allowed", {"origin": origin})
 
 
+class RequestTooLarge(AppError):
+    """The body of a request is larger than the server reads."""
+
+    def __init__(self) -> None:
+        super().__init__("request_too_large")
+
+
 class InvalidRequest(AppError):
     """The body, query or path of a request does not have the expected shape."""
 

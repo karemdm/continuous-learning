@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
@@ -21,6 +21,9 @@ SHAPES_MAX = 2_000  # polygons and masks of one image in one request
 
 
 PNG_TEXT_MAX = (MASK_BYTES_MAX * 4) // 3 + 4  # base64 of the largest PNG of a mask
+
+
+PNG_TOTAL_TEXT_MAX = 4 * PNG_TEXT_MAX  # the PNGs of one request together, checked before any is decoded
 
 
 Coordinate = Annotated[float, Field(allow_inf_nan=False)]
@@ -42,6 +45,19 @@ def flag_names(item: BaseModel) -> frozenset[str] | None:
     if all(value is None for value in sent.values()):
         return None
     return frozenset(name for name, value in sent.items() if value)
+
+
+def check_png_total(items: list[Any]) -> None:
+    """Refuse a request whose PNGs are larger together than ``PNG_TOTAL_TEXT_MAX``, before one is decoded.
+
+    Args:
+        items: the items of the request, each with a ``png`` (base64 text, or None).
+
+    Raises:
+        ValueError: (422 ``invalid_request``) if the PNGs are too large together.
+    """
+    if sum(len(item.png or "") for item in items) > PNG_TOTAL_TEXT_MAX:
+        raise ValueError(f"the PNGs of one request may have at most {PNG_TOTAL_TEXT_MAX} characters together")
 
 
 class ClassLabelOut(BaseModel):
@@ -176,6 +192,16 @@ class ShapesSet(Strict):
     shapes: list[ShapeIn] = Field(max_length=SHAPES_MAX)
     complete: bool = False
     absent: list[str] = Field(default_factory=list, max_length=SHAPES_MAX)
+
+    @model_validator(mode="after")
+    def png_total(self) -> "ShapesSet":
+        """Check the size of the PNGs together.
+
+        Returns:
+            The body.
+        """
+        check_png_total(self.shapes)
+        return self
 
 
 class ShapeConvert(Strict):

@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
+from continuous_learning.web.api.labels import labels_schemas
 from continuous_learning.web.api.labels.suggestion_schemas import ClearOut, ForgetIn, ReviewOpIn, ReviewSet
 
 
@@ -26,3 +27,11 @@ def test_forgetting_a_rejection_names_the_class():
 
 def test_clearing_answers_the_images_that_lost_a_suggestion():
     assert ClearOut(cleared=3).model_dump() == {"cleared": 3}
+
+
+def test_the_pngs_of_a_review_are_limited_together(monkeypatch):
+    monkeypatch.setattr(labels_schemas, "PNG_TOTAL_TEXT_MAX", 10)
+    op = {"id": "s1", "action": "correct", "class_id": "c001", "png": "A" * 6}
+    assert len(ReviewSet(rev=0, ops=[op]).ops) == 1
+    with pytest.raises(ValidationError, match="together"):
+        ReviewSet(rev=0, ops=[op, {**op, "id": "s2"}])
