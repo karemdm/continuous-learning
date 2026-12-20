@@ -1,0 +1,1 @@
+- Regions of the similarity map and images ignored in the unknown report are all kept when several are saved at the same time; parallel saves no longer lose each other or reuse a region id.

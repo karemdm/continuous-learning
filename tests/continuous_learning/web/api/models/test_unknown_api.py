@@ -1,8 +1,11 @@
 import time
+from concurrent.futures import ThreadPoolExecutor
 
+from continuous_learning.ml.embeddings.unknown_report import ignored_ids
 from continuous_learning.projects.image_records import Candidate
 
 WAIT = 60
+PARALLEL = 16
 TYPE = "/types/classification"
 COLOURS = ((200, 40, 40), (40, 40, 200))
 
@@ -81,3 +84,15 @@ def test_the_unknown_report_counts_dont_know_per_batch_and_ignore_leaves_images_
     client.post(f"{base}/unknown/ignore", json={"image_ids": [alone[0]], "undo": True})
     assert client.get(f"{base}/unknown").json()["ignored"] == 0
     assert client.post(f"{base}/unknown/ignore", json={"image_ids": []}).status_code == 422
+
+
+def test_images_ignored_in_parallel_are_all_kept(
+    client, tmp_path, fake_families, fake_components, colour_image
+):
+    pid = project(client, tmp_path, fake_families, fake_components, colour_image)
+    chosen = sorted(client.app.state.images.load(pid))[:PARALLEL]
+    url = f"/api/projects/{pid}{TYPE}/unknown/ignore"
+    with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
+        answers = list(pool.map(lambda item: client.post(url, json={"image_ids": [item]}), chosen))
+    assert all(answer.status_code == 200 for answer in answers)
+    assert ignored_ids(client.app.state.images.projects.path_of(pid)) == set(chosen)
