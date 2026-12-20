@@ -27,7 +27,7 @@ const words = {
   "ui.activity.state.done": "Done", "ui.activity.state.failed": "Failed", "ui.activity.state.cancelled": "Cancelled",
   "ui.activity.result.added": "{count} added", "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
-  "ui.activity.cancel": "Cancel", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
+  "ui.activity.cancel": "Cancel", "ui.activity.cancelling": "Canceling…", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
   "error.disk_full": "Disk is full", "error.unknown": "Unexpected {code}",
   "ui.activity.kind.ml_install_extra": "Install of {name}", "ui.components.name.sam": "SAM 2.1",
   "error.extra_install_offline": "No connection for {component}",
@@ -178,6 +178,20 @@ def test_a_running_job_shows_its_progress_and_cancel_asks_the_queue_and_reads_it
     )
     assert shown["rows"] == 2 and shown["bar"] == ["1", "4"] and shown["cancels"] == ["Cancel", "Cancel"]
     assert shown["asked"] == ["/api/jobs/j1/cancel"] and shown["after"] == 1
+
+
+@needs_node
+def test_a_job_asked_to_cancel_shows_it_is_cancelling_and_cannot_be_asked_again():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await start([job({ id: "j1", state: "running", cancel_requested: true })]);
+        const cancel = list.querySelector(".activity-cancel");
+        return { text: cancel.textContent, disabled: cancel.disabled };
+        """,
+    )
+    assert shown == {"text": "Canceling…", "disabled": True}
 
 
 @needs_node

@@ -1,0 +1,1 @@
+- Activity shows Canceling… on a job you asked to stop, instead of offering Cancel again.

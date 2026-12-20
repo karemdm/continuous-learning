@@ -18,7 +18,7 @@ import { el } from "../shell/dom.js";
 import { licenceName, localized } from "../shell/families.js";
 import { formatList } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { pollJob } from "../shell/poll.js";
+import { cancelJob, pollJob } from "../shell/poll.js";
 import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
 
@@ -156,7 +156,7 @@ function installProgress(job) {
  * @returns {HTMLElement} the hidden button.
  */
 function cancelButton(s) {
-  return el("button", { type: "button", class: "btn btn-ghost btn-sm", "data-cancel-job": "", hidden: true, text: t("ui.activity.cancel"), onclick: () => cancelJob(s) });
+  return el("button", { type: "button", class: "btn btn-ghost btn-sm", "data-cancel-job": "", hidden: true, text: t("ui.activity.cancel"), onclick: () => cancelInstall(s) });
 }
 
 /**
@@ -164,12 +164,12 @@ function cancelButton(s) {
  * @param {Object} s - the state that holds the job id (`jobId`) and the Cancel button (`cancel`).
  * @returns {Promise<void>} resolves when the request was answered.
  */
-async function cancelJob(s) {
+async function cancelInstall(s) {
   if (!s.jobId) {
     return;
   }
   s.cancel.disabled = true;
-  await api(`/api/jobs/${encodeURIComponent(s.jobId)}/cancel`, { method: "POST", quiet: true }).catch(() => null);
+  await cancelJob(s.jobId).catch(() => null);
 }
 
 /**

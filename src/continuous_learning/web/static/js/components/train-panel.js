@@ -17,7 +17,7 @@ import { formatDuration, formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
-import { pollJob } from "../shell/poll.js";
+import { cancelJob, pollJob } from "../shell/poll.js";
 import { estimateSeconds, pastRate } from "../shell/train-estimate.js";
 import { readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
@@ -471,7 +471,7 @@ async function cancel(s, job) {
   s.stopping = true;
   paintRun(s);
   try {
-    await api(`/api/jobs/${job}/cancel`, { method: "POST", quiet: true });
+    await cancelJob(job);
   } catch (cause) {
     /* the job may have ended in the meantime: the feed shows how */
   }

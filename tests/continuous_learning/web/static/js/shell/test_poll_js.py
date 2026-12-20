@@ -159,3 +159,26 @@ return await mod.findActiveJob("p1", () => true);
 """,
     )
     assert seen is None
+
+
+@needs_node
+def test_cancelling_posts_to_the_job_and_a_job_that_already_ended_is_not_an_error():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+const posts = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init = {}) => {
+  posts.push([String(url), init.method]);
+  return realFetch(url, init);
+};
+answers = [{ status: 200 }, { status: 409, body: { code: "job_finished" } }, { status: 500 }];
+await mod.cancelJob("j 1");
+await mod.cancelJob("j 1");
+const refused = await mod.cancelJob("j 1").then(() => "returned", (error) => error.status);
+return { posts, refused };
+""",
+    )
+    assert seen["posts"] == [["/api/jobs/j%201/cancel", "POST"]] * 3
+    assert seen["refused"] == 500

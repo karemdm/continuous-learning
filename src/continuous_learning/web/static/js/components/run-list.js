@@ -12,6 +12,7 @@
 
 import { headName } from "./learn-texts.js";
 import { api } from "../shell/api.js";
+import { cancelJob } from "../shell/poll.js";
 import { el, reducedMotion } from "../shell/dom.js";
 import { bestEpoch, findVariant, localized, nameWithSize } from "../shell/families.js";
 import { formatDate, formatDay, formatDecimal, formatNumber } from "../shell/format.js";
@@ -121,7 +122,7 @@ async function cancel(s, job) {
   s.stopping = job;
   paint(s);
   try {
-    await api(`/api/jobs/${job}/cancel`, { method: "POST", quiet: true });
+    await cancelJob(job);
   } catch (error) {
     /* it may have ended already; the next reading shows it */
   }

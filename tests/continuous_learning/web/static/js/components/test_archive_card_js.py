@@ -22,7 +22,7 @@ const job = (extra) => ({ id: "j1", kind: "import_project", params: { file: "a.c
 
 
 @needs_node
-def test_the_archive_card_cancels_an_import_and_a_finished_job_is_no_error():
+def test_the_archive_card_cancels_an_import():
     shown = dom_run(
         MODULE,
         CARD
@@ -30,19 +30,12 @@ def test_the_archive_card_cancels_an_import_and_a_finished_job_is_no_error():
         card.update(job({ state: "running", progress: { phase: "images", done: 2, total: 4 } }));
         const running = texts();
         card.element.querySelector(".import-head .btn").click();
-        await mod.cancelArchive("j1");
-        status = 409;
-        await mod.cancelArchive("j1");
-        status = 500;
-        const refused = await mod.cancelArchive("j1").then(() => "ok", (error) => error.status);
-        return { running, calls, refused };
+        return { running, calls };
         """,
     )
     assert "ui.archive.card.cancel_import_note" in shown["running"]
     assert "ui.archive.card.phase.images" in shown["running"]
-    assert shown["calls"][0] == ["cancel", "j1"]
-    assert shown["calls"][1:] == [["/api/jobs/j1/cancel", "POST"]] * 3
-    assert shown["refused"] == 500
+    assert shown["calls"] == [["cancel", "j1"]]
 
 
 @needs_node

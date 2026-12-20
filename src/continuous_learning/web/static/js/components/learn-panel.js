@@ -26,7 +26,7 @@ import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { learnsKind, variantLabel } from "../shell/families.js";
-import { findActiveJob, pollJob } from "../shell/poll.js";
+import { cancelJob, findActiveJob, pollJob } from "../shell/poll.js";
 import { writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
@@ -372,7 +372,7 @@ async function stop(s) {
   s.running.stopping = true;
   paint(s);
   try {
-    await api(`/api/jobs/${s.phase.job.id}/cancel`, { method: "POST", quiet: true });
+    await cancelJob(s.phase.job.id);
   } catch (error) {
     /* the job may have ended in the meantime: the polling shows the outcome */
   }
