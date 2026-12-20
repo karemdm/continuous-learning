@@ -70,7 +70,8 @@ def delete_copy(copy_id: str, request: Request, scheduler: SchedulerDep, images:
         images: the image store.
 
     Returns:
-        An empty 204 response; 404 ``trash_copy_not_found``, 409 ``cache_busy``.
+        An empty 204 response; 404 ``trash_copy_not_found``, 409 ``cache_busy`` or ``write_failed`` (another
+        program keeps a file of the copy open; the copy stays in the trash).
     """
     project_trash.delete_copy(scheduler, workspace_root(request), images, copy_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from continuous_learning.core.errors_projects import CacheBusy
+from continuous_learning.core.errors_projects import CacheBusy, WriteFailed
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core import purge
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
@@ -92,3 +92,12 @@ def test_a_purge_is_refused_while_a_job_runs_and_deletes_nothing(world):
     with pytest.raises(CacheBusy):
         purge.delete_project(RUNNING, root, images, FAMILIES, "p1", purge=True)
     assert gone == [] and (root / "projects" / "p1").is_dir()
+
+
+def test_a_purge_that_cannot_remove_the_folder_says_so_and_frees_nothing(world, monkeypatch):
+    root, images, gone, freed = world
+    monkeypatch.setattr(purge.shutil, "rmtree", lambda *_, **__: None)  # a file held open keeps the folder
+    with pytest.raises(WriteFailed):
+        purge.delete_project(IDLE, root, images, FAMILIES, "p1", purge=True)
+    assert (root / "trash" / "p1").is_dir() and freed == []
+    assert EmbeddingStore(root, "fp").ids() == {"a", "b", "c"}
