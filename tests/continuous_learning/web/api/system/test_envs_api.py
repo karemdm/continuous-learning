@@ -290,3 +290,10 @@ def test_the_delete_job_goes_back_to_the_server_python(client, monkeypatch):
 def test_the_changes_refuse_a_foreign_origin(client, method, url, body):
     response = client.request(method, url, json=body, headers={"Origin": "http://evil.example"})
     assert response.status_code == 403
+
+
+def test_a_body_with_an_unknown_field_is_refused(client):
+    for url in ("/api/envs/ml/create", "/api/envs/ml/rebuild", "/api/ml/install", "/api/ml/install-extra"):
+        response = client.post(url, json={"consent": False, "family": "x", "extra": "x", "other": 1})
+        assert response.status_code == 422, url
+    assert client.post("/api/ml/uninstall", json={"extra": "onnx", "other": 1}).status_code == 422

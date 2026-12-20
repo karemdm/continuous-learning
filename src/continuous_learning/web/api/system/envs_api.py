@@ -33,6 +33,7 @@ from continuous_learning.ml.envs.envs import (
 )
 from continuous_learning.ml.envs.rebuild import DELETE, REBUILD, submit_change
 from continuous_learning.web.api.deps import ACCEPTED, DevicesDep, FamiliesDep, ProjectsDep, SchedulerDep
+from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
@@ -82,19 +83,19 @@ class EnvsOut(BaseModel):
     ml: MlEnvOut
 
 
-class CreateIn(BaseModel):
+class CreateIn(Strict):
     """Body of ``POST /api/envs/ml/create``: whether the person agreed to the environment being made."""
 
     consent: bool = False
 
 
-class ChangeIn(BaseModel):
+class ChangeIn(Strict):
     """Body of ``POST /api/envs/ml/rebuild`` and ``DELETE /api/envs/ml``: whether the person agreed."""
 
     consent: bool = False
 
 
-class UninstallIn(BaseModel):
+class UninstallIn(Strict):
     """Body of ``POST /api/ml/uninstall``.
 
     ``extra`` is an id of the table of extras; ``force`` is the reinforced consent asked when the current

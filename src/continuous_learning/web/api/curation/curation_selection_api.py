@@ -119,7 +119,8 @@ def send_to_review(project_id: str, body: ReviewIn, images: ImagesDep, labels: L
     )
     queue = [item.id for item, _ in pending]
     write_queue(images.projects.path_of(project_id), queue)
-    return {"queued": len(queue), "skipped": [item for item in wanted if item not in set(queue)]}
+    queued = set(queue)
+    return {"queued": len(queue), "skipped": [item for item in wanted if item not in queued]}
 
 
 @router.get("/projects/{project_id}/curation/review")

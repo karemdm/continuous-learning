@@ -34,7 +34,7 @@ from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.project_models import CLASSIFICATION, DETECTION
+from continuous_learning.projects.project_models import CLASSIFICATION, DETECTION, NAME_MAX
 from continuous_learning.projects.tasks import ImportTarget
 from continuous_learning.web.api.deps import (
     ClassesDep,
@@ -44,9 +44,9 @@ from continuous_learning.web.api.deps import (
     ProjectsDep,
     SchedulerDep,
     TasksDep,
+    workspace_root,
 )
 from continuous_learning.web.api.projects.projects_api import ProjectOut, Strict, project_out
-from continuous_learning.web.api.system.cleanup_api import workspace_root
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
@@ -86,7 +86,7 @@ class DownloadIn(Strict):
 class ProjectIn(Strict):
     """Body of the project: its name (none takes the name of the example)."""
 
-    name: str | None = Field(default=None, max_length=200)
+    name: str | None = Field(default=None, max_length=NAME_MAX)
     language: str = "en"
 
 

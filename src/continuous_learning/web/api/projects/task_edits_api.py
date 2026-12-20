@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from continuous_learning.projects.task_edits import TaskEdits
 from continuous_learning.projects.task_models import JobState, job_state
 from continuous_learning.web.api.deps import LabelsDep, TasksDep
+from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.projects.tasks_api import ProjectTypeDep, TaskOut, task_out
 
@@ -36,7 +37,7 @@ class JobStateOut(BaseModel):
 class TaskFromImages(Strict):
     """Body of ``POST /api/projects/{id}/tasks/from-images``."""
 
-    image_ids: list[str] = Field(min_length=1)
+    image_ids: list[str] = Field(min_length=1, max_length=REMOVE_MAX)
     name: str | None = None
     job_size: int | None = None
 
@@ -44,7 +45,7 @@ class TaskFromImages(Strict):
 class ImagesIn(Strict):
     """Body of ``POST /api/projects/{id}/tasks/{tid}/images``."""
 
-    image_ids: list[str] = Field(min_length=1)
+    image_ids: list[str] = Field(min_length=1, max_length=REMOVE_MAX)
 
 
 @router.patch("/projects/{project_id}/tasks/{task_id}/jobs/{number}")

@@ -31,6 +31,7 @@ from continuous_learning.web.api.deps import (
     ProjectsDep,
     SchedulerDep,
 )
+from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
@@ -125,14 +126,14 @@ class FamiliesOut(BaseModel):
     test_families: bool = False
 
 
-class InstallIn(BaseModel):
+class InstallIn(Strict):
     """Body of ``POST /api/ml/install``: the family to make usable and whether the person agreed."""
 
     family: str
     consent: bool = False
 
 
-class InstallExtraIn(BaseModel):
+class InstallExtraIn(Strict):
     """Body of ``POST /api/ml/install-extra``: the extra and whether the person agreed."""
 
     extra: str

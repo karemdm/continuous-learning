@@ -6,6 +6,7 @@ annotated type a route puts on a parameter. Routers import them from here, never
 the status code of every route that starts a job.
 """
 
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -175,6 +176,19 @@ def get_tasks(request: Request) -> Tasks:
     """
     tasks: Tasks = request.app.state.tasks
     return tasks
+
+
+def workspace_root(request: Request) -> Path:
+    """Give the folder of the open workspace.
+
+    Args:
+        request: the request.
+
+    Returns:
+        The workspace folder.
+    """
+    root: Path = request.app.state.workspace.root
+    return root
 
 
 def get_scheduler(request: Request) -> Scheduler:
