@@ -155,3 +155,34 @@ def test_an_ignored_issue_can_be_shown_again_from_the_strip():
     assert shown["listed"] == ["ui.checks.kind.duplicate", True, "ui.checks.unignore", "true"]
     assert shown["back"] == [False, True]
     assert shown["last"] == "unignore"
+
+
+@needs_node
+def test_the_strip_keeps_its_room_while_the_next_image_is_read_and_never_shows_the_issues_of_the_last_one():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.buildGeometryStrip(s);
+        await mod.readIssues(s, "i1");
+        const strip = page.querySelector(".geo-strip");
+        const look = () => [strip.hidden, strip.classList.contains("is-waiting")];
+        const shown = look();
+        // the next image: its objects are on screen (the ids repeat) but its issues are not read yet
+        const next = mod.readIssues(s, "i2");
+        mod.paintGeometry(s);
+        const reading = look();
+        const outlined = work.querySelectorAll(".geo-box").length;
+        await next;
+        const read = look();
+        globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers(), json: async () => ({ issues: [] }) });
+        await mod.readIssues(s, "i3");
+        return { shown, reading, outlined, read, clean: look() };
+        """,
+    )
+    assert shown["shown"] == [False, False]
+    # the strip keeps its room, empty, until the issues of the next image are read: the image does not jump
+    assert shown["reading"] == [False, True] and shown["outlined"] == 0
+    assert shown["read"] == [False, False]
+    # an image with no issue hides the strip once they are read
+    assert shown["clean"] == [True, False]
