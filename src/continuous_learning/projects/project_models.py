@@ -10,9 +10,9 @@ from continuous_learning.core.errors_projects import (
     NameEmpty,
     NameTooLong,
     TypeExists,
-    TypeNotAvailable,
     TypeNotFound,
     TypeRequired,
+    TypeUnknown,
 )
 from continuous_learning.core.storage import JsonObject, Migration, identity_migration
 
@@ -280,7 +280,7 @@ def clean_types(types: Sequence[str]) -> tuple[str, ...]:
 
     Raises:
         TypeRequired: if no annotation type is given.
-        TypeNotAvailable: if an annotation type is not available yet (or is not an annotation type at all).
+        TypeUnknown: if an annotation type is none of ``KNOWN_TYPES``.
     """
     chosen = tuple(dict.fromkeys(types))
     if not chosen:
@@ -297,10 +297,10 @@ def ensure_available(annotation_type: str) -> None:
         annotation_type: the annotation type id.
 
     Raises:
-        TypeNotAvailable: if it is not in ``KNOWN_TYPES``.
+        TypeUnknown: if it is not in ``KNOWN_TYPES``.
     """
     if annotation_type not in KNOWN_TYPES:
-        raise TypeNotAvailable(annotation_type, ", ".join(KNOWN_TYPES))
+        raise TypeUnknown(annotation_type, ", ".join(KNOWN_TYPES))
 
 
 def require_type(project: Project, annotation_type: str) -> None:

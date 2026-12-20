@@ -139,7 +139,7 @@ class Projects:
 
         Raises:
             TypeRequired: if ``types`` is empty.
-            TypeNotAvailable: if this version does not know an annotation type.
+            TypeUnknown: if the app does not know an annotation type.
             NameEmpty: if the name is empty.
             NameTooLong: if the name or the description is too long.
             NameTaken: if another project has the name.
@@ -347,7 +347,7 @@ class Projects:
 
         Raises:
             ProjectNotFound: if there is no such project.
-            TypeNotAvailable: if this version does not know the annotation type.
+            TypeUnknown: if the app does not know the annotation type.
             TypeExists: if the project already has the annotation type.
         """
         ensure_available(annotation_type)

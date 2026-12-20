@@ -165,6 +165,13 @@ class TypeNotAvailable(AppError):
         super().__init__("type_not_available", {"type": annotation_type, "available": available})
 
 
+class TypeUnknown(AppError):
+    """The annotation type is none of the kinds the app knows."""
+
+    def __init__(self, annotation_type: str, known: str) -> None:
+        super().__init__("type_unknown", {"type": annotation_type, "available": known})
+
+
 class TypeNotFound(AppError):
     """The project does not have the annotation type (it may have been removed)."""
 

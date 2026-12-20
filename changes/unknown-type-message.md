@@ -1,0 +1,1 @@
+- Creating a project or adding an annotation type with a type the app does not know now says the type is unknown, and a missing image no longer says that no project has it.

@@ -2,7 +2,7 @@
 
 A project is a dataset with one or more annotation types (``projects.py``); classes and labels belong to an
 annotation type. Adding an annotation type is allowed only for the annotation types this version knows
-(``type_not_available`` for the others). Removing an annotation type deletes its classes and empties its
+(``type_unknown`` for the others). Removing an annotation type deletes its classes and empties its
 labels in every label file, which cannot be undone, so an annotation type with labels is removed only when the
 request confirms with the number of labelled images it saw (``type_has_labels`` otherwise, carrying the
 current number). A project keeps at least one annotation type (``type_last``) and a project used by a job
@@ -182,7 +182,7 @@ class AnnotationTypes:
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have ``old``.
-            TypeNotAvailable: if this version does not know ``new``.
+            TypeUnknown: if the app does not know ``new``.
             TypeExists: if the project already has ``new``.
             ProjectBusy: if a job is using the project.
             TypeNotEmpty: if ``old`` has a label, a reference, a suggestion or a model version.
@@ -213,7 +213,7 @@ class AnnotationTypes:
 
         Raises:
             ProjectNotFound: if there is no such project.
-            TypeNotAvailable: if this version does not know the annotation type.
+            TypeUnknown: if the app does not know the annotation type.
             TypeExists: if the project already has the annotation type.
         """
         self.projects.add_type(project_id, annotation_type, defect_name)
