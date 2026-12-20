@@ -18,9 +18,7 @@ and the files the export had left out.
 """
 
 import json
-import os
 import shutil
-import tempfile
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -33,7 +31,7 @@ from continuous_learning.archive.reader import ArchiveManifest, open_zip, verify
 from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
 from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.scheduler import JOB_COUNTER
-from continuous_learning.core.storage import JsonObject, replace_file
+from continuous_learning.core.storage import JsonObject, write_bytes
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
 from continuous_learning.projects.image_records import MASKS_FOLDER, STORE_FOLDER
 from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE, name_key
@@ -100,25 +98,6 @@ class ImportWritten:
             shutil.rmtree(self.project_dir, ignore_errors=True)
 
 
-def write_bytes(path: Path, data: bytes) -> None:
-    """Write a file through a temporary file in its folder.
-
-    Args:
-        path: the target.
-        data: the bytes.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
-    temp = Path(temp_name)
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(data)
-        replace_file(temp, path)
-    except BaseException:
-        temp.unlink(missing_ok=True)
-        raise
-
-
 def copy_member(archive: zipfile.ZipFile, name: str, path: Path) -> None:
     """Copy a file of the archive to a path, a piece at a time, through a temporary file.
 
@@ -127,16 +106,8 @@ def copy_member(archive: zipfile.ZipFile, name: str, path: Path) -> None:
         name: the file in the archive.
         path: the target.
     """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
-    temp = Path(temp_name)
-    try:
-        with os.fdopen(descriptor, "wb") as target, archive.open(name) as source:
-            shutil.copyfileobj(source, target, CHUNK)
-        replace_file(temp, path)
-    except BaseException:
-        temp.unlink(missing_ok=True)
-        raise
+    with archive.open(name) as source:
+        write_bytes(path, lambda handle: shutil.copyfileobj(source, handle, CHUNK))
 
 
 def free_name(projects: Projects, wanted: str) -> str:

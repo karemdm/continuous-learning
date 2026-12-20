@@ -9,15 +9,11 @@ written (``prune``). Removing an image from the project removes its
 folder (``remove_image``).
 """
 
-import errno
-import os
 import shutil
-import tempfile
 from collections.abc import Collection
 from pathlib import Path, PurePosixPath
 
-from continuous_learning.core.errors_projects import DiskFull
-from continuous_learning.core.storage import replace_file
+from continuous_learning.core.storage import write_bytes
 
 MASKS_FOLDER = "masks"
 MASK_SUFFIX = ".png"
@@ -76,23 +72,7 @@ def write_mask(project_dir: Path, image_id: str, name: str, data: bytes) -> None
     target = folder / name
     if _holds(target, data):
         return
-    folder.mkdir(parents=True, exist_ok=True)
-    descriptor, temp_name = tempfile.mkstemp(dir=folder, prefix=f".{name}.", suffix=".tmp")
-    temp = Path(temp_name)
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        replace_file(temp, target)
-    except OSError as error:
-        temp.unlink(missing_ok=True)
-        if error.errno == errno.ENOSPC:
-            raise DiskFull(target) from error
-        raise
-    except BaseException:
-        temp.unlink(missing_ok=True)
-        raise
+    write_bytes(target, data)
 
 
 def _holds(path: Path, data: bytes) -> bool:

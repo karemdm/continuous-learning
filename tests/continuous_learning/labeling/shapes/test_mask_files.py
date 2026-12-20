@@ -1,9 +1,3 @@
-import errno
-
-import pytest
-
-from continuous_learning.core.errors_projects import DiskFull
-from continuous_learning.labeling.shapes import mask_files
 from continuous_learning.labeling.shapes.mask_files import (
     prune,
     relative_path,
@@ -48,31 +42,6 @@ def test_write_mask_replaces_an_empty_or_different_file_of_the_same_name(tmp_pat
     assert path.read_bytes() == b"pixels"
     write_mask(tmp_path, IMAGE, "o1-a.png", b"other")
     assert path.read_bytes() == b"other"
-
-
-def test_write_mask_cleans_up_on_failure(tmp_path, monkeypatch):
-    def full(source, target):
-        raise OSError(errno.ENOSPC, "full")
-
-    monkeypatch.setattr(mask_files, "replace_file", full)
-    with pytest.raises(DiskFull):
-        write_mask(tmp_path, IMAGE, "o1-a.png", b"x")
-    assert list((tmp_path / "masks" / IMAGE).iterdir()) == []
-
-    def broken(source, target):
-        raise OSError(errno.EIO, "io")
-
-    monkeypatch.setattr(mask_files, "replace_file", broken)
-    with pytest.raises(OSError):
-        write_mask(tmp_path, IMAGE, "o1-a.png", b"x")
-
-    def stop(source, target):
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(mask_files, "replace_file", stop)
-    with pytest.raises(KeyboardInterrupt):
-        write_mask(tmp_path, IMAGE, "o1-a.png", b"x")
-    assert list((tmp_path / "masks" / IMAGE).iterdir()) == []
 
 
 def test_prune_removes_orphans_and_the_empty_folder(tmp_path):

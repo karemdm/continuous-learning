@@ -10,20 +10,18 @@ A JPEG is decoded at a reduced scale (``draft``) and any other format is shrunk 
 (``reduce``) before the final resize, so a 100 MP picture needs far less memory than its full size.
 """
 
-import errno
-import os
 import re
-import tempfile
 import warnings
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import BinaryIO
 
 from PIL import Image, UnidentifiedImageError
 
 from continuous_learning.core.errors_data import ImageRefused
-from continuous_learning.core.errors_projects import DiskFull, WriteFailed
-from continuous_learning.core.storage import replace_file
+from continuous_learning.core.errors_projects import WriteFailed
+from continuous_learning.core.storage import write_bytes
 from continuous_learning.data.media.display import WIDE, to_eight_bits
 
 THUMB_SIZE = 256  # pixels, long side
@@ -260,18 +258,7 @@ def _write_thumbnail(image: Image.Image, target: Path) -> None:
     if orientation in UPRIGHT:
         small = small.transpose(UPRIGHT[orientation])
     small.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.Resampling.LANCZOS)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temp_name = tempfile.mkstemp(dir=target.parent, prefix=f"{target.name}.", suffix=".tmp")
-    temp = Path(temp_name)
     try:
-        with os.fdopen(descriptor, "wb") as handle:
-            small.save(handle, "WEBP", quality=THUMB_QUALITY, method=THUMB_METHOD)
-        replace_file(temp, target)
+        write_bytes(target, partial(small.save, format="WEBP", quality=THUMB_QUALITY, method=THUMB_METHOD))
     except OSError as error:
-        temp.unlink(missing_ok=True)
-        if error.errno == errno.ENOSPC:
-            raise DiskFull(target) from error
         raise WriteFailed(target) from error
-    except BaseException:
-        temp.unlink(missing_ok=True)
-        raise

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from continuous_learning.core.storage import replace_file
+from continuous_learning.core.storage import write_bytes
 from continuous_learning.ml.search.towers import TextTower
 
 TEXT_FOLDER = Path("cache") / "text"
@@ -76,16 +76,14 @@ def read_array(path: Path) -> np.ndarray | None:
 
 
 def write_array(path: Path, array: np.ndarray) -> None:
-    """Write a cached array (a temporary file moved into place).
+    """Write a cached array (atomically).
 
     Args:
         path: the ``.npy`` file.
         array: the values.
     """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(path.name + ".part.npy")
-    np.save(part, np.asarray(array, dtype=np.float32), allow_pickle=False)
-    replace_file(part, path)
+    values = np.asarray(array, dtype=np.float32)
+    write_bytes(path, lambda handle: np.save(handle, values, allow_pickle=False))
 
 
 def read_text_vector(workspace_root: Path, tower: TextTower, query: str) -> np.ndarray | None:
