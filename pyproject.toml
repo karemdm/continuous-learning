@@ -39,8 +39,6 @@ dependencies = [
     "pydantic>=2.7",
     "numpy>=1.26",
     "pillow>=11.3",
-    # secrets (passwords, tokens) live in the system keyring, never in files
-    "keyring>=24",
     "psutil>=5.9",
 ]
 

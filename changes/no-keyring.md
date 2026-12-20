@@ -1,0 +1,1 @@
+- The base install no longer pulls in the system keyring package, which nothing used.
