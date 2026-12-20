@@ -169,3 +169,21 @@ def test_the_screen_of_boxes_polygons_and_masks_walks_the_labels_with_the_same_m
     assert marks.count("uncheck(s, image.id);") == 3 and "if (uncheck(s, imageId) &&" in marks
     assert marks.index("uncheck(s, image.id);\n  s.session.change(") > 0
     assert "export function drawLabels(" not in read_static("js", "components", "project-summary.js")
+
+
+@needs_node
+def test_stopping_the_walk_shows_the_labeled_images_at_the_image_on_screen():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        const asked = [];
+        screen.chooseReview = (_s, next, keep) => asked.push([next, keep]);
+        queue.index = () => at;
+        mod.enterCheck(s, "all");
+        at = 2;
+        mod.leaveCheck(s);
+        return asked;
+        """,
+    )
+    assert shown == [[{"segment": "labeled", "level": None}, {"id": "c", "index": 2}]]

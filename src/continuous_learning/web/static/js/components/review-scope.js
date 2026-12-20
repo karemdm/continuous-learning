@@ -103,9 +103,10 @@ export function askedImage(asked) {
  * @param {Object} s - the state of the screen (`classIds`, `includeHeld`, `order`, `orderKey`, `filters`, `queue`).
  * @param {{segment: string|null, level: string|null, status?: string|null, includeReference: boolean, order: string}}
  *   state - the review filter.
+ * @param {{id: string, index: number}|null} [keep] - the image to open in the new list (`queue.reload`), else its first.
  * @returns {boolean} true when the toggle of the images kept to measure changed (the summary must be read again).
  */
-export function showSegment(s, state) {
+export function showSegment(s, state, keep = null) {
   const held = state.includeReference !== s.includeHeld;
   s.includeHeld = state.includeReference;
   if (state.order !== s.order) {
@@ -114,6 +115,6 @@ export function showSegment(s, state) {
   }
   s.filter = state.segment === null ? withClassIds(ALL, s.classIds) : segmentFilter(s, state.segment, state.level, state.status ?? null);
   s.filters.set(s.filter);
-  s.queue.reload(s.filter);
+  s.queue.reload(s.filter, keep);
   return held;
 }

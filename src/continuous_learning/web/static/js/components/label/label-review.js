@@ -39,9 +39,10 @@ export async function readReview(s) {
  * @param {Object} s - the state of the editor.
  * @param {{segment: string|null, level: string|null, includeReference: boolean, order: string}} state - the review
  *   filter.
+ * @param {{id: string, index: number}|null} [keep] - the image to open in the new list, else its first.
  */
-export function applyReview(s, state) {
-  if (showSegment(s, state)) {
+export function applyReview(s, state, keep = null) {
+  if (showSegment(s, state, keep)) {
     refreshSummary(s);
   }
 }
@@ -50,10 +51,11 @@ export function applyReview(s, state) {
  * Change the review filter from the screen itself (an empty state, Shift+R) as if the person had.
  * @param {Object} s - the state of the editor.
  * @param {Object} next - what changes.
+ * @param {{id: string, index: number}|null} [keep] - the image to open in the new list, else its first.
  */
-export function chooseReview(s, next) {
+export function chooseReview(s, next, keep = null) {
   s.reviewFilter.set(next);
-  applyReview(s, s.reviewFilter.state());
+  applyReview(s, s.reviewFilter.state(), keep);
 }
 
 /**

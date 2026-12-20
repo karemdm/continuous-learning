@@ -58,6 +58,9 @@ export function paintSave(s, state, error) {
     box.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text }), ...(action ? [action] : []));
   } else {
     s.retryLast = null;
+    if (state !== "saved") {
+      box.hidden = false;  // a write of this image: from now on it says how it went
+    }
     box.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, state === "saved" ? icon("check") : null), el("span", { text: t(`ui.label.save.${state}`) }));
   }
 }

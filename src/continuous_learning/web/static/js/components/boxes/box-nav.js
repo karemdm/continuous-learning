@@ -43,6 +43,15 @@ export function canLeave(s) {
 }
 
 /**
+ * Tell whether an image of the list has a label: a box, a shape or the complete mark.
+ * @param {Object} image - the image, as the list gives it.
+ * @returns {boolean} true when something was saved on it.
+ */
+export function hasLabels(image) {
+  return (image.boxes ?? 0) > 0 || (image.masks ?? 0) > 0 || image.complete === true || (image.absent ?? 0) > 0;
+}
+
+/**
  * Open an image of the queue on screen with its boxes.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {number} index - its position (-1 when the queue is empty).
@@ -57,7 +66,8 @@ export function showImage(s, index, image) {
   s.q("#label-name").textContent = image ? image.name : "";
   s.q("#label-name").title = image ? image.name : "";
   s.q("#label-sep").hidden = !image;
-  s.q("#label-save").hidden = !image;  // nothing is saved before an image is on screen
+  // nothing is saved before an image is on screen, and "Saved" says nothing on an image nobody labeled yet
+  s.q("#label-save").hidden = !image || (s.q("#label-save").dataset.state === "saved" && !hasLabels(image));
   s.q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
   s.selectedId = null;
   s.editor.setBoxes([]);
@@ -95,6 +105,9 @@ export function showImage(s, index, image) {
       }
       s.editor.setBoxes(state.boxes, s.session.seen(image.id));
       s.queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete });
+      if (hasLabels({ boxes: state.boxes.length, complete: state.complete })) {
+        s.q("#label-save").hidden = false;
+      }
       paintShapes(s);
       paintCurrent(s);
     },
