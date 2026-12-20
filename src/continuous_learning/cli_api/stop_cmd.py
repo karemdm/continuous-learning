@@ -2,7 +2,8 @@
 
 It asks the server through ``/api/health`` and ``POST /api/server/stop``, whose answer names the process of
 the server: the command waits for that process to end, so its log files and the data folder are free when it
-says so. A process the server had started (a worker) that outlives it is ended then. A server that names no
+says so. A process the server had started (a worker) that outlives it is ended then. A server still running
+after ``WAIT_SECONDS`` is ended with the processes it started, and the command says so. A server that names no
 process is awaited until the port stops answering. A server that works on another data folder is left running
 (``server_other_workspace``), as the other commands refuse it; nothing answering on the port is
 ``server_not_running``. Exit code 0 once the server is gone, 1 otherwise.
@@ -24,7 +25,10 @@ from continuous_learning.core.workspace import workspace_key
 from continuous_learning.ml.core.runner import kill_tree
 
 STOP_PATH = "/api/server/stop"
-WAIT_SECONDS = 30.0  # time for a running job to go back to the queue and the workspace to be released
+# time for the server to end by itself: the open connections of a browser (10 s), then each warm worker of
+# click-to-segment and each lane of the job queue in turn; after it the server and its processes are ended
+WAIT_SECONDS = 60.0
+END_SECONDS = 10.0  # time for the processes to go once they are ended
 POLL_SECONDS = 0.5
 STOPPED = {"en": "The app on port {port} stopped.", "pt": "O app na porta {port} foi encerrado."}
 STILL_RUNNING = {
@@ -32,11 +36,18 @@ STILL_RUNNING = {
     "pt": "O app na porta {port} recebeu o pedido para encerrar, mas ainda responde. Aguarde um pouco e"
     " rode stop de novo.",
 }
+ENDED = {
+    "en": "The app on port {port} did not stop in time, so its process {pid} and the processes it started"
+    " were ended. Jobs that were running start again with the next serve.",
+    "pt": "O app na porta {port} não encerrou a tempo, então o processo {pid} e os processos que ele iniciou"
+    " foram finalizados. Jobs que estavam rodando voltam a rodar no próximo serve.",
+}
 STILL_ALIVE = {
-    "en": "The app on port {port} was asked to stop but its process {pid} still runs. Wait a moment and run"
-    " stop again.",
-    "pt": "O app na porta {port} recebeu o pedido para encerrar, mas o processo {pid} ainda está rodando."
-    " Aguarde um pouco e rode stop de novo.",
+    "en": "The app on port {port} was asked to stop but its process {pid} still runs and could not be ended."
+    " End process {pid} in the Task Manager (or with kill {pid}), then run serve again.",
+    "pt": "O app na porta {port} recebeu o pedido para encerrar, mas o processo {pid} ainda está rodando e"
+    " não pôde ser finalizado. Finalize o processo {pid} no Gerenciador de Tarefas (ou com kill {pid}) e"
+    " rode serve de novo.",
 }
 CANNOT_STOP = {
     "en": "The app on port {port} was not started by serve, so it cannot be stopped from here.",
@@ -112,6 +123,23 @@ def wait_until_gone(family: list[psutil.Process], seconds: float = WAIT_SECONDS)
     return True
 
 
+def end_family(family: list[psutil.Process], seconds: float = END_SECONDS) -> bool:
+    """End the server and every process it started that is still running.
+
+    Args:
+        family: the server first, then the processes it started (``family_of``).
+        seconds: how long to wait for them to go after they are ended.
+
+    Returns:
+        True once all of them are gone, False if one still runs.
+    """
+    for process in family:
+        if process.is_running():
+            kill_tree(process.pid)
+    _, alive = psutil.wait_procs(family, timeout=seconds)
+    return not alive
+
+
 def say(texts: dict[str, str], settings: Settings, failed: bool, pid: int | None = None) -> int:
     """Print a line of the command in the language of the settings.
 
@@ -130,7 +158,7 @@ def say(texts: dict[str, str], settings: Settings, failed: bool, pid: int | None
 
 
 def run(args: argparse.Namespace) -> int:
-    """Ask the app on the port to stop and wait for it and its process to go.
+    """Ask the app on the port to stop and wait for it and its process to go; end them if they stay.
 
     Args:
         args: the parsed options (``port``; ``home`` was applied by ``main``).
@@ -163,7 +191,9 @@ def run(args: argparse.Namespace) -> int:
     pid = answer.get("pid")
     family = family_of(pid) if isinstance(pid, int) else []
     if family and not wait_until_gone(family):  # a gone process no longer answers on the port either
-        return say(STILL_ALIVE, settings, failed=True, pid=pid)
+        if not end_family(family):
+            return say(STILL_ALIVE, settings, failed=True, pid=pid)
+        return say(ENDED, settings, failed=False, pid=pid)
     if not family and not wait_until_down(settings):
         return say(STILL_RUNNING, settings, failed=True)
     return say(STOPPED, settings, failed=False)
