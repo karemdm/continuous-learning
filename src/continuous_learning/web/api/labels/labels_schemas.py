@@ -8,7 +8,7 @@ from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
 from continuous_learning.labeling.shapes.geometry import POINTS_MAX
 from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX
-from continuous_learning.labeling.shapes.shapes import HOLES_MAX, TOLERANCE_MAX
+from continuous_learning.labeling.shapes.shapes import HOLES_MAX
 from continuous_learning.web.api.projects.projects_api import Strict
 
 BULK_MAX = 10_000
@@ -202,14 +202,6 @@ class ShapesSet(Strict):
         """
         check_png_total(self.shapes)
         return self
-
-
-class ShapeConvert(Strict):
-    """Body of ``POST .../labels/{image_id}/shapes/{object_id}/convert``."""
-
-    rev: int = Field(ge=0)
-    to: Literal["polygon", "mask"]
-    tolerance: float | None = Field(default=None, ge=0, le=TOLERANCE_MAX)  # None: by the size of the shape
 
 
 class RegionsOut(BaseModel):

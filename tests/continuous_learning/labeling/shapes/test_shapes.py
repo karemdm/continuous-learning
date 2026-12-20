@@ -13,7 +13,6 @@ from continuous_learning.labeling.shapes.shapes import (
     as_imported,
     as_reference,
     class_map,
-    kept_shape,
     mask_paths,
     merge_shapes,
     polygon_of,
@@ -61,13 +60,9 @@ def test_counts_paths_and_class_map():
     assert class_map([(1, first), (2, second)], 3, 1).tolist() == [[1, 2, 2]]  # the later one wins
 
 
-def test_polygon_of_and_kept_shape():
+def test_polygon_of():
     item = {"id": "o1", "kind": POLYGON, "class": "c001", "points": [[0, 0], [1, 0], [1, 1]], "holes": []}
     assert polygon_of(item) == Polygon(((0.0, 0.0), (1.0, 0.0), (1.0, 1.0)), ())
-    assert kept_shape(item) == ShapeInput(
-        "o1", "c001", POLYGON, points=item["points"], holes=[], flags=frozenset()
-    )
-    assert kept_shape({"id": "o2", "kind": MASK, "class": "c001"}) == ShapeInput("o2", "c001", MASK)
 
 
 TRIANGLE = [[0.1, 0.1], [0.6, 0.1], [0.3, 0.7]]
@@ -229,7 +224,6 @@ def test_a_polygon_flag_change_keeps_the_provenance_and_none_keeps_the_stored_fl
         (changed,), [ShapeInput("o1", "c001", POLYGON, points=ring)], "a1", WIDTH, HEIGHT, later
     )
     assert kept.objects == (changed,)
-    assert kept_shape(changed).flags == frozenset({"difficult"})
 
 
 def test_a_dataset_item_marks_a_difficult_polygon_only_when_asked(tmp_path):

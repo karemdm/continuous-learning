@@ -293,7 +293,8 @@ def remove_images(project_id: str, body: ImageIds, images: ImagesDep, purge: boo
     return RemovedOut(removed=removed)
 
 
-@router.api_route("/images/{image_id}/thumb", methods=["GET", "HEAD"])
+@router.get("/images/{image_id}/thumb")
+@router.head("/images/{image_id}/thumb", include_in_schema=False)
 def get_thumbnail(image_id: str, request: Request, images: ImagesDep) -> Response:
     """Send the thumbnail (256 px WebP) of an image that a project has.
 
@@ -309,7 +310,8 @@ def get_thumbnail(image_id: str, request: Request, images: ImagesDep) -> Respons
     return file_response(request, str(path), "image/webp", f"{image_id}-{THUMB_SIZE}")
 
 
-@router.api_route("/images/{image_id}/file", methods=["GET", "HEAD"])
+@router.get("/images/{image_id}/file")
+@router.head("/images/{image_id}/file", include_in_schema=False)
 def get_file(image_id: str, request: Request, images: ImagesDep) -> Response:
     """Send the original file of an image that a project has.
 
@@ -325,7 +327,8 @@ def get_file(image_id: str, request: Request, images: ImagesDep) -> Response:
     return file_response(request, str(path), content_type_of(record.extension), record.id)
 
 
-@router.api_route("/images/{image_id}/view", methods=["GET", "HEAD"])
+@router.get("/images/{image_id}/view")
+@router.head("/images/{image_id}/view", include_in_schema=False)
 def get_view(image_id: str, request: Request, images: ImagesDep) -> Response:
     """Send an image as a browser can show it: the original, or an 8-bit PNG of a 16-bit, float or TIFF one.
 

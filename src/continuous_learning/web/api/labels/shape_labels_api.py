@@ -1,4 +1,4 @@
-"""The polygons and masks of an image: write them, convert one, read a mask and the regions."""
+"""The polygons and masks of an image: write them, read a mask and the regions."""
 
 from fastapi import APIRouter
 from fastapi.responses import FileResponse
@@ -10,7 +10,6 @@ from continuous_learning.web.api.deps import LabelsDep
 from continuous_learning.web.api.labels.labels_schemas import (
     LabelOut,
     RegionsOut,
-    ShapeConvert,
     ShapesSet,
 )
 from continuous_learning.web.api.labels.labels_views import label_out
@@ -67,42 +66,6 @@ def put_type_shapes(
             annotation_type=annotation_type,
             complete=body.complete,
             absent=body.absent,
-        )
-    )
-
-
-@router.post(TYPE_PATH + "/labels/{image_id}/shapes/{object_id}/convert", dependencies=[AfterLabelWrite])
-def convert_type_shape(
-    project_id: str,
-    annotation_type: str,
-    image_id: str,
-    object_id: str,
-    body: ShapeConvert,
-    labels: LabelsDep,
-) -> LabelOut:
-    """Turn a polygon into a mask or a mask into polygons (one per part, with the tolerance in pixels).
-
-    Args:
-        project_id: the project id.
-        annotation_type: the annotation type id (its label must be a set of polygons and masks).
-        image_id: the image id.
-        object_id: the id of the polygon or mask.
-        body: the kind to turn it into, the tolerance and the ``rev`` the client saw.
-        labels: the label store.
-
-    Returns:
-        The label with its new ``rev``; 409 ``label_conflict`` when ``rev`` is old; 422 ``invalid_request``
-        when the image has no such object.
-    """
-    return label_out(
-        labels.convert_shape(
-            project_id,
-            image_id,
-            object_id,
-            body.rev,
-            body.to,
-            annotation_type=annotation_type,
-            tolerance=body.tolerance,
         )
     )
 
