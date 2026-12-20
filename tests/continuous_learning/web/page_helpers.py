@@ -200,24 +200,6 @@ NETWORKS = (
 )
 
 
-EXPORTING = "{approach: 'finetune', operations: {export: {where: 'worker'}}}"
-
-
-EXPORTING_HEAD = "{approach: 'memory', operations: {export: {where: 'worker'}}}"
-
-
-NOT_EXPORTING = "{approach: 'finetune', operations: {}}"
-
-
-MATCHING = "{approach: 'matching', operations: {}}"
-
-
-REGIONS = "type: 'segmentation', output: 'region_probs'"
-
-
-WEIGHTS = "artefact: {kind: 'weights', files: ['weights/model.json']}"
-
-
 COMPONENTS = STATIC_DIR / "js" / "components"
 
 

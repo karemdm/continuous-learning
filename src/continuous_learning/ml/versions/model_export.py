@@ -71,8 +71,10 @@ from continuous_learning.core.errors_data import ExportFolderNotEmpty
 from continuous_learning.core.errors_install import ExportNotInstalled
 from continuous_learning.core.errors_ml import (
     AnomalyNotExportable,
+    ComponentNotFound,
     ExportCheckFailed,
     FamilyNotExportable,
+    FamilyNotFound,
     MlPythonUnavailable,
     ModelNotExportable,
 )
@@ -629,6 +631,68 @@ def _finetuned_run(
     )
 
 
+def export_choices(
+    families: Families, components: Components, project_dir: Path, annotation_type: str, card: JsonObject
+) -> tuple[DetectChoice | None, DetectChoice | None]:
+    """Check that a version can be exported to ONNX and rebuild what its export runs.
+
+    Args:
+        families: the family catalogue.
+        components: the component catalogue.
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        card: the card of the version.
+
+    Returns:
+        The choice of a version of polygons and masks (or None) and the choice of a detector version (or
+        None); both None for a fine-tuned classifier or a memory version with its head.
+
+    Raises:
+        AnomalyNotExportable: if the type is anomaly.
+        FamilyNotExportable: if the family has no network of its own to export or does not export.
+        ModelNotExportable: if the version did not keep what its family exports.
+        FamilyNotFound: if the family of a detector or of a version of regions left the catalogue.
+    """
+    number = int(card["number"])
+    if annotation_type == ANOMALY:
+        raise AnomalyNotExportable(number)
+    regions = region_choice(families, components, card) if annotation_type in SHAPE_TYPES else None
+    finetuned = card.get("approach") == FINETUNE
+    if regions is None and not finetuned:
+        _require_memory_head(project_dir, number, card)
+    detector_version = regions is None and finetuned and "component" not in card
+    detector = detector_choice(families, components, card) if detector_version else None
+    return regions, detector
+
+
+def is_exportable(
+    families: Families, components: Components, project_dir: Path, annotation_type: str, card: JsonObject
+) -> bool:
+    """Tell whether a version can be exported to ONNX (the Export button of its card), as ``export_choices``.
+
+    Args:
+        families: the family catalogue.
+        components: the component catalogue.
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        card: the card of the version.
+
+    Returns:
+        True when the export would be queued, the folder, the consent and the ``onnx`` package aside.
+    """
+    try:
+        export_choices(families, components, project_dir, annotation_type, card)
+    except (
+        AnomalyNotExportable,
+        FamilyNotExportable,
+        ModelNotExportable,
+        FamilyNotFound,
+        ComponentNotFound,
+    ):
+        return False
+    return True
+
+
 def submit_model_export(
     scheduler: Scheduler,
     images: Images,
@@ -680,14 +744,7 @@ def submit_model_export(
     require_type(project, annotation_type)
     project_dir = images.projects.path_of(project_id)
     card = version_card(project_dir, annotation_type, number)
-    if annotation_type == ANOMALY:
-        raise AnomalyNotExportable(number)
-    regions = region_choice(families, components, card) if annotation_type in SHAPE_TYPES else None
-    finetuned = card.get("approach") == FINETUNE
-    if regions is None and not finetuned:
-        _require_memory_head(project_dir, number, card)
-    detector_version = regions is None and finetuned and "component" not in card
-    detector = detector_choice(families, components, card) if detector_version else None
+    regions, detector = export_choices(families, components, project_dir, annotation_type, card)
     target = check_export_folder(folder, scheduler.workspace.root)
     require_onnx(devices)
     params = {"type": annotation_type, "model": number, "folder": str(target)}
@@ -702,7 +759,7 @@ def submit_model_export(
             images, devices, project_id, detector, card, names, target, folder, limits
         )
         return scheduler.submit(EXPORT, run_detector, project_id, params, lane=CPU)
-    if not finetuned:
+    if card.get("approach") != FINETUNE:
         extractor = memory_extractor(components, card)
         require_consent(scheduler.workspace.root, extractor.component, extractor.variant, False)
         run_memory = partial(

@@ -2,18 +2,8 @@
 import json
 import re
 
-import pytest
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import (
-    EXPORTING,
-    EXPORTING_HEAD,
-    MATCHING,
-    NOT_EXPORTING,
-    REGIONS,
-    WEIGHTS,
-    needs_node,
-    node_json,
-)
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 from continuous_learning.web.pages import STATIC_DIR
 
@@ -73,73 +63,19 @@ def test_a_version_names_the_suggestions_that_are_left():
 
 
 @needs_node
-@pytest.mark.parametrize(
-    ("card", "family", "offered"),
-    [
-        (f"{{{REGIONS}, approach: 'finetune', {WEIGHTS}}}", EXPORTING, True),
-        (
-            f"{{{REGIONS}, approach: 'memory', artefact: {{kind: 'head', files: ['h.npz']}}}}",
-            EXPORTING_HEAD,
-            True,
-        ),
-        (f"{{{REGIONS}, approach: 'finetune', {WEIGHTS}}}", NOT_EXPORTING, False),
-        (f"{{{REGIONS}, approach: 'finetune', {WEIGHTS}}}", "null", False),
-        (f"{{{REGIONS}, approach: 'finetune', artefact: {{kind: 'weights', files: []}}}}", EXPORTING, False),
-        (
-            f"{{{REGIONS}, approach: 'matching', artefact: {{kind: 'bank', files: ['b.npz']}}}}",
-            MATCHING,
-            False,
-        ),
-        (
-            f"{{type: 'segmentation', output: 'instance_masks', approach: 'finetune', {WEIGHTS}}}",
-            NOT_EXPORTING,
-            False,
-        ),
-        (
-            f"{{type: 'segmentation', output: 'instance_masks', approach: 'matching', {WEIGHTS}}}",
-            MATCHING,
-            False,
-        ),
-        ("{type: 'detection', approach: 'finetune'}", "null", True),
-        ("{type: 'classification', approach: 'memory', artefact: {kind: 'head'}}", "null", True),
-        (
-            f"{{type: 'segmentation', output: 'instance_masks', approach: 'finetune', {WEIGHTS}}}",
-            EXPORTING,
-            True,
-        ),
-        (
-            "{type: 'segmentation', output: 'instance_masks', approach: 'finetune', "
-            "artefact: {kind: 'weights'}}",
-            EXPORTING,
-            False,
-        ),
-        (
-            f"{{type: 'segmentation', output: 'instance_masks', approach: 'memory', {WEIGHTS}}}",
-            EXPORTING_HEAD,
-            False,
-        ),
-    ],
-    ids=[
-        "fine-tuned-regions",
-        "dense-head",
-        "fine-tuned-without-export",
-        "family-gone",
-        "without-weights",
-        "regions-by-example",
-        "fine-tuned-objects",
-        "objects-by-example",
-        "detector",
-        "memory-classes",
-        "fine-tuned-objects-exporting",
-        "fine-tuned-objects-without-weights",
-        "objects-with-a-head",
-    ],
-)
-def test_export_is_offered_where_the_server_exports(card, family, offered):
-    """Fine-tuned U-Net, RF-DETR and Mask R-CNN versions offer Export; those that find by example do not."""
-    assert (
-        node_json(("components", "version-card.js"), "exportable", f"exportable({card}, {family})") is offered
+def test_export_is_offered_when_the_server_says_the_version_exports():
+    """A fine-tuned detector the server refuses gets no Export; a version it exports does."""
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const offered = (card) => texts(draw(card), "button").includes(english["ui.models.export.button"]);
+        return [offered({ type: "detection", approach: "finetune", exportable: false }),
+          offered({ type: "segmentation", output: "region_probs", approach: "memory", exportable: true }),
+          offered({ approach: "memory" })];
+        """,
     )
+    assert shown == [False, True, False]
 
 
 @needs_node
@@ -171,21 +107,6 @@ def test_the_suggestions_tile_of_a_version_card_says_what_it_counts():
     )
     assert ENGLISH["ui.models.card.suggestions_help"] in shown[0]
     assert ENGLISH["ui.models.card.suggestions_help"] not in shown[1]  # nothing suggested yet
-
-
-@needs_node
-def test_the_card_of_a_version_asks_its_family_whether_it_exports():
-    shown = dom_run(
-        MODULE,
-        SETUP
-        + """
-        const card = { type: "segmentation", output: "region_probs", approach: "finetune", artefact: { kind: "weights", files: ["weights/model.json"] } };
-        const family = (operations) => [{ id: "f", approach: "finetune", variants: [], operations }];
-        const offered = (operations) => texts(draw(card, { families: family(operations) }), ".card-actions button").some((text) => text.includes(english["ui.models.export.button"]));
-        return [offered({ export: { where: "worker" } }), offered({})];
-        """,
-    )
-    assert shown == [True, False]
 
 
 @needs_node

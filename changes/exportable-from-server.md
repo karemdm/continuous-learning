@@ -1,0 +1,1 @@
+- A version offers Export only when the app can export it to ONNX (a detector without its weights no longer offers it).

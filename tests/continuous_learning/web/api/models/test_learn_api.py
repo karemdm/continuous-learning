@@ -325,6 +325,16 @@ def test_a_version_whose_family_lost_its_extra_needs_reinstall(client):
     assert card_path(folder, 1).is_file()
 
 
+def test_each_version_says_whether_it_exports_to_onnx(client):
+    pid = client.post("/api/projects", json={"name": "Bolts"}).json()["id"]
+    folder = client.app.state.projects.path_of(pid)
+    fine = {"type": "classification", "approach": "finetune", "component": {"id": "c"}, "support": {"n": 0}}
+    write_card(folder, 1, {**fine, "family": "cls-finetune-timm"})
+    write_card(folder, 2, {"type": "classification", "family": "fake-memory", "support": {"n": 0}})
+    models = client.get(f"/api/projects/{pid}/{TYPE}/models").json()["models"]
+    assert {card["number"]: card["exportable"] for card in models} == {1: True, 2: False}  # 2 kept no head
+
+
 def anomaly_families():
     """The in-tree catalogue where ``ano-anomalydino`` runs the fake anomaly worker on the fake component."""
     families = Families()

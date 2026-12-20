@@ -560,3 +560,37 @@ def test_a_file_that_does_not_give_the_answers_of_the_model_is_never_delivered(
     assert done.error_params == {"model": 1, "difference": 0.5}
     assert not (tmp_path / "model").exists()
     assert not me.run_dir(train_kit.projects.workspace.root, job.id).exists()
+
+
+@pytest.mark.parametrize(
+    ("annotation_type", "card", "offered"),
+    [
+        ("segmentation", unet_card(), True),
+        ("segmentation", region_card(), True),
+        ("segmentation", region_card(family="sem-matching-patchknn", approach="matching"), False),
+        ("segmentation", region_card(artefact={"kind": "head", "files": []}), False),
+        ("detection", {"number": 1, "approach": "matching", "family": "det-matching-ntt"}, False),
+        ("detection", {"number": 1, "approach": "finetune", "family": "fake-detect", "variant": "x"}, False),
+        ("classification", {"number": 1, "approach": "finetune", "component": {"id": "c"}}, True),
+        ("classification", {"number": 1, "approach": "memory"}, False),
+        ("classification", {"number": 1, "approach": "memory", "head": True}, True),
+        ("anomaly", {"number": 1, "approach": "bank", "artefact": {"kind": "bank", "files": ["b"]}}, False),
+    ],
+    ids=[
+        "fine-tuned-regions",
+        "dense-head",
+        "regions-by-example",
+        "head-not-kept",
+        "detector-by-example",
+        "detector-family-gone",
+        "fine-tuned-classes",
+        "memory-without-head",
+        "memory-with-head",
+        "anomaly",
+    ],
+)
+def test_the_card_says_whether_a_version_exports(tmp_path, annotation_type, card, offered):
+    if card.pop("head", False):
+        (version_dir(tmp_path, 1) / HEAD_FILE).parent.mkdir(parents=True)
+        (version_dir(tmp_path, 1) / HEAD_FILE).write_bytes(b"")
+    assert me.is_exportable(Families(), Components(), tmp_path, annotation_type, card) is offered
