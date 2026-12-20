@@ -6,6 +6,7 @@ from continuous_learning.labeling.boxes.status import StatusCounts
 from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord
 from continuous_learning.labeling.classes.review import ReviewCounts
 from continuous_learning.labeling.classes.summaries import BulkReport, LabelSummary, ReferenceSummary
+from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS
 from continuous_learning.web.api.labels.labels_schemas import (
     SHAPED_KINDS,
     BulkFailureOut,
@@ -109,6 +110,7 @@ def reference_out(summary: ReferenceSummary) -> ReferenceOut:
         seen=summary.seen,
         paired=summary.paired,
         agree=summary.agree,
+        floor=FLOOR_PER_CLASS,
     )
 
 

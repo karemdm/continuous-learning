@@ -40,15 +40,16 @@ export function floorBar(count, floor, name) {
 
 /**
  * Draw the summary of the reference set.
- * @param {Object|null} reference - `reference` of the label summary (`total`, `per_class`, `seen`, `paired`, `agree`).
+ * @param {Object|null} reference - `reference` of the label summary (`total`, `per_class`, `seen`, `paired`,
+ *   `agree` and `floor`, the least reference images a class needs to be measured).
  * @param {Array<Object>} classes - the classes of the type.
- * @param {number} floor - the least reference images a class needs to be measured.
  * @returns {HTMLElement} the section.
  */
-export function drawReferenceSet(reference, classes, floor) {
+export function drawReferenceSet(reference, classes) {
   if (!reference || reference.total === 0) {
     return el("p", { class: "muted" }, t("ui.evaluate.reference.none"), " ", reserveLink());
   }
+  const { floor } = reference;
   const rows = classes.map((item) => {
     const count = reference.per_class[item.id] ?? 0;
     return el("tr", {}, el("td", {}, classChip(item)), el("td", { class: "num", text: formatNumber(count) }), el("td", { class: "bar-cell" }, floorBar(count, floor, item.name)), el("td", { text: count < floor ? t("ui.evaluate.reference.below", { floor }) : "" }));
