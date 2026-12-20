@@ -1,0 +1,1 @@
+- A request body with an unknown field, too many image ids or a project name over the limit is refused with a clear error on every route.

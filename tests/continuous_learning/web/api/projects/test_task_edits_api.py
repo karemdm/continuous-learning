@@ -86,6 +86,7 @@ def test_a_task_is_made_of_images_the_project_has(client, pid):
         ({"image_ids": "first", "name": "Task 1"}, 409, "task_name_taken"),
         ({"image_ids": "first", "job_size": 0}, 422, "job_size_invalid"),
         ({"image_ids": []}, 422, "invalid_request"),
+        ({"image_ids": ["f" * 16] * 10_001}, 422, "invalid_request"),
     ],
 )
 def test_a_task_from_images_is_refused_when_wrong(client, pid, body, status, code):

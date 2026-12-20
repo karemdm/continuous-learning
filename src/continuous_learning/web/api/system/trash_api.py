@@ -6,28 +6,13 @@ for good, with the store files no project lists any more. Emptying the whole tra
 ``POST /api/storage/{kind}/clear``.
 """
 
-from pathlib import Path
-
 from fastapi import APIRouter, Request, Response, status
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core import project_trash
-from continuous_learning.web.api.deps import ImagesDep, SchedulerDep
+from continuous_learning.web.api.deps import ImagesDep, SchedulerDep, workspace_root
 
 router = APIRouter(prefix="/api/trash")
-
-
-def workspace_root(request: Request) -> Path:
-    """Give the folder of the open workspace.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The workspace folder.
-    """
-    root: Path = request.app.state.workspace.root
-    return root
 
 
 @router.get("")

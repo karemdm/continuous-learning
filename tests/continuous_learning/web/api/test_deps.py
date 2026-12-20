@@ -42,3 +42,7 @@ def test_checked_type_returns_the_type_when_the_project_has_it(client, app):
     projects = app.state.projects
     project = projects.get(client.post("/api/projects", json={"name": "Flowers"}).json()["id"])
     assert deps.checked_type(project.id, "classification", projects) == "classification"
+
+
+def test_the_workspace_root_is_the_folder_of_the_open_workspace(client, app):
+    assert deps.workspace_root(Request({"type": "http", "app": app})) == app.state.workspace.root

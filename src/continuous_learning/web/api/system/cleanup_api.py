@@ -17,7 +17,6 @@ that clears the weights no version needs after each learning (``core/app_setting
 ``ml/core/auto_clear.py``), the learning pace and the time limit of a job.
 """
 
-from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -26,7 +25,13 @@ from pydantic import Field
 from continuous_learning.core.app_settings import MAX_JOB_MINUTES, AppSettings
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core import caches, cleanup
-from continuous_learning.web.api.deps import ComponentsDep, FamiliesDep, ImagesDep, SchedulerDep
+from continuous_learning.web.api.deps import (
+    ComponentsDep,
+    FamiliesDep,
+    ImagesDep,
+    SchedulerDep,
+    workspace_root,
+)
 from continuous_learning.web.api.projects.projects_api import Strict
 
 router = APIRouter(prefix="/api/cache")
@@ -37,19 +42,6 @@ class ClearEmbeddingsIn(Strict):
     """Body of ``POST /api/cache/embeddings/clear``: a project id, or none for the whole cache."""
 
     project: str | None = None
-
-
-def workspace_root(request: Request) -> Path:
-    """Give the folder of the open workspace.
-
-    Args:
-        request: the request.
-
-    Returns:
-        The workspace folder.
-    """
-    root: Path = request.app.state.workspace.root
-    return root
 
 
 @router.get("")

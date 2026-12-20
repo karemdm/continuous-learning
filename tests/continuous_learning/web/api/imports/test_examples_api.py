@@ -159,3 +159,8 @@ def test_a_detection_example_makes_a_detection_project_with_boxes_and_images_to_
     assert sorted(item["name"] for item in classes) == ["cat", "dog"]
     listing = client.get(f"/api/projects/{project['id']}/images?limit=1&type=detection").json()
     assert listing["total"] == 8
+
+
+def test_a_project_name_longer_than_any_other_name_is_refused(client, kit):
+    made = client.post("/api/examples/tiles/project", json={"name": "x" * 81})
+    assert made.status_code == 422
