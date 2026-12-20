@@ -107,7 +107,7 @@ def test_a_failed_count_read_keeps_the_chip_without_a_number():
 
 @needs_node
 def test_pressing_the_chip_filters_the_queue_to_issues_and_pressing_again_goes_back_to_the_list_and_image_it_left():
-    # pressed again, it went to Labeled and to another image
+    # pressed again, it goes back to the image that was open before, not the one of the Issues list
     shown = dom_run(
         MODULE,
         PAGE
@@ -115,14 +115,16 @@ def test_pressing_the_chip_filters_the_queue_to_issues_and_pressing_again_goes_b
         const s = makeState({ filter: { kind: "review", classIds: ["a"], level: "likely" }, includeHeld: false,
           order: "uncertain" });
         let index = 3;
+        let current = { id: "img9" };
         s.queue = { reload: (...v) => calls.push(["queue.reload", ...v]), index: () => index,
-          current: () => ({ id: "img9" }) };
+          current: () => current };
         mod.buildIssuesFilter(s);
         await tick(); await tick();
         const button = s.upper.querySelector("button");
         button.click();
         const on = { filter: s.filter, pressed: button.getAttribute("aria-pressed") };
         index = 0;
+        current = { id: "img2" };  // an image of the Issues list is on screen
         calls.length = 0;
         button.click();
         return { on, off: { filter: s.filter, pressed: button.getAttribute("aria-pressed") }, calls };
