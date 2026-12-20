@@ -25,7 +25,6 @@ CORE_REQUIREMENTS: tuple[str, ...] = (
     "pydantic>=2.7",
     "numpy>=1.26",
     "pillow>=11.3",
-    "keyring>=24",
     "psutil>=5.9",
 )
 NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")

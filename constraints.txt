@@ -4,7 +4,7 @@
 # release of each package. The weekly `latest` CI job tests that newest resolution, so a breaking release shows
 # there first. To refresh it: in a new virtual environment run `pip install -e ".[dev]"`, then
 # `pip freeze --exclude-editable`, and keep the lines of the packages below (plus any new one). A package that a
-# platform does not need (pywin32-ctypes on Linux) is ignored by pip there.
+# platform does not need is ignored by pip there.
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
@@ -24,14 +24,9 @@ httpx==0.29.0
 identify==2.6.20
 idna==3.20
 iniconfig==2.3.1
-jaraco-classes==3.4.0
-jaraco-context==6.1.2
-jaraco-functools==4.6.0
 jinja2==3.1.6
-keyring==25.7.0
 librt==0.17.0
 markupsafe==3.0.3
-more-itertools==11.2.1
 mypy==2.4.1
 mypy-extensions==1.2.0
 nodeenv==1.12.0
@@ -53,7 +48,6 @@ pytest-cov==7.1.0
 pytest-xdist==3.8.0
 python-discovery==1.9.9
 python-multipart==0.0.34
-pywin32-ctypes==0.2.3
 pyyaml==6.0.4
 ruff==0.17.6
 starlette==1.10.0
