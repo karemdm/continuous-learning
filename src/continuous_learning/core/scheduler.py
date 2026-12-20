@@ -26,7 +26,8 @@ import logging
 import re
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 
 from continuous_learning.core.disk_space import WRITING_KINDS, require_free_space
@@ -99,6 +100,7 @@ class Scheduler:
         self.remakes = Remakes(self._cond)  # makes the jobs of queue.json again (``add`` before ``start``)
         self._started = False
         self._stopping = False
+        self._held = 0  # while above zero, no lane starts a job (``hold``)
         self._saved_at = 0.0
         self._recover()
 
@@ -144,6 +146,25 @@ class Scheduler:
             self._threads = {lane: thread for lane, thread in threads.items() if thread.is_alive()}
             self._started = False
             self._save()
+
+    @contextmanager
+    def hold(self) -> Iterator[None]:
+        """Keep every lane from starting a job until the block ends; jobs submitted meanwhile wait.
+
+        A caller checks that nothing is queued or running inside the block and then acts, so no job starts
+        between the check and the act. Blocks may nest.
+
+        Yields:
+            Nothing; no job starts inside the ``with`` block.
+        """
+        with self._cond:
+            self._held += 1
+        try:
+            yield
+        finally:
+            with self._cond:
+                self._held -= 1
+                self._cond.notify_all()
 
     def submit(
         self,
@@ -533,7 +554,7 @@ class Scheduler:
         """
         with self._cond:
             while not self._stopping:
-                entry = self._next(lane)
+                entry = None if self._held else self._next(lane)
                 if entry is not None:
                     entry.job.state = RUNNING
                     entry.job.started = utc_now()

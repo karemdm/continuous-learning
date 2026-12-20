@@ -1,6 +1,7 @@
 """Clearing the caches: only what can be rebuilt goes, and nothing while a job runs."""
 
 import json
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import numpy as np
@@ -8,12 +9,15 @@ import pytest
 from tests.continuous_learning.ml.catalog.test_weights import PAYLOAD, catalogue
 
 from continuous_learning.core.errors_projects import CacheBusy, ProjectNotFound
+from continuous_learning.core.scheduler import Scheduler
+from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import weights_path
 from continuous_learning.ml.core.cleanup import (
     busy_reason,
     clear_embeddings,
     clear_weights,
+    idle,
     networks_in_use,
     project_vectors,
     report,
@@ -23,6 +27,7 @@ from continuous_learning.ml.core.cleanup import (
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 FAMILIES = Families()
+IMAGES_NONE = SimpleNamespace(projects=SimpleNamespace(list_projects=lambda: []))
 
 
 def unit(count, dim=8):
@@ -32,7 +37,7 @@ def unit(count, dim=8):
 
 def queue(*states):
     return SimpleNamespace(
-        list=lambda *_: [SimpleNamespace(kind=kind, state=state) for kind, state in states]
+        list=lambda *_: [SimpleNamespace(kind=kind, state=state) for kind, state in states], hold=nullcontext
     )
 
 
@@ -77,6 +82,25 @@ def test_only_active_jobs_keep_the_caches(world):
         "ml_embed, ml_predict"
     )
     assert busy_reason(queue(("ml_train", "failed"))) is None
+
+
+def nothing(context):
+    return {}
+
+
+def test_a_job_submitted_while_clearing_waits_until_the_clearing_ends(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        scheduler = Scheduler(workspace)
+        scheduler.start()
+        try:
+            with idle(scheduler):
+                job = scheduler.submit("demo", nothing)
+                assert scheduler.wait(job.id, 0.2).state == "queued"
+                with pytest.raises(CacheBusy):  # a nested check sees the waiting job
+                    clear_weights(scheduler, tmp_path / "ws", IMAGES_NONE, FAMILIES)
+            assert scheduler.wait(job.id, 10).state == "done"
+        finally:
+            scheduler.shutdown()
 
 
 def test_a_network_is_in_use_when_any_card_names_it(world):

@@ -840,3 +840,11 @@ def test_a_job_a_person_waits_for_runs_before_the_queued_batch_jobs(queue):
     assert queue.ahead(urgent.id) == 0
     with pytest.raises(JobNotFound):
         queue.ahead("j9999")
+
+
+def test_no_job_starts_while_the_queue_is_held_and_held_blocks_nest(queue):
+    with queue.hold():
+        with queue.hold():
+            job = queue.submit("demo", quick)
+        assert queue.wait(job.id, 0.2).state == "queued"  # the outer block still holds it
+    assert queue.wait(job.id, WAIT).state == "done"

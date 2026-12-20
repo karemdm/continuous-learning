@@ -23,6 +23,8 @@ running (``CacheBusy``): a job may be reading the cache.
 
 import re
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -92,6 +94,26 @@ def ensure_idle(scheduler: Scheduler) -> None:
     reason = busy_reason(scheduler)
     if reason is not None:
         raise CacheBusy(reason)
+
+
+@contextmanager
+def idle(scheduler: Scheduler) -> Iterator[None]:
+    """Refuse while a job is queued or running, then keep any job from starting until the block ends.
+
+    A job submitted inside the block waits in its lane, so it never runs against files being removed.
+
+    Args:
+        scheduler: the job queue.
+
+    Yields:
+        Nothing; no job starts inside the ``with`` block.
+
+    Raises:
+        CacheBusy: if a job is active (the block does not run then).
+    """
+    with scheduler.hold():
+        ensure_idle(scheduler)
+        yield
 
 
 def family_networks(card: JsonObject, families: Families) -> set[str]:
@@ -367,18 +389,18 @@ def clear_embeddings(
         CacheBusy: if a job is queued or running.
         ProjectNotFound: if ``project_id`` is not a project.
     """
-    ensure_idle(scheduler)
-    base = workspace_root / EMBEDDINGS_FOLDER
-    if project_id is not None and project_id not in {p.id for p in images.projects.list_projects()}:
-        raise ProjectNotFound(project_id)
-    before = folder_bytes(base)
-    if project_id is None:
-        for folder in sorted(base.iterdir()) if base.is_dir() else []:
-            if folder.is_dir():
-                shutil.rmtree(folder, ignore_errors=True)
-    else:
-        drop_everywhere(workspace_root, images.load(project_id))
-    return {"bytes": max(0, before - folder_bytes(base))}
+    with idle(scheduler):
+        base = workspace_root / EMBEDDINGS_FOLDER
+        if project_id is not None and project_id not in {p.id for p in images.projects.list_projects()}:
+            raise ProjectNotFound(project_id)
+        before = folder_bytes(base)
+        if project_id is None:
+            for folder in sorted(base.iterdir()) if base.is_dir() else []:
+                if folder.is_dir():
+                    shutil.rmtree(folder, ignore_errors=True)
+        else:
+            drop_everywhere(workspace_root, images.load(project_id))
+        return {"bytes": max(0, before - folder_bytes(base))}
 
 
 def clear_weights(
@@ -398,19 +420,19 @@ def clear_weights(
     Raises:
         CacheBusy: if a job is queued or running.
     """
-    ensure_idle(scheduler)
-    freed = 0
-    removed = 0
-    for item in weights_files(workspace_root, images, families):
-        if item.used:
-            continue
-        try:
-            (workspace_root / WEIGHTS_FOLDER / item.name).unlink()
-        except OSError:  # open by another program: it stays, and is not counted
-            continue
-        freed += item.bytes
-        removed += 1
-    return {"bytes": freed, "files": removed}
+    with idle(scheduler):
+        freed = 0
+        removed = 0
+        for item in weights_files(workspace_root, images, families):
+            if item.used:
+                continue
+            try:
+                (workspace_root / WEIGHTS_FOLDER / item.name).unlink()
+            except OSError:  # open by another program: it stays, and is not counted
+                continue
+            freed += item.bytes
+            removed += 1
+        return {"bytes": freed, "files": removed}
 
 
 def verify_weights(scheduler: Scheduler, workspace_root: Path, components: Components) -> JsonObject:
@@ -427,16 +449,16 @@ def verify_weights(scheduler: Scheduler, workspace_root: Path, components: Compo
     Raises:
         CacheBusy: if a job is queued or running.
     """
-    ensure_idle(scheduler)
-    checked = 0
-    damaged = 0
-    for component in components.components.values():
-        for variant in component.variants:
-            path = weights_path(workspace_root, component, variant)
-            if path is None or variant.weights is None or not path.is_file():
-                continue
-            checked += 1
-            if not is_intact(workspace_root, path, variant.weights.sha256, force=True):
-                path.unlink(missing_ok=True)
-                damaged += 1
-    return {"checked": checked, "damaged": damaged}
+    with idle(scheduler):
+        checked = 0
+        damaged = 0
+        for component in components.components.values():
+            for variant in component.variants:
+                path = weights_path(workspace_root, component, variant)
+                if path is None or variant.weights is None or not path.is_file():
+                    continue
+                checked += 1
+                if not is_intact(workspace_root, path, variant.weights.sha256, force=True):
+                    path.unlink(missing_ok=True)
+                    damaged += 1
+        return {"checked": checked, "damaged": damaged}

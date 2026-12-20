@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
@@ -12,7 +13,7 @@ from continuous_learning.ml.core import caches
 
 def queue(*states):
     return SimpleNamespace(
-        list=lambda *_: [SimpleNamespace(kind=kind, state=state) for kind, state in states]
+        list=lambda *_: [SimpleNamespace(kind=kind, state=state) for kind, state in states], hold=nullcontext
     )
 
 

@@ -1,4 +1,5 @@
 import json
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
@@ -8,8 +9,8 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.auto_clear import clear_after_learning
 
 FAMILIES = Families()
-IDLE = SimpleNamespace(list=lambda *_: [])
-BUSY = SimpleNamespace(list=lambda *_: [SimpleNamespace(kind="ml_embed", state="running")])
+IDLE = SimpleNamespace(list=lambda *_: [], hold=nullcontext)
+BUSY = SimpleNamespace(list=lambda *_: [SimpleNamespace(kind="ml_embed", state="running")], hold=nullcontext)
 
 
 def card(folder, number, **fields):
