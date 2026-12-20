@@ -168,6 +168,6 @@ def delete_copy(scheduler: Scheduler, root: Path, images: Images, copy_id: str) 
         WriteFailed: if another program keeps a file of the copy open (the copy stays in the trash).
     """
     item = find_copy(root, copy_id)
-    cleanup.ensure_idle(scheduler)
-    purge.remove_for_good(root / TRASH_FOLDER / item.id)
-    purge.free_store(root, images)
+    with cleanup.idle(scheduler):
+        purge.remove_for_good(root / TRASH_FOLDER / item.id)
+        purge.free_store(root, images)

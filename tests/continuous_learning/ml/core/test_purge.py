@@ -1,6 +1,7 @@
 """Deleting a project for good: its caches go, the weights of the remaining versions stay."""
 
 import json
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import numpy as np
@@ -12,8 +13,10 @@ from continuous_learning.ml.core import purge
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 FAMILIES = Families()
-IDLE = SimpleNamespace(list=lambda *_: [])
-RUNNING = SimpleNamespace(list=lambda *_: [SimpleNamespace(kind="ml_embed", state="running")])
+IDLE = SimpleNamespace(list=lambda *_: [], hold=nullcontext)
+RUNNING = SimpleNamespace(
+    list=lambda *_: [SimpleNamespace(kind="ml_embed", state="running")], hold=nullcontext
+)
 
 
 def card(folder, number, **fields):

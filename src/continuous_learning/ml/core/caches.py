@@ -218,14 +218,14 @@ def clear(scheduler: Scheduler, root: Path, images: Images, families: Families, 
     """
     if kind not in KINDS:
         raise ValueError(kind)
-    cleanup.ensure_idle(scheduler)
-    if kind == WEIGHTS:
-        cleanup.clear_weights(scheduler, root, images, families)
+    with cleanup.idle(scheduler):
+        if kind == WEIGHTS:
+            cleanup.clear_weights(scheduler, root, images, families)
+            return {"kind": kind}
+        folders = [safe_folder(root, relative) for relative in FOLDERS[kind]]  # every folder is checked first
+        for folder in folders:
+            if folder is not None:
+                empty_folder(folder)
+        if kind == TRASH:
+            purge.free_store(root, images)
         return {"kind": kind}
-    folders = [safe_folder(root, relative) for relative in FOLDERS[kind]]  # every folder is checked first
-    for folder in folders:
-        if folder is not None:
-            empty_folder(folder)
-    if kind == TRASH:
-        purge.free_store(root, images)
-    return {"kind": kind}

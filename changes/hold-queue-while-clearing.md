@@ -1,0 +1,1 @@
+- A job started while caches, a project or excluded images are being cleared now waits until that ends, so it never reads files being removed.

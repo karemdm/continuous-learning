@@ -108,14 +108,14 @@ def delete_project(
     if not purge:
         images.projects.delete(project_id)
         return
-    cleanup.ensure_idle(scheduler)
-    records = image_records(images, project_id)
-    ids = [record.id for record in records]
-    remove_for_good(images.projects.delete(project_id))
-    images.free_unlisted(records)
-    drop_everywhere(workspace_root, ids)
-    drop_patches(workspace_root, ids)
-    try:
-        cleanup.clear_weights(scheduler, workspace_root, images, families)
-    except CacheBusy:  # a job started meanwhile: the weights stay and can be cleared later
-        return
+    with cleanup.idle(scheduler):
+        records = image_records(images, project_id)
+        ids = [record.id for record in records]
+        remove_for_good(images.projects.delete(project_id))
+        images.free_unlisted(records)
+        drop_everywhere(workspace_root, ids)
+        drop_patches(workspace_root, ids)
+        try:
+            cleanup.clear_weights(scheduler, workspace_root, images, families)
+        except CacheBusy:  # a job was queued meanwhile: the weights stay and can be cleared later
+            return

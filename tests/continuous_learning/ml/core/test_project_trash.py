@@ -1,5 +1,6 @@
 """The trash of deleted projects: list, restore, delete for good."""
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
@@ -16,8 +17,10 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.ml.core import project_trash, purge
 from continuous_learning.projects.projects import Projects
 
-IDLE = SimpleNamespace(list=lambda *_: [])
-RUNNING = SimpleNamespace(list=lambda *_: [SimpleNamespace(kind="ml_embed", state="running")])
+IDLE = SimpleNamespace(list=lambda *_: [], hold=nullcontext)
+RUNNING = SimpleNamespace(
+    list=lambda *_: [SimpleNamespace(kind="ml_embed", state="running")], hold=nullcontext
+)
 
 
 @pytest.fixture
