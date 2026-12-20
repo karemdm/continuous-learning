@@ -64,6 +64,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "task_not_empty_confirm": HTTPStatus.CONFLICT,
     "job_not_empty_confirm": HTTPStatus.CONFLICT,
     "folder_not_found": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "folder_not_absolute": HTTPStatus.UNPROCESSABLE_ENTITY,
     "folder_not_readable": HTTPStatus.UNPROCESSABLE_ENTITY,
     "folder_is_system": HTTPStatus.CONFLICT,
     "folder_is_drive_root": HTTPStatus.CONFLICT,

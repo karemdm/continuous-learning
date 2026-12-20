@@ -5,13 +5,14 @@ hundreds of thousands of files that are not photos, and the export may be refuse
 the system's.
 It is not forbidden (someone may keep photos in a folder under ``/usr/share``): the API answers with a
 warning code (``folder_is_system`` or ``folder_is_drive_root``) unless the request says it was confirmed, and
-the interface asks the person to press the button again.
+the interface asks the person to press the button again. Every typed path is a full path
+(``absolute_path``): a relative one would be read from, or written to, where the app runs.
 """
 
 import os
 from pathlib import Path
 
-from continuous_learning.core.errors_data import FolderIsDriveRoot, FolderIsSystem
+from continuous_learning.core.errors_data import FolderIsDriveRoot, FolderIsSystem, FolderNotAbsolute
 
 # Folders that belong to the operating system, with everything below them (Linux, macOS)
 POSIX_SYSTEM: tuple[str, ...] = (
@@ -87,6 +88,24 @@ def folder_warning(path: str) -> str | None:
     if any(_inside(folder, root) for root in system_roots()):
         return "system"
     return None
+
+
+def absolute_path(typed: str) -> Path:
+    """Read a typed folder or file, which must be a full path (``~`` is expanded).
+
+    Args:
+        typed: the path as typed.
+
+    Returns:
+        The path, not resolved.
+
+    Raises:
+        FolderNotAbsolute: if it is relative (it would be read from where the app runs).
+    """
+    path = Path(typed).expanduser()
+    if not path.is_absolute():
+        raise FolderNotAbsolute(typed)
+    return path
 
 
 def ensure_confirmed(path: str, confirmed: bool) -> None:

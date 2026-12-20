@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors_data import BoxFormatUnknown, FileNotFound
+from continuous_learning.core.errors_data import BoxFormatUnknown, FileNotFound, FolderNotAbsolute
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.formats.box_scan import BoxScan, ImageBoxes, RawBox
@@ -409,3 +409,8 @@ def test_the_plan_adds_the_images_without_labels_last_with_no_box_and_no_mark(yo
     assert len(plan.images) == len(scan.images) + 1
     last = plan.images[-1]
     assert last.candidate == extra and last.boxes == [] and not last.complete and last.refused == []
+
+
+def test_a_relative_box_source_is_refused():
+    with pytest.raises(FolderNotAbsolute):
+        check_source(".")

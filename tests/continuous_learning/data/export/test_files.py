@@ -12,6 +12,7 @@ from continuous_learning.core.errors_data import (
     ExportFolderNotEmpty,
     ExportFolderNotWritable,
     ExportParentNotFound,
+    FolderNotAbsolute,
     FolderNotFound,
 )
 from continuous_learning.core.workspace import Workspace
@@ -92,3 +93,8 @@ def test_a_picture_with_an_exif_turn_is_exported_upright_and_a_mask_as_is(tmp_pa
         assert exported.size == (100, 200) and exported.getexif().get(ORIENTATION_TAG, 1) == 1
     assert (written.root / "masks" / "a.jpg").read_bytes() == picture.read_bytes()
     assert written.files == [written.root / "images" / "a.jpg", written.root / "masks" / "a.jpg"]
+
+
+def test_a_relative_export_folder_is_refused(tmp_path):
+    with pytest.raises(FolderNotAbsolute):
+        check_export_folder("relative-export", tmp_path / "workspace")

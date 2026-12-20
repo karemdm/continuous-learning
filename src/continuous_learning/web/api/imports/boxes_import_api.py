@@ -8,6 +8,7 @@ labels are either examples, kept to measure or both (``purpose``).
 """
 
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, status
@@ -133,6 +134,28 @@ class BoxTarget(Strict):
     job_size: int | None = None
     all_listed: bool = True
     polygons_as_boxes: bool = False
+
+
+def images_folder_of(body: BoxTarget) -> Path | None:
+    """Check the folder of the images of an import, as the source is checked.
+
+    Args:
+        body: the source and its choices (``images_folder`` and ``confirmed``).
+
+    Returns:
+        The folder, or None when the request names none.
+
+    Raises:
+        FolderNotAbsolute: (422) if it is not a full path.
+        FolderNotFound: (422) if it is not a folder.
+        FolderIsDriveRoot: (409) if it is the root of a drive and ``confirmed`` is False.
+        FolderIsSystem: (409) if it is a system folder and ``confirmed`` is False.
+    """
+    if not body.images_folder:
+        return None
+    folder = check_folder(body.images_folder)
+    ensure_confirmed(str(folder), body.confirmed)
+    return folder
 
 
 class BoxApply(BoxTarget, Purpose):
@@ -292,7 +315,7 @@ def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> Bo
     found = scan_boxes(
         source,
         detect_format(source, body.format),
-        check_folder(body.images_folder) if body.images_folder else None,
+        images_folder_of(body),
         body.polygons_as_boxes,
     )
     classes = project.classes_of(body.type)
@@ -342,7 +365,7 @@ def import_boxes(
     found = scan_boxes(
         source,
         annotation_format,
-        check_folder(body.images_folder) if body.images_folder else None,
+        images_folder_of(body),
         body.polygons_as_boxes,
     )
     params: dict[str, str | int] = {"source": "boxes", "format": annotation_format, "path": str(source)}

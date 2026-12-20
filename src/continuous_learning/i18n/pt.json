@@ -68,6 +68,7 @@
   "error.invalid_request": "O pedido não é válido. Verifique: {fields}.",
   "error.image_not_found": "Esta imagem não existe em nenhum projeto. Ela pode ter sido removida.",
   "error.folder_not_found": "A pasta não existe ou não é uma pasta.",
+  "error.folder_not_absolute": "Digite o caminho completo, desde o início do disco (por exemplo C:\\Fotos ou /home/eu/fotos).",
   "error.folder_not_readable": "A pasta não pode ser lida. Verifique as permissões.",
   "error.folder_is_system": "A pasta é do sistema operacional ou está dentro dele. Importar ou exportar aí raramente é o que se quer: pode demorar muito, misturar arquivos que não são seus ou falhar. Para continuar mesmo assim, clique no botão de novo.",
   "error.folder_is_drive_root": "A pasta é a raiz de um disco, com tudo o que há nele. Importar ou exportar aí raramente é o que se quer: pode demorar muito ou misturar arquivos que não são seus. Para continuar mesmo assim, clique no botão de novo.",

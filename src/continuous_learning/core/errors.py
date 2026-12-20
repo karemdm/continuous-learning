@@ -381,6 +381,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "invalid_request",
         "image_not_found",
         "folder_not_found",
+        "folder_not_absolute",
         "folder_not_readable",
         "folder_is_system",
         "folder_is_drive_root",

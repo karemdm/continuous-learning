@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
+from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.projects.image_records import (
     BATCH,
     CHUNK,
@@ -126,16 +127,17 @@ def check_folder(path: str) -> Path:
     """Validate the folder given for an import.
 
     Args:
-        path: the folder as typed (``~`` is expanded).
+        path: the folder as typed (``~`` is expanded), a full path.
 
     Returns:
         The absolute folder.
 
     Raises:
+        FolderNotAbsolute: if it is not a full path.
         FolderNotFound: if it does not exist or is not a folder.
         FolderNotReadable: if it cannot be listed.
     """
-    folder = Path(path).expanduser()
+    folder = absolute_path(path)
     if not folder.is_dir():
         raise FolderNotFound(path)
     try:

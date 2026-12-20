@@ -18,6 +18,7 @@ from continuous_learning.core.errors_data import (
 from continuous_learning.core.errors_projects import DamagedFile, DiskFull, WriteFailed
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.data.export.plan import (
     CSV_COLUMNS,
     MASKS_FOLDER,
@@ -58,20 +59,21 @@ def check_export_folder(path: str, workspace_root: Path) -> Path:
     """Validate the folder chosen for an export: new or empty, outside the workspace.
 
     Args:
-        path: the folder as typed (``~`` is expanded; a relative path is relative to where the app runs).
+        path: the folder as typed (``~`` is expanded), a full path.
         workspace_root: the folder of the workspace.
 
     Returns:
         The absolute folder.
 
     Raises:
+        FolderNotAbsolute: if it is not a full path.
         ExportFolderInsideWorkspace: if it is the workspace or inside it.
         FolderNotFound: if it is a file.
         ExportParentNotFound: if it does not exist and the folder above it does not either.
         ExportFolderNotEmpty: if it exists and has anything in it.
         ExportFolderNotWritable: if this program is not allowed to create it (or to write in it).
     """
-    folder = Path(path).expanduser().resolve()
+    folder = absolute_path(path).resolve()
     root = workspace_root.resolve()
     if folder == root or root in folder.parents:
         raise ExportFolderInsideWorkspace(path)

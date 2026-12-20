@@ -15,9 +15,9 @@ from continuous_learning.archive.jobs import submit_export, submit_import
 from continuous_learning.archive.preview import free_target, weights_preview
 from continuous_learning.archive.writer import ArchiveOptions
 from continuous_learning.core.errors_archive import ArchiveFolderNotFound
-from continuous_learning.core.errors_data import ExportFolderInsideWorkspace, FileNotFound
+from continuous_learning.core.errors_data import ExportFolderInsideWorkspace
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.core.system_folders import ensure_confirmed
+from continuous_learning.core.system_folders import absolute_path, ensure_confirmed
 from continuous_learning.web.api.deps import FamiliesDep, ProjectsDep, SchedulerDep
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
@@ -53,10 +53,11 @@ def archive_folder(typed: str, workspace_root: Path) -> Path:
 
     Raises:
         ExportFolderInsideWorkspace: if it is the workspace or inside it.
-        ArchiveFolderNotFound: if it is not an absolute path of a folder that exists.
+        FolderNotAbsolute: if it is not a full path.
+        ArchiveFolderNotFound: if it is not a folder that exists.
     """
-    folder = Path(typed).expanduser()
-    if not folder.is_absolute() or not folder.is_dir():
+    folder = absolute_path(typed)
+    if not folder.is_dir():
         raise ArchiveFolderNotFound(typed)
     folder = folder.resolve()
     root = workspace_root.resolve()
@@ -125,10 +126,8 @@ def import_archive(body: ArchiveImportBody, projects: ProjectsDep, scheduler: Sc
 
     Returns:
         The queued ``import_project`` job (202, no project yet); its result has the new ``project``, its
-        ``name``, what was ``restored`` and what was ``skipped``. 422 ``file_not_found``, ``archive_invalid``
-        or ``archive_newer_format``; the job fails with ``archive_damaged`` when a file does not match.
+        ``name``, what was ``restored`` and what was ``skipped``. 422 ``folder_not_absolute``,
+        ``file_not_found``, ``archive_invalid`` or ``archive_newer_format``; the job fails with
+        ``archive_damaged`` when a file does not match.
     """
-    path = Path(body.path).expanduser()
-    if not path.is_absolute():
-        raise FileNotFound(body.path)
-    return job_out(submit_import(scheduler, projects, path))
+    return job_out(submit_import(scheduler, projects, absolute_path(body.path)))
