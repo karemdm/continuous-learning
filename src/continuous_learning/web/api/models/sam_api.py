@@ -339,13 +339,17 @@ def sam_prepare(
 
     Returns:
         Whether each image is ready, the encoding job, the variant and the measured encoder time; 404
-        ``project_not_found``, 409 ``weights_consent_required`` or ``component_not_installed``, 503
-        ``ml_python_unavailable``.
+        ``project_not_found`` or ``image_not_found`` (an id the project does not have), 409
+        ``weights_consent_required`` or ``component_not_installed``, 503 ``ml_python_unavailable``.
     """
     images.projects.get(project_id)
     choice, device, _ = interactive_choice(components, devices, body.device, body.component)
     root = scheduler.workspace.root
     require_consent(root, choice.component, choice.variant, body.consent)
+    known = images.load(project_id)
+    absent = next((image_id for image_id in body.image_ids if image_id not in known), None)
+    if absent is not None:
+        raise ImageNotFound(absent)
     cache = SamCache(root, choice.component.id, choice.variant.id, choice.precision)
     ready = {image_id: cache.has(image_id) for image_id in body.image_ids}
     missing = [image_id for image_id, done in ready.items() if not done]

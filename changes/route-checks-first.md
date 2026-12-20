@@ -1,0 +1,1 @@
+- Accepting the likely suggestions, the bound of a checked sample, emptying the review queue and getting images ready for click-to-segment now answer 404 for a project, type or image that does not exist, before anything is queued or written.

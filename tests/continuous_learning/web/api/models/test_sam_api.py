@@ -252,3 +252,14 @@ def test_the_fine_edges_network_has_its_own_cache(client, monkeypatch, tmp_path,
         assert found["candidates"]  # the fake network gives three; the HQ decoder one
     finally:
         client.post("/api/ml/sam/close")
+
+
+def test_prepare_refuses_an_image_the_project_does_not_have_and_queues_nothing(
+    client, monkeypatch, tmp_path, make_image
+):
+    project, (first, _) = ready_app(client, monkeypatch, tmp_path, make_image)
+    jobs = client.app.state.scheduler
+    for wrong in ("i9999", "../x"):
+        answer = prepare(client, project, [first, wrong])
+        assert answer.status_code == 404 and answer.json()["code"] == "image_not_found"
+    assert jobs.list(project) == []

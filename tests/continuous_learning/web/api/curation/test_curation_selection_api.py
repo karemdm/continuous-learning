@@ -63,6 +63,8 @@ def test_images_with_a_suggestion_go_to_the_review_queue_and_the_others_are_skip
     assert sent["queued"] == 0 and set(sent["skipped"]) == set(ids[:2])
     assert client.get(review).json() == {"ids": []}
     assert client.delete(review).json() == {"ids": []}
+    gone = client.delete("/api/projects/nope/curation/review")
+    assert gone.status_code == 404 and gone.json()["code"] == "project_not_found"
 
 
 def test_a_role_switch_asks_first_then_changes_and_flags_the_older_measure(client, pid, ids):
