@@ -129,12 +129,14 @@ def live_progress(jobs: list[Job]) -> dict[str, dict[str, Any]]:
         jobs: the jobs of the project.
 
     Returns:
-        By job id of a running job, ``progress`` (``{done, total, phase}``) and ``eta_seconds`` (or None).
+        By job id of a running job, ``progress`` (``{done, total, phase}``), ``eta_seconds`` (or None) and
+        ``cancel_requested`` (a cancel was asked and the job has not stopped yet).
     """
     return {
         job.id: {
             "progress": {"done": job.done, "total": job.total, "phase": job.phase},
             "eta_seconds": job.eta_seconds,
+            "cancel_requested": job.cancel_requested,
         }
         for job in jobs
         if job.state == RUNNING

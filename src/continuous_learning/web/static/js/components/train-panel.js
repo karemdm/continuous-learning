@@ -113,7 +113,7 @@ export function createTrainPanel(ctx) {
  */
 function createState(ctx) {
   const { project, base, signal, feed, devices } = ctx;
-  return { ctx, project, base, signal, feed, devices, auto: devices.auto, usable: devices.ml_python.ok, device: "auto", watched: null, stopWatching: null, stopping: false, failure: "", failedShown: null, queued: false, view: { open: false }, asked: null, learn: null };
+  return { ctx, project, base, signal, feed, devices, auto: devices.auto, usable: devices.ml_python.ok, device: "auto", watched: null, stopWatching: null, failure: "", failedShown: null, queued: false, view: { open: false }, asked: null, learn: null };
 }
 
 /**
@@ -392,18 +392,19 @@ function paintWorking(s, found) {
   s.working.hidden = byExample || !(running || (s.queued && found === null));
   s.workingJob = running ? found.job : s.watched;
   s.workingCancel.hidden = s.workingJob === null;
-  s.workingCancel.disabled = s.stopping;
+  s.workingCancel.disabled = false;
   if (!running) {
     s.workingText.textContent = t("ui.models.train.queued");
-    s.workingCancel.textContent = t(s.stopping ? "ui.models.run.removing" : "ui.models.run.remove_queue");
+    s.workingCancel.textContent = t("ui.models.run.remove_queue");
     return;
   }
   const history = found.history ?? [];
   const total = Number(found.epochs ?? found.params?.epochs ?? 0);
   const noEpoch = typeof found.step === "string" && history.length === 0;
   s.workingText.textContent = noEpoch ? stepStatus(found) : history.length === 0 ? t("ui.models.run.preparing") : t("ui.models.train.working", { done: history.length, total: total > 0 ? total : history.length });
-  s.workingCancel.disabled = s.stopping;
-  s.workingCancel.textContent = t(s.stopping ? "ui.models.run.stopping" : "ui.models.run.cancel");
+  const stopping = found.cancel_requested === true;
+  s.workingCancel.disabled = stopping;
+  s.workingCancel.textContent = t(stopping ? "ui.models.run.stopping" : "ui.models.run.cancel");
 }
 
 /**
@@ -437,7 +438,7 @@ function paintRun(s) {
   if (found) {
     const card = found.model ? ctx.info().models.find((item) => item.number === found.model) ?? null : null;
     const reason = runReason(found);  // the same sentence as the Runs list
-    run.replaceChildren(title, ...(reason ? [el("p", { class: "muted", role: "status", text: reason })] : []), drawRunDetail(found, { family, now: Date.now(), view: s.view, stopping: s.stopping, onCancel: null, onOpenModel: ctx.openVersion, hasModel: () => found.model_exists !== false, card, dataHref: reserveHref() }));
+    run.replaceChildren(title, ...(reason ? [el("p", { class: "muted", role: "status", text: reason })] : []), drawRunDetail(found, { family, now: Date.now(), view: s.view, onOpenModel: ctx.openVersion, hasModel: () => found.model_exists !== false, card, dataHref: reserveHref() }));
   } else if (s.queued) {
     run.replaceChildren(title, el("p", { class: "muted", role: "status", text: t("ui.models.train.queued") }));
   } else {
@@ -463,18 +464,18 @@ function offerFailure(s) {
 }
 
 /**
- * Ask a running training to stop (it keeps the epochs it finished).
+ * Ask a running training to stop (it keeps the epochs it finished); the run read again says Stopping
+ * (`cancel_requested`) until it ends.
  * @param {Object} s - the state of the panel.
  * @param {string} job - the job id of the run.
  */
 async function cancel(s, job) {
-  s.stopping = true;
-  paintRun(s);
   try {
     await cancelJob(job);
   } catch (cause) {
     /* the job may have ended in the meantime: the feed shows how */
   }
+  await s.feed.refresh();
 }
 
 /**
@@ -516,7 +517,7 @@ export function nextTraining(runs, ended) {
  * @returns {Promise<void>} resolves when the training ended or the page was left.
  */
 async function follow(s, job) {
-  Object.assign(s, { watched: job.id, queued: true, stopping: false, stopWatching: s.feed.watch() });
+  Object.assign(s, { watched: job.id, queued: true, stopWatching: s.feed.watch() });
   paint(s);
   const ended = await pollJob(job.id, () => undefined, s.signal);
   s.stopWatching();

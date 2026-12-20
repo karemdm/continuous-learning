@@ -26,12 +26,14 @@ import { versionName } from "./version-card.js";
 const INTRO_TEXT = { classification: "ui.models.compare.intro", anomaly: "ui.models.compare.intro_anomaly", segmentation: "ui.models.compare.intro_segmentation" };
 
 /**
- * Draw the strip of a comparison that is running: its progress and Cancel, in the place of the verdict.
+ * Draw the strip of a comparison that is running: its progress and Cancel (Cancelling once a cancel was asked),
+ * in the place of the verdict.
  * @param {Object|null} job - the job as the API gives it (null before it is queued).
  * @param {Function|null} onCancel - called when Cancel is pressed (no button without it).
  * @returns {HTMLElement} the working strip.
  */
-function workingStrip(job, onCancel, cancelling = false) {
+function workingStrip(job, onCancel) {
+  const cancelling = job?.cancel_requested === true;
   const total = job?.progress?.total ?? 0;
   const done = Math.min(job?.progress?.done ?? 0, total);
   const text = total > 0 ? t("ui.models.compare.working_class", { i: formatNumber(Math.min(done + 1, total)), n: formatNumber(total) }) : t("ui.models.compare.working");
@@ -141,26 +143,24 @@ function showCancelled(s) {
 }
 
 /**
- * Ask the job of a comparison to stop; the strip says so until the job ends.
+ * Ask the job of a comparison to stop; the strip draws the job the cancel gives back, which says so.
  * @param {Object} s - the state of the panel.
- * @param {{job: Object, cancelling: boolean}} run - the job followed.
+ * @param {string} jobId - the job followed.
+ * @param {number} mine - the request number.
  */
-function cancelCompare(s, run) {
-  run.cancelling = true;
-  s.result.replaceChildren(workingStrip(run.job, () => cancelCompare(s, run), true));
-  quietly(cancelJob(run.job.id));
+function cancelCompare(s, jobId, mine) {
+  quietly(cancelJob(jobId).then((job) => job && showProgress(s, mine, job)));
 }
 
 /**
  * Draw the progress of the job of a comparison while it is the one asked last and still runs.
  * @param {Object} s - the state of the panel.
- * @param {{job: Object, cancelling: boolean}} run - the job followed.
  * @param {number} mine - the request number.
  * @param {Object} update - the job as the API gives it now.
  */
-function showProgress(s, run, mine, update) {
+function showProgress(s, mine, update) {
   if (mine === s.token && !FINISHED_STATES.includes(update.state)) {
-    s.result.replaceChildren(workingStrip(update, () => cancelCompare(s, run), run.cancelling));
+    s.result.replaceChildren(workingStrip(update, () => cancelCompare(s, update.id, mine)));
   }
 }
 
@@ -174,9 +174,8 @@ function showProgress(s, run, mine, update) {
  */
 async function followCompare(s, job, mine) {
   s.following = new AbortController();
-  const run = { job, cancelling: false };
-  s.result.replaceChildren(workingStrip(job, () => cancelCompare(s, run)));
-  const ended = await pollJob(job.id, (update) => showProgress(s, run, mine, update), s.following.signal);
+  s.result.replaceChildren(workingStrip(job, () => cancelCompare(s, job.id, mine)));
+  const ended = await pollJob(job.id, (update) => showProgress(s, mine, update), s.following.signal);
   if (ended === null || mine !== s.token) {
     return false;
   }

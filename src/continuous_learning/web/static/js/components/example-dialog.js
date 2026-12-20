@@ -36,15 +36,14 @@ function link(href, text) {
 }
 
 /**
- * Say at once that the cancel was asked for; the job takes a moment to stop.
- * @param {HTMLElement} text - the status line of the dialog.
- * @param {HTMLProgressElement} bar - the progress bar, made indeterminate.
- * @param {Object} dialog - the open dialog, whose button says it too.
+ * Say that the cancel was asked for; the job takes a moment to stop.
+ * @param {Object} d - the state of the download (see `followDownload`): its status line, its bar (made
+ *   indeterminate) and the dialog, whose button says it too.
  */
-function showCancelling(text, bar, dialog) {
-  text.textContent = t("ui.example.progress.cancelling");
-  bar.removeAttribute("value");
-  dialog.element.querySelector(".dialog-foot .btn").textContent = t("ui.example.progress.cancelling");
+function showCancelling(d) {
+  d.text.textContent = t("ui.example.progress.cancelling");
+  d.bar.removeAttribute("value");
+  d.dialog.element.querySelector(".dialog-foot .btn").textContent = t("ui.example.progress.cancelling");
 }
 
 /**
@@ -56,14 +55,13 @@ function cancelDownload(d) {
 }
 
 /**
- * Handle the press of Cancel: ask for the cancel, say so, and keep the button disabled until the job has ended.
+ * Handle the press of Cancel: ask for the cancel, show the job it gives back, and keep the button disabled until
+ * the job has ended.
  * @param {Object} d - the state of the download (see `followDownload`).
  * @returns {Promise<boolean>} resolves false once the job has ended.
  */
 function pressCancel(d) {
-  cancelDownload(d);
-  d.cancelling = true;
-  showCancelling(d.text, d.bar, d.dialog);
+  cancelJob(d.jobId).then((job) => job && !d.finished && showProgress(d, job), () => undefined);
   return new Promise((done) => {
     d.ended = () => done(false);
   });
@@ -82,13 +80,16 @@ function closeDownload(d) {
 }
 
 /**
- * Show the progress of a running job.
+ * Show the progress of a running job, or that its cancel was asked.
  * @param {Object} d - the state of the download (see `followDownload`).
- * @param {{state: string, progress: {done: number, total: number}}} job - the job as polled.
+ * @param {{state: string, progress: {done: number, total: number}, cancel_requested: boolean}} job - the job as
+ *   the API gives it.
  */
 function showProgress(d, job) {
   const { done, total } = job.progress;
-  if (job.state === "running" && total > 0 && !d.cancelling) {
+  if (job.cancel_requested === true) {
+    showCancelling(d);
+  } else if (job.state === "running" && total > 0) {
     d.bar.value = Math.round((done / total) * 100);
     d.text.textContent = t("ui.example.progress.text", { name: d.name, percent: formatPercent(done / total) });
   }
@@ -135,7 +136,7 @@ function openProgress(example, jobId, resolve) {
   const text = el("p", { role: "status", id: "example-progress-text", text: t("ui.example.progress.queued") });
   const bar = el("progress", { class: "import-bar", max: "100", "aria-labelledby": "example-progress-text" });
   // `ended` resolves the Cancel button once the job has ended, so the button stays disabled until then
-  const d = { jobId, resolve, text, bar, controller: new AbortController(), name: localizedText(example.name), finished: false, cancelling: false, ended: () => undefined, dialog: null };
+  const d = { jobId, resolve, text, bar, controller: new AbortController(), name: localizedText(example.name), finished: false, ended: () => undefined, dialog: null };
   d.dialog = openDialog({
     title: t("ui.example.progress.title"),
     body: el("div", { class: "form", "data-example-progress": "" }, text, bar),

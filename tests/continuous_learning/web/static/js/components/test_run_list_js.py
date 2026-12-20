@@ -97,6 +97,20 @@ def test_the_phone_card_names_the_family_and_size_and_a_queued_run_can_be_remove
 
 
 @needs_node
+def test_a_running_run_whose_cancel_was_asked_says_stopping_from_the_list():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const element = await tab([run("j2", { state: "running", cancel_requested: true })]);
+        const button = element.querySelector(".run-history-detail .run-card .card-actions button");
+        return { text: button.textContent, disabled: button.disabled };
+        """,
+    )
+    assert shown == {"text": "ui.models.run.stopping", "disabled": True}
+
+
+@needs_node
 def test_a_run_that_started_on_its_own_names_the_setting_and_a_manual_run_the_train_tab():
     shown = dom_run(
         MODULE,

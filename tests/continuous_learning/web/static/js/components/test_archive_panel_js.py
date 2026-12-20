@@ -148,7 +148,8 @@ def test_cancelling_a_running_job_asks_the_server_and_says_so_in_the_card():
         SETUP
         + """
     jobs = [running()];
-    detail = () => running();
+    const asked = (init) => (init.method === "POST" ? { cancel_requested: true } : {});
+    detail = (path, init) => ({ ...running(), ...asked(init) });
     const page = await mount();
     page.card().querySelector("button").click();
     await tick();

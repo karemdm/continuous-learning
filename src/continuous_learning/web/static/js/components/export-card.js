@@ -261,7 +261,7 @@ function showNumbers(s, current) {
  * @returns {HTMLElement[]} the content.
  */
 function paintRunning(s, current) {
-  const { cancelling } = s;
+  const cancelling = current.cancel_requested === true;
   const bar = el("progress", { class: "import-bar", max: "100", "aria-labelledby": "export-card-title" });
   const line = el("span", { class: "import-line" });
   s.liveBar = bar;
@@ -290,7 +290,7 @@ function paint(s) {
   }
   element.hidden = false;
   const ended = FINISHED_STATES.includes(job.state);
-  const shown = `${ended}:${job.state}:${s.cancelling}:${job.id}`;
+  const shown = `${ended}:${job.state}:${job.cancel_requested === true}:${job.id}`;
   if (!ended && shown === s.signature && s.liveBar !== null) {  // only the numbers moved: keep the Cancel button (and its focus)
     showNumbers(s, job);
     return;
@@ -301,14 +301,11 @@ function paint(s) {
 }
 
 /**
- * Draw a state of a job (a new job starts without Cancelling).
+ * Draw a state of a job; a job whose cancel was asked shows Cancelling.
  * @param {Object} s - the state of the card.
  * @param {Object} next - the job.
  */
 function update(s, next) {
-  if (s.job === null || s.job.id !== next.id) {
-    s.cancelling = false;
-  }
   s.job = next;
   paint(s);
 }
@@ -323,21 +320,11 @@ function refresh(s) {
 }
 
 /**
- * Say that the cancel was asked.
- * @param {Object} s - the state of the card.
- */
-function markCancelling(s) {
-  s.cancelling = true;
-  paint(s);
-}
-
-/**
  * Empty the card.
  * @param {Object} s - the state of the card.
  */
 function hide(s) {
   s.job = null;
-  s.cancelling = false;
   paint(s);
 }
 
@@ -346,18 +333,17 @@ function hide(s) {
  * @param {Object} options - what the buttons do.
  * @param {Function} options.onCancel - called with the job id when Cancel is pressed.
  * @param {Function} options.onDismiss - called with the job id when "Hide" is pressed.
- * @returns {{element: HTMLElement, update: Function, refresh: Function, markCancelling: Function, hide: Function}} the
- *   card; `update(job)` draws a state, `refresh()` draws the last one again (after a language change),
- *   `markCancelling()` says the cancel was asked and `hide()` empties it.
+ * @returns {{element: HTMLElement, update: Function, refresh: Function, hide: Function}} the card;
+ *   `update(job)` draws a state, `refresh()` draws the last one again (after a language change) and `hide()`
+ *   empties it.
  */
 export function createExportCard({ onCancel, onDismiss }) {
   const element = el("section", { class: "import-card export-card", hidden: true, "aria-live": "polite" });
-  const s = { onCancel, onDismiss, job: null, cancelling: false, signature: "", liveBar: null, liveLine: null, element };
+  const s = { onCancel, onDismiss, job: null, signature: "", liveBar: null, liveLine: null, element };
   return {
     element,
     update: (next) => update(s, next),
     refresh: () => refresh(s),
-    markCancelling: () => markCancelling(s),
     hide: () => hide(s),
   };
 }

@@ -110,6 +110,7 @@ def test_while_the_job_runs_cancel_asks_the_server_and_leaving_the_page_stops_fo
         await tick(); await tick(); await tick();
         const cancel = host.querySelector("button");
         const label = cancel.textContent;
+        jobs = [{ id: "j1", state: "running", cancel_requested: true }];  // what the server says once asked
         cancel.click();
         await tick(); await tick();
         const after = { disabled: cancel.disabled, text: cancel.textContent };

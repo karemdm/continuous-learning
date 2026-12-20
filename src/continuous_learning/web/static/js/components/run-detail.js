@@ -270,17 +270,16 @@ export function boxRunLine(card, name) {
 }
 
 /**
- * Draw the card of a detection training: its steps, Cancel while it runs and, once its version exists, the line
- * of what it learned and measured.
+ * Draw the card of a detection training: its steps and, once its version exists, the line of what it learned and
+ * measured.
  * @param {Object} run - a run of `GET .../runs` with a `step`.
  * @param {Object} options - as `drawRunDetail`, with `card` (the version it made, or null) and `dataHref` (where
  *   reference images are reserved, or null).
  * @returns {HTMLElement} the card.
  */
-function drawBoxRun(run, { family, stopping, onCancel, onOpenModel = null, hasModel = () => true, card = null, dataHref = null }) {
+function drawBoxRun(run, { family, onOpenModel = null, hasModel = () => true, card = null, dataHref = null }) {
   const name = runTitle(run, family);
-  const cancel = run.state === "running" && onCancel ? el("button", { type: "button", class: "btn btn-secondary", disabled: stopping, onclick: onCancel }, icon("stop"), el("span", { text: stopping ? t("ui.models.run.stopping") : t("ui.models.run.cancel") })) : null;
-  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state)), cancel);
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state)));
   const steps = el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, icon(STEP_MARK[item.state]), el("span", { text: t(`ui.models.boxrun.step.${run.type === "segmentation" && item.step === "finding" ? "finding_masks" : item.step}`) }), item.state === "current" || item.state === "stopped" ? el("span", { class: "sr-only", text: t(`ui.models.boxrun.state.${item.state}`) }) : null)));
   const progress = boxProgress(run);
   const counted = progress ? el("p", { class: "muted box-run-progress", role: "status", text: progress }) : null;
@@ -302,8 +301,6 @@ function drawBoxRun(run, { family, stopping, onCancel, onOpenModel = null, hasMo
  * @param {Object|undefined} options.family - the family of the run (names of the parameters and of the family).
  * @param {number} options.now - the time now in milliseconds (the time left is counted from it).
  * @param {{open: boolean}} options.view - whether the table of the numbers is shown (kept across redraws).
- * @param {boolean} options.stopping - a cancel was asked and the run has not stopped yet.
- * @param {Function|null} options.onCancel - called when Cancel is pressed (null: no button).
  * @param {Function|null} [options.onOpenModel] - called with the version number when "Open the version" is pressed.
  * @param {Function} [options.hasModel] - tells whether a version still exists (a deleted one is named, not linked).
  * @param {Object|null} [options.card] - the card of the version the run made (a detection run says what it measured).
@@ -314,7 +311,7 @@ export function drawRunDetail(run, options) {
   if (isBoxRun(run, options.family)) {
     return drawBoxRun(run, options);
   }
-  const { family, now, view, stopping, onCancel, onOpenModel = null, hasModel = () => true } = options;
+  const { family, now, view, onOpenModel = null, hasModel = () => true } = options;
   const history = run.history ?? [];
   const total = Number(run.epochs ?? run.params?.epochs ?? 0);
   const metric = metricOf(history, run.type);
@@ -324,8 +321,7 @@ export function drawRunDetail(run, options) {
   const bestRow = history.find((row) => row.epoch === best);
   const name = runTitle(run, family);
   const status = run.state === "running" ? (history.length === 0 ? t("ui.models.run.preparing") : left === null ? t("ui.models.run.finishing") : t("ui.models.run.left", { time: formatDuration(left) })) : "";
-  const cancel = run.state === "running" && onCancel ? el("button", { type: "button", class: "btn btn-secondary", disabled: stopping, onclick: onCancel }, icon("stop"), el("span", { text: stopping ? t("ui.models.run.stopping") : t("ui.models.run.cancel") })) : null;
-  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state), status ? el("span", { class: "muted", text: status }) : null), cancel);
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state), status ? el("span", { class: "muted", text: status }) : null));
   const split = run.split ?? {};
   const tiles = el("div", { class: "metrics" }, tile(t("ui.models.run.epoch"), total > 0 ? t("ui.models.run.epoch_of", { done: history.length, total }) : String(history.length), epochNote(run, total)), tile(t("ui.models.chart.loss"), last ? formatDecimal(last.loss, 3) : "–"), tile(t(metric.best), bestRow ? formatDecimal(bestRow[metric.key], 3) : "–", bestRow ? t("ui.models.run.at_epoch", { epoch: best }) : ""), tile(t("ui.models.run.examples"), split.train !== undefined ? String(split.train + split.validation) : "–", split.train !== undefined ? t("ui.models.run.split", { train: split.train, validation: split.validation }) : ""));
   const rows = paramRows(run, family);

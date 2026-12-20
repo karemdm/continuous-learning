@@ -21,7 +21,7 @@ import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { pollJob } from "../shell/poll.js";
+import { FINISHED_STATES, cancelJob, pollJob } from "../shell/poll.js";
 import { scopeQuery } from "./scope-bar.js";
 
 const SAMPLE = 30;  // the most a sample shows
@@ -386,29 +386,35 @@ async function undoFromEnd(s, button) {
 }
 
 /**
- * Ask the server to stop the job.
- * @param {HTMLButtonElement} cancel - the Cancel button.
- * @param {string} id - the job.
- * @returns {Promise<void>} resolves when the server answered.
+ * Say how far the job is; once a cancel was asked, Cancel says Cancelling and stays disabled.
+ * @param {Object} s - the state of the dialog.
+ * @param {{line: HTMLElement, cancel: HTMLButtonElement}} shown - the line of the progress and the Cancel button.
+ * @param {Object} now - the job as the API gives it.
  */
-async function cancelJob(cancel, id) {
-  cancel.disabled = true;
-  try {
-    await api(`/api/jobs/${id}/cancel`, { method: "POST", quiet: true });
-  } catch (error) {
-    /* the job may have ended meanwhile: the poll shows how */
-  }
+function paintRunning(s, shown, now) {
+  const total = now.progress?.total ?? 0;
+  const cancelling = now.cancel_requested === true;
+  shown.line.textContent = total > 0 ? t(`${s.own}running_of`, { done: formatNumber(now.progress.done), total: formatNumber(total) }) : t(`${s.own}running`);
+  shown.cancel.disabled = cancelling;
+  shown.cancel.textContent = t(cancelling ? "ui.evaluate.box.measure_cancelling" : "ui.evaluate.box.measure_cancel");
 }
 
 /**
- * Say how far the job is.
+ * Ask the server to stop the job and draw the job it gives back.
  * @param {Object} s - the state of the dialog.
- * @param {HTMLElement} line - the line of the progress.
- * @param {Object} now - the job as the poll read it.
+ * @param {{line: HTMLElement, cancel: HTMLButtonElement}} shown - the line of the progress and the Cancel button.
+ * @param {string} id - the job.
+ * @returns {Promise<void>} resolves when the server answered.
  */
-function paintRunning(s, line, now) {
-  const total = now.progress?.total ?? 0;
-  line.textContent = total > 0 ? t(`${s.own}running_of`, { done: formatNumber(now.progress.done), total: formatNumber(total) }) : t(`${s.own}running`);
+async function stopJob(s, shown, id) {
+  try {
+    const job = await cancelJob(id);
+    if (job && !FINISHED_STATES.includes(job.state)) {
+      paintRunning(s, shown, job);
+    }
+  } catch (error) {
+    /* the poll shows how the job ended */
+  }
 }
 
 /**
@@ -442,11 +448,12 @@ async function accept(s) {
   s.progress.hidden = false;
   const cancel = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_cancel") });
   const line = el("p", { role: "status", "aria-live": "polite", text: t(`${s.own}running`) });
+  const shown = { line, cancel };
   s.progress.replaceChildren(line, cancel);
   try {
     const job = await api(`${s.base}/suggestions/accept-likely`, { method: "POST", body: requestOf(s), quiet: true });
-    cancel.addEventListener("click", () => cancelJob(cancel, job.id));
-    const ended = await pollJob(job.id, (now) => paintRunning(s, line, now), s.closing.signal);
+    cancel.addEventListener("click", () => stopJob(s, shown, job.id));
+    const ended = await pollJob(job.id, (now) => paintRunning(s, shown, now), s.closing.signal);
     if (ended !== null) {
       showEnd(s, ended);
     }

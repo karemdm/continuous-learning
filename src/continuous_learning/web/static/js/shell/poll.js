@@ -72,16 +72,18 @@ export async function pollJob(jobId, onUpdate, signal) {
 /**
  * Ask the queue to cancel a job. A job that already ended is no error: the poll shows how it ended.
  * @param {string} jobId - the job id.
- * @returns {Promise<void>} resolves when the request was answered.
+ * @returns {Promise<Object|null>} the job as the API gives it after the request (a running one has
+ *   `cancel_requested` set, so screens draw "Cancelling" from it), or null when it had already ended.
  * @throws {ApiError} when the request failed for another reason.
  */
 export async function cancelJob(jobId) {
   try {
-    await api(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST", quiet: true });
+    return await api(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST", quiet: true });
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 409) {
       throw error;
     }
+    return null;
   }
 }
 
