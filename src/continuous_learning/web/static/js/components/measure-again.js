@@ -8,7 +8,7 @@
 import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
-import { pollJob } from "../shell/poll.js";
+import { cancelJob, pollJob } from "../shell/poll.js";
 
 /**
  * Draw the job card: the words, and Cancel while it runs.
@@ -29,7 +29,7 @@ async function cancelMeasure(run) {
   run.cancel.disabled = true;
   run.cancel.textContent = t("ui.evaluate.box.measure_cancelling");
   try {
-    await api(`/api/jobs/${run.job.id}/cancel`, { method: "POST", quiet: true });
+    await cancelJob(run.job.id);
   } catch (cause) {
     /* the job may have ended in the meantime: the poll shows how */
   }

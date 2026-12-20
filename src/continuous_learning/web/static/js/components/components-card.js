@@ -12,7 +12,7 @@ import { el } from "../shell/dom.js";
 import { localized } from "../shell/families.js";
 import { formatList } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { pollJob } from "../shell/poll.js";
+import { cancelJob, pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
 import { availableBlock, componentFacts, componentName, licenceLine, runnable } from "./components-available.js";
 import { createRemover, needsEnv } from "./install-extra.js";
@@ -162,7 +162,7 @@ async function cancelEnvJob(s) {
     return;
   }
   s.cancel.disabled = true;
-  await api(`/api/jobs/${encodeURIComponent(s.jobId)}/cancel`, { method: "POST", quiet: true }).catch(() => null);
+  await cancelJob(s.jobId).catch(() => null);
 }
 
 /**

@@ -16,7 +16,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { measureStatus } from "../shell/measure.js";
-import { FINISHED_STATES, pollJob } from "../shell/poll.js";
+import { FINISHED_STATES, cancelJob, pollJob } from "../shell/poll.js";
 import { createCompareGroups, hideCompareGroups, showCompareGroups } from "./compare-groups.js";
 import { drawVerdict } from "./compare-verdict.js";
 import { reserveLink } from "./reserve-link.js";
@@ -148,7 +148,7 @@ function showCancelled(s) {
 function cancelCompare(s, run) {
   run.cancelling = true;
   s.result.replaceChildren(workingStrip(run.job, () => cancelCompare(s, run), true));
-  quietly(api(`/api/jobs/${run.job.id}/cancel`, { method: "POST", quiet: true }));
+  quietly(cancelJob(run.job.id));
 }
 
 /**

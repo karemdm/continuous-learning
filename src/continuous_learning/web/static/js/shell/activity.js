@@ -12,6 +12,7 @@ import { api, codeText, quietly } from "./api.js";
 import { el } from "./dom.js";
 import { formatDate, formatDuration, formatNumber } from "./format.js";
 import { hasText, t } from "./i18n.js";
+import { cancelJob } from "./poll.js";
 import { modelsHref, projectHref } from "./routes.js";
 
 const EVERY_MS = 3000;
@@ -246,7 +247,9 @@ export function liveRow(job) {
   if (job.state === "running" && total > 0) {
     row.querySelector(".activity-kind").append(el("progress", { class: "activity-bar", max: total, value: done ?? 0, "aria-label": jobName(job) }));
   }
-  row.append(el("button", { type: "button", class: "btn btn-ghost btn-sm activity-cancel", text: t("ui.activity.cancel"), onclick: () => cancelJob(job) }));
+  const asked = Boolean(job.cancel_requested);
+  const text = t(asked ? "ui.activity.cancelling" : "ui.activity.cancel");
+  row.append(el("button", { type: "button", class: "btn btn-ghost btn-sm activity-cancel", text, disabled: asked, onclick: () => cancelAndRefresh(job) }));
   return row;
 }
 
@@ -255,8 +258,8 @@ export function liveRow(job) {
  * @param {{id: string}} job - the job of the API.
  * @returns {Promise<void>} resolves when the queue was read again.
  */
-async function cancelJob(job) {
-  await quietly(api(`/api/jobs/${encodeURIComponent(job.id)}/cancel`, { method: "POST", quiet: true }));
+async function cancelAndRefresh(job) {
+  await quietly(cancelJob(job.id));
   await refreshActivity();
 }
 

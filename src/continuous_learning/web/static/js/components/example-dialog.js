@@ -11,7 +11,7 @@ import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatList, formatPercent } from "../shell/format.js";
 import { currentLanguage, t } from "../shell/i18n.js";
-import { pollJob } from "../shell/poll.js";
+import { cancelJob, pollJob } from "../shell/poll.js";
 import { projectHref } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
 import { askConsent } from "./learn-consent.js";
@@ -52,7 +52,7 @@ function showCancelling(text, bar, dialog) {
  * @param {{jobId: string}} d - the state of the download (see `followDownload`).
  */
 function cancelDownload(d) {
-  quietly(api(`/api/jobs/${d.jobId}/cancel`, { method: "POST", quiet: true }));
+  quietly(cancelJob(d.jobId));
 }
 
 /**

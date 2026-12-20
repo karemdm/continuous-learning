@@ -2510,6 +2510,7 @@
   "ui.activity.versions.unreadable": "Não foi possível ler o histórico das versões.",
   "ui.activity.none_here": "Nenhum job aqui.",
   "ui.activity.cancel": "Cancelar",
+  "ui.activity.cancelling": "Cancelando…",
   "ui.activity.filter.label": "Mostrar jobs",
   "ui.activity.see_all": "Ver toda a atividade",
   "ui.activity.page.lead": "Todos os jobs de todos os projetos, do mais recente ao mais antigo, e o histórico das versões.",

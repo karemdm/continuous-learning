@@ -6,7 +6,7 @@
  * @module components/export-card
  */
 
-import { ApiError, api, codeText } from "../shell/api.js";
+import { api, codeText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
@@ -31,21 +31,6 @@ export async function findExports(projectId) {
     running: exports.find((job) => !FINISHED_STATES.includes(job.state)) ?? null,
     last: exports.find((job) => FINISHED_STATES.includes(job.state)) ?? null,
   };
-}
-
-/**
- * Ask a job to cancel (a job that already ended is not an error).
- * @param {string} jobId - the job id.
- * @returns {Promise<void>} resolves when the request was answered.
- */
-export async function cancelExport(jobId) {
-  try {
-    await api(`/api/jobs/${jobId}/cancel`, { method: "POST", quiet: true });
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 409) {
-      throw error;
-    }
-  }
 }
 
 /**

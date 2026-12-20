@@ -9,7 +9,7 @@
  */
 
 import { ApiError, api } from "../shell/api.js";
-import { FINISHED_STATES, pollJob } from "../shell/poll.js";
+import { FINISHED_STATES, cancelJob, pollJob } from "../shell/poll.js";
 import { postFiles } from "../shell/upload.js";
 import { pathOf } from "./dropped-files.js";
 import { groupUnits } from "./upload-units.js";
@@ -161,21 +161,6 @@ function stateFromJob(job) {
     stage = "labeling";
   }
   return { stage, done: job.progress.done, total, eta: job.eta_seconds };
-}
-
-/**
- * Ask a job to cancel (a job that already ended is not an error).
- * @param {string} jobId - the job id.
- * @returns {Promise<void>} resolves when the request was answered.
- */
-async function cancelJob(jobId) {
-  try {
-    await api(`/api/jobs/${jobId}/cancel`, { method: "POST", quiet: true });
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 409) {
-      throw error;
-    }
-  }
 }
 
 /**

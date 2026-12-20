@@ -6,11 +6,11 @@
  * @module components/archive-panel
  */
 
-import { FINISHED_STATES, pollJob } from "../shell/poll.js";
+import { FINISHED_STATES, cancelJob, pollJob } from "../shell/poll.js";
 import { projectHref } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { ARCHIVE_FOLDER_KEY, openArchiveExportDialog, openArchiveImportDialog } from "./archive-dialogs.js";
-import { cancelArchive, createArchiveCard, findArchiveJob } from "./archive-card.js";
+import { createArchiveCard, findArchiveJob } from "./archive-card.js";
 
 /** The id of the last archive job the person hid, so it does not come back on the next visit. */
 const DISMISSED_KEY = "archive_dismissed";
@@ -61,7 +61,7 @@ function dismiss(s, jobId) {
  */
 function cancel(s, jobId) {
   s.card.markCancelling();
-  cancelArchive(jobId).catch(() => undefined);
+  cancelJob(jobId).catch(() => undefined);
 }
 
 /**

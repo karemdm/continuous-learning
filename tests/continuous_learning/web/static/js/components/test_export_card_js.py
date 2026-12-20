@@ -65,25 +65,6 @@ def test_finding_exports_separates_the_one_that_runs_from_the_last_one_that_ende
 
 
 @needs_node
-def test_cancelling_posts_to_the_job_and_a_job_that_already_ended_is_not_an_error():
-    script = (
-        SETUP
-        + """
-    await mod.cancelExport("j1");
-    respond = () => ({ status: 409, body: { code: "unknown", params: {} } });
-    await mod.cancelExport("j1");
-    respond = () => ({ status: 500, body: { code: "unknown", params: {} } });
-    const refused = await mod.cancelExport("j1").then(() => "returned", (error) => error.status);
-    return { post: calls[0], refused };
-    """
-    )
-    assert dom_run(MODULE, script) == {
-        "post": {"path": "/api/jobs/j1/cancel", "method": "POST"},
-        "refused": 500,
-    }
-
-
-@needs_node
 def test_following_an_export_updates_the_card_with_each_state_and_gives_back_the_ended_job():
     script = (
         SETUP

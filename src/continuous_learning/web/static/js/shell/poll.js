@@ -4,7 +4,7 @@
  * The loop is one timer at a time (a slow answer never piles requests up) and stops as soon as the signal is
  * aborted, which the pages do when the person leaves them. A failed request (the server is busy, or the
  * network blinked) is retried more slowly; only "this job does not exist" ends the loop with an error.
- * `findActiveJob` finds a job that is still waiting or running, to follow it again after a reload or a visit to
+ * `cancelJob` asks the queue to stop one. `findActiveJob` finds a job that is still waiting or running, to follow it again after a reload or a visit to
  * another screen.
  * @module shell/poll
  */
@@ -67,6 +67,22 @@ export async function pollJob(jobId, onUpdate, signal) {
     await pause(delay, signal);
   }
   return null;
+}
+
+/**
+ * Ask the queue to cancel a job. A job that already ended is no error: the poll shows how it ended.
+ * @param {string} jobId - the job id.
+ * @returns {Promise<void>} resolves when the request was answered.
+ * @throws {ApiError} when the request failed for another reason.
+ */
+export async function cancelJob(jobId) {
+  try {
+    await api(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST", quiet: true });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409) {
+      throw error;
+    }
+  }
 }
 
 /**

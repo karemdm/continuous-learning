@@ -7,9 +7,10 @@
 import { registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
 import { writeSetting } from "../../shell/store.js";
+import { cancelJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
 import { BOX_TYPES, SHAPE_TYPES } from "../../shell/types.js";
-import { cancelExport, followExport } from "../export-card.js";
+import { followExport } from "../export-card.js";
 import { openExportDialog } from "../export-dialog.js";
 import { openResultsDialog } from "../results-dialog.js";
 import { openTrainingSetDialog } from "../training-set-dialog.js";
@@ -45,7 +46,7 @@ export function openExport(s, layout, selected = [], task = null) {
  */
 export function cancelExportJob(s, jobId) {
   s.exportCard.markCancelling();
-  cancelExport(jobId).catch(() => showToast(t("ui.error.network"), { kind: "error" }));
+  cancelJob(jobId).catch(() => showToast(t("ui.error.network"), { kind: "error" }));
 }
 
 /**

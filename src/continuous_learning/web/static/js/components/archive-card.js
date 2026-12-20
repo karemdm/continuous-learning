@@ -7,7 +7,7 @@
  * @module components/archive-card
  */
 
-import { ApiError, api, codeText } from "../shell/api.js";
+import { api, codeText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -53,21 +53,6 @@ export async function findArchiveJob() {
     return archives.find((job) => !FINISHED_STATES.includes(job.state)) ?? archives[0] ?? null;
   } catch (error) {
     return null;
-  }
-}
-
-/**
- * Ask a job to cancel (a job that already ended is not an error).
- * @param {string} jobId - the job id.
- * @returns {Promise<void>} resolves when the request was answered.
- */
-export async function cancelArchive(jobId) {
-  try {
-    await api(`/api/jobs/${jobId}/cancel`, { method: "POST", quiet: true });
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 409) {
-      throw error;
-    }
   }
 }
 
