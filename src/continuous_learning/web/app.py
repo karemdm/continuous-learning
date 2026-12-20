@@ -14,12 +14,8 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.examples import Examples
-from continuous_learning.data.media.geometry_ignores import GeometryIgnores
-from continuous_learning.data.media.image_marks import ImageMarks
-from continuous_learning.data.media.image_notes import ImageNotes
 from continuous_learning.data.media.image_trash import ImageTrash
 from continuous_learning.data.media.images import Images
-from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.checks.settings import CheckSettings
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly import learn as anomaly_learn
@@ -238,18 +234,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         images = Images(projects)
         images.clear_uploads()  # spooled files of jobs that a stopped run left behind
         app.state.images = images
-        tags = Tags(projects)
-        images.add_removal_listener(tags.discard)
-        app.state.tags = tags
-        marks = ImageMarks(projects)
-        images.add_removal_listener(marks.discard)
-        app.state.marks = marks
-        notes = ImageNotes(projects)
-        images.add_removal_listener(notes.discard)
-        app.state.notes = notes
-        geometry_ignores = GeometryIgnores(projects)
-        images.add_removal_listener(geometry_ignores.discard)
-        app.state.geometry_ignores = geometry_ignores
+        app.state.tags = images.tags
+        app.state.marks = images.marks
+        app.state.notes = images.notes
+        app.state.geometry_ignores = images.geometry_ignores
         app.state.check_settings = CheckSettings(projects)
         labels = Labels(projects, images)
         images.add_removal_listener(labels.discard)

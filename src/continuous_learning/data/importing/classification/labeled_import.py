@@ -94,7 +94,6 @@ from continuous_learning.data.importing.reference_split import (
     group_of,
 )
 from continuous_learning.data.media.images import Images
-from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.classes.constants import KEPT, REPLACED
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
@@ -270,7 +269,7 @@ def _put_tags(images: Images, project_id: str, plan: LabeledPlan, resolved: dict
         if (image_id := resolved.get(position)) is not None:
             for name in names:
                 by_tag.setdefault(name, []).append(image_id)
-    store = Tags(images.projects)
+    store = images.tags
     for name, image_ids in by_tag.items():
         try:
             store.add(project_id, image_ids, name)
