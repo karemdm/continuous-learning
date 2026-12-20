@@ -1,0 +1,1 @@
+- Label goes back to the image that was open when Geometry issues is pressed again, not to the last image of the issues list.

@@ -2,8 +2,8 @@
  * The **Issues** filter of the Label screen of boxes, polygons and masks: a chip beside "Check labels" with the number
  * of images whose objects the geometry checks flag ("Issues (4)", the ignored objects left out). Pressed, the queue
  * lists only those images (`geometry_issues=true`, with the classes of the filter) and the review segments let go;
- * pressed again, it goes back to the list it left (with the classes chosen since) and keeps the image on
- * screen. An image stays in the list while it is fixed, so the person sees the strip go; the count is read
+ * pressed again, it goes back to the list it left (with the classes chosen since) and to the image that was open
+ * there. An image stays in the list while it is fixed, so the person sees the strip go; the count is read
  * again a moment after each save or ignore.
  * @module components/geometry-filter
  */
@@ -102,7 +102,7 @@ function toggleIssues(s) {
     leaveIssues(s);
     return;
   }
-  s.issuesFilter.before = { filter: s.filter ?? LABELED, index: s.queue.index() };
+  s.issuesFilter.before = { filter: s.filter ?? LABELED, index: s.queue.index(), image: s.queue.current() };
   s.filter = { kind: ISSUES, classIds: s.filter?.classIds ?? [] };
   s.classIds = s.filter.classIds;
   s.reviewFilter.set({ segment: null, level: null });
@@ -113,13 +113,13 @@ function toggleIssues(s) {
 }
 
 /**
- * Release the chip: show the list it left again (with the classes chosen since) and keep the image on
- * screen, or the one at its old place when that list does not have it.
+ * Release the chip: show the list it left again (with the classes chosen since) and the image that was open
+ * there, or the one at its old place when that list no longer has it.
  * @param {Object} s - the state of the screen.
  */
 function leaveIssues(s) {
   const before = s.issuesFilter.before ?? { filter: LABELED, index: 0 };
-  const image = s.queue.current();
+  const image = before.image ?? null;
   s.issuesFilter.before = null;
   s.filter = withClassIds(before.filter, s.filter.classIds ?? []);
   s.classIds = s.filter.classIds ?? [];
