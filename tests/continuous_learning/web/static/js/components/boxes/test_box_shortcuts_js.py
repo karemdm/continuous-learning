@@ -46,6 +46,14 @@ const press = (code, extra = {}) => {
 hotkeys.initHotkeys();
 """
 )
+HINT_KEYS = (
+    "ui.boxes.selected_keys",
+    "ui.boxes.canvas_keys",
+    "ui.shapes.canvas_keys",
+    "ui.boxes.review_keys",
+    "ui.boxreview.editing",
+    "ui.maskreview.editing",
+)
 
 
 def test_the_handlers_take_their_keys_from_the_catalog_and_every_key_is_used_and_named():
@@ -210,3 +218,33 @@ def test_esc_with_nothing_to_cancel_leaves_full_screen_before_it_takes_the_selec
         """,
     )
     assert shown == {"inFull": True, "left": True}
+
+
+@needs_node
+def test_esc_lets_go_of_the_selected_box_and_then_the_arrows_change_image():
+    done = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const picked = { value: { id: "b1" } };
+        const s = make({
+          editor: { cancel: () => false, selected: () => picked.value, select: (box) => { picked.value = box; },
+            nudge: (dx, dy) => done.push(["nudge", dx, dy]) },
+          queue: { move: (step) => done.push(["image", step]) },
+        });
+        mod.registerKeys(s);
+        press("ArrowRight");
+        press("Escape", { key: "Escape" });
+        press("ArrowRight");
+        press("ArrowLeft");
+        return done;
+        """,
+    )
+    assert done == [["nudge", 1, 0], ["image", 1], ["image", -1]]
+
+
+def test_the_hints_of_a_selected_box_say_how_to_change_image():
+    for lang, words in (("en", "change image"), ("pt", "mudam de imagem")):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        for key in HINT_KEYS:
+            assert "← " in texts[key] and words in texts[key], (lang, key)

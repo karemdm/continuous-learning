@@ -1,0 +1,1 @@
+- Label says how to change image while a box is selected or a suggestion is corrected: Esc lets go of it, then ← and → change image.
