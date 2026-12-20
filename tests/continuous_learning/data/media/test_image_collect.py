@@ -6,7 +6,7 @@ import os
 
 import pytest
 
-from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
+from continuous_learning.core.errors_data import FolderNotAbsolute, FolderNotFound, FolderNotReadable
 from continuous_learning.data.media import image_collect
 from continuous_learning.data.media.image_collect import (
     batch_size,
@@ -87,3 +87,8 @@ def test_clean_upload_name_and_batch_size():
 )
 def test_upload_folder_keeps_only_safe_folder_parts(path, folder):
     assert upload_folder(path) == folder
+
+
+def test_a_relative_import_folder_is_refused():
+    with pytest.raises(FolderNotAbsolute):
+        image_collect.check_folder(".")

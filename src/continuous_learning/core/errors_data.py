@@ -42,6 +42,13 @@ class FolderIsSystem(AppError):
         super().__init__("folder_is_system", {"path": path})
 
 
+class FolderNotAbsolute(AppError):
+    """A typed folder or file is not a full path (it would be read from where the app runs)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("folder_not_absolute", {"path": path})
+
+
 class FolderIsDriveRoot(AppError):
     """The folder chosen is the root of a drive: a warning the person can confirm."""
 

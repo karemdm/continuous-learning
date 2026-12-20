@@ -53,7 +53,7 @@ def test_the_weights_of_a_project_without_versions_are_empty(client, pid):
 def test_a_wrong_folder_is_refused_before_anything_is_queued(client, pid, out, settings):
     for folder, code in (
         (out / "missing", "archive_folder_not_found"),
-        ("relative", "archive_folder_not_found"),
+        ("relative", "folder_not_absolute"),
         (settings.workspace, "export_folder_inside_workspace"),
     ):
         answer = export(client, pid, folder)
@@ -68,7 +68,7 @@ def test_a_file_that_is_not_an_archive_is_refused_with_its_reason(client, out):
         archive.writestr("readme.txt", "hello")
     for path, code in (
         (out / "missing.zip", "file_not_found"),
-        ("relative.zip", "file_not_found"),
+        ("relative.zip", "folder_not_absolute"),
         (out / "plain.zip", "archive_invalid"),
         (out / "empty.zip", "archive_invalid"),
     ):

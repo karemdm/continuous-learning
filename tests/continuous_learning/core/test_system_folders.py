@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors_data import FolderIsDriveRoot, FolderIsSystem
-from continuous_learning.core.system_folders import ensure_confirmed, folder_warning
+from continuous_learning.core.errors_data import FolderIsDriveRoot, FolderIsSystem, FolderNotAbsolute
+from continuous_learning.core.system_folders import absolute_path, ensure_confirmed, folder_warning
 
 
 @pytest.fixture
@@ -42,3 +42,10 @@ def test_ensure_confirmed_raises_unless_confirmed(tmp_path, fake_windows):
     ensure_confirmed(str(fake_windows), True)
     ensure_confirmed(tmp_path.anchor, True)
     ensure_confirmed(str(tmp_path / "photos"), False)
+
+
+def test_a_typed_path_must_be_a_full_path(tmp_path):
+    assert absolute_path(str(tmp_path)) == tmp_path
+    assert absolute_path("~").is_absolute()
+    with pytest.raises(FolderNotAbsolute):
+        absolute_path("photos")

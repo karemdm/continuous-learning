@@ -39,6 +39,7 @@ from continuous_learning.core.errors_data import (
     TableNotReadable,
     TooFewColumns,
 )
+from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.data.export.plan import REFERENCE_COLUMN, TAGS_COLUMN, TAGS_SEPARATOR
 from continuous_learning.data.importing.classification.labeled_plan import Scan
 from continuous_learning.projects.image_records import Candidate
@@ -130,16 +131,17 @@ def check_csv(path: str) -> Path:
     """Validate the CSV given for an import.
 
     Args:
-        path: the file as typed (``~`` is expanded).
+        path: the file as typed (``~`` is expanded), a full path.
 
     Returns:
         The absolute path.
 
     Raises:
+        FolderNotAbsolute: if it is not a full path.
         FileNotFound: if it does not exist or is not a file.
         FileNotReadable: if it cannot be opened.
     """
-    file = Path(path).expanduser()
+    file = absolute_path(path)
     if not file.is_file():
         raise FileNotFound(path)
     try:

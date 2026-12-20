@@ -300,3 +300,14 @@ def test_a_labelme_folder_is_previewed_and_applied_with_what_it_refuses(client, 
     report = job["result"]["labels"]
     assert job["state"] == "done" and report["format"] == "labelme" and report["refused"] == {"box_shape": 2}
     assert report["reference"] == 2 and report["taught"] == 0 and report["reference_boxes"] == 2
+
+
+def test_a_system_folder_of_images_needs_the_confirmation_as_the_source_does(
+    client, pid, coco, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("SystemRoot", str(tmp_path))
+    warned = preview(client, pid, coco, images_folder=str(tmp_path))
+    assert warned.status_code == 409 and warned.json()["code"] == "folder_is_system"
+    assert preview(client, pid, coco, images_folder=str(tmp_path), confirmed=True).status_code == 200
+    relative = preview(client, pid, coco, images_folder="photos", confirmed=True)
+    assert relative.status_code == 422 and relative.json()["code"] == "folder_not_absolute"

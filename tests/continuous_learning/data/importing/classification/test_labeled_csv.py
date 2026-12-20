@@ -5,6 +5,7 @@ from continuous_learning.core.errors_data import (
     CsvNotText,
     FileNotFound,
     FileNotReadable,
+    FolderNotAbsolute,
     TableNotReadable,
     TooFewColumns,
 )
@@ -211,3 +212,8 @@ def test_the_tags_column_of_an_export_gives_the_tags_of_each_row(photos):
     assert export_tags(photos / "labels.csv") == {"pics/0.jpg": ("night", "dusk")}
     assert export_tags(write_csv(photos / "plain.csv", "file,class_name\npics/0.jpg,Crack\n")) == {}
     assert export_tags(photos / "gone.csv") == {}
+
+
+def test_a_relative_csv_is_refused():
+    with pytest.raises(FolderNotAbsolute):
+        labeled_csv.check_csv("labels.csv")

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from continuous_learning.core.errors_data import BoxFormatUnknown, FileNotFound, FileNotReadable
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.data.formats.box_scan import (
     COCO,
     CVAT,
@@ -247,17 +248,19 @@ def check_source(path: str) -> Path:
     """Validate the file or folder given for an import with boxes.
 
     Args:
-        path: as typed (``~`` is expanded): a COCO JSON, a CVAT XML, a VOC XML or a folder (YOLO or VOC).
+        path: as typed (``~`` is expanded), a full path: a COCO JSON, a CVAT XML, a VOC XML or a folder (YOLO
+            or VOC).
 
     Returns:
         The absolute path.
 
     Raises:
+        FolderNotAbsolute: if it is not a full path.
         FolderNotReadable: if a folder cannot be listed.
         FileNotFound: if it does not exist.
         FileNotReadable: if a file cannot be opened.
     """
-    found = Path(path).expanduser()
+    found = absolute_path(path)
     if found.is_dir():
         return check_folder(path)
     if not found.is_file():

@@ -21,7 +21,6 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
     build_shape_preview,
     scan_shapes,
 )
-from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import (
@@ -36,6 +35,7 @@ from continuous_learning.web.api.imports.boxes_import_api import (
     BoxApply,
     BoxTarget,
     NameSetOut,
+    images_folder_of,
     sets_out,
     submit_annotated,
 )
@@ -170,7 +170,7 @@ def preview_shapes(project_id: str, body: ShapeTarget, projects: ProjectsDep) ->
     ensure_confirmed(str(source), body.confirmed)
     require_type(project, body.type)
     ensure_shape_type(body.type)
-    found = scan_shapes(source, body.format, check_folder(body.images_folder) if body.images_folder else None)
+    found = scan_shapes(source, body.format, images_folder_of(body))
     classes = project.classes_of(body.type)
     preview = build_shape_preview(found, classes, body.type, body.strip_prefix, body.all_listed)
     return shape_preview_out(preview)
@@ -209,7 +209,7 @@ def import_shapes(
     """
     source = check_source(body.path)
     ensure_confirmed(str(source), body.confirmed)
-    found = scan_shapes(source, body.format, check_folder(body.images_folder) if body.images_folder else None)
+    found = scan_shapes(source, body.format, images_folder_of(body))
     params: dict[str, str | int] = {"source": "shapes", "format": body.format, "path": str(source)}
     stores = (images, labels, classes, scheduler, tasks)
     return submit_annotated(submit_import_shapes, found, body, params, project_id, *stores)
