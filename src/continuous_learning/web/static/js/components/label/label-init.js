@@ -35,7 +35,7 @@ import { createLabelSession } from "../label-session.js";
 import { createSuggestionOutline, createSuggestions } from "../label-suggestion.js";
 import { labelTagSection, queueTagFilter } from "../label-tags.js";
 import { createLabelTabs } from "../label-tabs.js";
-import { createToolRail, TOOLS } from "../label-tools.js";
+import { createToolRail, railTools } from "../label-tools.js";
 import { createLearnPanel } from "../learn-panel.js";
 import { createProvenanceLegend } from "../provenance-legend.js";
 import { createLikelyNote } from "../likely-choice.js";
@@ -251,11 +251,12 @@ export function buildStage(s) {
   s.canvas = createLabelCanvas({ onZoom: (...args) => paintZoom(s, ...args), onSwipe: (step) => s.queue.move(step) });
   q(s, "#label-canvas").append(s.canvas.element);
   s.queueOpen = (readSetting(QUEUE_KEY) ?? (window.matchMedia(QUEUE_OPEN_FROM).matches ? "open" : "closed")) === "open";
-  // the tool rail: the queue button, the tools of the type, then the image adjustments
+  // the tool rail: the queue button, the tools of the type (none when the only one is always on), then the image
+  // adjustments
   s.rail = createToolRail({
     items: [
       { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: s.queueOpen, onClick: () => setQueueOpen(s, !s.queueOpen) },
-      ...(TOOLS[s.project.type] ?? []).map((tool) => ({ ...tool, pressed: true })),
+      ...railTools(s.project.type).map((tool) => ({ ...tool, pressed: true })),
       ...(s.project.type === ANOMALY ? [{ id: "where", icon: "layers", label: "ui.anomaly.where.label", caption: "ui.anomaly.where.caption", onClick: () => s.where.toggle() }] : []),
       { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => s.tune.toggle() },
       // last: it is hidden on an image that came with no mask, and nothing below it moves

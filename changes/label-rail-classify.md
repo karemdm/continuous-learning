@@ -1,0 +1,1 @@
+- Label: the classification tool rail no longer shows a Classify button that is always on and switches nothing.

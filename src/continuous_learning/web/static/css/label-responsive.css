@@ -105,7 +105,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   .label-current { grid-row: 3; margin: 0 0 var(--space-2); justify-self: stretch; }  /* the state strip is a row above the image, never over it */
   .tool-rail { inline-size: auto; overflow: visible; gap: var(--space-1); }  /* the rail is a column beside the image, so it never covers a narrow photo */
   .tool-button { inline-size: var(--hit-min); min-block-size: var(--hit-min); padding: 0; background: color-mix(in srgb, var(--surface) 88%, transparent); }
-  .tool-button[data-tool="classify"] { display: none; }  /* the only tool is always on; nothing to switch */
   .tool-caption { display: none; }
   .tune { inset-inline-start: calc(var(--control-md) + var(--space-3)); inline-size: calc(100% - var(--control-md) - var(--space-4)); }
   .tune-badge { inset-block-start: calc(var(--control-md) + var(--space-2)); }
