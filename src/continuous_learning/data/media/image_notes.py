@@ -16,12 +16,10 @@ trash keeps its notes, deleting it for good removes them (``discard``, a removal
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
-from pathlib import Path
 
-from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import NoteEmpty, NoteNotFound, NoteTooLong
-from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
-from continuous_learning.data.media.side_files import refuse_unreadable
+from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.data.media.side_files import SideFile, SideFormat
 from continuous_learning.projects.projects import Projects
 
 NOTES_FILE = "notes.json"
@@ -73,7 +71,7 @@ class Note:
         }
 
 
-@dataclass(frozen=True)
+@dataclass
 class NoteFile:
     """The notes of a project as the file holds them.
 
@@ -83,7 +81,7 @@ class NoteFile:
     """
 
     next_id: int
-    notes: tuple[Note, ...]
+    notes: list[Note]
 
 
 def note_text(text: str) -> str:
@@ -112,6 +110,7 @@ class ImageNotes:
 
     def __init__(self, projects: Projects) -> None:
         self.projects = projects
+        self._file = SideFile(projects, NOTE_FORMAT)
 
     def notes(
         self,
@@ -138,7 +137,7 @@ class ImageNotes:
             raise ValueError(f"unknown note state {state!r}")
         return [
             note
-            for note in self._load(project_id).notes
+            for note in self._file.load(project_id).notes
             if note.type == annotation_type
             and (images is None or note.image in images)
             and (state == "all" or (note.resolved is None) == (state == "open"))
@@ -180,9 +179,11 @@ class ImageNotes:
         """
         clean = note_text(text)
         with self.projects.lock(project_id):
-            found = self._load(project_id)
+            found = self._file.load(project_id)
             note = Note(found.next_id, image_id, annotation_type, shape or None, clean, AUTHOR, utc_now())
-            self._write(project_id, NoteFile(found.next_id + 1, (*found.notes, note)))
+            found.notes.append(note)
+            found.next_id += 1
+            self._file.save(project_id, found)
             return note
 
     def resolve(
@@ -203,15 +204,15 @@ class ImageNotes:
             NoteNotFound: if the project has no such note (in the annotation type, when given).
         """
         with self.projects.lock(project_id):
-            found = self._load(project_id)
+            found = self._file.load(project_id)
             note = next((item for item in found.notes if item.id == note_id), None)
             if note is None or annotation_type not in (None, note.type):
                 raise NoteNotFound(note_id)
             if (note.resolved is not None) == resolved:
                 return note
             changed = replace(note, resolved=utc_now() if resolved else None)
-            notes = tuple(changed if item.id == note_id else item for item in found.notes)
-            self._write(project_id, NoteFile(found.next_id, notes))
+            found.notes[found.notes.index(note)] = changed
+            self._file.save(project_id, found)
             return changed
 
     def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
@@ -221,84 +222,74 @@ class ImageNotes:
             project_id: the project id.
             image_ids: the ids; ids without notes are ignored.
         """
-        gone = set(image_ids)
-        with self.projects.lock(project_id):
-            found = self._load(project_id)
-            kept = tuple(note for note in found.notes if note.image not in gone)
-            if len(kept) != len(found.notes):
-                self._write(project_id, NoteFile(found.next_id, kept))
-
-    def _path(self, project_id: str) -> Path:
-        """Give the file of a project.
-
-        Args:
-            project_id: the project id.
-
-        Returns:
-            ``<project>/notes.json``.
-        """
-        return self.projects.path_of(project_id) / NOTES_FILE
-
-    def _load(self, project_id: str) -> NoteFile:
-        """Read the notes of a project.
-
-        Args:
-            project_id: the project id.
-
-        Returns:
-            The notes; none when the project has no file or it cannot be read.
-        """
-        path = self._path(project_id)
-        if not path.is_file():
-            return NoteFile(1, ())
-        return _read(path)
-
-    def _write(self, project_id: str, found: NoteFile) -> None:
-        """Write the file of a project (it keeps ``next_id`` even with no note, so ids are never reused).
-
-        Args:
-            project_id: the project id.
-            found: the notes.
-
-        Raises:
-            DamagedFile: if the file on disk cannot be read (it is kept as it is).
-            UnsupportedFormatVersion: if the file on disk was written by a newer version (it is kept).
-        """
-        path = self._path(project_id)
-        refuse_unreadable(path, FORMAT_VERSION)
-        data: JsonObject = {
-            "format_version": FORMAT_VERSION,
-            "next_id": found.next_id,
-            "notes": [note.to_json() for note in found.notes],
-        }
-        write_json(path, data)
+        self._file.discard(project_id, image_ids)
 
 
-def _read(path: Path) -> NoteFile:
-    """Read a file.
+def _parse(data: JsonObject) -> NoteFile:
+    """Read the notes from the content of the file.
 
     Args:
-        path: the file.
+        data: the JSON object of the file.
 
     Returns:
-        The notes; none when the file is damaged (notes never decide what a model learns).
+        The notes; ``next_id`` is never below an id in use.
     """
-    try:
-        data = read_json(path, FORMAT_VERSION)
-        notes = tuple(
-            Note(
-                int(item["id"]),
-                str(item["image"]),
-                str(item["type"]),
-                None if item.get("shape") is None else str(item["shape"]),
-                str(item["text"]),
-                str(item.get("author") or AUTHOR),
-                str(item["created"]),
-                None if item.get("resolved") is None else str(item["resolved"]),
-            )
-            for item in data["notes"]
+    notes = [
+        Note(
+            int(item["id"]),
+            str(item["image"]),
+            str(item["type"]),
+            None if item.get("shape") is None else str(item["shape"]),
+            str(item["text"]),
+            str(item.get("author") or AUTHOR),
+            str(item["created"]),
+            None if item.get("resolved") is None else str(item["resolved"]),
         )
-        next_id = max(int(data["next_id"]), *(note.id + 1 for note in notes), 1)
-    except (AppError, KeyError, TypeError, ValueError, AttributeError):
-        return NoteFile(1, ())
-    return NoteFile(next_id, notes)
+        for item in data["notes"]
+    ]
+    return NoteFile(max(int(data["next_id"]), *(note.id + 1 for note in notes), 1), notes)
+
+
+def _dump(found: NoteFile) -> JsonObject:
+    """Give the content of the file (it keeps ``next_id`` even with no note, so ids are never reused).
+
+    Args:
+        found: the notes.
+
+    Returns:
+        ``next_id`` and ``notes``.
+    """
+    return {"next_id": found.next_id, "notes": [note.to_json() for note in found.notes]}
+
+
+def _copy(found: NoteFile) -> NoteFile:
+    """Copy the notes so the caller may change them.
+
+    Args:
+        found: the notes.
+
+    Returns:
+        A copy.
+    """
+    return NoteFile(found.next_id, list(found.notes))
+
+
+def _forget(found: NoteFile, gone: set[str]) -> bool:
+    """Drop the notes of images deleted for good.
+
+    Args:
+        found: the notes, changed in place.
+        gone: the ids of the images.
+
+    Returns:
+        True when an image had notes.
+    """
+    kept = [note for note in found.notes if note.image not in gone]
+    changed = len(kept) != len(found.notes)
+    found.notes[:] = kept
+    return changed
+
+
+NOTE_FORMAT: SideFormat[NoteFile] = SideFormat(
+    NOTES_FILE, FORMAT_VERSION, _parse, _dump, _copy, lambda: NoteFile(1, []), _forget
+)
