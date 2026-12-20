@@ -77,6 +77,16 @@ def test_clearing_an_image_without_a_file_writes_nothing(labels, pid, ids):
         labels.clear(pid, ids[0], 1)
 
 
+def test_clearing_a_label_already_cleared_keeps_its_revision(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.clear(pid, ids[0], 1)
+    before = labels.path_of(pid, ids[0]).read_bytes()
+    again = labels.clear(pid, ids[0], 2)
+    assert again.rev == 2 and labels.get(pid, ids[0]).rev == 2  # nothing to remove: no new revision
+    assert labels.path_of(pid, ids[0]).read_bytes() == before
+    assert labels.set_class(pid, ids[0], "c002", 2).rev == 3  # a tab that saw revision 2 is still current
+
+
 def test_two_writers_the_second_gets_a_conflict_with_the_current_label(labels, pid, ids):
     seen_by_a = seen_by_b = labels.get(pid, ids[0]).rev
     labels.set_class(pid, ids[0], "c001", seen_by_a)

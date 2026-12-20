@@ -152,6 +152,19 @@ def test_type_not_available_names_the_type_and_the_ones_that_work_and_promises_n
     assert not any(word in text.lower() for word in ("later", "release", "yet", "ainda", "futura"))
 
 
+@pytest.mark.parametrize("lang", ["en", "pt"])
+def test_an_unknown_type_is_named_unknown_with_the_known_ones(lang):
+    text = message("type_unknown", {"type": "nope", "available": "classification, detection"}, lang)
+    assert "nope" in text and "classification, detection" in text
+    assert "This action" not in text and "Esta ação" not in text
+
+
+@pytest.mark.parametrize("lang", ["en", "pt"])
+def test_a_missing_image_does_not_claim_that_no_project_has_it(lang):
+    text = message("image_not_found", {"image": "0123456789abcdef"}, lang)
+    assert not any(words in text for words in ("any project", "nenhum projeto"))
+
+
 def test_public_params_drop_paths_and_failure_texts_but_keep_the_rest():
     params = {"path": "C:/data/x.json", "parent": "C:/data", "stderr": "log", "message": "boom", "found": 3}
     assert errors.public_params("unsupported_format_version", params) == {"found": 3}

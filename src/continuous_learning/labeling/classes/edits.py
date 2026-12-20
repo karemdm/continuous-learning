@@ -48,6 +48,21 @@ from continuous_learning.projects.classes import find
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 
 
+def holds_label(record: LabelRecord, kinds: frozenset[str]) -> bool:
+    """Tell whether clearing would remove anything from a label.
+
+    Args:
+        record: the label of the image in the annotation type.
+        kinds: the object kinds of the annotation type (empty for a class of the whole image).
+
+    Returns:
+        True when it has a class, an object of those kinds, or (with kinds) ``complete`` or ``absent``.
+    """
+    if record.image_classes or any(item.get("kind") in kinds for item in record.objects):
+        return True
+    return bool(kinds) and (record.complete or bool(record.absent))
+
+
 class ClassEdits(LabelStore):
     """Setting, clearing and reserving the classes of images."""
 
@@ -120,7 +135,7 @@ class ClassEdits(LabelStore):
 
         Returns:
             The label as written (``unlabeled``, next revision); an image without a label in the annotation
-            type is returned as it is.
+            type is returned as it is, with no write and the same revision.
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -135,9 +150,9 @@ class ClassEdits(LabelStore):
             require_type(self.projects.get(project_id), annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
-            if not stored.has(annotation_type):
-                return current
             kinds = object_kinds(annotation_type)
+            if not stored.has(annotation_type) or not holds_label(current, kinds):
+                return current
             stamp = utc_now()
             changed = replace(
                 current,

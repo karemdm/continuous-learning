@@ -70,7 +70,7 @@ def test_list_survives_a_damaged_project_and_a_folder_without_project_json(clien
         ({"name": "a\u202eb"}, 422, "name_invalid"),
         ({"name": ".."}, 422, "name_invalid"),
         ({"name": "A", "description": "x" * 501}, 422, "name_too_long"),
-        ({"name": "A", "types": ["keypoints"]}, 422, "type_not_available"),
+        ({"name": "A", "types": ["keypoints"]}, 422, "type_unknown"),
         ({"name": "Taken"}, 409, "name_taken"),
         ({"name": "taken"}, 409, "name_taken"),
         ({}, 422, "invalid_request"),
@@ -372,7 +372,7 @@ def test_create_with_types_and_the_removed_task_field(client):
     empty = client.post("/api/projects", json={"name": "C", "types": []})
     assert (empty.status_code, empty.json()["code"]) == (422, "type_required")
     blank = client.post("/api/projects", json={"name": "C", "types": [""]})
-    assert (blank.status_code, blank.json()["code"]) == (422, "type_not_available")
+    assert (blank.status_code, blank.json()["code"]) == (422, "type_unknown")
 
 
 def test_the_classes_of_a_type_are_listed_changed_ordered_and_deleted(client):

@@ -13,9 +13,9 @@ from continuous_learning.core.errors_projects import (
     NameTooLong,
     ProjectBusy,
     TypeExists,
-    TypeNotAvailable,
     TypeNotFound,
     TypeRequired,
+    TypeUnknown,
 )
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.project_models import (
@@ -95,7 +95,7 @@ def test_create_needs_a_type_and_only_available_ones(projects):
     with pytest.raises(TypeRequired) as caught:
         projects.create("A", types=[])
     assert caught.value.code == "type_required"
-    with pytest.raises(TypeNotAvailable):
+    with pytest.raises(TypeUnknown):
         projects.create("A", types=["classification", "keypoints"])
     assert projects.list_projects() == []
     assert KNOWN_TYPES[0] == "classification" and len(KNOWN_TYPES) == len(set(KNOWN_TYPES))

@@ -14,7 +14,7 @@ from continuous_learning.core.errors_projects import (
     ProjectBusy,
     ProjectNotFound,
     TypeExists,
-    TypeNotAvailable,
+    TypeUnknown,
     WriteFailed,
 )
 from continuous_learning.core.workspace import Workspace
@@ -54,9 +54,9 @@ def test_create_writes_the_project_file(projects, workspace):
     "annotation_type", ["keypoints", "instance_segmentation", "", "semantic_segmentation"]
 )
 def test_other_types_are_rejected_with_a_clear_code(projects, annotation_type):
-    with pytest.raises(TypeNotAvailable) as caught:
+    with pytest.raises(TypeUnknown) as caught:
         projects.create("A", types=[annotation_type])
-    assert caught.value.code == "type_not_available"
+    assert caught.value.code == "type_unknown"
     assert caught.value.params["available"] == ("classification, detection, segmentation, anomaly")
     assert projects.list_projects() == []
 
@@ -329,7 +329,7 @@ def test_create_with_several_types_keeps_the_order_and_counts_a_repeat_once(proj
 
 def test_add_type_appends_it_once_and_refuses_the_rest(projects):
     project = projects.create("A")
-    with pytest.raises(TypeNotAvailable):
+    with pytest.raises(TypeUnknown):
         projects.add_type(project.id, "keypoints")
     assert projects.add_type(project.id, "detection").types == ("classification", "detection")
     with pytest.raises(TypeExists) as caught:

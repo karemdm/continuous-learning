@@ -46,7 +46,7 @@ def test_a_new_project_has_the_classification_type(client, pid):
 
 def test_adding_a_type_that_is_not_available_is_422(client, pid):
     answer = client.post(f"/api/projects/{pid}/types", json={"type": "keypoints"})
-    assert (answer.status_code, answer.json()["code"]) == (422, "type_not_available")
+    assert (answer.status_code, answer.json()["code"]) == (422, "type_unknown")
     again = client.post(f"/api/projects/{pid}/types", json={"type": "classification"})
     assert (again.status_code, again.json()["code"]) == (409, "type_exists")
 
@@ -145,6 +145,6 @@ def test_changing_to_a_type_the_project_has_or_a_missing_one_is_refused(client, 
     taken = client.post(f"/api/projects/{pid}/types/classification/change", json={"type": "detection"})
     assert (taken.status_code, taken.json()["code"]) == (409, "type_exists")
     unknown = client.post(f"/api/projects/{pid}/types/classification/change", json={"type": "keypoints"})
-    assert (unknown.status_code, unknown.json()["code"]) == (422, "type_not_available")
+    assert (unknown.status_code, unknown.json()["code"]) == (422, "type_unknown")
     missing = client.post(f"/api/projects/{pid}/types/anomaly/change", json={"type": "segmentation"})
     assert (missing.status_code, missing.json()["code"]) == (404, "type_not_found")
