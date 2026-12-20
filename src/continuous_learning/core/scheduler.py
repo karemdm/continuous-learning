@@ -311,7 +311,8 @@ class Scheduler:
             if state in FINISHED_STATES:
                 raise JobFinished(job_id, state)
             if state == RUNNING:
-                entry.cancel_requested = True
+                entry.cancel_requested = entry.job.cancel_requested = True
+                self._save()
             else:
                 entry.job.state = CANCELLED
                 entry.job.finished = utc_now()

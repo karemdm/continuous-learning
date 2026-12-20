@@ -76,6 +76,7 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
         "error_params": {},
         "device": None,
         "resumed": 0,
+        "cancel_requested": False,
         "ahead": 0,
     }
     assert body["created"] and body["started"]
@@ -149,6 +150,7 @@ def test_cancel_a_running_job_then_it_stops(client, scheduler):
     assert started.wait(WAIT)
     response = client.post(f"/api/jobs/{job.id}/cancel")
     assert response.status_code == 200 and response.json()["state"] in ("running", "cancelled")
+    assert response.json()["cancel_requested"] is True
     assert poll(client, job.id, "cancelled")["result"] == {"stopped": True}
 
 

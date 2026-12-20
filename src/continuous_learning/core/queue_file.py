@@ -11,7 +11,15 @@ from pathlib import Path
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.job import ACTIVE_STATES, FAILED, FINISHED_STATES, QUEUED, RUNNING, Job
+from continuous_learning.core.job import (
+    ACTIVE_STATES,
+    CANCELLED,
+    FAILED,
+    FINISHED_STATES,
+    QUEUED,
+    RUNNING,
+    Job,
+)
 from continuous_learning.core.job_entry import Entry
 from continuous_learning.core.restart import Resume, goes_back, stored, written_at
 from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
@@ -60,6 +68,8 @@ def read_queue(path: Path) -> tuple[dict[str, Entry], bool]:
 def _recover(job: Job, resume: Resume | None, finished: str) -> bool:
     """Send a job that was queued or running back to the queue, or mark it interrupted.
 
+    A running job a person asked to cancel ends ``cancelled``: it never runs again.
+
     Args:
         job: the job read from the file (changed in place).
         resume: how to make it again, or None.
@@ -70,6 +80,9 @@ def _recover(job: Job, resume: Resume | None, finished: str) -> bool:
     """
     if job.state not in ACTIVE_STATES:
         return False
+    if job.cancel_requested:
+        job.state, job.finished = CANCELLED, finished
+        return True
     if goes_back(job.state == QUEUED, job.resumed, resume):
         if job.state == RUNNING:  # it starts again from the beginning: the old progress is not true any more
             job.resumed += 1

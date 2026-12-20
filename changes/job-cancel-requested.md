@@ -1,0 +1,1 @@
+- A job you asked to cancel says so until it stops, also after the page is reloaded, and it does not run again when the application starts after closing while it was stopping.

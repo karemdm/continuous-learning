@@ -44,6 +44,7 @@ class Job:
             computed when the job is read and never stored.
         device: the device a heavy job runs on (``cpu``, ``mps``, ``cuda:N``), None for a light job.
         resumed: how many times the app ended while the job ran and it went back to the queue (restart.py).
+        cancel_requested: a person asked to cancel the running job; it is still ``running`` until it stops.
     """
 
     id: str
@@ -65,6 +66,7 @@ class Job:
     eta_seconds: int | None = None
     device: str | None = None
     resumed: int = 0
+    cancel_requested: bool = False
 
     def to_json(self) -> JsonObject:
         """Give the shape written to ``queue.json`` (without the ETA).
@@ -88,6 +90,7 @@ class Job:
             "error_params": self.error_params,
             "device": self.device,
             "resumed": self.resumed,
+            "cancel_requested": self.cancel_requested,
         }
 
     @classmethod
@@ -127,4 +130,5 @@ class Job:
             error_params=public_params(str(data.get("error_code")), dict(data.get("error_params") or {})),
             device=None if device is None else str(device),
             resumed=int(data.get("resumed", 0)),
+            cancel_requested=data.get("cancel_requested") is True,
         )

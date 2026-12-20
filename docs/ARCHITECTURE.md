@@ -1347,7 +1347,9 @@ Double-clicking "Learn" or "Save version" is idempotent by key `kind + support_f
 
 Cancel: a `queued` job is `cancelled` at once. A `running` one is asked (cooperative): it stops at its next
 `cancelled()` check and ends `cancelled` with the partial result; a job that had already passed its last
-check ends `done`. For an import the check runs before each file, the index is written before it returns, and
+check ends `done`. Until it stops, the job keeps `cancel_requested: true` (in `queue.json` and in the API), so
+every screen shows it as cancelling, also after a reload; a job found with it at the next start ends
+`cancelled` and does not run again. For an import the check runs before each file, the index is written before it returns, and
 the project stays consistent. A worker subprocess is asked through the file `cancel` in its run folder and
 checks it between steps; a worker still alive 5 s later is stopped with its whole process tree (`psutil`); worst
 loss is the segment in progress.
