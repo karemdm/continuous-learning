@@ -42,20 +42,6 @@ class MaskSuggestionOut(BaseModel):
     check: bool = False
 
 
-def held_back(record: LabelRecord, include_reference: bool) -> bool:
-    """Tell whether the suggestions of an image stay hidden: it is kept to measure and nobody has seen it.
-
-    Args:
-        record: the label of the image.
-        include_reference: True to give the suggestions of such an image anyway.
-
-    Returns:
-        True when the reference rule keeps the suggestions out.
-    """
-    reference = record.reference
-    return not include_reference and reference is not None and reference.seen_at is None
-
-
 def live_masks(record: LabelRecord, include_reference: bool = False) -> list[MaskSuggestionOut]:
     """Give the suggested masks and regions of an image that wait for an answer, in review order.
 
@@ -66,7 +52,7 @@ def live_masks(record: LabelRecord, include_reference: bool = False) -> list[Mas
     Returns:
         The suggestions; none for an image kept to measure that nobody has seen.
     """
-    if held_back(record, include_reference):
+    if record.reference_hidden(include_reference):
         return []
     return [
         MaskSuggestionOut(
@@ -145,7 +131,7 @@ def suggestion_png(
         ),
         None,
     )
-    if found is None or held_back(record, include_reference):
+    if found is None or record.reference_hidden(include_reference):
         raise NoSuggestion(record.image_id)
     path = resolve(project_dir, record.image_id, str(found.get("png", "")))
     if path is None or not path.is_file():

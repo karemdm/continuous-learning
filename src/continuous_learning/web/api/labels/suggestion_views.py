@@ -77,8 +77,7 @@ def live_suggestion(record: LabelRecord, include_reference: bool = True) -> dict
     """
     if record.class_label is not None or not record.suggestions:
         return None
-    reference = record.reference
-    if not include_reference and reference is not None and reference.seen_at is None:
+    if record.reference_hidden(include_reference):
         return None
     return dict(record.suggestions[0])
 
@@ -143,8 +142,7 @@ def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> 
         refused before and did not forget.
         An image kept to measure that nobody has seen gives none unless ``include_reference``.
     """
-    reference = record.reference
-    held = not include_reference and reference is not None and reference.seen_at is None
+    held = record.reference_hidden(include_reference)
     guesses = [] if held else [item for item in record.suggestions if item.get("kind") == "box"]
     first = guesses[0] if guesses else {}
     return SuggestionOut(

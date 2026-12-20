@@ -49,8 +49,7 @@ def get_anomaly_map(project_id: str, annotation_type: str, image_id: str, labels
     if annotation_type != ANOMALY:
         raise TypeNotAvailable(annotation_type, ANOMALY)
     record = labels.get(project_id, image_id, annotation_type=annotation_type)
-    reference = record.reference
-    if reference is not None and reference.seen_at is None and record.class_label is None:
+    if record.regions_hidden():
         raise NoAnomalyMap(image_id, "kept_to_measure")
     project_dir = labels.projects.path_of(project_id)
     number = suggesting_version(project_dir, annotation_type)
