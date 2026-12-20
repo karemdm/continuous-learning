@@ -1,5 +1,8 @@
 import pytest
 
+from continuous_learning.core.errors_projects import ImportInProgress
+from continuous_learning.web.api.imports import examples_api
+
 WAIT = 20
 
 
@@ -80,6 +83,19 @@ def test_a_second_project_from_the_same_example_gets_a_free_name_and_needs_no_ne
     second = client.post("/api/examples/tiles/project", json={"name": "mine"}).json()
     assert first["project"]["name"] == "Mine" and second["project"]["name"] == "mine 2"
     assert download(client, consent=False).status_code == 202  # ready: no consent asked
+
+
+def raise_import_in_progress(*_):
+    raise ImportInProgress("Pisos")
+
+
+def test_an_import_that_cannot_be_queued_leaves_no_empty_project(client, kit, monkeypatch):
+    wait_for(client, download(client).json()["id"])
+    monkeypatch.setattr(examples_api, "import_classes", raise_import_in_progress)
+    made = client.post("/api/examples/tiles/project", json={"language": "pt"})
+    assert made.status_code == 409
+    assert client.get("/api/projects").json()["projects"] == []
+    assert not list((client.app.state.workspace.root / "trash").glob("*"))
 
 
 def test_a_checksum_failure_ends_the_job_with_an_error_and_keeps_nothing(client, kit):
