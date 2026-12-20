@@ -17,12 +17,10 @@ keeps its marks; deleting it for good removes them (``discard``, a removal liste
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
 
-from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import FlagNoteTooLong
-from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
-from continuous_learning.data.media.side_files import refuse_unreadable
+from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.data.media.side_files import SideFile, SideFormat
 from continuous_learning.projects.projects import Projects
 
 MARKS_FILE = "marks.json"
@@ -105,6 +103,7 @@ class ImageMarks:
 
     def __init__(self, projects: Projects) -> None:
         self.projects = projects
+        self._file = SideFile(projects, MARK_FORMAT)
 
     def flags(self, project_id: str) -> dict[str, Flag]:
         """Give the flag of each flagged image.
@@ -115,7 +114,7 @@ class ImageMarks:
         Returns:
             The flags, by image id.
         """
-        return self._load(project_id).flags
+        return self._file.load(project_id).flags
 
     def flag(self, project_id: str, image_ids: Iterable[str], text: str = "") -> list[str]:
         """Flag images, or change the note of images already flagged (they keep the time of the flag).
@@ -134,13 +133,13 @@ class ImageMarks:
         note = flag_note(text)
         at = utc_now()
         with self.projects.lock(project_id):
-            found = self._load(project_id)
+            found = self._file.load(project_id)
             changed = [image for image in dict.fromkeys(image_ids) if _note_of(found.flags, image) != note]
             for image in changed:
                 before = found.flags.get(image)
                 found.flags[image] = Flag(note, at if before is None else before.at)
             if changed:
-                self._write(project_id, found)
+                self._file.save(project_id, found)
             return changed
 
     def unflag(self, project_id: str, image_ids: Iterable[str]) -> list[str]:
@@ -154,12 +153,12 @@ class ImageMarks:
             The ids that had a flag.
         """
         with self.projects.lock(project_id):
-            found = self._load(project_id)
+            found = self._file.load(project_id)
             removed = [image for image in dict.fromkeys(image_ids) if image in found.flags]
             for image in removed:
                 del found.flags[image]
             if removed:
-                self._write(project_id, found)
+                self._file.save(project_id, found)
             return removed
 
     def checked(self, project_id: str, annotation_type: str, revisions: Mapping[str, int]) -> dict[str, str]:
@@ -173,7 +172,7 @@ class ImageMarks:
         Returns:
             When each was checked, by image id.
         """
-        found = self._load(project_id).checked.get(annotation_type, {})
+        found = self._file.load(project_id).checked.get(annotation_type, {})
         return {image: check.at for image, check in current_checks(found, revisions).items()}
 
     def check(
@@ -192,14 +191,14 @@ class ImageMarks:
         """
         at = utc_now()
         with self.projects.lock(project_id):
-            found = self._load(project_id)
+            found = self._file.load(project_id)
             kept = current_checks(found.checked.get(annotation_type, {}), revisions)
             added = [image for image in dict.fromkeys(image_ids) if image in revisions and image not in kept]
             for image in added:
                 kept[image] = Check(revisions[image], at)
             if added or len(kept) != len(found.checked.get(annotation_type, {})):
                 found.checked[annotation_type] = kept
-                self._write(project_id, found)
+                self._file.save(project_id, found)
             return added
 
     def uncheck(self, project_id: str, annotation_type: str, image_ids: Iterable[str]) -> list[str]:
@@ -214,13 +213,13 @@ class ImageMarks:
             The ids that had a check (even one whose label changed since).
         """
         with self.projects.lock(project_id):
-            found = self._load(project_id)
+            found = self._file.load(project_id)
             checks = found.checked.get(annotation_type, {})
             removed = [image for image in dict.fromkeys(image_ids) if image in checks]
             for image in removed:
                 del checks[image]
             if removed:
-                self._write(project_id, found)
+                self._file.save(project_id, found)
             return removed
 
     def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
@@ -230,68 +229,7 @@ class ImageMarks:
             project_id: the project id.
             image_ids: the ids; ids without marks are ignored.
         """
-        gone = set(image_ids)
-        with self.projects.lock(project_id):
-            found = self._load(project_id)
-            flags = {image: flag for image, flag in found.flags.items() if image not in gone}
-            checked = {
-                kind: {image: check for image, check in checks.items() if image not in gone}
-                for kind, checks in found.checked.items()
-            }
-            if len(flags) != len(found.flags) or checked != found.checked:
-                self._write(project_id, MarkFile(flags, checked))
-
-    def _path(self, project_id: str) -> Path:
-        """Give the file of a project.
-
-        Args:
-            project_id: the project id.
-
-        Returns:
-            ``<project>/marks.json``.
-        """
-        return self.projects.path_of(project_id) / MARKS_FILE
-
-    def _load(self, project_id: str) -> MarkFile:
-        """Read the marks of a project.
-
-        Args:
-            project_id: the project id.
-
-        Returns:
-            A copy the caller may change; empty when the project has no file or it cannot be read.
-        """
-        path = self._path(project_id)
-        if not path.is_file():
-            return MarkFile({}, {})
-        return _read(path)
-
-    def _write(self, project_id: str, found: MarkFile) -> None:
-        """Write the file of a project, leaving out annotation types without checks; no marks, no file.
-
-        Args:
-            project_id: the project id.
-            found: the marks.
-
-        Raises:
-            DamagedFile: if the file on disk cannot be read (it is kept as it is).
-            UnsupportedFormatVersion: if the file on disk was written by a newer version (it is kept).
-        """
-        path = self._path(project_id)
-        refuse_unreadable(path, FORMAT_VERSION)
-        checked = {kind: checks for kind, checks in found.checked.items() if checks}
-        if not found.flags and not checked:
-            path.unlink(missing_ok=True)
-            return
-        data: JsonObject = {
-            "format_version": FORMAT_VERSION,
-            "flags": {image: {"note": flag.note, "at": flag.at} for image, flag in found.flags.items()},
-            "checked": {
-                kind: {image: {"rev": check.rev, "at": check.at} for image, check in checks.items()}
-                for kind, checks in checked.items()
-            },
-        }
-        write_json(path, data)
+        self._file.discard(project_id, image_ids)
 
 
 def _note_of(flags: Mapping[str, Flag], image: str) -> str | None:
@@ -308,26 +246,76 @@ def _note_of(flags: Mapping[str, Flag], image: str) -> str | None:
     return None if flag is None else flag.note
 
 
-def _read(path: Path) -> MarkFile:
-    """Read a file.
+def _parse(data: JsonObject) -> MarkFile:
+    """Read the marks from the content of the file.
 
     Args:
-        path: the file.
+        data: the JSON object of the file.
 
     Returns:
-        The marks; empty when the file is damaged (a write then refuses to replace it).
+        The marks.
     """
-    try:
-        data = read_json(path, FORMAT_VERSION)
-        flags = {
-            str(image): Flag(str(item["note"]), str(item["at"])) for image, item in data["flags"].items()
-        }
-        checked = {
-            str(kind): {
-                str(image): Check(int(item["rev"]), str(item["at"])) for image, item in checks.items()
-            }
-            for kind, checks in data["checked"].items()
-        }
-    except (AppError, KeyError, TypeError, ValueError, AttributeError):
-        return MarkFile({}, {})
+    flags = {str(image): Flag(str(item["note"]), str(item["at"])) for image, item in data["flags"].items()}
+    checked = {
+        str(kind): {str(image): Check(int(item["rev"]), str(item["at"])) for image, item in checks.items()}
+        for kind, checks in data["checked"].items()
+    }
     return MarkFile(flags, checked)
+
+
+def _dump(found: MarkFile) -> JsonObject | None:
+    """Give the content of the file, leaving out annotation types without checks.
+
+    Args:
+        found: the marks.
+
+    Returns:
+        ``flags`` and ``checked``; None when there is no mark (the file is removed).
+    """
+    checked = {kind: checks for kind, checks in found.checked.items() if checks}
+    if not found.flags and not checked:
+        return None
+    return {
+        "flags": {image: {"note": flag.note, "at": flag.at} for image, flag in found.flags.items()},
+        "checked": {
+            kind: {image: {"rev": check.rev, "at": check.at} for image, check in checks.items()}
+            for kind, checks in checked.items()
+        },
+    }
+
+
+def _copy(found: MarkFile) -> MarkFile:
+    """Copy the marks so the caller may change them.
+
+    Args:
+        found: the marks.
+
+    Returns:
+        A copy.
+    """
+    return MarkFile(dict(found.flags), {kind: dict(checks) for kind, checks in found.checked.items()})
+
+
+def _forget(found: MarkFile, gone: set[str]) -> bool:
+    """Drop the marks of images deleted for good.
+
+    Args:
+        found: the marks, changed in place.
+        gone: the ids of the images.
+
+    Returns:
+        True when an image had marks.
+    """
+    changed = bool(gone & found.flags.keys())
+    for image in gone & found.flags.keys():
+        del found.flags[image]
+    for checks in found.checked.values():
+        for image in gone & checks.keys():
+            del checks[image]
+            changed = True
+    return changed
+
+
+MARK_FORMAT: SideFormat[MarkFile] = SideFormat(
+    MARKS_FILE, FORMAT_VERSION, _parse, _dump, _copy, lambda: MarkFile({}, {}), _forget
+)
