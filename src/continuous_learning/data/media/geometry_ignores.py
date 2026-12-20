@@ -14,11 +14,9 @@ harmless (the object id is never used again in the label). Deleting an image for
 """
 
 from collections.abc import Iterable
-from pathlib import Path
 
-from continuous_learning.core.errors import AppError
-from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
-from continuous_learning.data.media.side_files import refuse_unreadable
+from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.data.media.side_files import SideFile, SideFormat
 from continuous_learning.projects.projects import Projects
 
 IGNORES_FILE = "geometry_ignores.json"
@@ -32,6 +30,7 @@ class GeometryIgnores:
 
     def __init__(self, projects: Projects) -> None:
         self.projects = projects
+        self._file = SideFile(projects, IGNORE_FORMAT)
 
     def ignored(self, project_id: str, annotation_type: str) -> dict[str, frozenset[str]]:
         """Give the ignored objects of an annotation type.
@@ -43,7 +42,7 @@ class GeometryIgnores:
         Returns:
             The ids of the ignored objects, by image id.
         """
-        found = self._load(project_id).get(annotation_type, {})
+        found = self._file.load(project_id).get(annotation_type, {})
         return {image: frozenset(objects) for image, objects in found.items() if objects}
 
     def ignore(self, project_id: str, annotation_type: str, image_id: str, object_id: str) -> bool:
@@ -59,12 +58,12 @@ class GeometryIgnores:
             True when the object was not ignored before.
         """
         with self.projects.lock(project_id):
-            found = self._load(project_id)
+            found = self._file.load(project_id)
             objects = found.setdefault(annotation_type, {}).setdefault(image_id, {})
             if object_id in objects:
                 return False
             objects[object_id] = {"at": utc_now()}
-            self._write(project_id, found)
+            self._file.save(project_id, found)
             return True
 
     def unignore(self, project_id: str, annotation_type: str, image_id: str, object_id: str) -> bool:
@@ -80,12 +79,12 @@ class GeometryIgnores:
             True when the object was ignored.
         """
         with self.projects.lock(project_id):
-            found = self._load(project_id)
+            found = self._file.load(project_id)
             objects = found.get(annotation_type, {}).get(image_id, {})
             if object_id not in objects:
                 return False
             del objects[object_id]
-            self._write(project_id, found)
+            self._file.save(project_id, found)
             return True
 
     def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
@@ -95,72 +94,77 @@ class GeometryIgnores:
             project_id: the project id.
             image_ids: the ids; ids without ignores are ignored.
         """
-        gone = set(image_ids)
-        with self.projects.lock(project_id):
-            found = self._load(project_id)
-            kept = {
-                kind: {image: objects for image, objects in images.items() if image not in gone}
-                for kind, images in found.items()
-            }
-            if kept != found:
-                self._write(project_id, kept)
+        self._file.discard(project_id, image_ids)
 
-    def _path(self, project_id: str) -> Path:
-        """Give the file of a project.
 
-        Args:
-            project_id: the project id.
+def _parse(data: JsonObject) -> dict[str, Ignored]:
+    """Read the ignores from the content of the file.
 
-        Returns:
-            ``<project>/geometry_ignores.json``.
-        """
-        return self.projects.path_of(project_id) / IGNORES_FILE
+    Args:
+        data: the JSON object of the file.
 
-    def _load(self, project_id: str) -> dict[str, Ignored]:
-        """Read the ignores of a project.
-
-        Args:
-            project_id: the project id.
-
-        Returns:
-            A copy the caller may change; empty when the project has no file or it cannot be read (an ignore
-            never decides what a model learns, so nothing is lost).
-        """
-        path = self._path(project_id)
-        if not path.is_file():
-            return {}
-        try:
-            data = read_json(path, FORMAT_VERSION)
-            return {
-                str(kind): {
-                    str(image): {str(obj): {"at": str(item["at"])} for obj, item in objects.items()}
-                    for image, objects in images.items()
-                }
-                for kind, images in data["ignored"].items()
-            }
-        except (AppError, KeyError, TypeError, ValueError, AttributeError):
-            return {}
-
-    def _write(self, project_id: str, found: dict[str, Ignored]) -> None:
-        """Write the file of a project, leaving out empty entries; no ignores, no file.
-
-        Args:
-            project_id: the project id.
-            found: the ignores.
-
-        Raises:
-            DamagedFile: if the file on disk cannot be read (it is kept as it is).
-            UnsupportedFormatVersion: if the file on disk was written by a newer version (it is kept).
-        """
-        path = self._path(project_id)
-        refuse_unreadable(path, FORMAT_VERSION)
-        pruned = {
-            kind: {image: objects for image, objects in images.items() if objects}
-            for kind, images in found.items()
+    Returns:
+        The ignores by annotation type.
+    """
+    return {
+        str(kind): {
+            str(image): {str(obj): {"at": str(item["at"])} for obj, item in objects.items()}
+            for image, objects in images.items()
         }
-        pruned = {kind: images for kind, images in pruned.items() if images}
-        if not pruned:
-            path.unlink(missing_ok=True)
-            return
-        data: JsonObject = {"format_version": FORMAT_VERSION, "ignored": pruned}
-        write_json(path, data)
+        for kind, images in data["ignored"].items()
+    }
+
+
+def _dump(found: dict[str, Ignored]) -> JsonObject | None:
+    """Give the content of the file, leaving out empty entries.
+
+    Args:
+        found: the ignores.
+
+    Returns:
+        ``ignored``; None when nothing is ignored (the file is removed).
+    """
+    pruned = {
+        kind: {image: objects for image, objects in images.items() if objects}
+        for kind, images in found.items()
+    }
+    pruned = {kind: images for kind, images in pruned.items() if images}
+    return {"ignored": pruned} if pruned else None
+
+
+def _copy(found: dict[str, Ignored]) -> dict[str, Ignored]:
+    """Copy the ignores so the caller may change them.
+
+    Args:
+        found: the ignores.
+
+    Returns:
+        A copy.
+    """
+    return {
+        kind: {image: {obj: dict(item) for obj, item in objects.items()} for image, objects in images.items()}
+        for kind, images in found.items()
+    }
+
+
+def _forget(found: dict[str, Ignored], gone: set[str]) -> bool:
+    """Drop the ignores of images deleted for good.
+
+    Args:
+        found: the ignores, changed in place.
+        gone: the ids of the images.
+
+    Returns:
+        True when an image had ignores.
+    """
+    changed = False
+    for images in found.values():
+        for image in gone & images.keys():
+            del images[image]
+            changed = True
+    return changed
+
+
+IGNORE_FORMAT: SideFormat[dict[str, Ignored]] = SideFormat(
+    IGNORES_FILE, FORMAT_VERSION, _parse, _dump, _copy, dict, _forget
+)

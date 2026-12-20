@@ -28,9 +28,9 @@ def test_an_object_is_ignored_once_and_keeps_its_time(world):
     _, ignores, project = world
     assert ignores.ignored(project, TYPE) == {}
     assert ignores.ignore(project, TYPE, "a", "o1") is True
-    first = ignores._load(project)[TYPE]["a"]["o1"]["at"]
+    first = ignores._file.load(project)[TYPE]["a"]["o1"]["at"]
     assert ignores.ignore(project, TYPE, "a", "o1") is False
-    assert ignores._load(project)[TYPE]["a"]["o1"]["at"] == first
+    assert ignores._file.load(project)[TYPE]["a"]["o1"]["at"] == first
     assert ignores.ignore(project, TYPE, "a", "o2") is True
     assert ignores.ignored(project, TYPE) == {"a": frozenset({"o1", "o2"})}
 

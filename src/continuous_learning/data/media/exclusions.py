@@ -16,14 +16,12 @@ removes the entry (``discard``, a removal listener).
 
 import hashlib
 import json
-import threading
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from continuous_learning.core.errors import AppError
-from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
-from continuous_learning.data.media.side_files import refuse_unreadable
+from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.data.media.side_files import SideFile, SideFormat, read_value
 from continuous_learning.projects.projects import Projects
 
 EXCLUSIONS_FILE = "exclusions.json"
@@ -57,27 +55,6 @@ class Exclusion:
         return {"reason": self.reason, "by": self.by, "when": self.when, "role_before": self.role_before}
 
 
-def read_entries(path: Path) -> dict[str, Exclusion]:
-    """Read the exclusions file of a project.
-
-    Args:
-        path: the file.
-
-    Returns:
-        The entries; empty when the file is damaged.
-    """
-    try:
-        data = read_json(path, FORMAT_VERSION)
-        return {
-            str(key): Exclusion(
-                str(item["reason"]), str(item["by"]), str(item["when"]), item.get("role_before")
-            )
-            for key, item in data["images"].items()
-        }
-    except (AppError, KeyError, TypeError, AttributeError):
-        return {}
-
-
 def excluded_in(project_dir: Path) -> frozenset[str]:
     """Read the excluded ids of a project from its folder (for what only has the folder).
 
@@ -87,8 +64,8 @@ def excluded_in(project_dir: Path) -> frozenset[str]:
     Returns:
         The ids; empty when there is no file or it cannot be read.
     """
-    path = project_dir / EXCLUSIONS_FILE
-    return frozenset(read_entries(path)) if path.is_file() else frozenset()
+    entries: dict[str, Exclusion] = read_value(project_dir / EXCLUSIONS_FILE, EXCLUSION_FORMAT)
+    return frozenset(entries)
 
 
 def exclusion_fingerprint(excluded: Iterable[str]) -> str:
@@ -111,8 +88,7 @@ class Exclusions:
 
     def __init__(self, projects: Projects) -> None:
         self.projects = projects
-        self._guard = threading.Lock()
-        self._cache: dict[str, tuple[tuple[int, int], dict[str, Exclusion]]] = {}
+        self._file = SideFile(projects, EXCLUSION_FORMAT)
 
     def entries(self, project_id: str) -> dict[str, Exclusion]:
         """Read the excluded images of a project.
@@ -124,20 +100,7 @@ class Exclusions:
             The entries by image id; empty when the project has no file or it cannot be read (an unreadable
             file hides nothing, so no image is lost to learning by a damaged file).
         """
-        path = self._path(project_id)
-        try:
-            stat = path.stat()
-        except OSError:
-            return {}
-        stamp = (stat.st_mtime_ns, stat.st_size)
-        with self._guard:
-            cached = self._cache.get(project_id)
-            if cached is not None and cached[0] == stamp:
-                return dict(cached[1])
-        found = read_entries(path)
-        with self._guard:
-            self._cache[project_id] = (stamp, found)
-        return dict(found)
+        return self._file.load(project_id)
 
     def excluded_ids(self, project_id: str) -> frozenset[str]:
         """Give the ids of the excluded images of a project: the one rule every reader shares.
@@ -177,7 +140,7 @@ class Exclusions:
             for key in added:
                 current[key] = Exclusion(reason, by, stamp, (roles or {}).get(key))
             if added:
-                self._write(project_id, current)
+                self._file.save(project_id, current)
             return added
 
     def restore(self, project_id: str, image_ids: Iterable[str]) -> list[str]:
@@ -197,7 +160,7 @@ class Exclusions:
             for key in back:
                 del current[key]
             if back:
-                self._write(project_id, current)
+                self._file.save(project_id, current)
             return back
 
     def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
@@ -207,34 +170,54 @@ class Exclusions:
             project_id: the project id.
             image_ids: the ids; ids that are not excluded are ignored.
         """
-        self.restore(project_id, image_ids)
+        self._file.discard(project_id, image_ids)
 
-    def _path(self, project_id: str) -> Path:
-        """Give the file of a project.
 
-        Args:
-            project_id: the project id.
+def _parse(data: JsonObject) -> dict[str, Exclusion]:
+    """Read the entries from the content of the file.
 
-        Returns:
-            ``<project>/exclusions.json``.
-        """
-        return self.projects.path_of(project_id) / EXCLUSIONS_FILE
+    Args:
+        data: the JSON object of the file.
 
-    def _write(self, project_id: str, entries: Mapping[str, Exclusion]) -> None:
-        """Write the file of a project; no entry removes it.
+    Returns:
+        The entries by image id.
+    """
+    return {
+        str(key): Exclusion(str(item["reason"]), str(item["by"]), str(item["when"]), item.get("role_before"))
+        for key, item in data["images"].items()
+    }
 
-        Args:
-            project_id: the project id.
-            entries: the excluded images.
 
-        Raises:
-            DamagedFile: if the file on disk cannot be read (it is kept as it is).
-            UnsupportedFormatVersion: if the file on disk was written by a newer version (it is kept).
-        """
-        path = self._path(project_id)
-        refuse_unreadable(path, FORMAT_VERSION)
-        if not entries:
-            path.unlink(missing_ok=True)
-            return
-        images: JsonObject = {key: item.to_json() for key, item in entries.items()}
-        write_json(path, {"format_version": FORMAT_VERSION, "images": images})
+def _dump(entries: dict[str, Exclusion]) -> JsonObject | None:
+    """Give the content of the file.
+
+    Args:
+        entries: the excluded images.
+
+    Returns:
+        ``images``; None when no image is excluded (the file is removed).
+    """
+    if not entries:
+        return None
+    return {"images": {key: item.to_json() for key, item in entries.items()}}
+
+
+def _forget(entries: dict[str, Exclusion], gone: set[str]) -> bool:
+    """Drop the entries of images deleted for good.
+
+    Args:
+        entries: the entries, changed in place.
+        gone: the ids of the images.
+
+    Returns:
+        True when an image was excluded.
+    """
+    dropped = gone & entries.keys()
+    for key in dropped:
+        del entries[key]
+    return bool(dropped)
+
+
+EXCLUSION_FORMAT: SideFormat[dict[str, Exclusion]] = SideFormat(
+    EXCLUSIONS_FILE, FORMAT_VERSION, _parse, _dump, dict, dict, _forget
+)

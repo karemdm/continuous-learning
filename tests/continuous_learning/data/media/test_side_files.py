@@ -4,7 +4,7 @@ import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.media.side_files import SideFile, SideFormat, refuse_unreadable
+from continuous_learning.data.media.side_files import SideFile, SideFormat, read_value, refuse_unreadable
 from continuous_learning.projects.projects import Projects
 
 
@@ -81,3 +81,12 @@ def test_discard_forgets_only_the_given_images(projects):
     assert side.load(pid) == {"b": 2}
     side.discard(pid, ["b"])
     assert not side.path(pid).exists()
+
+
+def test_read_value_reads_a_file_without_a_store(tmp_path):
+    path = tmp_path / "items.json"
+    assert read_value(path, FORMAT) == {}
+    path.write_text(json.dumps({"format_version": 1, "items": {"a": 1}}), encoding="utf-8")
+    assert read_value(path, FORMAT) == {"a": 1}
+    path.write_text(json.dumps({"format_version": 2, "items": {"a": 1}}), encoding="utf-8")
+    assert read_value(path, FORMAT) == {}
