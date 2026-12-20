@@ -1,0 +1,1 @@
+- `stop` now ends the server and the processes it started when it does not stop by itself in time, and says so, instead of leaving them running.

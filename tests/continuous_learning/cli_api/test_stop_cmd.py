@@ -93,9 +93,30 @@ def test_the_process_of_the_server_is_awaited(home, monkeypatch, capsys):
     monkeypatch.setattr(stop_cmd, "wait_until_gone", lambda family: waited.append(family) or True)
     assert stop() == 0 and waited == [[4242]]
     monkeypatch.setattr(stop_cmd, "wait_until_gone", lambda family: False)
+    monkeypatch.setattr(stop_cmd, "end_family", lambda family: False)
     HEALTH[:] = [{"status": "ok"}]
     assert stop() == 1
-    assert "process 4242 still runs" in capsys.readouterr().err
+    assert "process 4242 still runs and could not be ended" in capsys.readouterr().err
+
+
+def test_a_server_that_does_not_stop_in_time_is_ended_with_its_workers(home, monkeypatch, capsys):
+    ANSWER[:] = [{"stopping": True, "pid": 4242}]
+    ended: list[object] = []
+    monkeypatch.setattr(stop_cmd, "family_of", lambda pid: [pid])
+    monkeypatch.setattr(stop_cmd, "wait_until_gone", lambda family: False)
+    monkeypatch.setattr(stop_cmd, "end_family", lambda family: ended.append(family) or True)
+    assert stop() == 0 and ended == [[4242]]
+    assert "process 4242 and the processes it started were ended" in capsys.readouterr().out
+
+
+def test_end_family_ends_the_server_and_its_workers():
+    sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
+    server = subprocess.Popen(sleeper)
+    worker = subprocess.Popen(sleeper)
+    family = [psutil.Process(server.pid), psutil.Process(worker.pid)]
+    assert stop_cmd.end_family(family, seconds=10) is True
+    assert server.wait(timeout=10) is not None and worker.wait(timeout=10) is not None
+    assert stop_cmd.end_family(family, seconds=0) is True  # already gone
 
 
 def test_a_gone_or_unknown_process_has_no_family():
