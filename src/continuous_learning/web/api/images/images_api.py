@@ -97,7 +97,7 @@ def get_defect_region(
     if record is None or not record.masks:
         raise ImageNotFound(image_id)
     labelled = labels.get(project_id, image_id, annotation_type=ANOMALY)
-    if labelled.reference is not None and labelled.reference.seen_at is None and labelled.class_label is None:
+    if labelled.regions_hidden():
         raise ImageNotFound(image_id)
     mask = record.masks[0]
     color = (int(DEFECT_COLOR[1:3], 16), int(DEFECT_COLOR[3:5], 16), int(DEFECT_COLOR[5:7], 16))

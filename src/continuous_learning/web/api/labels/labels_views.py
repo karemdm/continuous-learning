@@ -47,7 +47,7 @@ def label_out(record: LabelRecord) -> LabelOut:
         (``GET .../suggestions/{image_id}?include_reference=true``).
     """
     item = record.class_label
-    held = record.reference is not None and record.reference.seen_at is None
+    held = record.reference_hidden()
     return LabelOut(
         image_id=record.image_id,
         type=record.annotation_type,

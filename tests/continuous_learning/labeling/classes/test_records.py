@@ -36,3 +36,17 @@ def test_the_classes_of_a_reference_of_objects_are_each_listed_once_in_order():
     objects = ({"class": "c004"}, {"class": "c002"}, {"class": "c004"})
     assert ReferenceLabel("", STAMP, "measure_all", objects=objects).classes == ("c004", "c002")
     assert ReferenceLabel("c001", STAMP, "measure_all").classes == ()
+
+
+def test_the_reference_hides_the_guess_until_a_person_sees_it_or_it_is_asked_for():
+    hidden = LabelRecord("a" * 16, reference=ReferenceLabel("c001", STAMP, "measure_all"))
+    assert hidden.reference_hidden() and not hidden.reference_hidden(include_reference=True)
+    seen = LabelRecord("a" * 16, reference=ReferenceLabel("c001", STAMP, "measure_all", seen_at=STAMP))
+    assert not seen.reference_hidden() and not LabelRecord("a" * 16).reference_hidden()
+
+
+def test_the_regions_stay_hidden_only_while_the_image_has_no_class():
+    reference = ReferenceLabel("c001", STAMP, "measure_all")
+    assert LabelRecord("a" * 16, reference=reference).regions_hidden()
+    labelled = LabelRecord("a" * 16, image_classes=(ClassLabel("c001", "human", STAMP),), reference=reference)
+    assert labelled.reference_hidden() and not labelled.regions_hidden()

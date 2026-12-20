@@ -206,6 +206,29 @@ class LabelRecord:
         """
         return LABELED if self.image_classes or self.objects or self.complete or self.absent else UNLABELED
 
+    def reference_hidden(self, include_reference: bool = False) -> bool:
+        """Tell whether what a model guessed on the image stays hidden, so the measure on it stays blind.
+
+        Args:
+            include_reference: True when the request asks for the images kept to measure anyway.
+
+        Returns:
+            True when the image is kept to measure, no person has seen its reference and the request does not
+            ask for it.
+        """
+        return not include_reference and self.reference is not None and self.reference.seen_at is None
+
+    def regions_hidden(self) -> bool:
+        """Tell whether the anomaly map and the region of the image stay hidden.
+
+        A map or a region tells the class of the image, so it stays hidden like a suggestion; an image that
+        already has a class shows that class anyway, so its map and region tell nothing more.
+
+        Returns:
+            True when the reference of the image is hidden and the image has no class.
+        """
+        return self.reference_hidden() and self.class_label is None
+
     @property
     def class_label(self) -> ClassLabel | None:
         """Give the class of the image for the classification type.
@@ -370,7 +393,7 @@ def changed_guess(record: LabelRecord, guess: JsonObject | None = None) -> JsonO
         ``class``, ``level``, ``model`` and ``run`` of the stored suggestion, or None for an image kept to
         measure (its new suggestion is read again only through the suggestion of that one image).
     """
-    if not record.suggestions or (record.reference is not None and record.reference.seen_at is None):
+    if not record.suggestions or record.reference_hidden():
         return None
     guess = guess if guess is not None else record.suggestions[0]
     return {key: guess.get(key) for key in ("class", "level", "model", "run")}
