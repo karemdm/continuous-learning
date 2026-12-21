@@ -12,9 +12,9 @@ import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { currentLanguage, t } from "../../shell/i18n.js";
+import { pollJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
 import { embedBlock } from "./curation-embed.js";
-import { waitForJob } from "./curation-jobs.js";
 import { installUmap, readMap, setClustering, startMap } from "./map-api.js";
 import { homeView } from "./map-geometry.js";
 import { renderMap } from "./map-render.js";
@@ -297,7 +297,10 @@ async function runInstall(m, failure) {
   try {
     const job = await installUmap();
     showToast(t("ui.curation.map.installing"), { kind: "ok" });
-    const done = await waitForJob(job.id);
+    const done = await pollJob(job.id, () => {}, m.signal);
+    if (m.signal.aborted) {
+      return false;
+    }
     if (done === null || done.state !== "done") {
       failure.textContent = t("ui.curation.map.install_failed");
       return false;
@@ -324,7 +327,7 @@ async function update(m, start = () => startMap(m.project.id)) {
   try {
     const job = await start();
     showToast(t("ui.curation.map.updating"), { kind: "ok" });
-    await waitForJob(job.id);
+    await pollJob(job.id, () => {}, m.signal);
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
@@ -332,7 +335,9 @@ async function update(m, start = () => startMap(m.project.id)) {
     showToast(errorText(error), { kind: "error" });
     return;
   }
-  await load(m);
+  if (!m.signal.aborted) {
+    await load(m);
+  }
 }
 
 /**

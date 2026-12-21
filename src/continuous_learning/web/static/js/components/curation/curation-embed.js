@@ -9,10 +9,10 @@ import { ApiError, api, codeText, errorText } from "../../shell/api.js";
 import { el } from "../../shell/dom.js";
 import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
+import { FINISHED_STATES, pollJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
 import { componentInstallBox, componentName } from "../components-available.js";
 import { askConsent } from "../learn-consent.js";
-import { waitForJob } from "./curation-jobs.js";
 
 /** The kind of the embed job in the queue. */
 const EMBED_KIND = "ml_embed";
@@ -167,11 +167,12 @@ async function queueEmbed(projectId, consent) {
  * Embed the images of a project and wait for the job; a job that is already queued or runs is followed instead
  * of queueing another one.
  * @param {string} projectId - the project.
+ * @param {AbortSignal} signal - aborting it (the screen is left) stops the wait.
  * @param {Function} [onProgress] - called with the job at each poll while it is queued or runs.
  * @returns {Promise<{done: boolean, failed: (string|null), needs?: string}>} `done` when the job ended well (the
  *   findings can be read again); `failed`, the reason when the job failed; `needs`, the component to install first.
  */
-export async function runEmbed(projectId, onProgress = null) {
+export async function runEmbed(projectId, signal, onProgress = null) {
   const running = await findEmbedJob(projectId);
   const job = running ?? (await queueEmbed(projectId, false));
   if (job === null) {
@@ -184,7 +185,7 @@ export async function runEmbed(projectId, onProgress = null) {
     showToast(t("ui.curation.embed_started"), { kind: "ok" });
   }
   onProgress?.(job);
-  const ended = await waitForJob(job.id, onProgress);
+  const ended = await pollJob(job.id, (polled) => (FINISHED_STATES.includes(polled.state) ? undefined : onProgress?.(polled)), signal);
   const failed = ended?.state === "failed" ? codeText(ended.error_code ?? "unknown", ended.error_params ?? {}) : null;
   return { done: ended?.state === "done", failed };
 }
@@ -214,7 +215,7 @@ export function joinEmbed(s, onProgress, reload) {
  *   null.
  */
 async function embedAndReload(s, reload) {
-  const result = await runEmbed(s.project.id, (job) => s.embedProgress?.(job));
+  const result = await runEmbed(s.project.id, s.signal, (job) => s.embedProgress?.(job));
   if (result.done) {
     await reload();
   }

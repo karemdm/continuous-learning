@@ -1,0 +1,1 @@
+- Curation stops waiting for a job when you leave the screen, so Projects no longer fires job requests in the background.

@@ -11,6 +11,7 @@ import { ApiError } from "../../shell/api.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { pollJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
 import { createImageGrid } from "../image-grid.js";
 import { createActionBar, excludeNow, restoreNow } from "./curation-actions.js";
@@ -22,7 +23,6 @@ import { readCuration, readPicks, refreshPicks, savePickCount, startHealth } fro
 import { joinEmbed } from "./curation-embed.js";
 import { decorateFinding, emptySelection, gridLineText } from "./curation-findings-view.js";
 import { drawGroups } from "./curation-groups.js";
-import { waitForJob } from "./curation-jobs.js";
 import { drawExcluded, readExcluded, reloadExcluded, turnExcluded } from "./curation-excluded.js";
 import { drawHealth, drawMislabels, drawPicks, moreHealth, reloadHealth } from "./curation-lists.js";
 import { createState, freshExcluded, HEALTH_ISSUES } from "./curation-state.js";
@@ -448,7 +448,7 @@ async function runHealth(s) {
   try {
     const job = await startHealth(s.project.id);
     showToast(t("ui.curation.health_started"), { kind: "ok" });
-    await waitForJob(job.id);
+    await pollJob(job.id, () => {}, s.signal);
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
@@ -456,7 +456,9 @@ async function runHealth(s) {
     showToast(t("ui.error.network"), { kind: "error" });
     return;
   }
-  reload(s);
+  if (!s.signal.aborted) {
+    reload(s);
+  }
 }
 
 /**
