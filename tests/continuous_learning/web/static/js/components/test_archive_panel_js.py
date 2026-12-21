@@ -183,3 +183,34 @@ def test_the_import_button_and_the_export_method_open_their_dialogs():
     )
     found = dom_run(MODULE, script)
     assert found == {"opened": "ui.archive.import.title", "exported": "ui.archive.export.title", "dialogs": 1}
+
+
+@needs_node
+def test_the_end_of_a_job_is_said_once_so_the_next_visit_does_not_show_it_again():
+    script = (
+        SETUP
+        + """
+    jobs = [imported];
+    const first = await mount();
+    const shown = first.card().hidden;
+    const second = await mount();
+    return { shown, kept: localStorage.getItem("cl.archive_dismissed"), nextVisit: second.card().hidden };
+    """
+    )
+    assert dom_run(MODULE, script) == {"shown": False, "kept": "j1", "nextVisit": True}
+
+
+@needs_node
+def test_the_card_of_an_import_goes_away_once_its_project_is_no_longer_listed():
+    script = (
+        SETUP
+        + """
+    jobs = [imported];
+    const page = await mount();
+    page.panel.keepProjects(["p1", "p2"]);
+    const listed = page.card().hidden;
+    page.panel.keepProjects(["p1"]);  // the imported project was deleted
+    return { listed, deleted: page.card().hidden };
+    """
+    )
+    assert dom_run(MODULE, script) == {"listed": False, "deleted": True}

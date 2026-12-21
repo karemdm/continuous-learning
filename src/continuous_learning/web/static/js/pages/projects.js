@@ -288,7 +288,8 @@ function chooseType(s, type) {
 
 /**
  * Read the list and draw it.
- * @param {Object} s - the state of the page: `{root, loaded, actions}` (`loaded`: the last listing, `actions`: see `render`).
+ * @param {Object} s - the state of the page: `{root, loaded, actions, archive}` (`loaded`: the last listing, `actions`: see
+ *   `render`, `archive`: see `mountArchive`).
  * @param {string|null} highlight - the id of the card to highlight.
  */
 async function refreshList(s, highlight) {
@@ -297,6 +298,7 @@ async function refreshList(s, highlight) {
     const listing = await api("/api/project-cards", { quiet: true });
     const projects = listing.projects.map(listedProject);
     s.loaded = { ...listing, projects };
+    s.archive?.keepProjects(projects.map((project) => project.id));
     render(root, s.loaded, s.actions, highlight);
   } catch (error) {
     root.querySelector("#projects-loading").hidden = true;
@@ -312,9 +314,10 @@ async function refreshList(s, highlight) {
  * @returns {Promise<void>} resolves when the list is shown (or the error is).
  */
 export async function showProjects(root) {
-  const s = { root, loaded: null, actions: null };
+  const s = { root, loaded: null, actions: null, archive: null };
   const refresh = (highlight) => refreshList(s, highlight);
   const archive = mountArchive(root, refresh);
+  s.archive = archive;
   const actions = {
     refresh,
     open: (project) => openProject(project.id),
