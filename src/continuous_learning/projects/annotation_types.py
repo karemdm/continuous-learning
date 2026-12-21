@@ -41,6 +41,7 @@ class TypeInfo:
         classes: the classes of the annotation type, in display order.
         labeled: the number of images with a label in the annotation type.
         changeable: True when the annotation type holds no work, so another type can take its place.
+        references: the number of images kept to measure in the annotation type (they are not work to label).
     """
 
     id: str
@@ -48,6 +49,7 @@ class TypeInfo:
     classes: tuple[ProjectClass, ...]
     labeled: int
     changeable: bool = False
+    references: int = 0
 
 
 def no_versions(project_id: str, annotation_type: str) -> int:
@@ -81,6 +83,10 @@ class TypeLabels(Protocol):
 
     def count_settled(self, project_id: str, annotation_type: str) -> int:
         """Give how many images of a project are labeled in an annotation type, as Label counts them."""
+        ...
+
+    def reference_ids(self, project_id: str, annotation_type: str) -> set[str]:
+        """Give the ids of the images of a project kept to measure in an annotation type."""
         ...
 
     def type_in_use(self, project_id: str, annotation_type: str) -> bool:
@@ -147,6 +153,7 @@ class AnnotationTypes:
             project.classes_of(annotation_type),
             self.labels.count_settled(project_id, annotation_type),
             not self.in_use(project_id, annotation_type),
+            len(self.labels.reference_ids(project_id, annotation_type)),
         )
 
     def in_use(self, project_id: str, annotation_type: str) -> bool:

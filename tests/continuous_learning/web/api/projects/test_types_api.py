@@ -36,7 +36,14 @@ def test_the_catalogue_lists_the_types_that_can_be_added(client):
 
 def test_a_new_project_has_the_classification_type(client, pid):
     assert client.get(f"/api/projects/{pid}/types").json()["types"] == [
-        {"id": "classification", "available": True, "classes": [], "labeled": 0, "changeable": True}
+        {
+            "id": "classification",
+            "available": True,
+            "classes": [],
+            "labeled": 0,
+            "changeable": True,
+            "references": 0,
+        }
     ]
     assert client.get(f"/api/projects/{pid}/types/classification").json()["labeled"] == 0
     missing = client.get(f"/api/projects/{pid}/types/detection")
@@ -148,3 +155,14 @@ def test_changing_to_a_type_the_project_has_or_a_missing_one_is_refused(client, 
     assert (unknown.status_code, unknown.json()["code"]) == (422, "type_unknown")
     missing = client.post(f"/api/projects/{pid}/types/anomaly/change", json={"type": "segmentation"})
     assert (missing.status_code, missing.json()["code"]) == (404, "type_not_found")
+
+
+def test_each_type_counts_its_own_images_kept_to_measure(client, pid, ids):
+    base = f"/api/projects/{pid}/types"
+    crack = client.post(f"{base}/classification/classes", json={"name": "Crack"}).json()
+    client.post(f"{base}/classification/labels/bulk", json={"image_ids": ids, "class_id": crack["id"]})
+    kept = client.post(f"{base}/classification/labels/reserve", json={"image_ids": ids[:2]})
+    assert kept.status_code == 200
+    assert client.post(base, json={"type": "detection"}).status_code == 201
+    types = {item["id"]: item["references"] for item in client.get(base).json()["types"]}
+    assert types == {"classification": 2, "detection": 0}  # kept to measure only in their own type
