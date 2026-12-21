@@ -171,7 +171,7 @@ def test_a_value_outside_a_list_names_the_allowed_values(client):
     pid = client.post("/api/projects", json={"name": "P"}).json()["id"]
     response = client.get(f"/api/projects/{pid}/images", params={"sort": "size"})
     assert response.status_code == 422
-    assert response.json()["params"] == {"fields": "sort (import, review, useful)"}
+    assert response.json()["params"] == {"fields": "sort (import, review, useful, different)"}
     assert "size" not in response.text
 
 
