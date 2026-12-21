@@ -189,7 +189,10 @@ export function wireSelection(s) {
   q("#selection-label").addEventListener("click", () => labelSelected(s));
   q("#selection-reserve").addEventListener("click", () => startReserveSelected({ project, images: grid.selectedImages(), onDone: () => refreshData(s) }));
   q("#selection-promote").addEventListener("click", () => startPromote({ project, images: grid.selectedImages(), onDone: () => refreshData(s) }));
-  q("#select-all").addEventListener("click", (event) => (event.currentTarget.dataset.mode === "matching" ? grid.selectMatching() : grid.selectAll()));
+  q("#select-all").addEventListener("click", (event) => {
+    const { mode } = event.currentTarget.dataset;
+    return mode === "clear" ? grid.clearSelection() : mode === "matching" ? grid.selectMatching() : grid.selectAll();
+  });
   q("#selection-clear").addEventListener("click", () => grid.clearSelection());
   q("#selection-view").addEventListener("click", () => viewSelected(s));
   q("#selection-open").addEventListener("click", () => openSelected(s));

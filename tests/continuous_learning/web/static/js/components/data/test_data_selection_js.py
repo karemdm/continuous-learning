@@ -175,10 +175,12 @@ def test_the_select_all_button_takes_every_match_when_the_images_shown_are_all_s
         all.click();
         all.dataset.mode = "matching";
         all.click();
-        return calls.filter((c) => c[0].startsWith("grid.select")).map((c) => c[0]);
+        all.dataset.mode = "clear";
+        all.click();
+        return calls.filter((c) => c[0].startsWith("grid.")).map((c) => c[0]);
         """,
     )
-    assert shown == ["grid.selectAll", "grid.selectMatching"]
+    assert shown == ["grid.selectAll", "grid.selectMatching", "grid.clearSelection"]
 
 
 @needs_node

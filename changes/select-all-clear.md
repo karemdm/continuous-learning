@@ -1,0 +1,1 @@
+- Select all shown stays and reads Clear selection while every shown image is selected; a second click clears it.

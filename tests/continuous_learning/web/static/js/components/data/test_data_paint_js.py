@@ -61,7 +61,7 @@ PAGE = PAGE.replace("DATA_URL", DATA)
 
 
 @needs_node
-def test_select_all_shown_hides_when_every_shown_image_is_selected():
+def test_select_all_shown_turns_into_clear_selection_when_every_shown_image_is_selected():
     shown = dom_run(
         MODULE,
         PAGE
@@ -71,15 +71,16 @@ def test_select_all_shown_hides_when_every_shown_image_is_selected():
           s.info = { ...s.info, total: loaded, loaded, selected };
           mod.paint(s);
           const button = root.querySelector("#select-all");
-          out.push([mod.allShownSelected(s), button.hidden, button.disabled, hidden("selection-bar")]);
+          out.push([mod.allShownSelected(s), button.hidden, button.disabled]);
+          out.at(-1).push(button.dataset.mode, button.textContent);
         }
         return out;
         """,
     )
     assert shown == [
-        [True, True, False, False],  # the selection bar has Clear selection
-        [False, False, False, False],
-        [False, False, True, True],
+        [True, False, False, "clear", "ui.data.selection.clear"],  # it stays and clears
+        [False, False, False, "shown", "ui.data.selection.select_all"],
+        [False, False, True, "shown", "ui.data.selection.select_all"],
     ]
 
 
@@ -192,6 +193,6 @@ def test_a_long_list_offers_every_image_of_the_list_not_only_the_page_read():
             "ui.data.selection.select_matching",
         ],  # the count of the list, not of the page read
         ["matching", False, "ui.data.selection.select_matching"],
-        ["shown", True, "ui.data.selection.select_all"],  # every match is selected
-        ["shown", True, "ui.data.selection.select_all"],  # a short list has no more to take
+        ["clear", False, "ui.data.selection.clear"],  # every match is selected: the button clears
+        ["clear", False, "ui.data.selection.clear"],  # a short list has no more to take
     ]
