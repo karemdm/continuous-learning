@@ -88,6 +88,7 @@ export function paintOptions(s) {
   s.acceptButton.title = t("ui.sam.accept_hint");
   s.acceptButton.disabled = s.candidates.length === 0 || s.tracing;
   s.discardButton.textContent = t("ui.sam.discard");
+  s.discardButton.title = t("ui.sam.discard_hint");
   s.discardButton.disabled = s.points.length === 0 && s.box === null;
   const wide = s.candidates.length > 0 && isWide(s.candidates[s.chosen].area);
   const slow = t(s.decoded ? "ui.sam.decoding" : "ui.sam.decoding_first");

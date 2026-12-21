@@ -202,7 +202,7 @@ export function paintHud(s) {
     s.doneButton.hidden = true;
     return;
   }
-  s.doneButton.hidden = !s.brush.active() || s.selectedId === null;
+  s.doneButton.hidden = !s.brush.active() || s.brush.tool() === "eraser" || s.selectedId === null;
   if (s.brush.active()) {
     const now = s.brush.hud(s.canvasElement?.matches(":focus-visible") ?? false);  // the keyboard pen: only when the keys brought the focus
     s.hudText.textContent = s.message !== null ? t(s.message.key, s.message.params) : t(now.key, now.params);
