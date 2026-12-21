@@ -5,7 +5,7 @@
 
 import { t } from "../../shell/i18n.js";
 import { stepCandidate } from "./sam-helpers.js";
-import { clearPrompts, decode, discard, prepare } from "./sam-job.js";
+import { clearPrompts, decode, discard, dropStale, prepare } from "./sam-job.js";
 import { accept } from "./sam-keep.js";
 import { active, choose, paint, paintEngines } from "./sam-paint.js";
 
@@ -44,7 +44,8 @@ export function samStateApi(s) {
       paint(s);
     },
     /**
-     * Give the image on screen and the next one; the prompts of the last image go.
+     * Give the image on screen and the next one; the prompts of the last image go, and so does its encoder
+     * unless it also encodes the new image.
      * @param {string|null} id - the image.
      * @param {string|null} next - the next image of the queue, or null.
      */
@@ -52,9 +53,11 @@ export function samStateApi(s) {
       if (id === s.imageId && next === s.nextId) {
         return;
       }
+      const left = s.job;
       s.imageId = id;
       s.nextId = next;
       s.job = null;
+      dropStale(s, left);
       window.clearTimeout(s.pollTimer);
       s.status = id !== null && s.ready.has(id) ? "ready" : "idle";
       s.failure = null;

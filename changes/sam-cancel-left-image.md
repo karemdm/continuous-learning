@@ -1,0 +1,1 @@
+- Moving to another image in click-to-segment stops the encoding queued for the image left, so the image on screen no longer waits behind skipped ones.

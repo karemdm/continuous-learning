@@ -51,6 +51,7 @@ export async function prepare(s, consent) {
     return;
   }
   if (s.imageId !== target) {
+    dropStale(s, answer.job);
     return;
   }
   s.seconds = answer.encode_seconds ?? null;
@@ -167,6 +168,19 @@ function fail(s, error) {
   s.status = "failed";
   s.failure = error?.code ? `${t("ui.sam.failed")} ${errorText(error)}` : t("ui.sam.failed");
   paint(s);
+}
+
+/**
+ * Stop an encoder job that does not encode the image on screen (the person moved to another image before it
+ * ended): left queued, it would make the image on screen wait behind it.
+ * @param {Object} s - the state of the editor.
+ * @param {Object|null|undefined} job - the job, as the server gives it (`params.images` lists its images).
+ */
+export function dropStale(s, job) {
+  if (!job || ENDED.has(job.state) || (job.params?.images ?? "").split(",").includes(s.imageId)) {
+    return;
+  }
+  quietly(s.service.cancel(job.id));
 }
 
 /**
