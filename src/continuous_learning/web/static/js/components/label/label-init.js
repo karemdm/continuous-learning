@@ -6,6 +6,7 @@
 import { api, ApiError, errorText } from "../../shell/api.js";
 import { sectionHref } from "../../shell/current-project.js";
 import { el } from "../../shell/dom.js";
+import { setScreenVariant } from "../../shell/help-dialog.js";
 import { t } from "../../shell/i18n.js";
 import {
   ALL,
@@ -258,10 +259,12 @@ export function buildStage(s) {
       ...(s.project.type === ANOMALY ? [{ id: "where", icon: "layers", label: "ui.anomaly.where.label", caption: "ui.anomaly.where.caption", onClick: () => s.where.toggle() }] : []),
       { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => s.tune.toggle() },
       // last: it is hidden on an image that came with no mask, and nothing below it moves
-      ...(s.project.type === ANOMALY ? [{ id: "region", icon: "segment", label: "ui.anomaly.region.label", caption: "ui.anomaly.region.caption", pressed: true, onClick: () => s.region.toggle() }] : []),
+      ...(s.project.type === ANOMALY ? [{ id: "region", icon: "eye", label: "ui.anomaly.region.label", caption: "ui.anomaly.region.caption", pressed: true, onClick: () => s.region.toggle() }] : []),
     ],
   });
   q(s, "#label-rail").append(s.rail.element);
+  // the Help of the top bar explains Normal and the M and D overlays on an anomaly project
+  setScreenVariant(s.project.id, "label", s.project.type === ANOMALY ? "label_anomaly" : null);
   // "Show where" (anomaly only): the score map in the heatmap layer; off by default, remembered per project
   s.where = s.project.type === ANOMALY
     ? createAnomalyMap({
@@ -306,11 +309,13 @@ function buildStageOnChange(s, { on, reason }) {
 /**
  * The `onChange` callback of `buildStage`.
  * @param {Object} s - the state of the screen.
- * @param {{on: boolean, available: boolean}} region - whether the region tool is on and can be used.
+ * @param {{on: boolean, available: boolean, empty?: boolean}} region - whether the region tool is on, can be used,
+ *   and whether the mask of the image marks nothing (its name says so).
  */
-function buildStageOnChange2(s, { on, available }) {
+function buildStageOnChange2(s, { on, available, empty = false }) {
   s.rail.setPressed("region", on && available);
   s.rail.setHidden("region", !available);
+  s.rail.setLabel("region", empty ? "ui.anomaly.region.empty_label" : "ui.anomaly.region.label");
 }
 
 /**

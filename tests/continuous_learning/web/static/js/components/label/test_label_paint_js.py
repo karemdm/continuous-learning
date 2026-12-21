@@ -365,15 +365,19 @@ mod.paintCurrent(s);
 const holder = byId("label-current");
 const none = { text: holder.textContent, clear: byId("label-clear").disabled,
   labeled: holder.classList.contains("is-labeled") };
+s.project = { ...s.project, type: "anomaly" };
+mod.paintCurrent(s);
+const anomaly = holder.textContent;
 calls.length = 0;
 s.queue.items = [];
 mod.paintCurrent(s);
-return { none, empty: { children: holder.childNodes.length,
+return { none, anomaly, empty: { children: holder.childNodes.length,
   info: calls.find((c) => c[0] === "info.update")[1] } };
 """,
     )
 
     assert shown["none"] == {"text": "ui.label.current.none", "clear": True, "labeled": False}
+    assert shown["anomaly"] == "ui.label.current.none_anomaly"  # says what Normal is for
     assert shown["empty"] == {"children": 0, "info": None}
 
 

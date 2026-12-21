@@ -63,6 +63,30 @@ const SCREEN_TITLES = {
 /** The help on display: its dialog, the route it speaks of and whether the shortcuts open when it closes. */
 let shown = null;
 
+/** The texts a screen of a project asks for in place of its own (`ui.help.screen.<variant>`), by project and screen. */
+const variants = new Map();
+
+/**
+ * Make the help of a screen of a project speak of what that screen shows (the Label screen of an anomaly project
+ * explains Normal and its overlays), or go back to the texts of the screen.
+ * @param {string} projectId - the project.
+ * @param {string} screen - the screen, for example "label".
+ * @param {string|null} variant - the screen whose texts to use instead (`label_anomaly`), or null for its own.
+ */
+export function setScreenVariant(projectId, screen, variant) {
+  variants.set(`${projectId}/${screen}`, variant);
+}
+
+/**
+ * Give the screen whose texts the help writes for a route: the variant a screen asked for, else the screen.
+ * @param {{kind: string, projectId: string|null}} route - the route on display.
+ * @param {string} screen - the screen of the route (`helpScreen`).
+ * @returns {string} the screen of the texts.
+ */
+function textScreen(route, screen) {
+  return (route.kind === "project" && variants.get(`${route.projectId}/${screen}`)) || screen;
+}
+
 /**
  * Build the content of the help.
  * @param {{kind: string, projectId: string|null, section: string|null}} route - the route on display.
@@ -71,6 +95,7 @@ let shown = null;
 function buildBody(route) {
   const screen = helpScreen(route);
   const title = SCREEN_TITLES[screen]?.() ?? t(`area.${screen}`);
+  const texts = textScreen(route, screen);
   // the link changes the address, and a new address closes the dialog
   const next =
     route.kind === "project" && route.section !== "overview"
@@ -80,9 +105,9 @@ function buildBody(route) {
     "div",
     { class: "help-body" },
     el("h3", { class: "help-heading", text: t("ui.help.this_screen", { screen: title }) }),
-    el("p", { text: t(`ui.help.screen.${screen}.what`) }),
+    el("p", { text: t(`ui.help.screen.${texts}.what`) }),
     el("h3", { class: "help-heading", text: t("ui.help.what_to_do") }),
-    el("p", { text: t(`ui.help.screen.${screen}.do`) }),
+    el("p", { text: t(`ui.help.screen.${texts}.do`) }),
     next,
     el("h3", { class: "help-heading", text: t("ui.help.loop.title") }),
     el(

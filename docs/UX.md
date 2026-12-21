@@ -2110,15 +2110,18 @@ arrive.
   different class and a faint tint where they agree, so it reads on any photo. The legend uses the same tokens.
 - **Score map of the anomaly type** ("Show where"): a button of the tool rail of Label (key `M`, 44 px on a phone) draws
   the map of the image in the `heatmap` layer of the canvas, one pixel per patch smoothed by the browser, with the ramp
-  above at `--heat-opacity`. The values are already on the fixed scale of the version (0 like Normal, 1 most
-  different), so a colour means the same on every image. Its legend ("Where it differs", "like Normal" to "most
-  different") sits at the bottom of the image, and at the top on a phone. It is off by default and remembered per
+  at 40% opacity by default so the part shows through. The values are already on the fixed scale of the version (0
+  like Normal, 1 most different), so a colour means the same on every image. Its legend ("Where it differs", "like
+  Normal" to "most different", in the font of the screen) sits beside the image, never over it, and below it on a
+  phone; it holds the "Map opacity" slider (10% to 90%). The map is off by default; both choices are remembered per
   project; when there is no map the button stays, `aria-disabled`, never looks pressed, and says why in its name and in
   a message when it is pressed (the image is kept to measure, no version yet, the version did not score it).
 - **Defect region of the anomaly type** ("Defect"): a button of the tool rail of Label (key `D`) draws the mask that came
-  with the image (imported with the images) in the `labels` layer, the defect class colour on the marked pixels at
-  55% opacity. It is on by default and remembered per project; on an image that came with no mask the button stays,
-  `aria-disabled`, and says so. It is only shown: the type learns the side of a whole image, so there is nothing to
+  with the image (imported with the images) in the `labels` layer: a light tint of the defect class colour on the
+  marked pixels and an outline in full colour just outside them, so a thin defect such as a crack stays visible. It
+  is on by default and remembered per project; on an image that came with no mask the button stays, `aria-disabled`,
+  and says so; when the mask marks nothing (a Normal image) the button is named "No defect in this mask" and says
+  so when it is turned on. It is only shown: the type learns the side of a whole image, so there is nothing to
   edit, and an image kept to measure never shows its region.
 - **Legend component** (`.legend`, in `overlays.css`): a titled box with `.legend-ramp` (the ramp bar),
   `.legend-scale` (low and high end labels), `.legend-note` ("score 0.0 to 1.0, not a probability"),

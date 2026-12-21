@@ -55,7 +55,10 @@ DOMINANT = 0.95  # share of the pixels the two main values hold in such a mask
 # Pillow format name -> extension kept in the store
 MASK_FORMATS = {"PNG": ".png", "TIFF": ".tiff", "BMP": ".png"}  # a BMP is stored as a PNG
 INDEXED_MODES = frozenset({"1", "L", "P", "LA", "PA", "RGB", "RGBA"})  # counted by Pillow's colour table
-OVERLAY_ALPHA = 255  # the opacity is set by the screen, so the file keeps full colour where marked
+OVERLAY_ALPHA = 255  # the outline of a region is drawn in full colour
+REGION_FILL_ALPHA = 56  # inside a region a light tint, so a thin defect stays visible under it
+REGION_OUTLINE_SHARE = 250  # the outline is one 250th of the longer side wide
+REGION_OUTLINE_MIN = 2  # and never thinner than 2 pixels
 WIDE_MODES = frozenset({"I", "I;16", "I;16L", "I;16B", "I;16N", "F"})  # counted with NumPy
 
 
@@ -406,17 +409,40 @@ def read_mask(path: Path, width: int, height: int) -> str | None:
         return None
 
 
+def grow_region(marked: np.ndarray, radius: int) -> np.ndarray:
+    """Grow the marked pixels of a mask by a square of a radius (a dilation done one axis at a time).
+
+    Args:
+        marked: the marked pixels, a 2D array of booleans.
+        radius: how many pixels the region grows on each side.
+
+    Returns:
+        A new array of booleans of the same shape: every pixel within `radius` of a marked one is marked.
+    """
+    grown = marked.copy()
+    for shift in range(1, radius + 1):  # along the rows
+        grown[shift:] |= marked[:-shift]
+        grown[:-shift] |= marked[shift:]
+    rows = grown.copy()
+    for shift in range(1, radius + 1):  # then along the columns
+        grown[:, shift:] |= rows[:, :-shift]
+        grown[:, :-shift] |= rows[:, shift:]
+    return grown
+
+
 def region_overlay(path: Path, color: tuple[int, int, int]) -> bytes:
-    """Draw the marked pixels of a kept mask as a PNG that can be laid over its image.
+    """Draw the region of a kept mask as a PNG that can be laid over its image.
 
     Every pixel that is not zero (in any channel) is marked: the region of the defect in a mask of defects.
+    The region gets a light tint and an outline drawn just outside it, so a thin defect stays visible.
 
     Args:
         path: the stored mask (PNG or TIFF).
-        color: the red, green and blue of the marked pixels.
+        color: the red, green and blue of the region.
 
     Returns:
-        A PNG of the size of the mask: the colour where the mask is marked, transparent elsewhere.
+        A PNG of the size of the mask: a light tint of the colour where the mask is marked, the colour in full
+        on a ring around it, transparent elsewhere (and transparent everywhere when nothing is marked).
 
     Raises:
         ImageRefused: if the file cannot be read.
@@ -436,8 +462,11 @@ def region_overlay(path: Path, color: tuple[int, int, int]) -> bytes:
     ) as error:
         raise ImageRefused("unreadable_file") from error
     marked = pixels.any(axis=2) if pixels.ndim == 3 else pixels > 0
+    radius = max(REGION_OUTLINE_MIN, round(max(marked.shape) / REGION_OUTLINE_SHARE))
+    ring = grow_region(marked, radius) & ~marked
     overlay = np.zeros((*marked.shape, 4), dtype=np.uint8)
-    overlay[marked] = (*color, OVERLAY_ALPHA)
+    overlay[marked] = (*color, REGION_FILL_ALPHA)
+    overlay[ring] = (*color, OVERLAY_ALPHA)
     buffer = io.BytesIO()
     Image.fromarray(overlay, "RGBA").save(buffer, format="PNG")
     return buffer.getvalue()

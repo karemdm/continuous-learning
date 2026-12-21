@@ -9,6 +9,7 @@ import pytest
 from PIL import Image
 
 from continuous_learning.data.media import image_ingest as images_module
+from continuous_learning.data.media.masks import REGION_FILL_ALPHA
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_order
 
@@ -340,7 +341,8 @@ def test_the_defect_region_of_an_image_is_its_mask_drawn_in_the_defect_colour(cl
     assert response.status_code == 200 and response.headers["content-type"] == "image/png"
     overlay = Image.open(io.BytesIO(response.content)).convert("RGBA")
     assert overlay.size == (120, 80)
-    assert overlay.getpixel((20, 30)) == (217, 72, 15, 255)  # the defect colour inside the region
+    assert overlay.getpixel((20, 30)) == (217, 72, 15, REGION_FILL_ALPHA)  # a light tint inside the region
+    assert overlay.getpixel((8, 30)) == (217, 72, 15, 255)  # the outline, just outside it
     assert overlay.getpixel((90, 70))[3] == 0  # transparent outside
     assert client.get(url, headers={"If-None-Match": response.headers["etag"]}).status_code == 304
     assert client.get(url, headers={"If-None-Match": "*"}).status_code == 304  # as for the other files
