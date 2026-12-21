@@ -41,7 +41,7 @@ const s = {
   element: document.createElement("div"),
   map: { m: { data: { clusters: [{ id: 0 }, { id: 1 }, { id: 2 }] } } },
   regions: [],
-  findingCache: { found: new Map() },
+  findingCache: { language: "en", found: new Map() },
 };
 const hooks = {
   selectGroup: async (group) => moves.push(group.id),

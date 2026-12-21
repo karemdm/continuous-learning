@@ -7,7 +7,7 @@
 
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
-import { t } from "../../shell/i18n.js";
+import { currentLanguage, t } from "../../shell/i18n.js";
 import { checkLabel } from "./curation-text.js";
 import { CHECKS, countChecks } from "./curation-state.js";
 
@@ -48,14 +48,15 @@ function collect(parts) {
 }
 
 /**
- * Give the findings of an image, reading the parts again only when they changed.
+ * Give the findings of an image, reading the parts again only when they or the language changed.
  * @param {Object} s - the state of the tab.
  * @param {string} id - the image.
  * @returns {string[]} its findings.
  */
 function findingsOf(s, id) {
-  if (s.findingCache?.parts !== s.parts) {
-    s.findingCache = { parts: s.parts, found: collect(s.parts) };
+  const language = currentLanguage();
+  if (s.findingCache?.parts !== s.parts || s.findingCache.language !== language) {
+    s.findingCache = { parts: s.parts, language, found: collect(s.parts) };
   }
   return s.findingCache.found.get(id) ?? [];
 }
@@ -67,12 +68,26 @@ function findingsOf(s, id) {
  * @param {{id: string}} image - its image.
  */
 export function decorateFinding(s, cell, image) {
+  cell.querySelector(".cur-finding")?.remove();
   const found = findingsOf(s, image.id);
   if (found.length === 0) {
     return;
   }
   const more = found.length > 1 ? el("span", { class: "cur-finding-more", text: `+${found.length - 1}` }) : null;
   cell.append(el("span", { class: "cur-finding", title: found.join(", ") }, el("span", { class: "cur-finding-name", text: found[0] }), more));
+}
+
+/**
+ * Write the chip of every thumbnail drawn again (after a language change).
+ * @param {Object} s - the state of the tab (`grid`).
+ */
+export function redecorateFindings(s) {
+  for (const cell of s.grid.element.querySelectorAll("[data-index]")) {
+    const image = s.grid.imageAt(Number(cell.dataset.index));
+    if (image) {
+      decorateFinding(s, cell, image);
+    }
+  }
 }
 
 /**
