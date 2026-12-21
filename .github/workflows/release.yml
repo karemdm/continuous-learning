@@ -37,6 +37,10 @@ jobs:
         run: |
           test -f "dist/continuous_learning-${GITHUB_REF_NAME#v}.tar.gz"
           test -f "dist/continuous_learning-${GITHUB_REF_NAME#v}-py3-none-any.whl"
+      - name: The wheel and the sdist hold the files meant for them
+        run: |
+          python tools/dev/check_package.py wheel dist/*.whl
+          python tools/dev/check_package.py sdist dist/*.tar.gz
       - name: Install the wheel in a new environment and run the command line
         run: |
           python -m venv "$RUNNER_TEMP/clean"
