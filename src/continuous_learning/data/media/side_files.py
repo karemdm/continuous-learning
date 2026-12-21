@@ -6,12 +6,12 @@ forgets the images deleted for good. A damaged file, or one written by a newer v
 the pages still open; it is then never replaced or removed, or everything in it is lost.
 """
 
-import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.projects.projects import Projects
 
@@ -60,8 +60,7 @@ class SideFile[T]:
     def __init__(self, projects: Projects, spec: SideFormat[T]) -> None:
         self.projects = projects
         self.spec = spec
-        self._guard = threading.Lock()
-        self._cache: dict[str, tuple[tuple[int, int], T]] = {}
+        self._cache: StampCache[str, T] = StampCache()
 
     def path(self, project_id: str) -> Path:
         """Give the file of a project.
@@ -88,14 +87,13 @@ class SideFile[T]:
             stat = path.stat()
         except OSError:
             return self.spec.empty()
-        stamp = (stat.st_mtime_ns, stat.st_size)
-        with self._guard:
-            cached = self._cache.get(project_id)
-        if cached is None or cached[0] != stamp:
-            cached = (stamp, self._read(path))
-            with self._guard:
-                self._cache[project_id] = cached
-        return self.spec.copy(cached[1])
+        stamp = file_stamp(stat)
+        cached = self._cache.get(project_id, stamp)
+        if cached is None:
+            token = self._cache.token()
+            cached = self._read(path)
+            self._cache.put_read(project_id, stamp, token, cached)
+        return self.spec.copy(cached)
 
     def save(self, project_id: str, value: T) -> None:
         """Write the value of a project (the caller holds the lock of the project).
@@ -111,10 +109,13 @@ class SideFile[T]:
         path = self.path(project_id)
         refuse_unreadable(path, self.spec.version)
         data = self.spec.dump(value)
-        if data is None:
-            path.unlink(missing_ok=True)
-            return
-        write_json(path, {"format_version": self.spec.version, **data})
+        try:
+            if data is None:
+                path.unlink(missing_ok=True)
+            else:
+                write_json(path, {"format_version": self.spec.version, **data})
+        finally:
+            self._cache.drop(project_id)
 
     def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
         """Forget images deleted for good (the image store calls it as a removal listener).

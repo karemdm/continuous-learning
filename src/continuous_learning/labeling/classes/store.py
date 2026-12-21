@@ -10,6 +10,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import LabelConflict
 from continuous_learning.core.errors_projects import DamagedFile, WriteFailed
+from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject, Stamp, backup_of, read_json, utc_now, write_json
 from continuous_learning.labeling.classes.constants import FORMAT_VERSION, HUMAN, IMPORT, LABELS_FOLDER
 from continuous_learning.labeling.classes.filters import file_masks
@@ -62,7 +63,7 @@ class LabelStore:
         self.projects = projects
         self.images = images
         self._indexes: dict[tuple[str, str], LabelIndex] = {}
-        self._stamped: dict[tuple[str, str, str], tuple[Stamp, LabelRecord]] = {}
+        self._stamped: StampCache[tuple[str, str, str], LabelRecord] = StampCache()
 
     def path_of(self, project_id: str, image_id: str) -> Path:
         """Give where the label file of an image is (or would be).
@@ -194,6 +195,7 @@ class LabelStore:
                 except PermissionError as error:
                     raise WriteFailed(path) from error
                 remove_image(self.projects.path_of(project_id), image_id)
+                self._forget_images(project_id, {image_id})
                 for index in indexes:
                     if image_id in index.stamps:
                         index.drop(image_id)
@@ -361,16 +363,16 @@ class LabelStore:
         path = self.path_of(project_id, stored.image_id)
         kept = self._previous_masks(path, stored.image_id)
         write_json(path, stored.to_json(), backup=True)
-        info = path.stat()
-        self._stamped[(project_id, annotation_type, stored.image_id)] = (
-            (info.st_mtime_ns, info.st_size),
-            stored.record(annotation_type),
+        stamp = file_stamp(path.stat())
+        self._forget_images(project_id, {stored.image_id})
+        self._stamped.put_written(
+            (project_id, annotation_type, stored.image_id), stamp, stored.record(annotation_type)
         )
         prune(self.projects.path_of(project_id), stored.image_id, file_masks(stored) | kept)
         for (owner, other_type), index in list(self._indexes.items()):
             if owner != project_id:
                 continue
-            index.put(stored.record(other_type).entry(), (info.st_mtime_ns, info.st_size))
+            index.put(stored.record(other_type).entry(), stamp)
             if index.unsaved >= SAVE_EVERY:
                 save_cache(index, self._cache_path(project_id, other_type))
 
@@ -443,8 +445,9 @@ class LabelStore:
 
         The index tells which images are wanted and the stamp of their files, under the lock. The files are
         read after the lock is released. Each label is kept with the stamp it was read or written with, so a
-        file is read again only after it changed. A write meanwhile gives the old or the new label (the file
-        is replaced atomically); the new stamp then makes the next call read it again.
+        file is read again only after another program changed it; a write of this process keeps its label
+        itself. A write meanwhile gives the old or the new label (the file is replaced atomically), and the
+        label read then is not kept.
 
         Args:
             project_id: the project id.
@@ -492,12 +495,24 @@ class LabelStore:
             DamagedFile: if the label file cannot be read.
         """
         key = (project_id, annotation_type, image_id)
-        kept = self._stamped.get(key)
-        if kept is not None and kept[0] == stamp:
-            return kept[1]
+        kept = self._stamped.get(key, stamp)
+        if kept is not None:
+            return kept
+        token = self._stamped.token()
         record = self._peek(project_id, image_id, annotation_type)
         if record is None:
             with self.projects.lock(project_id):
                 record = self._read(project_id, image_id).record(annotation_type)
-        self._stamped[key] = (stamp, record)
+        self._stamped.put_read(key, stamp, token, record)
         return record
+
+    def _forget_images(self, project_id: str, image_ids: set[str]) -> None:
+        """Drop the labels kept in memory of images whose label file this process wrote or removed.
+
+        Every annotation type of the file goes: one write replaces all its blocks.
+
+        Args:
+            project_id: the project id.
+            image_ids: the image ids.
+        """
+        self._stamped.drop_where(lambda key: key[0] == project_id and key[2] in image_ids)

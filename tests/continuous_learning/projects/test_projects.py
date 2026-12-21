@@ -91,6 +91,46 @@ def test_get_parses_the_project_file_again_only_after_it_changed(projects, works
     assert projects.get(project.id).name == "Other name" and len(read) == 2  # its write, then this read
 
 
+class WriteDuringRead:
+    """Stands for ``read_json``: the first call reads the file, then writes before giving the content."""
+
+    def __init__(self, real, write):
+        self.real = real
+        self.write = write
+        self.done = False
+
+    def __call__(self, *args, **kwargs):
+        data = self.real(*args, **kwargs)
+        if not self.done:
+            self.done = True
+            self.write()
+        return data
+
+
+def same_stamp(info):
+    return (1, 1)
+
+
+def test_a_read_that_a_write_of_this_process_overtakes_is_not_kept(projects, monkeypatch):
+    monkeypatch.setattr(projects_module, "file_stamp", same_stamp)
+    project = projects.create("Old")
+    projects.forget(project.id)
+    overtake = WriteDuringRead(projects_module.read_json, lambda: projects.edit(project.id, "New"))
+    monkeypatch.setattr(projects_module, "read_json", overtake)
+    assert projects.get(project.id).name == "Old"  # this read started before the write
+    assert projects.get(project.id).name == "New"
+
+
+def test_a_project_restored_from_the_trash_is_read_again_with_the_same_stamp(projects, monkeypatch):
+    monkeypatch.setattr(projects_module, "file_stamp", same_stamp)
+    project = projects.create("Old")
+    target = projects.delete(project.id)
+    data = json.loads((target / "project.json").read_text(encoding="utf-8"))
+    (target / "project.json").write_text(json.dumps({**data, "name": "New"}), encoding="utf-8")
+    projects.restore(target, project.id)
+    assert projects.get(project.id).name == "New"
+
+
 def test_get_and_update_of_a_missing_project(projects):
     with pytest.raises(ProjectNotFound) as caught:
         projects.get("p0042")

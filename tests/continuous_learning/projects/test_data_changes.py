@@ -45,3 +45,13 @@ def test_caches_and_leftovers_of_a_write_do_not_count(tmp_path):
 def test_the_label_index_of_classification_keeps_its_released_name():
     assert index_name("classification") == "labels.index.json"
     assert index_name("anomaly") == "labels.anomaly.index.json"
+
+
+def test_the_project_file_does_not_count_since_it_has_its_own_time(tmp_path):
+    (tmp_path / "images.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    stamp(tmp_path / "images.json", 1_800_000_000)
+    stamp(tmp_path / "project.json", 1_900_000_000)
+    assert last_data_change(tmp_path) == datetime.fromtimestamp(1_800_000_000, UTC).isoformat(
+        timespec="seconds"
+    )

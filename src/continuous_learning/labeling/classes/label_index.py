@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.stamp_cache import file_stamp
 from continuous_learning.core.storage import JsonObject, Stamp, write_json
 
 LOGGER = logging.getLogger(__name__)
@@ -344,7 +345,7 @@ def scan(
             if image_id == item.name or not is_id(image_id):
                 continue
             info = item.stat()
-            stamp = (info.st_mtime_ns, info.st_size)
+            stamp = file_stamp(info)
             row = cached.get(image_id)
             if row is not None and row[1] == stamp:
                 entry = row[0]

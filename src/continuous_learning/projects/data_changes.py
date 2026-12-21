@@ -3,14 +3,15 @@
 ``Project.updated`` moves when the project itself is edited (name, classes, types). Importing images,
 labeling, tagging or removing images write other files of the project folder and not ``project.json``, so
 the Projects list reads this time as well and shows the later of the two as "Updated". The caches that the
-app rebuilds by itself (the label indexes) and the leftovers of a write (``.tmp``, ``.bak``) do not count.
+app rebuilds by itself (the label indexes) and the leftovers of a write (``.tmp``, ``.bak``) do not count, nor
+``project.json``: its own ``updated`` already says when it was edited.
 """
 
 import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-from continuous_learning.projects.project_models import CLASSIFICATION
+from continuous_learning.projects.project_models import CLASSIFICATION, PROJECT_FILE
 
 LABELS_FOLDER = "labels"  # one file per image: a new or replaced label changes the time of the folder
 IGNORED_SUFFIXES = (".tmp", ".bak")
@@ -53,10 +54,16 @@ def _counts(name: str, is_file: bool) -> bool:
         is_file: whether it is a file (otherwise a folder).
 
     Returns:
-        True for a data file (``images.json``, ``tags.json``...) and for the labels folder.
+        True for a data file (``images.json``, ``tags.json``...) and for the labels folder; False for
+        ``project.json``.
     """
     if is_file:
-        return name.endswith(".json") and not is_index(name) and not name.endswith(IGNORED_SUFFIXES)
+        return (
+            name.endswith(".json")
+            and name != PROJECT_FILE
+            and not is_index(name)
+            and not name.endswith(IGNORED_SUFFIXES)
+        )
     return name == LABELS_FOLDER
 
 

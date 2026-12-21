@@ -48,7 +48,8 @@ from continuous_learning.core.errors_jobs import (
     TaskNotFound,
 )
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import JsonObject, Stamp, read_json, utc_now, write_json
+from continuous_learning.core.stamp_cache import StampCache, file_stamp
+from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.projects.project_models import name_key
 from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_models import (
@@ -117,7 +118,7 @@ class Tasks:
     def __init__(self, projects: Projects, images: TaskImages) -> None:
         self.projects = projects
         self.images = images
-        self._cache: dict[str, tuple[Stamp, TaskState]] = {}
+        self._cache: StampCache[str, TaskState] = StampCache()
 
     # -- reading ----------------------------------------------------------------------------------
     def load(self, project_id: str) -> list[Task]:
@@ -631,12 +632,13 @@ class Tasks:
         try:
             info = path.stat()
         except OSError:
-            self._cache.pop(project_id, None)
+            self._cache.drop(project_id)
             return TaskState(1, (), frozenset())
-        stamp = (info.st_mtime_ns, info.st_size)
-        cached = self._cache.get(project_id)
-        if cached is not None and cached[0] == stamp:
-            return cached[1]
+        stamp = file_stamp(info)
+        cached = self._cache.get(project_id, stamp)
+        if cached is not None:
+            return cached
+        token = self._cache.token()
         data = read_json(path, FORMAT_VERSION, backup=True)
         try:
             tasks = tuple(Task.from_json(item) for item in data["tasks"])
@@ -645,7 +647,7 @@ class Tasks:
             )
         except (KeyError, TypeError, ValueError, AttributeError) as error:
             raise DamagedFile(path) from error
-        self._cache[project_id] = (stamp, state)
+        self._cache.put_read(project_id, stamp, token, state)
         return state
 
     def save(self, project_id: str, next_id: int, tasks: tuple[Task, ...]) -> None:
@@ -663,6 +665,5 @@ class Tasks:
             "tasks": [task.to_json() for task in tasks],
         }
         write_json(path, data, backup=True)
-        info = path.stat()
         placed = frozenset(item for task in tasks for item in task.images)
-        self._cache[project_id] = ((info.st_mtime_ns, info.st_size), TaskState(next_id, tasks, placed))
+        self._cache.put_written(project_id, file_stamp(path.stat()), TaskState(next_id, tasks, placed))

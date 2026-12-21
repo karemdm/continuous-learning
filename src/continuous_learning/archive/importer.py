@@ -446,6 +446,7 @@ def import_archive(
             finished = job.project_files(project_id, name, progress, cancelled) and job.store_files(
                 progress, cancelled
             )
+            projects.forget(project_id)  # project.json was written over the one ``create`` wrote
             if finished:
                 projects.get(project_id)  # read back as the app reads it
                 report = report_of(job, project_id, name)

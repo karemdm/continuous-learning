@@ -44,7 +44,8 @@ from continuous_learning.core.errors_projects import (
     UnsupportedFormatVersion,
     WriteFailed,
 )
-from continuous_learning.core.storage import JsonObject, Stamp, read_json, utc_now, write_json
+from continuous_learning.core.stamp_cache import StampCache, file_stamp
+from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.data_changes import last_data_change
 from continuous_learning.projects.data_file_probe import DataFileProbe
@@ -95,7 +96,7 @@ class Projects:
         self._busy: dict[str, dict[str, int]] = {}
         self._busy_sources: list[Callable[[str], Sequence[str]]] = []
         self._probe = DataFileProbe()
-        self._read: dict[str, tuple[Stamp, Project]] = {}
+        self._read: StampCache[str, Project] = StampCache()
 
     @property
     def folder(self) -> Path:
@@ -250,10 +251,11 @@ class Projects:
             info = None
         if info is None or not stat.S_ISREG(info.st_mode):
             raise ProjectNotFound(project_id)
-        stamp = (info.st_mtime_ns, info.st_size)
-        kept = self._read.get(project_id)
-        if kept is not None and kept[0] == stamp:
-            return kept[1]
+        stamp = file_stamp(info)
+        kept = self._read.get(project_id, stamp)
+        if kept is not None:
+            return kept
+        token = self._read.token()
         try:
             data = read_json(path, FORMAT_VERSION, MIGRATIONS, backup=True)
             if needs_merge(data):
@@ -261,7 +263,7 @@ class Projects:
             project = from_json(data)
         except (KeyError, TypeError, ValueError) as error:
             raise DamagedFile(path) from error
-        self._read[project_id] = (stamp, project)
+        self._read.put_read(project_id, stamp, token, project)
         return project
 
     def _merge_segmentation(self, project_id: str) -> JsonObject:
@@ -280,6 +282,7 @@ class Projects:
                 return data
             merged = migrate(self.path_of(project_id), data)
             write_json(path, {**merged, "format_version": FORMAT_VERSION}, backup=True)
+            self.forget(project_id)
             return merged
 
     def edit(self, project_id: str, name: str | None = None, description: str | None = None) -> Project:
@@ -419,6 +422,8 @@ class Projects:
                 os.replace(self.path_of(project_id), target)
             except PermissionError as error:
                 raise WriteFailed(self.path_of(project_id)) from error
+            finally:
+                self.forget(project_id)
             return target
 
     def restore(self, source: Path, project_id: str) -> str:
@@ -453,7 +458,17 @@ class Projects:
                 os.replace(source, target)
             except PermissionError as error:
                 raise WriteFailed(source) from error
+            finally:
+                self.forget(project_id)
             return name
+
+    def forget(self, project_id: str) -> None:
+        """Drop the copy in memory of a project file, after its folder was written, moved or removed.
+
+        Args:
+            project_id: the project id.
+        """
+        self._read.drop(project_id)
 
     @contextmanager
     def lock(self, project_id: str) -> Iterator[None]:
@@ -588,5 +603,4 @@ class Projects:
         """
         path = self.path_of(project.id) / PROJECT_FILE
         write_json(path, to_json(project), backup=True)
-        info = path.stat()
-        self._read[project.id] = ((info.st_mtime_ns, info.st_size), project)
+        self._read.put_written(project.id, file_stamp(path.stat()), project)
