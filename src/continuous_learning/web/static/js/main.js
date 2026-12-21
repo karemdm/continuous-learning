@@ -18,7 +18,7 @@ import { offerTrash, showTrash, showTrashCount } from "./components/trash-page.j
 import { showTemplates } from "./components/template-list.js";
 import { showProjects } from "./pages/projects.js";
 import { initActivity } from "./shell/activity.js";
-import { errorText } from "./shell/api.js";
+import { beginLoad, errorText } from "./shell/api.js";
 import { currentProject, lastProjectId, openProject } from "./shell/current-project.js";
 import { closeOpenDialog } from "./shell/dialog.js";
 import { declareHotkeys, hotkeysEnabled, initHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
@@ -167,6 +167,7 @@ function drawChrome() {
  */
 async function renderRoute(moveFocus) {
   const turn = ++renderCount;
+  beginLoad();
   leavePage?.();
   leavePage = null;
   normalizeAddress();

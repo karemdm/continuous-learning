@@ -114,6 +114,52 @@ export function codeText(code, params = {}) {
 /** The reads (GET) on their way, by language and address: `{users, promise}`. */
 const reading = new Map();
 
+/** How long after a screen starts to load the answer of a project read is kept for the parts asking again. */
+const SETTLE_MS = 1000;
+
+/** The addresses kept for `SETTLE_MS`: the project, its types, tasks, label summary and the catalogue. */
+const SETTLED_PATHS = [
+  /^\/api\/projects\/[^/?]+(\/types|\/tasks(\/\d+\/jobs)?|\/search\/text\/options)?(\?|$)/,
+  /^\/api\/projects\/[^/]+\/types\/[^/]+\/labels\/summary(\?|$)/,
+  /^\/api\/jobs\?project=[^&]+$/,
+  /^\/api\/families(\?|$)/,
+];
+
+/** The address of one job, and the states in which it is over. */
+const JOB_PATH = /^\/api\/jobs\/[^/?]+$/;
+const ENDED = ["done", "failed", "cancelled"];
+
+/** The answers kept by language and address while a screen loads; a write or an ended job empties it. */
+const settled = new Map();
+/** The time the load of the screen ends: reads later than that are never kept nor answered from `settled`. */
+let loadEnds = 0;
+/** Counts the times `settled` was emptied, so a read that began before cannot be kept after it. */
+let emptied = 0;
+
+/**
+ * Tell whether the answer of an address is kept while a screen loads.
+ * @param {string} path - the address.
+ * @returns {boolean} true for the project, its types, tasks, label summary, jobs and the catalogue.
+ */
+function settles(path) {
+  return SETTLED_PATHS.some((pattern) => pattern.test(path));
+}
+
+/** Forget the answers kept: something they describe may have changed. */
+function forgetSettled() {
+  settled.clear();
+  emptied += 1;
+}
+
+/**
+ * Tell that a screen starts to load: for a second, the project, its types, tasks, label summary and jobs that
+ * the parts of the screen read are read once, and a write or a job that ended drops them at once.
+ */
+export function beginLoad() {
+  forgetSettled();
+  loadEnds = Date.now() + SETTLE_MS;
+}
+
 /**
  * Send one request and read its answer.
  * @param {string} path - the address.
@@ -124,9 +170,15 @@ const reading = new Map();
  * @throws {TypeError} when the server could not be reached.
  */
 async function send(path, method, headers, body) {
+  if (method !== "GET") {
+    forgetSettled(); // what was read may change with this call
+  }
   const response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const consent = response.headers.get("X-Consent-Needed") !== null;
   const data = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (method !== "GET") {
+    forgetSettled(); // a read that began before the call ended must not be kept either
+  }
   return { status: response.status, ok: response.ok, consent, data };
 }
 
@@ -139,7 +191,12 @@ async function send(path, method, headers, body) {
  *   each caller gets its own copy of the data, so none changes what another one holds.
  */
 async function sharedRead(path, headers) {
-  const key = `${headers["Accept-Language"]} ${path}`;
+  const key = `${headers["Accept-Language"]} ${path.replace(/\?$/, "")}`;  // "x?" and "x" are one address
+  const kept = settled.get(key);
+  if (kept && Date.now() < loadEnds) {
+    return { ...kept, data: structuredClone(kept.data) };
+  }
+  const begun = emptied;
   let call = reading.get(key);
   if (!call) {
     call = { users: 0, promise: send(path, "GET", headers, undefined).finally(() => reading.delete(key)) };
@@ -147,6 +204,11 @@ async function sharedRead(path, headers) {
   }
   call.users += 1;
   const answer = await call.promise;
+  if (JOB_PATH.test(path) && ENDED.includes(answer.data?.state)) {
+    forgetSettled(); // a job that ended changed what it worked on
+  } else if (begun === emptied && Date.now() < loadEnds && answer.ok && !answer.consent && settles(path)) {
+    settled.set(key, { ...answer, data: structuredClone(answer.data) });
+  }
   return call.users > 1 ? { ...answer, data: structuredClone(answer.data) } : answer;
 }
 

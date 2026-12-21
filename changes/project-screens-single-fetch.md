@@ -1,0 +1,1 @@
+- Project screens no longer fetch the same project, types, tasks, label summary or jobs two or three times as they load: a read is kept for a second and dropped by any write or a job that ended.
