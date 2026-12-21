@@ -10,6 +10,7 @@ export const ORDER_KEY = "label_order";
 
 export const QUEUE_KEY = "label_queue";
 
+/** The side panel tab, remembered per project (`label_tab.<id>`). */
 export const TAB_KEY = "label_tab";
 
 /** From this width the queue is open the first time (a narrower window keeps the room for the image). */

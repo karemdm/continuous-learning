@@ -1453,6 +1453,8 @@
   "ui.label.keys.fit": "Ajustar a imagem ao painel",
   "ui.label.full.enter": "Tela cheia (F)",
   "ui.label.full.leave": "Sair da tela cheia (F)",
+  "ui.label.full.enter_plain": "Tela cheia",
+  "ui.label.full.leave_plain": "Sair da tela cheia",
   "ui.label.keys.full": "Entrar ou sair da tela cheia",
   "ui.label.keys.pan": "Segurar para mover a imagem",
   "ui.label.keys.flag": "Sinalizar a imagem para revisar, ou remover a sinalização",

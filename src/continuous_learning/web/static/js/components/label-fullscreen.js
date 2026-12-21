@@ -1,7 +1,8 @@
 /**
  * Full screen on the Label screen, for large images: the button at the end of the zoom group (and `F` on the screens
- * of boxes, polygons and masks) hides the app menu, the top bar and the rows over the image, and asks the browser for
- * real full screen. What the work needs stays: the tools, the strip with the answers, the side panel, the bottom bar
+ * of boxes, polygons and masks; in a classification project a letter starts the search of a class) hides the app
+ * menu, the top bar and the rows over the image, and asks the browser for real full screen. What the work needs
+ * stays: the tools, the strip with the answers, the side panel, the bottom bar
  * with Mark complete, every shortcut, dialogs and messages. The same button, `F` or Esc leaves; an Esc that closes a
  * dialog or cancels a drawing does only that. Where the browser refuses full screen, the page still hides its bars.
  * It is not offered on a phone or a touch screen, where Draw mode already gives the whole screen.
@@ -10,6 +11,14 @@
 
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+
+/** The text of the button by state and by whether F is its key. */
+const FULL_TEXTS = {
+  "enter-keyed": "ui.label.full.enter",
+  "leave-keyed": "ui.label.full.leave",
+  "enter-plain": "ui.label.full.enter_plain",
+  "leave-plain": "ui.label.full.leave_plain",
+};
 
 /** The attribute of `<body>` that hides the bars around the Label workspace. */
 export const FULL_ATTRIBUTE = "data-label-full";
@@ -31,11 +40,25 @@ function paintButton(button) {
     return;
   }
   const on = isFull();
-  const name = t(on ? "ui.label.full.leave" : "ui.label.full.enter");
+  const keyed = button.dataset.keyed !== "no";  // only a screen where F is this key names it
+  const name = t(FULL_TEXTS[`${on ? "leave" : "enter"}-${keyed ? "keyed" : "plain"}`]);
   button.replaceChildren(icon(on ? "collapse" : "expand"));
   button.setAttribute("aria-pressed", String(on));
   button.setAttribute("aria-label", name);
   button.title = name;
+}
+
+/**
+ * Say whether F is the key of full screen on this screen (not in a classification project, where a letter starts the
+ * search of a class), so the button names it or not.
+ * @param {HTMLButtonElement|null} button - the button, or null when the page has none.
+ * @param {boolean} keyed - true when F toggles full screen.
+ */
+export function setFullKey(button, keyed) {
+  if (button) {
+    button.dataset.keyed = keyed ? "yes" : "no";
+    paintButton(button);
+  }
 }
 
 /**
