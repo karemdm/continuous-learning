@@ -1509,6 +1509,8 @@
   "ui.learn.phase.embed": "Reading the images",
   "ui.learn.phase.download": "Downloading the model weights",
   "ui.learn.download.progress": "Downloading: {percent}",
+  "ui.learn.phase.loading": "Loading the model",
+  "ui.learn.download.megabytes": "{done} of {total} MB",
   "ui.learn.phase.learn": "Learning from your examples",
   "ui.learn.phase.suggest": "Suggesting",
   "ui.learn.phase.stopping": "Stopping",

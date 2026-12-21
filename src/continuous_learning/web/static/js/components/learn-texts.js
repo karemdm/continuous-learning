@@ -145,6 +145,26 @@ export function learnLabel(s, newest, state) {
 }
 
 /**
+ * Tell whether a job has its model weights on disk and is loading the model (its progress still counts the bytes of
+ * the download until the next step reports).
+ * @param {{done?: number, total?: number, unit?: string}|undefined} progress - the progress of the job.
+ * @returns {boolean} true when every byte of the weights is in.
+ */
+export function weightsLoaded(progress) {
+  return progress?.unit === "bytes" && (progress.total ?? 0) > 0 && progress.done >= progress.total;
+}
+
+/**
+ * Say how much of the model weights is downloaded, in MB.
+ * @param {{done: number, total: number}} progress - the progress of the job, in bytes.
+ * @returns {string} for example "45 of 156 MB".
+ */
+export function megabytesText(progress) {
+  const megabytes = (bytes) => formatNumber(Math.round(bytes / 1e6));
+  return t("ui.learn.download.megabytes", { done: megabytes(progress.done), total: megabytes(progress.total) });
+}
+
+/**
  * Give the key of the title of the step that runs.
  * @param {Object} job - the job of the step.
  * @returns {string} the text key.
@@ -155,7 +175,7 @@ export function phaseKey(job) {
   }
   const phase = job.progress?.phase;
   if (job.progress?.unit === "bytes" || phase === "download") {
-    return "ui.learn.phase.download";
+    return weightsLoaded(job.progress) ? "ui.learn.phase.loading" : "ui.learn.phase.download";
   }
   if (job.kind === EMBED) {
     return "ui.learn.phase.embed";

@@ -183,3 +183,12 @@ def test_a_training_by_steps_says_its_step_and_the_time_left_once_its_pace_is_kn
     first, paced, early = node_json(MODULE, "stepsText", expression)
     assert first == early == "ui.learn.progress_steps"
     assert paced == "ui.learn.progress_steps_left"
+
+
+@needs_node
+def test_the_learn_step_says_the_model_loads_once_its_weights_are_in():
+    job = "{{state: 'running', kind: 'learn_and_suggest', progress: {{done: {done}, total: 10, unit: 'bytes'}}}}"
+    expression = f"[phaseKey({job.format(done=4)}), phaseKey({job.format(done=10)})]"
+    assert node_json(MODULE, "phaseKey", expression) == ["ui.learn.phase.download", "ui.learn.phase.loading"]
+    for language in ("pt", "en"):
+        assert texts(language)["ui.learn.phase.loading"] and texts(language)["ui.learn.download.megabytes"]

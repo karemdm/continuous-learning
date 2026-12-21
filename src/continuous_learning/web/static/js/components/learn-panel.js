@@ -18,7 +18,7 @@ import { createInstallBox } from "./install-extra.js";
 import { askConsent } from "./learn-consent.js";
 import { createVersionSwitch, paintFold } from "./learn-fold.js";
 import { registerLearnCommand } from "./learn-command.js";
-import { EMBED, againText, learnLabel, learnedText, missingText, needsFirstNormal, phaseKey, resultLine, stepsText } from "./learn-texts.js";
+import { EMBED, againText, learnLabel, learnedText, missingText, needsFirstNormal, phaseKey, resultLine, stepsText, weightsLoaded } from "./learn-texts.js";
 import { openTrain, trainKey } from "./learn-train.js";
 import { familyToInstall, modelNote, panelOptions } from "./train-choice.js";
 import { el } from "../shell/dom.js";
@@ -286,7 +286,7 @@ function dismissFailure(s) {
 function paintPhase(s) {
   const { job } = s.phase;
   const total = job.progress?.total ?? 0;
-  const download = job.state === "running" && job.progress?.unit === "bytes";
+  const download = job.state === "running" && job.progress?.unit === "bytes" && !weightsLoaded(job.progress);
   const text = stopping(s) ? t("ui.learn.phase.stopping") : t(phaseKey(job));
   s.title.textContent = text;
   s.bar.hidden = !(job.state === "running" && total > 0);

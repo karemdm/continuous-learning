@@ -187,3 +187,17 @@ def test_the_epochs_tile_says_why_a_small_project_runs_more_epochs_than_asked():
     assert running.startswith("ui.models.run.extended") and done.startswith("ui.models.run.extended")
     assert plain == "ui.models.run.at_most" and finished == ""
     assert len(texts) == 1 and texts[0].startswith("ui.models.warning.epochs_extended")
+
+
+@needs_node
+def test_a_run_says_the_weights_in_mb_while_they_download_and_that_the_model_loads_after():
+    downloading = (
+        "{state: 'running', progress: {done: 45000000, total: 156008466, unit: 'bytes', phase: 'download'}}"
+    )
+    loaded = (
+        "{state: 'running', progress: {done: 156008466, total: 156008466, unit: 'bytes', phase: 'download'}}"
+    )
+    expression = f"[boxProgress({downloading}), boxProgress({loaded})]"
+    during, after = node_json(MODULE, "boxProgress", expression)
+    assert during == "ui.activity.phase.download: ui.learn.download.megabytes"
+    assert after == "ui.learn.phase.loading"
