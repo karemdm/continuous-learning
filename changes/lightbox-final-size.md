@@ -1,0 +1,1 @@
+- The Data lightbox shows the picture at its final size at once: the thumbnail takes the place of the original, which only makes it sharper.

@@ -51,3 +51,33 @@ def test_the_viewer_keeps_the_arrow_keys_for_its_text_boxes():
     )
     assert seen["inBox"] == "img0.jpg" and seen["moved"] == "img1.jpg"
     assert seen["shown"] == ["i0", "i1"] and seen["inside"] is True
+
+
+@needs_node
+def test_the_picture_takes_its_final_size_before_the_original_loads_and_never_grows_past_its_own():
+    seen = dom_run(
+        MODULE,
+        """
+        globalThis.Image = class { addEventListener() {} };
+        const images = [{ id: "a", name: "big.jpg", width: 5000, height: 2500 },
+          { id: "b", name: "small.jpg", width: 80, height: 40 }, { id: "c", name: "none.jpg" }];
+        mod.openLightbox({ index: 0, imageAt: (n) => images[n] ?? null, total: () => images.length,
+          loadMore: async () => {}, onClose() {} });
+        const dialog = document.querySelector("dialog");
+        const picture = dialog.querySelector(".lightbox-img");
+        const sizes = () => [picture.style.inlineSize ?? "", picture.style.blockSize ?? ""];
+        const key = (name) => dialog.dispatchEvent(Object.assign(new Event("keydown", { bubbles: true, cancelable: true }), { key: name }));
+        const shown = [sizes()];
+        key("ArrowRight");
+        await tick();
+        shown.push(sizes());
+        key("ArrowRight");
+        await tick();
+        shown.push(sizes());
+        return { shown, src: picture.getAttribute("src") };
+        """,
+    )
+    assert seen["shown"] == [["100px", "50px"], ["80px", "40px"], ["", ""]]
+    assert seen["src"].endswith(
+        "/thumb"
+    )  # the original has not loaded: the thumbnail already has its final size

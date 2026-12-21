@@ -28,6 +28,25 @@ function fitMarks(marks, picture) {
 }
 
 /**
+ * Give the picture the size the original will fill (its own size, scaled down to fit the area), so the thumbnail
+ * takes its final place at once and the original only makes it sharper. Without a known size the picture is left to
+ * its own.
+ * @param {Object} box - the options, the position and the elements of the lightbox.
+ */
+function fitPicture(box) {
+  const { figure, picture, size } = box;
+  const { clientWidth: room, clientHeight: height } = figure;
+  if (!size || room === 0 || height === 0) {
+    picture.style.removeProperty("inline-size");
+    picture.style.removeProperty("block-size");
+    return;
+  }
+  const scale = Math.min(1, room / size.width, height / size.height);
+  picture.style.inlineSize = `${Math.max(1, Math.round(size.width * scale))}px`;
+  picture.style.blockSize = `${Math.max(1, Math.round(size.height * scale))}px`;
+}
+
+/**
  * Show the image at the current position.
  * @param {Object} box - the options, the position and the elements of the lightbox.
  */
@@ -45,6 +64,8 @@ function show(box) {
     t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
     describe(image),
   ].filter(Boolean).join(" · ");
+  box.size = image.width > 0 && image.height > 0 ? { width: image.width, height: image.height } : null;
+  fitPicture(box);
   picture.alt = image.name;
   picture.classList.add("is-loading");
   picture.src = `/api/images/${image.id}/thumb`;
@@ -107,19 +128,21 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
   const closeX = el("button", { type: "button", class: "btn btn-secondary btn-icon", "aria-label": t("ui.close") }, icon("close"));
   const closeText = el("button", { type: "button", class: "btn btn-secondary", text: t("ui.close") });
   const toLabel = el("button", { type: "button", class: "btn btn-primary", hidden: !openInLabel, text: t("ui.data.lightbox.open_in_label") });
+  const figure = el("figure", { class: "lightbox-figure" }, picture, ...(marks ? [marks.element] : []));
   const dialog = el(
     "dialog",
     { class: "lightbox", role: "dialog", "aria-modal": "true", "aria-labelledby": "lightbox-title", "aria-describedby": "lightbox-meta" },
     el("div", { class: "lightbox-head" }, el("div", { class: "lightbox-text" }, title, meta), el("div", { class: "lightbox-tools" }, marks?.control, closeX)),
-    el("div", { class: "lightbox-stage" }, previous, el("figure", { class: "lightbox-figure" }, picture, ...(marks ? [marks.element] : [])), next),
+    el("div", { class: "lightbox-stage" }, previous, figure, next),
     el("div", { class: "lightbox-foot" }, extra?.element, el("div", { class: "lightbox-actions" }, closeText, toLabel)),
   );
 
   if (marks) {
     new ResizeObserver(() => fitMarks(marks, picture)).observe(picture);
   }
-  const box = { imageAt, total, loadMore, marks, describe, extra, current: index, token: 0 };
-  Object.assign(box, { title, meta, picture, previous, next });
+  const box = { imageAt, total, loadMore, marks, describe, extra, current: index, token: 0, size: null };
+  Object.assign(box, { title, meta, picture, figure, previous, next });
+  new ResizeObserver(() => fitPicture(box)).observe(figure);  // a resized window keeps the picture in the area
   previous.addEventListener("click", () => move(box, -1));
   next.addEventListener("click", () => move(box, 1));
   const close = closeAndClean(dialog, () => onClose(box.current));
