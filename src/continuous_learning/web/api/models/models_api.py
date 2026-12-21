@@ -56,9 +56,11 @@ from continuous_learning.web.api.deps import (
     ImagesDep,
     LabelsDep,
     SchedulerDep,
+    VersionNumber,
 )
 from continuous_learning.web.api.models.model_schemas import (
     CurrentOut,
+    MeasureIn,
     ModelExportIn,
     PredictIn,
     RoundOut,
@@ -328,7 +330,9 @@ def review_rounds(project_id: str, annotation_type: str, labels: LabelsDep) -> R
 
 
 @router.get(TYPE_PATH + "/models/{number}")
-def get_model(project_id: str, annotation_type: str, number: int, images: ImagesDep) -> dict[str, Any]:
+def get_model(
+    project_id: str, annotation_type: str, number: VersionNumber, images: ImagesDep
+) -> dict[str, Any]:
     """Give the card of a version (with the history per epoch of a fine-tuned one).
 
     Args:
@@ -354,7 +358,7 @@ def get_model(project_id: str, annotation_type: str, number: int, images: Images
 
 @router.get(TYPE_PATH + "/models/{number}/impact")
 def model_impact(
-    project_id: str, annotation_type: str, number: int, scheduler: SchedulerDep, labels: LabelsDep
+    project_id: str, annotation_type: str, number: VersionNumber, scheduler: SchedulerDep, labels: LabelsDep
 ) -> dict[str, Any]:
     """Say what deleting a version takes, and whether it can be deleted now.
 
@@ -375,7 +379,7 @@ def model_impact(
 
 @router.delete(TYPE_PATH + "/models/{number}")
 def remove_model(
-    project_id: str, annotation_type: str, number: int, scheduler: SchedulerDep, labels: LabelsDep
+    project_id: str, annotation_type: str, number: VersionNumber, scheduler: SchedulerDep, labels: LabelsDep
 ) -> dict[str, Any]:
     """Delete a version: its card, answers, weights and pending suggestions; labels stay, the number retires.
 
@@ -398,7 +402,7 @@ def remove_model(
 def set_current(
     project_id: str,
     annotation_type: str,
-    number: int,
+    number: VersionNumber,
     scheduler: SchedulerDep,
     images: ImagesDep,
     labels: LabelsDep,
@@ -504,8 +508,8 @@ def predict(
 def measure_again(
     project_id: str,
     annotation_type: str,
-    number: int,
-    body: PredictIn,
+    number: VersionNumber,
+    body: MeasureIn,
     scheduler: SchedulerDep,
     images: ImagesDep,
     labels: LabelsDep,
@@ -523,7 +527,7 @@ def measure_again(
         project_id: the project.
         annotation_type: the annotation type of boxes, polygons or masks.
         number: the version.
-        body: the device (``model`` is ignored: the version is the one of the path).
+        body: the device.
         scheduler: the job queue.
         images: the image store.
         labels: the label store.
@@ -569,7 +573,7 @@ def measure_again(
 def export_model(
     project_id: str,
     annotation_type: str,
-    number: int,
+    number: VersionNumber,
     body: ModelExportIn,
     scheduler: SchedulerDep,
     images: ImagesDep,

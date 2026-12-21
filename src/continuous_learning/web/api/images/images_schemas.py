@@ -144,6 +144,6 @@ class FolderImport(Strict):
 
 
 class ImageIds(Strict):
-    """Body of ``DELETE /api/projects/{id}/images``."""
+    """Image ids: the body of ``DELETE .../images`` and ``POST .../images/trash`` (``ExcludeIn`` adds)."""
 
     ids: list[str] = Field(max_length=REMOVE_MAX)

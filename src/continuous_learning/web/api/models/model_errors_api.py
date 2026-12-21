@@ -8,7 +8,7 @@ from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.ml.versions.errors import image_errors as errors_of_image
 from continuous_learning.ml.versions.errors import model_errors as errors_of_version
 from continuous_learning.projects.project_models import require_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, VersionNumber
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api")
 def model_errors(
     project_id: str,
     annotation_type: str,
-    number: int,
+    number: VersionNumber,
     images: ImagesDep,
     labels: LabelsDep,
     threshold: Annotated[float | None, Query(ge=0.0, le=1.0)] = None,
@@ -79,7 +79,7 @@ def model_errors(
 def image_errors(
     project_id: str,
     annotation_type: str,
-    number: int,
+    number: VersionNumber,
     image_id: str,
     images: ImagesDep,
     labels: LabelsDep,

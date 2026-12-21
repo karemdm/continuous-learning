@@ -4,10 +4,12 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.anomaly import (
     MIN_NORMAL,
 )
 from continuous_learning.ml.versions.models import version_card
+from continuous_learning.projects.image_records import ImageRecord
 
 BY_PART = "part"  # how the leave-one-out scores were made: what was left out with each Normal image
 
@@ -146,3 +148,32 @@ def parts_were_used(project_dir: Path, annotation_type: str, numbers: Sequence[i
         version_card(project_dir, annotation_type, number).get("bank", {}).get("left_out") == BY_PART
         for number in numbers
     )
+
+
+def measured_parts(
+    project_dir: Path,
+    annotation_type: str,
+    numbers: Sequence[int],
+    entries: Mapping[str, LabelEntry | None],
+    records: Mapping[str, ImageRecord],
+    near: Mapping[str, str],
+) -> dict[str, str]:
+    """Give the part of each image kept to measure, for versions of an anomaly type (``part_groups``).
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        numbers: the versions measured.
+        entries: the label index entry of each image (None for an image without one).
+        records: the image records of the project (their import folder is ``group``).
+        near: the near-duplicate group of each image.
+
+    Returns:
+        Image id to its group, for the images kept to measure.
+
+    Raises:
+        ModelNotFound: if a version does not exist.
+    """
+    ids = [image_id for image_id, entry in entries.items() if entry is not None and entry.in_evaluation]
+    folders = {image_id: record.group for image_id, record in records.items()}
+    return part_groups(ids, folders, near, parts_were_used(project_dir, annotation_type, numbers))

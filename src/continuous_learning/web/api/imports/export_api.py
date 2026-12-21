@@ -31,6 +31,7 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     TagsDep,
     TasksDep,
+    VersionNumber,
 )
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
@@ -237,7 +238,7 @@ class VersionDataBody(Strict):
 def export_version_data(
     project_id: str,
     annotation_type: str,
-    number: int,
+    number: VersionNumber,
     body: VersionDataBody,
     projects: ProjectsDep,
     images: ImagesDep,

@@ -6,6 +6,7 @@ import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -24,6 +25,7 @@ from continuous_learning.ml.anomaly.parts import (
     BY_PART,
     folders_are_parts,
     leave_out_groups,
+    measured_parts,
     part_groups,
     parts_were_used,
 )
@@ -194,6 +196,16 @@ def test_parts_were_used_reads_the_rule_of_the_bank_from_the_cards(tmp_path):
     write_card(tmp_path, 2, {"type": ANOMALY, "bank": {"left_out": BY_PART}})
     assert parts_were_used(tmp_path, ANOMALY, [1]) is False
     assert parts_were_used(tmp_path, ANOMALY, [1, 2]) is True
+
+
+def test_measured_parts_groups_the_images_kept_to_measure_by_the_rule_of_the_versions(tmp_path):
+    write_card(tmp_path, 1, {"type": ANOMALY, "bank": {"left_out": BY_NEAR_DUPLICATE}})
+    write_card(tmp_path, 2, {"type": ANOMALY, "bank": {"left_out": BY_PART}})
+    kept, taught = SimpleNamespace(in_evaluation=True), SimpleNamespace(in_evaluation=False)
+    entries = {"a": kept, "b": kept, "c": taught, "d": None}
+    records = {name: SimpleNamespace(group="p1") for name in "abcd"}
+    assert measured_parts(tmp_path, ANOMALY, [1], entries, records, {}) == {"a": "a", "b": "b"}
+    assert measured_parts(tmp_path, ANOMALY, [1, 2], entries, records, {}) == {"a": "a", "b": "a"}
 
 
 def test_learn_writes_a_bank_version_with_its_run_suggestions_and_maps(kit):

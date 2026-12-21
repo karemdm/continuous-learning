@@ -100,11 +100,11 @@ def get_defect_region(
     if labelled.regions_hidden():
         raise ImageNotFound(image_id)
     mask = record.masks[0]
+    etag = f"{mask.id}-region"
+    if is_fresh(request, etag):  # before the overlay is drawn
+        return Response(status_code=NOT_MODIFIED, headers={"ETag": f'"{etag}"'})
     color = (int(DEFECT_COLOR[1:3], 16), int(DEFECT_COLOR[3:5], 16), int(DEFECT_COLOR[5:7], 16))
     body = region_overlay(images.mask_path(mask.id, mask.ext), color)
-    etag = f"{mask.id}-region"
-    if f'"{etag}"' in request.headers.get("if-none-match", ""):
-        return Response(status_code=NOT_MODIFIED, headers={"ETag": f'"{etag}"'})
     headers = {
         "ETag": f'"{etag}"',
         "Cache-Control": "private, max-age=3600",

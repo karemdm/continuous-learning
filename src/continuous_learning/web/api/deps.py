@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, Request
+from fastapi import Path as PathParam
 
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.data.examples import Examples
@@ -314,6 +315,7 @@ ComponentsDep = Annotated[Components, Depends(get_components)]
 TypesDep = Annotated[AnnotationTypes, Depends(get_types)]
 TemplatesDep = Annotated[Templates, Depends(get_templates)]
 SamHelpersDep = Annotated[SamHelpers, Depends(get_sam_helpers)]
+VersionNumber = Annotated[int, PathParam(ge=1)]  # the number of a version in a path, from 1
 
 
 def checked_type(project_id: str, annotation_type: str, projects: ProjectsDep) -> str:

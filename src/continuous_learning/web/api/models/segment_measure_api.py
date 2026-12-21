@@ -19,7 +19,7 @@ from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.ml.segmentation.measure import overlay_png, read_views
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import require_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, VersionNumber
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api", tags=["segmentation measure"])
@@ -29,7 +29,7 @@ router = APIRouter(prefix="/api", tags=["segmentation measure"])
 def measure_images(
     project_id: str,
     annotation_type: str,
-    number: int,
+    number: VersionNumber,
     images: ImagesDep,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -72,7 +72,7 @@ def measure_images(
 def measure_overlay(
     project_id: str,
     annotation_type: str,
-    number: int,
+    number: VersionNumber,
     image_id: str,
     images: ImagesDep,
     labels: LabelsDep,

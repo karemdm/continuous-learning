@@ -273,7 +273,7 @@ def create_task(
         JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
     """
     target = tasks.target(project_id, name, parse_job_size(job_size), None, keep_open)
-    return queue_upload(project_id, images, scheduler, tasks, files, detect_masks, paths or [], target)
+    return queue_upload(project_id, images, scheduler, files, detect_masks, paths or [], target)
 
 
 @router.get("/projects/{project_id}/tasks/{task_id}")

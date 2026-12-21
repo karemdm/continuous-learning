@@ -33,6 +33,12 @@ class PredictIn(Strict):
     device: str = AUTO
 
 
+class MeasureIn(Strict):
+    """Body of ``POST .../models/{n}/measure``: the device (the version is the one of the path)."""
+
+    device: str = AUTO
+
+
 class ModelExportIn(Strict):
     """Body of ``POST .../models/{n}/export``: a folder (new or empty, out of the workspace)."""
 

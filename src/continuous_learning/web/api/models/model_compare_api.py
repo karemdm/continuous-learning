@@ -9,7 +9,7 @@ from continuous_learning.data.groups import load_groups
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.ml.anomaly.compare_anomaly import compare_anomaly
 from continuous_learning.ml.anomaly.learn_state import normal_class
-from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
+from continuous_learning.ml.anomaly.parts import measured_parts
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.measure.compare import compare_versions
 from continuous_learning.ml.measure.compare_boxes_cache import compare_boxes_answer
@@ -84,9 +84,6 @@ def compare(
         )
     if annotation_type == ANOMALY:
         normal = normal_class(images.projects.get(project_id), annotation_type)
-        ids = [image_id for image_id, entry in entries.items() if entry is not None and entry.in_evaluation]
-        folders = {image_id: record.group for image_id, record in images.load(project_id).items()}
-        by_part = parts_were_used(project_dir, annotation_type, [a, b])
-        parts = part_groups(ids, folders, groups, by_part)
+        parts = measured_parts(project_dir, annotation_type, [a, b], entries, images.load(project_id), groups)
         return compare_anomaly(project_dir, annotation_type, a, b, entries, parts, normal, groups)
     return compare_versions(project_dir, annotation_type, a, b, entries, groups)
