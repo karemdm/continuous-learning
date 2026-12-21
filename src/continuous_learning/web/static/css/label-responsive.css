@@ -158,3 +158,11 @@ body[data-label-full] #label-full { color: var(--accent); }
 @media (max-width: 767px), (pointer: coarse) and (max-width: 1099px) {
   #label-full { display: none; }  /* a phone or a tablet draws in its own full-screen mode */
 }
+
+/* a short window (a page zoomed to 200%): the image, its tools and the classes cannot all be pinned in 400 px
+   and the picker would sit over the image, so the stage and the picker scroll with the page, the picker under the image */
+@media (max-width: 767px) and (max-height: 520px) {
+  .label-app[data-kind="classes"] { padding-block-end: 4rem; }
+  .label-app[data-kind="classes"] .label-stage { position: static; }
+  .label-app[data-kind="classes"] .label-picker-host { position: static; max-block-size: none; box-shadow: none; }
+}
