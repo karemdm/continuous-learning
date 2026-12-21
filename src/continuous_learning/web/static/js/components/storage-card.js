@@ -412,29 +412,17 @@ async function loadStorage(state) {
 }
 
 /**
- * Draw again in the new language; stop listening once the card left the page.
- * @param {Object} state - the card (see `loadStorage`), with `card` and `redraw` (this function as a listener) too.
- */
-function redrawStorage(state) {
-  if (state.card.isConnected) {
-    state.reload();
-  } else {
-    state.aborter.abort();
-    document.removeEventListener("cl:language", state.redraw);
-  }
-}
-
-/**
  * Fill the card: the components, then the caches. The components go in a card of their own when one is given.
  * @param {HTMLElement} card - the card element of the Settings page.
- * @param {HTMLElement|null} [componentsBody] - where the components are drawn (null: in the card, above the caches).
+ * @param {HTMLElement|null} componentsBody - where the components are drawn (null: in the card, above the caches).
+ * @param {AbortSignal} signal - aborted when the page is left: the card then stops listening and loading.
  * @returns {Promise<void>} resolves when drawn.
  */
-export async function showStorage(card, componentsBody = null) {
+export async function showStorage(card, componentsBody, signal) {
   const state = { card, componentsBody, body: card.querySelector("[data-storage-body]"), aborter: new AbortController() };
   state.reload = () => loadStorage(state);
-  state.redraw = () => redrawStorage(state);
-  document.addEventListener("cl:language", state.redraw);
-  card.closest("[data-settings-panel]")?.addEventListener(SHOWN_EVENT, state.reload);  // a restore in Trash changes the numbers
+  document.addEventListener("cl:language", state.reload, { signal });
+  card.closest("[data-settings-panel]")?.addEventListener(SHOWN_EVENT, state.reload, { signal });  // a restore in Trash changes the numbers
+  signal.addEventListener("abort", () => state.aborter.abort());
   await state.reload();
 }

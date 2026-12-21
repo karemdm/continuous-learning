@@ -1,0 +1,1 @@
+- Settings: the Storage card stops following the language as soon as the page is left.

@@ -114,7 +114,7 @@ function bindSettings(page) {
   loadWhenShown(page, ["shortcuts"], () => showKeymap(page.querySelector("#keymap-card"), stop.signal));
   loadWhenShown(page, ["templates"], () => showTemplates(page.querySelector("#templates-card"), stop.signal));
   loadWhenShown(page, ["storage", "components"], () => {
-    showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"));
+    showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"), stop.signal);
   });
   loadWhenShown(page, ["general"], () => showLearningPace(page.querySelector("#pace-card")));
   loadWhenShown(page, ["trash"], () => showTrash(page, stop.signal));
