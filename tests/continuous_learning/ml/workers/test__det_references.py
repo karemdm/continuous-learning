@@ -67,9 +67,10 @@ def test_the_support_file_has_one_line_per_image(tmp_path):
 
 def test_the_references_read_back_as_they_were_written(tmp_path):
     target = tmp_path / "weights" / "references.json"
-    references.write_references(target, bank(), {"f1": 0.5}, {"points_per_side": 8})
+    references.write_references(target, bank(), {"f1": 0.5, "score_threshold": 0.35}, {"points_per_side": 8})
     description = json.loads(target.read_text(encoding="utf-8"))
     assert description["exemplars"] == {"cat": 1, "dog": 2} and description["points_per_side"] == 8
     again = references.read_bank(target.with_suffix(".npz"))
     assert again.classes == ["cat", "dog"] and again.labels.tolist() == [0, 1, 1]
     assert np.array_equal(again.vectors, bank().vectors) and again.negatives.shape == (1, 3)
+    assert again.threshold == 0.35

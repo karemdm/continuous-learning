@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import _matching
+import _matching_nested
 import numpy as np
 
 
@@ -21,8 +22,10 @@ def box_lines(bank: _matching.Bank, item: _matching.SupportImage, least: float) 
         least: the lowest score written.
 
     Returns:
-        ``[{bbox, class, score}]`` of the regions with a class, a score of at least ``least`` and a width.
+        ``[{bbox, class, score}]`` of the regions with a class, a score of at least ``least`` and a width,
+        without the parts of a larger region at the threshold of the bank (``_matching_nested``).
     """
+    parts = _matching_nested.left_out(item.boxes, item.labels, item.scores, bank.threshold)
     return [
         {
             "bbox": [round(float(value), 6) for value in item.boxes[row]],
@@ -30,7 +33,7 @@ def box_lines(bank: _matching.Bank, item: _matching.SupportImage, least: float) 
             "score": round(float(item.scores[row]), 6),
         }
         for row in range(len(item.labels))
-        if item.labels[row] >= 0 and item.scores[row] >= least and item.boxes[row][2] > 0
+        if item.labels[row] >= 0 and item.scores[row] >= least and item.boxes[row][2] > 0 and row not in parts
     ]
 
 
@@ -91,4 +94,5 @@ def read_bank(weights: Path) -> _matching.Bank:
             stored["vectors"].astype(np.float32),
             stored["labels"].astype(np.int64),
             negatives=stored["negatives"].astype(np.float32),
+            threshold=float(description.get("tuned", {}).get("score_threshold", _matching.DEFAULT_THRESHOLD)),
         )
