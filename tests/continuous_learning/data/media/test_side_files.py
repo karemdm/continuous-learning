@@ -4,6 +4,7 @@ import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.media import side_files as side_files_module
 from continuous_learning.data.media.side_files import SideFile, SideFormat, read_value, refuse_unreadable
 from continuous_learning.projects.projects import Projects
 
@@ -90,3 +91,16 @@ def test_read_value_reads_a_file_without_a_store(tmp_path):
     assert read_value(path, FORMAT) == {"a": 1}
     path.write_text(json.dumps({"format_version": 2, "items": {"a": 1}}), encoding="utf-8")
     assert read_value(path, FORMAT) == {}
+
+
+def test_a_write_or_a_removal_is_read_back_even_with_the_same_stamp(projects, monkeypatch):
+    monkeypatch.setattr(side_files_module, "file_stamp", lambda info: (1, 1))
+    pid = projects.create("Flowers").id
+    side = SideFile(projects, FORMAT)
+    side.save(pid, {"a": 1})
+    assert side.load(pid) == {"a": 1}
+    side.save(pid, {"b": 2})
+    assert side.load(pid) == {"b": 2}
+    side.save(pid, {})
+    side.path(pid).write_text(json.dumps({"format_version": 1, "items": {"c": 3}}), encoding="utf-8")
+    assert side.load(pid) == {"c": 3}  # written by another program after the removal

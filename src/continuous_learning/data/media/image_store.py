@@ -7,6 +7,7 @@ from pathlib import Path
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_projects import DamagedFile, ProjectBusy
+from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.media.exclusions import Exclusions
 from continuous_learning.data.media.geometry_ignores import GeometryIgnores
@@ -43,7 +44,7 @@ class ImageStore:
         self.projects = projects
         self._guard = threading.Lock()
         self._active: set[str] = set()
-        self._cache: dict[str, tuple[tuple[int, int], dict[str, ImageRecord]]] = {}
+        self._cache: StampCache[str, dict[str, ImageRecord]] = StampCache()
         self.exclusions = Exclusions(projects)
         self.tags = Tags(projects)
         self.marks = ImageMarks(projects)
@@ -139,18 +140,19 @@ class ImageStore:
         try:
             stat = path.stat()
         except OSError:
-            self._cache.pop(project_id, None)
+            self._cache.drop(project_id)
             return {}
-        stamp = (stat.st_mtime_ns, stat.st_size)
-        cached = self._cache.get(project_id)
-        if cached is not None and cached[0] == stamp:
-            return cached[1]
+        stamp = file_stamp(stat)
+        cached = self._cache.get(project_id, stamp)
+        if cached is not None:
+            return cached
+        token = self._cache.token()
         data = read_json(path, FORMAT_VERSION, backup=True)
         try:
             records = {key: ImageRecord.from_json(key, value) for key, value in data["images"].items()}
         except (KeyError, TypeError, ValueError, AttributeError) as error:
             raise DamagedFile(path) from error
-        self._cache[project_id] = (stamp, records)
+        self._cache.put_read(project_id, stamp, token, records)
         return records
 
     def active(self, project_id: str) -> Mapping[str, ImageRecord]:
@@ -504,8 +506,7 @@ class ImageStore:
             "images": {key: record.to_json() for key, record in records.items()},
         }
         write_json(path, data, backup=True)
-        stat = path.stat()
-        self._cache[project_id] = ((stat.st_mtime_ns, stat.st_size), dict(records))
+        self._cache.put_written(project_id, file_stamp(path.stat()), dict(records))
 
 
 def _unlink(path: Path) -> bool:

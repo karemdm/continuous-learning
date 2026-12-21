@@ -21,6 +21,8 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes import filters as labels_module
+from continuous_learning.labeling.classes import label_index as label_index_module
+from continuous_learning.labeling.classes import store as store_module
 from continuous_learning.labeling.classes.constants import (
     HUMAN,
 )
@@ -566,3 +568,44 @@ def test_an_answer_to_a_suggestion_of_an_older_run_is_refused_and_nothing_is_wri
         )
     assert raised.value.params["run"] == "j2"
     assert labels.get(pid, ids[0], annotation_type=SEGMENTATION).objects == ()
+
+
+class WriteDuringRead:
+    """Stands for ``read_json``: the first call reads the file, then writes before giving the content."""
+
+    def __init__(self, real, write):
+        self.real = real
+        self.write = write
+        self.done = False
+
+    def __call__(self, *args, **kwargs):
+        data = self.real(*args, **kwargs)
+        if not self.done:
+            self.done = True
+            self.write()
+        return data
+
+
+def same_stamp(info):
+    return (1, 1)
+
+
+def classes_of(labels, pid, ids):
+    records = labels.stamped_records(pid, "classification", ids, started=True)
+    return [[item.class_id for item in record.image_classes] for _, record in records]
+
+
+def test_a_label_written_with_the_same_stamp_is_read_and_a_read_it_overtakes_is_not_kept(
+    projects, images, pid, ids, monkeypatch
+):
+    monkeypatch.setattr(store_module, "file_stamp", same_stamp)
+    monkeypatch.setattr(label_index_module, "file_stamp", same_stamp)
+    Labels(projects, images).set_class(pid, ids[0], "c001", 0)
+    labels = Labels(projects, images)
+    assert labels.revisions(pid, "classification") == {ids[0]: 1}  # the index is read before the files
+    overtake = WriteDuringRead(store_module.read_json, lambda: labels.set_class(pid, ids[0], "c002", 1))
+    monkeypatch.setattr(store_module, "read_json", overtake)
+    assert classes_of(labels, pid, ids) == [["c001"]]  # this read started before the write
+    assert classes_of(labels, pid, ids) == [["c002"]]
+    labels.set_class(pid, ids[0], "c001", 2)
+    assert classes_of(labels, pid, ids) == [["c001"]]

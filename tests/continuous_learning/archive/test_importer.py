@@ -18,6 +18,7 @@ from continuous_learning.archive.writer import ArchiveOptions, write_archive
 from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveNewerFormat
 from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects.projects import Projects
 
 
@@ -72,6 +73,13 @@ def test_round_trip_gives_the_same_labels_classes_check_set_and_measure(kit, tmp
     assert report.restored["versions"] == 1 and report.restored["runs"] == 1 and report.restored["tags"] == 1
     assert "weights_missing" not in report.skipped and "images_missing" not in report.skipped
     assert kit.projects.busy_reason(report.project) is None
+
+
+def test_the_imported_project_file_is_read_even_with_the_stamp_create_left(kit, tmp_path, monkeypatch):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions())
+    monkeypatch.setattr(projects_module, "file_stamp", lambda info: (1, 1))
+    report = import_archive(kit.projects, tmp_path / "a.zip", no_progress, never)
+    assert kit.projects.get(report.project).classes == kit.projects.get(kit.pid).classes
 
 
 def test_versions_and_retired_numbers_are_kept_so_no_number_is_given_again(kit, tmp_path):
