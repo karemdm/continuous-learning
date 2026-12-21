@@ -22,9 +22,10 @@ import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
  * @param {{text: string, onClick: Function}|Array<{text: string, onClick: Function}>} links - the link to the view of
  *   these images, or several (side by side, wrapping on a narrow card); none is drawn when the count is 0 (it would
  *   open an empty list).
+ * @param {string} [help] - a short explanation of the name, shown as its tooltip.
  * @returns {HTMLElement} the row.
  */
-export function labelsRow(kind, name, count, links) {
+export function labelsRow(kind, name, count, links, help = "") {
   const sample = {
     person: el("span", { class: "person-chip is-mini is-sample", style: "--c: var(--text-2); --on-c: var(--surface)", "aria-hidden": "true" }, el("span", { class: "person-glyph" }, icon("person"))),
     suggestion: el("span", { class: "suggest-chip is-mini is-likely is-sample", "aria-hidden": "true" }, el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon" }, icon("check")))),
@@ -33,7 +34,7 @@ export function labelsRow(kind, name, count, links) {
   return el(
     "div",
     { class: "labels-row" },
-    el("dt", { class: "labels-name" }, el("span", { class: "labels-marker" }, sample), el("span", { class: "labels-label", text: name })),
+    el("dt", { class: "labels-name" }, el("span", { class: "labels-marker" }, sample), el("span", { class: "labels-label", text: name, ...(help ? { title: help } : {}) })),
     el("dd", { class: "labels-count num", text: formatNumber(count) }),
     el("dd", { class: "labels-link" }, ...(count > 0 ? [links].flat() : []).map((link) => el("button", { type: "button", class: "btn btn-link btn-sm", text: link.text, onclick: link.onClick }))),
   );

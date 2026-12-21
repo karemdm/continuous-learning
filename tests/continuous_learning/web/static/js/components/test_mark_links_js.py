@@ -31,23 +31,32 @@ def test_the_overview_rows_open_the_grid_filtered_by_the_flag_or_the_check():
         MODULE,
         LINKS
         + """
-        const row = (kind, name, count, link) => ({ name, count, links: [link].flat() });
-        const rows = mod.markRows({ flagged: 2, not_checked: 5 }, project, row);
+        const row = (kind, name, count, link, help) => ({ name, count, help, links: [link].flat() });
+        const rows = mod.markRows({ flagged: 2, not_checked: 5, open_notes: 3 }, project, row);
         const out = { names: rows.map((r) => [r.name, r.count, r.links.length]), none: mod.markRows(null, project, row).length,
-          quiet: mod.markRows({ flagged: 0, not_checked: 0 }, project, row).length };
+          quiet: mod.markRows({ flagged: 0, not_checked: 0, open_notes: 0 }, project, row).length };
         rows[0].links[0].onClick();
         out.notChecked = filters.takeRequestedFilter("p1");
         rows[1].links[0].onClick();
         out.flagged = filters.takeRequestedFilter("p1");
+        rows[2].links[0].onClick();
+        out.notes = filters.takeRequestedFilter("p1");
+        out.help = rows.map((r) => r.help);
         rows[0].links[1].onClick();
         out.check = filters.takeRequestedReview("p1");
         return out;
         """,
     )
-    assert shown["names"] == [["ui.project.labels.not_checked", 5, 2], ["ui.project.labels.flagged", 2, 1]]
+    assert shown["names"] == [
+        ["ui.project.labels.not_checked", 5, 2],
+        ["ui.project.labels.flagged", 2, 1],
+        ["ui.project.labels.notes", 3, 1],
+    ]
     assert shown["none"] == 0 and shown["quiet"] == 0
     assert shown["notChecked"] == {"kind": "labeled", "classIds": [], "marks": {"checked": False}}
     assert shown["flagged"] == {"kind": "all", "classIds": [], "marks": {"flagged": True}}
+    assert shown["notes"] == {"kind": "all", "classIds": [], "marks": {"notes": True}}
+    assert shown["help"] == [None, "ui.project.labels.flagged_help", "ui.project.labels.notes_help"]
     assert shown["check"]["check"] == "all"
 
 
@@ -92,6 +101,6 @@ def test_overview_evaluate_and_data_wire_the_flags_and_checks():
     assert "readMarks(project.id, project.type)" in summary
     assert "drawFlaggedReference(flagLine, project);" in read_static("js", "pages", "evaluate.js")
     state = read_static("js", "components", "data", "data-state.js")
-    assert 'issues: takeFlag("issues", "1"), notes: takeFlag("notes", "1") },' in state
+    assert 'issues: takeFlag("issues", "1"), notes: notesAsked },' in state
     build = read_static("js", "components", "data", "data-build.js")
     assert "...referenceQuery(s), ...markQuery(s.marks), ...idsQuery(s.ids) }," in build

@@ -121,6 +121,7 @@ export function createState({ root, project, signal }) {
   const asked = takeRequestedFilter(project.id);  // "Show these images" of the class panel
   const importAsked = ["labeled", "folder"].find((kind) => takeFlag("import", kind)) ?? null;  // `?import=folder` of the Overview, `?import=labeled` of Evaluate
   const reserveAsked = takeFlag("reserve", "1");
+  const notesAsked = takeFlag("notes", "1") || Boolean(asked?.marks?.notes);  // `?notes=1` or the row "Open notes" of Overview
   const routed = classIdsFromRoute(window.location.hash, classes);  // `?class=c001,c004`: the view of a link or a reload
   const segment = segmentFromRoute(window.location.hash);  // `?segment=review`: Back to a segment, or a reload
   const fromClasses = routed.length > 0 ? { kind: "class", classIds: routed } : ALL;
@@ -144,7 +145,7 @@ export function createState({ root, project, signal }) {
     ids: idsFromRoute(window.location.hash),  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
     idsText: textFromRoute(window.location.hash),  // `&text=red flower`: the search by text that gave the ids, best first ("" for a link)
     tags: NO_TAGS,  // the tags the list is filtered by (`{names, mode}`)
-    marks: { ...NO_MARKS, ...(asked?.marks ?? {}), issues: takeFlag("issues", "1"), notes: takeFlag("notes", "1") },  // the flag, check, geometry issues and open notes the list is filtered by; a count of Overview or Evaluate, an import report (`?issues=1`) or a link (`?notes=1`) asks for one
+    marks: { ...NO_MARKS, ...(asked?.marks ?? {}), issues: takeFlag("issues", "1"), notes: notesAsked },  // the flag, check, geometry issues and open notes the list is filtered by; a count of Overview or Evaluate, an import report (`?issues=1`) or a link (`?notes=1`) asks for one
     markCounts: null,  // how many images are flagged, checked and not checked, as last read
     markChips: null,
     issuesChip: null,  // the chip "Geometry issues (n)", on a type of boxes or of polygons and masks

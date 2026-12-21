@@ -29,6 +29,13 @@ export const CHIPS = [
     count: "flagged",
   },
   {
+    id: "notes",
+    marks: { notes: true },
+    text: "ui.notes.filter",
+    help: "ui.notes.filter_help",
+    count: "open_notes",
+  },
+  {
     id: "checked",
     marks: { checked: true },
     text: "ui.flags.filter_checked",
@@ -41,13 +48,6 @@ export const CHIPS = [
     text: "ui.flags.filter_not_checked",
     help: "ui.flags.filter_not_checked_help",
     count: "not_checked",
-  },
-  {
-    id: "notes",
-    marks: { notes: true },
-    text: "ui.notes.filter",
-    help: "ui.notes.filter_help",
-    count: "open_notes",
   },
 ];
 

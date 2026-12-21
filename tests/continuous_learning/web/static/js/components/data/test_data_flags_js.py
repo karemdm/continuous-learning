@@ -74,9 +74,9 @@ def test_the_filter_chips_and_the_flag_button_are_built_with_the_counts_read():
     assert shown["chips"] == 5
     assert shown["titles"] == [  # one short tooltip per chip
         "ui.flags.filter_flagged_help",
+        "ui.notes.filter_help",  # next to Flagged
         "ui.flags.filter_checked_help",
         "ui.flags.filter_not_checked_help",
-        "ui.notes.filter_help",
         "ui.checks.chip_help",
     ]
     assert "/api/projects/p1/types/detection/marks" in shown["urls"]
