@@ -2901,6 +2901,7 @@
   "ui.boxes.delete_all.done.zero": "{count} caixas apagadas.",
   "ui.boxes.delete_all.done.one": "{count} caixa apagada.",
   "ui.boxes.delete_all.done.other": "{count} caixas apagadas.",
+  "ui.boxes.not_complete": "Nada está desenhado agora, então a imagem não está mais Completa. Escolha Sem objeto se não houver nada a encontrar.",
   "ui.boxes.delete_all.title": "Apagar todas as caixas desta imagem?",
   "ui.boxes.delete_all.body.zero": "{count} caixas serão apagadas. Dá para desfazer logo depois.",
   "ui.boxes.delete_all.body.one": "{count} caixa será apagada. Dá para desfazer logo depois.",

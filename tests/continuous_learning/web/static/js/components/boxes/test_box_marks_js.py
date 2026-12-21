@@ -164,6 +164,39 @@ def test_delete_all_asks_first_naming_the_count_and_offers_undo_after():
 
 
 @needs_node
+def test_deleting_the_last_shape_of_a_complete_image_takes_the_mark_off_and_offers_no_object():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const run = (complete) => {
+          const saved = [];
+          let done = { ...STATE, complete };
+          const s = make({
+            summary: { labeled: 5, unlabeled: 7, per_class: { c1: 2 } },
+            counts: { to_label: 7, labeled: 5 },
+            session: soft({ state: () => done, change: (id, next) => { done = next; saved.push(next.complete); }, seen: () => new Set() }),
+            editor: soft({ boxes: () => [], selected: () => null }),
+            picker: { setCounts() {} },
+            progress: { update() {} },
+            reviewFilter: { setCounts() {} },
+          });
+          toasts.replaceChildren();
+          mod.changed(s, [], "delete");
+          const action = toasts.querySelectorAll("button").find((b) => b.textContent.trim() === "ui.status.no_object");
+          const offered = Boolean(action);
+          action?.click();
+          return [saved, s.summary.labeled, offered];
+        };
+        return [run(true), run(false)];
+        """,
+    )
+    # Complete: the mark goes with the last shape (labeled 5 -> 4), No object marks it again (4 -> 5)
+    assert shown[0] == [[False, True], 5, True]
+    assert shown[1] == [[False], 5, False]
+
+
+@needs_node
 def test_only_the_complete_mark_moves_the_labeled_count_and_never_while_suggestions_wait():
     """The header went from 5 to 6 of 12 labeled after a first box, or while a suggestion was still pending."""
     shown = dom_run(
