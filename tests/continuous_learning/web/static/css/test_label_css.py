@@ -404,8 +404,8 @@ def test_the_tag_filter_shares_the_line_of_the_class_filter_and_add_class_is_cen
 def test_the_picture_of_label_never_shrinks_under_its_floor_on_a_short_window():
     """A zoomed page or a short window collapsed the picture to a strip.
 
-    The picture keeps max(240 px, 36% of the window) and the page scrolls when the rows around it do not fit; the
-    floor is one for every type and for Check labels, low enough to keep the bottom bar in a 1366 x 768 window.
+    The picture keeps max(240 px, 36% of the window) and the page scrolls when the rows around it do not
+    fit; one floor for every type and Check labels, so the bottom bar stays in a 1366 x 768 window.
     """
     css = read_label_css()
     pixels, percent = picture_floor(css)

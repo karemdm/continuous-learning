@@ -391,3 +391,26 @@ def test_shift_and_a_drag_on_empty_space_adds_the_shapes_whole_inside_the_area()
     assert shown["both"] == {"picked": ["a", "b"], "told": None, "handles": 0}
     assert shown["kept"] == ["a", "b"]  # Shift and a click on empty space keeps the selection
     assert shown["commits"] == 0
+
+
+@needs_node
+def test_shift_and_a_drag_that_starts_on_a_shape_draws_the_area_and_never_moves_the_shape():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const far = tri("b", { points: [[0.6, 0.6], [0.9, 0.6], [0.9, 0.9]], bbox: [0.6, 0.6, 0.3, 0.3] });
+        const s = make([tri("a"), far]);
+        const picked = () => s.shapesGroup.querySelectorAll(".poly-shape.is-selected")
+          .map((n) => n.dataset.shape);
+        fire(s.surface, "pointerdown", 80, 40, { shiftKey: true });
+        fire(s.surface, "pointermove", 195, 195, { shiftKey: true });
+        fire(s.surface, "pointerup", 195, 195, { shiftKey: true });
+        const area = picked();
+        fire(s.surface, "pointerdown", 80, 40, { shiftKey: true });
+        fire(s.surface, "pointerup", 80, 40, { shiftKey: true });
+        return { area, click: picked(), commits: log.commits.length };
+        """,
+    )
+    # the area takes the far triangle only; a Shift + click on the first one then adds it
+    assert shown == {"area": ["b"], "click": ["a", "b"], "commits": 0}

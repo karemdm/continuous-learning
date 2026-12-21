@@ -362,3 +362,22 @@ def test_shift_and_a_drag_on_empty_space_adds_the_boxes_whole_inside_the_area_wi
     assert shown["both"] == {"picked": ["b1", "b2"], "last": None}
     assert shown["corner"] is True  # Shift and a click still starts a box with two clicks
     assert shown["commits"] == 0
+
+
+@needs_node
+def test_shift_and_a_drag_that_starts_on_a_box_draws_the_area_and_never_moves_the_box():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + TWO
+        + """
+        const s = make([CAT, DOG]);
+        shape(s, "b1").dispatchEvent(ev("pointerdown", 30, 30, { shiftKey: true }));
+        s.surface.dispatchEvent(ev("pointermove", 190, 190, { shiftKey: true }));
+        const area = !s.draft.hidden && s.draft.classList.contains("is-area");
+        s.surface.dispatchEvent(ev("pointerup", 190, 190, { shiftKey: true }));
+        return { area, picked: picked(s), commits: log.commits.length };
+        """,
+    )
+    # on a dense image every point is inside a box: the area starts there too, and the cat box is not moved
+    assert shown == {"area": True, "picked": ["b2"], "commits": 0}
