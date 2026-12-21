@@ -191,3 +191,32 @@ def test_the_tooltip_is_a_floating_panel_in_the_style_sheet():
     rule = css[css.index(".tooltip {") :]
     assert "position: fixed;" in rule and "background: var(--float-bg);" in rule
     assert ".tooltip[hidden] { display: none; }" in css
+
+
+@needs_node
+def test_the_tooltip_goes_away_when_its_control_is_removed_or_a_dialog_opens_over_it():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const removed = control("Actions of the project");
+        fire(removed, "focusin");
+        const before = visible();
+        removed.remove();
+        await wait(260);
+        const afterRemoved = visible();
+        const covered = control("Download the weights of this model");
+        mod.showTip(covered);
+        const dialog = document.createElement("dialog");
+        dialog.setAttribute("open", "");
+        document.body.append(dialog);
+        await wait(260);
+        return { before, afterRemoved, afterDialog: visible(), title: covered.getAttribute("title") };
+        """,
+    )
+    assert shown == {
+        "before": True,
+        "afterRemoved": False,
+        "afterDialog": False,
+        "title": "Download the weights of this model",
+    }

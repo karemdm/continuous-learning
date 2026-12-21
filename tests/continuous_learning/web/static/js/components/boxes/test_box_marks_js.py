@@ -251,3 +251,19 @@ def test_mark_complete_with_only_likely_suggestions_left_asks_then_accepts_them_
     assert toast == ["ui.boxes.complete.pending.shown"] and no_dialog and mixed == []
     assert asked == ["ui.boxes.complete.rest.title", []]
     assert accepted == [2] and "change" in calls
+
+
+@needs_node
+def test_a_settled_conflict_reads_the_counts_again_for_what_the_other_tab_changed():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const s = make({ summaryTimer: null });
+        mod.showKept(s, "i1");
+        const timer = s.summaryTimer;
+        window.clearTimeout(timer);
+        return { scheduled: timer !== null && typeof timer !== "function" };
+        """,
+    )
+    assert shown == {"scheduled": True}

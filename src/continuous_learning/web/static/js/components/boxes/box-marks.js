@@ -383,6 +383,14 @@ export function saved(s, imageId, state) {
     readIssues(s, imageId);  // the geometry checks read the label as saved
   }
   countLater(s);
+  summaryLater(s);
+}
+
+/**
+ * Read the counts (classes, progress, review) again a moment from now, after the last change.
+ * @param {Object} s - the state of the screen (`createState`).
+ */
+function summaryLater(s) {
   window.clearTimeout(s.summaryTimer);
   s.summaryTimer = window.setTimeout(() => refreshSummary(s), SUMMARY_DELAY_MS);
 }
@@ -452,11 +460,13 @@ export function askConflict(s, imageId, theirs, mine) {
 }
 
 /**
- * Draw the image again from the session after a conflict was settled, when it is still the one on screen.
+ * Draw the image again from the session after a conflict was settled, when it is still the one on screen, and read
+ * the counts again (the other tab changed them, and what this tab kept changes them once more).
  * @param {Object} s - the state of the screen (`createState`).
  * @param {string} imageId - the image.
  */
 export function showKept(s, imageId) {
+  summaryLater(s);
   if (s.queue.current()?.id === imageId) {
     s.editor.setBoxes(s.session.state(imageId).boxes, s.session.seen(imageId));
     paintShapes(s);
