@@ -6,13 +6,10 @@ from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.runner import project_options, run_command
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.errors_ml import FamilyNotOfType
+from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.ml.catalog.families import TEST_PREFIX
 
 DEFAULT_TYPE = "classification"
-TRAINED_FAMILIES = {  # boxes and shapes learn through a training job (``POST .../train``), with a family
-    "detection": ("det-matching-ntt", "tiny-vits14"),
-    "segmentation": ("ins-matching-ntt", "tiny-vits14"),
-}
 FINETUNE = "finetune"  # the approach of a family that trains (``POST .../train``)
 FAMILY_HELP = (
     "family id; classification: a memory family (learn) or a fine-tuning family (train); anomaly: an "
@@ -33,9 +30,10 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         help="run a learn round on the labeled images of a project",
         description=(
             "Learn from the examples of a type. It adds a version; it never makes one current. "
-            "Boxes (detection) and shapes (segmentation) learn with a family, by default the smallest "
-            "one that matches by example. Classification and anomaly learn with their default family "
-            "unless --family names one; a fine-tuning family of classification trains."
+            "Boxes (detection) and shapes (segmentation) train a family, by default the one that matches "
+            "by example, in the variant the server picks for the device. Classification and anomaly learn "
+            "with their default family unless --family names one; a fine-tuning family of classification "
+            "trains."
         ),
     )
     learn.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
@@ -101,19 +99,18 @@ def learn_request(transport: Transport, args: argparse.Namespace) -> tuple[str, 
         args: the parsed options.
 
     Returns:
-        ``train`` or ``learn`` and the ``family`` and ``variant`` to send (none when the type keeps its
-        default). Boxes and shapes always train; a fine-tuning family of another type trains too.
+        ``train`` or ``learn`` and the ``family`` and ``variant`` to send (none when the type keeps the
+        default of the server). Boxes and shapes always train; a fine-tuning family of another type trains
+        too.
 
     Raises:
         FamilyNotOfType: if ``--family`` is not a family of the type.
     """
     if args.family is None:
-        if args.type in TRAINED_FAMILIES:
-            family, variant = TRAINED_FAMILIES[args.type]
-            return "train", {"family": family, "variant": args.variant or variant}
-        return "learn", {} if args.variant is None else {"variant": args.variant}
+        chosen = {} if args.variant is None else {"variant": args.variant}
+        return ("train" if args.type in OBJECT_TYPES else "learn"), chosen
     found = family_of(transport, args.type, args.family)
-    trains = args.type in TRAINED_FAMILIES or found.get("approach") == FINETUNE
+    trains = args.type in OBJECT_TYPES or found.get("approach") == FINETUNE
     body: dict[str, object] = {"family": args.family}
     if args.variant is not None:
         body["variant"] = args.variant

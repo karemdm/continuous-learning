@@ -61,7 +61,6 @@ ANOMALY = "anomaly"
 
 
 # One annotation type of polygons and masks, one object each; instance or semantic is the output of the model
-# (the same id as ``segmentation_merge.SEGMENTATION``)
 SEGMENTATION = "segmentation"
 
 
