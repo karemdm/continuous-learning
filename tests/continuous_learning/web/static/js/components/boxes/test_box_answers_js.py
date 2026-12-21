@@ -21,6 +21,7 @@ const s = {
   session: { state: () => ({ complete: flags.complete, rev: 4, rejected: [] }) },
   editor: {
     selected: () => flags.selected,
+    selectedIds: () => (flags.selected ? [flags.selected.id] : []),
     select: (id) => { calls.push(["select", id]); flags.selected = id; },
     deleteSelected: () => calls.push(["deleteSelected"]),
   },
@@ -52,6 +53,23 @@ def test_selecting_a_suggestion_deselects_the_box_while_a_box_row_selects_the_bo
         """,
     )
     assert shown == [["select", "box1"], ["select", None], ["review.select", "sug1", True]]
+
+
+@needs_node
+def test_ctrl_or_shift_on_a_box_row_extends_the_selection_and_a_suggestion_row_never_does():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        s.editor.toggle = (id) => calls.push(["toggle", id]);
+        s.editor.extendTo = (id) => calls.push(["extendTo", id]);
+        mod.selectShape(s, "box1", false, "toggle");
+        mod.selectShape(s, "box2", false, "range");
+        mod.selectShape(s, "sug1", true, "toggle");
+        return calls;
+        """,
+    )
+    assert shown == [["toggle", "box1"], ["extendTo", "box2"], ["review.select", "sug1", True]]
 
 
 @needs_node

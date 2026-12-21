@@ -3,7 +3,7 @@
  * @module components/boxes/box-editor-api
  */
 
-import { clampBox, cycleIndex, nextBoxId, resizeBox } from "./box-geometry.js";
+import { clampBox, cycleIndex, groupShift, nextBoxId, resizeBox, shiftBox } from "./box-geometry.js";
 import { DUPLICATE_SHIFT, NEW_BOX_SHARE, minH, minW } from "./box-editor-state.js";
 import { withFlag } from "../object-flags.js";
 import { describe, detailText, paintHover, render, showCorner, sizeText } from "./box-editor-view.js";
@@ -19,7 +19,8 @@ function setImage(s, width, height) {
 }
 
 /**
- * Show the boxes of an image (after loading it, an undo or a redo); the selection stays when its box does.
+ * Show the boxes of an image (after loading it, an undo or a redo); the selected boxes that are still there stay
+ * selected.
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @param {Object[]} next - the boxes `{id, class_id, bbox, source}`.
  * @param {Iterable<string>} [seen] - ids used before on this image (new ids never take them again).
@@ -27,8 +28,9 @@ function setImage(s, width, height) {
 function setBoxes(s, next, seen = []) {
   s.boxes = next.map((box) => ({ ...box, bbox: [...box.bbox] }));
   s.taken = new Set([...seen, ...s.boxes.map((box) => box.id)]);
-  if (!s.boxes.some((box) => box.id === s.selectedId)) {
-    s.selectedId = null;
+  s.group = new Set(s.boxes.filter((box) => s.group.has(box.id)).map((box) => box.id));
+  if (!s.group.has(s.selectedId)) {
+    s.selectedId = [...s.group].at(-1) ?? null;
   }
   s.gesture = null;
   s.draft.hidden = true;
@@ -45,12 +47,79 @@ function listBoxes(s) {
 }
 
 /**
- * Give the selected box.
+ * Give the selected box when it is the only one selected.
  * @param {Object} s - the state of the editor (`createEditorState`).
- * @returns {Object|null} the box, or null.
+ * @returns {Object|null} the box, or null (no box, or several, are selected).
  */
 function selectedBox(s) {
-  return s.boxes.find((box) => box.id === s.selectedId) ?? null;
+  return s.group.size > 1 ? null : s.boxes.find((box) => box.id === s.selectedId) ?? null;
+}
+
+/**
+ * Add a box to the selection, or take it out (Shift or Ctrl and a click, on the image or in the Shapes list).
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {string} id - the box id.
+ */
+export function toggle(s, id) {
+  if (!s.boxes.some((box) => box.id === id)) {
+    return;
+  }
+  if (s.group.has(id)) {
+    s.group.delete(id);
+    s.selectedId = s.selectedId === id ? selectedIds(s).at(-1) ?? null : s.selectedId;
+  } else {
+    s.group.add(id);
+    s.selectedId = id;
+  }
+  render(s);
+  tell(s);
+}
+
+/**
+ * Add to the selection every box from the selected one to another, in the order of the list (Shift and a click on
+ * a row of the Shapes list).
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {string} id - the box the range ends at.
+ */
+function extendTo(s, id) {
+  const from = s.boxes.findIndex((box) => box.id === s.selectedId);
+  const to = s.boxes.findIndex((box) => box.id === id);
+  if (from === -1 || to === -1) {
+    select(s, id);
+    return;
+  }
+  for (const box of s.boxes.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+    s.group.add(box.id);
+  }
+  s.selectedId = id;
+  render(s);
+  tell(s);
+}
+
+/**
+ * Select every box of the image that is shown (Ctrl+A).
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @returns {boolean} true when there was a box to select.
+ */
+function selectAll(s) {
+  const ids = s.boxes.filter((box) => !s.hiddenIds.has(box.id)).map((box) => box.id);
+  if (ids.length === 0) {
+    return false;
+  }
+  s.group = new Set(ids);
+  s.selectedId = ids.at(-1);
+  render(s);
+  tell(s);
+  return true;
+}
+
+/**
+ * Give the ids of the selected boxes, in the order of the list.
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @returns {string[]} the ids (empty when nothing is selected).
+ */
+export function selectedIds(s) {
+  return s.boxes.filter((box) => s.group.has(box.id)).map((box) => box.id);
 }
 
 /**
@@ -117,20 +186,19 @@ function setPeek(s, on) {
 }
 
 /**
- * Move the selected box by some pixels of the image (arrow keys).
+ * Move the selected boxes together by some pixels of the image (arrow keys); the group stops at the edge.
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @param {number} dx - pixels to the right.
  * @param {number} dy - pixels down.
  * @returns {boolean} true when a box moved.
  */
 function nudge(s, dx, dy) {
-  const box = s.boxes.find((item) => item.id === s.selectedId);
-  if (!box) {
+  const moving = s.boxes.filter((box) => s.group.has(box.id));
+  if (moving.length === 0) {
     return false;
   }
-  const [x, y, w, h] = box.bbox;
-  const bbox = [Math.min(1 - w, Math.max(0, x + dx / s.size.width)), Math.min(1 - h, Math.max(0, y + dy / s.size.height)), w, h];
-  commit(s, s.boxes.map((item) => (item.id === box.id ? { ...item, bbox } : item)), "move");
+  const [mx, my] = groupShift(moving.map((box) => box.bbox), dx / s.size.width, dy / s.size.height);
+  commit(s, s.boxes.map((item) => (s.group.has(item.id) ? { ...item, bbox: shiftBox(item.bbox, mx, my) } : item)), "move");
   return true;
 }
 
@@ -142,7 +210,7 @@ function nudge(s, dx, dy) {
  * @returns {boolean} true when a box changed.
  */
 function resizeBy(s, dw, dh) {
-  const box = s.boxes.find((item) => item.id === s.selectedId);
+  const box = selectedBox(s);
   if (!box) {
     return false;
   }
@@ -163,18 +231,18 @@ function addAtCentre(s, view) {
 }
 
 /**
- * Delete the selected box.
+ * Delete the selected boxes (one undoable change).
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @returns {boolean} true when a box was deleted.
  */
 function deleteSelected(s) {
-  if (s.selectedId === null) {
+  if (s.group.size === 0) {
     return false;
   }
-  const id = s.selectedId;
-  s.selectedId = null;
-  commit(s, s.boxes.filter((box) => box.id !== id), "delete");
-  s.onSelect(null);
+  const gone = s.group;
+  choose(s, null);
+  commit(s, s.boxes.filter((box) => !gone.has(box.id)), "delete");
+  tell(s);
   return true;
 }
 
@@ -204,9 +272,9 @@ function duplicate(s, id) {
   const [x, y, w, h] = box.bbox;
   const bbox = clampBox([Math.min(x + DUPLICATE_SHIFT, 1 - w), Math.min(y + DUPLICATE_SHIFT, 1 - h), w, h], minW(s), minH(s));
   const copy = { ...box, id: nextBoxId(s.taken), bbox, source: "human" };
-  s.selectedId = copy.id;
+  choose(s, copy.id);
   commit(s, [...s.boxes, copy], "add");
-  s.onSelect(copy.id);
+  tell(s);
   return true;
 }
 
@@ -219,8 +287,8 @@ function deleteAll(s) {
   if (s.boxes.length === 0) {
     return false;
   }
-  s.selectedId = null;
-  s.onSelect(null);
+  choose(s, null);
+  tell(s);
   commit(s, [], "delete");
   return true;
 }
@@ -231,25 +299,27 @@ function deleteAll(s) {
  * @param {string} id - the box id.
  */
 function deleteBox(s, id) {
+  const was = s.group.delete(id);
   if (s.selectedId === id) {
-    s.selectedId = null;
-    s.onSelect(null);
+    s.selectedId = selectedIds(s).at(-1) ?? null;
+  }
+  if (was) {
+    tell(s);
   }
   commit(s, s.boxes.filter((box) => box.id !== id), "delete");
 }
 
 /**
- * Give the selected box another class.
+ * Give the selected boxes another class (one undoable change).
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @param {string} classId - the class id.
  * @returns {boolean} true when a box changed.
  */
 function setClassOfSelected(s, classId) {
-  const box = s.boxes.find((item) => item.id === s.selectedId);
-  if (!box || box.class_id === classId) {
+  if (!s.boxes.some((item) => s.group.has(item.id) && item.class_id !== classId)) {
     return false;
   }
-  commit(s, s.boxes.map((item) => (item.id === box.id ? { ...item, class_id: classId } : item)), "class");
+  commit(s, s.boxes.map((item) => (s.group.has(item.id) ? { ...item, class_id: classId } : item)), "class");
   return true;
 }
 
@@ -326,6 +396,10 @@ export const EDITOR_API = {
   boxes: listBoxes,
   select,
   selected: selectedBox,
+  selectedIds,
+  toggle,
+  extendTo,
+  selectAll,
   setHover,
   setTool,
   tool: currentTool,
@@ -367,14 +441,32 @@ export function commit(s, next, kind) {
 }
 
 /**
- * Select a box (or none) and tell the screen.
+ * Select a box alone (or none) and tell the screen.
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @param {string|null} id - the box id.
  */
 export function select(s, id) {
-  s.selectedId = s.boxes.some((box) => box.id === id) ? id : null;
+  choose(s, s.boxes.some((box) => box.id === id) ? id : null);
   render(s);
-  s.onSelect(s.selectedId);
+  tell(s);
+}
+
+/**
+ * Make one box the whole selection (or none), without drawing.
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {string|null} id - the box id.
+ */
+export function choose(s, id) {
+  s.selectedId = id;
+  s.group = id === null ? new Set() : new Set([id]);
+}
+
+/**
+ * Tell the screen what is selected: the box when it is alone (null when none or several) and every selected id.
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ */
+export function tell(s) {
+  s.onSelect(s.group.size > 1 ? null : s.selectedId, selectedIds(s));
 }
 
 /**
@@ -388,7 +480,7 @@ export function add(s, bbox) {
     return;
   }
   const box = { id: nextBoxId(s.taken), class_id: item.id, bbox: clampBox(bbox, minW(s), minH(s)), source: "human" };
-  s.selectedId = box.id;
+  choose(s, box.id);
   commit(s, [...s.boxes, box], "add");
-  s.onSelect(s.selectedId);
+  tell(s);
 }

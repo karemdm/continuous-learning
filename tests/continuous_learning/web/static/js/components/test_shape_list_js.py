@@ -131,3 +131,33 @@ def test_an_empty_list_says_it_once_and_a_no_object_image_says_so():
     for lang in ("pt", "en"):
         words = texts(lang)
         assert all("(" not in words[f"ui.{kind}.shapes.empty_touch"] for kind in ("boxes", "shapes"))
+
+
+@needs_node
+def test_several_selected_rows_are_marked_counted_in_the_title_and_ctrl_or_shift_extend_the_selection():
+    shown = dom_run(
+        ("components", "shape-list.js"),
+        """
+        const words = (key, params = {}) => [key, ...Object.values(params)].join("|");
+        const noop = () => {};
+        const chosen = [];
+        const list = mod.createShapeList({ classOf: (id) => ({ id, name: "pedestrian", color: "#f00" }), describe: () => "a box", sizeOf: () => "",
+          onSelect: (...args) => chosen.push(args), onHover: noop, onDelete: noop, onPresent: noop, onDuplicate: noop, onFlag: noop, onVisibility: noop, words });
+        list.update([{ id: "a", class_id: "c1" }, { id: "b", class_id: "c1" }, { id: "c", class_id: "c1" }], ["a", "c"]);
+        const rows = [...list.element.querySelectorAll(".shape-row")];
+        const click = (row, extra) => row.dispatchEvent(Object.assign(new Event("click", { bubbles: true }), { ctrlKey: false, metaKey: false, shiftKey: false }, extra));
+        click(rows[1], { ctrlKey: true });
+        click(rows[1], { shiftKey: true });
+        click(rows[1], {});
+        return {
+          marked: rows.map((row) => row.getAttribute("aria-selected")),
+          title: list.element.querySelector(".shape-list-title").textContent,
+          multi: list.element.querySelector(".shape-list").getAttribute("aria-multiselectable"),
+          chosen,
+        };
+        """,
+    )
+    assert shown["marked"] == ["true", "false", "true"]
+    assert shown["title"] == "ui.boxes.shapes.count|3 · ui.boxes.shapes.selected|2"
+    assert shown["multi"] == "true"
+    assert shown["chosen"] == [["b", False, "toggle"], ["b", False, "range"], ["b", False, None]]

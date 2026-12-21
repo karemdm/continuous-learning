@@ -40,7 +40,10 @@ export function createEditorState({ host, onCommit, onSelect, onHover, currentCl
     hiddenIds: new Set(),
     isolatedClass: null,
     size: { width: 1, height: 1 },
+    /** The box with the handles (the last one chosen), or null. */
     selectedId: null,
+    /** The ids of every selected box: `selectedId` and the ones added with Shift or Ctrl. */
+    group: new Set(),
     hoverId: null,
     tool: "select",
     gesture: null,

@@ -144,3 +144,30 @@ export function resizeBox([x, y, w, h], handle, dx, dy, minW, minH) {
   }
   return [left, top, right - left, bottom - top];
 }
+
+/**
+ * Give the shift that moves several boxes together and keeps every one of them inside the image: the boxes keep
+ * their places relative to each other, so the group stops as a whole at the edge.
+ * @param {number[][]} bboxes - the boxes `[x, y, w, h]`, relative.
+ * @param {number} dx - the shift asked to the right, relative.
+ * @param {number} dy - the shift asked down, relative.
+ * @returns {number[]} `[dx, dy]`, held back where a box would leave the image.
+ */
+export function groupShift(bboxes, dx, dy) {
+  const left = Math.min(...bboxes.map(([x]) => x));
+  const top = Math.min(...bboxes.map(([, y]) => y));
+  const right = Math.max(...bboxes.map(([x, , w]) => x + w));
+  const bottom = Math.max(...bboxes.map(([, y, , h]) => y + h));
+  return [Math.min(1 - right, Math.max(-left, dx)), Math.min(1 - bottom, Math.max(-top, dy))];
+}
+
+/**
+ * Move a box.
+ * @param {number[]} bbox - `[x, y, w, h]`, relative.
+ * @param {number} dx - to the right, relative.
+ * @param {number} dy - down, relative.
+ * @returns {number[]} the box moved.
+ */
+export function shiftBox([x, y, w, h], dx, dy) {
+  return [x + dx, y + dy, w, h];
+}

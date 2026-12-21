@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
@@ -249,3 +250,84 @@ def test_moving_the_hover_redraws_only_the_two_boxes_that_changed_and_dims_the_r
     assert shown["first"] == [[False, True, False], [False, False, True], [True, False, True]]
     assert shown["second"] == [[False, False, True], [False, True, False], [True, False, True]]
     assert shown["last"] == [[False, False, False], [False, False, False], [True, False, False]]
+
+
+TWO = """
+const DOG = { id: "b2", class_id: "c1", bbox: [0.6, 0.6, 0.2, 0.2], source: "human" };
+const picked = (s) => s.shapes.querySelectorAll(".box-shape.is-selected").map((node) => node.dataset.box).sort();
+"""
+
+
+@needs_node
+def test_shift_or_ctrl_and_a_click_add_a_box_to_the_selection_or_take_it_out_with_either_tool():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + TWO
+        + """
+        const s = make([CAT, DOG]);
+        shape(s, "b1").dispatchEvent(ev("pointerdown", 30, 30));
+        s.surface.dispatchEvent(ev("pointerup", 30, 30));
+        shape(s, "b2").dispatchEvent(ev("pointerdown", 140, 140, { shiftKey: true }));
+        s.surface.dispatchEvent(ev("pointerup", 140, 140, { shiftKey: true }));
+        const both = { picked: picked(s), handles: s.shapes.querySelectorAll(".box-handle").length, last: log.selects.at(-1) };
+        shape(s, "b1").dispatchEvent(ev("pointerdown", 30, 30, { ctrlKey: true }));
+        s.surface.dispatchEvent(ev("pointerup", 30, 30, { ctrlKey: true }));
+        const one = { picked: picked(s), selected: s.selectedId };
+        s.surface.dispatchEvent(ev("pointerdown", 190, 10, { shiftKey: true }));
+        const kept = picked(s);
+        EDITOR_API.setTool(s, "box");
+        s.surface.dispatchEvent(ev("pointerdown", 30, 30, { shiftKey: true }));
+        s.surface.dispatchEvent(ev("pointerup", 30, 30, { shiftKey: true }));
+        return { both, one, kept, box: picked(s), commits: log.commits.length };
+        """,
+    )
+    # several selected show no handle: a handle would seem to resize them all
+    assert shown["both"] == {"picked": ["b1", "b2"], "handles": 0, "last": None}
+    assert shown["one"] == {"picked": ["b2"], "selected": "b2"}
+    assert shown["kept"] == ["b2"]  # Shift on empty space keeps the selection
+    assert shown["box"] == ["b1", "b2"]
+    assert shown["commits"] == 0
+
+
+@needs_node
+def test_dragging_one_of_several_selected_boxes_moves_them_all_as_one_change_stopping_at_the_edge():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + TWO
+        + """
+        const s = make([CAT, DOG]);
+        EDITOR_API.selectAll(s);
+        shape(s, "b1").dispatchEvent(ev("pointerdown", 30, 30));
+        s.surface.dispatchEvent(ev("pointermove", 500, 30));
+        const live = [shape(s, "b1").style.left, shape(s, "b2").style.left];
+        s.surface.dispatchEvent(ev("pointerup", 500, 30));
+        return {
+          live,
+          commits: log.commits.map((c) => [c.kind, c.boxes.map((box) => round(box.bbox))]),
+          picked: picked(s),
+        };
+        """,
+    )
+    # the box on the right stops at the edge, and the other one keeps its distance
+    assert [round(float(v.rstrip("%"))) for v in shown["live"]] == [30, 80]
+    assert shown["commits"] == [["move", [[0.3, 0.1, 0.4, 0.4], [0.8, 0.6, 0.2, 0.2]]]]
+    assert shown["picked"] == ["b1", "b2"]
+
+
+@needs_node
+def test_a_click_on_one_of_several_selected_boxes_keeps_that_one_alone():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + TWO
+        + """
+        const s = make([CAT, DOG]);
+        EDITOR_API.selectAll(s);
+        shape(s, "b2").dispatchEvent(ev("pointerdown", 140, 140));
+        s.surface.dispatchEvent(ev("pointerup", 140, 140));
+        return { picked: picked(s), handles: s.shapes.querySelectorAll(".box-handle").length, commits: log.commits.length };
+        """,
+    )
+    assert shown == {"picked": ["b2"], "handles": 8, "commits": 0}

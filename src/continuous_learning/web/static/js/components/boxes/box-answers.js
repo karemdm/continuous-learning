@@ -20,24 +20,30 @@ import { rejectedRows } from "./box-strip.js";
  * @param {Object} s - the state of the screen (`createState`).
  * @param {string} id - the id of the box or of the suggestion.
  * @param {boolean} guess - true for a suggestion.
+ * @param {"toggle"|"range"|null} [extend] - add the box to the selection (`toggle` also takes it out), or every box
+ *   from the selected one to it (`range`); a suggestion is always selected alone.
  */
-export function selectShape(s, id, guess) {
+export function selectShape(s, id, guess, extend = null) {
+  if (!guess && extend !== null && s.editor.toggle) {
+    s.editor[extend === "range" ? "extendTo" : "toggle"](id);
+    return;
+  }
   if (!guess) {
     s.editor.select(id);
     return;
   }
-  if (s.editor.selected()) {
+  if (s.editor.selectedIds().length > 0) {
     s.editor.select(null);
   }
   s.review.select(id, true);
 }
 
 /**
- * Delete the selected box, or reject the selected suggestion when no box is selected (Delete, "Delete box").
+ * Delete the selected boxes, or reject the selected suggestion when no box is selected (Delete, "Delete box").
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function deleteSelection(s) {
-  if (s.editor.selected()) {
+  if (s.editor.selectedIds().length > 0) {
     s.editor.deleteSelected();
   } else if (s.review.active()) {
     answerSuggestion(s, true);

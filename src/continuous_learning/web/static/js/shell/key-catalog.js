@@ -103,6 +103,7 @@ export const LABEL_PAGE_KEYS = [
   fixed("box.nudge", "← ↑ → ↓", "ui.boxes.keys.nudge", { codes: ARROWS, shift: null }),
   fixed("box.resize", "Ctrl / ⌘ + ← ↑ → ↓", "ui.boxes.keys.resize", { codes: ARROWS, shift: null, mod: true }),
   fixed("box.delete", "Delete", "ui.boxes.keys.delete", { codes: ["Delete", "Backspace"] }),
+  fixed("box.select_all", "Ctrl / ⌘ + A", "ui.boxes.keys.select_all", { codes: ["KeyA"], mod: true }),
   fixed("box.redo", "Ctrl / ⌘ + Shift + Z", "ui.boxes.keys.redo", { codes: ["KeyZ"], shift: true, mod: true }),
   fixed("box.redo_y", "Ctrl / ⌘ + Y", "ui.boxes.keys.redo", { codes: ["KeyY"], shift: null, mod: true }),
   fixed("box.fill", "O", "ui.boxes.keys.fill", { codes: ["KeyO"] }),

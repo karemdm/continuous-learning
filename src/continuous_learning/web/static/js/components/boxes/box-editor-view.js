@@ -101,8 +101,10 @@ export function dropStroke(s) {
   s.gesture = null;
   s.draft.hidden = true;
   s.readout.hidden = true;
-  if (was.node) {
-    place(was.node, was.origin);
+  for (const item of was.moving ?? [was]) {
+    if (item.node) {
+      place(item.node, item.origin);
+    }
   }
 }
 
@@ -113,7 +115,7 @@ export function dropStroke(s) {
  * @returns {boolean} true to dim it (a selected or hovered box never is).
  */
 function isDimmed(s, box) {
-  if (box.id === s.selectedId || box.id === s.hoverId) {
+  if (s.group.has(box.id) || box.id === s.hoverId) {
     return false;
   }
   return s.hoverId !== null || (s.isolatedClass !== null && box.class_id !== s.isolatedClass);
@@ -121,7 +123,8 @@ function isDimmed(s, box) {
 
 /**
  * Build the element of one box: its outline, its chip (unless the box is small and neither selected nor hovered) and,
- * when it is selected with the select tool, its handles.
+ * when it is the only box selected with the select tool, its handles (with several selected a handle would seem to
+ * resize them all, so none is drawn: a drag moves the group).
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @param {{id: string, class_id: string, bbox: number[], source: string}} box - the box.
  * @param {DOMRect} rect - the frame of the layer on screen.
@@ -129,7 +132,7 @@ function isDimmed(s, box) {
  */
 function shapeNode(s, box, rect) {
   const item = s.classOf(box.class_id);
-  const selected = box.id === s.selectedId;
+  const selected = s.group.has(box.id);
   const hovered = box.id === s.hoverId;
   const node = el("div", {
     class: "box-shape",
@@ -154,7 +157,7 @@ function shapeNode(s, box, rect) {
     }
     node.append(label);
   }
-  if (selected && s.tool === "select") {
+  if (selected && s.group.size === 1 && s.tool === "select") {
     node.append(...handlesFor(screenW, screenH, window.matchMedia(COARSE).matches).map((handle) => el("span", { class: "box-handle", "data-handle": handle, "aria-hidden": "true" })));
   }
   return node;

@@ -6,8 +6,8 @@
 import { toImage } from "../../shell/dom.js";
 import { boxesUnder, boxToolClick, clickTarget, pressTarget } from "../box-pick.js";
 import { CLICK_PX } from "../label/label-config.js";
-import { TAP_TOUCH_PX, pickHandle, resizeBox } from "./box-geometry.js";
-import { add, commit, select } from "./box-editor-api.js";
+import { TAP_TOUCH_PX, groupShift, pickHandle, resizeBox, shiftBox } from "./box-geometry.js";
+import { add, commit, select, toggle } from "./box-editor-api.js";
 import { minH, minW, place, spanned } from "./box-editor-state.js";
 import { dropStroke, paintHover, render, showCorner, showReadout } from "./box-editor-view.js";
 
@@ -22,6 +22,38 @@ export function wirePointer(s) {
   s.surface.addEventListener("pointercancel", (event) => onFinish(s, event));
   s.surface.addEventListener("pointerleave", () => onLeave(s));
   s.surface.addEventListener("dblclick", (event) => onDblclick(s, event));
+}
+
+/**
+ * Tell whether a press adds a box to the selection or takes it out: Shift, Ctrl or Command is held.
+ * @param {PointerEvent} event - the press.
+ * @returns {boolean} true with one of those keys.
+ */
+function addsToSelection(event) {
+  return event.shiftKey || event.ctrlKey || event.metaKey;
+}
+
+/**
+ * Start moving the box a press took: the whole selection when the box is one of several selected, else the box alone
+ * (selected first).
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {PointerEvent} event - the press.
+ * @param {string} picked - the id of the box under the pointer.
+ * @param {string[]} under - the ids of the boxes under the pointer, smallest first.
+ * @param {{x: number, y: number}} at - the press, relative.
+ */
+function startMove(s, event, picked, under, at) {
+  const before = s.selectedId;
+  const keep = s.group.size > 1 && s.group.has(picked);  // a press on one of several selected boxes moves them all
+  if (!keep && picked !== s.selectedId) {
+    select(s, picked);
+  }
+  const moving = s.boxes.filter((box) => s.group.has(box.id)).map((box) => ({
+    id: box.id,
+    origin: [...box.bbox],
+    node: s.shapes.querySelector(`[data-box="${CSS.escape(box.id)}"]`),
+  }));
+  s.gesture = { kind: "move", under, before, keep, picked, moving, touch: event.pointerType === "touch", start: at, startX: event.clientX, startY: event.clientY, shift: [0, 0], bbox: null };
 }
 
 /**
@@ -53,12 +85,18 @@ function onPress(s, event) {
     event.stopPropagation();
     s.surface.setPointerCapture(event.pointerId);
     // the boxes take no pointer with this tool, so the ones under a click are found by geometry
-    s.gesture = { kind: "draw", start: s.corner ?? at, down: at, touch, startX: event.clientX, startY: event.clientY, bbox: s.corner === null ? null : spanned(s.corner, at), under: boxesUnder(reachable, at), before: s.selectedId };
+    s.gesture = { kind: "draw", start: s.corner ?? at, down: at, touch, startX: event.clientX, startY: event.clientY, bbox: s.corner === null ? null : spanned(s.corner, at), under: boxesUnder(reachable, at), before: s.selectedId, adds: addsToSelection(event) };
     return;
   }
   const under = event.target.closest?.("[data-box]") ? boxesUnder(reachable, at) : [];
   const picked = pressTarget(under, s.selectedId);
-  if (handle && s.selectedId !== null) {
+  if (addsToSelection(event) && under.length > 0) {
+    event.stopPropagation();
+    s.surface.setPointerCapture(event.pointerId);
+    s.gesture = { kind: "toggle", id: under[0], touch, startX: event.clientX, startY: event.clientY };
+    return;
+  }
+  if (handle && s.selectedId !== null && s.group.size === 1) {
     event.stopPropagation();
     s.surface.setPointerCapture(event.pointerId);
     const box = s.boxes.find((item) => item.id === s.selectedId);
@@ -68,15 +106,10 @@ function onPress(s, event) {
   if (picked !== null) {
     event.stopPropagation();
     s.surface.setPointerCapture(event.pointerId);
-    const before = s.selectedId;
-    if (picked !== s.selectedId) {
-      select(s, picked);
-    }
-    const box = s.boxes.find((item) => item.id === picked);
-    s.gesture = { kind: "move", under, before, touch, start: at, startX: event.clientX, startY: event.clientY, origin: [...box.bbox], bbox: [...box.bbox], node: s.shapes.querySelector(`[data-box="${CSS.escape(box.id)}"]`) };
+    startMove(s, event, picked, under, at);
     return;
   }
-  if (s.selectedId !== null) {
+  if (s.selectedId !== null && !addsToSelection(event)) {
     select(s, null);  // a click on empty space deselects; the canvas may still pan when zoomed
   }
 }
@@ -104,6 +137,9 @@ function onMove(s, event) {
     }
     return;
   }
+  if (s.gesture.kind === "toggle") {
+    return;  // Shift or Ctrl and a click: the box goes in or out of the selection when the pointer goes up
+  }
   const at = toImage(s.surface, event);
   if (s.gesture.touch && s.gesture.kind === "draw" && s.corner !== null && Math.hypot(event.clientX - s.gesture.startX, event.clientY - s.gesture.startY) >= TAP_TOUCH_PX) {
     s.gesture.start = s.gesture.down;  // a drag after a stray tap draws from where the finger went down
@@ -119,9 +155,14 @@ function onMove(s, event) {
     place(s.draft, s.gesture.bbox);
     showReadout(s, s.gesture.bbox);
   } else if (s.gesture.kind === "move") {
-    const [, , w, h] = s.gesture.origin;
-    s.gesture.bbox = [Math.min(1 - w, Math.max(0, s.gesture.origin[0] + dx)), Math.min(1 - h, Math.max(0, s.gesture.origin[1] + dy)), w, h];
-    place(s.gesture.node, s.gesture.bbox);
+    const { moving } = s.gesture;
+    s.gesture.shift = groupShift(moving.map((item) => item.origin), dx, dy);
+    s.gesture.bbox = shiftBox(moving[0].origin, ...s.gesture.shift);
+    for (const item of moving) {
+      if (item.node) {
+        place(item.node, shiftBox(item.origin, ...s.gesture.shift));  // a hidden box moves with the others, unseen
+      }
+    }
   } else {
     s.gesture.bbox = resizeBox(s.gesture.origin, s.gesture.handle, dx, dy, minW(s), minH(s));
     place(s.gesture.node, s.gesture.bbox);
@@ -144,8 +185,18 @@ function onFinish(s, event) {
   s.draft.hidden = true;
   s.readout.hidden = true;
   const moved = Math.hypot(event.clientX - done.startX, event.clientY - done.startY) >= (done.touch ? TAP_TOUCH_PX : CLICK_PX);
+  if (done.kind === "toggle") {
+    if (event.type !== "pointercancel") {
+      toggle(s, done.id);
+    }
+    return;
+  }
   if (done.kind === "draw" && event.type !== "pointercancel" && !moved) {
     const click = boxToolClick({ corner: s.corner !== null, suggestion: s.corner === null && s.suggestionAt(done.down), box: (done.under ?? []).length > 0 });
+    if (click === "box" && done.adds) {
+      toggle(s, done.under[0]);  // Shift or Ctrl and a click on a box adds it to the selection, or takes it out
+      return;
+    }
     if (click === "suggestion") {
       s.pickSuggestion(done.down);  // a click on a suggestion selects it, as with the Select tool
       return;
@@ -169,6 +220,10 @@ function onFinish(s, event) {
   s.corner = null;
   showCorner(s, null);
   if (event.type !== "pointercancel" && !moved && done.kind === "move") {
+    if (done.keep) {
+      select(s, done.picked);  // a click on one of several selected boxes keeps that one alone
+      return;
+    }
     const next = clickTarget(done.under, done.before);
     if (next !== null && next !== s.selectedId) {
       select(s, next);  // a click on the selected box goes on to the next box under the pointer
@@ -185,8 +240,12 @@ function onFinish(s, event) {
     }
     return;
   }
-  const kind = done.kind;
-  commit(s, s.boxes.map((box) => (box.id === s.selectedId ? { ...box, bbox: done.bbox } : box)), kind);
+  if (done.kind === "move") {
+    const placed = new Map(done.moving.map((item) => [item.id, shiftBox(item.origin, ...done.shift)]));
+    commit(s, s.boxes.map((box) => (placed.has(box.id) ? { ...box, bbox: placed.get(box.id) } : box)), "move");
+    return;
+  }
+  commit(s, s.boxes.map((box) => (box.id === s.selectedId ? { ...box, bbox: done.bbox } : box)), done.kind);
 }
 
 /**
