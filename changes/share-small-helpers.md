@@ -1,0 +1,1 @@
+- The small helpers attempt, flipDetails and the chart table toggle are shared instead of copied between components.

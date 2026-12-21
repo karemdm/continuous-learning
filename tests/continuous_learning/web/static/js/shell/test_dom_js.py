@@ -122,3 +122,19 @@ return { plain, reduced: mod.reducedMotion(), asked };
 """,
     )
     assert seen == {"plain": False, "reduced": True, "asked": ["(prefers-reduced-motion: reduce)"]}
+
+
+@needs_node
+def test_flipdetails_shows_and_hides_the_details_and_says_so_on_the_button():
+    seen = dom_run(
+        MODULE,
+        """
+const more = mod.el("div", { hidden: true });
+const toggle = mod.el("button");
+mod.flipDetails(more, toggle);
+const opened = [more.hidden, toggle.getAttribute("aria-expanded")];
+mod.flipDetails(more, toggle);
+return { opened, closed: [more.hidden, toggle.getAttribute("aria-expanded")] };
+""",
+    )
+    assert seen == {"opened": [False, "true"], "closed": [True, "false"]}

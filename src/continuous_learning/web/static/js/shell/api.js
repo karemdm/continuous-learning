@@ -71,6 +71,23 @@ export function errorText(error) {
   return hasText(key) ? t(key, withReasonText(error.params)) : error.message;
 }
 
+/**
+ * Run a call and show a refusal of the API in a toast.
+ * @param {Function} call - the call to run.
+ * @returns {Promise<Object|null>} the answer, or null after a refusal (already shown); other errors are thrown.
+ */
+export async function attempt(call) {
+  try {
+    return await call();
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    showToast(errorText(error), { kind: "error" });
+    return null;
+  }
+}
+
 /** Codes of an error that trying again cannot fix: the project, the class or the image is gone. */
 const GONE_CODES = ["project_not_found", "class_not_found", "image_not_found"];
 

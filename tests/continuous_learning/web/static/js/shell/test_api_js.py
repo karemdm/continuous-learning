@@ -168,3 +168,20 @@ def test_reads_of_one_address_at_the_same_time_make_one_request_with_a_copy_each
         """,
     )
     assert shown == [["/api/x", "/api/y", "/api/x", "/api/x"], [1], False]
+
+
+@needs_node
+def test_attempt_shows_a_refusal_of_the_api_in_a_toast_and_lets_other_errors_through():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+next = reply(409, { detail: "Taken", code: "conflict", params: {} });
+const refused = await mod.attempt(() => mod.api("/api/x", { method: "POST", quiet: true }));
+const toast = toasts.children.length;
+const answered = await mod.attempt(async () => ({ ok: 1 }));
+const other = await caught(mod.attempt(async () => { throw new TypeError("bug"); }));
+return { refused, toast, answered, other: other?.name };
+""",
+    )
+    assert seen == {"refused": None, "toast": 1, "answered": {"ok": 1}, "other": "TypeError"}

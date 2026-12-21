@@ -10,6 +10,7 @@
 import { el, svg } from "../shell/dom.js";
 import { formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { toggleTable } from "./learning-curve.js";
 import { coverText, rightText, targetPercent } from "./likely-choice.js";
 
 const BOX = { width: 560, height: 240, left: 44, right: 16, top: 18, bottom: 30 };
@@ -191,17 +192,6 @@ function paintChart(c, width) {
   const layout = likelyLayout(c.found.curve, box, c.found.target?.target ?? null);
   c.root.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
   c.root.replaceChildren(...drawFrame(layout, box), ...drawMarks(layout, box, c.found));
-}
-
-/**
- * Show or hide the table of the chart.
- * @param {HTMLButtonElement} toggle - the button.
- * @param {HTMLElement} table - the table in its frame.
- */
-function toggleTable(toggle, table) {
-  table.hidden = !table.hidden;
-  toggle.setAttribute("aria-expanded", String(!table.hidden));
-  toggle.textContent = table.hidden ? t("ui.models.chart.table") : t("ui.models.chart.hide_table");
 }
 
 /**
