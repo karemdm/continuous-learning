@@ -1,8 +1,10 @@
 """Tests of queued_runs."""
 
+from continuous_learning.core.errors_jobs import JobNotFound
 from continuous_learning.core.job import Job
 from continuous_learning.web.api.models.queued_runs import (
     forget_attempt,
+    is_active,
     live_progress,
     old_attempts,
     place_in_line,
@@ -79,3 +81,20 @@ def test_a_running_learning_gives_its_count_time_left_and_whether_a_cancel_was_a
             "cancel_requested": True,
         }
     }
+
+
+class KnownJobs:
+    """Stands for the scheduler: knows some jobs and refuses the others as the cleared history does."""
+
+    def __init__(self, *jobs):
+        self.jobs = {item.id: item for item in jobs}
+
+    def get(self, job_id):
+        if job_id not in self.jobs:
+            raise JobNotFound(job_id)
+        return self.jobs[job_id]
+
+
+def test_a_job_is_active_while_queued_or_running_and_not_once_ended_or_forgotten():
+    scheduler = KnownJobs(job("j1"), job("j2", state="running"), job("j3", state="done"))
+    assert [is_active(scheduler, job_id) for job_id in ("j1", "j2", "j3", "j4")] == [True, True, False, False]

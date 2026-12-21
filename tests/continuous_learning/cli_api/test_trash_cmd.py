@@ -1,6 +1,7 @@
 import pytest
 
-from continuous_learning.cli import build_parser
+from continuous_learning.cli import build_parser, main
+from continuous_learning.cli_api import trash_cmd
 from continuous_learning.cli_api.trash_cmd import (
     list_text,
     list_trash,
@@ -52,3 +53,18 @@ def test_the_texts():
     assert list_text({"projects": []}) == "The trash is empty."
     assert restore_text({"id": "p0002", "name": "Flowers"}) == "Restored p0002  Flowers"
     assert purge_text(None) == "Deleted for good." and purge_text({"kind": "trash"}) == "Trash emptied."
+
+
+@pytest.mark.parametrize(
+    ("argv", "action", "formatter"),
+    [
+        (["trash", "list"], list_trash, list_text),
+        (["trash", "restore", COPY], restore_copy, restore_text),
+        (["trash", "purge", "--all"], purge_copy, purge_text),
+    ],
+)
+def test_each_action_runs_its_request_and_its_text(monkeypatch, argv, action, formatter):
+    chosen = []
+    monkeypatch.setattr(trash_cmd, "run_command", lambda args, run, text: chosen.append((run, text)) or 0)
+    assert main(argv) == 0
+    assert chosen == [(action, formatter)]
