@@ -163,6 +163,7 @@ def measure_answers(
     entries: dict[str, LabelEntry | None],
     groups: dict[str, str],
     examples: Collection[str],
+    classes: Sequence[str] = (),
 ) -> JsonObject:
     """Measure answers on the reference images (the ones that are in the evaluation).
 
@@ -171,6 +172,7 @@ def measure_answers(
         entries: image id to label index entry.
         groups: image id to near-duplicate group.
         examples: the images the version learned from.
+        classes: the classes of the version (each one is listed in the measure, see ``measure``).
 
     Returns:
         The measure of ``ml/measure/measure.py`` with ``without_answer``: reference images that got no answer,
@@ -191,7 +193,7 @@ def measure_answers(
         answered.append(str(answer["class"]))
         levels.append(str(answer["level"]))
         group_ids.append(groups.get(image_id, image_id))
-    result = measure(truth, answered, levels, group_ids)
+    result = measure(truth, answered, levels, group_ids, classes=classes)
     result["without_answer"] = reference_total - len(truth)
     result["similar_to_example"] = left_out
     return result

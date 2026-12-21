@@ -134,6 +134,13 @@ def test_a_class_below_the_floor_says_not_enough_data_and_keeps_the_counts():
     assert "accuracy" not in result and "macro_f1" not in result
 
 
+def test_a_class_of_the_model_with_no_reference_image_is_listed_and_withholds_the_headline():
+    result = measure(TRUTH, ANSWERED, LEVELS, SINGLES, classes=["a", "b", "c"])
+    assert result["status"] == NOT_ENOUGH_DATA and "macro_f1" not in result
+    assert [(item["class"], item["n"], item["enough"]) for item in result["classes"]][-1] == ("c", 0, False)
+    assert measure(TRUTH, ANSWERED, LEVELS, SINGLES, classes=["a", "b"])["status"] == MEASURED
+
+
 def test_without_reference_images_there_is_nothing_to_measure():
     result = measure([], [], [], [])
     assert result["status"] == NO_REFERENCE and result["n"] == 0 and result["classes"] == []

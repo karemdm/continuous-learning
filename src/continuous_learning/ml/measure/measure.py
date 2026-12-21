@@ -15,8 +15,9 @@ share counted on independent groups; for macro-F1 and balanced accuracy, which a
 bound used as an approximation [Estimate].
 
 The floor (``FLOOR_PER_CLASS``, 10 reference images per class) decides whether a number is shown: with fewer
-images in any class of the reference the measure says ``not_enough_data`` and keeps only the counts, and
-the per-class table marks the classes below the floor. ``n`` always goes with every number.
+images in any class of the reference, or a class of the model with no reference image at all, the measure
+says ``not_enough_data`` and keeps only the counts, and the per-class table marks the classes below the floor.
+``n`` always goes with every number.
 """
 
 import warnings
@@ -218,6 +219,7 @@ def measure(
     groups: Sequence[str],
     resamples: int = RESAMPLES,
     seed: int = SEED,
+    classes: Sequence[str] = (),
 ) -> JsonObject:
     """Measure the answers of a model against the reference classes.
 
@@ -228,20 +230,21 @@ def measure(
         groups: the near-duplicate group of each image.
         resamples: bootstrap resamples.
         seed: the seed of the resampling.
+        classes: the classes of the model: one with no reference image gets a row at 0, so the headline is
+            withheld as for a class under the floor.
 
     Returns:
         ``{source, status, n, floor, classes, ...}``: ``status`` is ``none`` without any reference image,
-        ``not_enough_data`` when a class of the reference has fewer than ``FLOOR_PER_CLASS`` images (only the
-        counts are then given) and ``measured`` otherwise, with ``accuracy``, ``macro_f1`` and
-        ``balanced_accuracy`` (each ``{value, low, high}``), ``likely`` (``likely_answers``), ``dont_know``
-        (how many), ``confusion`` (the ``classes`` of the matrix and its ``counts``: the truth in the rows,
-        the answer in the columns),
-        ``groups``,
-        ``resamples`` and ``seed``. ``classes`` lists every class of the reference with ``n``, ``enough``
-        and, when measured, its ``recall`` with interval.
+        ``not_enough_data`` when a class of the reference or of the model has fewer than ``FLOOR_PER_CLASS``
+        images (only the counts are then given) and ``measured`` otherwise, with ``accuracy``, ``macro_f1``
+        and ``balanced_accuracy`` (each ``{value, low, high}``), ``likely`` (``likely_answers``),
+        ``dont_know`` (how many), ``confusion`` (the ``classes`` of the matrix and its ``counts``: the truth
+        in the rows, the answer in the columns), ``groups``, ``resamples`` and ``seed``. ``classes`` lists
+        every class of the reference and of the model with ``n``, ``enough`` and, when measured, its
+        ``recall`` with interval.
     """
     count = len(truth)
-    names = sorted(set(truth))
+    names = sorted(set(truth) | set(classes))
     per_class_n = {name: sum(1 for item in truth if item == name) for name in names}
     rows: list[JsonObject] = [
         {"class": name, "n": per_class_n[name], "enough": per_class_n[name] >= FLOOR_PER_CLASS}

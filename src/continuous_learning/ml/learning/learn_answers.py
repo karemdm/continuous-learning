@@ -131,16 +131,17 @@ def measure_model(
         examples: the images the model learned from.
 
     Returns:
-        The measure (see ``ml/measure/measure.py``) with ``without_embedding``, the reference images that
-        could not be measured for lack of an embedding, and ``similar_to_example``, the reference images left
-        out because their near-duplicate group holds an example (``ml/core/groups.kept_apart``).
+        The measure (see ``ml/measure/measure.py``, every class of the model listed) with
+        ``without_embedding``, the reference images that could not be measured for lack of an embedding, and
+        ``similar_to_example``, the reference images left out because their near-duplicate group holds an
+        example (``ml/core/groups.kept_apart``).
     """
     kept, left_out = kept_apart(entries, examples, groups)
     rows, truth = reference_rows(ids, kept)
     answered = [model.classes[int(predictions.top[row])] for row in rows]
     levels = [predictions.level[row] for row in rows]
     group_ids = [groups.get(ids[row], ids[row]) for row in rows]
-    result = measure(truth, answered, levels, group_ids)
+    result = measure(truth, answered, levels, group_ids, classes=model.classes)
     result["without_embedding"] = reference_total - left_out - len(rows)
     result["similar_to_example"] = left_out
     return result

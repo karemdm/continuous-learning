@@ -39,6 +39,7 @@ from continuous_learning.ml.measure.boxes import (
     SOURCES,
     SUBSET_CAP,
     bootstrap_weights,
+    class_rows,
     groups_in,
     measure_classes,
     measured_images,
@@ -180,6 +181,7 @@ def measure_instance_masks(
     seed: int = SEED,
     max_detections: int = MAX_DETECTIONS,
     chosen_from: int | None = None,
+    classes: Sequence[str] = (),
 ) -> MaskMeasure:
     """Measure the predictions of an instance segmentation model against the reference masks.
 
@@ -196,6 +198,8 @@ def measure_instance_masks(
         max_detections: the most predictions kept per image and class.
         chosen_from: None picks the subset here; otherwise ``index`` is a subset ``choose_subset`` chose among
             that many reference images before they were predicted (see ``measured_images``).
+        classes: the classes the version learned: one with no reference mask gets a row with 0 masks, so the
+            headline is withheld as for a class under the floor.
 
     Returns:
         A ``MaskMeasure``. Its ``summary`` is ``{source, status, n, floor, classes, subset, ...}`` as in
@@ -214,10 +218,7 @@ def measure_instance_masks(
     found = match_masks(stream(used, load), max_detections, score_threshold=score_threshold)
     summary = summarize(found.classes)
     sizes = {row.label: (row.images, row.instances) for row in summary.classes}
-    rows: list[JsonObject] = [
-        {"class": label, "images": size[0], "instances": size[1], "enough": size[1] >= FLOOR_PER_CLASS}
-        for label, size in sizes.items()
-    ]
+    rows = class_rows(sizes, classes)
     total = sum(size[1] for size in sizes.values())
     result: JsonObject = {
         "source": source,
