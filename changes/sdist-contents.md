@@ -1,0 +1,1 @@
+- The source archive of a release holds the tests, docs, tools, changelog and constraints whatever the build tool version, and the release checks it.
