@@ -4394,6 +4394,7 @@
   "ui.check.leave": "Stop checking",
   "ui.check.hint": "C confirms the class; a number or a click changes it; Shift + M flags the image. Checks and flags never change what the model learns or measures.",
   "ui.check.checked": "Checked: {name}.",
+  "ui.check.undone": "Check undone: {name}.",
   "ui.check.not_saved": "The check was not saved.",
   "ui.check.empty": "No label waits for a check here.",
   "ui.check.end.one": "Done: 1 label checked here.",

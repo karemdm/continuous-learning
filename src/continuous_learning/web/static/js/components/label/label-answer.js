@@ -9,7 +9,7 @@ import { pushRecent } from "../../shell/recent-classes.js";
 import { showToast } from "../../shell/toast.js";
 import { openConflict } from "../conflict-dialog.js";
 import { DONT_KNOW } from "../provenance-chip.js";
-import { checkChanged, confirmCheck, isChecking } from "../label-check.js";
+import { bringBack, checkChanged, confirmCheck, isChecking, undoConfirm } from "../label-check.js";
 import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js";
 import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
 import { batchUndone, refreshSummary, scheduleSummary, shiftReview } from "./label-review.js";
@@ -380,6 +380,10 @@ export async function undo(s) {
     batchUndone(s, outcome);
     return;
   }
+  if (outcome.check) {
+    await undoConfirm(s, outcome.check);
+    return;
+  }
   if (outcome.status === "ok" && outcome.review) {
     const back = s.answered.get(outcome.imageId);
     s.answered.delete(outcome.imageId);
@@ -403,6 +407,7 @@ export async function undo(s) {
     if (back && s.filter.kind === "review" && outcome.classId === null && s.queue.indexOfId(outcome.imageId) === -1) {
       s.queue.restore({ ...back.image, label: null, suggestion: back.suggestion }, back.index ?? 0);
     }
+    bringBack(s, outcome.imageId);  // "Check labels": the class change checked it, so it left the walk
     s.queue.setLabel(outcome.imageId, outcome.classId === null ? null : { class_id: outcome.classId, source: outcome.label.source ?? "human", rev: outcome.label.rev });
     goTo(s, outcome.imageId);
     showToast(t("ui.label.undo.done"), { kind: "ok" });

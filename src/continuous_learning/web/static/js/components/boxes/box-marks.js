@@ -12,6 +12,7 @@ import { completeBlocker } from "../box-keys.js";
 import { openConflict } from "../conflict-dialog.js";
 import { countLater } from "../geometry-filter.js";
 import { readIssues } from "../geometry-strip.js";
+import { undoLastCheck } from "../label-check.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { keepCopy, noteSource, undoCopy } from "./box-copy.js";
 import { refreshSummary } from "./box-data.js";
@@ -263,6 +264,9 @@ export function travel(s, back) {
   if (back && image && s.review.canUndo(image.id)) {
     s.review.undo(image.id);  // the last write was an answer to a suggested box: the server takes it back
     return;
+  }
+  if (back && !(image && s.session.canUndo(image.id)) && undoLastCheck(s)) {
+    return;  // "Check labels": the image confirmed last is not checked any more and opens again
   }
   if (back && image && !s.session.canUndo(image.id) && s.markedId !== null) {
     const target = undoTarget(s);

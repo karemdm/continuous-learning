@@ -78,6 +78,7 @@ function fromStored(raw) {
  * @property {"accept"|"correct"|"reject"} [action] - the answer.
  * @property {string|null} [classId] - the class chosen instead, for `correct`.
  * @property {Array<{image_id: string, rev: number}>} [batch] - the images an "Accept as they are" wrote.
+ * @property {Object} [check] - a label confirmed in "Check labels" (the page takes the check back).
  */
 
 /**
@@ -88,6 +89,31 @@ function fromStored(raw) {
 function keepChange(state, change) {
   state.undoStack.push(change);
   state.undoStack.splice(0, Math.max(0, state.undoStack.length - UNDO_MAX));
+}
+
+/**
+ * Keep a label confirmed in "Check labels" on the undo stack, so Ctrl + Z takes the check back in its turn (the page
+ * takes it back; `takeChange` takes it off for the Undo of its message).
+ * @param {SessionState} state - the session.
+ * @param {Object} check - what the page needs to take it back.
+ */
+function keepCheck(state, check) {
+  state.redoStack.length = 0;
+  keepChange(state, { check });
+}
+
+/**
+ * Take a change off the undo stack wherever it is (the Undo of its message).
+ * @param {SessionState} state - the session.
+ * @param {Function} test - `(change) => boolean`, true for the change.
+ * @returns {boolean} true when it was still there (not undone yet).
+ */
+function takeChange(state, test) {
+  const at = state.undoStack.findIndex(test);
+  if (at >= 0) {
+    state.undoStack.splice(at, 1);
+  }
+  return at >= 0;
 }
 
 /**
@@ -303,6 +329,9 @@ async function undoLast(state) {
   if (last.batch) {
     return undoAccepted(state, last.batch);  // a batch is never redone: a new sample decides again
   }
+  if (last.check) {
+    return { status: "ok", check: last.check };  // the page takes the check back; a check is never redone
+  }
   const outcome = last.review ? await undoAnswer(state, last.imageId) : await writeLabel(state, last.imageId, last.before, false);
   if (outcome.status === "ok") {
     state.redoStack.push(last);
@@ -335,8 +364,8 @@ async function redoLast(state) {
  * @param {string} [options.type] - the annotation type whose labels are written.
  * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error) as writes run.
  * @param {Function} options.onSettled - called when the queue is empty again (the page refreshes its counts).
- * @returns {Object} the session: `load`, `cached`, `changes`, `remember`, `write`, `keepBatch`, `drop`, `undoBatch`,
- *   `undo`, `canUndo`, `redo` and `canRedo`.
+ * @returns {Object} the session: `load`, `cached`, `changes`, `remember`, `write`, `keepBatch`, `keepCheck`,
+ *   `takeCheck`, `drop`, `undoBatch`, `undo`, `canUndo`, `redo` and `canRedo`.
  */
 export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, onSettled }) {
   const state = { base: typePath(projectId, type), known: new Map(), undoStack: [], redoStack: [], tail: Promise.resolve(), pending: 0, changes: 0, onSave, onSettled };
@@ -405,6 +434,8 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
       redoStack.length = 0;
       keepChange(state, { batch: written });
     },
+    keepCheck: (check) => keepCheck(state, check),
+    takeCheck: (check) => takeChange(state, (change) => change.check === check),
     /**
      * Forget the labels kept of some images: they changed under the screen and are read again when opened.
      * @param {string[]} imageIds - the images.
@@ -420,12 +451,8 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
      * @returns {Promise<Object|null>} the outcome (see `undoAccepted`), or null when it was already undone.
      */
     undoBatch(written) {
-      const at = undoStack.findIndex((change) => change.batch === written);
-      if (at < 0) {
-        return Promise.resolve(null);
-      }
-      undoStack.splice(at, 1);
-      return enqueueJob(state, () => undoAccepted(state, written));
+      const kept = takeChange(state, (change) => change.batch === written);
+      return kept ? enqueueJob(state, () => undoAccepted(state, written)) : Promise.resolve(null);
     },
     canUndo: () => undoStack.length > 0,
     /**

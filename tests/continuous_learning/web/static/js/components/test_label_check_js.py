@@ -187,3 +187,59 @@ def test_stopping_the_walk_shows_the_labeled_images_at_the_image_on_screen():
         """,
     )
     assert shown == [[{"segment": "labeled", "level": None}, {"id": "c", "index": 2}]]
+
+
+@needs_node
+def test_ctrl_z_takes_back_the_confirms_last_first_and_a_confirm_undone_by_its_message_only_once():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        mod.enterCheck(s, "all");
+        await mod.confirmCheck(s);
+        await settle();
+        await mod.confirmCheck(s);
+        await settle();
+        const start = log.length;
+        const first = mod.undoLastCheck(s);
+        await settle();
+        const back = items.map((item) => item.id);
+        const second = mod.undoLastCheck(s);
+        await settle();
+        const undone = log.slice(start);
+        const done = s.check.done;
+        const third = mod.undoLastCheck(s);
+        await mod.confirmCheck(s);
+        await settle();
+        [...toasts.querySelectorAll("button")].find((b) => b.textContent === "ui.label.undo").click();
+        await settle();
+        return { first, second, third, back, undone, done, again: mod.undoLastCheck(s), end: items.map((item) => item.id) };
+        """,
+    )
+    assert shown["first"] is True and shown["back"] == ["b", "c"] and shown["second"] is True
+    assert shown["undone"] == ["checked/remove b", "show b", "checked/remove a", "show a"]
+    assert shown["done"] == 0
+    # nothing left; a confirm undone by the Undo of its message is not taken back again by Ctrl + Z
+    assert shown["third"] is False and shown["again"] is False and shown["end"] == ["a", "b", "c"]
+
+
+@needs_node
+def test_an_undone_class_change_brings_its_image_back_to_the_walk_but_not_to_a_new_walk():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        mod.enterCheck(s, "all");
+        await mod.checkChanged(s, items[0]);
+        await settle();
+        mod.bringBack(s, "a");
+        const back = items.map((item) => item.id);
+        await mod.checkChanged(s, items[0]);
+        await settle();
+        mod.enterCheck(s, "all");
+        mod.bringBack(s, "a");
+        return { back, toasts: toasts.textContent, other: items.map((item) => item.id) };
+        """,
+    )
+    assert shown["back"] == ["a", "b", "c"] and shown["toasts"] == ""
+    assert shown["other"] == ["b", "c"]
