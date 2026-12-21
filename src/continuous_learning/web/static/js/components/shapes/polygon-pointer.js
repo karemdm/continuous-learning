@@ -7,10 +7,40 @@ import { TAP_TOUCH_PX } from "../boxes/box-editor.js";
 import { clickTarget, pressTarget } from "../box-pick.js";
 import { CLICK_PX } from "../label/label-config.js";
 import { commit, edgeAt, place, select, startVertexDrag, tap, vertexAt } from "./polygon-edit.js";
-import { moveRings, moveVertices, ringsOf, shapesUnder, withRings, withVertex } from "./polygon-geometry.js";
+import { moveVertices, ringsOf, shapesUnder, withRings, withVertex } from "./polygon-geometry.js";
+import { movedGroup, toggle } from "./polygon-group.js";
 import { readVertexKey, vertexKey } from "./polygon-helpers.js";
 import { covers, placeAt, selectedPolygon, toImage, visible } from "./polygon-query.js";
 import { drawChips, drawDraft, drawHandles, drawShapes, paintHud, render, showSnap } from "./polygon-view.js";
+
+/**
+ * Tell whether a press adds a shape to the selection or takes it out: Shift, Ctrl or Command is held.
+ * @param {PointerEvent} event - the press.
+ * @returns {boolean} true with one of those keys.
+ */
+function addsToSelection(event) {
+  return event.shiftKey || event.ctrlKey || event.metaKey;
+}
+
+/**
+ * Start moving the shape a press took: every selected shape when it is one of several selected, else the shape alone
+ * (selected first). Only polygons move; a mask stays where it is.
+ * @param {Object} s - the state of the editor.
+ * @param {PointerEvent} event - the press.
+ * @param {string} target - the id of the shape under the pointer.
+ * @param {string[]} under - the ids of the shapes under the pointer, smallest first.
+ * @param {number[]} point - the press, relative.
+ */
+function startMove(s, event, target, under, point) {
+  const before = s.selectedId;
+  const keep = s.group.size > 1 && s.group.has(target);  // a press on one of several selected shapes moves them all
+  if (!keep && target !== s.selectedId) {
+    select(s, target);
+  }
+  const ids = new Set(s.group);
+  const polygon = s.shapes.some((shape) => ids.has(shape.id) && shape.kind === "polygon");
+  s.gesture = { kind: "move", under, before, keep, target, ids, alt: event.altKey, touch: event.pointerType === "touch", start: point, startX: event.clientX, startY: event.clientY, polygon, moved: false };
+}
 
 /**
  * Press on the surface: pick a vertex or an edge handle of the selected polygon, start a tap of the polygon tool, or
@@ -66,18 +96,19 @@ function onPointerDown(s, event) {
   }
   const under = shapesUnder(visible(s), { x: point[0], y: point[1] }, (shape, at) => covers(s, shape, at));
   const target = event.altKey ? clickTarget(under, s.selectedId) : pressTarget(under, s.selectedId);
+  if (addsToSelection(event) && under.length > 0) {
+    event.stopPropagation();
+    s.surface.setPointerCapture(event.pointerId);
+    s.gesture = { kind: "toggle", id: under[0], touch, startX: event.clientX, startY: event.clientY };
+    return;
+  }
   if (target !== null) {
     event.stopPropagation();
     s.surface.setPointerCapture(event.pointerId);
-    const before = s.selectedId;
-    if (target !== s.selectedId) {
-      select(s, target);
-    }
-    const shape = s.shapes.find((item) => item.id === target);
-    s.gesture = { kind: "move", under, before, alt: event.altKey, touch, start: point, startX: event.clientX, startY: event.clientY, polygon: shape.kind === "polygon", rings: null };
+    startMove(s, event, target, under, point);
     return;
   }
-  if (s.selectedId !== null) {
+  if (s.selectedId !== null && !addsToSelection(event)) {
     select(s, null);  // a click on empty space deselects; the canvas may still pan when zoomed
   }
 }
@@ -125,7 +156,7 @@ function onPointerMove(s, event) {
     return;
   }
   const moved = Math.hypot(event.clientX - s.gesture.startX, event.clientY - s.gesture.startY) >= (s.gesture.touch ? TAP_TOUCH_PX : CLICK_PX);
-  if (!moved || s.gesture.kind === "tap") {
+  if (!moved || s.gesture.kind === "tap" || s.gesture.kind === "toggle") {
     return;
   }
   if (s.gesture.kind === "vertex") {
@@ -145,11 +176,9 @@ function onPointerMove(s, event) {
     drawHandles(s);
     paintHud(s);
   } else if (s.gesture.kind === "move" && s.gesture.polygon) {
-    const shape = s.shapes.find((item) => item.id === s.selectedId);
-    s.gesture.origin ??= ringsOf(shape).map((ring) => ring.map((vertex) => [...vertex]));
     s.gesture.base ??= s.shapes;
-    s.gesture.rings = moveRings(s.gesture.origin, point[0] - s.gesture.start[0], point[1] - s.gesture.start[1]);
-    s.shapes = s.gesture.base.map((item) => (item.id === s.selectedId ? withRings(item, s.gesture.rings) : item));
+    s.gesture.moved = true;
+    s.shapes = movedGroup(s.gesture.base, s.gesture.ids, point[0] - s.gesture.start[0], point[1] - s.gesture.start[1]);
     drawShapes(s);
     drawChips(s);
     drawHandles(s);
@@ -170,6 +199,12 @@ function onPointerEnd(s, event) {
   s.gesture = null;
   const cancelled = event.type === "pointercancel";
   const moved = Math.hypot(event.clientX - done.startX, event.clientY - done.startY) >= (done.touch ? TAP_TOUCH_PX : CLICK_PX);
+  if (done.kind === "toggle") {
+    if (!cancelled) {
+      toggle(s, done.id);  // Shift or Ctrl and a click: the shape goes in or out of the selection
+    }
+    return;
+  }
   if (done.kind === "tap") {
     if (!cancelled && !(done.touch && moved)) {
       tap(s, done.start, event);
@@ -193,6 +228,10 @@ function onPointerEnd(s, event) {
     commit(s, s.shapes, "point");
     return;
   }
+  if (!cancelled && !moved && done.keep) {
+    select(s, done.target);  // a click on one of several selected shapes keeps that one alone
+    return;
+  }
   if (!cancelled && !moved) {
     const next = done.alt ? s.selectedId : clickTarget(done.under, done.before);
     if (next !== null && next !== s.selectedId) {
@@ -200,7 +239,7 @@ function onPointerEnd(s, event) {
     }
     return;
   }
-  if (cancelled || done.rings == null) {
+  if (cancelled || !done.moved) {
     if (done.base) {
       s.shapes = done.base;
     }

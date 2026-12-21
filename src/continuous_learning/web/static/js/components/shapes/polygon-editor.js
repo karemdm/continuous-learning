@@ -19,7 +19,9 @@
  * Shift+click picks more vertices, and a click on the hollow handle of an edge adds a vertex there. With `Cut` (`M`)
  * the next polygon becomes a hole of the selected one. A new vertex snaps to a vertex of another shape within 8 px
  * (16 px on touch), or to an edge with "Snap to edges"; Ctrl suspends snapping. Vertices stay on the image. With
- * `brush` and `eraser` the brush takes the pointer.
+ * `brush` and `eraser` the brush takes the pointer. Shift or Ctrl and a click on a shape (Select tool), a range of the
+ * Shapes list and Ctrl+A select several shapes (`polygon-group.js`): a drag, the arrows, Delete and the class keys
+ * then act on all of them as one change, and no vertex is shown.
  * @module components/shapes/polygon-editor
  */
 
@@ -36,7 +38,8 @@ import { createState } from "./polygon-state.js";
  * @param {HTMLElement} options.host - the `labels` layer of the canvas.
  * @param {Function} options.onCommit - called with the whole new list of shapes and the kind of change (`add`, `move`,
  *   `point`, `hole`, `delete`, `class`).
- * @param {Function} options.onSelect - called with the id of the selected shape, or null.
+ * @param {Function} options.onSelect - called with the id of the selected shape (null when none or several are
+ *   selected) and the ids of every selected shape.
  * @param {Function} options.onHover - called with the id of the shape under the pointer, or null.
  * @param {Function} options.currentClass - gives the class a new polygon takes (`{id, name, color}`), or null.
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
@@ -49,7 +52,7 @@ import { createState } from "./polygon-state.js";
  * @param {Function} [options.onNextReady] - called with true when the next image is encoded, false when it is not.
  * @param {Function} [options.onMaskRead] - called when the pixels of a stored mask are read (its row can count its pieces).
  * @returns {Object} the editor, with the methods of the box editor (`setImage`, `setBoxes`, `boxes`, `select`,
- *   `selected`, `setHover`, `setTool`, `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`,
+ *   `selected`, `selectedIds`, `toggle`, `extendTo`, `selectAll`, `setHover`, `setTool`, `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`,
  *   `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`, `deleteBox`, `setClassOfSelected`, `setFlag`, `cancel`, `walk`,
  *   `describe`, `sizeText`, `detailText`, `render`), the ones of polygons (`drawing`, `closeDraft`, `removeLastPoint`,
  *   `walkPoint`, `insertPoint`, `pickedPoints`, `mode`, `setMode`, `toggleMode`, `refresh`), the ones of masks

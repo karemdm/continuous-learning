@@ -316,3 +316,45 @@ def test_the_pan_tool_and_a_second_finger_leave_the_shapes_alone():
     assert shown["draft"] is None
     assert shown["fingers"] == 0
     assert shown["commits"] == 0
+
+
+@needs_node
+def test_shift_or_ctrl_and_a_click_select_several_shapes_and_a_drag_moves_them_all_as_one_change():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const far = tri("b", { points: [[0.6, 0.6], [0.9, 0.6], [0.9, 0.9]], bbox: [0.6, 0.6, 0.3, 0.3] });
+        const s = make([tri("a"), far]);
+        const picked = () => s.shapesGroup.querySelectorAll(".poly-shape.is-selected")
+          .map((n) => n.dataset.shape);
+        fire(s.surface, "pointerdown", 80, 40);
+        fire(s.surface, "pointerup", 80, 40);
+        fire(s.surface, "pointerdown", 170, 160, { shiftKey: true });
+        fire(s.surface, "pointerup", 170, 160, { shiftKey: true });
+        const both = { picked: picked(), handles: s.handles.children.length, told: log.selects.at(-1) };
+        fire(s.surface, "pointerdown", 80, 40);
+        fire(s.surface, "pointermove", 100, 40);
+        fire(s.surface, "pointerup", 100, 40);
+        const moved = log.commits.map((c) => [c.kind, c.shapes.map((shape) => round(shape.points)[0])]);
+        fire(s.surface, "pointerdown", 80, 40, { ctrlKey: true });
+        fire(s.surface, "pointerup", 80, 40, { ctrlKey: true });
+        const out = picked();
+        fire(s.surface, "pointerdown", 10, 190, { shiftKey: true });
+        fire(s.surface, "pointerup", 10, 190, { shiftKey: true });
+        const kept = picked();
+        fire(s.surface, "pointerdown", 80, 40, { shiftKey: true });
+        fire(s.surface, "pointerup", 80, 40, { shiftKey: true });
+        const again = picked();
+        fire(s.surface, "pointerdown", 190, 140);
+        fire(s.surface, "pointerup", 190, 140);
+        return { both, moved, out, kept, again, alone: picked(), handles: s.handles.children.length > 0 };
+        """,
+    )
+    assert shown["both"] == {"picked": ["a", "b"], "handles": 0, "told": None}
+    assert shown["moved"] == [["move", [[0.2, 0.1], [0.7, 0.6]]]]
+    assert shown["out"] == ["b"]
+    assert shown["kept"] == ["b"]  # Shift on empty space keeps the selection
+    assert shown["again"] == ["a", "b"]
+    assert shown["alone"] == ["b"]  # a click on one of several selected shapes keeps that one alone
+    assert shown["handles"] is True

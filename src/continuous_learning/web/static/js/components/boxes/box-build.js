@@ -132,7 +132,7 @@ export function buildEditor(s) {
   s.editor = s.shaped ? createPolygonEditor({
     host: s.canvas.layer("labels"),
     onCommit: (boxes, kind) => changed(s, boxes, kind),
-    onSelect: (id) => selectBox(s, id),
+    onSelect: (id, ids) => selectBox(s, id, ids),
     onHover: (id) => s.shapes.setHover(id),
     currentClass: () => s.byId.get(s.currentId) ?? null,
     classOf: (id) => s.byId.get(id),

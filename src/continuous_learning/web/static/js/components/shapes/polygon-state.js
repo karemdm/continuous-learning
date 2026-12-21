@@ -37,6 +37,8 @@ export function createState(options) {
     isolatedClass: null,
     size: { width: 1, height: 1 },
     selectedId: null,
+    /** The ids of every selected shape: `selectedId` and the ones added with Shift or Ctrl. */
+    group: new Set(),
     hoverId: null,
     tool: "select",
     mode: "add",

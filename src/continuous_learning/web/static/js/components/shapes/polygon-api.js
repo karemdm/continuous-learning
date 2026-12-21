@@ -8,7 +8,7 @@ import { nextBoxId } from "../boxes/box-editor.js";
 import { cycleIndex } from "../boxes/box-geometry.js";
 import { withFlag } from "../object-flags.js";
 import { DUPLICATE_SHIFT, NEW_SHARE } from "./polygon-config.js";
-import { changeRings, close, commit, copy, refresh, removeLastPoint, select, setMode } from "./polygon-edit.js";
+import { changeRings, close, commit, copy, only, refresh, removeLastPoint, select, setMode, tell } from "./polygon-edit.js";
 import {
   edgeMiddle,
   MIN_POINTS,
@@ -18,8 +18,9 @@ import {
   withRings,
   withVertex,
 } from "./polygon-geometry.js";
+import { classOfGroup, deleteGroup, extendTo, nudgeGroup, selectAll, toggle } from "./polygon-group.js";
 import { readVertexKey, vertexKey } from "./polygon-helpers.js";
-import { describe, detailText, say, selectedPolygon, sizeText } from "./polygon-query.js";
+import { describe, detailText, say, selectedIds, selectedPolygon, sizeText } from "./polygon-query.js";
 import {
   drawChips,
   drawDraft,
@@ -65,8 +66,9 @@ export function shapesApi(s) {
     setBoxes(next, seen = []) {
       s.shapes = next.map((shape) => copy(s, shape));
       s.taken = new Set([...seen, ...s.shapes.map((shape) => shape.id)]);
-      if (!s.shapes.some((shape) => shape.id === s.selectedId)) {
-        s.selectedId = null;
+      s.group = new Set([...s.group].filter((id) => s.shapes.some((shape) => shape.id === id)));
+      if (!s.group.has(s.selectedId)) {
+        s.selectedId = selectedIds(s).at(-1) ?? null;
         s.picked = new Set();
       }
       const polygon = selectedPolygon(s);
@@ -87,7 +89,10 @@ export function shapesApi(s) {
     boxes: () => s.shapes.map((shape) => copy(s, shape)),
     select: (id) => select(s, id),
     selected: () => s.shapes.find((shape) => shape.id === s.selectedId) ?? null,
-    selectedIds: () => (s.selectedId === null ? [] : [s.selectedId]),
+    selectedIds: () => selectedIds(s),
+    toggle: (id) => toggle(s, id),
+    extendTo: (id) => extendTo(s, id),
+    selectAll: () => selectAll(s),
     /**
      * Highlight a shape (the Shapes list hovers it) and dim the others.
      * @param {string|null} id - the shape id, or null.
@@ -127,15 +132,15 @@ function duplicateShape(s, id) {
     return false;
   }
   const made = withRings({ ...shape, id: nextBoxId(s.taken), source: "human" }, moveRings(ringsOf(shape), DUPLICATE_SHIFT, DUPLICATE_SHIFT));
-  s.selectedId = made.id;
+  only(s, made.id);
   s.picked = new Set();
   commit(s, [...s.shapes, made], "add");
-  s.onSelect(made.id);
+  tell(s);
   return true;
 }
 
 /**
- * Give the selected shape another class.
+ * Give the selected shape (or every selected shape) another class.
  * @param {Object} s - the state of the editor.
  * @param {string} classId - the class id.
  * @returns {boolean} true when a shape changed.
@@ -145,6 +150,9 @@ function classOfSelected(s, classId) {
     return false;  // a digit during a stroke waits: one stroke is never split in two classes
   }
   const name = s.classOf(classId)?.name ?? "";
+  if (s.group.size > 1) {
+    return classOfGroup(s, classId);
+  }
   if (s.sam.active()) {
     // click-to-segment: a digit chooses the class of the next mask, never the class of a mask already kept
     if (s.selectedId !== null) {
@@ -188,9 +196,9 @@ export function editApi(s) {
       if (s.shapes.length === 0) {
         return false;
       }
-      s.selectedId = null;
+      only(s, null);
       s.picked = new Set();
-      s.onSelect(null);
+      tell(s);
       commit(s, [], "delete");
       return true;
     },
@@ -199,10 +207,11 @@ export function editApi(s) {
      * @param {string} id - the shape id.
      */
     deleteBox(id) {
-      if (s.selectedId === id) {
-        s.selectedId = null;
+      if (s.group.has(id)) {
+        s.group.delete(id);
+        s.selectedId = s.selectedId === id ? selectedIds(s).at(-1) ?? null : s.selectedId;
         s.picked = new Set();
-        s.onSelect(null);
+        tell(s);
       }
       commit(s, s.shapes.filter((shape) => shape.id !== id), "delete");
     },
@@ -263,6 +272,10 @@ export function toolsApi(s) {
       showSnap(s, null);
       s.brush.setTool(next);
       s.sam.setTool(next);
+      if (s.group.size > 1 && (s.brush.active() || s.sam.active())) {
+        only(s, s.selectedId);  // the brush, the eraser and click-to-segment work on one shape
+        tell(s);
+      }
       s.polygonOptions.hidden = s.brush.active() || s.sam.active();
       s.surface.dataset.tool = next;
       render(s);
@@ -334,12 +347,16 @@ export function toolsApi(s) {
 export function pointsApi(s) {
   return {
     /**
-     * Move the picked vertices, or the whole selected polygon, by some pixels of the image (arrow keys).
+     * Move the picked vertices, the whole selected polygon, or every selected polygon, by some pixels of the image
+     * (arrow keys).
      * @param {number} dx - pixels to the right.
      * @param {number} dy - pixels down.
      * @returns {boolean} true when something moved.
      */
     nudge(dx, dy) {
+      if (s.group.size > 1) {
+        return nudgeGroup(s, dx, dy);
+      }
       const polygon = selectedPolygon(s);
       if (polygon === null) {
         return false;
@@ -375,19 +392,23 @@ export function pointsApi(s) {
       const y = view.y + (view.h - h) / 2;
       const polygon = withRings({ id: nextBoxId(s.taken), kind: "polygon", class_id: item.id, source: "human" }, [[[x, y], [x + w, y], [x + w, y + h], [x, y + h]]]);
       s.draft = null;
-      s.selectedId = polygon.id;
+      only(s, polygon.id);
       s.picked = new Set();
       commit(s, [...s.shapes, polygon], "add");
-      s.onSelect(s.selectedId);
+      tell(s);
     },
     /**
      * Delete the picked vertices of the selected polygon (a hole goes away with its third vertex; the outer ring
-     * keeps three), or else the selected shape.
+     * keeps three), or else the selected shape (every one of them when several are selected).
      * @returns {boolean} true when the key was used.
      */
     deleteSelected() {
       if (s.selectedId === null) {
         return false;
+      }
+      if (s.group.size > 1) {
+        deleteGroup(s);
+        return true;
       }
       const polygon = selectedPolygon(s);
       if (polygon !== null && s.picked.size > 0) {
@@ -415,10 +436,10 @@ export function pointsApi(s) {
         return true;
       }
       const id = s.selectedId;
-      s.selectedId = null;
+      only(s, null);
       s.picked = new Set();
       commit(s, s.shapes.filter((shape) => shape.id !== id), "delete");
-      s.onSelect(null);
+      tell(s);
       return true;
     }
   };
