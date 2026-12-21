@@ -358,7 +358,7 @@ function openTrash() {
 async function removeProject(form) {
   const { project, purge, typed, general } = form;
   general.textContent = "";
-  if (!nameMatches(form)) {
+  if (purge.input.checked && !nameMatches(form)) {
     setFieldError(typed, t("ui.project.delete_type_wrong"));
     typed.input.focus();
     return false;
@@ -379,9 +379,33 @@ async function removeProject(form) {
 }
 
 /**
+ * Show the name field only when the project is also deleted for good, and keep the button in step: it is off while
+ * a job uses the project, or while that name is asked and not typed.
+ * @param {Object} form - the Delete form (`purge`, `typed`, `recover`, `button` and `impact`).
+ */
+function syncDeleteForm(form) {
+  const forever = form.purge.input.checked;
+  form.typed.row.hidden = !forever;
+  form.recover.hidden = forever;
+  form.general.textContent = busyText(form.impact);
+  form.button.disabled = Boolean(form.impact.busy) || (forever && !nameMatches(form));
+}
+
+/**
+ * Confirm the deletion when Enter is pressed in the name field or on the option, if the button is on.
+ * @param {KeyboardEvent} event - the key.
+ * @param {Object} form - the Delete form.
+ */
+function confirmOnEnter(event, form) {
+  if (event.key === "Enter" && event.target instanceof HTMLInputElement && !form.button.disabled) {
+    event.preventDefault();
+    form.button.click();
+  }
+}
+
+/**
  * Open the confirmation to delete a project. It says what the project holds (images, labels, references and
- * suggestions), offers to delete it for good with its caches, and keeps the button
- * off until the person types the name of the project.
+ * suggestions) and offers to delete it for good with its caches; the name of the project is asked only for that.
  * @param {{id: string, name: string}} project - the project.
  * @param {Function} onDeleted - called after the dialog closed and the project is deleted.
  * @returns {Promise<void>} resolves when the dialog is open (or the project could not be read).
@@ -397,9 +421,6 @@ export async function deleteProjectDialog(project, onDeleted) {
   }
   const purge = purgeOption();
   const recover = el("p", { class: "muted", text: t("ui.project.delete_recover") });
-  purge.input.addEventListener("change", () => {
-    recover.hidden = purge.input.checked;
-  });
   const general = el("p", { class: "field-error", role: "alert", text: busyText(impact) });
   const typed = makeField({ id: "delete-project-name", label: t("ui.project.delete_type", { name: project.name }), value: "" });
   const body = el(
@@ -413,19 +434,21 @@ export async function deleteProjectDialog(project, onDeleted) {
     general,
   );
 
-  const form = { project, purge, typed, general, onDeleted };
+  const form = { project, purge, typed, general, onDeleted, impact, recover };
 
   const dialog = openDialog({
     title: t("ui.project.delete_title", { name: project.name }),
     body,
-    initialFocus: "#delete-project-name",
+    initialFocus: "#delete-project-purge",
     actions: [{ label: t("ui.project.delete_confirm"), kind: "danger", onClick: () => removeProject(form) }],
   });
   const button = dialog.element.querySelector(".btn-danger");
-  button.disabled = true;
+  form.button = button;
+  syncDeleteForm(form);
+  purge.input.addEventListener("change", () => syncDeleteForm(form));
   typed.input.addEventListener("input", () => {
     setFieldError(typed, "");
-    general.textContent = busyText(impact);
-    button.disabled = Boolean(impact.busy) || !nameMatches(form);
+    syncDeleteForm(form);
   });
+  body.addEventListener("keydown", (event) => confirmOnEnter(event, form));
 }

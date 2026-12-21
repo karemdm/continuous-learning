@@ -1,0 +1,1 @@
+- Deleting a project asks for its name only when it is also deleted for good; Enter confirms and the image line says the files stay on disk.
