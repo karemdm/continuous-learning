@@ -1,0 +1,9 @@
+[
+  "web/static/css/checks.css",
+  "web/static/css/label-panel.css",
+  "web/static/css/label-shapes.css",
+  "web/static/css/label-side.css",
+  "web/static/css/tags.css",
+  "web/static/css/templates.css",
+  "web/templates/_icons.html"
+]
