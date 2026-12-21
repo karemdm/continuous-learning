@@ -12,6 +12,8 @@ the rest only at the level ``debug``. The harmless traceback of a connection the
 
 import logging
 import logging.handlers
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
@@ -89,6 +91,25 @@ def quiet_resets() -> None:
     asyncio_logger = logging.getLogger(ASYNCIO_LOGGER)
     if not any(isinstance(item, ResetFilter) for item in asyncio_logger.filters):
         asyncio_logger.addFilter(ResetFilter())
+
+
+@contextmanager
+def silent_logging() -> Iterator[None]:
+    """Keep the log lines off the console while the block runs, for a command that runs the app inside itself.
+
+    A process without a handler prints every warning through Python's last-resort handler, raw codes and paths
+    of the errors included; a command prints only the translated message of its error.
+
+    Yields:
+        Nothing; the handler is removed when the block ends.
+    """
+    root = logging.getLogger()
+    handler = logging.NullHandler()
+    root.addHandler(handler)
+    try:
+        yield
+    finally:
+        root.removeHandler(handler)
 
 
 def log_file(workspace: Path) -> Path:

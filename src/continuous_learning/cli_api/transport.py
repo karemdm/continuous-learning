@@ -19,6 +19,7 @@ from fastapi import FastAPI
 from continuous_learning.core.config import Settings
 from continuous_learning.core.errors import Params
 from continuous_learning.core.errors_projects import ServerOtherWorkspace
+from continuous_learning.core.logs import silent_logging
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import workspace_key
 from continuous_learning.web.app import create_app
@@ -297,14 +298,15 @@ def connect(settings: Settings) -> Iterator[Transport]:
             raise ServerOtherWorkspace(settings.port)
         yield HttpTransport(settings)
         return
-    app = create_app(settings)
-    loop = asyncio.new_event_loop()
-    context = app.router.lifespan_context(app)
-    try:
-        loop.run_until_complete(context.__aenter__())
+    with silent_logging():
+        app = create_app(settings)
+        loop = asyncio.new_event_loop()
+        context = app.router.lifespan_context(app)
         try:
-            yield InProcessTransport(app, settings, loop)
+            loop.run_until_complete(context.__aenter__())
+            try:
+                yield InProcessTransport(app, settings, loop)
+            finally:
+                loop.run_until_complete(context.__aexit__(None, None, None))
         finally:
-            loop.run_until_complete(context.__aexit__(None, None, None))
-    finally:
-        loop.close()
+            loop.close()
