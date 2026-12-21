@@ -39,6 +39,9 @@ from continuous_learning.projects.image_records import ID_LENGTH
 
 PROJECT_FILE_NAME = PROJECT_PREFIX + "project.json"
 _UNSAFE_PART = re.compile(r"^\.{1,2}$|[:\\]")
+# Largest manifest read, in bytes: about 150 bytes per file listed, so room for hundreds of thousands of files,
+# while a tiny archive whose manifest inflates to gigabytes is refused before it is read.
+MANIFEST_MAX = 64 * 1024 * 1024
 
 # True when the check should stop (between files)
 Cancelled = Callable[[], bool]
@@ -209,14 +212,19 @@ def read_manifest(path: Path) -> ArchiveManifest:
 
     Raises:
         FileNotFound: if there is no such file.
-        ArchiveInvalid: if it is not a project archive.
+        ArchiveInvalid: if it is not a project archive, or its manifest is larger than ``MANIFEST_MAX``.
         ArchiveNewerFormat: if its format is newer than this version reads.
     """
     with open_zip(path) as archive:
         try:
-            raw = archive.read(MANIFEST_NAME)
+            if archive.getinfo(MANIFEST_NAME).file_size > MANIFEST_MAX:
+                raise ArchiveInvalid(str(path))
+            with archive.open(MANIFEST_NAME) as source:
+                raw = source.read(MANIFEST_MAX + 1)
         except (KeyError, zipfile.BadZipFile, OSError) as error:
             raise ArchiveInvalid(str(path)) from error
+    if len(raw) > MANIFEST_MAX:
+        raise ArchiveInvalid(str(path))
     return parse_manifest(raw, path)
 
 
@@ -280,6 +288,8 @@ def verify(path: Path, progress: Progress, cancelled: Cancelled) -> ArchiveManif
             if cancelled():
                 return None
             try:
+                if archive.getinfo(entry.path).file_size != entry.size:  # refused before it is inflated
+                    raise ArchiveDamaged(entry.path)
                 digest, size = hash_member(archive, entry.path)
             except (KeyError, zipfile.BadZipFile, OSError) as error:
                 raise ArchiveDamaged(entry.path) from error

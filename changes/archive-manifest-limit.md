@@ -1,0 +1,1 @@
+- Importing a project archive refuses a manifest larger than 64 MB before reading it, and a file whose size differs from the manifest before inflating it, so a small crafted archive cannot exhaust memory.
