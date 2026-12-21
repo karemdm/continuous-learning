@@ -171,6 +171,50 @@ def test_reads_of_one_address_at_the_same_time_make_one_request_with_a_copy_each
 
 
 @needs_node
+def test_a_project_read_is_kept_while_a_screen_loads_until_a_write_or_an_ended_job():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        mod.beginLoad();
+        const types = "/api/projects/p0001/types";
+        next = reply(200, { types: ["a"] });
+        const first = await mod.api(types);
+        first.types.push("b");
+        const again = await mod.api(types);
+        await mod.api("/api/projects/p0001/types/classification/labels/summary?");
+        await mod.api("/api/projects/p0001/types/classification/labels/summary");
+        const kept = calls.length;
+        await mod.api("/api/projects/p0001/classes", { method: "POST", body: {} });
+        await mod.api(types);
+        const afterWrite = calls.length;
+        next = reply(200, { state: "done" });
+        await mod.api("/api/jobs/j1");
+        await mod.api("/api/jobs/j1");
+        next = reply(200, { types: ["a"] });
+        await mod.api(types);
+        await mod.api(types);
+        return [again.types, kept, afterWrite, calls.length];
+        """,
+    )
+    assert shown == [["a"], 2, 4, 7]
+
+
+@needs_node
+def test_a_project_read_is_never_kept_when_no_screen_is_loading():
+    calls = dom_run(
+        MODULE,
+        PAGE
+        + """
+        await mod.api("/api/projects/p0001/types");
+        await mod.api("/api/projects/p0001/types");
+        return calls.length;
+        """,
+    )
+    assert calls == 2
+
+
+@needs_node
 def test_attempt_shows_a_refusal_of_the_api_in_a_toast_and_lets_other_errors_through():
     seen = dom_run(
         MODULE,
