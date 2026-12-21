@@ -10,7 +10,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import LabelConflict
 from continuous_learning.core.errors_projects import DamagedFile, WriteFailed
-from continuous_learning.core.storage import JsonObject, backup_of, read_json, utc_now, write_json
+from continuous_learning.core.storage import JsonObject, Stamp, backup_of, read_json, utc_now, write_json
 from continuous_learning.labeling.classes.constants import FORMAT_VERSION, HUMAN, IMPORT, LABELS_FOLDER
 from continuous_learning.labeling.classes.filters import file_masks
 from continuous_learning.labeling.classes.label_index import (
@@ -62,6 +62,7 @@ class LabelStore:
         self.projects = projects
         self.images = images
         self._indexes: dict[tuple[str, str], LabelIndex] = {}
+        self._complete: dict[tuple[str, str, str], tuple[Stamp, LabelRecord]] = {}
 
     def path_of(self, project_id: str, image_id: str) -> Path:
         """Give where the label file of an image is (or would be).
@@ -430,3 +431,46 @@ class LabelStore:
                     save_cache(index, cache)
                 self._indexes[(project_id, annotation_type)] = index
             return index
+
+    def _complete_records(
+        self, project_id: str, annotation_type: str, known: Iterable[str]
+    ) -> list[tuple[str, LabelRecord]]:
+        """Give the labels of the images marked complete, reading only the files that changed since last time.
+
+        The index tells which images are complete and the stamp of their files, under the lock. The files are
+        read after the lock is released, and each label is kept with the stamp it was read for, so the next
+        call reads only the files written since. A write meanwhile gives the old or the new label (the file
+        is replaced atomically); the new stamp then makes the next call read it again.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            known: the image ids of the project, in import order.
+
+        Returns:
+            ``[(image_id, label)]`` in the order of ``known``.
+
+        Raises:
+            DamagedFile: if a label file cannot be read.
+        """
+        with self.projects.lock(project_id):
+            index = self._index(project_id, annotation_type)
+            wanted = [
+                (image_id, index.stamps[image_id])
+                for image_id in known
+                if (entry := index.entries.get(image_id)) is not None and entry.complete
+            ]
+        records: list[tuple[str, LabelRecord]] = []
+        for image_id, stamp in wanted:
+            key = (project_id, annotation_type, image_id)
+            kept = self._complete.get(key)
+            if kept is not None and kept[0] == stamp:
+                records.append((image_id, kept[1]))
+                continue
+            record = self._peek(project_id, image_id, annotation_type)
+            if record is None:
+                with self.projects.lock(project_id):
+                    record = self._read(project_id, image_id).record(annotation_type)
+            self._complete[key] = (stamp, record)
+            records.append((image_id, record))
+        return records

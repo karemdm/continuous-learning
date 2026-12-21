@@ -299,15 +299,10 @@ class ShapeLabels(LabelStore):
         lines: list[JsonObject] = []
         with self.projects.lock(project_id):
             known = self.images.load(project_id)
-            entries = self._index(project_id, annotation_type).entries
-            for image_id in known:
-                entry = entries.get(image_id)
-                if entry is None or not entry.complete:
-                    continue
-                record = self._read(project_id, image_id).record(annotation_type)
-                line = shape_dataset_item(folder, image_id, record.objects, record.complete, record.absent)
-                if line is not None:
-                    lines.append(line)
+        for image_id, record in self._complete_records(project_id, annotation_type, known):
+            line = shape_dataset_item(folder, image_id, record.objects, record.complete, record.absent)
+            if line is not None:
+                lines.append(line)
         return lines
 
     def _promote_shapes(
