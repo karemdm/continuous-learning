@@ -95,8 +95,9 @@ export function labelFlagSection(s, badge) {
 }
 
 /**
- * Flag the image on screen, or take its flag off when it has one, and say so with an Undo.
- * @param {Object} s - the state of the screen (`project`, `queue` and `flag`, the section).
+ * Flag the image on screen, or take its flag off when it has one, and say so with an Undo (in "Check labels" the
+ * walk says a new flag, as it checks the image too).
+ * @param {Object} s - the state of the screen (`project`, `queue`, `flag`, the section, and `flagChecks`).
  * @returns {Promise<void>} resolves when saved.
  */
 export async function toggleFlag(s) {
@@ -105,9 +106,10 @@ export async function toggleFlag(s) {
     return;
   }
   const was = image.flag ?? null;
+  const checks = !was && Boolean(s.flagChecks?.(image));  // "Check labels" says it, with its own Undo
   const change = was ? { kind: "remove", ids: [image.id] } : { kind: "add", ids: [image.id], note: "" };
   const saved = await sendFlag(s.project.id, change, null, (done) => onLabelFlag(s, s.flag, done));
-  if (!saved) {
+  if (!saved || checks) {
     return;
   }
   const back = was ? { kind: "add", ids: [image.id], note: was.note } : { kind: "remove", ids: [image.id] };

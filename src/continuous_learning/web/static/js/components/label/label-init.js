@@ -45,7 +45,7 @@ import { clearOrphans } from "../review-orphans.js";
 import { askedFilter, reviewSegment, segmentFilter } from "../review-scope.js";
 import { createScopeBar, scopeQuery, WHOLE } from "../scope-bar.js";
 import { assign, createClass } from "./label-answer.js";
-import { isChecking, paintWhich } from "../label-check.js";
+import { checkScopeChanged, isChecking } from "../label-check.js";
 import { AUTO_KEY, ORDER_KEY, QUEUE_KEY, QUEUE_OPEN_FROM, TAB_KEY } from "./label-config.js";
 import { readScope } from "./label-helpers.js";
 import { changeScope, setQueueOpen, showImage } from "./label-nav.js";
@@ -223,7 +223,7 @@ function buildFiltersOnChange(s, next) {
     s.reviewFilter.set({ segment: null, level: null });
   }
   if (isChecking(s)) {
-    paintWhich(s);  // "Check labels" keeps walking, of the classes chosen now
+    checkScopeChanged(s);  // "Check labels" walks the classes chosen now, counted from 0
   }
   s.queue.reload(s.filter);
   refreshSummary(s);  // the counts of the segments are of the classes chosen
