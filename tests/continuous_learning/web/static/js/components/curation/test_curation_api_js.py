@@ -28,10 +28,14 @@ def test_reading_curation_asks_every_part_with_the_type_and_the_limits():
         const parts = await mod.readCuration("p1", "detection", { min_side: 64, dark: 0.08 });
         const urls = requests.map((r) => r.url).sort();
         await mod.readHealth("p1", { dark: 0.1 }, 3);
-        return { urls, keys: Object.keys(parts), health: parts.health.path, scoped: requests.at(-1).url };
+        const scoped = requests.at(-1).url;
+        await mod.readHealth("p1", { dark: 0.1 }, null, "blurry", 100);
+        const page = requests.at(-1).url;
+        return { urls, keys: Object.keys(parts), health: parts.health.path, scoped, page };
         """,
     )
     assert shown["scoped"] == "/api/projects/p1/curation/health?dark=0.1&task=3"  # the server reads the scope
+    assert shown["page"] == "/api/projects/p1/curation/health?dark=0.1&tile=blurry&offset=100"
     assert shown["urls"] == [
         "/api/projects/p1/curation/findings?type=detection",
         "/api/projects/p1/curation/health?min_side=64&dark=0.08",

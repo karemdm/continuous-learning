@@ -53,6 +53,7 @@ export function createState({ project, classes, getTasks, getTotal, onChanged = 
     task: null,
     parts: { findings: null, labelCheck: null, health: null, excluded: null },
     excludedView: freshExcluded(),
+    healthList: null,  // the rows of the open health tile read so far (`tile`, `health`, `rows`, `total`)
     limits: { ...DEFAULT_LIMITS },
     picks: null,
     ids: [],
@@ -85,25 +86,6 @@ export function inScope(row, task) {
  */
 export function groupsInScope(groups, task) {
   return groups.filter((group) => group.images.some((row) => inScope(row, task)));
-}
-
-/**
- * Collect the health findings of some issues, each image once, in the scope.
- * @param {Object|null} health - the answer of `curation/health`.
- * @param {string[]} issues - the issues of one tile.
- * @param {number|null} task - the scope.
- * @returns {Array<Object>} the images with their measures.
- */
-export function healthRows(health, issues, task) {
-  const seen = new Map();
-  for (const issue of issues) {
-    for (const row of health?.findings?.[issue] ?? []) {
-      if (inScope(row, task) && !seen.has(row.id)) {
-        seen.set(row.id, { ...row, issue });
-      }
-    }
-  }
-  return [...seen.values()];
 }
 
 /**

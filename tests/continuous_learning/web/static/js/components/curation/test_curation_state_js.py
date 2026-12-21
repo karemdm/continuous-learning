@@ -3,11 +3,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_run
 MODULE = ("components", "curation", "curation-state.js")
 
 HEALTH = """
-const health = { ready: true, findings: {
-  tiny: [{ id: "a", task: 1 }, { id: "b", task: 2 }],
-  odd_shape: [{ id: "a", task: 1 }, { id: "c", task: null }],
-  dark: [{ id: "d", task: 1 }],
-} };
+const health = { ready: true, counts: { tiny: 2, odd_shape: 2, dark: 1 } };
 """
 
 
@@ -54,25 +50,6 @@ def test_scope_keeps_every_row_without_a_task_and_only_the_matching_ones_with_on
     assert shown["other"] is False
     assert shown["nothing"] is False
     assert (shown["groupsAll"], shown["groupsOne"], shown["groupsTwo"]) == (2, 1, 2)
-
-
-@needs_node
-def test_health_rows_list_each_image_once_under_the_first_issue_that_found_it():
-    shown = node_run(
-        MODULE,
-        HEALTH
-        + """
-        const rows = mod.healthRows(health, ["tiny", "odd_shape"], null);
-        const scoped = mod.healthRows(health, ["tiny", "odd_shape"], 2);
-        return { rows: rows.map((r) => [r.id, r.issue]), scoped: scoped.map((r) => r.id),
-                 empty: mod.healthRows(null, ["tiny"], null), unknown: mod.healthRows(health,
-                   ["blurry"], null) };
-        """,
-    )
-    assert shown["rows"] == [["a", "tiny"], ["b", "tiny"], ["c", "odd_shape"]]
-    assert shown["scoped"] == ["b"]
-    assert shown["empty"] == []
-    assert shown["unknown"] == []
 
 
 @needs_node

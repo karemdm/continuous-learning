@@ -21,16 +21,23 @@ async function readPart(path) {
 }
 
 /**
- * Read the health findings of a scope, counted by the server (each tile, each threshold).
+ * Read the health findings of a scope, counted by the server (each tile, each threshold), with a page of the rows
+ * of one tile.
  * @param {string} projectId - the project.
  * @param {Object<string, number>} limits - the thresholds of the health filters.
  * @param {number|null} task - the task of the scope, or null for all.
+ * @param {string|null} [tile] - the tile whose rows to read, or null for none.
+ * @param {number} [offset] - the first row of the page.
  * @returns {Promise<Object|null>} the answer, or null when it cannot be read.
  */
-export function readHealth(projectId, limits, task) {
+export function readHealth(projectId, limits, task, tile = null, offset = 0) {
   const query = new URLSearchParams(Object.entries(limits).map(([key, value]) => [key, String(value)]));
   if (task !== null) {
     query.set("task", String(task));
+  }
+  if (tile !== null) {
+    query.set("tile", tile);
+    query.set("offset", String(offset));
   }
   return readPart(`/api/projects/${projectId}/curation/health?${query}`);
 }
