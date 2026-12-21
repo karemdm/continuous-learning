@@ -94,8 +94,47 @@ export function codeText(code, params = {}) {
   return hasText(key) ? t(key, withReasonText(params)) : t("error.unknown", { code });
 }
 
+/** The reads (GET) on their way, by language and address: `{users, promise}`. */
+const reading = new Map();
+
 /**
- * Call the API.
+ * Send one request and read its answer.
+ * @param {string} path - the address.
+ * @param {string} method - the HTTP method.
+ * @param {Object<string, string>} headers - the headers.
+ * @param {*} body - the JSON to send, or undefined.
+ * @returns {Promise<{status: number, ok: boolean, consent: boolean, data: *}>} the answer.
+ * @throws {TypeError} when the server could not be reached.
+ */
+async function send(path, method, headers, body) {
+  const response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const consent = response.headers.get("X-Consent-Needed") !== null;
+  const data = response.status === 204 ? null : await response.json().catch(() => ({}));
+  return { status: response.status, ok: response.ok, consent, data };
+}
+
+/**
+ * Read an address, sharing the request with whoever asks for the same address while it is on its way (one screen
+ * asks for the same thing from several parts at once).
+ * @param {string} path - the address.
+ * @param {Object<string, string>} headers - the headers.
+ * @returns {Promise<{status: number, ok: boolean, consent: boolean, data: *}>} the answer; when the read was shared,
+ *   each caller gets its own copy of the data, so none changes what another one holds.
+ */
+async function sharedRead(path, headers) {
+  const key = `${headers["Accept-Language"]} ${path}`;
+  let call = reading.get(key);
+  if (!call) {
+    call = { users: 0, promise: send(path, "GET", headers, undefined).finally(() => reading.delete(key)) };
+    reading.set(key, call);
+  }
+  call.users += 1;
+  const answer = await call.promise;
+  return call.users > 1 ? { ...answer, data: structuredClone(answer.data) } : answer;
+}
+
+/**
+ * Call the API. Reads of the same address at the same time make one request (see `sharedRead`).
  * @param {string} path - the address, for example "/api/projects".
  * @param {Object} [options] - how to call it.
  * @param {string} [options.method="GET"] - the HTTP method.
@@ -111,9 +150,13 @@ export async function api(path, { method = "GET", body, quiet = false } = {}) {
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
-  let response;
+  let answer;
   try {
-    response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (method === "GET" && body === undefined) {
+      answer = await sharedRead(path, headers);
+    } else {
+      answer = await send(path, method, headers, body);
+    }
   } catch (cause) {
     const error = new ApiError(0, "network", {}, t("ui.error.network"));
     if (!quiet) {
@@ -121,15 +164,14 @@ export async function api(path, { method = "GET", body, quiet = false } = {}) {
     }
     throw error;
   }
-  if (response.status === 204) {
+  if (answer.status === 204) {
     return null;
   }
-  const data = await response.json().catch(() => ({}));
-  const consentNeeded = response.headers.get("X-Consent-Needed") !== null;
-  if (response.ok && !consentNeeded) {
+  const { data } = answer;
+  if (answer.ok && !answer.consent) {
     return data;
   }
-  const error = new ApiError(consentNeeded ? 409 : response.status, data.code ?? "unknown", data.params ?? { code: String(response.status) }, data.detail ?? "");
+  const error = new ApiError(answer.consent ? 409 : answer.status, data.code ?? "unknown", data.params ?? { code: String(answer.status) }, data.detail ?? "");
   if (!quiet) {
     showToast(errorText(error), { kind: "error" });
   }

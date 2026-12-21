@@ -150,3 +150,21 @@ return {
     assert seen["text"] == "busy"
     assert seen["named"] == ["Size", "steps", None]
     assert seen["code"] == "error.unknown"
+
+
+@needs_node
+def test_reads_of_one_address_at_the_same_time_make_one_request_with_a_copy_each():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        next = reply(200, { items: [1] });
+        const [first, second] = await Promise.all([mod.api("/api/x"), mod.api("/api/x")]);
+        first.items.push(2);
+        await mod.api("/api/y");
+        await mod.api("/api/x");
+        await mod.api("/api/x", { method: "POST", body: {} });
+        return [calls.map((call) => call.url), second.items, first === second];
+        """,
+    )
+    assert shown == [["/api/x", "/api/y", "/api/x", "/api/x"], [1], False]
