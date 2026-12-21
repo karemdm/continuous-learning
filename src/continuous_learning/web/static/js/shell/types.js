@@ -63,8 +63,8 @@ export function loadTypes(projectId) {
 }
 
 /**
- * Read the catalogue of annotation types the application knows (which can be chosen now and which arrive later).
- * @returns {Promise<Array<{id: string, available: boolean}>>} every kind, in the order to show them.
+ * Read the catalogue of annotation types the application knows; each can be added to a project.
+ * @returns {Promise<Array<{id: string}>>} every kind, in the order to show them.
  */
 export function loadCatalogue() {
   return api("/api/types", { quiet: true }).then((listed) => listed.types);

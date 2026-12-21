@@ -21,7 +21,7 @@ import { startFromField } from "./template-start.js";
 import { typeCard } from "./type-card.js";
 
 /** The annotation types the dialog knows how to describe, in the order to show them (used when the catalogue
- *  cannot be read; the server's catalogue says which ones can be chosen). */
+ *  cannot be read). */
 const KNOWN_TYPES = [CLASSIFICATION, "detection", "segmentation", "anomaly"];
 
 /**

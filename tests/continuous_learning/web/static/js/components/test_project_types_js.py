@@ -16,7 +16,7 @@ def test_settings_lists_the_types_with_change_type_and_offers_the_ones_that_can_
         host.hidden = true;
         const asked = [];
         const project = { type: "classification", typeList: [{ id: "classification", classes: [{}, {}], labeled: 3 }] };
-        const catalogue = [{ id: "classification", available: true }, { id: "detection", available: true }, { id: "keypoints", available: false }];
+        const catalogue = [{ id: "classification" }, { id: "detection" }, { id: "segmentation" }];  // the answer of GET /api/types
         mod.drawTypes(host, { project, images: 6, catalogue, onAdd: (type) => asked.push(["add", type]), onChange: (type) => asked.push(["change", type]) });
         host.querySelector(".type-change").click();
         const add = host.querySelector(".type-offer button");
@@ -30,7 +30,7 @@ def test_settings_lists_the_types_with_change_type_and_offers_the_ones_that_can_
     )
     hidden, rows, offers, asked, disabled, columns = shown
     assert hidden is False and rows == ["ui.type.classification.chip"]
-    assert offers == ["ui.type.detection.chip"]
+    assert offers == ["ui.type.detection.chip", "ui.type.segmentation.chip"]
     assert ["change", "classification"] in asked and ["add", "detection"] in asked
     assert disabled == [True, False] and columns == 5  # a double click does not add it twice
 
