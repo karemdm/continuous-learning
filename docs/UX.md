@@ -1103,7 +1103,7 @@ label: it changes no count of Overview, no support and no export.
   big image (fits the panel; wheel or pinch zoom towards the pointer, drag to pan, double click toggles, swipe sideways
   on a phone for next/previous; toolbar with previous, next, zoom, fit, **Undo** and **Remove label**) and the
   classes. Above the image, the current label with its provenance ("Labeled as [Crack] set by you, 28 Nov,
-  11:03") and the save state (Saving, Saved, or a failure with **Retry**; every action is saved at once).
+  11:03"; "imported" for a label that came with an imported dataset) and the save state (Saving, Saved, or a failure with **Retry**; every action is saved at once).
 - **Choosing a class** (all end in the same place; the label is drawn at once and confirmed in the background):
   click a class; press `1` to `9` (the first nine classes in project order, the number is on the chip); type a letter
   or press `/` to search; or pick a **recent** class (the last nine used, kept per project in the browser; `Shift + 1`

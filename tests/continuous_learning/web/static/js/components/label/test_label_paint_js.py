@@ -356,6 +356,22 @@ return { labeled: holder.classList.contains("is-labeled"), color: holder.style["
 
 
 @needs_node
+def test_paint_current_says_an_imported_label_was_imported():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.queue.items[0].label = { class_id: "c2", source: "human" };
+s.session.cached = () => ({ source: "human", via: "import" });
+mod.paintCurrent(s);
+return byId("label-current").querySelector(".current-how").textContent;
+""",
+    )
+
+    assert shown == "ui.label.source.imported"
+
+
+@needs_node
 def test_paint_current_for_an_unlabeled_image_says_so_and_for_no_image_clears_the_strip():
     shown = dom_run(
         MODULE,

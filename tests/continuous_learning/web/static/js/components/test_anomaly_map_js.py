@@ -66,7 +66,7 @@ def test_show_where_does_not_toggle_without_a_map_and_says_why():
         out.unknown = changes.at(-1).reason;
         await where.setImage(null);
         out.noImage = changes.at(-1).reason;
-        out.texts = ["kept_to_measure", "no_version", "labeled", "no_map", "other"].map((key) => where.reasonText(key));
+        out.texts = ["kept_to_measure", "no_version", "labeled", "no_map", "other"].map((key) => where.reasonKey(key));
         return out;
         """,
     )

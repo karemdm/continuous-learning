@@ -221,6 +221,27 @@ return { sent: calls.filter((c) => c[0] === "session.answer").length, toasts: to
 
 
 @needs_node
+def test_accept_while_the_suggestion_to_review_loads_sends_nothing_and_says_to_wait():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.loadingSuggestion = "i1";
+const toLabel = mod.suggestionLoading(s);  // in To label an image without a suggestion is the usual case
+s.filter = { kind: "review" };
+const loading = mod.suggestionLoading(s);
+mod.accept(s);
+await tick();
+const sent = calls.filter((c) => c[0] === "session.answer").length;
+return { toLabel, loading, sent, toasts: toastTexts() };
+""",
+    )
+
+    assert shown["toLabel"] is False and shown["loading"] is True
+    assert shown["sent"] == 0 and shown["toasts"] == ["ui.review.wait_suggestion"]
+
+
+@needs_node
 def test_a_failed_answer_takes_the_label_back_and_offers_retry():
     shown = dom_run(
         MODULE,

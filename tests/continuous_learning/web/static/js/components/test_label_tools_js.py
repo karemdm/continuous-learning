@@ -28,20 +28,20 @@ def test_the_tool_rail_lists_only_the_tools_of_each_type():
 
 
 @needs_node
-def test_a_disabled_tool_stays_on_the_rail_with_its_reason():
+def test_a_disabled_tool_stays_on_the_rail_with_its_reason_and_its_key():
     shown = dom_run(
         MODULE,
         """
         const clicks = [];
-        const rail = mod.createToolRail({ items: [{ id: "box", icon: "box", label: "ui.label.tool.box", caption: "ui.label.tool.box_short", onClick: () => clicks.push("box") }] });
+        const rail = mod.createToolRail({ items: [{ id: "box", icon: "box", label: "ui.label.tool.box", caption: "ui.label.tool.box_short", keys: "B", onClick: () => clicks.push("box") }] });
         const button = rail.element.querySelector(".tool-button");
         rail.setPressed("box", true);
         rail.setDisabled("box", true, "Why");
         button.click();
-        return [button.getAttribute("aria-pressed"), button.getAttribute("aria-disabled"), button.title, clicks];
+        return [button.getAttribute("aria-pressed"), button.getAttribute("aria-disabled"), button.title, clicks, button.getAttribute("aria-keyshortcuts")];
         """,
     )
-    assert shown == ["true", "true", "ui.label.tool.box. Why", ["box"]]
+    assert shown == ["true", "true", "ui.label.tool.box. Why", ["box"], "B"]
 
 
 @needs_node
