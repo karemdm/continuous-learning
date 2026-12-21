@@ -107,6 +107,19 @@ export function dropStroke(s) {
 }
 
 /**
+ * Tell whether a box is dimmed: another box is hovered, or the classes are isolated and this one is not in the class.
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {{id: string, class_id: string}} box - the box.
+ * @returns {boolean} true to dim it (a selected or hovered box never is).
+ */
+function isDimmed(s, box) {
+  if (box.id === s.selectedId || box.id === s.hoverId) {
+    return false;
+  }
+  return s.hoverId !== null || (s.isolatedClass !== null && box.class_id !== s.isolatedClass);
+}
+
+/**
  * Build the element of one box: its outline, its chip (unless the box is small and neither selected nor hovered) and,
  * when it is selected with the select tool, its handles.
  * @param {Object} s - the state of the editor (`createEditorState`).
@@ -127,8 +140,7 @@ function shapeNode(s, box, rect) {
   });
   node.classList.toggle("is-selected", selected);
   node.classList.toggle("is-hovered", hovered);
-  const apart = s.isolatedClass !== null && box.class_id !== s.isolatedClass;
-  node.classList.toggle("is-dimmed", (s.hoverId !== null && !hovered && !selected) || (apart && !selected && !hovered));
+  node.classList.toggle("is-dimmed", isDimmed(s, box));
   place(node, box.bbox);
   const screenW = box.bbox[2] * rect.width;
   const screenH = box.bbox[3] * rect.height;
@@ -164,19 +176,49 @@ export function render(s) {
 /**
  * Move inside its box the chip of every box that is neither selected nor hovered when, above the box, the chip would
  * cover another box. The boxes keep their size (small boxes are real objects); only the tag steps aside, never away.
- * @param {HTMLElement[]} nodes - the box elements just drawn.
+ * Every rectangle is read before any class is written, so the page lays out once.
+ * @param {HTMLElement[]} nodes - all the box elements of the layer.
+ * @param {HTMLElement[]} [check] - the ones whose chip is checked (default: all of them).
  */
-function moveCoveringChips(nodes) {
+function moveCoveringChips(nodes, check = nodes) {
   const rects = nodes.map((node) => node.getBoundingClientRect());
-  nodes.forEach((node, index) => {
+  const covering = check.filter((node) => {
     const label = node.querySelector(":scope > .box-chip");
     if (!label || node.classList.contains("is-selected") || node.classList.contains("is-hovered")) {
-      return;
+      return false;
     }
     const c = label.getBoundingClientRect();
-    const covers = rects.some((r, other) => other !== index && c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top);
-    if (covers) {
-      label.classList.add("is-inside");
-    }
+    const index = nodes.indexOf(node);
+    return rects.some((r, other) => other !== index && c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top);
   });
+  for (const node of covering) {
+    node.querySelector(":scope > .box-chip").classList.add("is-inside");
+  }
+}
+
+/**
+ * Show a change of the hovered box without drawing every box again: only the box that was hovered and the one that is
+ * now get a new element, and the other boxes are dimmed or undimmed (a class toggle) when the hover starts or ends.
+ * @param {Object} s - the state of the editor (`createEditorState`); `hoverId` is already the new one.
+ * @param {string|null} previous - the id of the box that was hovered.
+ */
+export function paintHover(s, previous) {
+  const rect = s.surface.getBoundingClientRect();
+  const byId = new Map(s.boxes.map((box) => [box.id, box]));
+  const nodes = [...s.shapes.children];
+  const redrawn = [];
+  for (const [at, node] of nodes.entries()) {
+    const box = byId.get(node.dataset.box);
+    if (node.dataset.box === previous || node.dataset.box === s.hoverId) {
+      nodes[at] = shapeNode(s, box, rect);
+      node.replaceWith(nodes[at]);
+      redrawn.push(nodes[at]);
+    } else if ((previous === null) !== (s.hoverId === null)) {
+      node.classList.toggle("is-dimmed", isDimmed(s, box));
+    }
+  }
+  moveCoveringChips(nodes, redrawn);
+  for (const node of redrawn) {
+    keepChipsInside(s.surface, ".box-chip", node);
+  }
 }

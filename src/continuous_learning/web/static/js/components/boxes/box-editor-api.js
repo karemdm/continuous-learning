@@ -6,7 +6,7 @@
 import { clampBox, cycleIndex, nextBoxId, resizeBox } from "./box-geometry.js";
 import { DUPLICATE_SHIFT, NEW_BOX_SHARE, minH, minW } from "./box-editor-state.js";
 import { withFlag } from "../object-flags.js";
-import { describe, detailText, render, showCorner, sizeText } from "./box-editor-view.js";
+import { describe, detailText, paintHover, render, showCorner, sizeText } from "./box-editor-view.js";
 
 /**
  * Give the editor the size of the image on screen (in pixels of the original).
@@ -59,8 +59,9 @@ function selectedBox(s) {
  * @param {string|null} id - the box id, or null.
  */
 function setHover(s, id) {
+  const previous = s.hoverId;
   s.hoverId = id;
-  render(s);
+  paintHover(s, previous);
 }
 
 /**

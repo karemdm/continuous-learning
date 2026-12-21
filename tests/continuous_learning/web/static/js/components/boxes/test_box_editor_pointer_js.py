@@ -220,3 +220,32 @@ def test_a_double_click_does_not_reach_the_canvas_while_the_box_tool_is_on():
         """,
     )
     assert shown == ["host"]
+
+
+@needs_node
+def test_moving_the_hover_redraws_only_the_two_boxes_that_changed_and_dims_the_rest():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const boxes = ["b1", "b2", "b3"].map((id, n) => (
+          { ...CAT, id, bbox: [0.1 + 0.3 * n, 0.1, 0.2, 0.2] }));
+        const s = make(boxes);
+        const far = shape(s, "b3");
+        far.kept = true;
+        const state = () => ["b1", "b2", "b3"].map((id) => {
+          const node = shape(s, id);
+          const flags = node.classList;
+          return [node.kept === true, flags.contains("is-hovered"), flags.contains("is-dimmed")];
+        });
+        shape(s, "b1").dispatchEvent(ev("pointermove", 30, 30));
+        const first = state();
+        shape(s, "b2").dispatchEvent(ev("pointermove", 90, 30));
+        const second = state();
+        s.surface.dispatchEvent(ev("pointerleave", 0, 0));
+        return { first, second, last: state() };
+        """,
+    )
+    assert shown["first"] == [[False, True, False], [False, False, True], [True, False, True]]
+    assert shown["second"] == [[False, False, True], [False, True, False], [True, False, True]]
+    assert shown["last"] == [[False, False, False], [False, False, False], [True, False, False]]
