@@ -16,10 +16,9 @@ a job.
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from continuous_learning.core.app_settings import MAX_JOB_MINUTES, AppSettings
-from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core import caches, cleanup
 from continuous_learning.web.api.deps import (
     ComponentsDep,
@@ -41,8 +40,88 @@ class StorageSettingsIn(Strict):
     job_max_minutes: int | None = Field(default=None, ge=0, le=MAX_JOB_MINUTES)
 
 
+class StorageSettingsOut(BaseModel):
+    """The settings of the caches, the learning pace and the time limit of a job (0: no limit)."""
+
+    clear_weights_after_learning: bool
+    learning_pace: Literal["balanced", "fastest"]
+    job_max_minutes: int
+
+
+class VersionNeedOut(BaseModel):
+    """A version that needs a weights file."""
+
+    project: str
+    project_name: str
+    type: str | None
+    number: int | None
+
+
+class WeightsFileOut(BaseModel):
+    """One downloaded weights file: its network, size, whether a version uses it and which ones."""
+
+    name: str
+    network: str
+    bytes: int
+    used: bool
+    revision: str | None
+    versions: list[VersionNeedOut]
+
+
+class StorageWeightsOut(BaseModel):
+    """The weights cache: how many files are used or not, each file, and the bytes of each side."""
+
+    used: int
+    unused: int
+    files: list[WeightsFileOut]
+    used_bytes: int
+    unused_bytes: int
+
+
+class ProjectVectorsOut(BaseModel):
+    """The vectors of the images of one project in the embeddings cache."""
+
+    id: str
+    name: str
+    vectors: int
+    bytes: int
+
+
+class StorageEmbeddingsOut(BaseModel):
+    """The embeddings cache: its bytes, its vectors and the part of each project."""
+
+    bytes: int
+    vectors: int
+    projects: list[ProjectVectorsOut]
+
+
+class StorageOut(BaseModel):
+    """Answer of ``GET /api/storage`` (``caches.report``)."""
+
+    busy: str | None
+    weights: StorageWeightsOut
+    embeddings: StorageEmbeddingsOut
+    caches: dict[str, bool]
+    files: dict[str, int]
+    paths: dict[str, list[str]]
+
+
+class VerifyOut(BaseModel):
+    """Answer of ``POST /api/storage/weights/verify``: the files hashed and the damaged ones deleted."""
+
+    checked: int
+    damaged: int
+
+
+class CacheClearOut(BaseModel):
+    """Answer of ``POST /api/storage/{kind}/clear``: the kind and the bytes it freed."""
+
+    kind: str
+    bytes: int
+
+
 @router.get("/settings")
-def storage_settings(request: Request) -> JsonObject:
+def storage_settings(request: Request) -> StorageSettingsOut:
     """Read the settings of the caches.
 
     Args:
@@ -53,11 +132,11 @@ def storage_settings(request: Request) -> JsonObject:
         "job_max_minutes": int}`` (off, ``balanced`` and 0, no limit, by default).
     """
     settings: AppSettings = request.app.state.app_settings
-    return settings.read()
+    return StorageSettingsOut.model_validate(settings.read())
 
 
 @router.put("/settings")
-def change_storage_settings(body: StorageSettingsIn, request: Request) -> JsonObject:
+def change_storage_settings(body: StorageSettingsIn, request: Request) -> StorageSettingsOut:
     """Change the settings of the caches, the learning pace and the time limit of a job.
 
     A value left out stays as it is.
@@ -70,7 +149,8 @@ def change_storage_settings(body: StorageSettingsIn, request: Request) -> JsonOb
         The settings after the change.
     """
     settings: AppSettings = request.app.state.app_settings
-    return settings.update(body.clear_weights_after_learning, body.learning_pace, body.job_max_minutes)
+    changed = settings.update(body.clear_weights_after_learning, body.learning_pace, body.job_max_minutes)
+    return StorageSettingsOut.model_validate(changed)
 
 
 @router.get("")
@@ -80,7 +160,7 @@ def storage_report(
     images: ImagesDep,
     families: FamiliesDep,
     components: ComponentsDep,
-) -> JsonObject:
+) -> StorageOut:
     """Say what the caches hold, how many files, and where their folders are.
 
     Args:
@@ -96,11 +176,13 @@ def storage_report(
         content), ``files`` (how many files each kind holds) and ``paths`` (the folders of each kind and of
         the trash), from ``caches.report``.
     """
-    return caches.report(scheduler, workspace_root(request), images, families, components)
+    return StorageOut.model_validate(
+        caches.report(scheduler, workspace_root(request), images, families, components)
+    )
 
 
 @router.post("/weights/verify")
-def verify_weights(request: Request, scheduler: SchedulerDep, components: ComponentsDep) -> JsonObject:
+def verify_weights(request: Request, scheduler: SchedulerDep, components: ComponentsDep) -> VerifyOut:
     """Hash the downloaded weights again and delete the ones that are not the pinned file.
 
     Args:
@@ -111,7 +193,7 @@ def verify_weights(request: Request, scheduler: SchedulerDep, components: Compon
     Returns:
         ``{"checked", "damaged"}`` (``cleanup.verify_weights``); 409 ``cache_busy`` while a job runs.
     """
-    return cleanup.verify_weights(scheduler, workspace_root(request), components)
+    return VerifyOut.model_validate(cleanup.verify_weights(scheduler, workspace_root(request), components))
 
 
 @router.post("/{kind}/clear")
@@ -122,7 +204,7 @@ def clear_cache(
     images: ImagesDep,
     families: FamiliesDep,
     project: Annotated[str | None, Query(min_length=1, max_length=64)] = None,
-) -> JsonObject:
+) -> CacheClearOut:
     """Clear one cache of the allowlist, or the embeddings of one project.
 
     Args:
@@ -138,4 +220,6 @@ def clear_cache(
         ``cache_not_clearable`` (a folder is a link); 422 for a kind that is not in the allowlist or a
         ``project`` with another kind.
     """
-    return caches.clear(scheduler, workspace_root(request), images, families, kind, project)
+    return CacheClearOut.model_validate(
+        caches.clear(scheduler, workspace_root(request), images, families, kind, project)
+    )
