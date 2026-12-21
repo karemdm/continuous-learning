@@ -1453,6 +1453,8 @@
   "ui.label.keys.fit": "Fit the image to the panel",
   "ui.label.full.enter": "Full screen (F)",
   "ui.label.full.leave": "Leave full screen (F)",
+  "ui.label.full.enter_plain": "Full screen",
+  "ui.label.full.leave_plain": "Leave full screen",
   "ui.label.keys.full": "Enter or leave full screen",
   "ui.label.keys.pan": "Hold to move the image",
   "ui.label.keys.flag": "Flag the image for review, or remove the flag",

@@ -10,6 +10,7 @@ import { writeSetting } from "../../shell/store.js";
 import { anchorToasts } from "../../shell/toast.js";
 import { flagKey } from "../label-flags.js";
 import { noteKey } from "../label-notes.js";
+import { setFullKey } from "../label-fullscreen.js";
 import { wireGoto } from "../label-goto.js";
 import { accept, assign, canAccept, clearLabel, hasSuggestion, redo, reject, suggestionLoading, takeLabel, undo } from "./label-answer.js";
 import { confirmCheck, isChecking, paintCheck, paintWhich } from "../label-check.js";
@@ -181,6 +182,7 @@ export function showScreen(s) {
   q(s, "#label-app").hidden = false;
   q(s, "#label-app").dataset.kind = "classes";  // on a phone the stylesheet docks the classes above the bottom bar
   document.body.dataset.workspace = "label";  // the stylesheet makes the page as tall as the window while it is set
+  setFullKey(q(s, "#label-full"), false);  // a letter starts the search of a class here, not F
   s.signal.addEventListener("abort", () => delete document.body.dataset.workspace, { once: true });
   anchorToasts(q(s, ".label-toolbar"), s.signal);  // the messages (and their Undo) sit above the toolbar, left, off the class panel
   setQueueOpen(s, s.queueOpen);

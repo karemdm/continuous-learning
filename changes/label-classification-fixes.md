@@ -1,0 +1,1 @@
+- Label: in classification the Full screen button no longer names the F key (F searches classes); the side tab is remembered per project; long class names in the Classes list are cut with an ellipsis instead of wrapping.

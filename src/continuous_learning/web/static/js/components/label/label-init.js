@@ -393,8 +393,8 @@ export function buildPanels(s) {
       { id: "info", label: "ui.label.tab.info", panel: s.info.element },
       notesTab(s),
     ],
-    initial: readSetting(TAB_KEY, "classes"),
-    onChange: (id) => writeSetting(TAB_KEY, id),
+    initial: readSetting(`${TAB_KEY}.${s.project.id}`, "classes"),  // each project keeps its own tab
+    onChange: (id) => writeSetting(`${TAB_KEY}.${s.project.id}`, id),
   });
   q(s, "#label-panel-info").remove();
   q(s, "#label-tabs").append(s.tabs.element);
