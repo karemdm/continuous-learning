@@ -2316,7 +2316,6 @@
   "ui.project.field.types": "Annotation types",
   "ui.project.field.types_hint": "What you will annotate on the images. Choose at least one; a project can have more than one.",
   "ui.type.switch": "Annotation type",
-  "ui.type.soon": "Arrives later",
   "ui.type.classification.hint": "Put each whole image into one of your classes.",
   "ui.type.classification.chip": "Classification",
   "ui.type.detection.hint": "Draw a box around each object.",

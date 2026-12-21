@@ -1,0 +1,1 @@
+- New project: every annotation type can be chosen again; none shows as "Arrives later".

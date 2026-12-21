@@ -349,11 +349,8 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 .type-icon { display: grid; place-items: center; flex: none; inline-size: 2.5rem; block-size: 2.5rem; border-radius: var(--radius-md); background: var(--brand-soft); color: var(--brand); }
 .type-card input { inline-size: 16px; block-size: 16px; margin: 2px 0 0 auto; accent-color: var(--brand); flex: none; }
 .type-card:has(input:checked) .type-text strong { color: var(--brand); }
-.type-card.is-soon { cursor: not-allowed; opacity: 0.8; }
-.type-card.is-soon .type-icon { background: var(--surface-2); color: var(--muted); }
 .type-text { display: grid; gap: 2px; justify-items: start; min-inline-size: 0; font-size: var(--text-base); }
 .type-text .muted { font-size: var(--text-sm); }
-.chip.type-soon { margin-block-start: var(--space-1); min-block-size: 0; padding-block: 0; font-size: var(--text-sm); }
 
 /* ---------- project pages: Overview and Settings share one template; each shows its own parts ---------- */
 

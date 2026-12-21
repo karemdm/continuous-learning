@@ -2316,7 +2316,6 @@
   "ui.project.field.types": "Tipos de anotação",
   "ui.project.field.types_hint": "O que você vai anotar nas imagens. Escolha pelo menos um; um projeto pode ter mais de um.",
   "ui.type.switch": "Tipo de anotação",
-  "ui.type.soon": "Chega mais tarde",
   "ui.type.classification.hint": "Coloque cada imagem inteira em uma das suas classes.",
   "ui.type.classification.chip": "Classificação",
   "ui.type.detection.hint": "Desenhe uma caixa ao redor de cada objeto.",

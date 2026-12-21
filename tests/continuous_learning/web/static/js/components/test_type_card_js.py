@@ -16,11 +16,10 @@ def test_a_type_card_has_an_icon_and_the_name_of_the_badge_over_its_sentence():
         """
         const input = document.createElement("input");
         const card = mod.typeCard({ id: "detection", input, titleId: "t-detection" });
-        const soon = mod.typeCard({ id: "anomaly", input: document.createElement("input"), titleId: "t-anomaly", soon: true });
         const mark = card.querySelector(".type-icon");
         return [card.localName, card.className, mark.getAttribute("aria-hidden"), mark.children.length > 0,
           card.querySelector("strong").id, card.querySelector("strong").textContent, card.querySelector(".type-text .muted").textContent,
-          card.lastChild === input, soon.className, soon.querySelector(".type-soon").textContent, input.getAttribute("aria-label")];
+          card.lastChild === input, input.getAttribute("aria-label")];
         """,
     )
     assert shown == [
@@ -32,8 +31,6 @@ def test_a_type_card_has_an_icon_and_the_name_of_the_badge_over_its_sentence():
         "ui.type.detection.chip",
         "ui.type.detection.hint",
         True,
-        "type-card is-soon",
-        "ui.type.soon",
         "ui.type.detection.chip",
     ]
 
