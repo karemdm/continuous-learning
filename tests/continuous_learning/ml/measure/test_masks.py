@@ -79,6 +79,16 @@ def test_measured_with_interval_and_seed() -> None:
     assert other.summary["seed"] == 3
 
 
+def test_a_learned_class_with_no_reference_mask_withholds_the_headline() -> None:
+    index, loaded = fixture()
+    only_a = [item for item in index if item.image_id.startswith("a")]
+    summary = measure_instance_masks(
+        only_a, lambda name: loaded[name], resamples=50, classes=["a", "c"]
+    ).summary
+    assert summary["status"] == NOT_ENOUGH_DATA and "map50" not in summary
+    assert summary["classes"][-1] == {"class": "c", "images": 0, "instances": 0, "enough": False}
+
+
 def test_mask_map50_95_averages_the_iou_thresholds() -> None:
     index, loaded = fixture(groups=True)
     only_a = [item for item in index if item.image_id.startswith("a")]

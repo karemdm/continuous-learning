@@ -6,7 +6,9 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.core import train_run
+from continuous_learning.ml.core.finetune_data import measure_answers
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.learning import finetune as ft
 from continuous_learning.ml.versions.models import list_cards, version_dir
@@ -89,3 +91,12 @@ def test_scores_that_disagree_with_their_ids_are_refused(tmp_path):
         ft.read_scores(tmp_path, "scores", 3)
     ids, scores = ft.read_scores(tmp_path, "validation", 3)
     assert ids == [] and scores.shape == (0, 3)
+
+
+def test_every_class_of_the_version_is_in_the_measure_of_its_answers():
+    entries = {"r1": LabelEntry("r1", 0, None, None, reference="a")}
+    found = measure_answers({"r1": {"class": "a", "level": "likely"}}, entries, {}, [], ["a", "b"])
+    assert [(row["class"], row["n"], row["enough"]) for row in found["classes"]] == [
+        ("a", 1, False),
+        ("b", 0, False),
+    ]

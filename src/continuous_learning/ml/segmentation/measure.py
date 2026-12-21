@@ -360,7 +360,13 @@ def measure_reference(
     cap, total = (SUBSET_CAP, None) if subset is None else (subset.cap, subset.total)
     if output == INSTANCES:
         found = measure_instance_masks(
-            index, loader.instances, REFERENCE, score_threshold, cap, chosen_from=total
+            index,
+            loader.instances,
+            REFERENCE,
+            score_threshold,
+            cap,
+            chosen_from=total,
+            classes=reading.classes,
         )
         summary, views, kept = found.summary, found.images, found.matches
     else:

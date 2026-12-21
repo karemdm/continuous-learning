@@ -247,7 +247,7 @@ def measure_version(run: ClassifyRun) -> None:
         run.groups,
         list(run.support),
     )
-    run.measured = measure_answers(run.answers, run.entries, run.groups, list(run.support))
+    run.measured = measure_answers(run.answers, run.entries, run.groups, list(run.support), run.classes)
 
 
 def write_version(run: ClassifyRun) -> JsonObject:

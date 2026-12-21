@@ -138,7 +138,8 @@ label that no person has labeled) and the numbers go into its card (`models/m<N>
   several images); macro-F1 and balanced accuracy are not shares, and the same bound is used for them as an
   approximation [Estimate]. An interval that has some width stays the percentile one;
 - the floor is 10 reference images per class: with fewer in any class the measure says **Not enough data** and keeps
-  only n and the per-class counts; with no reference it says so;
+  only n and the per-class counts; a class the version learned but with no image kept to measure is listed at 0, so
+  the version gets no headline number until some are kept; with no reference it says so;
 - n always goes with the numbers: "Model m3: learned from 60 examples; measured on 1,284 reference images:
   accuracy 0.93 (0.92-0.95), macro-F1 0.91 (0.89-0.93)".
 
@@ -201,8 +202,9 @@ detection):
 - **Recall and precision** are given at one score threshold (IoU 0.5), all masks together and per class, each with its
   interval; precision counts only the images whose reference lists every object.
 - The interval is the same seeded **group bootstrap** (the Wilson interval on the groups where every draw gives the
-  same number, as for boxes), the floor is 10 reference **masks** per class (below it: **Not enough data**, no mAP),
-  and n is given as images and masks.
+  same number, as for boxes), the floor is 10 reference **masks** per class (below it: **Not enough data**, no mAP;
+  a class the version learned with no reference mask is listed at 0, as for boxes), and n is given as images and
+  masks.
 - A large reference is measured on the same **frozen, stratified subset** of at most 300 images. The images are read
   **one at a time**, so only the masks of one image are in memory.
 - For the "worst images" view the measure gives, for every image, its **IoU** (the mean over its reference masks of the
