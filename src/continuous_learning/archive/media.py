@@ -22,7 +22,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection.card import licences_of
 from continuous_learning.ml.versions.models import CARD_FILE
-from continuous_learning.projects.image_records import IMAGES_FILE, MASKS_FOLDER, STORE_FOLDER
+from continuous_learning.projects.image_records import IMAGES_FILE, MASKS_FOLDER, STORE_FOLDER, stored_name_ok
 
 IMAGES_PREFIX = "images/"
 MASKS_PREFIX = IMAGES_PREFIX + MASKS_FOLDER + "/"
@@ -67,7 +67,8 @@ def store_files(records: Mapping[str, JsonObject], workspace_root: Path) -> tupl
         workspace_root: the root of the workspace.
 
     Returns:
-        The files to copy, images first then masks, and how many of them the store does not hold.
+        The files to copy, images first then masks, and how many of them the store does not hold (an entry
+        whose id or extension does not name a file of the store counts as not held).
     """
     store = workspace_root / STORE_FOLDER
     images: list[StoredFile] = []
@@ -75,12 +76,18 @@ def store_files(records: Mapping[str, JsonObject], workspace_root: Path) -> tupl
     missing = 0
     for image_id, entry in sorted(records.items()):
         extension = str(entry.get("ext", ""))
+        if not stored_name_ok(image_id, extension):
+            missing += 1
+            continue
         found = StoredFile(
             f"{IMAGES_PREFIX}{image_id}{extension}", store / image_id[:2] / f"{image_id}{extension}"
         )
         wanted = [found]
         for mask in entry.get("masks") or []:
             mask_id, mask_ext = str(mask.get("id", "")), str(mask.get("ext", ""))
+            if not stored_name_ok(mask_id, mask_ext):
+                missing += 1
+                continue
             path = store / MASKS_FOLDER / mask_id[:2] / f"{mask_id}{mask_ext}"
             wanted.append(StoredFile(f"{MASKS_PREFIX}{mask_id}{mask_ext}", path))
         for item in wanted:

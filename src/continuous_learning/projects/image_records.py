@@ -53,6 +53,38 @@ NAME_MAX = 255
 SUFFIX = re.compile(r"^\.[a-z0-9]{1,8}$")
 
 
+def stored_name_ok(file_id: str, extension: str) -> bool:
+    """Tell whether an id and an extension of a record name a file inside the image store.
+
+    Args:
+        file_id: the id of an image or mask (16 hex digits).
+        extension: the extension of its stored file.
+
+    Returns:
+        True when the id has the form of a hash and the extension is a known image extension, so the path
+        built from them stays in its store folder.
+    """
+    return bool(ID_PATTERN.match(file_id)) and extension in EXTENSIONS
+
+
+def checked_name(file_id: str, extension: str) -> tuple[str, str]:
+    """Give back an id and an extension of a record, refusing those that do not name a stored file.
+
+    Args:
+        file_id: the id of an image or mask.
+        extension: the extension of its stored file.
+
+    Returns:
+        The id and the extension.
+
+    Raises:
+        ValueError: if ``stored_name_ok`` says no.
+    """
+    if not stored_name_ok(file_id, extension):
+        raise ValueError(f"not a stored file: {file_id!r} {extension!r}")
+    return file_id, extension
+
+
 # (done, total) after each file
 Progress = Callable[[int, int], None]
 
@@ -112,8 +144,12 @@ class MaskRef:
 
         Returns:
             The reference.
+
+        Raises:
+            ValueError: if the id or the extension do not name a file of the store.
         """
-        return cls(id=str(data["id"]), ext=str(data["ext"]), source=str(data.get("source", "")))
+        mask_id, extension = checked_name(str(data["id"]), str(data["ext"]))
+        return cls(id=mask_id, ext=extension, source=str(data.get("source", "")))
 
 
 @dataclass(frozen=True)
@@ -177,12 +213,16 @@ class ImageRecord:
 
         Returns:
             The record.
+
+        Raises:
+            ValueError: if the id or the extension do not name a file of the store.
         """
+        image_id, extension = checked_name(image_id, str(data["ext"]))
         return cls(
             id=image_id,
             name=str(data["name"]),
             aliases=tuple(str(name) for name in data.get("aliases", [])),
-            extension=str(data["ext"]),
+            extension=extension,
             source=str(data.get("source", "")),
             bytes=int(data["bytes"]),
             width=int(data["w"]),

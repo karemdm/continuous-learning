@@ -27,13 +27,15 @@ from pathlib import Path
 from continuous_learning.archive.contents import weight_files
 from continuous_learning.archive.manifest import CHUNK, PROJECT_PREFIX, Counter
 from continuous_learning.archive.media import IMAGES_PREFIX, MASKS_PREFIX, read_records
-from continuous_learning.archive.reader import ArchiveManifest, open_zip, verify
+from continuous_learning.archive.reader import ArchiveManifest, open_zip, safe_name, verify
 from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
+from continuous_learning.core.errors_archive import ArchiveDamaged
 from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.scheduler import JOB_COUNTER
 from continuous_learning.core.storage import JsonObject, write_bytes
+from continuous_learning.data.media.image_trash_file import TRASH_FILE
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
-from continuous_learning.projects.image_records import MASKS_FOLDER, STORE_FOLDER
+from continuous_learning.projects.image_records import IMAGES_FILE, MASKS_FOLDER, STORE_FOLDER, ImageRecord
 from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE, name_key
 from continuous_learning.projects.projects import Projects
 
@@ -207,6 +209,52 @@ def project_bytes(raw: bytes, relative: str, remap: JobRemap, project_id: str) -
     return (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
+def is_card(relative: str) -> bool:
+    """Tell whether a file of the project folder is the card of a version.
+
+    Args:
+        relative: its path in the project folder, with ``/``.
+
+    Returns:
+        True for ``models/m<N>/card.json``.
+    """
+    parts = relative.split("/")
+    return (
+        len(parts) == 3
+        and parts[0] == MODELS_FOLDER
+        and bool(FOLDER_PATTERN.match(parts[1]))
+        and (parts[2] == CARD_FILE)
+    )
+
+
+def check_paths(relative: str, data: bytes, member: str) -> None:
+    """Refuse a project file whose records name files outside the folders they belong to.
+
+    The image index and the image trash name the stored files of their images and masks by id and extension;
+    a card names the files of its model relative to the version folder. All of them become paths, so an
+    archive made by hand could otherwise make the app read, export or delete any file.
+
+    Args:
+        relative: its path in the project folder, with ``/``.
+        data: the bytes to write.
+        member: its name in the archive, for the error.
+
+    Raises:
+        ArchiveDamaged: if a record or a card does not have the expected shape or names a file elsewhere.
+    """
+    try:
+        if relative in (IMAGES_FILE, TRASH_FILE):
+            for key, entry in json.loads(data.decode("utf-8"))["images"].items():
+                ImageRecord.from_json(str(key), entry)
+        elif is_card(relative):
+            artefact = json.loads(data.decode("utf-8")).get("artefact") or {}
+            names = list(artefact.get("files") or []) + ([artefact["file"]] if "file" in artefact else [])
+            if not all(isinstance(name, str) and safe_name(name) for name in names):
+                raise ValueError(f"model file outside its version: {names!r}")
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
+        raise ArchiveDamaged(member) from error
+
+
 class ArchiveImport:
     """One import of an archive into a new project.
 
@@ -253,6 +301,7 @@ class ArchiveImport:
                 data = project_bytes(self.archive.read(member), relative, remap, project_id)
                 if relative == PROJECT_FILE:
                     data = self.named(data, name)
+                check_paths(relative, data, member)
                 self.counter.see(relative, data)
                 write_bytes(target, data)
             else:

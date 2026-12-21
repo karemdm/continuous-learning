@@ -29,18 +29,21 @@ def test_records_are_read_as_written_or_empty(tmp_path):
 
 def test_store_files_lists_originals_then_masks_once_and_counts_the_missing(tmp_path):
     store = tmp_path / "store"
-    write(store / "aa" / "aa01.png")
-    write(store / "masks" / "mm" / "mm01.png")
+    image, other, mask, lost = "aa" + "1" * 14, "aa" + "2" * 14, "bb" + "1" * 14, "bb" + "2" * 14
+    write(store / "aa" / f"{image}.png")
+    write(store / "masks" / "bb" / f"{mask}.png")
+    write(tmp_path / "secret.png")
     records = {
-        "aa01": {"ext": ".png", "masks": [{"id": "mm01", "ext": ".png"}]},
-        "aa02": {"ext": ".png", "masks": [{"id": "mm01", "ext": ".png"}, {"id": "mm02", "ext": ".png"}]},
+        image: {"ext": ".png", "masks": [{"id": mask, "ext": ".png"}, {"id": "../secret", "ext": ".png"}]},
+        other: {"ext": ".png", "masks": [{"id": mask, "ext": ".png"}, {"id": lost, "ext": ".png"}]},
+        "./../secret": {"ext": ".png"},
     }
     files, missing = store_files(records, tmp_path)
     assert files == [
-        StoredFile("images/aa01.png", store / "aa" / "aa01.png"),
-        StoredFile("images/masks/mm01.png", store / "masks" / "mm" / "mm01.png"),
+        StoredFile(f"images/{image}.png", store / "aa" / f"{image}.png"),
+        StoredFile(f"images/masks/{mask}.png", store / "masks" / "bb" / f"{mask}.png"),
     ]
-    assert missing == 2
+    assert missing == 4
 
 
 def test_weights_take_the_licences_of_the_card_or_of_the_family(tmp_path):
