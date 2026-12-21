@@ -99,10 +99,9 @@ def project_issues(
     records = labels.images.load(project_id)
     folder = labels.projects.path_of(project_id)
     found: dict[str, list[Issue]] = {}
-    for image_id, record in records.items():
-        if image_id not in labelled or (only is not None and image_id not in only):
-            continue
-        objects = labels.get(project_id, image_id, annotation_type=annotation_type).objects
+    wanted = [key for key in records if key in labelled and (only is None or key in only)]
+    for image_id, label in labels.stamped_records(project_id, annotation_type, wanted, started=True):
+        record, objects = records[image_id], label.objects
         reader = partial(read_mask, folder, image_id, record.width, record.height)
         issues = image_issues(objects, record.width, record.height, limits, reader)
         if issues:

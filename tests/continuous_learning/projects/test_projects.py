@@ -18,6 +18,7 @@ from continuous_learning.core.errors_projects import (
     WriteFailed,
 )
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects.project_models import INSTRUCTIONS_MAX
 from continuous_learning.projects.projects import Projects
 
@@ -76,6 +77,18 @@ def test_rename_keeps_the_id_and_the_folder(projects):
     renamed = projects.edit(project.id, "New")
     assert renamed.id == project.id and projects.get(project.id).name == "New"
     assert [p.id for p in projects.list_projects()] == [project.id]
+
+
+def test_get_parses_the_project_file_again_only_after_it_changed(projects, workspace, monkeypatch):
+    project = projects.create("Old")
+    read = []
+    real = projects_module.read_json
+    monkeypatch.setattr(projects_module, "read_json", lambda *args, **kw: read.append(1) or real(*args, **kw))
+    assert projects.get(project.id) == projects.get(project.id)
+    assert projects.edit(project.id, "New") == projects.get(project.id)
+    assert read == []
+    Projects(workspace).edit(project.id, "Other name")  # another process writes the file
+    assert projects.get(project.id).name == "Other name" and len(read) == 2  # its write, then this read
 
 
 def test_get_and_update_of_a_missing_project(projects):

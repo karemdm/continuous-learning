@@ -1,0 +1,1 @@
+- A large import with labels no longer stays at 100% for minutes while its report counts geometry issues, and the project file is parsed once instead of once per image.
