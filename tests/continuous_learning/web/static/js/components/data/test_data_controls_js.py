@@ -55,7 +55,7 @@ for (const tab of ["images", "tasks"]) {
   root.append(button);
 }
 const project = { id: "p1", name: "Flowers", type: "classification", classes: [] };
-const s = createState({ root, project, signal: { aborted: false } });
+const s = createState({ root, project, signal: new AbortController().signal });
 s.info = { total: 4, loaded: 4, selected: 0, hasMore: false, loading: false, failed: false };
 s.grid = { setScope: log("grid.setScope"), selectedImages: () => [] };
 s.idsChip = { set: log("idsChip.set") };
