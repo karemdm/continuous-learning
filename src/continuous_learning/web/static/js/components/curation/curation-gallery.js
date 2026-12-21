@@ -251,6 +251,7 @@ export function openGallery(s, hooks, group) {
   g.dialog = el("dialog", { class: "cur-gallery", "aria-labelledby": "cur-gallery-title" }, g.head, el("div", { class: "cur-gallery-body" }, g.grid.element), el("div", { class: "cur-gallery-bar" }, g.bar.element));
   g.dialog.addEventListener("keydown", (event) => onKey(s, g, event));
   g.close = closeAndClean(g.dialog, () => closed(s, g));
+  window.addEventListener("hashchange", g.close, { signal: g.controller.signal });  // another screen (Label) must not stay under the gallery
   document.body.append(g.dialog);
   g.dialog.showModal();
   paintHead(s, g);
