@@ -21,16 +21,17 @@ needs the network. Its steps, written in the run log (kind ``memory``: the bank 
    Wilson intervals.
 4. **Writing** the suggestions: every image nobody labelled, but the ones kept to measure, gets the side and
    the level of ``ml/anomaly/anomaly.py`` and a class (``defect_class_of``); its score map is kept with the
-   version (``maps/<image id>.npy``, float16 patch grid). The images kept to measure get no suggestion, no
-   level and no map. A person's label is never touched (``Labels.suggest_many`` skips a labelled image). A
-   rejection weighs on the suggestion of its image only (``review.side_rejections``): a rejected "abnormal"
-   is suggested Normal, a rejected Normal its defect class, both at most Uncertain, and the card counts
-   those images in ``rejections``. A rejection is never an example: the bank is only the images a person
-   labelled Normal, and the measure reads the scores, never the suggestions. The version also keeps the
-   score of each image kept to measure (``reference_scores.json``, never shown), which Compare reads
-   (``ml/anomaly/compare_anomaly.py``). The most useful order (``ml/anomaly/order.py``, on the
-   global embeddings the worker wrote with the scores, never with an image kept to measure) is kept only
-   while ``WRITES_ORDER`` is on; it is off because the replay found no saving against random order.
+   version (``maps/<image id>.npy``, float16 patch grid), and so is the map of each image labelled with a
+   defect class (scored out of sample), so Check labels can show where it differs. The images kept to measure
+   get no suggestion, no level and no map. A person's label is never touched (``Labels.suggest_many`` skips a
+   labelled image). A rejection weighs on the suggestion of its image only (``review.side_rejections``): a
+   rejected "abnormal" is suggested Normal, a rejected Normal its defect class, both at most Uncertain, and
+   the card counts those images in ``rejections``. A rejection is never an example: the bank is only the
+   images a person labelled Normal, and the measure reads the scores, never the suggestions. The version also
+   keeps the score of each image kept to measure (``reference_scores.json``, never shown), which Compare reads
+   (``ml/anomaly/compare_anomaly.py``). The most useful order (``ml/anomaly/order.py``, on the global
+   embeddings the worker wrote with the scores, never with an image kept to measure) is kept only while
+   ``WRITES_ORDER`` is on; it is off because the replay found no saving against random order.
 
 The card (``models/m<N>/card.json``) has the artefact ``bank`` (``bank.npz``), the levels (cut points, the
 leave-one-out scores' median and threshold), the measure and the Normal images whose leave-one-out score is
@@ -412,7 +413,7 @@ def make_guesses(run: AnomalyRun) -> None:
         )
         for image_id in run.suggested_ids
     ]
-    keep_maps(run.out, run.target, run.suggested_ids)
+    keep_maps(run.out, run.target, [*run.suggested_ids, *run.defects])  # a defect label is checked on its map
     run.rejected = {
         image_id: side_rejections(entry.rejected, run.defect_classes)
         for image_id, entry in run.entries.items()

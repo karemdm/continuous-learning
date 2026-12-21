@@ -33,7 +33,12 @@ from continuous_learning.web.api.images.images_schemas import (
     RemovedOut,
     StatusName,
 )
-from continuous_learning.web.api.images.images_views import listed_items, listing_scope, useful_of
+from continuous_learning.web.api.images.images_views import (
+    different_of,
+    listed_items,
+    listing_scope,
+    useful_of,
+)
 
 router = APIRouter(prefix="/api")
 
@@ -136,7 +141,7 @@ def review_query(
     show_reference: bool = False,
     suggested: bool | None = None,
     include_reference: bool = False,
-    sort: Literal["import", "review", "useful"] = "import",
+    sort: Literal["import", "review", "useful", "different"] = "import",
     check: bool = False,
 ) -> ReviewQuery:
     """Read the review parameters of a list of images.
@@ -157,7 +162,9 @@ def review_query(
             order kept by the version whose suggestions are shown (``ml/embeddings/ranking.py``), each image
             with its ``reason``; images it does not hold follow in import order and the images kept to measure
             come last in import order, without a reason. Without such an order (``order.ready`` false) the
-            list keeps its default: import order, or the review order with ``suggested=true``.
+            list keeps its default: import order, or the review order with ``suggested=true``. ``different``
+            (anomaly only, with ``suggested``) works like ``useful`` with the images the suggesting version
+            answered for, the most different from Normal first (by the score of the version, never shown).
         check: with ``suggested=true``, only images marked as having no object where a version found a box.
 
     Returns:
@@ -240,8 +247,9 @@ def list_images(
         ``show_reference``), its tags, its flag and when its label was checked.
     """
     annotation_type, only = listing_scope(labels, tasks, project_id, annotation_type, task, job, ids)
-    useful = review.sort == "useful" and review.suggested is not None
-    number, kept = useful_of(labels, project_id, annotation_type) if useful else (None, None)
+    useful = review.sort in ("useful", "different") and review.suggested is not None
+    order_of = different_of if review.sort == "different" else useful_of
+    number, kept = order_of(labels, project_id, annotation_type) if useful else (None, None)
     reasons = dict(kept or [])
     read = partial(
         labels.list_images,

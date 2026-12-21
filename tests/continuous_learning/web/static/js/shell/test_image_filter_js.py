@@ -19,6 +19,8 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
     filterQuery({ kind: "unlabeled" }),
     filterQuery({ kind: "to_label", classIds: [], order: "useful" }),
     filterQuery({ kind: "review", classIds: [], level: "likely", order: "useful" }),
+    filterQuery({ kind: "review", classIds: [], order: "different" }),
+    filterQuery({ kind: "to_label", classIds: [], order: "different" }),
   ],
 }))()"""
     result = node_json(("shell", "image-filter.js"), names, expression)
@@ -34,6 +36,8 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
         "state=unlabeled",
         "suggested=false&sort=useful",
         "suggested=true&sort=useful&level=likely",
+        "suggested=true&sort=different",
+        "suggested=false",  # To label has no score to order by
     ]
 
 

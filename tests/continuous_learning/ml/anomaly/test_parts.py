@@ -226,7 +226,7 @@ def test_learn_writes_a_bank_version_with_its_run_suggestions_and_maps(kit):
     answers = read_answers(kit.project_dir, number)
     assert set(answers) == set(made["open"])  # nothing for an image kept to measure or labelled
     maps = {path.stem for path in (version_dir(kit.project_dir, number) / MAPS_FOLDER).glob("*.npy")}
-    assert maps == set(made["open"])
+    assert maps == set(made["open"]) | set(made["defect"])  # never a bank Normal or a kept one
     for image_id in made["kept"]:
         assert not kit.labels.get(kit.pid, image_id, annotation_type=TYPE).suggestions
     flagged = [answers[image_id]["class"] for image_id in made["open"][4:]]

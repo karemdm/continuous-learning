@@ -47,3 +47,26 @@ def test_the_order_menu_explains_each_option_in_words_and_says_when_the_order_is
     assert waiting["help"][-1] == "ui.review.order.not_ready" and waiting["marked"]
     assert waiting["options"][0] == ["ui.review.order.review", "ui.review.order.help_review"]
     assert labeled["hidden"] and labeled["closed"] == 1
+
+
+@needs_node
+def test_an_anomaly_type_adds_most_different_first_to_the_review_only():
+    shown = dom_run(
+        MODULE,
+        ORDER
+        + """
+        s.different = true;
+        Object.assign(s, { state: { segment: "review", order: "different" } });
+        mod.paintOrder(s);
+        const review = { ...read(), value: s.orderSelect.value };
+        s.state = { segment: "to_label", order: "different" };
+        mod.paintOrder(s);
+        return { review, toLabel: { ...read(), value: s.orderSelect.value } };
+        """,
+    )
+    assert shown["review"]["options"][-1] == ["ui.review.order.different", "ui.review.order.help_different"]
+    assert (
+        shown["review"]["help"][-1] == "ui.review.order.help_different"
+        and shown["review"]["value"] == "different"
+    )
+    assert len(shown["toLabel"]["options"]) == 2 and shown["toLabel"]["value"] == "default"

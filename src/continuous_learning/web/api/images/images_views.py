@@ -10,9 +10,9 @@ from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import has_suggestion, shows_suggestion
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.embeddings.ranking import LOOKS_NEW, UNSURE, VARIETY
-from continuous_learning.ml.versions.versions import read_order, suggesting_version
+from continuous_learning.ml.versions.versions import read_answers, read_order, suggesting_version
 from continuous_learning.projects.image_records import IMAGE_ACTIVE, ImageRecord
-from continuous_learning.projects.project_models import default_type
+from continuous_learning.projects.project_models import ANOMALY, default_type
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.web.api.images.images_schemas import (
     IDS_MAX,
@@ -143,6 +143,51 @@ def useful_of(
     project_dir = labels.projects.path_of(project_id)
     number = suggesting_version(project_dir, annotation_type)
     return number, None if number is None else read_order(project_dir, number)
+
+
+def difference_of(answer: object, normal: str | None) -> float:
+    """Read how different from Normal an anomaly answer says its image is.
+
+    Args:
+        answer: the answer of a version for one image (``class`` and ``score``, the score of its side).
+        normal: the id of the Normal class.
+
+    Returns:
+        The score of the image on the scale of its version: 0 like Normal, 1 most different; -1 for an answer
+        without a score.
+    """
+    if not isinstance(answer, dict) or not isinstance(answer.get("score"), (int, float)):
+        return -1.0
+    score = float(answer["score"])
+    return 1.0 - score if answer.get("class") == normal else score
+
+
+def different_of(
+    labels: Labels, project_id: str, annotation_type: str
+) -> tuple[int | None, list[tuple[str, str | None]] | None]:
+    """Find the "most different first" order of an anomaly type, from the answers of the suggesting version.
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type (another type than anomaly has no such order).
+
+    Returns:
+        The version number (None without a version) and the images it answered for, the most different
+        from Normal first, each without a reason (None when the type is not anomaly or the version kept no
+        answers).
+    """
+    if annotation_type != ANOMALY:
+        return None, None
+    project_dir = labels.projects.path_of(project_id)
+    number = suggesting_version(project_dir, annotation_type)
+    answers = None if number is None else read_answers(project_dir, number)
+    if answers is None:
+        return number, None
+    classes = labels.projects.get(project_id).classes_of(annotation_type)
+    normal = next((item.id for item in classes if item.reserved), None)
+    ranked = sorted(answers, key=lambda image_id: -difference_of(answers[image_id], normal))
+    return number, [(image_id, None) for image_id in ranked]
 
 
 def listing_scope(

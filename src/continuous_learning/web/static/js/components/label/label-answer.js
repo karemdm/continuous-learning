@@ -7,6 +7,7 @@ import { api, errorText } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { pushRecent } from "../../shell/recent-classes.js";
 import { showToast } from "../../shell/toast.js";
+import { ANOMALY } from "../../shell/types.js";
 import { openConflict } from "../conflict-dialog.js";
 import { DONT_KNOW } from "../provenance-chip.js";
 import { bringBack, checkChanged, confirmCheck, isChecking, undoConfirm } from "../label-check.js";
@@ -68,10 +69,39 @@ function sayDontKnow(s) {
 }
 
 /**
- * Reject the suggestion on screen: the image goes back to "To label" (a reject is never a negative example).
+ * Give the class a wrong suggestion of an anomaly type with two classes stands for: the other one (a part that is
+ * not Normal has the defect, and the other way round).
+ * @param {Object} s - the state of the editor.
+ * @returns {Object|null} the other class, or null when the project is not an anomaly type with two classes or
+ *   there is no suggestion on screen.
+ */
+export function otherSide(s) {
+  const shown = s.openSuggestion?.class_id;
+  if (s.project.type !== ANOMALY || s.byId.size !== 2 || !s.byId.has(shown)) {
+    return null;
+  }
+  return [...s.byId.values()].find((item) => item.id !== shown) ?? null;
+}
+
+/**
+ * Reject the suggestion on screen. In an anomaly type with two classes the image takes the other class at once
+ * ("It is Defect"); otherwise it goes back to "To label" (a reject is never a negative example).
  * @param {Object} s - the state of the editor.
  */
 export function reject(s) {
+  const other = canReject(s) ? otherSide(s) : null;
+  if (other) {
+    answer(s, s.queue.current(), "correct", other.id);
+  } else {
+    sendToLabel(s);
+  }
+}
+
+/**
+ * Reject the suggestion on screen without a class: the image goes back to "To label".
+ * @param {Object} s - the state of the editor.
+ */
+export function sendToLabel(s) {
   if (canReject(s)) {
     answer(s, s.queue.current(), "reject", null);
   } else {

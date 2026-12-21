@@ -148,7 +148,8 @@ export function initReview(s) {
   s.asked = s.requested ?? placeFromRoute(window.location.hash);
   s.includeHeld = Boolean(s.asked?.includeReference);
   s.orderKey = `${ORDER_KEY}.${s.project.id}.${s.project.type}`;
-  s.order = readSetting(s.orderKey, "default") === "useful" ? "useful" : "default";
+  const kept = readSetting(s.orderKey, "default");
+  s.order = kept === "useful" || (kept === "different" && s.project.type === ANOMALY) ? kept : "default";
   s.classIds = classIdsFromRoute(window.location.hash, s.classes);  // `?class=c001,c004`: the same view as in Data
   s.hasModel = true;
   /** What the last answers took out of the review list, to put back on undo: image id -> {image, index, suggestion}. */
@@ -197,6 +198,7 @@ export function buildFilters(s) {
   q(s, "#label-filters").append(s.filters.element);
   s.reviewFilter = createReviewFilter({
     ordering: true,
+    different: s.project.type === ANOMALY,
     onChange: (...args) => applyReview(s, ...args),
     onShow: (...args) => showNewer(s, ...args),
     onClear: (count) => clearOrphans(s.base, count, () => showNewer(s, null)),

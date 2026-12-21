@@ -169,6 +169,40 @@ return { answer: calls.find((c) => c[0] === "session.answer"), label: s.queue.it
 
 
 @needs_node
+def test_reject_in_an_anomaly_type_with_two_classes_gives_the_other_class_and_send_to_label_keeps_none():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.project = { id: "p1", type: "anomaly" };
+s.openSuggestion = suggest();
+const other = mod.otherSide(s);
+s.outcome = { status: "ok", label: { classId: "c2", source: "corrected", rev: 1 } };
+mod.reject(s);
+await tick();
+await tick();
+const answered = calls.find((c) => c[0] === "session.answer");
+calls.length = 0;
+s.queue.at = 1;
+s.openSuggestion = suggest({ image_id: "i2" });
+s.outcome = { status: "ok", label: { classId: null } };
+mod.sendToLabel(s);
+await tick();
+await tick();
+s.byId = new Map([...s.byId, ["c3", { id: "c3", name: "Dent" }]]);  // three classes: no single other side
+return {
+  other: other?.name, answered, sent: calls.find((c) => c[0] === "session.answer"), three: mod.otherSide(s),
+};
+""",
+    )
+
+    assert shown["other"] == "Rock"
+    assert shown["answered"] == ["session.answer", "i1", "correct", "c2", "run1"]
+    assert shown["sent"] == ["session.answer", "i2", "reject", None, "run1"]
+    assert shown["three"] is None
+
+
+@needs_node
 def test_accept_and_reject_on_a_dont_know_send_nothing_and_say_how_to_give_a_class():
     shown = dom_run(
         MODULE,

@@ -11,7 +11,7 @@ from PIL import Image
 from continuous_learning.data.media import image_ingest as images_module
 from continuous_learning.data.media.masks import REGION_FILL_ALPHA
 from continuous_learning.ml.versions.models import reserve_number, write_card
-from continuous_learning.ml.versions.versions import write_order
+from continuous_learning.ml.versions.versions import write_answers, write_order
 
 WAIT = 10
 
@@ -410,6 +410,34 @@ def test_most_useful_first_follows_the_order_of_the_suggesting_version(client, p
     assert [item["id"] for item in to_label["items"]] == [ids[3]]  # the held image is not work to do
     plain = client.get(url, params={"sort": "useful"}).json()
     assert plain["order"] is None and all(item["reason"] is None for item in plain["items"])
+
+
+def test_most_different_first_lists_the_suggestions_of_an_anomaly_type_by_their_score(
+    client, tmp_path, make_image
+):
+    anomaly = client.post("/api/projects", json={"name": "Tiles", "types": ["anomaly"]}).json()["id"]
+    root = tmp_path / "tiles"
+    for seed in range(3):
+        make_image(root / f"{seed}.jpg", seed=seed, size=(40, 30))
+    import_done(client, anomaly, root)
+    url = f"/api/projects/{anomaly}/images"
+    ids = [item["id"] for item in client.get(url).json()["items"]]
+    normal, defect = "c001", "c002"
+    answers = {  # the score is the one of the side of the answer: 1 - score is how different a Normal one is
+        ids[0]: {"class": normal, "score": 0.9, "level": "likely", "model": 1, "run": "r1"},
+        ids[1]: {"class": defect, "score": 0.6, "level": "uncertain", "model": 1, "run": "r1"},
+        ids[2]: {"class": normal, "score": 0.55, "level": "uncertain", "model": 1, "run": "r1"},
+    }
+    client.app.state.labels.suggest_many(anomaly, list(answers.items()), annotation_type="anomaly")
+    params = {"suggested": "true", "sort": "different", "type": "anomaly"}
+    assert client.get(url, params=params).json()["order"] == {"ready": False, "model": None}
+    project = client.app.state.projects.path_of(anomaly)
+    number = reserve_number(project)
+    write_card(project, number, {"type": "anomaly"})
+    write_answers(project, number, answers)
+    page = client.get(url, params=params).json()
+    assert page["order"] == {"ready": True, "model": number}
+    assert [item["id"] for item in page["items"]] == [ids[1], ids[2], ids[0]]  # 0.6, then 0.45, then 0.1
 
 
 def test_the_list_without_a_type_reads_the_first_type_of_a_project_without_classification(client):
