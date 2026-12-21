@@ -388,6 +388,12 @@ def test_the_efficientad_family_trains_a_student_against_its_teacher_and_downloa
     assert family.worker.name == "efficientad.py"
 
 
+def test_the_efficientad_family_is_research_only_because_of_the_imagenet_penalty_images():
+    family = load_manifest(FAMILIES_DIR / "ano-efficientad")
+    assert family.licence["research_only"] is True and family.licence["kind"] == "research_only"
+    assert family.research_terms() == "https://www.image-net.org/download"
+
+
 def test_the_winclip_family_works_from_prompts_and_needs_no_normal_image():
     family = load_manifest(FAMILIES_DIR / "ano-winclip")
     assert (family.functionality, family.approach, family.artefact) == ("anomaly", "normal_only", "bank")

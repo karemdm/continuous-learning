@@ -557,6 +557,7 @@ def submit_learn(
         scheduler.workspace.root,
         [(choice.component, choice.component_variant), *choice.extras],
         consent,
+        choice.family.research_terms(),
     )
     run = partial(
         run_learn,
