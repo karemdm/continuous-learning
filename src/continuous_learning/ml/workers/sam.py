@@ -26,8 +26,10 @@ of different extent.
 request ``{request, op, ...}`` and each answer is one ``reply`` line with the same ``request`` number. ``op:
 decode`` takes ``embedding``, ``out_dir``, ``prompt`` and ``multimask`` (as one item of ``decode``) and
 answers ``{masks, iou, seconds}``, or ``{error, message}`` when the embedding cannot be read or the prompt
-is empty; ``op: stop`` or the end of stdin ends the worker with ``done``. The last embeddings read stay in
-memory, so the clicks on one image read its file once.
+is empty; ``op: encode`` takes ``path``, ``out`` and ``precision`` (as one image of ``encode``) and answers
+``{bytes, seconds}``, or ``{error: bad_image, message}`` when the image cannot be read, so the encoder of
+click-to-segment stays loaded from one image to the next; ``op: stop`` or the end of stdin ends the worker
+with ``done``. The last embeddings read stay in memory, so the clicks on one image read its file once.
 
 **clicks.** ``inputs.items`` is ``[{embedding, mask}]`` (a reference mask PNG of the image). For ``bench``:
 the clicks the decoder needs to reach ``params.target`` IoU, by the protocol of ``_sam_clicks``.
@@ -65,6 +67,7 @@ PHASE_DECODE = "decode"
 PHASE_MASKS = "masks"
 PHASE_CLICKS = "clicks"
 OP_DECODE = "decode"
+OP_ENCODE = "encode"
 OP_STOP = "stop"
 KEPT_EMBEDDINGS = 2  # embeddings a warm worker keeps in memory (the image on screen and the one before)
 MASK_VALUE = 255
@@ -162,17 +165,12 @@ class Family:
             if session.cancelled():
                 break
             try:
-                rgb = np.asarray(_embedding.decode(item["path"]))
+                size += self.encode_file(item["path"], Path(item["out"]), self.precision)
             except (OSError, ValueError, Image.DecompressionBombError) as error:
                 skipped.append(item["id"])
                 session.warning("bad_image", f"cannot read {item['id']}: {error}", {"image": item["id"]})
                 continue
-            target = Path(item["out"])
-            _sam_adapters.write_embedding(
-                target, self.adapter.encode(rgb), (int(rgb.shape[0]), int(rgb.shape[1])), self.precision
-            )
             encoded += 1
-            size += target.stat().st_size
             session.progress(PHASE_ENCODE, number + 1, total)
         seconds = time.perf_counter() - started
         return {
@@ -186,6 +184,28 @@ class Family:
             "precision": self.precision,
             "bytes": size,
         }
+
+    def encode_file(self, path: str, target: Path, precision: str) -> int:
+        """Encode one image to its embedding file.
+
+        Args:
+            path: the image.
+            target: the embedding file.
+            precision: ``f32`` or ``f16``.
+
+        Returns:
+            The size of the file, bytes.
+
+        Raises:
+            OSError: if the image cannot be read.
+            ValueError: if the image cannot be decoded.
+            Image.DecompressionBombError: if the image is too large to open.
+        """
+        rgb = np.asarray(_embedding.decode(path))
+        _sam_adapters.write_embedding(
+            target, self.adapter.encode(rgb), (int(rgb.shape[0]), int(rgb.shape[1])), precision
+        )
+        return target.stat().st_size
 
     def embedding(self, path: str) -> tuple[dict[str, np.ndarray], tuple[int, int]]:
         """Read an embedding file, from memory when it was read lately.
@@ -271,12 +291,15 @@ class Family:
         """Answer one request of the warm worker.
 
         Args:
-            request: ``{op: decode, embedding, out_dir, prompt, multimask}``.
+            request: ``{op: decode, embedding, out_dir, prompt, multimask}`` or ``{op: encode, path, out,
+                precision}``.
 
         Returns:
-            ``{masks, iou, seconds}``, or ``{error, message}`` with ``unknown_op``, ``bad_prompt`` or
-            ``embedding_unreadable``.
+            ``{masks, iou, seconds}`` for a decode, ``{bytes, seconds}`` for an encode, or ``{error,
+            message}`` with ``unknown_op``, ``bad_prompt``, ``embedding_unreadable`` or ``bad_image``.
         """
+        if request.get("op") == OP_ENCODE:
+            return self.answer_encode(request)
         if request.get("op") != OP_DECODE:
             return {"error": "unknown_op", "message": str(request.get("op"))}
         started = time.perf_counter()
@@ -288,6 +311,23 @@ class Family:
             code = "bad_prompt" if "prompt" in str(error) else "embedding_unreadable"
             return {"error": code, "message": str(error)}
         return {**found, "seconds": round(time.perf_counter() - started, 4)}
+
+    def answer_encode(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Encode the image of one request of the warm worker.
+
+        Args:
+            request: ``{op: encode, path, out, precision}``.
+
+        Returns:
+            ``{bytes, seconds}``, or ``{error: bad_image, message}`` when the image cannot be read.
+        """
+        started = time.perf_counter()
+        precision = str(request.get("precision") or self.precision)
+        try:
+            size = self.encode_file(str(request["path"]), Path(str(request["out"])), precision)
+        except (OSError, ValueError, Image.DecompressionBombError) as error:
+            return {"error": "bad_image", "message": str(error)}
+        return {"bytes": size, "seconds": round(time.perf_counter() - started, 4)}
 
     def serve(self, session: Any) -> dict[str, Any]:
         """Stay loaded and answer the requests read on stdin, one ``reply`` line each, until ``stop``.

@@ -10,8 +10,10 @@ One job, on the lane of its device (one heavy job per device):
 go to the
    worker, so the second request on the same images and variant is a hit and runs no encoder. A job may name
    some images only (click-to-segment prepares the image on screen and the next one), encoded in that order.
-3. **Worker.** ``<ml_python> run.py spec.json`` runs ``workers/sam.py`` (``encode``); each embedding is
-   written straight into the cache.
+3. **Worker.** The warm encoder of the server (``ml/segmentation/sam_helper.py``) encodes the images one
+   request each, so the network loads once for the images opened one after the other; without it (a job
+   made again after a restart) ``<ml_python> run.py spec.json`` runs ``workers/sam.py`` (``encode``). Each
+   embedding is written straight into the cache.
 4. **Ceiling.** The least recently used embeddings go until the cache is under its disk ceiling.
 
 The run folder is ``<workspace>/runs/<job id>/``; it is removed when the job ends and kept after a failure for
@@ -23,7 +25,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from continuous_learning.core.download import DownloadCancelled
 from continuous_learning.core.job import Job
@@ -52,8 +54,37 @@ from continuous_learning.ml.segmentation.sam_cache import (
 SAM_ENCODE = "ml_sam_encode"
 RESUME_ENCODE = "segmentation.sam_encode"  # how ``submit_encode`` is named in the ``Resume`` of its job
 OPERATION = "encode"
+WARM_KEYS = ("encoded", "skipped", "cancelled", "seconds", "load_seconds", "images_per_second")
 DEFAULT_COMPONENT = "sam21"
 SEGMENTER = "segmenter"
+
+
+class WarmEncoder(Protocol):
+    """The warm encoder a job hands its images to (``SamHelpers`` of ``ml/segmentation/sam_helper.py``)."""
+
+    def encode(
+        self,
+        python: Path,
+        choice: "SamChoice",
+        device: str,
+        weights: Path | None,
+        todo: list[dict[str, str]],
+        context: JobContext,
+    ) -> JsonObject:
+        """Encode images into their embedding files.
+
+        Args:
+            python: the ML Python.
+            choice: the component, variant and precision.
+            device: the device id.
+            weights: the cached weights file.
+            todo: ``[{id, path, out}]`` in order.
+            context: the job context.
+
+        Returns:
+            ``{encoded, skipped, cancelled, seconds, load_seconds, images_per_second}``.
+        """
+        ...
 
 
 @dataclass(frozen=True)
@@ -174,6 +205,7 @@ def run_encode(
     limits: Limits | None,
     test: Mapping[str, Any] | None,
     image_ids: Sequence[str] | None,
+    warm: WarmEncoder | None,
     context: JobContext,
 ) -> JsonObject:
     """Run the job (the function the scheduler calls).
@@ -189,11 +221,12 @@ def run_encode(
         limits: the watchdog times; None uses the defaults.
         test: knobs only the tests set.
         image_ids: only these images, in this order; None for every image of the project.
+        warm: the warm encoder, or None to run a worker for this job only.
         context: the job context.
 
     Returns:
         ``{component, variant, precision, device, images, hits, missing, encoded, skipped, cancelled,
-        evicted, seconds, images_per_second}``.
+        evicted, seconds, load_seconds, images_per_second}``.
     """
     root = images.projects.workspace.root
     cache = SamCache(root, choice.component.id, choice.variant.id, choice.precision, ceiling)
@@ -225,7 +258,10 @@ def run_encode(
         if item["id"] not in missing:
             cache.touch(item["id"])
     result.update(images=len(inputs), hits=len(inputs) - len(todo), missing=len(todo))
-    if todo and not context.cancelled():
+    if todo and not context.cancelled() and warm is not None:
+        done = warm.encode(python, choice, device, weights, todo, context)
+        result.update({key: done.get(key) for key in WARM_KEYS})
+    elif todo and not context.cancelled():
         folder = run_dir(root, context.job_id)
         spec = build_spec(context.job_id, choice, device, weights, todo, test)
         outcome = run_worker(python, spec, folder, context, limits)
@@ -260,6 +296,7 @@ def submit_encode(
     limits: Limits | None = None,
     test: Mapping[str, Any] | None = None,
     image_ids: Sequence[str] | None = None,
+    warm: WarmEncoder | None = None,
 ) -> Job:
     """Queue the encoding of a project on the lane of its device, before the batch jobs queued there.
 
@@ -278,6 +315,7 @@ def submit_encode(
         limits: the watchdog times; None uses the defaults.
         test: knobs only the tests set.
         image_ids: only these images, in this order; None for every image of the project.
+        warm: the warm encoder that keeps the network loaded between jobs; None runs a worker per job.
 
     Returns:
         The queued job; its ``device`` is the resolved device.
@@ -312,6 +350,7 @@ def submit_encode(
         limits,
         test,
         image_ids,
+        warm,
     )
     params: dict[str, Any] = {
         "component": component.id,

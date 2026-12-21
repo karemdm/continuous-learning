@@ -335,7 +335,7 @@ def sam_prepare(
         images: the image store.
         components: the component catalogue.
         devices: the device probe.
-        helpers: the warm workers (for the test knobs).
+        helpers: the warm workers (the encoder of the job, and the test knobs).
 
     Returns:
         Whether each image is ready, the encoding job, the variant and the measured encoder time; 404
@@ -368,6 +368,7 @@ def sam_prepare(
             choice.precision,
             test=helpers.test,
             image_ids=missing,
+            warm=helpers,
         )
     bench = measured(root, f"{family_of(choice.component.id)}:{choice.variant.id}:{device}") or {}
     seconds = bench.get("encode_seconds")

@@ -313,6 +313,18 @@ def test_serve_answers_each_request_on_one_reply_line_until_stop(tmp_path, pictu
     assert replies[5]["error"] == "unknown_op" and lines[-1]["result"]["served"] == 5
 
 
+def test_the_warm_worker_encodes_one_image_per_request_in_the_asked_precision(tmp_path, picture):
+    family = sam.Family({"test": FAKE, "params": {}})
+    family.load()
+    target = tmp_path / "cache" / "w.npz"
+    found = family.answer({"op": "encode", "path": str(picture), "out": str(target), "precision": "f32"})
+    assert found["bytes"] == target.stat().st_size and found["seconds"] >= 0
+    with np.load(target) as stored:
+        assert stored["image_embed"].dtype == np.float32
+    broken = family.answer({"op": "encode", "path": str(tmp_path / "none.png"), "out": str(target)})
+    assert broken["error"] == "bad_image"
+
+
 def test_the_warm_worker_reads_an_embedding_once_while_it_is_unchanged(tmp_path, picture):
     embedding = encoded(tmp_path, picture)
     family = sam.Family({"test": FAKE, "params": {}})

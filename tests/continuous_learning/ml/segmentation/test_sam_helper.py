@@ -117,6 +117,43 @@ def test_the_warm_worker_decodes_clicks_and_stops_cleanly(tmp_path, choice, embe
         helpers.shutdown()
 
 
+class Job:
+    """The context of a job: its progress, and a cancel after some images."""
+
+    def __init__(self, cancel_after=None):
+        self.steps = []
+        self.cancel_after = cancel_after
+
+    def progress(self, done, total, unit="items", phase=None):
+        self.steps.append((done, total, phase))
+
+    def cancelled(self):
+        return self.cancel_after is not None and len(self.steps) > self.cancel_after
+
+
+def test_the_warm_encoder_skips_an_unreadable_image_stops_on_a_cancel_and_leaves_the_decoder_alone(
+    tmp_path, choice, embedding
+):
+    picture = tmp_path / "pic.png"
+    Image.fromarray(np.full((40, 60, 3), 90, dtype=np.uint8)).save(picture)
+    todo = [
+        {"id": name, "path": str(path), "out": str(tmp_path / "cache" / f"{name}.npz")}
+        for name, path in (("a", picture), ("bad", tmp_path / "none.png"), ("b", picture))
+    ]
+    helpers = SamHelpers(tmp_path, test=FAKE)
+    try:
+        helpers.decode(PYTHON, choice, "cpu", None, embedding, {"points": [[10, 20, 1]]})
+        job = Job()
+        done = helpers.encode(PYTHON, choice, "cpu", None, todo, job)
+        assert (done["encoded"], done["skipped"], done["cancelled"]) == (2, ["bad"], False)
+        assert job.steps[-1] == (3, 3, "encode") and (tmp_path / "cache" / "b.npz").is_file()
+        assert helpers.running() == 2  # the clicks keep their own worker
+        stopped = helpers.encode(PYTHON, choice, "cpu", None, todo, Job(cancel_after=1))
+        assert (stopped["encoded"], stopped["cancelled"], stopped["load_seconds"]) == (1, True, 0)
+    finally:
+        helpers.shutdown()
+
+
 def test_an_idle_or_dead_worker_is_stopped_and_the_next_click_starts_another(tmp_path, choice, embedding):
     clock = Clock()
     helpers = SamHelpers(tmp_path, idle=60, clock=clock, test=FAKE)
