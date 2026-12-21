@@ -1,7 +1,9 @@
 import pytest
 
 from continuous_learning.data.importing.reference_split import (
+    KEEP_TO_MEASURE,
     MEASURE_ALL,
+    MEASURE_FLOOR,
     TEACH_ALL,
     TEACH_SOME,
     Labelled,
@@ -9,6 +11,7 @@ from continuous_learning.data.importing.reference_split import (
     choose_taught,
     choose_taught_sets,
     default_seed,
+    examples_of,
     group_of,
     name_sets,
     plan_sets,
@@ -130,3 +133,20 @@ def test_with_embedding_groups_near_copies_are_not_all_drawn_from_one_folder():
     taught = choose_taught(found, TEACH_SOME, 3, 5)
     assert {near[image_id] for image_id in taught} == {"g0", "g1", "g2"}
     assert choose_taught(list(reversed(found)), TEACH_SOME, 3, 5) == taught
+
+
+@pytest.mark.parametrize(
+    ("images", "per_class", "taught"),
+    [(20, 10, 7), (23, 10, 10), (16, 10, 5), (15, 10, 5), (14, 10, 10), (60, 50, 47), (12, 1, 1)],
+)
+def test_a_class_that_can_spare_them_keeps_a_margin_above_the_floor_to_measure(images, per_class, taught):
+    assert examples_of(images, per_class, KEEP_TO_MEASURE) == taught
+    assert examples_of(images, per_class, 0) == min(per_class, images)
+
+
+def test_the_default_import_of_twenty_per_class_keeps_more_than_the_floor_to_measure():
+    found = items({"c1": {"a": 20}, "c2": {"a": 20}, "c3": {"a": 30}})
+    taught = choose_taught(found, TEACH_SOME, 10, 7, KEEP_TO_MEASURE)
+    per_class = {c: sum(1 for i in taught if i.startswith(c)) for c in ("c1", "c2", "c3")}
+    assert per_class == {"c1": 7, "c2": 7, "c3": 10}
+    assert KEEP_TO_MEASURE > MEASURE_FLOOR

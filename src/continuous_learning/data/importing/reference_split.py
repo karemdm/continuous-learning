@@ -6,6 +6,11 @@ The draw is:
 
 - **Random, stratified by class**: each class gives the same number of examples (or all its images when it has
   fewer).
+- **A margin above the floor of the measure** (``examples_of``, classification and anomaly): a version is
+  measured only with ``MEASURE_FLOOR`` reference images in each class, and the reference images that are
+  near-duplicates of an example are left out of the measure. So a class that would keep fewer than
+  ``KEEP_TO_MEASURE`` images to measure gives fewer examples (never fewer than ``LEAST_EXAMPLES``), as long as
+  it can still keep ``MEASURE_FLOOR``; a class too small for that teaches with the number asked.
 - **Every class reaches the number when an image has several classes** (boxes, polygons and masks,
   ``choose_taught_sets``): the classes are served from the rarest to the most common, and each one gets
   images that show it until it has ``per_class`` of them, counting the ones that already teach for another
@@ -36,6 +41,9 @@ MEASURE_ALL = "measure_all"  # every label is kept to measure
 TEACH_ALL = "teach_all"  # every label teaches
 PURPOSES: tuple[str, ...] = (TEACH_SOME, MEASURE_ALL, TEACH_ALL)
 DEFAULT_PER_CLASS = 10
+MEASURE_FLOOR = 10  # reference images per class below which a version is not measured (ml/measure)
+KEEP_TO_MEASURE = 13  # images per class kept to measure when the class can spare them: floor plus margin
+LEAST_EXAMPLES = 5  # the fewest examples per class the margin leaves
 SEED_BYTES = 4
 
 
@@ -124,7 +132,29 @@ def _draw(items: list[Labelled], count: int, seed: int) -> list[str]:
     return chosen
 
 
-def choose_taught(items: Iterable[Labelled], purpose: str, per_class: int, seed: int) -> set[str]:
+def examples_of(images: int, per_class: int, keep: int) -> int:
+    """Give how many images of a class teach, keeping a margin above the floor of the measure.
+
+    Args:
+        images: the images of the class that can teach.
+        per_class: the examples per class asked.
+        keep: the images to keep to measure when the class can spare them (0: no margin).
+
+    Returns:
+        ``per_class`` (or every image of a class that has fewer) when that leaves ``keep`` to measure or when
+        the class cannot keep ``MEASURE_FLOOR`` anyway; else the images beyond ``keep``, but never fewer than
+        ``LEAST_EXAMPLES`` (nor than ``per_class`` when it is lower).
+    """
+    asked = min(per_class, images)
+    least = min(per_class, LEAST_EXAMPLES)
+    if keep <= 0 or images - asked >= keep or images - least < MEASURE_FLOOR:
+        return asked
+    return min(asked, max(least, images - keep))
+
+
+def choose_taught(
+    items: Iterable[Labelled], purpose: str, per_class: int, seed: int, keep: int = 0
+) -> set[str]:
     """Decide which images of an import teach.
 
     Args:
@@ -132,10 +162,11 @@ def choose_taught(items: Iterable[Labelled], purpose: str, per_class: int, seed:
         purpose: ``teach_some``, ``measure_all`` or ``teach_all``.
         per_class: images per class that teach, for ``teach_some``.
         seed: the seed of the draw.
+        keep: the images each class keeps to measure when it can spare them (``examples_of``; 0: no margin).
 
     Returns:
-        The ids that teach: all of them for ``teach_all``, none for ``measure_all``, else ``per_class`` of
-        each class (every image of a class that has fewer).
+        The ids that teach: all of them for ``teach_all``, none for ``measure_all``, else ``examples_of`` the
+        images of each class.
     """
     everyone = list(items)
     if purpose == TEACH_ALL:
@@ -147,7 +178,7 @@ def choose_taught(items: Iterable[Labelled], purpose: str, per_class: int, seed:
         by_class[item.class_id].append(item)
     taught: set[str] = set()
     for members in by_class.values():
-        taught.update(_draw(members, per_class, seed))
+        taught.update(_draw(members, examples_of(len(members), per_class, keep), seed))
     return taught
 
 

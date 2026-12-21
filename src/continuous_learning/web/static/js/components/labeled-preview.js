@@ -14,7 +14,7 @@ import { ANOMALY, offersMasks } from "../shell/types.js";
 import { newClassesText, paintPrefix, reloadPreview } from "./import-preview.js";
 import { openLabeledImport } from "./labeled-dialog.js";
 import { createMappingTable } from "./labeled-mapping.js";
-import { createPurposeChooser } from "./labeled-purpose.js";
+import { KEEP_TO_MEASURE, createPurposeChooser } from "./labeled-purpose.js";
 import { createTaskFields } from "./task-fields.js";
 
 const UNCLASSIFIED_TEXT = { folder: "ui.labeled.unclassified.folder", csv: "ui.labeled.unclassified.csv" };
@@ -169,7 +169,7 @@ function createPreviewState(project, state, first, onStarted, tasks) {
   s.settings = el("div", { class: "labeled-settings" });
   s.prefix = el("div", { class: "notice-info", hidden: true });
   s.missing = el("div");
-  s.purpose = createPurposeChooser({ onChange: ignore, anomaly });
+  s.purpose = createPurposeChooser({ onChange: ignore, anomaly, keep: KEEP_TO_MEASURE });
   s.table = createMappingTable({ classes, onChange: () => paintSummary(s) });
   buildOptions(s);
   s.body = el(

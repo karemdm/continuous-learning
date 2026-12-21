@@ -12,11 +12,15 @@
  * show several classes (boxes, polygons and masks) the counts come from the sets of classes of the images (`planSets`,
  * the rule of the apply, `reference_split.plan_sets`): an image teaches for every class it shows, so a row counts the
  * images of its class and the rows can add up to more than the images.
+ *
+ * With `keep` (classification and anomaly) a class that would keep fewer than `keep` images to measure teaches with
+ * fewer (`examplesOf`, the rule of the apply, `reference_split.examples_of`), and a note names the classes that still
+ * keep fewer: images nearly the same as an example are left out of the measure, so a version may not be measured.
  * @module components/labeled-purpose
  */
 
 import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
+import { formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 
 /** The purposes, in the order of the cards; the first is the default. */
@@ -25,6 +29,14 @@ export const PURPOSES = ["teach_some", "measure_all", "teach_all"];
 const PER_CLASS_CHOICES = [1, 3, 5, 10, 20, 50];
 /** The default number of images per class that teach. */
 export const DEFAULT_PER_CLASS = 10;
+/** The reference images per class below which a version is not measured (`reference_split.MEASURE_FLOOR`). */
+export const MEASURE_FLOOR = 10;
+/** The images per class kept to measure when the class can spare them (`reference_split.KEEP_TO_MEASURE`). */
+export const KEEP_TO_MEASURE = 13;
+/** The fewest examples per class the margin leaves (`reference_split.LEAST_EXAMPLES`). */
+const LEAST_EXAMPLES = 5;
+/** The classes named in the note on the classes short of images to measure. */
+const SHORT_SHOWN = 5;
 const TITLE = {
   teach_some: "ui.labeled.purpose.teach_some.title",
   measure_all: "ui.labeled.purpose.measure_all.title",
@@ -118,6 +130,23 @@ export function planSets(sets, perClass, names) {
 }
 
 /**
+ * Give how many images of a class teach, keeping a margin above the floor of the measure (`reference_split.examples_of`).
+ * @param {number} images - the images of the class that can teach.
+ * @param {number} perClass - the examples per class asked.
+ * @param {number} keep - the images to keep to measure when the class can spare them (0: no margin).
+ * @returns {number} `perClass` (or every image when fewer) when that leaves `keep` to measure or the class cannot keep
+ *   `MEASURE_FLOOR` anyway; else the images beyond `keep`, never fewer than `LEAST_EXAMPLES` (nor than `perClass`).
+ */
+export function examplesOf(images, perClass, keep) {
+  const asked = Math.min(perClass, images);
+  const least = Math.min(perClass, LEAST_EXAMPLES);
+  if (keep <= 0 || images - asked >= keep || images - least < MEASURE_FLOOR) {
+    return asked;
+  }
+  return Math.min(asked, Math.max(least, images - keep));
+}
+
+/**
  * Split the images of each class between teaching and measuring.
  * @param {Array<{key: string, name: string, images: number, kept?: number}>} totals - the labelled images of each class;
  *   `kept` of them were kept to measure by the export they come from: they measure whatever the purpose.
@@ -131,10 +160,12 @@ export function planSets(sets, perClass, names) {
  * @param {Array<{keys: string[], images: number}>|null} [sets] - where an image can show several classes: the images
  *   of each set of classes (`totals` then counts the images that show each class); the split is `planSets`, and
  *   `limit` is not needed. Null for an import with one class per image.
- * @returns {{rows: Array<{key: string, name: string, taught: number, reference: number}>, taught: number, reference: number}}
- *   the counts per class and in all; a class with fewer images than `perClass` teaches with all of them.
+ * @param {number} [keep] - the images each class keeps to measure when it can spare them (`examplesOf`; 0: no margin).
+ * @returns {{rows: Array<{key: string, name: string, taught: number, reference: number, lowered?: boolean}>, taught: number,
+ *   reference: number}} the counts per class and in all; a class with fewer images than `perClass` teaches with all of
+ *   them; `lowered` marks a class that teaches with fewer than asked to keep `keep` to measure.
  */
-export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKeys = null, sets = null) {
+export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKeys = null, sets = null, keep = 0) {
   if (sets !== null) {
     const all = sets.reduce((sum, item) => sum + item.images, 0);
     if (purpose !== "teach_some") {
@@ -153,8 +184,9 @@ export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKe
   const rows = totals.map((item) => {
     const only = purpose === "teach_some" && teachKeys !== null && !teachKeys.has(item.key);
     const free = item.images - (item.kept ?? 0);
-    const taught = purpose === "teach_all" ? free : purpose === "measure_all" || only ? 0 : Math.min(perClass, free);
-    return { key: item.key, name: item.name, taught, reference: item.images - taught };
+    const taught = purpose === "teach_all" ? free : purpose === "measure_all" || only ? 0 : examplesOf(free, perClass, keep);
+    const lowered = purpose === "teach_some" && !only && taught < Math.min(perClass, free);  // fewer, to keep the margin
+    return { key: item.key, name: item.name, taught, reference: item.images - taught, lowered };
   });
   const all = Math.min(limit, rows.reduce((sum, row) => sum + row.taught + row.reference, 0));
   const reference = Math.min(all, rows.reduce((sum, row) => sum + row.reference, 0));  // the sum of the "Measure" column, so the line agrees with the table
@@ -179,11 +211,27 @@ export function purposeNote(purpose, keepsNone, perClass) {
 }
 
 /**
+ * Name the classes that keep fewer images to measure than the margin asks.
+ * @param {Array<{name: string, reference: number}>} rows - the split of each class (`splitCounts`).
+ * @param {string} purpose - the purpose chosen: teaching from all keeps nothing to measure, so nothing is short.
+ * @param {number} keep - the images each class should keep to measure (0: no note).
+ * @returns {string} the note, or "" when no class is short.
+ */
+export function shortNote(rows, purpose, keep) {
+  const short = keep > 0 && purpose !== "teach_all" ? rows.filter((row) => row.reference < keep).map((row) => row.name) : [];
+  if (short.length === 0) {
+    return "";
+  }
+  const shown = short.length > SHORT_SHOWN ? [...short.slice(0, SHORT_SHOWN), t("ui.labeled.purpose.short_more", { count: short.length - SHORT_SHOWN })] : short;
+  return t("ui.labeled.purpose.short", { classes: formatList(shown), keep: formatNumber(keep), floor: formatNumber(MEASURE_FLOOR) });
+}
+
+/**
  * Write the texts and the counts for the current choice.
  * @param {Object} c - the choice, the counts and the elements of the chooser.
  */
 function paintPurpose(c) {
-  const { anomaly, purpose, legend, cards, numberLabel, numberField, note, total } = c;
+  const { anomaly, purpose, legend, cards, numberLabel, numberField, note, margin, short, total } = c;
   const { head, rows, table, scroll } = c;
   legend.textContent = t("ui.labeled.purpose.title");
   for (const card of cards) {
@@ -193,9 +241,13 @@ function paintPurpose(c) {
   }
   numberLabel.textContent = t(anomaly ? "ui.labeled.purpose.per_class_normal" : "ui.labeled.purpose.per_class");
   numberField.hidden = purpose !== "teach_some";
-  const split = splitCounts(c.totals, purpose, c.perClass, c.limit, c.teachKeys, c.sets);
+  const split = splitCounts(c.totals, purpose, c.perClass, c.limit, c.teachKeys, c.sets, c.keep);
   const keepsNone = purpose === "teach_some" && split.reference === 0 && split.taught > 0;  // the number picked leaves nothing to measure
   note.textContent = purposeNote(purpose, keepsNone, c.perClass);
+  short.textContent = shortNote(split.rows, purpose, c.keep);
+  short.hidden = short.textContent === "";
+  margin.hidden = !split.rows.some((row) => row.lowered);
+  margin.textContent = t("ui.labeled.purpose.margin", { keep: formatNumber(c.keep) });
   total.textContent = t("ui.labeled.purpose.total", {
     taught: t("ui.labeled.purpose.teach_count", { count: split.taught }),
     reference: t("ui.labeled.purpose.keep_count", { count: split.reference }),
@@ -225,13 +277,15 @@ function paintPurpose(c) {
  * @param {Function} options.onChange - called after the person changes the purpose or the number per class.
  * @param {boolean} [options.anomaly=false] - the project is of the anomaly type: only Normal images teach, so the number
  *   is of Normal images and the texts say that every Defect image is kept to measure.
+ * @param {number} [options.keep=0] - the images each class keeps to measure when it can spare them (`examplesOf`):
+ *   classes that keep fewer are named in a note. 0 leaves the split as asked and shows no note.
  * @returns {Object} the chooser: `element`, `values()` (`{purpose, per_class}` for the request), `paint(totals, limit,
  *   teachKeys, sets)` (show the counts of the classes of the import; `limit` caps the totals to the images labelled,
  *   `teachKeys` are the classes that can teach, `sets` the images of each set of classes where an image can show
  *   several), `hide(hidden)` and `refresh()` (texts again).
  */
-export function createPurposeChooser({ onChange, anomaly = false }) {
-  const c = { anomaly, purpose: PURPOSES[0], perClass: DEFAULT_PER_CLASS };
+export function createPurposeChooser({ onChange, anomaly = false, keep = 0 }) {
+  const c = { anomaly, keep, purpose: PURPOSES[0], perClass: DEFAULT_PER_CLASS };
   Object.assign(c, { totals: [], limit: Infinity, teachKeys: null, sets: null });
   const legend = el("legend", { class: "field-label" });
   const cards = PURPOSES.map((value) => {
@@ -256,14 +310,16 @@ export function createPurposeChooser({ onChange, anomaly = false }) {
   const numberLabel = el("label", { class: "field-label", for: "labeled-per-class" });
   const numberField = el("div", { class: "field purpose-number" }, numberLabel, number);
   const note = el("p", { class: "muted purpose-note" });
+  const margin = el("p", { class: "muted purpose-note purpose-margin", hidden: true });
+  const short = el("p", { class: "notice-inline purpose-short", hidden: true });
   const total = el("p", { class: "purpose-total", role: "status" });
   const head = el("tr", {}, ...["class", "taught", "reference"].map((key) => el("th", { scope: "col", "data-col": key })));
   const rows = el("tbody");
   const table = el("table", { class: "table purpose-table" }, el("thead", {}, head), rows);
   const scroll = el("div", { class: "table-frame purpose-scroll" }, table);
-  const element = el("fieldset", { class: "purpose" }, legend, el("div", { class: "purpose-cards" }, ...cards.map((card) => card.label)), numberField, note, total, scroll);
+  const element = el("fieldset", { class: "purpose" }, legend, el("div", { class: "purpose-cards" }, ...cards.map((card) => card.label)), numberField, note, margin, short, total, scroll);
 
-  Object.assign(c, { legend, cards, numberLabel, numberField, note, total, head, rows, table, scroll });
+  Object.assign(c, { legend, cards, numberLabel, numberField, note, margin, short, total, head, rows, table, scroll });
   paintPurpose(c);
   return {
     element,
