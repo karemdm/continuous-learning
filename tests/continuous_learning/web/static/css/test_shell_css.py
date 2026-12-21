@@ -13,3 +13,4 @@ def test_the_top_bar_stays_in_view_on_a_wide_screen_and_table_heads_stop_under_i
     wide = wide[: wide.index("\n}\n")]
     assert "body:not([data-workspace]) .topbar { position: sticky; inset-block-start: 0;" in wide
     assert "body:not([data-workspace]) .table thead th { inset-block-start: 48px; }" in wide
+    assert "body:not([data-workspace]) .table-frame .table thead th { inset-block-start: 0; }" in wide
