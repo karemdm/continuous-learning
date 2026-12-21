@@ -349,14 +349,14 @@ export function toolsApi(s) {
 export function pointsApi(s) {
   return {
     /**
-     * Move the picked vertices, the whole selected polygon, or every selected polygon, by some pixels of the image
-     * (arrow keys).
+     * Move the picked vertices, the whole selected polygon, or every selected shape (several, or one mask), by some
+     * pixels of the image (arrow keys).
      * @param {number} dx - pixels to the right.
      * @param {number} dy - pixels down.
      * @returns {boolean} true when something moved.
      */
     nudge(dx, dy) {
-      if (s.group.size > 1) {
+      if (s.group.size > 1 || s.shapes.find((shape) => shape.id === s.selectedId)?.kind === "mask") {
         return nudgeGroup(s, dx, dy);
       }
       const polygon = selectedPolygon(s);

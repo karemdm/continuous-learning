@@ -1,0 +1,1 @@
+- Segmentation: masks move with the other selected shapes when dragged or nudged, the selection stops as one unit at the edge of the image, and the arrows move a single selected mask; each move is one undo step.

@@ -281,6 +281,17 @@ export function bitsExtent(bits) {
 }
 
 /**
+ * Move the pixels of a mask on its grid: the same set pixels, at another place (a move keeps every pixel).
+ * @param {Object} bits - the bits.
+ * @param {number} dx - cells of the grid to the right.
+ * @param {number} dy - cells of the grid down.
+ * @returns {Object} new bits (the caller keeps them on the grid).
+ */
+export function shiftBits(bits, dx, dy) {
+  return makeBits({ ...bits, x: bits.x + dx, y: bits.y + dy });
+}
+
+/**
  * Give the pixels of a mask at the size of the image: each pixel of the image takes the pixel of the grid it lies
  * on, so the saved file is what is shown.
  * @param {Object} bits - the bits.

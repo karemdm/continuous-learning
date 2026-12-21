@@ -220,6 +220,22 @@ def test_nudge_moves_the_whole_polygon_or_only_the_picked_vertices_in_image_pixe
 
 
 @needs_node
+def test_nudge_moves_one_selected_mask_by_at_least_a_cell_of_its_grid_as_one_change():
+    script = """
+    const grid = { width: 10, height: 10 };
+    const bits = { grid, x: 2, y: 2, w: 2, h: 1, packed: new Uint8Array([192]), count: 2 };
+    A.setImage(1000, 1000);
+    const mask = { id: "m", kind: "mask", class_id: "c1", source: "human", bbox: [0.2, 0.2, 0.2, 0.1], bits };
+    A.setBoxes([mask]);
+    A.select("m");
+    const taken = A.nudge(1, 0);
+    const [list, kind] = last();
+    return [taken, kind, calls.commits.length, list[0].bbox.map((v) => Math.round(v * 100) / 100)];
+    """
+    assert run(script) == [True, "move", 1, [0.3, 0.2, 0.2, 0.1]]
+
+
+@needs_node
 def test_add_at_centre_makes_a_square_of_the_current_class_in_the_middle_of_the_view():
     script = """
     A.addAtCentre({ x: 0.2, y: 0.2, w: 0.5, h: 0.5 });
@@ -418,7 +434,7 @@ def test_several_selected_shapes_move_change_class_and_go_as_one_change_and_the_
     shown = run(script)
     # several selected show no vertex: the vertices belong to one polygon
     assert shown["two"] == {"ids": ["p1", "p2"], "told": None, "handles": 0}
-    assert shown["moved"] == ["0.11", "0.51", "0.60"]  # the mask stays where it is
+    assert shown["moved"] == ["0.11", "0.51", "0.60"]  # the mask is not selected
     assert shown["classes"] == ["c2", "c2", "c2"]
     assert shown["range"] == ["p1", "p2", "m"]
     assert shown["gone"] == {"list": 0, "ids": [], "kinds": ["move", "class", "delete"]}

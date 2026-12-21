@@ -9,7 +9,7 @@ import { place as placeBox, spanned } from "../boxes/box-editor-state.js";
 import { CLICK_PX } from "../label/label-config.js";
 import { commit, edgeAt, place, select, startVertexDrag, tap, vertexAt } from "./polygon-edit.js";
 import { moveVertices, ringsOf, shapesUnder, withRings, withVertex } from "./polygon-geometry.js";
-import { movedGroup, selectWithin, toggle } from "./polygon-group.js";
+import { canMove, movedGroup, selectWithin, toggle } from "./polygon-group.js";
 import { readVertexKey, vertexKey } from "./polygon-helpers.js";
 import { covers, placeAt, selectedPolygon, toImage, visible } from "./polygon-query.js";
 import { drawChips, drawDraft, drawHandles, drawShapes, paintHud, render, showSnap } from "./polygon-view.js";
@@ -25,7 +25,7 @@ function addsToSelection(event) {
 
 /**
  * Start moving the shape a press took: every selected shape when it is one of several selected, else the shape alone
- * (selected first). Only polygons move; a mask stays where it is.
+ * (selected first). Polygons and masks move together.
  * @param {Object} s - the state of the editor.
  * @param {PointerEvent} event - the press.
  * @param {string} target - the id of the shape under the pointer.
@@ -39,8 +39,8 @@ function startMove(s, event, target, under, point) {
     select(s, target);
   }
   const ids = new Set(s.group);
-  const polygon = s.shapes.some((shape) => ids.has(shape.id) && shape.kind === "polygon");
-  s.gesture = { kind: "move", under, before, keep, target, ids, alt: event.altKey, touch: event.pointerType === "touch", start: point, startX: event.clientX, startY: event.clientY, polygon, moved: false };
+  const movable = canMove(s.shapes, ids);
+  s.gesture = { kind: "move", under, before, keep, target, ids, alt: event.altKey, touch: event.pointerType === "touch", start: point, startX: event.clientX, startY: event.clientY, movable, moved: false };
 }
 
 /**
@@ -189,10 +189,10 @@ function onPointerMove(s, event) {
     drawShapes(s);
     drawHandles(s);
     paintHud(s);
-  } else if (s.gesture.kind === "move" && s.gesture.polygon) {
+  } else if (s.gesture.kind === "move" && s.gesture.movable) {
     s.gesture.base ??= s.shapes;
     s.gesture.moved = true;
-    s.shapes = movedGroup(s.gesture.base, s.gesture.ids, point[0] - s.gesture.start[0], point[1] - s.gesture.start[1]);
+    s.shapes = movedGroup(s, s.gesture.base, s.gesture.ids, point[0] - s.gesture.start[0], point[1] - s.gesture.start[1]);
     drawShapes(s);
     drawChips(s);
     drawHandles(s);
