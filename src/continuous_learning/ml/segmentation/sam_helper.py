@@ -1,12 +1,14 @@
-"""The warm worker of click-to-segment: SAM 2.1 kept loaded while the annotation view is open.
+"""The warm workers of click-to-segment: SAM 2.1 kept loaded while the annotation view is open.
 
 The image encoder is heavy and runs as an ``ml_sam_encode`` job on the lane of its device
-(``ml/segmentation/sam.py``), so one heavy job per device still holds. Each click only runs the prompt
-encoder and the mask decoder on the cached embedding: that is light, and it must answer at once, so it does
-not queue. The first click starts the worker of the ``sam21`` component in ``serve`` mode (``<ml_python>
-run.py spec.json``, stdin kept open); each click is one request line on its stdin and one ``reply`` line on
-its stdout (``workers/sam.py``). The masks travel as PNG files in the run folder, read back and removed at
-once.
+(``ml/segmentation/sam.py``), so one heavy job per device still holds. The job sends its images to the warm
+encoder (``SamHelpers.encode``), so the network loads once for the images opened one after the other
+instead of once per image. Each click only runs the prompt encoder and the mask decoder on the cached
+embedding: that is light, and it must answer at once, so it does not queue and has its own warm decoder,
+never waiting behind an image being encoded. A worker of the ``sam21`` component starts in ``serve`` mode
+(``<ml_python> run.py spec.json``, stdin kept open) when it is first needed; each click or image is one
+request line on its stdin and one ``reply`` line on its stdout (``workers/sam.py``). The masks travel as PNG
+files in the run folder, read back and removed at once.
 
 The worker stops when the view closes (``close``), when it has been idle for ``IDLE_SECONDS`` (``reap``, run
 by a timer thread, so a tab closed without saying so leaves nothing behind), and when the server stops. A
@@ -35,6 +37,7 @@ from continuous_learning.ml.core.runner import (
     CREATION_FLAGS,
     LOG_FILE,
     RUN_SCRIPT,
+    Context,
     failure,
     kill_tree,
     log_tail,
@@ -50,6 +53,10 @@ HELPER_JOB = "sam-helper"
 IDLE_SECONDS = 600.0  # a worker unused this long is stopped
 START_SECONDS = 300.0  # the longest wait for the network to load
 REPLY_SECONDS = 60.0  # the longest wait for one answer
+ENCODE_SECONDS = 600.0  # the longest wait for the embedding of one image
+DECODER = "decoder"  # the warm worker of the clicks
+ENCODER = "encoder"  # the warm worker of the images to encode
+PHASE_ENCODE = "encode"
 REAP_EVERY = 30.0  # seconds between two looks for idle workers
 STOP_GRACE = 5.0  # seconds a worker has to end after ``stop`` before its tree is stopped
 MULTIMASK_PROMPTS = 2  # up to this many prompts the decoder gives three candidates, then one
@@ -154,6 +161,7 @@ class SamHelper:
         self.log: IO[bytes] | None = None
         self.number = 0
         self.used = clock()
+        self.load_seconds = 0.0
 
     def alive(self) -> bool:
         """Tell whether the worker process runs.
@@ -192,6 +200,7 @@ class SamHelper:
         assert self.process.stdout is not None
         threading.Thread(target=pump, args=(self.process.stdout, self.lines), daemon=True).start()
         hello = False
+        started = time.monotonic()
         deadline = self.clock() + timeout
         while True:
             message = self._next(deadline, timeout)
@@ -202,6 +211,7 @@ class SamHelper:
                 raise failure(message)
             elif hello and message.type == PROGRESS:  # the first progress line: the network is loaded
                 self.used = self.clock()
+                self.load_seconds = time.monotonic() - started
                 return
 
     def _next(self, deadline: float, timeout: float) -> Any:
@@ -256,39 +266,76 @@ class SamHelper:
             WorkerCrashed: if it ended (it is stopped).
         """
         with self.lock:
-            self.number += 1
-            out = self.folder / f"r{self.number}"
+            out = self.folder / f"r{self.number + 1}"
             request = {
-                "request": self.number,
                 "op": "decode",
                 "embedding": str(embedding),
                 "out_dir": str(out),
                 "prompt": dict(prompt),
                 "multimask": multimask,
             }
-            try:
-                assert self.process is not None and self.process.stdin is not None
-                self.process.stdin.write((json.dumps(request) + "\n").encode("utf-8"))
-                self.process.stdin.flush()
-            except (OSError, ValueError, AssertionError) as error:
-                self.stop()
-                raise WorkerCrashed(None, mask_secrets(str(error))) from error
-            deadline = self.clock() + timeout
-            while True:
-                message = self._next(deadline, timeout)
-                if message.type == REPLY and message.fields["request"] == self.number:
-                    break
-                if message.type == ERROR and message.fields["fatal"]:
-                    self.stop()
-                    raise failure(message)
-            self.used = self.clock()
-            result: JsonObject = dict(message.fields["result"])
+            result = self._exchange(request, timeout)
             try:
                 if "error" in result:
                     raise SamDecodeFailed(str(result["error"]))
                 return read_candidates(out, list(result.get("masks", [])), list(result.get("iou", [])))
             finally:
                 shutil.rmtree(out, ignore_errors=True)
+
+    def encode(self, image: Path, out: Path, precision: str, timeout: float = ENCODE_SECONDS) -> JsonObject:
+        """Encode one image into its embedding file.
+
+        Args:
+            image: the image file.
+            out: the embedding file to write.
+            precision: ``f32`` or ``f16``.
+            timeout: the longest wait for the answer, seconds.
+
+        Returns:
+            ``{bytes, seconds}``, or ``{error: bad_image, message}`` when the image cannot be read.
+
+        Raises:
+            WorkerTimeout: if it did not answer in time (it is stopped).
+            WorkerCrashed: if it ended (it is stopped).
+        """
+        with self.lock:
+            request = {"op": "encode", "path": str(image), "out": str(out), "precision": precision}
+            return self._exchange(request, timeout)
+
+    def _exchange(self, request: JsonObject, timeout: float) -> JsonObject:
+        """Send one request and wait for its reply (called with ``lock`` held).
+
+        Args:
+            request: the request without its number.
+            timeout: the longest wait for the answer, seconds.
+
+        Returns:
+            The ``result`` of the reply.
+
+        Raises:
+            WorkerTimeout: if it did not answer in time (it is stopped).
+            WorkerCrashed: if it ended (it is stopped).
+            AppError: the fatal error the worker reported.
+        """
+        self.number += 1
+        line = {"request": self.number, **request}
+        try:
+            assert self.process is not None and self.process.stdin is not None
+            self.process.stdin.write((json.dumps(line) + "\n").encode("utf-8"))
+            self.process.stdin.flush()
+        except (OSError, ValueError, AssertionError) as error:
+            self.stop()
+            raise WorkerCrashed(None, mask_secrets(str(error))) from error
+        deadline = self.clock() + timeout
+        while True:
+            message = self._next(deadline, timeout)
+            if message.type == REPLY and message.fields["request"] == self.number:
+                break
+            if message.type == ERROR and message.fields["fatal"]:
+                self.stop()
+                raise failure(message)
+        self.used = self.clock()
+        return dict(message.fields["result"])
 
     def idle(self) -> float:
         """Tell how long the worker has waited since its last answer.
@@ -339,7 +386,7 @@ class SamHelper:
 
 
 class SamHelpers:
-    """The warm workers of the server, at most one per component, variant, precision and device.
+    """The warm workers of the server, at most one decoder and one encoder per component, variant and device.
 
     Args:
         root: the workspace (the run folders go under ``runs/``).
@@ -360,11 +407,13 @@ class SamHelpers:
         self.clock = clock
         self.test = dict(test) if test else None
         self.lock = threading.Lock()
-        self.helpers: dict[tuple[str, str, str, str], SamHelper] = {}
+        self.helpers: dict[tuple[str, str, str, str, str], SamHelper] = {}
         self.stopping = threading.Event()
         self.reaper: threading.Thread | None = None
 
-    def helper(self, python: Path, choice: SamChoice, device: str, weights: Path | None) -> SamHelper:
+    def helper(
+        self, python: Path, choice: SamChoice, device: str, weights: Path | None, role: str = DECODER
+    ) -> SamHelper:
         """Give the running worker of a choice, starting it when there is none.
 
         Args:
@@ -372,6 +421,7 @@ class SamHelpers:
             choice: the component, variant and precision.
             device: the device id.
             weights: the cached weights file.
+            role: ``decoder`` (the clicks) or ``encoder`` (the images).
 
         Returns:
             The worker, loaded.
@@ -380,14 +430,14 @@ class SamHelpers:
             WorkerCrashed: if it cannot start.
             WorkerTimeout: if it does not get ready in time.
         """
-        key = (str(python), choice.component.id, choice.variant.id, device)
+        key = (str(python), choice.component.id, choice.variant.id, device, role)
         with self.lock:
             found = self.helpers.get(key)
             if found is not None and found.alive():
                 return found
             if found is not None:
                 found.stop()
-            folder = self.root / "runs" / f"{HELPER_JOB}-{choice.variant.id}-{device.replace(':', '')}"
+            folder = self.root / "runs" / f"{HELPER_JOB}-{role}-{choice.variant.id}-{device.replace(':', '')}"
             shutil.rmtree(folder, ignore_errors=True)
             spec = build_spec(HELPER_JOB, choice, device, weights, [], self.test)
             spec["op"] = SERVE
@@ -430,6 +480,65 @@ class SamHelpers:
         helper = self.helper(python, choice, device, weights)
         wanted = multimask_for(prompt) if multimask is None else multimask
         return helper.decode(embedding, prompt, wanted)
+
+    def encode(
+        self,
+        python: Path,
+        choice: SamChoice,
+        device: str,
+        weights: Path | None,
+        todo: list[dict[str, str]],
+        context: Context,
+    ) -> JsonObject:
+        """Encode images in the warm encoder of a choice, one request each, until done or cancelled.
+
+        Args:
+            python: the ML Python.
+            choice: the component, variant and precision.
+            device: the device id.
+            weights: the cached weights file.
+            todo: ``[{id, path, out}]`` in order.
+            context: where progress goes and the cancel comes from (checked between two images).
+
+        Returns:
+            ``{encoded, skipped, cancelled, seconds, load_seconds, images_per_second}``; ``load_seconds`` is 0
+            when the encoder was already loaded.
+
+        Raises:
+            WorkerCrashed: if the worker cannot start or ended (unless the job was cancelled meanwhile).
+            WorkerTimeout: if it did not get ready or answer in time.
+        """
+        self.reap()
+        helper = self.helper(python, choice, device, weights, ENCODER)
+        load_seconds = helper.load_seconds if helper.number == 0 else 0.0
+        encoded, skipped, cancelled = 0, [], False
+        started = time.monotonic()
+        context.progress(0, len(todo), phase=PHASE_ENCODE)
+        for number, item in enumerate(todo):
+            if context.cancelled():
+                cancelled = True
+                break
+            try:
+                answer = helper.encode(Path(item["path"]), Path(item["out"]), choice.precision)
+            except (WorkerCrashed, WorkerTimeout):
+                if not context.cancelled():  # the app stopping ends its workers: the job is cancelled
+                    raise
+                cancelled = True
+                break
+            if "error" in answer:
+                skipped.append(item["id"])
+            else:
+                encoded += 1
+            context.progress(number + 1, len(todo), phase=PHASE_ENCODE)
+        seconds = time.monotonic() - started
+        return {
+            "encoded": encoded,
+            "skipped": skipped,
+            "cancelled": cancelled,
+            "seconds": round(seconds, 3),
+            "load_seconds": round(load_seconds, 3),
+            "images_per_second": round(encoded / seconds, 3) if seconds > 0 and encoded else 0.0,
+        }
 
     def running(self) -> int:
         """Count the workers running.

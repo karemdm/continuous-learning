@@ -173,7 +173,7 @@ def test_decode_turns_clicks_into_candidates_without_saving_anything(
         ).json()
         assert len(boxed["candidates"]) == 1
     finally:
-        assert client.post("/api/ml/sam/close").json() == {"stopped": 1}
+        assert client.post("/api/ml/sam/close").json() == {"stopped": 2}  # the encoder and the decoder
     assert client.post("/api/ml/sam/close").json() == {"stopped": 0}
 
 

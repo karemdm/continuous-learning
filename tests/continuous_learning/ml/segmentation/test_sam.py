@@ -19,6 +19,7 @@ from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.envs.devices import DeviceProbe, best_device
 from continuous_learning.ml.segmentation.sam import build_spec, choose, submit_encode
 from continuous_learning.ml.segmentation.sam_cache import SamCache
+from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
@@ -82,6 +83,24 @@ def test_the_job_encodes_only_what_is_not_cached_and_a_second_run_is_all_hits(st
     assert (more["hits"], more["missing"], more["encoded"]) == (3, 1, 1)
     arrays = np.load(cache.path_of(next(iter(images.load(project)))))
     assert arrays["image_embed"].dtype == np.float16
+
+
+def test_jobs_with_the_warm_encoder_load_the_network_once(stack, tmp_path, make_image):
+    scheduler, images, _, _, project = stack
+    add_images(images, project, tmp_path / "src", make_image, 3)
+    first, second, third = list(images.load(project))
+    helpers = SamHelpers(scheduler.workspace.root, test=FAKE)
+    try:
+        one = encode(stack, image_ids=[first, second], warm=helpers)
+        worker = next(iter(helpers.helpers.values()))
+        two = encode(stack, image_ids=[third], warm=helpers)
+        assert (one.state, one.result["encoded"], two.state, two.result["encoded"]) == ("done", 2, "done", 1)
+        assert one.result["load_seconds"] > 0 and two.result["load_seconds"] == 0
+        assert next(iter(helpers.helpers.values())) is worker and worker.alive()
+        cache = SamCache(scheduler.workspace.root, "sam21", "tiny")
+        assert cache.missing([first, second, third]) == []
+    finally:
+        helpers.shutdown()
 
 
 def test_a_job_can_encode_only_some_images_in_the_order_given(stack, tmp_path, make_image):
