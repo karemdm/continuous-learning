@@ -134,10 +134,10 @@ def test_the_rfdetr_file_is_described_with_scores_boxes_and_mask_logits(train_ki
         seen[0]["spec"]["op"] == "export" and Path(seen[0]["spec"]["worker"]).name == "ins_finetune_rfdetr.py"
     )
     assert seen[0]["spec"]["inputs"]["weights"].endswith("model.json")
-    assert described["input"]["shape"] == ["N", 3, 312, 312]
+    assert described["input"]["shape"] == ["batch", 3, 312, 312]
     assert [item["name"] for item in described["outputs"]] == ["scores", "boxes", "masks"]
-    assert described["outputs"][2]["shape"] == ["N", "queries", 78, 78]
-    assert described["outputs"][0]["shape"] == ["N", "queries", 2]
+    assert described["outputs"][2]["shape"] == ["batch", "queries", 78, 78]
+    assert described["outputs"][0]["shape"] == ["batch", "queries", 2]
     assert [item["name"] for item in described["classes"]] == ["Bolt", "c2"]
     assert (
         "above 0" in described["postprocessing"]["masks"]

@@ -27,8 +27,13 @@ def test_a_version_of_regions_says_how_to_read_its_planes():
     }
     described = ed.region_description(card, {"c1": "Rust"}, DINO, check)
     assert described["format_version"] == ed.FORMAT_VERSION and described["file"] == "model.onnx"
-    assert described["input"] == {"name": "image", "shape": ["N", 3, 448, 448], "dtype": "float32"}
-    assert described["outputs"][0]["name"] == "probs" and described["outputs"][0]["shape"] == ["N", 2, 32, 32]
+    assert described["input"] == {"name": "image", "shape": ["batch", 3, 448, 448], "dtype": "float32"}
+    assert described["outputs"][0]["name"] == "probs" and described["outputs"][0]["shape"] == [
+        "batch",
+        2,
+        32,
+        32,
+    ]
     assert [item["name"] for item in described["classes"]] == ["Rust", "c2"]
     assert described["head"] == "mlp" and described["opset"] == 17
     assert (
@@ -44,7 +49,7 @@ def test_a_version_of_regions_says_how_to_read_its_planes():
 
 def test_a_region_description_without_the_answer_of_the_worker_falls_back_on_the_card():
     described = ed.region_description(region_card(resolution=672), {}, DINO, {"check": "skipped"})
-    assert described["input"]["shape"] == ["N", 3, 672, 672]
+    assert described["input"]["shape"] == ["batch", 3, 672, 672]
     assert [item["id"] for item in described["classes"]] == ["c1", "c2"]
     assert described["postprocessing"]["region_threshold"] == 0.5
     assert described["postprocessing"]["refine_edges"]["version"] is False
@@ -54,8 +59,8 @@ def test_a_fine_tuned_classifier_says_its_logits_and_preprocessing():
     component = {"size": 224, "mean": [0.5] * 3, "std": [0.25] * 3}
     card = {"classes": ["a", "b"], "number": 1}
     described = ed.model_description(card, {"a": "Cat"}, component, {"check": "passed", "opset": 17})
-    assert described["outputs"] == [{"name": "logits", "shape": ["N", 2], "then": "softmax"}]
-    assert described["input"]["shape"] == ["N", 3, 224, 224]
+    assert described["outputs"] == [{"name": "logits", "shape": ["batch", 2], "then": "softmax"}]
+    assert described["input"]["shape"] == ["batch", 3, 224, 224]
     assert [item["name"] for item in described["classes"]] == ["Cat", "b"]
 
 
@@ -91,9 +96,9 @@ def test_a_fine_tuned_version_of_regions_says_its_planes_start_with_the_backgrou
     }
     described = ed.finetuned_region_description(card, {"c2": "Rust"}, RESNET, check)
     assert described["format_version"] == ed.FORMAT_VERSION and described["file"] == "model.onnx"
-    assert described["input"] == {"name": "image", "shape": ["N", 3, 384, 384], "dtype": "float32"}
+    assert described["input"] == {"name": "image", "shape": ["batch", 3, 384, 384], "dtype": "float32"}
     assert described["outputs"][0]["name"] == "probs" and described["outputs"][0]["shape"] == [
-        "N",
+        "batch",
         4,
         384,
         384,
@@ -122,7 +127,7 @@ def test_a_fine_tuned_version_that_reads_tiles_says_how_the_windows_slide():
     card = unet_card(tile_size=256)
     check = {"size": 256, "tiles": {"step": 192, "max_side": 4096}, "check": "skipped", "check_reason": "why"}
     described = ed.finetuned_region_description(card, {}, RESNET, check)
-    assert described["input"]["shape"] == ["N", 3, 256, 256] and described["outputs"][0]["shape"][1:] == [
+    assert described["input"]["shape"] == ["batch", 3, 256, 256] and described["outputs"][0]["shape"][1:] == [
         4,
         256,
         256,
@@ -137,7 +142,7 @@ def test_a_fine_tuned_version_that_reads_tiles_says_how_the_windows_slide():
 
 def test_a_fine_tuned_description_without_the_size_of_the_worker_falls_back_on_the_card():
     described = ed.finetuned_region_description(unet_card(), {}, RESNET, {})
-    assert described["input"]["shape"] == ["N", 3, 384, 384] and described["outputs"][0]["shape"][1] == 4
+    assert described["input"]["shape"] == ["batch", 3, 384, 384] and described["outputs"][0]["shape"][1] == 4
 
 
 def test_both_descriptions_of_regions_say_the_same_about_how_the_planes_are_read():

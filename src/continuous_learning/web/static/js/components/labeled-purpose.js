@@ -198,11 +198,12 @@ export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKe
  * @param {string} purpose - the purpose chosen.
  * @param {boolean} keepsNone - true when the number picked leaves nothing to measure.
  * @param {number} perClass - the examples per class picked: at 1 there is nothing left to lower.
+ * @param {boolean} [keptSome=false] - true when the import already keeps some images to measure.
  * @returns {string} the text of the note.
  */
-export function purposeNote(purpose, keepsNone, perClass) {
+export function purposeNote(purpose, keepsNone, perClass, keptSome = false) {
   if (purpose === "teach_all") {
-    return t("ui.labeled.purpose.teach_all.warning");
+    return t(keptSome ? "ui.labeled.purpose.teach_all.warning_kept" : "ui.labeled.purpose.teach_all.warning");
   }
   if (keepsNone) {
     return t(perClass <= 1 ? "ui.labeled.purpose.keep_none_one" : "ui.labeled.purpose.keep_none");
@@ -243,7 +244,7 @@ function paintPurpose(c) {
   numberField.hidden = purpose !== "teach_some";
   const split = splitCounts(c.totals, purpose, c.perClass, c.limit, c.teachKeys, c.sets, c.keep);
   const keepsNone = purpose === "teach_some" && split.reference === 0 && split.taught > 0;  // the number picked leaves nothing to measure
-  note.textContent = purposeNote(purpose, keepsNone, c.perClass);
+  note.textContent = purposeNote(purpose, keepsNone, c.perClass, c.totals.some((item) => (item.kept ?? 0) > 0));
   short.textContent = shortNote(split.rows, purpose, c.keep);
   short.hidden = short.textContent === "";
   margin.hidden = !split.rows.some((row) => row.lowered);
@@ -293,6 +294,7 @@ export function createPurposeChooser({ onChange, anomaly = false, keep = 0 }) {
     input.checked = c.purpose === value;
     input.addEventListener("change", () => {
       c.purpose = value;
+      c.chosen = true;
       paintPurpose(c);
       onChange();
     });
@@ -334,6 +336,12 @@ export function createPurposeChooser({ onChange, anomaly = false, keep = 0 }) {
      */
     paint(next, cap = Infinity, only = null, shown = null) {
       Object.assign(c, { totals: next, limit: cap, teachKeys: only, sets: shown });
+      if (!c.chosen) {  // an import that keeps some images to measure already is taught from all but those
+        c.purpose = next.some((item) => (item.kept ?? 0) > 0) ? "teach_all" : PURPOSES[0];
+        for (const card of cards) {
+          card.input.checked = card.value === c.purpose;
+        }
+      }
       paintPurpose(c);
     },
     /**

@@ -82,7 +82,7 @@ def test_a_fine_tuned_version_is_exported_with_its_description(train_kit, tmp_pa
     assert done.result["files"] == ["model.onnx", "model.json"] and done.result["check"] == "skipped"
     described = json.loads((tmp_path / "model" / "model.json").read_text(encoding="utf-8"))
     assert [item["name"] for item in described["classes"]] == ["Red", "Green", "Blue"]
-    assert described["input"]["shape"] == ["N", 3, 56, 56] and described["card"]["number"] == 1
+    assert described["input"]["shape"] == ["batch", 3, 56, 56] and described["card"]["number"] == 1
     assert described["check"]["status"] == "skipped"
     model_file = tmp_path / "model" / "model.onnx"
     assert described["sha256"] == hashlib.sha256(model_file.read_bytes()).hexdigest() == done.result["sha256"]
@@ -221,9 +221,9 @@ def test_the_detector_export_runs_the_worker_and_describes_scores_and_boxes(trai
     seen = seen_exports[0]
     assert seen["spec"]["op"] == "export" and seen["number"] == 2
     assert seen["spec"]["inputs"]["weights"].endswith("model.safetensors")
-    assert described["input"]["shape"] == ["N", 3, 320, 320]
+    assert described["input"]["shape"] == ["batch", 3, 320, 320]
     assert [item["name"] for item in described["outputs"]] == ["scores", "boxes"]
-    assert described["outputs"][0]["shape"] == ["N", "queries", 2]
+    assert described["outputs"][0]["shape"] == ["batch", "queries", 2]
     assert [item["name"] for item in described["classes"]] == ["Cat", "c2"]
     assert described["postprocessing"]["score_threshold"] == 0.4
     assert described["postprocessing"]["likely_from"] == 0.8
@@ -433,7 +433,7 @@ def test_a_fine_tuned_version_of_regions_is_queued_with_the_spec_of_its_worker(
     weights = version_dir(project_dir, 1) / "weights" / "model.json"
     assert spec["inputs"] == {"classes": ["c1", "c2"], "weights": str(weights)}
     assert spec["params"]["resolution"] == 320 and spec["params"]["tile_size"] == 0
-    assert done.result["outputs"][0]["shape"] == ["N", 3, 320, 320] and done.result["card"]["number"] == 1
+    assert done.result["outputs"][0]["shape"] == ["batch", 3, 320, 320] and done.result["card"]["number"] == 1
 
 
 def test_a_matching_version_of_regions_or_of_objects_is_still_refused(train_kit, tmp_path):
@@ -500,8 +500,8 @@ def test_the_region_export_runs_the_worker_and_describes_the_planes(train_kit, t
     assert seen["spec"]["op"] == "export" and seen["number"] == 3
     assert seen["spec"]["inputs"]["weights"].endswith("head.npz")
     assert seen["spec"]["inputs"]["classes"] == ["c1", "c2"]
-    assert described["input"]["shape"] == ["N", 3, 320, 320]
-    assert described["outputs"][0]["name"] == "probs" and described["outputs"][0]["shape"][:2] == ["N", 2]
+    assert described["input"]["shape"] == ["batch", 3, 320, 320]
+    assert described["outputs"][0]["name"] == "probs" and described["outputs"][0]["shape"][:2] == ["batch", 2]
     assert [item["name"] for item in described["classes"]] == ["Rust", "c2"]
     assert "bicubic" in described["preprocessing"]["resize"]
     assert described["check"] == {"status": "skipped", "reason": "why", "max_difference": None}
@@ -528,9 +528,9 @@ def test_the_export_of_a_fine_tuned_version_of_regions_describes_the_planes_with
         Context(),
     )
     assert seen_exports[0]["spec"]["inputs"]["weights"].endswith("model.json")
-    assert described["input"]["shape"] == ["N", 3, 320, 320]
+    assert described["input"]["shape"] == ["batch", 3, 320, 320]
     assert described["outputs"][0]["name"] == "probs" and described["outputs"][0]["shape"] == [
-        "N",
+        "batch",
         3,
         320,
         320,

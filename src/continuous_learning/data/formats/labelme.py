@@ -171,6 +171,7 @@ def labelme_shapes_text(image: ShapeImage, classes: Sequence[ProjectClass]) -> s
 
 
 LABELME_FILE_MAX = 512 * 1024 * 1024  # a file larger than this is not read (it may hold the picture as text)
+APP_MANIFEST = "manifest.json"  # at the top of an export of this app (``export.plan.MANIFEST_FILE``)
 
 
 POLYGON = "polygon"
@@ -316,6 +317,8 @@ def read_labelme(path: Path, images_folder: Path | None = None) -> LabelmeSource
         BoxFileNotReadable: if the source is one file that cannot be read, or does not exist.
     """
     root, files = source_files(path, ".json")
+    if path.is_dir():  # the manifest of an export of this app is not an annotation file
+        files = [file for file in files if not (file.parent == root and file.name == APP_MANIFEST)]
     index: ImageIndex = image_index(root, images_folder)
     by_file: dict[Path, LabelmeImage] = {}
     missing: list[str] = []

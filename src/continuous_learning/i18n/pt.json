@@ -860,6 +860,7 @@
   "ui.labeled.purpose.teach_all.title": "Ensinar com todos",
   "ui.labeled.purpose.teach_all.help": "Cada rótulo vira um exemplo seu.",
   "ui.labeled.purpose.teach_all.warning": "Com todos os rótulos como exemplos, medir o modelo exige imagens que você rotula depois como conferência.",
+  "ui.labeled.purpose.teach_all.warning_kept": "As imagens que esta importação já reserva para medir continuam reservadas: elas medem o modelo.",
   "ui.labeled.purpose.keep_none": "Com este número nada fica reservado para medir. Diminua os exemplos por classe para reservar algumas imagens.",
   "ui.labeled.purpose.keep_none_one": "Cada classe tem uma imagem, então nenhuma pode ficar reservada para medir. Importe mais imagens por classe ou escolha outra opção.",
   "ui.labeled.purpose.margin": "Classes com poucas imagens ensinam com menos exemplos, para que {keep} {keep:imagem fique reservada|imagens fiquem reservadas} para medir.",
