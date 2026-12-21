@@ -4,7 +4,7 @@ import numpy as np
 
 from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation.clustering import Choice, write_choice
-from continuous_learning.ml.curation.map_report import build_map, cluster_summaries
+from continuous_learning.ml.curation.map_report import build_map, cluster_members, cluster_summaries
 from continuous_learning.ml.curation.map_store import StoredMap, map_key, write_map
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
@@ -61,6 +61,15 @@ def test_the_instant_pca_layout_has_columns_roles_groups_and_blind_references(tm
     assert data["role"][row[ids[3]]] == "measure" and data["label"][row[ids[3]]] is None  # stays blind
     assert data["group"][row[ids[1]]] == ids[0] and data["group"][row[ids[5]]] is None
     assert sum(item["size"] for item in data["clusters"]) == 24
+
+
+def test_the_members_of_a_cluster_are_those_the_map_gives_without_reading_the_labels(tmp_path):
+    images, labels, tasks, _, _ = world(tmp_path)
+    data = build_map(images, labels, tasks, "p1", "classification")
+    for number in set(data["cluster"]):
+        expected = {item for item, group in zip(data["ids"], data["cluster"], strict=True) if group == number}
+        assert cluster_members(images, "p1", "classification", number) == expected
+    assert cluster_members(images, "p1", "classification", 99) == set()
 
 
 def test_a_stored_map_is_used_when_it_matches_and_the_scope_filters_the_same_coordinates(tmp_path):
