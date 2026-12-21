@@ -21,6 +21,9 @@ const tabs = [];
 const s = { project: { id: "p1" }, tabs: { show: (tab) => tabs.push(tab) }, onFlagged: (change) => flagged.push(change.kind),
   queue: { itemAt: (i) => images[i] ?? null, current: () => images[0] } };
 const badge = document.createElement("span");
+const region = document.createElement("div");
+region.id = "toasts";
+document.body.append(region);
 s.flag = mod.labelFlagSection(s, badge);
 document.body.append(s.flag.element);
 s.flag.show(images[0]);
@@ -53,7 +56,7 @@ def test_flagging_the_image_on_screen_is_a_yes_no_mark_with_no_note_in_the_info_
 
 
 @needs_node
-def test_shift_m_opens_the_info_tab_on_the_flag_button():
+def test_shift_m_flags_the_image_at_once_says_so_and_flags_off_on_the_second_press():
     shown = dom_run(
         MODULE,
         SCREEN
@@ -62,10 +65,18 @@ def test_shift_m_opens_the_info_tab_on_the_flag_button():
         const press = (shiftKey) => key.match({ code: "KeyM", key: shiftKey ? "M" : "m", shiftKey });
         const matches = [press(true), press(false)];
         key.handler();
-        return { matches, tabs, focused: document.activeElement === s.flag.element.querySelector(".flag-add") };
+        await settle();
+        const toast = () => region.textContent;
+        const now = [images[0].flag !== null, toast()];
+        key.handler();
+        await settle();
+        return { matches, tabs, now, off: images[0].flag, sent: sent.map(([url]) => url), toast: toast() };
         """,
     )
-    assert shown == {"matches": [True, False], "tabs": ["info"], "focused": True}
+    assert shown["matches"] == [True, False] and shown["tabs"] == []
+    assert shown["now"][0] is True and "ui.flags.toast_flagged" in shown["now"][1]
+    assert shown["off"] is None and "ui.flags.toast_unflagged" in shown["toast"]
+    assert shown["sent"] == ["/api/projects/p1/flags/add", "/api/projects/p1/flags/remove"]
 
 
 def test_both_label_screens_have_the_flag_badge_and_shift_m():

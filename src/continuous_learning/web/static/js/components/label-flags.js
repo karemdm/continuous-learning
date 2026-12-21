@@ -1,7 +1,7 @@
 /**
  * The flag of the image on a Label screen (classes, anomaly, boxes and masks): the Flagged badge beside the name
  * above the image, and in the Info tab the flag row (an optional one-line note and Flag; with the image flagged,
- * the note and when it was flagged, and Unflag). Shift + M opens it from the keyboard. A flag is a "look at this
+ * the note and when it was flagged, and Unflag). Shift + M flags the image, or takes the flag off, at once. A flag is a "look at this
  * again"; it never changes a label nor what a model learns or how it is measured.
  * @module components/label-flags
  */
@@ -11,6 +11,7 @@ import { formatDate } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { keyMatch } from "../shell/key-catalog.js";
+import { showToast } from "../shell/toast.js";
 import { createFlagRow } from "./flag-row.js";
 import { applyFlagChange, flagTitle, sendFlag } from "./image-flags.js";
 
@@ -60,11 +61,10 @@ export function onLabelFlag(s, section, change) {
 
 /**
  * Draw the flag of the image on screen: the section of the Info tab and the badge.
- * @param {Object} parts - the parts of the section (`element`, `title`, `row` and `badge`).
+ * @param {Object} parts - the parts of the section (`element`, `row` and `badge`).
  * @param {Object|null} image - the image on screen.
  */
 function showFlag(parts, image) {
-  parts.title.textContent = t("ui.flags.title");
   parts.element.hidden = !image;
   parts.row.show(image);
   paintFlagBadge(parts.badge, image);
@@ -78,7 +78,7 @@ function showFlag(parts, image) {
  *   the image on screen (null for none) and its badge, `focus()` puts the focus on the note box or on Unflag.
  */
 export function labelFlagSection(s, badge) {
-  const parts = { badge, title: el("h3", { class: "label-history-title", id: "label-flag-title" }) };
+  const parts = { badge };
   const section = { show: (image) => showFlag(parts, image) };
   // the flag is a yes/no mark here: the text goes in the Notes tab
   parts.row = createFlagRow({
@@ -88,31 +88,49 @@ export function labelFlagSection(s, badge) {
     save: (change, failure) =>
       sendFlag(s.project.id, change, failure, (done) => onLabelFlag(s, section, done)),
   });
-  parts.element = el("section", { class: "label-flag", "aria-labelledby": "label-flag-title" }, parts.title, parts.row.element);
+  parts.element = el("div", { class: "label-flag" }, parts.row.element);
   section.element = parts.element;
   section.focus = parts.row.focus;
   return section;
 }
 
 /**
- * Show the Info tab and put the focus in the flag section.
- * @param {Object} s - the state of the screen (`tabs` and `flag`, the section).
+ * Flag the image on screen, or take its flag off when it has one, and say so with an Undo.
+ * @param {Object} s - the state of the screen (`project`, `queue` and `flag`, the section).
+ * @returns {Promise<void>} resolves when saved.
  */
-export function openFlag(s) {
-  s.tabs.show("info");
-  s.flag.focus();
+export async function toggleFlag(s) {
+  const image = s.queue.current();
+  if (image === null) {
+    return;
+  }
+  const was = image.flag ?? null;
+  const change = was ? { kind: "remove", ids: [image.id] } : { kind: "add", ids: [image.id], note: "" };
+  const saved = await sendFlag(s.project.id, change, null, (done) => onLabelFlag(s, s.flag, done));
+  if (!saved) {
+    return;
+  }
+  const back = was ? { kind: "add", ids: [image.id], note: was.note } : { kind: "remove", ids: [image.id] };
+  showToast(t(was ? "ui.flags.toast_unflagged" : "ui.flags.toast_flagged"), {
+    kind: "ok",
+    plain: true,
+    group: "image-flag",
+    actionLabel: t("ui.label.undo"),
+    onAction: () => sendFlag(s.project.id, back, null, (done) => onLabelFlag(s, s.flag, done)),
+    timeout: 6000,
+  });
 }
 
 /**
- * The Flag shortcut of a Label screen: Shift + M shows the Info tab and puts the focus on the note box (Enter then
- * flags), or on Unflag when the image is flagged. Plain M keeps its meaning (where the defect is, the polygon mode).
- * @param {Object} s - the state of the screen (`tabs`, `queue` and `flag`, the section).
+ * The Flag shortcut of a Label screen: Shift + M flags the image on screen, or takes its flag off. Plain M keeps
+ * its meaning (where the defect is, the polygon mode).
+ * @param {Object} s - the state of the screen (`project`, `queue` and `flag`, the section).
  * @returns {Object} the shortcut, for `registerScopedHotkeys`.
  */
 export function flagKey(s) {
   return {
     ...keyMatch("label.flag", () => s.queue.current() !== null),
     description: () => t("ui.label.keys.flag"),
-    handler: () => openFlag(s),
+    handler: () => toggleFlag(s),
   };
 }
