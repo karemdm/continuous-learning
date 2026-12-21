@@ -16,6 +16,7 @@ import { formatDate, formatDecimal, formatDuration, formatNumber } from "../shel
 import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { isUnscored, measureStatus } from "../shell/measure.js";
+import { megabytesText, weightsLoaded } from "./learn-texts.js";
 import { drawCurves, metricOf } from "./run-chart.js";
 
 /** The steps of a detection training, in order (the `step` of its run log). */
@@ -175,16 +176,21 @@ export function runTitle(run, family) {
 /**
  * Say how far a running learning by example is: the images done of all, in the phase it names, and the time left.
  * @param {Object} run - a run with the `progress` and `eta_seconds` of its job.
- * @returns {string} for example "Suggesting for the images: 2 of 31 images · up to about 30 min left", or "".
+ * @returns {string} for example "Suggesting for the images: 2 of 31 images · up to about 30 min left", the MB of the
+ *   weights while they download, "Loading the model" once they are in, or "".
  */
 export function boxProgress(run) {
   const progress = run.progress;
   if (run.state !== "running" || !progress || !(progress.total > 0)) {
     return "";
   }
-  const count = t("ui.models.boxrun.count", { done: progress.done, total: progress.total });
+  if (weightsLoaded(progress)) {
+    return t("ui.learn.phase.loading");
+  }
+  const bytes = progress.unit === "bytes";
+  const count = bytes ? megabytesText(progress) : t("ui.models.boxrun.count", { done: progress.done, total: progress.total });
   const phaseKey = `ui.activity.phase.${progress.phase}`;
-  const phase = progress.phase && hasText(phaseKey) ? t(phaseKey) : "";
+  const phase = bytes ? t("ui.activity.phase.download") : progress.phase && hasText(phaseKey) ? t(phaseKey) : "";
   const left = typeof run.eta_seconds === "number" ? t("ui.models.run.left", { time: formatDuration(run.eta_seconds) }) : "";
   return [phase ? `${phase}: ${count}` : count, left].filter(Boolean).join(" · ");
 }
