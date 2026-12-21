@@ -201,6 +201,21 @@
   .label-stage-top > .label-current { flex: 1 1 0; }
   .label-stage-top > :not(.label-stage-head):not(.label-current) { order: 1; }  /* a strip of the held images goes under the row */
 }
+/* Check labels on classes and anomaly: every image of the walk is labeled, so "Labeled as <class>" joins the row of
+   the name (before Saved) and the image starts one row higher; the same on every image, so the image never moves */
+@media (min-width: 768px) {
+  .label-app[data-kind="classes"]:has(.label-check:not([hidden])) .label-stage-top { flex-wrap: nowrap; }
+  .label-app[data-kind="classes"]:has(.label-check:not([hidden])) .label-stage-head { display: contents; }
+  .label-app[data-kind="classes"]:has(.label-check:not([hidden])) .label-save { order: 1; }
+  .label-app[data-kind="classes"]:has(.label-check:not([hidden])) .label-current {
+    flex: none; max-inline-size: 45%; min-block-size: var(--control-row); padding: 0; border: 0; background: none;
+    container-type: normal;  /* sized by its chip here, not by the row */
+  }
+  .label-app[data-kind="classes"]:has(.label-check:not([hidden])) .current-how { display: none; }
+}
+@container stage-top (max-width: 720px) {
+  .label-app[data-kind="classes"]:has(.label-check:not([hidden])) .current-state { display: none; }  /* the chip says it */
+}
 .label-name { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-md); line-height: 1.25; }
 @media (max-width: 767px) {
   .label-name { display: none; }  /* the file name is in the Info tab */
@@ -374,10 +389,11 @@
 .label-toolbar > .toolbar-gap { flex-shrink: 1; }
 .label-toolbar > .label-complete { margin-inline-start: auto; }
 
-/* a bottom bar under 1000 px (a narrow window, a wide side column) is narrower than its buttons with their text:
-   the secondary buttons show their icon only (the text stays for screen readers and the title), and Mark complete
-   keeps its text. The bar is the container, so the rule follows its own width, not the window's */
-@container (max-width: 999px) {
+/* a bottom bar under 1200 px (a 1920 px window with the queue and the side panel open, a narrower window) is
+   narrower than its buttons with their text: the secondary buttons show their icon only (the text stays for screen
+   readers and the title), and Mark complete keeps its text, so nothing wraps. The bar is the container, so the rule
+   follows its own width, not the window's */
+@container (max-width: 1199px) {
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
 }
@@ -386,11 +402,13 @@
 @media (min-width: 768px) {
   @container (max-width: 699px) {
     .label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }
-    /* Mark complete shows its own icon only (its text stays for screen readers and the title), so it keeps the row
-       of the bar at 1366 px with the queue and the side panel open, also with the arrow of Copy previous */
+    .label-toolbar #label-copy-pick { inline-size: 1.25rem; min-inline-size: 0; padding-inline: 0; }  /* the arrow of a split button */
+  }
+  /* below a 1440 px window with the queue and the side panel open, Mark complete shows its own icon only (its text
+     stays for screen readers and the title), so it keeps the right end of the one row; from 1440 px its short word */
+  @container (max-width: 639px) {
     .label-toolbar .label-complete span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .label-toolbar .label-complete { padding-inline: 0; inline-size: var(--control-md); }
-    .label-toolbar #label-copy-pick { inline-size: 1.25rem; min-inline-size: 0; padding-inline: 0; }  /* the arrow of a split button */
   }
 }
 

@@ -1,0 +1,1 @@
+- While checking labels, the check bar is one row (the sentence on the keys moved behind a ? at its end), the review row keeps only the Check labels button, on classes and anomaly the label of the image joins the name row, and the bottom bar of boxes and shapes no longer wraps at 1440 and 1920 px.

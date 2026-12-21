@@ -106,6 +106,40 @@ def test_the_end_of_the_walk_offers_the_labels_still_waiting_elsewhere_and_leave
 
 
 @needs_node
+def test_the_bar_keeps_one_row_its_keys_in_the_tooltips_and_the_sentence_behind_its_question_mark():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        items[1].flag = { note: "", at: "2026-12-01T10:00:00Z" };
+        mod.enterCheck(s, "all");
+        const bar = root.querySelector(".label-check");
+        const help = bar.querySelector(".label-check-help");
+        const hint = bar.querySelector(".label-check-hint");
+        const closed = hint.hidden;
+        help.click();
+        const pressed = () => bar.querySelector(".label-check-flag").getAttribute("aria-pressed");
+        const first = pressed();
+        at = 1;
+        mod.paintCheck(s);
+        return { rows: [...bar.children].map((child) => child.className), keys: bar.querySelectorAll("kbd").length,
+          titles: [bar.querySelector(".label-check-confirm").title, bar.querySelector(".label-check-flag").title],
+          help: [help.title, help.getAttribute("aria-label")], hint: [closed, hint.hidden, hint.textContent],
+          flag: [first, pressed()] };
+        """,
+    )
+    assert shown["rows"] == [
+        "label-check-title",
+        "label-check-pick",
+        "label-check-count",
+        "label-check-actions",
+    ]
+    assert shown["keys"] == 0 and shown["titles"] == ["ui.check.confirm_key", "ui.check.flag_key"]
+    assert shown["help"] == ["hint", "ui.check.help"] and shown["hint"] == [True, False, "hint"]
+    assert shown["flag"] == ["false", "true"]  # Flag looks pressed on a flagged image
+
+
+@needs_node
 def test_the_button_hides_while_nothing_is_labeled_and_shows_once_counts_say_so():
     shown = dom_run(
         MODULE,
