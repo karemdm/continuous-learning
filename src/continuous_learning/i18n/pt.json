@@ -1383,6 +1383,7 @@
   "ui.label.save.offline": "Não foi possível falar com o app, então o rótulo não foi salvo.",
   "ui.label.save.failed": "O rótulo não foi salvo. {reason}",
   "ui.label.current.none": "Ainda sem rótulo. Escolha uma classe.",
+  "ui.label.current.held": "Reservada para medir: o rótulo de referência fica escondido para não influenciar você. Ao escolher uma classe, ela vira um exemplo e sai da medida.",
   "ui.label.current.is": "Rotulada como",
   "ui.label.source.human": "definido por você",
   "ui.label.source.corrected": "corrigido por você",

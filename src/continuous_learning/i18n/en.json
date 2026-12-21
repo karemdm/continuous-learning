@@ -1383,6 +1383,7 @@
   "ui.label.save.offline": "Could not reach the app, so the label was not saved.",
   "ui.label.save.failed": "The label was not saved. {reason}",
   "ui.label.current.none": "Not labeled yet. Choose a class.",
+  "ui.label.current.held": "Kept to measure: its reference label stays hidden so that it does not bias you. Choosing a class makes it an example and takes it out of the measure.",
   "ui.label.current.is": "Labeled as",
   "ui.label.source.human": "set by you",
   "ui.label.source.corrected": "corrected by you",

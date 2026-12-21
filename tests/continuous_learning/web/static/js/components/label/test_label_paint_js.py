@@ -342,3 +342,20 @@ return { none, empty: { children: holder.childNodes.length,
 
     assert shown["none"] == {"text": "ui.label.current.none", "clear": True, "labeled": False}
     assert shown["empty"] == {"children": 0, "info": None}
+
+
+@needs_node
+def test_an_image_kept_to_measure_says_so_even_when_the_list_was_not_opened_for_them():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.queue.items = [{ id: "i9", name: "kept.jpg", width: 10, height: 10, label: null,
+  reference: { class_id: null, seen: false } }];
+mod.paintCurrent(s);
+return { text: byId("label-current").textContent, strip: !s.heldStrip.hidden,
+  says: s.heldStrip.textContent.includes("ui.review.held_strip") };
+""",
+    )
+
+    assert shown == {"text": "ui.label.current.held", "strip": True, "says": True}
