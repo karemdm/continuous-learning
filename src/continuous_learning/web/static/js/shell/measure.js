@@ -239,6 +239,33 @@ export function allLeftOut(measure) {
 }
 
 /**
+ * Tell whether images were kept to measure after a classification version was measured: the images kept now outnumber
+ * the ones it measured on, the ones it left out as nearly the same as an example and the ones with no embedding.
+ * @param {Object|null|undefined} measure - the `measure` of a version card.
+ * @param {number|null} reference - the images kept to measure now, or null when unknown.
+ * @returns {boolean} true when a new version would be measured on more images.
+ */
+export function keptSince(measure, reference) {
+  const counted = measureN(measure) + (measure?.similar_to_example ?? 0) + (measure?.without_embedding ?? 0);
+  return (reference ?? 0) > counted;
+}
+
+/**
+ * Give the classes a measure has too few images of only because the ones nearly the same as an example are left out:
+ * the class keeps enough images to measure, but fewer than the floor are left once those are taken away.
+ * @param {Object|null|undefined} measure - the `measure` of a version card (`classes`, `floor`, `similar_to_example`).
+ * @param {Object<string, number>} kept - the images kept to measure now, by class id.
+ * @returns {string[]} the ids of those classes; none when no image was left out as nearly the same.
+ */
+export function shortByNearCopies(measure, kept) {
+  if ((measure?.similar_to_example ?? 0) === 0 || measureStatus(measure) !== "not_enough_data") {
+    return [];
+  }
+  const floor = measure.floor ?? 0;
+  return classesBelowFloor(measure.classes ?? [], floor).filter((id) => (kept[id] ?? 0) >= floor);
+}
+
+/**
  * Say why a version has no measure: all the images kept to measure were left out because it learned from them, or
  * there are none.
  * @param {Object|null|undefined} measure - the `measure` of a version card.

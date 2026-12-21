@@ -2242,6 +2242,7 @@
   "ui.evaluate.curve.object_x": "Objects per class",
   "ui.evaluate.next.reserve_other": "Version m{model} learned from every image kept to measure, so it has no numbers: keep other labeled images to measure, or learn a new version without them.",
   "ui.evaluate.next.reserve": "Version m{model} has no numbers yet: keep more labeled images to measure, so that every class has enough of them.",
+  "ui.evaluate.next.reserve_near": "Version m{model} has no numbers: with the {left} {left:image|images} nearly the same as an example left out, fewer than {floor} {floor:image is|images are} left to measure in {classes}. Learning again does not change this: keep more labeled images of these classes to measure.",
   "ui.evaluate.next.current": "m{model} is not the current version. If it is the one you want, make it current in Models, Versions: the suggestions then come from it.",
   "ui.evaluate.next.label": "Label more images and learn again: a second version shows on the curve whether more examples still help.",
   "ui.evaluate.next.compare": "To know whether one version is really better than another, compare them in Models, Versions: overlapping bands here do not tell.",
