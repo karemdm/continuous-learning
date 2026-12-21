@@ -482,7 +482,7 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 
 /* ---------- Overview: the card "Labels" (a person's labels and the model suggestions, never added together) ---------- */
 
-.labels-card { padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.labels-card { max-inline-size: 40rem; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .labels-list { display: grid; gap: var(--space-1_5); margin: 0 0 var(--space-2); }
 .labels-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 5rem auto; align-items: center; column-gap: var(--space-2); }
 .labels-row dd, .labels-sub dd { margin: 0; }
@@ -533,7 +533,7 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 .goal-form .btn { min-block-size: var(--control-row); }
 .goal-card { padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .goal-list { display: grid; gap: var(--space-1_5); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
-.goal-row, .goal-project { display: grid; grid-template-columns: minmax(8rem, 14rem) 6rem minmax(5rem, 1fr) minmax(9rem, 16rem); align-items: center; column-gap: var(--space-3); }
+.goal-row, .goal-project { max-inline-size: 64rem; display: grid; grid-template-columns: minmax(8rem, 14rem) 6rem minmax(5rem, 1fr) minmax(9rem, 16rem); align-items: center; column-gap: var(--space-3); }
 .goal-project { font-weight: var(--weight-strong); }
 .goal-name { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
 .goal-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

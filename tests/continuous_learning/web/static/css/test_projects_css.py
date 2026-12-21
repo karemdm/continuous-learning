@@ -69,3 +69,10 @@ def test_the_progress_hint_uses_the_card_width_and_a_defect_note_spans_the_bar_c
     assert hint is not None and "max-inline-size" not in hint.group(1)
     assert ".goal-defect .goal-note { grid-column: 3 / -1; }" in css  # under the bar column
     assert ".goal-note, .goal-defect .goal-note { grid-column: 1 / -1;" in css  # its own line on a phone
+
+
+def test_the_labels_card_and_the_progress_rows_keep_a_readable_width_on_a_wide_screen():
+    css = read_static("css", "projects.css")
+    for selector in (".labels-card", ".goal-row, .goal-project"):
+        rule = css.split(selector + " {")[1].split("}")[0]
+        assert re.search(r"max-inline-size: \d+rem", rule), selector
