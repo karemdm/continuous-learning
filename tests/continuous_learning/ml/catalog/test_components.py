@@ -415,6 +415,7 @@ def test_weights_can_have_their_own_https_address_instead_of_a_hub_commit():
     penalty = load_component(COMPONENTS_DIR / "imagenette.json")
     assert penalty.kind == "dataset" and penalty.variant("160").weights is not None
     assert penalty.variant("160").weights.file.endswith(".tgz")
+    assert "ImageNet" in penalty.variant("160").weights.licence
 
 
 def test_the_in_tree_openclip_is_a_pinned_safetensors_file_of_its_own_extra():

@@ -157,6 +157,17 @@ def test_submit_refuses_without_a_normal_image_and_a_family_that_is_not_anomaly(
         choose(kit.families, kit.devices, kit.components, "cls-memory-dinov2")
 
 
+def test_the_consent_of_a_research_only_family_carries_its_terms_page(kit, monkeypatch):
+    family = kit.families.families["ano-anomalydino"]
+    licence = {**family.licence, "research_only": True, "source": "https://terms.example/page"}
+    kit.families.families[family.id] = replace(family, licence=licence)
+    asked = []
+    monkeypatch.setattr(anomaly_learn, "require_consent_all", lambda *args: asked.append(args[-1]))
+    populate(kit)
+    kit.learn()
+    assert asked == ["https://terms.example/page"]
+
+
 def test_below_five_normal_images_the_bank_is_learned_but_nothing_is_suggested(kit, monkeypatch):
     monkeypatch.setattr(anomaly_learn, "WRITES_ORDER", True)
     made = populate(kit, normal=3, defects=1, kept=0)

@@ -8,8 +8,8 @@
   "worker": "../workers/backbone.py",
   "licence": {
     "code": "Apache-2.0",
-    "weights": "Apache-2.0",
-    "source": "https://github.com/fastai/imagenette",
+    "weights": "ImageNet terms of access (non-commercial research and educational use)",
+    "source": "https://www.image-net.org/download",
     "verified": true
   },
   "preprocessing": {
@@ -38,7 +38,7 @@
         "direct": "https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-160.tgz",
         "sha256": "64d0c4859f35a461889e0147755a999a48b49bf38a7e0f9bd27003f10db02fe5",
         "bytes": 99003388,
-        "licence": "Apache-2.0"
+        "licence": "ImageNet terms of access (non-commercial research and educational use)"
       }
     }
   ]

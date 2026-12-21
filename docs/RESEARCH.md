@@ -176,6 +176,7 @@ this table says what exists now. A rejection is listed only when its reason is w
 | U-Net (`segmentation_models_pytorch`, ResNet or EfficientNet encoder) | Fine-tuned regions | Implemented: `sem-finetune-unet` (experimental) | [segmentation.md](models/segmentation.md) |
 | SegFormer (`transformers`, B0 to B2, ADE20K weights) | Fine-tuned regions | Implemented: `sem-finetune-segformer` (experimental, research only) | [segmentation.md](models/segmentation.md) |
 | GF-SAM | Regions from a graph over matched DINOv2 patches prompting SAM 2.1 (own implementation in its style) | Implemented: `sem-matching-gfsam` (experimental) | [segmentation.md](models/segmentation.md) |
+| Imagenette (penalty images of EfficientAD) | Repo Apache-2.0; the images are a subset of ImageNet: ImageNet terms of access, non-commercial research and educational use | **Research only** | No | [ImageNet](https://www.image-net.org/download), [repo](https://github.com/fastai/imagenette) |
 | Matcher | Regions by one-shot patch matching with SAM 2.1 (own implementation in its style; academic-only licence) | Implemented: `sem-matching-matcher` (experimental, research only) | [segmentation.md](models/segmentation.md) |
 | SANSA | Few-shot regions with small adapters on SAM 2 Large | Implemented: `sem-matching-sansa` (experimental) | [segmentation.md](models/segmentation.md) |
 

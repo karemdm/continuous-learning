@@ -14,11 +14,11 @@
   "components": ["efficientad", "imagenette"],
   "licence": {
     "code": "Apache-2.0",
-    "weights": "Apache-2.0",
-    "kind": "permissive",
+    "weights": "Apache-2.0; penalty images: ImageNet terms of access (non-commercial research and educational use)",
+    "kind": "research_only",
     "gated": false,
-    "research_only": false,
-    "source": "https://github.com/open-edge-platform/anomalib",
+    "research_only": true,
+    "source": "https://www.image-net.org/download",
     "verified": true
   },
   "devices": {"cuda": "good", "mps": "good", "cpu": "slow"},
