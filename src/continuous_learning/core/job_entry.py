@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from continuous_learning.core.errors import Params
-from continuous_learning.core.job import CANCELLED, DONE, FAILED, QUEUED, RUNNING, Job
+from continuous_learning.core.job import CANCELLED, DONE, FAILED, INTERRUPTED, QUEUED, RUNNING, Job
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.storage import JsonObject, utc_now
 
@@ -191,6 +191,9 @@ def lane_queue(entries: Iterable[Entry], lane: str) -> list[Entry]:
 def record_end(entry: Entry, result: JsonObject | None, code: str | None, params: Params) -> None:
     """Record how a job ended: ``failed`` with an error code, ``cancelled`` if it saw a cancel, else ``done``.
 
+    A job that stopped because the app was closing (and cannot go back to the queue) ends ``failed`` with the
+    code ``interrupted``, as after a crash: it was not canceled by a person and it did not finish.
+
     Args:
         entry: the job (its record is changed in place).
         result: what the job returned, or None.
@@ -202,6 +205,8 @@ def record_end(entry: Entry, result: JsonObject | None, code: str | None, params
     job.result = result
     if code is not None:
         job.state, job.error_code, job.error_params = FAILED, code, params
+    elif entry.cancel_seen and entry.app_stop:
+        job.state, job.error_code, job.error_params = FAILED, INTERRUPTED, {}
     else:
         job.state = CANCELLED if entry.cancel_seen else DONE
     if job.state == DONE:  # a job that ended well is in no step; a failed one keeps its step

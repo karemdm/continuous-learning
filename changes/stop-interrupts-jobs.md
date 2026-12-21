@@ -1,0 +1,1 @@
+- A running job that cannot resume (an export or an import) and is stopped because the app closes now ends as interrupted, as after a crash, instead of Canceled.
