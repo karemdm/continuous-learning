@@ -1,5 +1,6 @@
 import re
 
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
 
 
@@ -62,3 +63,46 @@ def test_the_buttons_of_the_head_wait_for_the_list_so_a_click_never_lands_on_one
     assert re.search(r'class="page-head-buttons" id="projects-buttons" hidden', page)
     script = read_static("js", "pages", "projects.js")
     assert script.count('#projects-buttons").hidden = false') == 2  # with the list and with the error
+
+
+@needs_node
+def test_back_to_the_list_finds_its_scroll_and_a_new_visit_starts_on_top():
+    seen = dom_run(
+        ("pages", "projects.js"),
+        """
+const entries = [{ state: null }];
+let at = 0;
+globalThis.history = {
+  get state() { return entries[at].state; },
+  replaceState: (state) => { entries[at].state = state; },
+};
+const scrolled = [];
+globalThis.scrollY = 0;
+globalThis.scrollTo = (x, y) => scrolled.push(y);
+const listeners = {};
+globalThis.addEventListener = (name, fn) => { listeners[name] = fn; };
+globalThis.removeEventListener = (name) => { delete listeners[name]; };
+const page = () => { const root = document.createElement("div"); document.body.append(root); return root; };
+const first = page();
+mod.restoreScroll(first);
+const freshScroll = scrolled.length;
+globalThis.scrollY = 759;
+first.click();  // a row opens a project: the place is kept at once
+entries.push({ state: null }); at = 1;  // the project page
+first.remove();
+listeners.scroll();
+await new Promise((done) => setTimeout(done, 200));
+const projectState = entries[1].state;
+at = 0;  // Back
+mod.restoreScroll(page());
+return { freshScroll, kept: entries[0].state, projectState, restored: scrolled };
+""",
+    )
+    assert seen["freshScroll"] == 0 and seen["restored"] == [759]  # a new visit starts on top
+    assert seen["kept"] == {"projectsScroll": 759} and seen["projectState"] is None
+
+
+def test_the_search_of_the_list_is_kept_for_the_tab():
+    script = read_static("js", "pages", "projects.js")
+    assert 'search.value = readSessionValue("projects_query")' in script
+    assert 'writeSessionValue("projects_query", search.value)' in script

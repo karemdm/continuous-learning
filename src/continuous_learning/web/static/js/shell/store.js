@@ -1,5 +1,6 @@
 /**
- * Per-browser preferences (language, theme, shortcuts) in localStorage.
+ * Per-browser preferences (language, theme, shortcuts) in localStorage, and values kept for one tab (the search of
+ * the projects list) in sessionStorage.
  *
  * Storage can be missing or throw (private window, blocked site data), so every access is wrapped and the
  * app works without it: a failed read gives the fallback and a failed write is ignored.
@@ -35,5 +36,37 @@ export function writeSetting(key, value) {
     return true;
   } catch (error) {
     return false;
+  }
+}
+
+/**
+ * Read a value kept for this tab only (sessionStorage): it lasts until the tab is closed.
+ * @param {string} key - name of the value, without the prefix.
+ * @param {string} [fallback=""] - value when nothing is kept or storage is unavailable.
+ * @returns {string} the kept text, or the fallback.
+ */
+export function readSessionValue(key, fallback = "") {
+  try {
+    const value = window.sessionStorage.getItem(PREFIX + key);
+    return value === null ? fallback : value;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+/**
+ * Keep a value for this tab only; an empty text forgets it.
+ * @param {string} key - name of the value, without the prefix.
+ * @param {string} value - text to keep.
+ */
+export function writeSessionValue(key, value) {
+  try {
+    if (value) {
+      window.sessionStorage.setItem(PREFIX + key, value);
+    } else {
+      window.sessionStorage.removeItem(PREFIX + key);
+    }
+  } catch (error) {
+    // storage blocked: the value lasts as long as the page
   }
 }

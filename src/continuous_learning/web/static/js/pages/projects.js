@@ -1,7 +1,9 @@
 /**
  * The Projects page: the list of projects as a table (or tiles, the choice is remembered) with a search (name,
- * description or id), a sort (the column headers, or a compact control on a phone and in tiles) and, when the projects use two types or more, chips that keep one type (with counts), the empty state with the three first steps, the damaged folders in a small warning, the dialogs to
- * create, rename, describe and delete, and the export and import of a whole project (`archive-panel.js`).
+ * description or id, kept for the tab), a sort (the column headers, or a compact control on a phone and in tiles)
+ * and, when the projects use two types or more, chips that keep one type (with counts), the empty state with the three
+ * first steps, the damaged folders in a small warning, the dialogs to create, rename, describe and delete, and the
+ * export and import of a whole project (`archive-panel.js`). Back to the list finds it at the scroll it was left at.
  *
  * The page markup is `<template id="view-projects">` in `index.html` (texts translated by `data-i18n`); this
  * module fills the parts that depend on the data.
@@ -22,7 +24,7 @@ import { formatNumber } from "../shell/format.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { readSetting, writeSetting } from "../shell/store.js";
+import { readSessionValue, readSetting, writeSessionValue, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { CLASSIFICATION } from "../shell/types.js";
 import { projectHref } from "../shell/routes.js";
@@ -39,6 +41,48 @@ const SORT_VALUES = {
 };
 /** The columns that start with the largest or newest value; the others start A to Z. */
 const FIRST_DESCENDING = new Set(["classes", "images", "labeled", "updated"]);
+/** How long the list waits after the last scroll before it remembers where it is (milliseconds). */
+const SCROLL_SAVE_DELAY = 150;
+/** Where the list remembers its scroll: the history entry of the list, so Back finds it and a new visit starts on top. */
+const SCROLL_KEY = "projectsScroll";
+
+/** The Projects page on screen (its scroll is remembered only while it is shown) and the timer of the next save. */
+const place = { root: null, timer: 0 };
+
+/**
+ * Remember the scroll of the list in its history entry; once the list has left the screen, stop listening.
+ */
+export function keepScroll() {
+  window.clearTimeout(place.timer);
+  if (!place.root?.isConnected) {
+    window.removeEventListener("scroll", keepScrollSoon);
+    return;
+  }
+  window.history.replaceState({ ...window.history.state, [SCROLL_KEY]: window.scrollY }, "");
+}
+
+/**
+ * Remember the scroll once the person stops scrolling (a save on every scroll event would slow the browser down).
+ */
+function keepScrollSoon() {
+  window.clearTimeout(place.timer);
+  place.timer = window.setTimeout(keepScroll, SCROLL_SAVE_DELAY);
+}
+
+/**
+ * Watch the scroll of the list and go back to where it was when the person came back to it (Back, or the language
+ * redrawing the page); a new visit has no scroll kept and starts on top.
+ * @param {HTMLElement} root - the Projects page.
+ */
+export function restoreScroll(root) {
+  place.root = root;
+  const top = Number(window.history.state?.[SCROLL_KEY]) || 0;
+  if (top > 0) {
+    window.scrollTo(0, top);
+  }
+  window.addEventListener("scroll", keepScrollSoon, { passive: true });
+  root.addEventListener("click", keepScroll, true);  // a click that opens a project leaves before the timer ends
+}
 
 /**
  * Tell whether the person asked the system for less motion.
@@ -300,7 +344,12 @@ export async function showProjects(root) {
   root.querySelector("#example-project-top").addEventListener("click", example);
   root.querySelector("#onboarding-example").addEventListener("click", example);
   const redraw = () => s.loaded && render(root, s.loaded, actions, null);
-  root.querySelector("#projects-search").addEventListener("input", redraw);
+  const search = root.querySelector("#projects-search");
+  search.value = readSessionValue("projects_query");  // the search is kept for the tab, like the filter and the view
+  search.addEventListener("input", () => {
+    writeSessionValue("projects_query", search.value);
+    redraw();
+  });
   root.querySelector("#projects-sort").addEventListener("change", (event) => {
     writeSetting("projects_sort", event.target.value);
     writeSetting("projects_dir", FIRST_DESCENDING.has(event.target.value) ? "desc" : "asc");
@@ -325,4 +374,5 @@ export async function showProjects(root) {
   }
   root.querySelector("#projects-retry").addEventListener("click", () => refresh(null));
   await refresh(null);
+  restoreScroll(root);
 }
