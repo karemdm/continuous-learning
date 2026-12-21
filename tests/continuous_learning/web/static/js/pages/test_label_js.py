@@ -12,6 +12,7 @@ SETUP = (
     + """;
 process.on("unhandledRejection", () => {});
 globalThis.CSS = { escape: (text) => String(text) };
+globalThis.location = { hash: "#/p/p1/label" };  // the screens read their place in the address
 const { currentProject, setCurrentProject } = await import(CURRENT);
 const addListener = document.addEventListener.bind(document);
 document.addEventListener = (type, fn, options) => {
@@ -123,4 +124,7 @@ def test_each_type_opens_its_own_workspace_after_the_project_and_its_types_are_r
     assert all(list(found[kind][:2]) == ["/api/projects/p1", "/api/projects/p1/types"] for kind in found)
     assert found["detection"][-1] == "/api/projects/p1/types/detection/labels/summary"
     assert found["segmentation"][-1] == "/api/projects/p1/types/segmentation/labels/summary"
-    assert not any("/labels/summary" in path for path in found["classification"])
+    # classification opens its own workspace: it reads nothing of the boxes or the masks
+    assert not any(
+        "/types/detection" in path or "/types/segmentation" in path for path in found["classification"]
+    )
