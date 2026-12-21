@@ -1,0 +1,1 @@
+- Settings lists again the annotation types that can be added to a project.

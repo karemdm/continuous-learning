@@ -83,7 +83,7 @@ function typeRow(item, { images, kept }, onChange) {
  * @param {Object} data.project - the project with its `typeList` and `type`.
  * @param {number} data.images - the images of the project a person can label (not those kept to measure).
  * @param {number} data.references - the images kept to measure: they carry a label too, in the type worked on.
- * @param {Array<{id: string, available: boolean}>} data.catalogue - every type the application knows.
+ * @param {Array<{id: string}>} data.catalogue - every type the application knows; each can be added.
  * @param {Function} data.onAdd - called with a type id to add it to the project.
  * @param {Function} data.onChange - called with a type id to open Change type for it.
  */
@@ -91,7 +91,7 @@ export function drawTypes(host, { project, images, references = 0, catalogue, on
   const counts = { images };  // `images`: the images a person can label
   const own = new Set(project.typeList.map((item) => item.id));
   const rows = project.typeList.map((item) => typeRow(item, { ...counts, kept: item.id === project.type ? references : 0 }, onChange));
-  const addable = catalogue.filter((item) => item.available && !own.has(item.id));
+  const addable = catalogue.filter((item) => !own.has(item.id));
   const offers = addable.map((item) =>
     el(
       "li",

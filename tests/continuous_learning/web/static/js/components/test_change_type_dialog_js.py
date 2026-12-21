@@ -105,7 +105,7 @@ def test_a_project_with_no_type_left_to_change_to_says_so():
     script = (
         SETUP
         + """
-    catalogue = [{ id: "classification", available: true }];
+    catalogue = [{ id: "classification" }];
     await open();
     return { text: dialog().querySelector("fieldset p.muted").textContent, radios: targets().length,
       disabled: submit().disabled };
