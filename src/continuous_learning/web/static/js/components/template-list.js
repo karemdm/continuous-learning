@@ -79,31 +79,13 @@ function templateRow(template, reload) {
 }
 
 /**
- * Draw the card again when the language changes, and stop listening once the card left the page.
- * @param {HTMLElement} card - the card.
- */
-function followLanguage(card) {
-  const stop = new AbortController();
-  document.addEventListener(
-    "cl:language",
-    () => {
-      if (card.isConnected) {
-        draw(card);
-      } else {
-        stop.abort();
-      }
-    },
-    { signal: stop.signal },
-  );
-}
-
-/**
  * Fill the Templates card of Settings (and keep it in the language in use).
  * @param {HTMLElement} card - the card, with its `[data-templates-body]`.
+ * @param {AbortSignal} signal - aborting it (the page is left) stops the card following the language.
  * @returns {Promise<void>} resolves when the list is shown.
  */
-export async function showTemplates(card) {
-  followLanguage(card);
+export async function showTemplates(card, signal) {
+  document.addEventListener("cl:language", () => draw(card), { signal });
   await draw(card);
 }
 

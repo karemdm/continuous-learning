@@ -123,7 +123,9 @@ export function openPreview(project, state, first, onStarted, tasks) {
   paintAdvanced(s);
   s.advanced.addEventListener("input", () => paintAdvanced(s));
   s.advanced.addEventListener("change", () => paintAdvanced(s));
+  const closed = new AbortController();  // the language is followed while the dialog is open
   s.handle = openDialog({
+    onClose: () => closed.abort(),
     title: s.text("preview_title"),
     body: s.body,
     closeButton: false,
@@ -134,7 +136,7 @@ export function openPreview(project, state, first, onStarted, tasks) {
   });
   s.handle.element.classList.add("dialog-wide");
   paint(s);
-  document.addEventListener("cl:language", () => s.handle.element.isConnected && (s.table.refresh(), s.purpose.refresh()), { once: true });
+  document.addEventListener("cl:language", () => (s.table.refresh(), s.purpose.refresh()), { signal: closed.signal });
 }
 
 /**

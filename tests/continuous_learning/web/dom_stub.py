@@ -65,7 +65,10 @@ class StubNode {
     for (let at = node; at; at = at.parentNode) { if (at === this) return true; }
     return false;
   }
-  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
+  addEventListener(type, fn, options) {
+    (this.listeners[type] ??= []).push(fn);
+    options?.signal?.addEventListener("abort", () => this.removeEventListener(type, fn));
+  }
   removeEventListener(type, fn) {
     this.listeners[type] = (this.listeners[type] ?? []).filter((f) => f !== fn);
   }
