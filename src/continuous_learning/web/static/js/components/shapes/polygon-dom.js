@@ -44,8 +44,9 @@ export function buildSurface(s) {
   s.chips = el("div", { class: "poly-chips" });
   s.handles = el("div", { class: "poly-handles" });
   s.swatch = el("span", { class: "poly-swatch", hidden: true, "aria-hidden": "true" });
+  s.areaMark = el("span", { class: "poly-area", hidden: true, "aria-hidden": "true" });  // Shift and a drag on empty space
   s.snapMark = el("span", { class: "poly-snap", hidden: true, "aria-hidden": "true" });
-  s.surface = el("div", { class: "poly-surface", "data-tool": s.tool }, s.drawing, s.chips, s.handles, s.snapMark, s.swatch);
+  s.surface = el("div", { class: "poly-surface", "data-tool": s.tool }, s.drawing, s.chips, s.handles, s.snapMark, s.swatch, s.areaMark);
   s.host.append(s.surface);
 }
 

@@ -19,8 +19,8 @@
  * Shift+click picks more vertices, and a click on the hollow handle of an edge adds a vertex there. With `Cut` (`M`)
  * the next polygon becomes a hole of the selected one. A new vertex snaps to a vertex of another shape within 8 px
  * (16 px on touch), or to an edge with "Snap to edges"; Ctrl suspends snapping. Vertices stay on the image. With
- * `brush` and `eraser` the brush takes the pointer. Shift or Ctrl and a click on a shape (Select tool), a range of the
- * Shapes list and Ctrl+A select several shapes (`polygon-group.js`): a drag, the arrows, Delete and the class keys
+ * `brush` and `eraser` the brush takes the pointer. Shift or Ctrl and a click on a shape and Shift and a drag on
+ * empty space (Select tool), a range of the Shapes list and Ctrl+A select several shapes (`polygon-group.js`): a drag, the arrows, Delete and the class keys
  * then act on all of them as one change, and no vertex is shown.
  * @module components/shapes/polygon-editor
  */

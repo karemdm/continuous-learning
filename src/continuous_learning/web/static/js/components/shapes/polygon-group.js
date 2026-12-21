@@ -1,5 +1,6 @@
 /**
- * Several selected shapes: Shift or Ctrl and a click, a range of the Shapes list and Ctrl+A make the selection; a
+ * Several selected shapes: Shift or Ctrl and a click, Shift and a drag on empty space, a range of the Shapes list and
+ * Ctrl+A make the selection; a
  * drag, the arrows, Delete and the class keys then act on all of them as one change. The vertices stay with one
  * polygon: with several selected no vertex is shown or picked, and a mask is never moved.
  * @module components/shapes/polygon-group
@@ -79,6 +80,29 @@ export function selectAll(s) {
   render(s);
   tell(s);
   return true;
+}
+
+/**
+ * Add to the selection every shown shape whose box lies whole inside an area (Shift and a drag on empty space).
+ * @param {Object} s - the state of the editor.
+ * @param {number[]} area - the area, relative `[x, y, w, h]`.
+ * @returns {number} how many shapes were added.
+ */
+export function selectWithin(s, area) {
+  const [x, y, w, h] = area;
+  const inside = s.shapes.filter(({ id, bbox }) => !s.hiddenIds.has(id) && !s.group.has(id)
+    && bbox[0] >= x && bbox[1] >= y && bbox[0] + bbox[2] <= x + w && bbox[1] + bbox[3] <= y + h);
+  if (inside.length === 0 || !canGroup(s)) {
+    return 0;
+  }
+  for (const shape of inside) {
+    s.group.add(shape.id);
+  }
+  s.selectedId = inside.at(-1).id;
+  s.picked = new Set();
+  render(s);
+  tell(s);
+  return inside.length;
 }
 
 /**

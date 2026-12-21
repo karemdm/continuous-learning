@@ -358,3 +358,36 @@ def test_shift_or_ctrl_and_a_click_select_several_shapes_and_a_drag_moves_them_a
     assert shown["again"] == ["a", "b"]
     assert shown["alone"] == ["b"]  # a click on one of several selected shapes keeps that one alone
     assert shown["handles"] is True
+
+
+@needs_node
+def test_shift_and_a_drag_on_empty_space_adds_the_shapes_whole_inside_the_area():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const far = tri("b", { points: [[0.6, 0.6], [0.9, 0.6], [0.9, 0.9]], bbox: [0.6, 0.6, 0.3, 0.3] });
+        const s = make([tri("a"), far]);
+        const picked = () => s.shapesGroup.querySelectorAll(".poly-shape.is-selected")
+          .map((n) => n.dataset.shape);
+        fire(s.surface, "pointerdown", 10, 10, { shiftKey: true });
+        fire(s.surface, "pointermove", 150, 110, { shiftKey: true });
+        const mark = s.areaMark;
+        const live = { shown: !mark.hidden, left: mark.style.left, width: mark.style.width };
+        fire(s.surface, "pointerup", 150, 110, { shiftKey: true });
+        const first = { picked: picked(), hidden: s.areaMark.hidden };
+        fire(s.surface, "pointerdown", 195, 195, { shiftKey: true });
+        fire(s.surface, "pointermove", 110, 110, { shiftKey: true });
+        fire(s.surface, "pointerup", 110, 110, { shiftKey: true });
+        const both = { picked: picked(), told: log.selects.at(-1), handles: s.handles.children.length };
+        fire(s.surface, "pointerdown", 195, 5, { shiftKey: true });
+        fire(s.surface, "pointerup", 195, 5, { shiftKey: true });
+        return { live, first, both, kept: picked(), commits: log.commits.length };
+        """,
+    )
+    assert shown["live"] == {"shown": True, "left": "5%", "width": "70%"}
+    # the second triangle crosses the first area, so only the first one joins
+    assert shown["first"] == {"picked": ["a"], "hidden": True}
+    assert shown["both"] == {"picked": ["a", "b"], "told": None, "handles": 0}
+    assert shown["kept"] == ["a", "b"]  # Shift and a click on empty space keeps the selection
+    assert shown["commits"] == 0

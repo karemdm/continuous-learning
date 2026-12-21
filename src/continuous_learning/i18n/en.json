@@ -2705,6 +2705,7 @@
   "ui.shapes.keys.walk": "Select the next shape (Shift: the previous one); after the last one, Tab moves on",
   "ui.shapes.keys.delete": "Delete the picked points, or the selected shapes",
   "ui.shapes.keys.pick_more": "With a click on a shape, on the image or in the list: add it to the selection or take it out",
+  "ui.shapes.keys.pick_area": "With the Select tool, a drag on empty space: select the shapes whole inside the area",
   "ui.shapes.keys.select_all": "Select every shape of the image",
   "ui.shapes.keys.fill": "Fill of the shapes: 0, 20, 35, 70, 100%",
   "ui.shapes.hide_one": "Hide shape {number} of {name}",

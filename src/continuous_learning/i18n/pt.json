@@ -2705,6 +2705,7 @@
   "ui.shapes.keys.walk": "Selecionar a próxima forma (Shift: a anterior); depois da última, o Tab segue adiante",
   "ui.shapes.keys.delete": "Apagar os pontos escolhidos, ou as formas selecionadas",
   "ui.shapes.keys.pick_more": "Com um clique numa forma, na imagem ou na lista: pô-la na seleção ou tirá-la",
+  "ui.shapes.keys.pick_area": "Com a ferramenta Selecionar, um arrasto num espaço vazio: selecionar as formas que ficam inteiras dentro da área",
   "ui.shapes.keys.select_all": "Selecionar todas as formas da imagem",
   "ui.shapes.keys.fill": "Preenchimento das formas: 0, 20, 35, 70, 100%",
   "ui.shapes.hide_one": "Ocultar a forma {number} de {name}",
