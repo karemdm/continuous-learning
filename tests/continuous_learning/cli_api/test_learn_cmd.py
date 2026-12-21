@@ -51,16 +51,18 @@ def test_classification_learns_through_learn():
     assert body == {"consent": True}
 
 
-def test_detection_trains_the_smallest_family_by_default():
+def test_detection_trains_the_default_family_of_the_server_by_default():
     _, path, body = run_learn("--type", "detection", "--device", "cpu")
     assert path == "/api/projects/p0001/types/detection/train"
-    assert body["family"] == "det-matching-ntt" and body["variant"] == "tiny-vits14"
+    assert "family" not in body and "variant" not in body  # the server picks its default trainer
     assert body["device"] == "cpu"
+    _, _, body = run_learn("--type", "detection", "--variant", "small-vitb14")
+    assert "family" not in body and body["variant"] == "small-vitb14"
 
 
 def test_segmentation_trains_and_a_chosen_family_overrides():
     _, path, body = run_learn("--type", "segmentation")
-    assert path.endswith("/segmentation/train") and body["family"] == "ins-matching-ntt"
+    assert path.endswith("/segmentation/train") and "family" not in body
     _, _, body = run_learn("--type", "detection", "--family", "det-finetune-dfine", "--variant", "n")
     assert body["family"] == "det-finetune-dfine" and body["variant"] == "n"
 

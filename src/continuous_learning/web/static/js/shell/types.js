@@ -4,8 +4,8 @@
  *
  * A project has one or more types. Classes and labels belong to a type, so every call that reads or writes them
  * uses `/api/projects/{id}/types/{type}/...`. The project response lists only the ids of the types; the classes
- * come from the type route (`GET /api/projects/{id}/types`). Only `classification` exists now, so the switcher
- * of the project bar is hidden; it shows when a project has two or more types.
+ * come from the type route (`GET /api/projects/{id}/types`). The switcher of the project bar shows only when a
+ * project has two or more types.
  * @module shell/types
  */
 
