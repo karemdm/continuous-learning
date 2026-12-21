@@ -4,6 +4,7 @@ from tests.continuous_learning.web.page_helpers import needs_node
 MODULE = ("components", "boxes", "box-open.js")
 
 SCREEN = """
+globalThis.location = { hash: "#/p/p1/label" };
 const urls = [];
 const answers = {
   summary: { total_images: 6, labeled: 2, per_class: {}, reference: { total: 0 },

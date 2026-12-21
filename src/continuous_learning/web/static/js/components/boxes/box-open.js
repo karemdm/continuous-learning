@@ -9,6 +9,7 @@ import { takeRequestedReview } from "../../shell/image-filter.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { formatScope, noWorkKey, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
 import { readScope } from "../label/label-screen.js";
+import { placeFromRoute } from "../label-place.js";
 import { askedFilter, segmentFilter } from "../review-scope.js";
 import { reviewOf, showEmpty } from "./box-data.js";
 import { AUTO_KEY, startSegment } from "./box-state.js";
@@ -38,7 +39,8 @@ export async function openScope(s) {
   if (s.signal.aborted) {
     return false;
   }
-  s.asked = takeRequestedReview(s.project.id);  // "Review these in Label" of Data, or an Overview count
+  // "Review these in Label" of Data, an Overview count, or the place kept in the address (Back, a reload)
+  s.asked = takeRequestedReview(s.project.id) ?? placeFromRoute(window.location.hash);
   s.includeHeld = Boolean(s.asked?.includeReference);
   try {
     if (s.scope) {

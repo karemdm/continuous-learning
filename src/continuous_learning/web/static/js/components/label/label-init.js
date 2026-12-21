@@ -29,6 +29,7 @@ import { labelNotes, notesTab } from "../label-notes.js";
 import { createLabelInfo } from "../label-info.js";
 import { createGoalLine } from "../goal-status.js";
 import { createLabelProgress } from "../label-progress.js";
+import { keepPlace, placeFromRoute } from "../label-place.js";
 import { createLabelQueue } from "../label-queue.js";
 import { formatScope, noWorkKey, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
 import { createLabelSession } from "../label-session.js";
@@ -144,7 +145,8 @@ export async function loadSummary(s) {
  * @param {Object} s - the state of the screen.
  */
 export function initReview(s) {
-  s.asked = takeRequestedReview(s.project.id);  // "Review these in Label" of Data, or an Overview count
+  // "Review these in Label" of Data, an Overview count, or the place kept in the address (Back, a reload)
+  s.asked = takeRequestedReview(s.project.id) ?? placeFromRoute(window.location.hash);
   s.includeHeld = Boolean(s.asked?.includeReference);
   s.orderKey = `${ORDER_KEY}.${s.project.id}.${s.project.type}`;
   s.order = readSetting(s.orderKey, "default") === "useful" ? "useful" : "default";
@@ -326,6 +328,17 @@ function buildStageOnChange3(s, values) {
 }
 
 /**
+ * Show the image the queue selected and keep its place in the address (Back, a reload).
+ * @param {Object} s - the state of the screen.
+ * @param {number} index - its position (-1: none).
+ * @param {Object|null} image - the image.
+ */
+function showImageAndPlace(s, index, image) {
+  showImage(s, index, image);
+  keepPlace(s);
+}
+
+/**
  * Build the queue and the legend of provenance.
  * @param {Object} s - the state of the screen.
  */
@@ -335,7 +348,7 @@ export function buildQueue(s) {
     signal: s.signal,
     classes: s.classes,
     scope: s.queueScope,
-    onSelect: (...args) => showImage(s, ...args),
+    onSelect: (...args) => showImageAndPlace(s, ...args),
     onChange: () => paintQueue(s),
   });
   q(s, "#label-queue").append(s.queue.element);

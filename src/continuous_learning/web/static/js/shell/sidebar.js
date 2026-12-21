@@ -13,10 +13,13 @@ import { createPopover } from "../components/popover.js";
 import { api } from "./api.js";
 import { el } from "./dom.js";
 import { t } from "./i18n.js";
-import { projectHref } from "./routes.js";
+import { labelAddress, projectHref } from "./routes.js";
 import { readSetting, writeSetting } from "./store.js";
 
 const STORAGE_KEY = "sidebar";
+
+/** The section whose link opens the place the person left (the image and the walk of Label), not its start. */
+const PLACE_SECTION = "label";
 const WIDE = "(min-width: 1280px)";
 const PHONE = "(max-width: 767px)";
 
@@ -269,7 +272,8 @@ export function updateSidebar(next) {
   const key = navKey(next);
   for (const link of document.querySelectorAll("[data-section]")) {
     if (inside) {
-      link.setAttribute("href", projectHref(next.projectId, link.dataset.section));
+      const { section } = link.dataset;
+      link.setAttribute("href", section === PLACE_SECTION ? labelAddress(next.projectId) : projectHref(next.projectId, section));
     }
   }
   for (const link of document.querySelectorAll("[data-nav]")) {
