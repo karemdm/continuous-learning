@@ -166,7 +166,8 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses }) {
   const step = pickNextStep(counts);
   const work = labelableImages(counts.images, counts.references);
   const boxed = kind && BOX_STEP_TEXTS.has(step) ? `_${kind}` : step === "keep" && counts.references > 0 ? "_references" : "";
-  const text = t(`ui.next.${step}.text${boxed}`, {
+  const withImages = step === "classes" && counts.images > 0 ? "_images" : "";  // the images are there: the text ends at the classes
+  const text = t(`ui.next.${step}.text${boxed}${withImages}`, {
     count: counts.images,
     labeled: formatNumber(counts.labeled),
     total: formatNumber(work),
@@ -218,9 +219,9 @@ function drawMetrics(host, counts) {
   host.hidden = false;
   host.replaceChildren(
     metric(t("ui.next.stat.images"), formatNumber(counts.images)),
-    labeledMetric(counts, work),
+    ...(counts.images > 0 ? [labeledMetric(counts, work)] : []),  // no bar of 0 / 0 for a project with no images
     metric(t("ui.next.stat.classes"), formatNumber(counts.classes)),
-    ...(counts.complete === null ? [] : [metric(t("ui.next.stat.complete"), formatNumber(counts.complete))]),
+    ...(counts.complete === null ? [] : [metric(t("ui.next.stat.complete"), formatNumber(counts.complete), null, t("ui.next.stat.complete_hint"))]),
   );
 }
 
@@ -410,7 +411,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", projectId: project.id, newest: newestVersion(versions), onAddClasses });
   drawMetrics(metrics, numbers);
   if (labels) {
-    drawLabels(labels, waiting, project.id, markRows(marks, project, labelsRow));
+    drawLabels(labels, images > 0 ? waiting : null, project.id, images > 0 ? markRows(marks, project, labelsRow) : []);
   }
   if (progress) {
     const unlabeled = Math.max(0, labelableImages(images, references) - numbers.labeled);

@@ -97,6 +97,21 @@ def test_the_project_page_picks_the_next_step_from_classes_images_and_labels():
 
 
 @needs_node
+def test_a_project_with_no_images_shows_no_labels_card_and_no_labeled_bar_and_the_text_ends_at_the_classes_when_it_has_images():
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const empty = await mount({ classes: 0, images: 0 });
+        const full = await mount({ classes: 0, images: 10 });
+        return { empty: [empty.text, empty.metrics.includes("ui.next.stat.labeled")], full: [full.text, full.metrics.includes("ui.next.stat.labeled")] };
+        """,
+    )
+    assert shown["empty"] == ["ui.next.classes.text", False]
+    assert shown["full"] == ["ui.next.classes.text_images", True]
+
+
+@needs_node
 def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     expression = (
         "[[0, 0, 0], [2, 0, 0], [2, 5, 0], [2, 5, 2], [2, 5, 5]]"
@@ -222,7 +237,7 @@ def test_a_segmentation_project_has_its_own_words_in_overview_settings_and_the_i
         return steps.map((step) => [step.text, step.metrics.includes("ui.next.stat.tasks")]);
         """,
     )
-    assert shown == [["ui.next.classes.text_shapes", False], ["ui.next.label.text_shapes", False]]
+    assert shown == [["ui.next.classes.text_shapes_images", False], ["ui.next.label.text_shapes", False]]
     panel = read_static("js", "components", "class-panel.js")
     assert '"ui.project.classes.intro_shapes"' in panel and 't("ui.project.classes.counted"' in panel
     assert 'term: s.shaped ? "ui.shapes.info.boxes" : "ui.boxes.info.boxes"' in read_box_screen()
