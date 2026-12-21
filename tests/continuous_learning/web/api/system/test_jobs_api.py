@@ -180,14 +180,15 @@ def test_the_history_survives_a_restart(settings):
         assert later.id == "j0003"
 
 
-def test_closing_the_app_stops_the_running_job_and_a_queued_one_is_interrupted_at_the_next_start(settings):
+def test_closing_the_app_interrupts_the_running_job_and_a_queued_one_at_the_next_start(settings):
     app = create_app(settings)
     started = threading.Event()
     with TestClient(app, base_url=BASE_URL):
         running = app.state.scheduler.submit("demo", partial(spin, started))
         assert started.wait(WAIT)
         waiting = app.state.scheduler.submit("demo", lambda context: {})
-    assert app.state.scheduler.get(running.id).state == "cancelled"
+    stopped = app.state.scheduler.get(running.id)
+    assert (stopped.state, stopped.error_code) == ("failed", "interrupted")
     again = create_app(dataclasses.replace(settings))
     with TestClient(again, base_url=BASE_URL) as client:
         body = client.get(f"/api/jobs/{waiting.id}").json()
