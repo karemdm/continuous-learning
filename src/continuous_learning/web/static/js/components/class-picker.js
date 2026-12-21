@@ -178,7 +178,7 @@ function buildOption(s, item) {
     s.numbered ? el("span", { class: place < KEYED ? "picker-key" : "picker-key picker-key-slot", "aria-hidden": "true", text: place < KEYED ? String(place + 1) : "" }) : null,
     classSwatch(item),
     el("span", { class: "picker-name", text: item.name }),
-    el("span", { class: "picker-count", "aria-hidden": "true", title: s.words(s.hint), text: formatNumber(count) }),
+    el("span", { class: "picker-count", "aria-hidden": "true", title: s.words(s.hint), text: t("ui.picker.count_short", { count: formatNumber(count) }) }),
     item.id === s.currentId ? el("span", { class: "picker-current", "aria-hidden": "true" }, icon("check")) : null,
   );
   if (item.id === s.active) {

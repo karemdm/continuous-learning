@@ -38,3 +38,14 @@ export function shapeKey(key) {
 export function wordsFor(shapes) {
   return shapes ? (key, params = {}) => t(shapeKey(key), params) : t;
 }
+
+/**
+ * Say how a box, polygon or mask got its label, in the feminine form where the language has one ("definida por
+ * você"), as these words are feminine in Portuguese.
+ * @param {string} [source] - the source of the label (`human`, `corrected`, `imported`...).
+ * @returns {string} the text of the source.
+ */
+export function sourceOfShape(source = "human") {
+  const feminine = `ui.label.source.${source}_f`;
+  return t(hasText(feminine) ? feminine : `ui.label.source.${source}`);
+}

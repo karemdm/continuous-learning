@@ -150,6 +150,7 @@ function onLanguage(s) {
   s.rail.refresh();
   s.tabs.refresh();
   s.tune.refresh();
+  s.info.refresh();
   paintQueue(s);
   paintZoom(s, s.canvas.zoom());
   paintSave(s, q(s, "#label-save").dataset.state ?? "saved");

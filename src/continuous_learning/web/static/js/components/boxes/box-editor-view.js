@@ -9,6 +9,7 @@ import { t } from "../../shell/i18n.js";
 import { drawOrder } from "../box-pick.js";
 import { keepChipsInside } from "../chip-fit.js";
 import { shapeChip } from "../shape-chip.js";
+import { sourceOfShape } from "../shape-words.js";
 import { DENSE_BOXES_FROM, handlesFor } from "./box-geometry.js";
 import { CHIP_MIN_HEIGHT, CHIP_MIN_WIDTH, CHIP_ROOM, COARSE, RING_ROOM, place } from "./box-editor-state.js";
 
@@ -22,7 +23,7 @@ export function describe(s, box) {
   const item = s.classOf(box.class_id);
   return t("ui.boxes.describe", {
     name: item ? item.name : box.class_id,
-    source: t(`ui.label.source.${box.source ?? "human"}`),
+    source: sourceOfShape(box.source),
     ...framePixels(s.size, box),
   });
 }

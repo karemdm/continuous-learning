@@ -60,7 +60,7 @@ function describe(s, image, index) {
   if (item) {
     state = personText(item, image.label.source);
   } else if (stateOf(image) !== "to_label") {
-    state = stateText(image);
+    state = stateText(image, s.words);
   } else if (guess?.level) {
     const blind = Boolean(image.reference && !image.reference.seen);
     const rejected = blind ? [] : (guess.rejected ?? []).map((id) => s.classes.get(id)).filter(Boolean);

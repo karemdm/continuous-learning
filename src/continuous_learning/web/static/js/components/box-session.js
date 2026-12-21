@@ -19,6 +19,8 @@ import { ringBounds } from "./shapes/polygon-geometry.js";
 
 const SAVE_DELAY_MS = 300;
 const HISTORY_MAX = 100;
+/** Presses of the arrow keys closer than this (ms) on the same objects are one undo step. */
+const RUN_MS = 1500;
 const DIGITS = 1e6;  // the server rounds coordinates to 1e-6: the screen keeps the same values
 
 /** The kinds of shape of a segmentation type. */
@@ -141,7 +143,7 @@ function read(s, out) {
 function record(s, imageId, state) {
   let found = s.images.get(imageId);
   if (!found) {
-    found = { saved: state, current: state, past: [], future: [], seen: new Set(state.boxes.map((box) => box.id)), timer: null, writing: null, held: false };
+    found = { saved: state, current: state, past: [], future: [], seen: new Set(state.boxes.map((box) => box.id)), timer: null, writing: null, held: false, run: null, runAt: 0 };
     s.images.set(imageId, found);
   }
   return found;
@@ -298,19 +300,37 @@ async function load(s, imageId) {
 }
 
 /**
+ * Tell whether a change continues the run of arrow-key presses that came just before it.
+ * @param {Object} item - the image in the session.
+ * @param {string|null} run - what the change moves (`move:b1,b2`), or null when it is not an arrow-key press.
+ * @returns {boolean} true when it joins the last undo step.
+ */
+function joinsRun(item, run) {
+  const now = Date.now();
+  const joins = run !== null && item.run === run && item.past.length > 0 && now - item.runAt < RUN_MS;
+  item.run = run;
+  item.runAt = now;
+  return joins;
+}
+
+/**
  * Change the state of an image (a box drawn, moved, deleted, a mark set) and save it.
  * @param {Object} s - the state of the session.
  * @param {string} imageId - the image (already loaded).
  * @param {{boxes: Object[], complete: boolean, absent: string[]}} next - the new state.
+ * @param {string|null} [run] - for a press of the arrow keys, what it moves: presses in a row on the same objects
+ *   are one undo step (50 nudges of 1 px, or 5 of 10 px, undo at once).
  */
-function change(s, imageId, next) {
+function change(s, imageId, next, run = null) {
   const item = s.images.get(imageId);
   if (!item || sameState(item.current, next)) {
     return;
   }
-  item.past.push(item.current);
-  if (item.past.length > HISTORY_MAX) {
-    item.past.shift();
+  if (!joinsRun(item, run)) {
+    item.past.push(item.current);
+    if (item.past.length > HISTORY_MAX) {
+      item.past.shift();
+    }
   }
   move(s, imageId, next);
 }
@@ -420,6 +440,7 @@ function undo(s, imageId) {
   if (!item || item.past.length === 0) {
     return null;
   }
+  item.run = null;
   item.future.push(item.current);
   move(s, imageId, item.past.pop(), true);
   return item.current;
@@ -436,6 +457,7 @@ function redo(s, imageId) {
   if (!item || item.future.length === 0) {
     return null;
   }
+  item.run = null;
   item.past.push(item.current);
   move(s, imageId, item.future.pop(), true);
   return item.current;
@@ -490,7 +512,7 @@ export function createBoxSession({ projectId, type, shapes = false, onSave, onSa
     load: (imageId) => load(s, imageId),
     state: (imageId) => s.images.get(imageId)?.current ?? null,
     seen: (imageId) => s.images.get(imageId)?.seen ?? new Set(),
-    change: (imageId, next) => change(s, imageId, next),
+    change: (imageId, next, run = null) => change(s, imageId, next, run),
     stage: (imageId, next) => stage(s, imageId, next),
     keep: (imageId) => keep(s, imageId),
     discard: (imageId) => discard(s, imageId),

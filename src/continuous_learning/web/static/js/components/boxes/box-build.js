@@ -132,7 +132,7 @@ export function buildStage(s) {
 export function buildEditor(s) {
   s.editor = s.shaped ? createPolygonEditor({
     host: s.canvas.layer("labels"),
-    onCommit: (boxes, kind) => changed(s, boxes, kind),
+    onCommit: (boxes, kind, keyed) => changed(s, boxes, kind, keyed),
     onSelect: (id, ids) => selectBox(s, id, ids),
     onHover: (id) => s.shapes.setHover(id),
     currentClass: () => s.byId.get(s.currentId) ?? null,
@@ -147,7 +147,7 @@ export function buildEditor(s) {
     onMaskRead: () => s.shapes.refresh(),
   }) : createBoxEditor({
     host: s.canvas.layer("labels"),
-    onCommit: (boxes, kind) => changed(s, boxes, kind),
+    onCommit: (boxes, kind, keyed) => changed(s, boxes, kind, keyed),
     onSelect: (id, ids) => selectBox(s, id, ids),
     onHover: (id) => s.shapes.setHover(id),
     currentClass: () => s.byId.get(s.currentId) ?? null,
@@ -266,7 +266,7 @@ function showImageAndPlace(s, index, image) {
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function buildPanels(s) {
-  s.queue = createLabelQueue({ projectId: s.project.id, signal: s.signal, classes: s.classes, scope: s.queueScope, onSelect: (index, image) => showImageAndPlace(s, index, image), onChange: () => paintQueue(s), canLeave: () => canLeave(s) });
+  s.queue = createLabelQueue({ projectId: s.project.id, signal: s.signal, classes: s.classes, scope: s.queueScope, onSelect: (index, image) => showImageAndPlace(s, index, image), onChange: () => paintQueue(s), canLeave: () => canLeave(s), words: s.say });
   s.q("#label-queue").append(s.queue.element);
   s.errorLayer.setModel(s.loadedModel);  // after the queue: the layer asks which image is on screen as it opens
   s.flag = labelFlagSection(s, s.q("#label-flag-badge"));
@@ -431,6 +431,9 @@ export function paintLanguage(s) {
   s.tabs.refresh();
   s.tune.refresh();
   s.shapes.refresh();
+  s.info.refresh();
+  s.errorLayer.retext();
+  s.editor.refresh?.();
   s.learn.refreshTexts();
   paintButtons(s);
   paintQueue(s);

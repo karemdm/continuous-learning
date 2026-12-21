@@ -94,11 +94,20 @@ async function refreshErrors(s) {
  */
 function setErrorModel(s, number) {
   s.model = s.comparable ? number : null;
+  s.number = number;
   s.button.hidden = s.model === null;
-  s.label.textContent = t("ui.labelerrors.toggle", { model: number ?? "" });
-  s.button.title = s.words("ui.labelerrors.hint", { model: number ?? "" });
-  s.button.setAttribute("aria-label", s.button.title);
+  paintToggleWords(s);
   refreshErrors(s);
+}
+
+/**
+ * Write the texts of the toggle (its label and its title) for the version it was last given.
+ * @param {Object} s - the state of the layer.
+ */
+function paintToggleWords(s) {
+  s.label.textContent = t("ui.labelerrors.toggle", { model: s.number ?? "" });
+  s.button.title = s.words("ui.labelerrors.hint", { model: s.number ?? "" });
+  s.button.setAttribute("aria-label", s.button.title);
 }
 
 /**
@@ -111,7 +120,7 @@ function setErrorModel(s, number) {
  * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes, in a
  *   segmentation type).
  * @param {boolean} [options.comparable] - false where the server has no comparison (shapes): the toggle never shows.
- * @returns {Object} `button` (the toggle), `summary` (the line of counts), `setModel`, `refresh`, `setPeek`, `setZoom`.
+ * @returns {Object} `button` (the toggle), `summary` (the line of counts), `setModel`, `refresh`, `retext`, `setPeek`, `setZoom`.
  */
 export function createErrorLayer({ host, base, imageId, onChange, words = t, comparable = true }) {
   const surface = el("div", { class: "er-surface" });
@@ -119,7 +128,7 @@ export function createErrorLayer({ host, base, imageId, onChange, words = t, com
   const label = el("span");
   const button = el("button", { type: "button", class: "btn btn-ghost label-errors", id: "label-errors", hidden: true, "aria-pressed": "false", "aria-keyshortcuts": "E" }, icon("warning"), label);
   const summary = el("p", { class: "muted er-summary", role: "status", hidden: true });
-  const s = { model: null, on: false, serial: 0, surface, summary, button, label, base, imageId, onChange, words, comparable };
+  const s = { model: null, number: null, on: false, serial: 0, surface, summary, button, label, base, imageId, onChange, words, comparable };
 
   button.addEventListener("click", () => {
     s.on = !s.on;
@@ -131,6 +140,11 @@ export function createErrorLayer({ host, base, imageId, onChange, words = t, com
     summary,
     setModel: (number) => setErrorModel(s, number),
     refresh: () => refreshErrors(s),
+    /** Write the texts of the toggle and the summary again after a change of the language. */
+    retext() {
+      paintToggleWords(s);
+      refreshErrors(s);
+    },
     /**
      * Hide the layer while H is held, or show it again.
      * @param {boolean} hidden - true to hide.

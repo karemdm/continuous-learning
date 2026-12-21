@@ -8,6 +8,7 @@ import { toImage as imagePoint } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { TOUCH_HIT_PX } from "../boxes/box-editor.js";
+import { sourceOfShape } from "../shape-words.js";
 import { pieceCount } from "./mask-pieces.js";
 import { bitsHas } from "./mask-pixels.js";
 import { COARSE, MESSAGE_MS, VERTEX_REACH_PX } from "./polygon-config.js";
@@ -109,7 +110,7 @@ export function say(s, key, params = {}) {
 export function describe(s, shape) {
   const item = s.classOf(shape.class_id);
   const name = item ? item.name : shape.class_id;
-  const source = t(`ui.label.source.${shape.source ?? "human"}`);
+  const source = sourceOfShape(shape.source);
   if (shape.kind === "polygon") {
     return t("ui.shapes.describe.polygon", { name, source, count: shape.points.length });
   }

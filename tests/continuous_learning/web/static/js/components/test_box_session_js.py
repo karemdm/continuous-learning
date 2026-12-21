@@ -213,3 +213,31 @@ def test_the_write_of_the_session_skips_an_image_whose_copy_waits():
         """,
     )
     assert shown == {"whileHeld": 0, "sent": [["c1"]]}
+
+
+@needs_node
+def test_presses_of_the_arrow_keys_on_the_same_objects_are_one_undo_step():
+    script = """
+    const none = () => undefined;
+    const session = mod.createBoxSession({
+      projectId: "p", type: "detection", onSave: none, onSaved: none, onConflict: none, delay: 1e9,
+    });
+    const box = { id: "o1", kind: "box", class: "c1", bbox: [0.1, 0.1, 0.2, 0.2] };
+    session.adopt("i1", { rev: 1, complete: false, absent: [], objects: [box] });
+    const base = session.state("i1");
+    const at = (x) => ({ ...base, boxes: [{ ...base.boxes[0], bbox: [x, 0.1, 0.2, 0.2] }] });
+    const x = () => session.state("i1").boxes[0].bbox[0];
+    const out = {};
+    session.change("i1", at(0.11), "move:o1");
+    session.change("i1", at(0.12), "move:o1");
+    session.change("i1", at(0.13), "move:o1");
+    session.undo("i1");  // the three presses come back as one
+    out.joined = [x(), session.canUndo("i1")];
+    session.redo("i1");
+    session.change("i1", at(0.14), "move:o2");  // another object starts a step of its own
+    session.change("i1", at(0.15), null);  // so does a change that is not a key press
+    session.undo("i1");
+    out.apart = x();
+    return out;
+    """
+    assert node_run(MODULE, script) == {"joined": [0.1, False], "apart": 0.14}

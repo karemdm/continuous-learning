@@ -53,6 +53,24 @@ export function firstBoxHint(s, current, first = false) {
 }
 
 /**
+ * Tell which class the next box gets, with the chip of the class, so it is never a surprise.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {Object|undefined} current - the class a new box gets.
+ * @returns {HTMLElement|null} the line, or null when the project has no class yet.
+ */
+function newBoxClass(s, current) {
+  if (!current) {
+    return null;
+  }
+  return el(
+    "span",
+    { class: "muted current-how current-new" },
+    el("span", { text: s.say("ui.boxes.new_gets") }),
+    el("span", { class: "class-chip current-chip", style: `--c: ${current.color}` }, classSwatch(current), el("span", { class: "class-chip-name", text: current.name })),
+  );
+}
+
+/**
  * Write the line that tells the keys of the image to a screen reader: the keys of the suggestion while one is
  * selected (A or Enter accept, E correct, X reject), the keys of drawing the rest of the time.
  * @param {Object} s - the state of the screen (`createState`).
@@ -142,7 +160,7 @@ export function paintStrip(s) {
   if (state && count === 0) {
     // the state says it: Not labeled, or No object; an image with nothing to find is marked with Mark
     // complete (Ctrl+Enter), the one button for it
-    holder.replaceChildren(...[word, state.complete ? null : firstBoxHint(s, current, true)].filter(Boolean));
+    holder.replaceChildren(...[word, state.complete ? null : firstBoxHint(s, current, true), state.complete ? null : newBoxClass(s, current)].filter(Boolean));
     return;
   }
   // the how-to is for the first boxes of a project; after the first drawn box it lives in the `?` dialog
