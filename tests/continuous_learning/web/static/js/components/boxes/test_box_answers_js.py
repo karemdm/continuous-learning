@@ -172,7 +172,7 @@ def test_forgetting_rejected_boxes_posts_to_the_image_and_offers_retry_when_it_f
           return { ok: false, status: 500, headers: new Headers(),
                    json: async () => ({ detail: "boom", code: "server_error", params: {} }) };
         };
-        s.signal = { aborted: false };
+        s.signal = liveSignal();
         s.project = { id: "p1", type: "detection" };
         s.session.flush = async () => {};
         await mod.forgetRejected(s, "c1");

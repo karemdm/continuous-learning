@@ -51,7 +51,7 @@ const s = {
   base: "/api/projects/p1",
   project: { id: "p1", type: "detection" },
   scope: null,
-  signal: { aborted: false },
+  signal: liveSignal(),
   classes,
   classIds: [],
   byId: new Map(classes.map((c) => [c.id, c])),

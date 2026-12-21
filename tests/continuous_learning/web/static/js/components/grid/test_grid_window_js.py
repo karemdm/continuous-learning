@@ -20,7 +20,7 @@ document.body.append(scroller);
 const decorated = [];
 const s = {
   list, scroller, images: [], total: 0, drawn: { from: 0, to: 0 }, pages: new Map(), selected: new Set(),
-  changed: () => {}, signal: { aborted: false }, generation: 0, classes: new Map(), newFrom: Infinity,
+  changed: () => {}, signal: liveSignal(), generation: 0, classes: new Map(), newFrom: Infinity,
   filter: {}, projectId: "p1", scope: { type: "detection", tag: ["a", "b"], reference: "only" },
   decorate: (cell, image) => decorated.push(image.id), activeIndex: 0,
 };
@@ -90,7 +90,7 @@ def test_the_ids_of_every_match_are_read_in_pages_of_five_hundred_with_the_filte
           const items = Array.from({ length: Math.min(500, 1344 - offset) }, (_, at) => ({ id: `i${offset + at}` }));
           return { ok: true, status: 200, json: async () => ({ items, total: 1344 }), headers: new Headers() };
         };
-        const s = { signal: { aborted: false }, generation: 0, filter: {}, projectId: "p1", total: 1344,
+        const s = { signal: liveSignal(), generation: 0, filter: {}, projectId: "p1", total: 1344,
           scope: { type: "classification", tag: ["a", "b"] } };
         const ids = await mod.readMatchingIds(s);
         const stale = { ...s, generation: 0 };

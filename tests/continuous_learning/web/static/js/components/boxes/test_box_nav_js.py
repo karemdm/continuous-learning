@@ -29,7 +29,7 @@ const s = {
   shaped: false,
   project: { id: "p3", type: "detection", typeList: [{ id: "detection" }, { id: "segmentation" }] },
   say: (key, params = {}) => key + (params.value !== undefined ? `:${params.value}` : ""),
-  signal: { aborted: false },
+  signal: liveSignal(),
   restart: log("restart"),
   queueOpen: false,
   queueKey: "label_queue",

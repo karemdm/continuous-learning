@@ -1,5 +1,7 @@
 from tests.continuous_learning.web.page_helpers import needs_node, node_run
 
+from continuous_learning.core.job import FINISHED_STATES
+
 MODULE = ("components", "shapes", "sam-config.js")
 
 
@@ -31,10 +33,7 @@ def test_three_candidates_are_named_part_piece_and_whole_in_order_of_area():
 
 
 @needs_node
-def test_a_job_has_ended_in_done_failed_cancelled_or_interrupted_but_not_while_it_waits_or_runs():
-    script = (
-        "return [[...mod.ENDED].sort(),"
-        " ['queued', 'running', 'preparing'].map((state) => mod.ENDED.has(state))];"
-    )
+def test_a_job_has_ended_in_done_failed_or_cancelled_but_not_while_it_waits_or_runs():
+    script = "return [[...mod.ENDED].sort(), ['queued', 'running'].map((state) => mod.ENDED.has(state))];"
     found = node_run(MODULE, script)
-    assert found == [["cancelled", "done", "failed", "interrupted"], [False, False, False]]
+    assert found == [sorted(FINISHED_STATES), [False, False]]

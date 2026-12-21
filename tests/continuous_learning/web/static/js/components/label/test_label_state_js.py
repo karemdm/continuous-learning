@@ -11,7 +11,7 @@ def test_create_state_keeps_what_mount_received():
         """
 const root = document.createElement("div");
 const project = { id: "p1", type: "detection" };
-const signal = { aborted: false };
+const signal = liveSignal();
 const scope = { task: 2, job: 5 };
 const s = mod.createState(root, project, signal, scope);
 return {
@@ -32,8 +32,8 @@ def test_a_state_without_scope_keeps_null_and_each_state_is_its_own_object():
         MODULE,
         """
 const root = document.createElement("div");
-const a = mod.createState(root, { id: "a" }, { aborted: false }, null);
-const b = mod.createState(root, { id: "b" }, { aborted: false }, null);
+const a = mod.createState(root, { id: "a" }, liveSignal(), null);
+const b = mod.createState(root, { id: "b" }, liveSignal(), null);
 a.extra = 1;
 return { scope: a.scope, split: a !== b, leaked: "extra" in b };
 """,
@@ -54,7 +54,7 @@ const inner = document.createElement("span");
 inner.classList.add("name");
 save.append(inner);
 root.append(save);
-const s = mod.createState(root, {}, { aborted: false }, null);
+const s = mod.createState(root, {}, liveSignal(), null);
 return {
   byId: mod.q(s, "#label-save") === save,
   byClass: mod.q(s, ".name") === inner,
@@ -75,7 +75,7 @@ const outside = document.createElement("div");
 outside.setAttribute("id", "elsewhere");
 document.body.append(outside);
 const root = document.createElement("div");
-const s = mod.createState(root, {}, { aborted: false }, null);
+const s = mod.createState(root, {}, liveSignal(), null);
 return { missing: mod.q(s, "#label-save"), outside: mod.q(s, "#elsewhere") };
 """,
     )

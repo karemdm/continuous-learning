@@ -39,7 +39,7 @@ const makeService = (over = {}) => ({
     log.prepares.push({ ids, consent, engine });
     return { ready: Object.fromEntries(ids.map((id) => [id, true])), encode_seconds: 3 };
   },
-  job: async () => ({ state: "done" }),
+  job: async () => jobOut({ state: "done" }),
   cancel: async (id) => { log.cancels.push(id); },
   decode: async (body) => {
     log.decodes.push(body);
@@ -157,14 +157,14 @@ def test_prepare_waits_for_a_running_job_and_polls_it_every_poll_interval():
     found = run("""
     const s = await build();
     s.imageId = "i1";
-    s.service.prepare = async () => ({ ready: { i1: false }, job: { id: "j1", ahead: 2 } });
+    s.service.prepare = async () => ({ ready: { i1: false }, job: jobOut({ id: "j1", ahead: 2 }) });
     await mod.prepare(s, false);
-    return { status: s.status, job: s.job, timer: log.timers.at(-1).ms, pill: s.pill.hidden,
+    return { status: s.status, job: [s.job.id, s.job.ahead], timer: log.timers.at(-1).ms, pill: s.pill.hidden,
       text: s.pillText.textContent, runs: s.pillRuns.hidden };
     """)
     assert found == {
         "status": "preparing",
-        "job": {"id": "j1", "ahead": 2},
+        "job": ["j1", 2],
         "timer": 700,
         "pill": False,
         "text": "ui.sam.preparing.waiting",
@@ -177,8 +177,8 @@ def test_a_poll_of_a_waiting_job_updates_its_place_and_asks_again_later():
     found = run("""
     const s = await build();
     s.imageId = "i1";
-    s.service.prepare = async () => ({ ready: { i1: false }, job: { id: "j1", ahead: 2 } });
-    s.service.job = async (id) => ({ id, state: "queued", ahead: 1 });
+    s.service.prepare = async () => ({ ready: { i1: false }, job: jobOut({ id: "j1", ahead: 2 }) });
+    s.service.job = async (id) => jobOut({ id, state: "queued", ahead: 1 });
     await mod.prepare(s, false);
     log.timers.at(-1).fn();
     await settle();
@@ -195,7 +195,7 @@ def test_a_finished_job_prepares_the_image_again_and_turns_it_ready():
     let calls = 0;
     s.service.prepare = async () => {
       calls += 1;
-      return calls === 1 ? { ready: { i1: false }, job: { id: "j1" } } : { ready: { i1: true } };
+      return calls === 1 ? { ready: { i1: false }, job: jobOut({ id: "j1" }) } : { ready: { i1: true } };
     };
     await mod.prepare(s, false);
     log.timers.at(-1).fn();
@@ -209,11 +209,11 @@ def test_a_finished_job_prepares_the_image_again_and_turns_it_ready():
 def test_a_failed_job_shows_the_failure_and_a_cancelled_one_goes_back_to_idle():
     found = run("""
     const out = [];
-    for (const state of ["failed", "cancelled", "interrupted"]) {
+    for (const ended of [{ state: "failed" }, { state: "cancelled" }, { state: "failed", error_code: "interrupted" }]) {
       const s = await build();
       s.imageId = "i1";
-      s.service.prepare = async () => ({ ready: { i1: false }, job: { id: "j1" } });
-      s.service.job = async () => ({ state });
+      s.service.prepare = async () => ({ ready: { i1: false }, job: jobOut({ id: "j1" }) });
+      s.service.job = async () => jobOut(ended);
       await mod.prepare(s, false);
       log.timers.at(-1).fn();
       await settle();
@@ -233,7 +233,7 @@ def test_a_poll_that_cannot_reach_the_server_fails_with_the_text_of_the_error():
     found = run("""
     const s = await build();
     s.imageId = "i1";
-    s.service.prepare = async () => ({ ready: { i1: false }, job: { id: "j1" } });
+    s.service.prepare = async () => ({ ready: { i1: false }, job: jobOut({ id: "j1" }) });
     s.service.job = async () => { throw Object.assign(new Error("Gone"), { code: "boom" }); };
     await mod.prepare(s, false);
     log.timers.at(-1).fn();
@@ -248,9 +248,9 @@ def test_a_poll_for_an_image_that_left_the_screen_does_nothing():
     found = run("""
     const s = await build();
     s.imageId = "i1";
-    s.service.prepare = async () => ({ ready: { i1: false }, job: { id: "j1" } });
+    s.service.prepare = async () => ({ ready: { i1: false }, job: jobOut({ id: "j1" }) });
     let asked = 0;
-    s.service.job = async () => { asked += 1; return { state: "done" }; };
+    s.service.job = async () => { asked += 1; return jobOut({ state: "done" }); };
     await mod.prepare(s, false);
     s.imageId = "i9";
     log.timers.at(-1).fn();
@@ -331,11 +331,11 @@ def test_the_job_queued_for_an_image_that_left_the_screen_is_stopped():
     s.service.prepare = () => new Promise((done) => { answers.push(done); });
     const first = mod.prepare(s, false);
     s.imageId = "i2";
-    answers[0]({ ready: { i1: false }, job: { id: "j1", state: "queued", params: { images: "i1" } } });
+    answers[0]({ ready: { i1: false }, job: jobOut({ id: "j1", state: "queued", params: { images: "i1" } }) });
     await first;
     const second = mod.prepare(s, false);
     s.imageId = "i3";
-    answers[1]({ ready: { i2: false }, job: { id: "j2", state: "queued", params: { images: "i2,i3" } } });
+    answers[1]({ ready: { i2: false }, job: jobOut({ id: "j2", state: "queued", params: { images: "i2,i3" } }) });
     await second;
     return [log.cancels, s.job];
     """)
@@ -348,7 +348,7 @@ def test_cancel_job_stops_the_encoder_and_goes_back_to_idle_keeping_the_points()
     const s = await build();
     s.imageId = "i1";
     s.status = "preparing";
-    s.job = { id: "j7" };
+    s.job = jobOut({ id: "j7" });
     s.points = [{ point: [0.1, 0.1], positive: true }];
     await mod.cancelJob(s);
     return [log.cancels, s.status, s.job, s.points.length, log.cleared.length > 0];

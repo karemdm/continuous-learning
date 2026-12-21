@@ -260,6 +260,14 @@ globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect
 globalThis.innerWidth = 1280;
 globalThis.innerHeight = 800;
 globalThis.tick = () => new Promise((done) => setTimeout(done, 0));
+globalThis.liveSignal = () => new AbortController().signal;  // a real signal that is not aborted
+globalThis.jobOut = (over = {}) => ({  // a job as GET /api/jobs/{id} answers: every field of JobOut
+  id: "j0001", kind: "sam_encode", lane: "light", project: "p0001", state: "queued",
+  progress: { done: 0, total: 0, unit: "items", phase: null }, eta_seconds: null,
+  created: "2026-01-01T00:00:00+00:00", started: null, finished: null, params: {}, result: null,
+  error_code: null, error_params: {}, device: null, resumed: 0, cancel_requested: false, ahead: 0,
+  ...over,
+});
 """
 
 

@@ -21,7 +21,7 @@ const s = {
   scope: { task: 3, job: 2 },
   scopeMemory: "label_scope.p7",
   filter: { kind: "to_label" },
-  signal: { aborted: false },
+  signal: liveSignal(),
   includeHeld: false,
   revealed: new Set(),
   queueOpen: false,

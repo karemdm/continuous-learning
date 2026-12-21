@@ -16,7 +16,7 @@ const make = (extra = {}) => {
   const items = [{ id: "src", name: "first.jpg", boxes: 3 }, { id: "cur", name: "second.jpg", boxes: 0 }];
   return {
     shaped: false,
-    signal: { aborted: false },
+    signal: liveSignal(),
     byId: new Map([["c1", { id: "c1", name: "cat" }], ["c2", { id: "c2", name: "dog" }]]),
     say: (key) => key,
     q: () => document.createElement("div"),
