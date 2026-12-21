@@ -106,3 +106,12 @@ def test_the_search_of_the_list_is_kept_for_the_tab():
     script = read_static("js", "pages", "projects.js")
     assert 'search.value = readSessionValue("projects_query")' in script
     assert 'writeSessionValue("projects_query", search.value)' in script
+
+
+def test_a_search_shows_how_many_projects_match_and_the_empty_result_can_be_cleared(client):
+    page = client.get("/").text
+    assert 'id="projects-clear-search"' in page and 'id="projects-no-match-text"' in page
+    script = read_static("js", "pages", "projects.js")
+    assert 't("ui.projects.count_found", { count: projects.length, shown: shown.length })' in script
+    clear = script[script.index('"#projects-clear-search"') :]
+    assert 'writeSessionValue("projects_query", "")' in clear and "search.focus()" in clear

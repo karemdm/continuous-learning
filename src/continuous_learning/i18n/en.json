@@ -238,6 +238,8 @@
   "ui.projects.count.zero": "No projects yet.",
   "ui.projects.count.one": "{count} project",
   "ui.projects.count.other": "{count} projects",
+  "ui.projects.count_found.one": "{shown} of {count} project",
+  "ui.projects.count_found.other": "{shown} of {count} projects",
   "ui.projects.empty": "Teach a model from a few labeled images: classify images, find objects with boxes, outline regions or spot defects from normal images. Your images are never sent anywhere.",
   "ui.projects.new": "New project",
   "ui.projects.search": "Search projects",

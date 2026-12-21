@@ -235,7 +235,6 @@ function render(root, listing, actions, highlight) {
   q("#projects-loading").hidden = true;
   q("#projects-buttons").hidden = false;  // shown with the list, so a click never lands on a button that moves
   q("#projects-error").hidden = true;
-  q("#projects-count").textContent = t("ui.projects.count", { count: projects.length });
   q("#new-project").hidden = projects.length === 0;
   q("#example-project-top").hidden = projects.length === 0;
   q("#onboarding").hidden = projects.length > 0;
@@ -252,11 +251,13 @@ function render(root, listing, actions, highlight) {
   for (const button of root.querySelectorAll("#projects-view button")) {
     button.setAttribute("aria-pressed", String(button.dataset.view === view));
   }
+  q("#projects-count").textContent =
+    shown.length === projects.length ? t("ui.projects.count", { count: projects.length }) : t("ui.projects.count_found", { count: projects.length, shown: shown.length });
   const noMatch = projects.length > 0 && shown.length === 0;
   q("#project-table-frame").hidden = view !== "list" || shown.length === 0;
   q("#project-grid").hidden = view !== "tiles" || shown.length === 0;
   q("#projects-no-match").hidden = !noMatch;
-  q("#projects-no-match").textContent = noMatch ? t("ui.projects.no_match", { query: q("#projects-search").value.trim() }) : "";
+  q("#projects-no-match-text").textContent = noMatch ? t("ui.projects.no_match", { query: q("#projects-search").value.trim() }) : "";
   q("#project-rows").replaceChildren(...(view === "list" ? shown.map((project) => projectRow(project, actions)) : []));
   q("#project-grid").replaceChildren(...(view === "tiles" ? shown.map((project) => projectCard(project, actions)) : []));
 
@@ -352,6 +353,12 @@ export async function showProjects(root) {
   search.addEventListener("input", () => {
     writeSessionValue("projects_query", search.value);
     redraw();
+  });
+  root.querySelector("#projects-clear-search").addEventListener("click", () => {
+    search.value = "";
+    writeSessionValue("projects_query", "");
+    redraw();
+    search.focus();
   });
   root.querySelector("#projects-sort").addEventListener("change", (event) => {
     writeSetting("projects_sort", event.target.value);

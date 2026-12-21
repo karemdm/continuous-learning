@@ -111,7 +111,11 @@
     </table>
   </div>
   <div class="project-grid" id="project-grid" hidden></div>
-  <p class="muted" id="projects-no-match" role="status" hidden></p>
+  <div class="muted" id="projects-no-match" role="status" hidden>
+    <p id="projects-no-match-text"></p>
+    <button type="button" class="btn btn-secondary btn-sm" id="projects-clear-search"
+            data-i18n="ui.data.search_clear">{{ t["ui.data.search_clear"] }}</button>
+  </div>
 
   <section class="notice notice-warn" id="damaged" aria-labelledby="damaged-title" hidden>
     <h2 id="damaged-title">{{ icon("warning") }}<span data-i18n="ui.projects.damaged.title">{{ t["ui.projects.damaged.title"] }}</span></h2>
