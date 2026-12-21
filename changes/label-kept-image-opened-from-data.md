@@ -1,0 +1,1 @@
+- Label shows an image kept to measure as such however it was opened, Open in Label of Data included, and says that choosing a class makes it an example and takes it out of the measure.

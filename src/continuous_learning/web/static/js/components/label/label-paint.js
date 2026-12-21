@@ -171,7 +171,7 @@ export function paintCurrent(s) {
     holder.replaceChildren(
       ...(guess
         ? [strip(s, guess, guessed), answerButtons(s, guessed), rejectedLine(s, guess, guessed)].filter(Boolean)
-        : [el("span", { class: "current-state", text: t("ui.label.current.none") })]),
+        : [el("span", { class: "current-state", text: t(isHeld(s, image) ? "ui.label.current.held" : "ui.label.current.none") })]),
     );
     return;
   }
@@ -230,12 +230,13 @@ export function paintLegend(s) {
 }
 
 /**
- * Draw the band above the image when it is kept to measure and the review includes it.
+ * Draw the band above the image when it is kept to measure, however it came on screen (the review with the images
+ * kept to measure, every image of the project, or Open in Label of Data).
  * @param {Object} s - the state of the editor.
  * @param {Object|null} image - the image on screen without a label, or null.
  */
 function paintHeld(s, image) {
-  const shown = Boolean(image && s.includeHeld && isHeld(s, image));
+  const shown = Boolean(image && isHeld(s, image));
   s.heldStrip.hidden = !shown;
   if (!shown) {
     s.heldStrip.replaceChildren();
