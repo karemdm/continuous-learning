@@ -149,6 +149,23 @@ def test_a_job_that_started_again_after_a_restart_says_so():
 
 
 @needs_node
+def test_a_finished_learning_says_the_version_it_made_and_a_stopped_one_says_none():
+    shown = dom_run(
+        MODULE,
+        """
+        const ended = (state, result, resumed = 0) => mod.jobRow({
+          id: "j9", kind: "ml_train", project: "p0001", state, result, resumed, finished: "2026-12-01T10:00:00+00:00" });
+        const said = (node) => node.querySelectorAll(".activity-phase").map((span) => span.textContent);
+        return [said(ended("done", { model: 3 })), said(ended("cancelled", { model: 4, cancelled: true })),
+          said(ended("failed", { model: null })), said(ended("done", { model: 5 }, 1))];
+        """,
+    )
+    assert "ui.activity.result.version" in shown[0]
+    assert not any("version" in text for text in shown[1] + shown[2])
+    assert "ui.activity.restarted" in shown[3]  # a finished row keeps the note that it was resumed
+
+
+@needs_node
 def test_the_button_counts_the_running_and_waiting_jobs_and_the_panel_lists_them_then_the_last_three_that_ended():
     shown = dom_run(
         MODULE,

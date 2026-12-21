@@ -216,6 +216,20 @@ function exportResult(job) {
 }
 
 /**
+ * Say which version a finished learning or training made.
+ * @param {Object} job - the job of the API.
+ * @returns {string} for example "Version m3", or "" for a job of another kind, one that is not done or one that
+ *   was stopped before it made a version.
+ */
+function versionMade(job) {
+  const number = job.result?.model;
+  if (!RUN_KINDS.includes(job.kind) || job.state !== "done" || job.result?.cancelled || !Number.isInteger(number)) {
+    return "";
+  }
+  return t("ui.activity.result.version", { model: number });
+}
+
+/**
  * Say how long a finished job took.
  * @param {{state: string, started?: string|null, finished?: string|null}} job - the job of the API.
  * @returns {string} for example "2 s", or "" when it did not finish or the times are unknown.
@@ -240,8 +254,9 @@ export function jobRow(job) {
     rowPhase(job) ? el("span", { class: "activity-phase muted", text: rowPhase(job) }) : null,
     importResult(job) ? el("span", { class: "activity-phase", text: importResult(job) }) : null,
     exportResult(job) ? el("span", { class: "activity-phase", text: exportResult(job), title: job.result?.folder ?? null }) : null,
+    versionMade(job) ? el("span", { class: "activity-phase", text: versionMade(job) }) : null,
     rowDuration(job) ? el("span", { class: "activity-phase muted", text: rowDuration(job) }) : null,
-    job.resumed > 0 && ACTIVE.includes(job.state) ? el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") }) : null,
+    job.resumed > 0 ? el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") }) : null,
     job.finished ? el("span", { class: "activity-phase muted", text: formatDate(job.finished) }) : null,
     job.state === "failed" && job.error_code ? el("span", { class: "activity-phase activity-error", text: codeText(job.error_code, job.error_params) }) : null,
   ];
