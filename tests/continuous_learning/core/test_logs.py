@@ -130,3 +130,11 @@ def test_a_connection_the_browser_closed_leaves_no_traceback(tmp_path, root_logg
         asyncio_record(ConnectionResetError(10054, "reset"), "Exception in callback other()")
     )
     asyncio_logger.removeFilter(resets[0])
+
+
+def test_silent_logging_keeps_a_process_without_handlers_off_the_console(root_logger, capsys):
+    root_logger.handlers.clear()
+    with logs.silent_logging():
+        logging.getLogger("x").warning("export_folder_not_empty: path=/secret")
+    assert capsys.readouterr().err == ""
+    assert root_logger.handlers == []  # the handler is gone after the block

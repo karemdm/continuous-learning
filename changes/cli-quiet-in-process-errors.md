@@ -1,0 +1,1 @@
+- A command that runs the app inside itself no longer prints raw error codes and paths before the translated message.

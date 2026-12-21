@@ -1,4 +1,5 @@
 import json
+import logging
 import socket
 import threading
 import time
@@ -116,3 +117,15 @@ def test_with_a_server_the_command_is_its_client(settings):
     finally:
         server.should_exit = True
         thread.join(timeout=10)
+
+
+def test_the_app_run_inside_the_command_prints_no_raw_error_lines(settings, capsys):
+    root = logging.getLogger()
+    held = root.handlers[:]
+    root.handlers.clear()  # a command line process has no handler: warnings would reach the last resort
+    try:
+        with connect(settings):
+            logging.getLogger("x").warning("folder_not_found: path=/secret")
+    finally:
+        root.handlers[:] = held
+    assert capsys.readouterr().err == ""
