@@ -211,11 +211,26 @@ export function similarNote(measure) {
  * @returns {string} the note, or "" when the version made none or its suggestions are the ones on the images.
  */
 function shownNote(card, suggesting) {
-  const made = card.suggested?.boxes ?? card.suggested?.masks ?? card.suggested?.n ?? 0;
-  if (made === 0 || suggesting === undefined || suggesting === card.number) {
+  if (!card.suggested?.n || suggesting === undefined || suggesting === card.number) {
     return "";
   }
   return suggesting === null ? t("ui.models.card.suggestions_none") : t("ui.models.card.suggestions_replaced", { model: suggesting });
+}
+
+/**
+ * Make the "Suggestions made" tile: the images with suggestions, as the labels summary counts them. A version that
+ * finds objects adds how many boxes or regions those images hold, with their levels, as a second labelled number.
+ * @param {Object} card - the card of the version.
+ * @param {number|null|undefined} suggesting - the version the suggestions on the images come from.
+ * @returns {HTMLElement} the tile.
+ */
+function suggestionsTile(card, suggesting) {
+  const made = card.suggested;
+  const objects = made?.boxes ?? made?.masks;
+  const images = made?.n ?? 0;
+  const count = objects === undefined ? "" : t(made.boxes === undefined ? "ui.models.card.suggested_regions" : "ui.models.card.suggested_boxes", { count: formatNumber(objects), images: formatNumber(images) });
+  const note = [count, made ? suggestedLevels(made) : "", made ? t("ui.models.card.suggestions_help") : "", shownNote(card, suggesting)];
+  return tile(t(objects === undefined ? "ui.models.card.suggestions" : "ui.models.card.suggestions_images"), formatNumber(images), note.filter(Boolean).join(" · "));
 }
 
 /**
@@ -279,14 +294,13 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: title }), runLink, isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, (isCurrent || suggesting === card.number) && card.data_changed === true ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.data_changed_help"), text: t("ui.models.versions.data_changed") }) : null, shapes && card.output ? el("span", { class: "badge", text: t(card.output === "region_probs" ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }) : null, card.source_stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_help"), text: t("ui.models.versions.stale") }) : null, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null, card.needs_reinstall ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.needs_reinstall_help"), text: t("ui.models.versions.needs_reinstall") }) : null), el("div", { class: "card-actions" }, ...buttons));
   const note = card.source && card.approach === "derived" && !shapes ? el("p", { class: "muted version-source", text: [t(card.source.type === "anomaly" ? "ui.models.versions.follows_anomaly" : "ui.models.versions.follows", { model: card.source.model }), isCurrent ? t("ui.models.predict.derived") : ""].filter(Boolean).join(" ") }) : isCurrent && !answers ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : card.output === "region_probs" && card.provides_scores === false ? el("p", { class: "muted", text: t("ui.models.output.no_scores") }) : null;
   const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;
-  const suggested = card.suggested ? suggestedLevels(card.suggested) : "";
   const boxes = isBoxCard(card) || shapes;
   const examplesNote = shapes ? t("ui.models.card.object_note", { objects: formatNumber(card.counts?.instances ?? 0) }) : boxes ? t("ui.models.card.box_note", { boxes: formatNumber(card.counts?.instances ?? 0) }) : "";
   const accepted = review && review.reviewed > 0
     ? el("p", { class: "muted version-accepted", "data-round": String(card.number), text: t("ui.models.card.accepted", { round: card.number, accepted: formatNumber(review.accepted), reviewed: formatNumber(review.reviewed), share: formatPercent(review.fraction) }) })
     : null;
   const rejections = card.rejections > 0 ? el("p", { class: "muted version-rejections", text: t("ui.models.card.rejections", { count: card.rejections }) }) : null;
-  const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, !finetuned && typeof card.head?.loo_accuracy === "number" ? tile(t("ui.models.card.own_examples"), formatPercent(card.head.loo_accuracy), t("ui.models.versions.val_loo_help")) : null, tile(t("ui.models.card.suggestions"), formatNumber(card.suggested?.boxes ?? card.suggested?.masks ?? card.suggested?.n ?? 0), [suggested, card.suggested ? t("ui.models.card.suggestions_help") : "", shownNote(card, suggesting)].filter(Boolean).join(" · ")));
+  const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" })) : null, !finetuned && typeof card.head?.loo_accuracy === "number" ? tile(t("ui.models.card.own_examples"), formatPercent(card.head.loo_accuracy), t("ui.models.versions.val_loo_help")) : null, suggestionsTile(card, suggesting));
   const perClass = el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t(shapes ? "ui.models.train.objects" : boxes ? "ui.models.train.boxes" : "ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
   const rows = [[t("ui.models.card.created"), formatDate(card.created)]];
   if (!finetuned && card.head?.head) {

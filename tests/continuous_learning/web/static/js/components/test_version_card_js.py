@@ -319,3 +319,19 @@ def test_a_fine_tune_without_a_likely_level_counts_its_checking_examples():
         """,
     )
     assert "(16 " in shown and "80" not in shown
+
+
+@needs_node
+def test_the_suggestions_tile_of_a_version_of_boxes_counts_images_and_says_the_boxes():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const tile = (card) => texts(draw(card), ".metric").find((text) => text.includes(english["ui.models.card.suggestions_images"]) || text.includes(english["ui.models.card.suggestions"]));
+        return [tile({ type: "detection", suggested: { n: 6, boxes: 21, likely: 5, uncertain: 16 } }),
+          tile({ type: "segmentation", suggested: { n: 2, masks: 3, likely: 1, uncertain: 2 } })];
+        """,
+    )
+    assert "6" in shown[0] and "21 boxes on 6 images" in shown[0]
+    assert "3 regions on 2 images" in shown[1]
+    assert ENGLISH["ui.models.card.suggestions_images"] in shown[0]
