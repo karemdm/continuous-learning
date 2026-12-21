@@ -13,9 +13,9 @@
  * the rule of the apply, `reference_split.plan_sets`): an image teaches for every class it shows, so a row counts the
  * images of its class and the rows can add up to more than the images.
  *
- * With `keep` (classification and anomaly) a class that would keep fewer than `keep` images to measure teaches with
- * fewer (`examplesOf`, the rule of the apply, `reference_split.examples_of`), and a note names the classes that still
- * keep fewer: images nearly the same as an example are left out of the measure, so a version may not be measured.
+ * With `keep` a class that would keep fewer than `keep` images to measure teaches with fewer (`examplesOf`, the rule
+ * of the apply, `reference_split.examples_of`; where an image can show several classes, counted in the images that
+ * show the class), and a note names the classes that still keep fewer: images nearly the same as an example are left out of the measure, so a version may not be measured.
  * @module components/labeled-purpose
  */
 
@@ -75,17 +75,19 @@ function compareTexts(a, b) {
 
 /**
  * Count how many images of each set of classes teach, so every class gets `perClass` when it can: the rule of the apply
- * (`reference_split.plan_sets`, kept the same). The classes are served from the one with the fewest images (then by
- * name, ignoring case); while a class has fewer than `perClass` examples, images that show it are taken from the set
- * where the fewest other classes already have their number, then the most still need one, then the set of the
+ * (`reference_split.plan_sets`, kept the same). The number of a class is `examplesOf` the images that show it. The
+ * classes are served from the one with the fewest images (then by name, ignoring case); while a class has fewer
+ * examples than its number, images that show it are taken from the set where the fewest other classes already have
+ * their number, then the most still need one, then the set of the
  * classes served first; as many at once as keep that rank. The set with no class (images of No object) gives `perClass`.
  * @param {Array<{keys: string[], images: number}>} sets - the images that show exactly each set of classes.
  * @param {number} perClass - the examples each class should get.
  * @param {Map<string, string>} names - the name of each class key.
- * @returns {{taken: number[], have: Map<string, number>}} the images of each set that teach (in the order of `sets`)
- *   and the examples of each class.
+ * @param {number} [keep] - the images each class keeps to measure when it can spare them (`examplesOf`; 0: no margin).
+ * @returns {{taken: number[], have: Map<string, number>, target: Map<string, number>}} the images of each set that
+ *   teach (in the order of `sets`), the examples of each class and the number each class was to get.
  */
-export function planSets(sets, perClass, names) {
+export function planSets(sets, perClass, names, keep = 0) {
   const total = new Map();
   for (const item of sets) {
     for (const key of item.keys) {
@@ -98,8 +100,9 @@ export function planSets(sets, perClass, names) {
   const left = sets.map((item) => item.images);
   const taken = sets.map((item) => (item.keys.length === 0 ? Math.min(perClass, item.images) : 0));  // No object: drawn apart
   const have = new Map(order.map((key) => [key, 0]));
+  const target = new Map(order.map((key) => [key, examplesOf(total.get(key), perClass, keep)]));
   for (const current of order) {
-    while (have.get(current) < perClass) {
+    while (have.get(current) < target.get(current)) {
       let best = -1;
       let bestCost = null;
       sets.forEach((item, index) => {
@@ -107,7 +110,7 @@ export function planSets(sets, perClass, names) {
           return;
         }
         const others = item.keys.filter((key) => key !== current);
-        const full = others.filter((key) => have.get(key) >= perClass).length;
+        const full = others.filter((key) => have.get(key) >= target.get(key)).length;
         const cost = [full, full - others.length, ...item.keys.map((key) => place.get(key)).sort((a, b) => a - b)];
         if (best < 0 || compareLists(cost, bestCost) < 0) {
           best = index;
@@ -117,7 +120,7 @@ export function planSets(sets, perClass, names) {
       if (best < 0) {
         break;
       }
-      const wanting = sets[best].keys.filter((key) => have.get(key) < perClass).map((key) => perClass - have.get(key));
+      const wanting = sets[best].keys.filter((key) => have.get(key) < target.get(key)).map((key) => target.get(key) - have.get(key));
       const step = Math.min(left[best], ...wanting);
       left[best] -= step;
       taken[best] += step;
@@ -126,7 +129,7 @@ export function planSets(sets, perClass, names) {
       }
     }
   }
-  return { taken, have };
+  return { taken, have, target };
 }
 
 /**
@@ -173,10 +176,11 @@ export function splitCounts(totals, purpose, perClass, limit = Infinity, teachKe
       const rows = totals.map((item) => ({ key: item.key, name: item.name, taught: every ? item.images : 0, reference: every ? 0 : item.images }));
       return { rows, taught: every ? all : 0, reference: every ? 0 : all };
     }
-    const plan = planSets(sets, perClass, new Map(totals.map((item) => [item.key, item.name])));
+    const plan = planSets(sets, perClass, new Map(totals.map((item) => [item.key, item.name])), keep);
     const rows = totals.map((item) => {
       const taught = plan.have.get(item.key) ?? 0;
-      return { key: item.key, name: item.name, taught, reference: item.images - taught };
+      const lowered = (plan.target.get(item.key) ?? 0) < Math.min(perClass, item.images);  // fewer, to keep the margin
+      return { key: item.key, name: item.name, taught, reference: item.images - taught, lowered };
     });
     const taught = plan.taken.reduce((sum, count) => sum + count, 0);
     return { rows, taught, reference: all - taught };

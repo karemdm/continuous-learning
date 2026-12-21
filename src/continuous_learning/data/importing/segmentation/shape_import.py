@@ -60,6 +60,7 @@ from continuous_learning.data.importing.labeled_jobs import (
 )
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
+    KEEP_TO_MEASURE,
     MEASURE_ALL,
     TEACH_ALL,
     Tagged,
@@ -202,6 +203,7 @@ def _label_all(
         plan.per_class,
         plan.seed,
         names,
+        KEEP_TO_MEASURE,
     )
     records = images.load(project_id)
     for done, item in enumerate(items):

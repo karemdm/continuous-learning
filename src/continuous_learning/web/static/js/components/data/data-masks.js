@@ -11,7 +11,7 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { SHAPE_TYPES, typePath } from "../../shell/types.js";
-import { createPurposeChooser } from "../labeled-purpose.js";
+import { KEEP_TO_MEASURE, createPurposeChooser } from "../labeled-purpose.js";
 
 /** The choice of a value that labels nothing, and the one that creates a class. */
 const BACKGROUND = "";
@@ -167,7 +167,7 @@ async function sendValues(base, rows, purpose, error, onJob) {
  */
 function openValues(base, found, classes, onJob) {
   const error = el("p", { class: "field-error", role: "alert" });
-  const purpose = createPurposeChooser({ onChange: ignore });
+  const purpose = createPurposeChooser({ onChange: ignore, keep: KEEP_TO_MEASURE });
   const cap = Math.max(...found.map((item) => item.images));  // an image with two values is one image
   const rows = found.map((item) => valueRow(item, classes, () => purpose.paint(classTotals(rows, classes), cap)));
   const head = el("tr", {}, ...["value", "images", "class"].map((key) => el("th", { scope: "col", text: t(`ui.pairedmasks.col.${key}`) })));
