@@ -209,14 +209,19 @@ export function needsFirstNormal(state) {
 
 /**
  * Say what the type still misses to learn, in its own words (the anomaly type: Normal images to learn, or to suggest).
- * A family that learns from fewer Normal images than the suggestions need names no minimum of its own, so the Normal
- * images of the goal line stay the one number to reach.
+ * A family that learns from fewer Normal images than the suggestions need names no minimum of its own: the sentence
+ * names the Normal images the suggestions need, the one number of the goal line, and says that learning before them
+ * makes no suggestion.
  * @param {Object} state - the learn state of the type (`reason`, `needed`, `min_classes`).
  * @returns {string} the sentence, or "" when the reason has no words of its own.
  */
 export function missingText(state) {
-  const key = needsFirstNormal(state) ? "ui.learn.reason.need_normal_first" : REASON_KEYS[state.reason];
-  return key ? t(key, { n: state.needed, count: state.needed, shown: formatNumber(state.needed), minimum: formatNumber(state.min_classes) }) : "";
+  const suggest = formatNumber(MIN_NORMAL_IMAGES);
+  if (needsFirstNormal(state)) {
+    return t("ui.learn.reason.need_normal_first", { suggest });
+  }
+  const key = REASON_KEYS[state.reason];
+  return key ? t(key, { n: formatNumber(state.needed), count: state.needed, shown: formatNumber(state.needed), minimum: formatNumber(state.min_classes), suggest }) : "";
 }
 
 /**

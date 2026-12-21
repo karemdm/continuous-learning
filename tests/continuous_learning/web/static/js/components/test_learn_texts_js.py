@@ -156,14 +156,16 @@ def test_the_reason_learn_is_off_names_the_normal_images_the_chosen_family_needs
         SETUP
         + """
         return [mod.missingText({ reason: "need_normal", needed: 3, min_classes: 16 }), mod.missingText({ reason: "other", needed: 1 }),
-          mod.missingText({ reason: "need_normal", needed: 1, min_classes: 1 })];
+          mod.missingText({ reason: "need_normal", needed: 1, min_classes: 1 }),
+          mod.missingText({ reason: "need_normal_for_suggestions", needed: 4, min_classes: 1 })];
         """,
     )
-    # below the Normal images of the suggestions, the goal line gives the one number to reach
+    # below the Normal images of the suggestions, the one number named is the one of the goal line (5)
     assert shown == [
         "Label 3 more images as Normal to learn: this model needs at least 16.",
         "",
-        "Label 1 more image as Normal to learn.",
+        "Label images as Normal to learn: the suggestions need 5 Normal images.",
+        "Learning works now but suggests nothing yet: the suggestions need 5 Normal images, 4 more to label.",
     ]
     for language in ("en", "pt"):
         language_words = texts(language)

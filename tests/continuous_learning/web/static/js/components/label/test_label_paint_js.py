@@ -274,6 +274,40 @@ return { more, job, calls, hash: location.hash };
 
 
 @needs_node
+def test_show_end_after_a_learning_offers_the_suggestions_on_their_own_segment():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+const note = byId("label-note");
+const chosen = [];
+const reviewState = () => ({ segment: chosen.at(-1).segment, level: null, includeReference: false,
+  order: s.order });
+s.reviewFilter = { set: (next) => chosen.push(next), state: reviewState };
+s.filters = { set() {} };
+s.classIds = [];
+s.summary = { unlabeled: 30 };
+s.filter = { kind: "to_label" };
+s.review = { to_label: 0, to_review: 30 };
+mod.showEnd(s);
+const review = [note.querySelector("span").textContent, note.querySelector("button").textContent];
+note.querySelector("button").click();
+s.review = { to_label: 4, to_review: 26 };
+s.filter = { kind: "review" };
+mod.showEnd(s);
+const label = [note.querySelector("span").textContent, note.querySelector("button").textContent];
+note.querySelector("button").click();
+const reloads = calls.filter((call) => call[0] === "queue.reload").map((call) => call[1].kind);
+return { review, label, chosen: chosen.map((next) => next.segment), filters: reloads };
+""",
+    )
+    assert shown["review"] == ["ui.label.end.review", "ui.label.end.show_review"]
+    assert shown["label"] == ["ui.label.end.more", "ui.label.end.show_unlabeled"]
+    # each button opens the segment that holds the images, so the tab, the counter and the keys agree
+    assert shown["chosen"] == ["review", "to_label"] and shown["filters"] == ["review", "to_label"]
+
+
+@needs_node
 def test_paint_legend_shows_only_when_there_is_something_to_explain():
     hidden = dom_run(
         MODULE,

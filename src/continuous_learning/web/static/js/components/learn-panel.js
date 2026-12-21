@@ -182,11 +182,14 @@ function paintButton(s, state, newest) {
   button.disabled = later || s.running !== null || !state || (!toTrain && !state.can_learn) || choice !== "";
   const missing = state && !toTrain ? missingText(state) : "";
   const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? missing || t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
-  button.title = [why || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help")), modelNote(s)].filter(Boolean).join(" ");
+  // below the Normal images of the suggestions, the button says that it learns without suggesting
+  button.title = [why || missing || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help")), modelNote(s)].filter(Boolean).join(" ");
   if (toTrain) {
     button.title = t(`${trainKey(s.type)}.help`);
   }
-  const said = s.goalLine && state && needsFirstNormal(state) ? "" : why || missing;
+  // the goal line of Label already gives the Normal images the suggestions need: one number on screen
+  const counted = state && (needsFirstNormal(state) || state.reason === "need_normal_for_suggestions");
+  const said = s.goalLine && counted ? "" : why || missing;
   reason.title = reason.textContent = said;  // the title: Data draws it on one line that can end in an ellipsis
   reason.hidden = !reason.textContent;
 }
