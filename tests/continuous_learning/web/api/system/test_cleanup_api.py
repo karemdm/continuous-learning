@@ -1,22 +1,12 @@
 import threading
-import time
 
 import numpy as np
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.core import threads
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 WAIT = 60
-
-
-def poll(client, job_id):
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["state"] in ("done", "failed", "cancelled"):
-            return job
-        time.sleep(0.05)
-    raise AssertionError(f"job {job_id} did not end")
 
 
 def project_with_vectors(client, tmp_path, make_image):
@@ -26,7 +16,7 @@ def project_with_vectors(client, tmp_path, make_image):
     job = client.post(
         f"/api/projects/{project}/images/import-folder", json={"path": str(tmp_path / "src")}
     ).json()
-    assert poll(client, job["id"])["state"] == "done"
+    assert wait_for_job(client, job["id"])["state"] == "done"
     ids = list(client.app.state.images.load(project))
     vectors = np.eye(len(ids), 8, dtype=np.float32)
     EmbeddingStore(client.app.state.workspace.root, "fp1").add(ids, vectors)
@@ -88,7 +78,7 @@ def test_nothing_is_cleared_while_a_job_runs(client, tmp_path, make_image):
         assert client.get("/api/storage").json()["embeddings"]["vectors"] == 3
     finally:
         release.set()
-        poll(client, job.id)
+        wait_for_job(client, job.id)
     assert client.post("/api/storage/embeddings/clear").status_code == 200
 
 
@@ -134,7 +124,7 @@ def test_clearing_a_cache_waits_for_the_jobs(client):
         assert refused.status_code == 409 and refused.json()["code"] == "cache_busy"
     finally:
         gate.set()
-        poll(client, job.id)
+        wait_for_job(client, job.id)
 
 
 def test_deleting_a_project_for_good_clears_what_it_needed(client, tmp_path, make_image):
@@ -172,7 +162,7 @@ def test_a_purge_is_refused_while_a_job_runs_and_deletes_nothing(client, tmp_pat
         assert client.get(f"/api/projects/{project}").status_code == 200
     finally:
         release.set()
-        poll(client, job.id)
+        wait_for_job(client, job.id)
 
 
 def test_the_setting_that_clears_weights_after_learning_is_off_until_changed(client):

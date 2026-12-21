@@ -22,3 +22,18 @@ def app(settings):
 def client(app):
     with TestClient(app, base_url=BASE_URL) as opened:
         yield opened
+
+
+def wait_for_job(client, job_id, timeout=60):
+    """Wait for a job through the scheduler (no polling) and read it through the API.
+
+    Args:
+        client: the test client of the app.
+        job_id: the job.
+        timeout: seconds to wait at most.
+
+    Returns:
+        The job as the API shows it, finished unless the timeout passed first.
+    """
+    client.app.state.scheduler.wait(job_id, timeout)
+    return client.get(f"/api/jobs/{job_id}").json()

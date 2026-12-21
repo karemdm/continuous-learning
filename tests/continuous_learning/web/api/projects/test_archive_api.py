@@ -1,13 +1,7 @@
 import zipfile
 
 import pytest
-
-WAIT = 30
-
-
-def wait_for(client, job_id):
-    client.app.state.scheduler.wait(job_id, WAIT)
-    return client.get(f"/api/jobs/{job_id}").json()
+from tests.continuous_learning.web.conftest import wait_for_job
 
 
 @pytest.fixture
@@ -32,15 +26,15 @@ def test_a_project_is_exported_under_its_name_and_imported_as_a_new_project(clie
     job = response.json()
     assert job["kind"] == "export_project" and job["project"] == pid
     assert job["params"] == {"file": "Flowers.zip", "images": True, "weights": False}
-    assert wait_for(client, job["id"])["state"] == "done" and (out / "Flowers.zip").is_file()
+    assert wait_for_job(client, job["id"])["state"] == "done" and (out / "Flowers.zip").is_file()
     again = export(client, pid, out).json()
     assert again["params"]["file"] == "Flowers (2).zip"  # never over the first one
-    wait_for(client, again["id"])
+    wait_for_job(client, again["id"])
     response = client.post("/api/archives/import", json={"path": str(out / "Flowers.zip")})
     assert response.status_code == 202, response.text
     job = response.json()
     assert job["kind"] == "import_project" and job["project"] is None
-    done = wait_for(client, job["id"])
+    done = wait_for_job(client, job["id"])
     assert done["state"] == "done" and done["result"]["name"] == "Flowers (2)"
     assert client.get(f"/api/projects/{done['result']['project']}").status_code == 200
 

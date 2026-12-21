@@ -1,18 +1,15 @@
 """Tests of web.api.suggestions_api."""
 
-import time
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.versions.models import write_card
-
-WAIT = 60
-
 
 TYPE = "types/classification"
 
@@ -21,16 +18,6 @@ ANOMALY_TYPE = "types/anomaly"
 
 
 FAKE_ANOMALY = Path(__file__).parents[3] / "ml" / "fake_anomaly.py"
-
-
-def poll(client, job_id):
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["state"] in ("done", "failed", "cancelled"):
-            return job
-        time.sleep(0.05)
-    raise AssertionError(f"job {job_id} did not end")
 
 
 @pytest.fixture
@@ -44,7 +31,7 @@ def project(client, tmp_path, make_image, fake_components):
     job = client.post(
         f"/api/projects/{pid}/images/import-folder", json={"path": str(tmp_path / "src")}
     ).json()
-    assert poll(client, job["id"])["state"] == "done"
+    assert wait_for_job(client, job["id"])["state"] == "done"
     return pid
 
 
@@ -70,10 +57,10 @@ def learn(client, project, **body):
     body = {"component": "fakenet", "again": True, **body}  # a new version even when no label changed
     response = client.post(f"/api/projects/{project}/{TYPE}/learn", json=body)
     assert response.status_code == 202, response.json()
-    job = poll(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert job["state"] == "done", job
     if job["kind"] == "ml_embed":
-        job = poll(client, job["result"]["next_job"])
+        job = wait_for_job(client, job["result"]["next_job"])
         assert job["kind"] == "learn_and_suggest" and job["state"] == "done", job
     return job
 
@@ -300,7 +287,7 @@ def parts(client, tmp_path, fake_components):
     job = client.post(
         f"/api/projects/{pid}/images/import-folder", json={"path": str(tmp_path / "parts")}
     ).json()
-    assert poll(client, job["id"])["state"] == "done"
+    assert wait_for_job(client, job["id"])["state"] == "done"
     by_name = {item["name"]: item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]}
     return pid, by_name, classes[0]["id"], classes[1]["id"]
 
@@ -319,7 +306,7 @@ def learn_parts(client, pid, by_name, normal, defect):
         pid, by_name["u1.png"], defect, "measure_some", annotation_type="anomaly"
     )
     response = client.post(f"/api/projects/{pid}/{ANOMALY_TYPE}/learn", json={"component": "fakenet"})
-    assert poll(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
 
 
 def test_an_image_kept_to_measure_gets_no_chip_level_or_map_after_learning(client, parts):
@@ -381,7 +368,7 @@ def test_the_likely_classes_of_a_scope_are_counted_sampled_and_accepted_as_a_bat
     assert client.post(f"{base}/accept-likely", json={"use_as_example": True}).status_code == 422
     queued = client.post(f"{base}/accept-likely", json={})
     assert queued.status_code == 202 and queued.json()["kind"] == "class_accept_likely"
-    done = poll(client, queued.json()["id"])
+    done = wait_for_job(client, queued.json()["id"])
     assert done["state"] == "done" and (done["result"]["accepted"], done["result"]["images"]) == (2, 2)
     label = client.get(f"/api/projects/{project}/{TYPE}/labels/{ids[0]}").json()
     assert label["source"] == "accepted_batch"

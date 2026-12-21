@@ -4,6 +4,7 @@ import threading
 
 import pytest
 from PIL import Image
+from tests.continuous_learning.web.conftest import wait_for_job
 
 WAIT = 10
 
@@ -31,12 +32,6 @@ def import_folder(client, pid, path, **headers):
     return client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(path)}, headers=headers)
 
 
-def wait_for(client, job_id):
-    """Wait for a job through the scheduler (no polling) and read it through the API."""
-    client.app.state.scheduler.wait(job_id, WAIT)
-    return client.get(f"/api/jobs/{job_id}").json()
-
-
 def test_import_folder_queues_a_job_whose_result_has_the_counts(client, pid, folder):
     (folder / "copy.jpg").write_bytes((folder / "0.jpg").read_bytes())
     (folder / "broken.png").write_bytes(b"not an image")
@@ -46,7 +41,7 @@ def test_import_folder_queues_a_job_whose_result_has_the_counts(client, pid, fol
     queued = response.json()
     assert queued["kind"] == "import_images" and queued["project"] == pid
     assert queued["state"] in ("queued", "running", "done")
-    job = wait_for(client, queued["id"])
+    job = wait_for_job(client, queued["id"])
     assert job["state"] == "done" and job["progress"] == {
         "done": 6,
         "total": 6,
@@ -85,7 +80,7 @@ def test_upload_accepts_several_files(client, pid, tmp_path, make_image):
     assert response.status_code == 202, response.text
     queued = response.json()
     assert queued["params"] == {"source": "upload", "files": 4, "detect_masks": True}
-    result = wait_for(client, queued["id"])["result"]
+    result = wait_for_job(client, queued["id"])["result"]
     assert result["counts"] == {
         "added": 2,
         "duplicates": 1,
@@ -124,13 +119,13 @@ def test_upload_pairs_masks_and_detection_can_be_off(client, pid, tmp_path, make
     mask = write_mask(tmp_path / "a.png").read_bytes()
     files = [("files", ("a.jpg", photo, "image/jpeg")), ("files", ("a.png", mask, "image/png"))]
     response = client.post(f"/api/projects/{pid}/images/upload", files=files)
-    job = wait_for(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (1, 1)
     other = create(client, "Other")
     response = client.post(
         f"/api/projects/{other}/images/upload", files=files, data={"detect_masks": "false"}
     )
-    job = wait_for(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (0, 2)
 
 
@@ -145,12 +140,12 @@ def test_upload_pairs_masks_by_the_relative_paths(client, pid, tmp_path, make_im
     ]
     paths = ["set/images/a.jpg", "set\\masks\\a.png", "set/images/b.jpg"]
     response = client.post(f"/api/projects/{pid}/images/upload", files=files, data={"paths": paths})
-    job = wait_for(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (1, 2)
     # without the paths the three files share one folder: a.png still pairs by name, as before
     again = create(client, "Again")
     response = client.post(f"/api/projects/{again}/images/upload", files=files[:2])
-    job = wait_for(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert job["result"]["counts"]["masks"] == 1
 
 
@@ -161,7 +156,7 @@ def test_upload_does_not_pair_masks_of_different_folders(client, pid, tmp_path, 
     response = client.post(
         f"/api/projects/{pid}/images/upload", files=files, data={"paths": ["one/a.jpg", "two/a.png"]}
     )
-    job = wait_for(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (0, 2)
 
 
@@ -189,11 +184,11 @@ def test_a_second_upload_is_refused_while_an_import_is_queued_and_its_files_are_
     assert refused_folder.status_code == 409 and refused_folder.json()["code"] == "import_in_progress"
     assert list((client.app.state.workspace.root / "tmp").glob("upload-*")) == []
     gate.set()
-    assert wait_for(client, first.json()["id"])["state"] == "done"
+    assert wait_for_job(client, first.json()["id"])["state"] == "done"
 
 
 def test_a_path_pasted_with_quotes_around_it_is_imported(client, pid, folder):
     # Windows Explorer "Copy as path" puts double quotes around the path
     response = import_folder(client, pid, f' "{folder}"\n')
     assert response.status_code == 202, response.text
-    assert wait_for(client, response.json()["id"])["result"]["counts"]["added"] == 4
+    assert wait_for_job(client, response.json()["id"])["result"]["counts"]["added"] == 4

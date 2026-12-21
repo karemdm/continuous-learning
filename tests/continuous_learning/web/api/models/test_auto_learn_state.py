@@ -1,7 +1,6 @@
-import time
-
 import numpy as np
 import pytest
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.ml.embeddings.embed import choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
@@ -9,19 +8,8 @@ from continuous_learning.projects.image_records import Candidate
 from continuous_learning.web.api.models import auto_learn_state
 from continuous_learning.web.api.models.auto_learn_state import after_label_write, auto_out
 
-WAIT = 60
 TYPE = "types/classification"
 NAMES = ("Rose", "Tulip", "Daisy")
-
-
-def poll(client, job_id):
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["state"] in ("done", "failed", "cancelled"):
-            return job
-        time.sleep(0.05)
-    raise AssertionError(f"job {job_id} did not end")
 
 
 @pytest.fixture
@@ -59,7 +47,7 @@ def project(client, tmp_path, fake_components, colour_image):
     response = client.post(
         f"/api/projects/{pid}/{TYPE}/learn", json={"family": "cls-memory-dinov2", "component": "fakenet"}
     )
-    assert poll(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
     return pid, rest
 
 
@@ -99,7 +87,7 @@ def test_labels_count_and_the_fifth_one_queues_a_learning_with_origin_auto(clien
     image_id, class_id = rest[4]
     assert label(client, pid, image_id, class_id).status_code == 200
     (job,) = automatic_jobs(client, pid)
-    assert job["kind"] == "learn_and_suggest" and poll(client, job["id"])["state"] == "done"
+    assert job["kind"] == "learn_and_suggest" and wait_for_job(client, job["id"])["state"] == "done"
     models = client.get(f"/api/projects/{pid}/{TYPE}/models").json()
     assert [card["number"] for card in models["models"]] == [2, 1]
     assert models["state"]["auto"]["count"] == 0
@@ -129,7 +117,7 @@ def test_turning_it_on_with_enough_new_examples_starts_at_once(client, project):
     assert automatic_jobs(client, pid) == []
     client.put(f"/api/projects/{pid}/{TYPE}/auto-learn", json={"enabled": True, "every": 5})
     (job,) = automatic_jobs(client, pid)
-    assert poll(client, job["id"])["state"] == "done"
+    assert wait_for_job(client, job["id"])["state"] == "done"
 
 
 def test_turning_it_off_never_starts_anything(client, project):

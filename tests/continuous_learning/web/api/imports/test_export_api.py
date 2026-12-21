@@ -1,15 +1,9 @@
 import json
 
 import pytest
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.ml.versions.models import write_card
-
-WAIT = 20
-
-
-def wait_for(client, job_id):
-    client.app.state.scheduler.wait(job_id, WAIT)
-    return client.get(f"/api/jobs/{job_id}").json()
 
 
 @pytest.fixture
@@ -20,7 +14,7 @@ def pid(client, tmp_path, dataset):
     queued = client.post(
         f"/api/projects/{project}/labeled-import/folder", json={"path": str(root), "choices": choices}
     )
-    assert wait_for(client, queued.json()["id"])["state"] == "done"
+    assert wait_for_job(client, queued.json()["id"])["state"] == "done"
     return project
 
 
@@ -35,7 +29,7 @@ def test_export_queues_a_job_that_writes_the_folder(client, pid, tmp_path):
     job = response.json()
     assert job["kind"] == "export_dataset" and job["project"] == pid
     assert job["params"]["folder"] == str(out.resolve()) and job["params"]["images"] == 5
-    done = wait_for(client, job["id"])
+    done = wait_for_job(client, job["id"])
     assert done["state"] == "done" and done["result"]["counts"]["images"] == 5
     assert done["result"]["folder"] == str(out.resolve())
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
@@ -45,9 +39,11 @@ def test_export_queues_a_job_that_writes_the_folder(client, pid, tmp_path):
 
 def test_export_of_a_selection_and_as_csv(client, pid, tmp_path):
     ids = [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"][:2]]
-    done = wait_for(client, post(client, pid, tmp_path / "pick", scope="selected", ids=ids).json()["id"])
+    done = wait_for_job(client, post(client, pid, tmp_path / "pick", scope="selected", ids=ids).json()["id"])
     assert done["result"]["counts"]["images"] == 2
-    flat = wait_for(client, post(client, pid, tmp_path / "flat", layout="csv", scope="labeled").json()["id"])
+    flat = wait_for_job(
+        client, post(client, pid, tmp_path / "flat", layout="csv", scope="labeled").json()["id"]
+    )
     assert flat["result"]["counts"]["images"] == 5 and (tmp_path / "flat" / "labels.csv").is_file()
 
 
@@ -81,12 +77,12 @@ def test_a_system_folder_is_warned_until_the_person_confirms(client, pid, tmp_pa
     warned = post(client, pid, system / "out")
     assert warned.status_code == 409 and warned.json()["code"] == "folder_is_system"
     assert not (system / "out").exists()
-    done = wait_for(client, post(client, pid, system / "out", confirmed=True).json()["id"])
+    done = wait_for_job(client, post(client, pid, system / "out", confirmed=True).json()["id"])
     assert done["state"] == "done" and (system / "out" / "manifest.json").is_file()
 
 
 def test_the_export_names_its_type_and_refuses_one_the_project_does_not_have(client, pid, tmp_path):
-    done = wait_for(client, post(client, pid, tmp_path / "out", type="classification").json()["id"])
+    done = wait_for_job(client, post(client, pid, tmp_path / "out", type="classification").json()["id"])
     manifest = json.loads((tmp_path / "out" / "manifest.json").read_text(encoding="utf-8"))
     assert done["params"]["type"] == "classification" and manifest["type"] == "classification"
     missing = post(client, pid, tmp_path / "other", type="detection")
@@ -99,18 +95,18 @@ def test_export_of_one_task_records_the_tasks_in_the_manifest(client, pid, tmp_p
         f"/api/projects/{pid}/images/import-folder",
         json={"path": str(extra), "task_name": "Extra", "job_size": 1},
     )
-    assert wait_for(client, queued.json()["id"])["state"] == "done"
+    assert wait_for_job(client, queued.json()["id"])["state"] == "done"
     tasks = client.get(f"/api/projects/{pid}/tasks").json()["tasks"]
     assert [t["name"] for t in tasks] == ["Task 1", "Extra"]
     out = tmp_path / "one_task"
     response = post(client, pid, out, task=tasks[1]["id"])
     assert response.status_code == 202 and response.json()["params"]["task"] == tasks[1]["id"]
-    done = wait_for(client, response.json()["id"])
+    done = wait_for_job(client, response.json()["id"])
     assert done["result"]["counts"]["images"] == 2
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["tasks"] == [{"id": tasks[1]["id"], "name": "Extra", "job_size": 1, "images": 2}]
     whole = tmp_path / "whole"
-    assert wait_for(client, post(client, pid, whole).json()["id"])["state"] == "done"
+    assert wait_for_job(client, post(client, pid, whole).json()["id"])["state"] == "done"
     names = [t["name"] for t in json.loads((whole / "manifest.json").read_text(encoding="utf-8"))["tasks"]]
     assert names == ["Task 1", "Extra"]
 
@@ -144,7 +140,7 @@ def boxes_pid(client, tmp_path, make_image):
             "purpose": "teach_all",
         },
     )
-    assert wait_for(client, queued.json()["id"])["state"] == "done"
+    assert wait_for_job(client, queued.json()["id"])["state"] == "done"
     return project
 
 
@@ -162,7 +158,7 @@ def test_export_of_boxes_takes_a_format_and_writes_its_files(
         response.json()["params"]["format"] == annotation_format
         and response.json()["params"]["type"] == "detection"
     )
-    done = wait_for(client, response.json()["id"])
+    done = wait_for_job(client, response.json()["id"])
     assert (
         done["state"] == "done"
         and done["result"]["counts"]["boxes"] == 2
@@ -174,7 +170,7 @@ def test_export_of_boxes_takes_a_format_and_writes_its_files(
 def test_export_of_boxes_defaults_to_coco_and_refuses_what_it_cannot_do(client, boxes_pid, pid, tmp_path):
     plain = post(client, boxes_pid, tmp_path / "plain", type="detection")
     assert plain.status_code == 202 and plain.json()["params"]["format"] == "coco"
-    wait_for(client, plain.json()["id"])
+    wait_for_job(client, plain.json()["id"])
     assert post(client, boxes_pid, tmp_path / "x", type="detection", format="pascal").status_code == 422
     assert (
         post(client, boxes_pid, tmp_path / "y", type="detection", scope="labeled", ids=[]).status_code == 202
@@ -188,7 +184,7 @@ def test_export_of_boxes_can_take_the_boxes_kept_to_measure(client, boxes_pid, t
     # A body with an unknown field is refused: this one proves the route carries the choice to the plan.
     response = post(client, boxes_pid, tmp_path / "asked", type="detection", reference=True)
     assert response.status_code == 202, response.text
-    done = wait_for(client, response.json()["id"])
+    done = wait_for_job(client, response.json()["id"])
     assert done["state"] == "done" and done["result"]["counts"]["boxes"] == 2
 
 
@@ -198,7 +194,7 @@ def test_export_without_a_type_uses_the_first_type_of_a_project_without_classifi
     boxes = post(client, boxes_pid, tmp_path / "boxes")
     assert boxes.status_code == 202 and boxes.json()["params"]["type"] == "detection"
     assert boxes.json()["params"]["format"] == "coco"
-    wait_for(client, boxes.json()["id"])
+    wait_for_job(client, boxes.json()["id"])
     classes = post(client, pid, tmp_path / "classes")
     assert classes.json()["params"]["type"] == "classification"
 
@@ -224,7 +220,7 @@ def shapes_pid(client, tmp_path, make_image):
         "purpose": "teach_all",
     }
     queued = client.post(f"/api/projects/{project}/labeled-import/shapes", json=body)
-    assert wait_for(client, queued.json()["id"])["state"] == "done"
+    assert wait_for_job(client, queued.json()["id"])["state"] == "done"
     return project
 
 
@@ -243,12 +239,12 @@ def test_export_of_polygons_and_masks_takes_a_format_and_defaults_to_coco(
     out = tmp_path / f"out_{annotation_format}"
     response = post(client, shapes_pid, out, type="segmentation", format=annotation_format)
     assert response.status_code == 202, response.text
-    done = wait_for(client, response.json()["id"])
+    done = wait_for_job(client, response.json()["id"])
     assert done["state"] == "done" and done["result"]["counts"]["shapes"] == 1
     assert (out / name).is_file() and (out / "images" / "a.jpg").is_file()
     plain = post(client, shapes_pid, tmp_path / "plain", type="segmentation")
     assert plain.json()["params"]["format"] == "coco"
-    wait_for(client, plain.json()["id"])
+    wait_for_job(client, plain.json()["id"])
     refused = post(client, shapes_pid, tmp_path / "bad", type="segmentation", format="pascal")
     assert refused.status_code == 422
 
@@ -268,7 +264,7 @@ def test_export_of_polygons_and_masks_writes_the_output_chosen(
     response = post(client, shapes_pid, out, type="segmentation", format=annotation_format, output=output)
     assert response.status_code == 202, response.text
     assert response.json()["params"]["output"] == output
-    assert wait_for(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
     assert (out / name).is_file()
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["output"] == output
@@ -329,7 +325,7 @@ def test_the_training_set_export_writes_the_parts_and_the_manifest(client, pid, 
     job = response.json()
     assert job["kind"] == "export_dataset" and job["params"]["layout"] == "training_set"
     assert job["params"]["seed"] == 3 and job["params"]["shares"] == "60/20/20"
-    done = wait_for(client, job["id"])
+    done = wait_for_job(client, job["id"])
     assert done["state"] == "done" and done["result"]["counts"]["images"] == 5
     manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["split"]["shares"] == {"train": 60, "val": 20, "test": 20}
@@ -359,9 +355,11 @@ def test_the_training_set_of_boxes_takes_coco_or_yolo(client, boxes_pid, tmp_pat
         client, boxes_pid, tmp_path / "yolo", type="detection", format="yolo", train=100, val=0, test=0
     )
     assert response.status_code == 202 and response.json()["params"]["format"] == "yolo"
-    assert wait_for(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
     assert (tmp_path / "yolo" / "data.yaml").is_file() and (tmp_path / "yolo" / "train" / "labels").is_dir()
-    coco = wait_for(client, training(client, boxes_pid, tmp_path / "out_coco", type="detection").json()["id"])
+    coco = wait_for_job(
+        client, training(client, boxes_pid, tmp_path / "out_coco", type="detection").json()["id"]
+    )
     assert (
         coco["params"]["format"] == "coco"
         and (tmp_path / "out_coco" / "train" / "annotations.json").is_file()
@@ -382,7 +380,7 @@ def test_the_data_of_a_version_is_exported_from_the_ids_it_kept(client, pid, tmp
     response = version_data(client, pid, 1, tmp_path / "m1")
     assert response.status_code == 202, response.text
     assert response.json()["params"]["version"] == 1
-    done = wait_for(client, response.json()["id"])
+    done = wait_for_job(client, response.json()["id"])
     assert done["state"] == "done" and done["result"]["counts"]["train"] == 3
     manifest = json.loads((tmp_path / "m1" / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["split"]["version"] == 1 and manifest["split"]["check_from"] == "version"

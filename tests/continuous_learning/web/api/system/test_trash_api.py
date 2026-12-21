@@ -1,6 +1,6 @@
 """Routes of the trash of deleted projects."""
 
-from tests.continuous_learning.web.api.system.test_cleanup_api import poll
+from tests.continuous_learning.web.conftest import wait_for_job
 
 
 def project_with_images(client, tmp_path, make_image, name, seeds):
@@ -9,7 +9,7 @@ def project_with_images(client, tmp_path, make_image, name, seeds):
     for seed in seeds:
         make_image(folder / f"{seed}.jpg", seed=seed)
     job = client.post(f"/api/projects/{project}/images/import-folder", json={"path": str(folder)}).json()
-    assert poll(client, job["id"])["state"] == "done"
+    assert wait_for_job(client, job["id"])["state"] == "done"
     return project
 
 

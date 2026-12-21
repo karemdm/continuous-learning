@@ -1,7 +1,8 @@
 """Tests of models_api."""
 
 import threading
-import time
+
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
@@ -15,16 +16,6 @@ WAIT = 60
 
 
 TYPE = "/types/classification"
-
-
-def poll(client, job_id):
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["state"] in ("done", "failed", "cancelled"):
-            return job
-        time.sleep(0.05)
-    raise AssertionError(f"job {job_id} did not end")
 
 
 def project(client, tmp_path, fake_families, fake_components, make_colour):
@@ -55,7 +46,7 @@ def project(client, tmp_path, fake_families, fake_components, make_colour):
 def train(client, pid, **body):
     response = client.post(f"/api/projects/{pid}{TYPE}/train", json={"device": "cpu", **body})
     assert response.status_code == 202, response.json()
-    return poll(client, response.json()["id"])
+    return wait_for_job(client, response.json()["id"])
 
 
 def test_a_version_that_a_job_uses_is_refused_with_the_reason(
@@ -80,7 +71,7 @@ def test_a_version_that_a_job_uses_is_refused_with_the_reason(
         assert client.get(f"{base}/models/1/impact").json()["busy"] is None
     finally:
         release.set()
-        poll(client, job.id)
+        wait_for_job(client, job.id)
     assert client.delete(f"{base}/models/2").status_code == 200
 
 
@@ -151,7 +142,7 @@ def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, 
     assert default.get("code") not in ("family_not_of_type", "family_not_trainable"), default
     response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
     assert response.status_code == 202, response.json()
-    job = poll(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert job["state"] == "done", job
     card = client.get(f"{base}/models/1").json()
     assert card["type"] == "detection" and card["counts"]["instances"] == 16
@@ -163,7 +154,7 @@ def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, 
     assert card["measure"]["status"] == "measured" and card["measure"]["n"]["instances"] == 24
     made = client.post(f"{base}/models/1/current").json()
     assert card["suggested"]["n"] == 2  # the training wrote them: no version was current
-    assert poll(client, made["job"]["id"])["result"]["suggested"] == 0
+    assert wait_for_job(client, made["job"]["id"])["result"]["suggested"] == 0
     alone = ids[20]
     label = client.get(f"{base}/labels/{alone}").json()
     assert label["suggestions"] and {item["kind"] for item in label["suggestions"]} == {"box"}
@@ -181,7 +172,7 @@ def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, 
     held = client.get(f"{base}/labels/summary").json()["suggestions"]
     assert held["held_back"] == 12  # the reference images stay blind
     predicted = client.post(f"{base}/predict", json={"device": "cpu"})
-    assert predicted.status_code == 202 and poll(client, predicted.json()["id"])["state"] == "done"
+    assert predicted.status_code == 202 and wait_for_job(client, predicted.json()["id"])["state"] == "done"
 
 
 MASKS = "/types/segmentation"
@@ -218,7 +209,7 @@ def test_segmentation_learns_is_made_current_and_predicts_through_the_routes(cli
     assert refused.status_code == 422 and refused.json()["code"] == "family_not_of_type"
     response = client.post(f"{base}/train", json={"family": "fake-instance", "device": "cpu"})
     assert response.status_code == 202, response.json()
-    assert poll(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
     listed = client.get(f"{base}/models").json()
     card = listed["models"][0]
     assert (card["output"], card["provides_scores"], card["type"]) == (
@@ -231,11 +222,11 @@ def test_segmentation_learns_is_made_current_and_predicts_through_the_routes(cli
     )
     made = client.post(f"{base}/models/1/current").json()
     assert made["current"] == 1 and made["job"]["kind"] == "ml_predict"
-    assert poll(client, made["job"]["id"])["result"]["suggested"] == 2
+    assert wait_for_job(client, made["job"]["id"])["result"]["suggested"] == 2
     label = client.get(f"{base}/labels/{ids[7]}").json()
     assert label["suggestions"] and {item["kind"] for item in label["suggestions"]} == {"mask"}
     predicted = client.post(f"{base}/predict", json={"device": "cpu"})
-    assert predicted.status_code == 202 and poll(client, predicted.json()["id"])["state"] == "done"
+    assert predicted.status_code == 202 and wait_for_job(client, predicted.json()["id"])["state"] == "done"
     assert client.get(f"{base}/models/current").json()["current"] == 1
 
 
@@ -245,11 +236,11 @@ def test_measuring_a_segmentation_version_again_is_a_job_that_replaces_its_measu
     pid, ids = masks_project(client, tmp_path, make_image)
     base = f"/api/projects/{pid}{MASKS}"
     response = client.post(f"{base}/train", json={"family": "fake-instance", "device": "cpu"})
-    assert poll(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
     assert "measured_again" not in client.get(f"{base}/models/1").json()
     again = client.post(f"{base}/models/1/measure", json={"device": "cpu"})
     assert again.status_code == 202 and again.json()["kind"] == "ml_measure"
-    assert poll(client, again.json()["id"])["state"] == "done"
+    assert wait_for_job(client, again.json()["id"])["state"] == "done"
     assert client.get(f"{base}/models/1").json()["measured_again"]
     assert client.post(f"{base}/models/9/measure", json={"device": "cpu"}).status_code == 404
     assert client.post(f"{base}/models/1/measure", json={"model": 1}).status_code == 422  # the path names it
@@ -262,7 +253,7 @@ def test_the_errors_of_a_detection_version_are_read_only_and_never_go_under_the_
     pid, _ = boxes_project(client, tmp_path, make_image)
     base = f"/api/projects/{pid}{BOXES}"
     response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
-    assert poll(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
     page = client.get(f"{base}/models/1/errors").json()
     assert page["saved_threshold"] == page["threshold"] == 0.3
     assert set(page["counts_by_kind"]) == {"extra", "duplicate", "wrong_class", "poor_fit", "missed"}
@@ -283,7 +274,7 @@ def test_runs_are_paged_by_number_and_a_version_links_back_to_its_run(client, tm
     base = f"/api/projects/{pid}{BOXES}"
     for _ in range(3):
         response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
-        assert poll(client, response.json()["id"])["state"] == "done"
+        assert wait_for_job(client, response.json()["id"])["state"] == "done"
     page = client.get(f"{base}/runs", params={"limit": 2}).json()
     assert page["total"] == 3 and [run["seq"] for run in page["runs"]] == [3, 2] and page["next"] == 2
     assert page["runs"][0]["kind"] == "finetune" and page["runs"][0]["measure"]["status"] == "measured"
@@ -319,7 +310,7 @@ def test_a_queued_learning_is_on_top_of_the_runs_and_can_be_removed_from_the_que
         assert client.get(f"{base}/runs").json() == {"runs": [], "total": 0, "next": None}
     finally:
         release.set()
-        poll(client, blocker.id)
+        wait_for_job(client, blocker.id)
 
 
 def test_measuring_a_detection_version_again_is_a_job_that_shows_the_new_numbers(
@@ -328,11 +319,11 @@ def test_measuring_a_detection_version_again_is_a_job_that_shows_the_new_numbers
     pid, ids = boxes_project(client, tmp_path, make_image)
     base = f"/api/projects/{pid}{BOXES}"
     response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
-    assert poll(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
     assert client.get(f"{base}/models/1").json()["measure"]["n"]["images"] == 12
     again = client.post(f"{base}/models/1/measure", json={"device": "cpu"})
     assert again.status_code == 202 and again.json()["kind"] == "ml_measure"
-    assert poll(client, again.json()["id"])["state"] == "done"
+    assert wait_for_job(client, again.json()["id"])["state"] == "done"
     card = client.get(f"{base}/models/1").json()
     assert card["measure"]["n"]["images"] == 12 and card["measured_again"]
     assert client.post(f"{base}/models/9/measure", json={"device": "cpu"}).status_code == 404
@@ -349,7 +340,7 @@ def test_the_errors_are_cached_until_the_reference_or_the_answers_change(
     pid, ids = boxes_project(client, tmp_path, make_image)
     base = f"/api/projects/{pid}{BOXES}"
     response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
-    assert poll(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
     reads = []
     original = detect_measure.reference_boxes
     monkeypatch.setattr(detect_measure, "reference_boxes", lambda *a: reads.append(1) or original(*a))
