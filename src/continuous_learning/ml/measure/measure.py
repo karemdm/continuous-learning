@@ -1,4 +1,6 @@
-"""Measure a classifier on the reference labels: accuracy, macro-F1, recall per class, with a 95% interval.
+"""Measure a classifier on the reference labels: accuracy, macro-F1, per-class scores, with a 95% interval.
+
+The scores of each class are its recall, precision and F1.
 
 NumPy only. The interval comes from a **group bootstrap**: the near-duplicate groups of the project
 (``data/groups.py``) are resampled with replacement (an image without a group is its own group), because
@@ -64,6 +66,60 @@ def confusion_metrics(confusion: np.ndarray) -> tuple[np.ndarray, np.ndarray, np
         macro = np.nanmean(f1, axis=-1)
         balanced = np.nanmean(recall, axis=-1)
     return accuracy, macro, balanced, recall
+
+
+def class_metrics(confusion: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute the recall, precision and F1 of each class of confusion matrices (rows truth, columns answer).
+
+    Args:
+        confusion: counts, ``(..., k, k)``.
+
+    Returns:
+        The recall (NaN for a class without truth), the precision (NaN for a class never answered) and the F1
+        (NaN for a class in neither) of each class, ``(..., k)``.
+    """
+    true_positive = np.diagonal(confusion, axis1=-2, axis2=-1).astype(np.float64)
+    truth = confusion.sum(axis=-1).astype(np.float64)
+    answered = confusion.sum(axis=-2).astype(np.float64)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        recall = np.where(truth > 0, true_positive / truth, np.nan)
+        precision = np.where(answered > 0, true_positive / answered, np.nan)
+        f1 = np.where(truth + answered > 0, 2.0 * true_positive / (truth + answered), np.nan)
+    return recall, precision, f1
+
+
+def class_scores(
+    by_group: np.ndarray, point: np.ndarray, resampled: np.ndarray
+) -> dict[str, list[JsonObject]]:
+    """Give the recall, precision and F1 of each class with their interval.
+
+    Each number is counted on the groups that hold its images: the images of the class for recall, the images
+    answered as the class for precision, either for F1 (``steady_interval``, the Wilson interval on those
+    groups where the resamples never vary).
+
+    Args:
+        by_group: ``(groups, k, k)`` the confusion counts of each near-duplicate group.
+        point: ``(k, k)`` the confusion matrix of the images themselves.
+        resampled: ``(resamples, k, k)`` the bootstrap confusion matrices.
+
+    Returns:
+        ``recall``, ``precision`` and ``f1``, each a list of ``estimate`` in the order of the classes.
+    """
+    truth_groups = by_group.sum(axis=2) > 0
+    answer_groups = by_group.sum(axis=1) > 0
+    units = {
+        "recall": truth_groups.sum(axis=0),
+        "precision": answer_groups.sum(axis=0),
+        "f1": (truth_groups | answer_groups).sum(axis=0),
+    }
+    found: dict[str, list[JsonObject]] = {}
+    for key, value, samples in zip(units, class_metrics(point), class_metrics(resampled), strict=True):
+        low, high, steady = steady_interval(samples, value, units[key])
+        found[key] = [
+            estimate(float(value[column]), float(low[column]), float(high[column]), bool(steady[column]))
+            for column in range(len(value))
+        ]
+    return found
 
 
 def interval(samples: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -241,7 +297,7 @@ def measure(
         ``dont_know`` (how many), ``confusion`` (the ``classes`` of the matrix and its ``counts``: the truth
         in the rows, the answer in the columns), ``groups``, ``resamples`` and ``seed``. ``classes`` lists
         every class of the reference and of the model with ``n``, ``enough`` and, when measured, its
-        ``recall`` with interval.
+        ``recall``, ``precision`` and ``f1`` with interval.
     """
     count = len(truth)
     names = sorted(set(truth) | set(classes))
@@ -276,8 +332,8 @@ def measure(
         group_count, np.full(group_count, 1.0 / group_count), size=resamples
     )
     resampled = (weights @ by_group).reshape(resamples, size, size)
-    accuracy, macro, balanced, recall = confusion_metrics(point)
-    accuracy_b, macro_b, balanced_b, recall_b = confusion_metrics(resampled)
+    accuracy, macro, balanced, _ = confusion_metrics(point)
+    accuracy_b, macro_b, balanced_b, _ = confusion_metrics(resampled)
     for key, value, samples in (
         ("accuracy", accuracy, accuracy_b),
         ("macro_f1", macro, macro_b),
@@ -285,18 +341,11 @@ def measure(
     ):
         result[key] = steady_estimate(samples, float(value), group_count)
     result["confusion"] = {"classes": labels, "counts": point.astype(int).tolist()}
-    # the groups that hold images of each class: what the recall of the class is counted on
-    class_groups = (by_group.reshape(group_count, size, size).sum(axis=2) > 0).sum(axis=0)
-    recall_low, recall_high, steady = steady_interval(recall_b, recall, class_groups)
+    scores = class_scores(by_group.reshape(group_count, size, size), point, resampled)
     for entry in rows:
         column = position.get(str(entry["class"]))
         if column is not None:
-            entry["recall"] = estimate(
-                float(recall[column]),
-                float(recall_low[column]),
-                float(recall_high[column]),
-                bool(steady[column]),
-            )
+            entry.update({key: found[column] for key, found in scores.items()})
     result["likely"] = likely_answers(
         np.array([level == LIKELY for level in levels]),
         np.array([a == b for a, b in zip(truth, answered, strict=True)]),

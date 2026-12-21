@@ -182,7 +182,7 @@ src/continuous_learning/ml/
   groups.py                  near-duplicate groups (connected components of cosine)
   heads.py                   prototype, ridge and k-NN heads and the levels (NumPy, runs in the server)
   learn.py                   the learn_and_suggest job: support, head, measure, card, suggestions
-  measure.py                 accuracy, macro-F1 and recall per class with a seeded group bootstrap
+  measure.py                 accuracy, macro-F1, recall, precision and F1 per class with a seeded group bootstrap
   models.py                  the immutable model cards, models/m<N>/card.json in the project, and head.npz of memory
   versions.py                current version per type, the answers of each version, the run logs
   promote.py                 make a version current (manual) and write its answers as suggestions

@@ -144,6 +144,31 @@ def test_a_measured_classification_draws_the_confusion_matrix_and_its_toggle_cha
 
 
 @needs_node
+def test_the_table_per_class_shows_recall_precision_and_f1_and_a_dash_for_a_class_never_answered():
+    shown = dom_run(
+        MODULE,
+        """
+        const range = { value: 0.8, low: 0.7, high: 0.9 };
+        const none = { value: null, low: null, high: null };
+        const classes = [{ id: "a", name: "Cat", color: "#000000" }, { id: "b", name: "Dog", color: "#ffffff" }];
+        const measure = { status: "measured", n: 40, floor: 10, macro_f1: range, accuracy: range, balanced_accuracy: range,
+          classes: [{ class: "a", n: 20, enough: true, recall: range, precision: range, f1: range },
+            { class: "b", n: 20, enough: true, recall: range, precision: none, f1: range }],
+          confusion: { classes: ["a", "b"], counts: [[18, 2], [4, 16]] } };
+        const drawn = mod.drawMeasure({ measure }, classes, { mode: "counts" }, () => {});
+        const table = drawn.querySelectorAll("table")[0];
+        const heads = table.querySelectorAll("th").map((cell) => cell.textContent);
+        const cells = table.querySelectorAll("tbody tr").map((row) => row.querySelectorAll("td.num").map((cell) => cell.textContent));
+        return [heads, cells];
+        """,
+    )
+    heads, cells = shown
+    assert heads[2:5] == ["ui.evaluate.recall", "ui.evaluate.precision", "ui.evaluate.f_score"]
+    assert cells[0][1:] == ["0.80 (0.70–0.90)"] * 3
+    assert cells[1][1:] == ["0.80 (0.70–0.90)", "–", "0.80 (0.70–0.90)"]
+
+
+@needs_node
 def test_a_version_measured_before_the_images_kept_now_asks_to_learn_again():
     expression = (
         "[evaluateNext({status: 'not_enough_data', shown: 1, current: 1, measured: 0, newer: true}),"

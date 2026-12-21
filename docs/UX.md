@@ -1631,7 +1631,7 @@ the models are measured on and how many per class, with a bar for each class and
 of 10; where the person labeled images kept to measure, how often the labels agree with the dataset's. With no reference
 image it says so ("No images kept to measure yet"), explains in one more line the two ways to get them (import a labelled dataset and keep part or all of it to measure; or, when images already have labels, **Keep some to measure**) and links to Data. **Measure**: the version shown (the current one, or the newest while none is current;
 a list picks any other) with macro-F1, accuracy and balanced accuracy, each with its interval and n, the share of
-answers that are Likely and how many of them are right, the recall of each class with its interval and n, and the
+answers that are Likely and how many of them are right, the recall, precision and F1 of each class with their interval and n, and the
 confusion matrix (the reference class in the rows, the answer in the columns; **Images** or **Share of the row**). The
 matrix is a real table with a name for every cell, the right answers tinted in the brand colour and the mistakes in the
 danger colour, so the numbers carry the meaning. A version measured with too few images kept to measure shows "Not enough

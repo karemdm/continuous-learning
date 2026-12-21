@@ -1,7 +1,7 @@
 # Classification
 
 The class of the whole image (one or several classes per image). Data: `image_classes`. Primary metric: macro-F1
-(balanced accuracy, per-class recall and coverage vs accuracy also reported).
+(balanced accuracy, per-class recall, precision and F1 and coverage vs accuracy also reported).
 
 ## Backbone and embeddings
 
