@@ -1,0 +1,1 @@
+- CI: the main tests job prints the 20 slowest tests.

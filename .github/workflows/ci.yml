@@ -82,7 +82,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]" -c constraints.txt
       - name: Tests (coverage must stay at or above 80%, see [tool.coverage] in pyproject.toml)
-        run: python -m pytest -q -n auto -m "not integration and not gpu" --cov --cov-report=term-missing --cov-report=xml
+        run: python -m pytest -q -n auto -m "not integration and not gpu" --durations=20 --cov --cov-report=term-missing --cov-report=xml
       - name: Coverage report
         if: always() && matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
