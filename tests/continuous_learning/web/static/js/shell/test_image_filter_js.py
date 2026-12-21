@@ -1,11 +1,6 @@
 # ruff: noqa: E501 (lines of JavaScript)
-import itertools
-import json
 
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
-
-from continuous_learning.labeling.boxes.status import STATUSES, box_status
-from continuous_learning.labeling.classes.label_index import LabelEntry
 
 
 @needs_node
@@ -74,29 +69,6 @@ def test_choosing_classes_alone_shows_the_labelled_images_and_inside_a_segment_k
 
 
 @needs_node
-def test_the_browser_and_the_server_give_the_same_state_to_every_image_of_boxes():
-    cases = list(itertools.product((0, 1, 3), (False, True), (0, 1, 2)))
-    expression = f"{json.dumps(cases)}.map(([boxes, complete, absent]) => boxStatus(boxes, complete, absent))"
-    browser = node_json(("shell", "image-filter.js"), "boxStatus", expression)
-    server = [
-        box_status(
-            LabelEntry(
-                "a" * 16,
-                1,
-                None,
-                None,
-                objects=boxes,
-                boxes=(("c001", boxes),) if boxes else (),
-                complete=complete,
-                absent=tuple(f"c{number:03d}" for number in range(2, 2 + absent)),
-            )
-        )
-        for boxes, complete, absent in cases
-    ]
-    assert browser == server and set(server) == set(STATUSES)
-
-
-@needs_node
 def test_the_filter_by_states_has_a_query_and_leaves_the_list_when_the_image_changes_state():
     names = "filterQuery, matchesStatus"
     expression = """(() => ({
@@ -106,10 +78,10 @@ def test_the_filter_by_states_has_a_query_and_leaves_the_list_when_the_image_cha
     filterQuery({ kind: "status", classIds: [] }),
   ],
   match: [
-    matchesStatus({ kind: "status", status: ["in_progress"] }, 2, false),
-    matchesStatus({ kind: "status", status: ["in_progress"] }, 2, true),
-    matchesStatus({ kind: "status", status: ["complete", "no_object"] }, 0, true),
-    matchesStatus({ kind: "labeled" }, 0, false),
+    matchesStatus({ kind: "status", status: ["in_progress"] }, "in_progress"),
+    matchesStatus({ kind: "status", status: ["in_progress"] }, "complete"),
+    matchesStatus({ kind: "status", status: ["complete", "no_object"] }, "no_object"),
+    matchesStatus({ kind: "labeled" }, "to_label"),
   ],
 }))()"""  # noqa: E501 (JavaScript lines)
     result = node_json(("shell", "image-filter.js"), names, expression)

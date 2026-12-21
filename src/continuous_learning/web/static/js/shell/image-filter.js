@@ -124,23 +124,6 @@ export function filterQuery(filter) {
 }
 
 /**
- * Give the state of an image of a type of boxes. It is the same table as `box_status` on the server (first match
- * wins): no box, not complete and nothing marked absent is `to_label`; complete with no box is `no_object`;
- * complete with boxes is `complete`; anything else is `in_progress` (objects may be missing, so it is never
- * read as background). A class marked absent is a per-class mark, not a state: only absent marks is in progress.
- * @param {number} boxes - how many boxes the image has.
- * @param {boolean} complete - whether the image is marked complete.
- * @param {number} [absent=0] - how many classes are marked "not here" on it.
- * @returns {"to_label"|"in_progress"|"complete"|"no_object"} the state.
- */
-export function boxStatus(boxes, complete, absent = 0) {
-  if (complete) {
-    return boxes > 0 ? "complete" : "no_object";
-  }
-  return boxes > 0 || absent > 0 ? "in_progress" : "to_label";
-}
-
-/**
  * Give the segment of the review that holds a filter by states: an image in progress is still to label, Complete and
  * No object are labeled.
  * @param {ImageFilter} filter - a filter of the kind `status`.
@@ -154,16 +137,14 @@ export function statusSegment(filter) {
  * Tell whether an image of a type of boxes still belongs in a list narrowed by states (after a write: a box was
  * drawn, the image was marked complete or marked as having no object).
  * @param {ImageFilter} filter - the filter.
- * @param {number} boxes - how many boxes the image has.
- * @param {boolean} complete - whether the image is marked complete.
- * @param {number} [absent=0] - how many classes are marked "not here" on it.
+ * @param {string} status - the state of the image, as the server gives it.
  * @returns {boolean} true unless the filter lists states and the image is no longer in one of them.
  */
-export function matchesStatus(filter, boxes, complete, absent = 0) {
+export function matchesStatus(filter, status) {
   if (filter.kind !== "status") {
     return true;
   }
-  return (filter.status ?? []).includes(boxStatus(boxes, complete, absent));
+  return (filter.status ?? []).includes(status);
 }
 
 /**

@@ -9,17 +9,16 @@
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { boxStatus } from "../shell/image-filter.js";
 
 const ICONS = { in_progress: "status_progress", complete: "check", no_object: "status_none" };
 
 /**
- * Give the state of an image of a list of a type of boxes.
- * @param {{boxes?: number, complete?: boolean, absent?: number}} image - the image as the list gives it.
+ * Give the state of an image of a list of a type of boxes, as the server gives it.
+ * @param {{status?: ?string}} image - the image as the list gives it.
  * @returns {string} `to_label`, `in_progress`, `complete` or `no_object`.
  */
 export function stateOf(image) {
-  return boxStatus(image.boxes ?? 0, Boolean(image.complete), image.absent ?? 0);
+  return image.status ?? "to_label";
 }
 
 /**

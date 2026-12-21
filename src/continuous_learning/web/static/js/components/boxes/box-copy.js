@@ -263,7 +263,7 @@ export function keepCopy(s) {
   recount(s, { ...state, boxes: state.boxes.filter((box) => !copy?.ids.has(box.id)) }, state);
   uncheck(s, image.id);
   s.session.keep(image.id);
-  s.queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete });
+  s.queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete, status: state.status });
   leftMeasure(s, image.id, state.boxes.length);
   return true;
 }

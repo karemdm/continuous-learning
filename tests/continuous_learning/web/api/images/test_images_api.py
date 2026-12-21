@@ -122,6 +122,7 @@ def test_list_is_paginated_in_import_order(client, pid, folder):
         "masks",
         "complete",
         "absent",
+        "status",
         "label",
         "reference",
         "suggestion",

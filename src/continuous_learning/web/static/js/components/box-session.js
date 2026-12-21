@@ -91,10 +91,13 @@ export function shapeBody(item) {
 
 /**
  * Turn the label the API gives into the state of an image.
- * @param {Object} out - the label (`rev`, `objects`, `complete`, `absent`, `rejected`), from a read or a conflict.
+ * @param {Object} out - the label (`rev`, `objects`, `complete`, `absent`, `status`, `rejected`), from a read or a
+ *   conflict.
  * @param {boolean} [shapes=false] - true in a segmentation type: the list holds its polygons and masks.
- * @returns {{rev: number, boxes: Object[], complete: boolean, absent: string[], rejected: Object[]}} the state;
- *   `rejected` lists the suggested boxes a person rejected (`{class_id, model, at, forgotten_at}`), oldest first.
+ * @returns {{rev: number, boxes: Object[], complete: boolean, absent: string[], status: ?string, rejected: Object[]}}
+ *   the state; `status` is the state of the image as the server last saved it (`to_label`, `in_progress`,
+ *   `complete` or `no_object`), and `rejected` lists the suggested boxes a person rejected
+ *   (`{class_id, model, at, forgotten_at}`), oldest first.
  */
 export function stateFrom(out, shapes = false) {
   const boxes = shapes
@@ -105,7 +108,7 @@ export function stateFrom(out, shapes = false) {
   const rejected = (out.rejected ?? [])
     .filter((row) => Array.isArray(row.bbox))
     .map((row) => ({ class_id: row.class_id, model: row.model ?? null, at: row.at ?? null, forgotten_at: row.forgotten_at ?? null }));
-  return { rev: out.rev ?? 0, boxes, complete: Boolean(out.complete), absent: [...(out.absent ?? [])], rejected };
+  return { rev: out.rev ?? 0, boxes, complete: Boolean(out.complete), absent: [...(out.absent ?? [])], status: out.status ?? null, rejected };
 }
 
 /**
@@ -187,8 +190,8 @@ function written(s, imageId, sending, out) {
   const item = s.images.get(imageId);
   const saved = read(s, out);
   const untouched = item.current === sending;  // nothing changed while the write was on its way
-  item.saved = { ...sending, rev: saved.rev };
-  item.current = untouched ? item.saved : { ...item.current, rev: saved.rev };
+  item.saved = { ...sending, rev: saved.rev, status: saved.status };
+  item.current = untouched ? item.saved : { ...item.current, rev: saved.rev, status: saved.status };
   item.writing = null;
   s.onSaved(imageId, saved);
   if (untouched) {

@@ -52,6 +52,26 @@ def test_the_box_session_saves_the_whole_image_with_its_revision_and_hands_a_con
 
 
 @needs_node
+def test_the_state_of_an_image_is_the_one_the_server_gives_and_follows_each_saved_write():
+    shown = node_run(
+        MODULE,
+        SERVER.replace(
+            "({ rev: body.rev + 1, objects: [] })",
+            "({ rev: body.rev + 1, objects: [], status: body.complete ? 'no_object' : 'in_progress' })",
+        )
+        + """
+        session.adopt("i1", { rev: 1, complete: false, absent: [], objects: [], status: "to_label" });
+        const read = session.state("i1").status;
+        session.change("i1", { ...session.state("i1"), complete: true });
+        const before = session.state("i1").status;  // not saved yet: the state the server last gave
+        await session.flush();
+        return { read, before, after: session.state("i1").status };
+        """,
+    )
+    assert shown == {"read": "to_label", "before": "to_label", "after": "no_object"}
+
+
+@needs_node
 def test_a_write_that_finds_the_image_gone_forgets_it_and_says_saved_not_error():
     shown = node_run(
         MODULE,

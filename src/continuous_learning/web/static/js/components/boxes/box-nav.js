@@ -104,7 +104,7 @@ export function showImage(s, index, image) {
         return;
       }
       s.editor.setBoxes(state.boxes, s.session.seen(image.id));
-      s.queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete });
+      s.queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete, status: state.status });
       if (hasLabels({ boxes: state.boxes.length, complete: state.complete })) {
         s.q("#label-save").hidden = false;
       }

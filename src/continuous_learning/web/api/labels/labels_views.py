@@ -2,7 +2,8 @@
 
 from dataclasses import asdict
 
-from continuous_learning.labeling.boxes.status import StatusCounts
+from continuous_learning.labeling.boxes.status import StatusCounts, box_status
+from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord
 from continuous_learning.labeling.classes.review import ReviewCounts
 from continuous_learning.labeling.classes.summaries import BulkReport, LabelSummary, ReferenceSummary
@@ -63,6 +64,7 @@ def label_out(record: LabelRecord) -> LabelOut:
         has_reference=record.reference is not None,
         complete=record.complete,
         absent=list(record.absent),
+        status=box_status(record.entry()) if record.annotation_type in OBJECT_TYPES else None,
         history=list(record.history),
         rejected=[
             RejectionOut(

@@ -15,7 +15,7 @@ marked absent is a per-class mark, not a state of the image: an image with only 
 The review queue splits ``to_label`` further (images with a suggestion to review, see ``review.py``). An
 image kept to measure is not work to do: it is in no state, so the five buckets To label, Suggestions to
 review, In progress, Complete and No object, with the images kept to measure, add up to the images in
-scope. The browser has the same table (``shell/image-filter.js``) and a test feeds both the same cases.
+scope. The API gives the state of each image and label (``status``): the browser shows it, never works it out.
 """
 
 from collections.abc import Iterable

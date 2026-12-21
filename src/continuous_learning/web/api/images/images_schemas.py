@@ -81,6 +81,8 @@ class ImageOut(BaseModel):
     ``tags`` are the image tags (``data/media/tags.py``), sorted without regard to case.
     ``flag`` is null while the image is not flagged and ``checked_at`` while its label in the annotation type
     of the list is not checked (``data/media/image_marks.py``).
+    ``status`` is the state of the image in a type of boxes or shapes (``labeling/boxes/status.py``):
+    ``to_label``, ``in_progress``, ``complete`` or ``no_object``; null in the other types.
     """
 
     id: str
@@ -97,6 +99,7 @@ class ImageOut(BaseModel):
     masks: int = 0
     complete: bool = False
     absent: int = 0
+    status: str | None = None
     label: ImageLabelOut | None = None
     reference: ImageReferenceOut | None = None
     suggestion: ImageSuggestionOut | None = None

@@ -58,7 +58,7 @@ def test_a_change_of_an_image_or_of_its_boxes_draws_its_box_again():
         MODULE,
         QUEUE
         + """
-        mod.setBoxes(s, "i1", { boxes: 3, complete: false });
+        mod.setBoxes(s, "i1", { boxes: 3, complete: false, status: "in_progress" });
         const boxes = read(0);
         mod.patchImage(s, "i1", { label: { class_id: "c1", source: "person" } });
         mod.setClasses(s, [{ id: "c1", name: "Dent", color: "#0c0" }]);
