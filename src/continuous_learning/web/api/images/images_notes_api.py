@@ -12,6 +12,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.media.image_notes import Note
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep, NotesDep, TasksDep
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
@@ -100,8 +101,13 @@ def list_notes(
         state: ``open``, ``resolved`` or ``all``.
 
     Returns:
-        The notes; 404 ``task_not_found`` or ``task_job_not_found``.
+        The notes; 404 ``task_not_found`` or ``task_job_not_found``; 422 ``job`` without ``task``.
+
+    Raises:
+        InvalidRequest: if ``job`` comes without ``task``.
     """
+    if job is not None and task is None:
+        raise InvalidRequest("job")
     scope: set[str] | None = None
     if task is not None:
         scope = set(tasks.image_ids(project_id, task, job))

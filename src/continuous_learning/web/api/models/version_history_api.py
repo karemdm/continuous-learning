@@ -7,7 +7,7 @@ from fastapi import APIRouter
 from continuous_learning.ml.versions.history import read_notes, version_history, write_note
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import require_type
-from continuous_learning.web.api.deps import ProjectsDep
+from continuous_learning.web.api.deps import ProjectsDep, VersionNumber
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
@@ -45,7 +45,7 @@ def get_version_history(project_id: str, projects: ProjectsDep, type: str | None
 
 @router.put(TYPE_PATH + "/models/{number}/note")
 def put_note(
-    project_id: str, annotation_type: str, number: int, body: NoteIn, projects: ProjectsDep
+    project_id: str, annotation_type: str, number: VersionNumber, body: NoteIn, projects: ProjectsDep
 ) -> dict[str, Any]:
     """Keep the note of a version (outside its card, which never changes).
 

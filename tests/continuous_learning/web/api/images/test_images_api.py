@@ -342,6 +342,7 @@ def test_the_defect_region_of_an_image_is_its_mask_drawn_in_the_defect_colour(cl
     assert overlay.getpixel((20, 30)) == (217, 72, 15, 255)  # the defect colour inside the region
     assert overlay.getpixel((90, 70))[3] == 0  # transparent outside
     assert client.get(url, headers={"If-None-Match": response.headers["etag"]}).status_code == 304
+    assert client.get(url, headers={"If-None-Match": "*"}).status_code == 304  # as for the other files
     assert (
         client.get(f"/api/projects/{anomaly}/images/{items['1.jpg']['id']}/defect-region.png").status_code
         == 404

@@ -26,7 +26,7 @@ from continuous_learning.ml.anomaly.threshold_choice import (
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import ANOMALY, require_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, VersionNumber
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
@@ -104,7 +104,7 @@ def threshold_of(
 def model_threshold(
     project_id: str,
     annotation_type: str,
-    number: int,
+    number: VersionNumber,
     images: ImagesDep,
     labels: LabelsDep,
     goal: Goal | None = None,
@@ -132,7 +132,7 @@ def model_threshold(
 def choose_threshold_goal(
     project_id: str,
     annotation_type: str,
-    number: int,
+    number: VersionNumber,
     body: ThresholdIn,
     images: ImagesDep,
     labels: LabelsDep,
@@ -163,7 +163,7 @@ def choose_threshold_goal(
 
 @router.delete(TYPE_PATH + "/models/{number}/threshold")
 def forget_threshold_goal(
-    project_id: str, annotation_type: str, number: int, images: ImagesDep
+    project_id: str, annotation_type: str, number: VersionNumber, images: ImagesDep
 ) -> dict[str, Any]:
     """Forget the goal kept with a version.
 

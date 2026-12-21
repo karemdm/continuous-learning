@@ -14,7 +14,7 @@ from continuous_learning.data.importing.jobs import (
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.data.media.images import Images
 from continuous_learning.projects.task_models import parse_job_size
-from continuous_learning.projects.tasks import ImportTarget, Tasks
+from continuous_learning.projects.tasks import ImportTarget
 from continuous_learning.web.api.deps import ACCEPTED, ImagesDep, ProjectsDep, SchedulerDep, TasksDep
 from continuous_learning.web.api.images.images_schemas import FolderImport
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
@@ -114,7 +114,6 @@ def upload_images(
         project_id,
         images,
         scheduler,
-        tasks,
         files,
         detect_masks,
         paths or [],
@@ -126,7 +125,6 @@ def queue_upload(
     project_id: str,
     images: Images,
     scheduler: Scheduler,
-    tasks: Tasks,
     files: list[UploadFile],
     detect_masks: bool,
     paths: list[str],
@@ -138,11 +136,10 @@ def queue_upload(
         project_id: the project id.
         images: the image store.
         scheduler: the job queue.
-        tasks: the task store (it checks nothing here: ``target`` was checked by ``Tasks.target``).
         files: the uploaded files.
         detect_masks: keep masks with their photos.
         paths: the relative path of each file, in the same order (may be shorter).
-        target: where the new images go.
+        target: where the new images go, checked by ``Tasks.target``.
 
     Returns:
         The queued ``import_images`` job.

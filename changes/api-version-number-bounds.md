@@ -1,0 +1,1 @@
+- The API answers 422 for a version number below 1, for a notes list that asks for a job without its task, and for a measure that names a version in its body.

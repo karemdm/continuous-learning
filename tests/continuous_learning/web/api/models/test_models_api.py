@@ -252,6 +252,8 @@ def test_measuring_a_segmentation_version_again_is_a_job_that_replaces_its_measu
     assert poll(client, again.json()["id"])["state"] == "done"
     assert client.get(f"{base}/models/1").json()["measured_again"]
     assert client.post(f"{base}/models/9/measure", json={"device": "cpu"}).status_code == 404
+    assert client.post(f"{base}/models/1/measure", json={"model": 1}).status_code == 422  # the path names it
+    assert client.get(f"{base}/models/0").status_code == 422  # versions count from 1
 
 
 def test_the_errors_of_a_detection_version_are_read_only_and_never_go_under_the_saved_threshold(

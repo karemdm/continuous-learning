@@ -12,14 +12,14 @@ from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.learn_state import normal_class
-from continuous_learning.ml.anomaly.parts import part_groups, parts_were_used
+from continuous_learning.ml.anomaly.parts import measured_parts
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.measure.coverage_read import version_coverage
 from continuous_learning.ml.measure.likely_choice import choice_row, clear_choice, make_choice, write_choice
 from continuous_learning.ml.versions.measured_set import as_measured
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import ANOMALY, require_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, VersionNumber
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
@@ -62,9 +62,7 @@ def coverage_of(
     normal = ""
     if annotation_type == ANOMALY:
         normal = normal_class(project, annotation_type)
-        ids = [image_id for image_id, entry in entries.items() if entry is not None and entry.in_evaluation]
-        folders = {image_id: record.group for image_id, record in images.load(project_id).items()}
-        parts = part_groups(ids, folders, near, parts_were_used(project_dir, annotation_type, [number]))
+        parts = measured_parts(project_dir, annotation_type, [number], entries, images.load(project_id), near)
     return version_coverage(project_dir, annotation_type, number, entries, near, parts, normal, target)
 
 
@@ -72,7 +70,7 @@ def coverage_of(
 def model_coverage(
     project_id: str,
     annotation_type: str,
-    number: int,
+    number: VersionNumber,
     images: ImagesDep,
     labels: LabelsDep,
     target: Annotated[float | None, Query(gt=0, le=1)] = None,
@@ -99,7 +97,12 @@ def model_coverage(
 
 @router.put(TYPE_PATH + "/models/{number}/likely-level")
 def choose_likely_level(
-    project_id: str, annotation_type: str, number: int, body: LikelyIn, images: ImagesDep, labels: LabelsDep
+    project_id: str,
+    annotation_type: str,
+    number: VersionNumber,
+    body: LikelyIn,
+    images: ImagesDep,
+    labels: LabelsDep,
 ) -> dict[str, Any]:
     """Keep a level of the coverage curve as the Likely level of the version for the next round.
 
@@ -126,7 +129,7 @@ def choose_likely_level(
 
 @router.delete(TYPE_PATH + "/models/{number}/likely-level")
 def forget_likely_level(
-    project_id: str, annotation_type: str, number: int, images: ImagesDep
+    project_id: str, annotation_type: str, number: VersionNumber, images: ImagesDep
 ) -> dict[str, Any]:
     """Forget the chosen Likely level: the version goes back to its own level.
 

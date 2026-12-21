@@ -56,6 +56,8 @@ def test_the_notes_of_a_job_are_those_of_its_images(client, pid, ids):
 
 def test_bad_notes_are_refused(client, pid, ids):
     url = f"/api/projects/{pid}/types/detection/notes"
+    alone = client.get(url, params={"job": 1})
+    assert (alone.status_code, alone.json()["code"]) == (422, "invalid_request")  # a job needs its task
     assert client.post(url, json={"image": ids[0], "text": "  "}).json()["code"] == "note_empty"
     long = client.post(url, json={"image": ids[0], "text": "x" * (TEXT_MAX + 1)})
     assert long.status_code == 422 and long.json()["code"] == "note_too_long"

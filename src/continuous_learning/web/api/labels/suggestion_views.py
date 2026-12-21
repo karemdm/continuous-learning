@@ -227,7 +227,7 @@ def scope_pool(
         ``[(image_id, suggestions)]``.
 
     Raises:
-        TypeNotAvailable: if the type is not of boxes or of masks.
+        TypeNotAvailable: if the type is not of boxes, of polygons and masks, or of a class of the image.
         InvalidRequest: if ``job`` comes without ``task``.
     """
     require_scope_type(annotation_type)

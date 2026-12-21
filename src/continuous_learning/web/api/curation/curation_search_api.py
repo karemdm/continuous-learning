@@ -23,6 +23,7 @@ from continuous_learning.ml.search.text_job import submit_text_search
 from continuous_learning.ml.search.text_report import (
     DEFAULT_LIMIT,
     NO_IMAGES,
+    Backbone,
     choose_backbone,
     search,
     search_options,
@@ -99,6 +100,34 @@ def resolved(devices: DeviceProbe, device: str) -> str:
     return resolve_device(device, devices.get())
 
 
+def search_backbone(
+    images: Images,
+    components: Components,
+    devices: DeviceProbe,
+    project_id: str,
+    component: str | None,
+    variant: str | None,
+    device: str,
+) -> tuple[str, str, Backbone]:
+    """Resolve the device, the component and the backbone of a search.
+
+    Args:
+        images: the image store.
+        components: the catalogue.
+        devices: the device probe.
+        project_id: the project.
+        component: the component asked for (the default of the project when None).
+        variant: the variant asked for (the default of the device when None).
+        device: ``auto`` or a device id.
+
+    Returns:
+        The device id, the component id and the backbone.
+    """
+    chosen_device = resolved(devices, device)
+    name = chosen_component(images, components, project_id, component, chosen_device)
+    return chosen_device, name, choose_backbone(components, default_towers(), name, variant, chosen_device)
+
+
 @router.get("/projects/{project_id}/search/text/options")
 def text_search_options(
     project_id: str,
@@ -154,9 +183,7 @@ def text_search(
     """
     images.projects.get(project_id)
     checked_query(query)
-    chosen_device = resolved(devices, device)
-    name = chosen_component(images, components, project_id, component, chosen_device)
-    backbone = choose_backbone(components, default_towers(), name, variant, chosen_device)
+    _, _, backbone = search_backbone(images, components, devices, project_id, component, variant, device)
     return search(images, backbone, project_id, query, limit)
 
 
@@ -187,9 +214,9 @@ def start_text_search(
     """
     images.projects.get(project_id)
     checked_query(body.query)
-    chosen_device = resolved(devices, body.device)
-    name = chosen_component(images, components, project_id, body.component, chosen_device)
-    backbone = choose_backbone(components, default_towers(), name, body.variant, chosen_device)
+    chosen_device, name, backbone = search_backbone(
+        images, components, devices, project_id, body.component, body.variant, body.device
+    )
     answer = search(images, backbone, project_id, body.query, body.limit)
     if answer["ready"] or answer["reason"] == NO_IMAGES:
         return {**answer, "job": None}
