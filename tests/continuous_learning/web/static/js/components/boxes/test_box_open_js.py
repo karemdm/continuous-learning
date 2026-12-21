@@ -40,7 +40,7 @@ const s = {
   segmentKey: "label_segment.p1.detection",
   fillKey: "box_fill_p1",
   shaped: false,
-  signal: { aborted: false },
+  signal: new AbortController().signal,
   tasks: [],
   includeHeld: false,
   order: "default",

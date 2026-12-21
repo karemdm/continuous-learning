@@ -12,6 +12,7 @@ import { showToast } from "../../shell/toast.js";
 import { openBoxBatch } from "../box-batch.js";
 import { readCheckCounts } from "../label-check.js";
 import { readProjectSummary, readScopeSummary, syncJobFinish } from "../label-scope.js";
+import { showLabelEmpty } from "../label-empty.js";
 import { askConsent } from "../learn-consent.js";
 import { readLabelSummary, showSegment } from "../review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
@@ -22,9 +23,6 @@ import { SUMMARY_DELAY_MS } from "./box-state.js";
 /** The name the consent of the weights gives to each click-to-segment network (SAM 2.1 when the component is not here). */
 const SAM_NAMES = { mobilesam: "MobileSAM", samhq: "SAM-HQ" };
 
-/** The title of each empty state of the screen, by the key of its sentence. */
-const EMPTY_TITLES = { "ui.label.no_classes": "ui.label.no_classes_title", "ui.label.no_images": "ui.label.no_images_title", "ui.label.all_kept": "ui.label.all_kept_title" };
-
 /**
  * Show a sentence and a link instead of the screen.
  * @param {Object} s - the state of the screen (`createState`).
@@ -33,11 +31,7 @@ const EMPTY_TITLES = { "ui.label.no_classes": "ui.label.no_classes_title", "ui.l
  * @param {string} href - where the link goes.
  */
 export function showEmpty(s, textKey, linkKey, href) {
-  s.q("#label-empty-title").textContent = t(EMPTY_TITLES[textKey]);
-  s.q("#label-empty-text").textContent = t(textKey);
-  s.q("#label-empty-link").textContent = t(linkKey);
-  s.q("#label-empty-link").setAttribute("href", href);
-  s.q("#label-empty").hidden = false;
+  showLabelEmpty(s.root, s.signal, textKey, linkKey, href);
 }
 
 /**

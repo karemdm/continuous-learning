@@ -20,9 +20,9 @@ def test_data_and_label_empty_states_have_a_title_and_a_sentence():
     label = page[page.index('id="label-empty"') :]
     label = label[: label.index("</section>")]
     assert '<h2 id="label-empty-title">' in label
-    for path in (JS / "components" / "label" / "label-paint.js", JS / "components" / "boxes" / "box-data.js"):
+    for path in (JS / "components" / "label-empty.js",):
         text = path.read_text(encoding="utf-8")
-        assert '"#label-empty-title").textContent = t(EMPTY_TITLES[textKey])' in text
+        assert '#label-empty-title").textContent = t(EMPTY_TITLES[textKey])' in text
         assert '"ui.label.no_classes": "ui.label.no_classes_title"' in text
 
 
