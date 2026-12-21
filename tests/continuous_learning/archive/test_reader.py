@@ -4,8 +4,8 @@ import zipfile
 
 import pytest
 
-from continuous_learning.archive.manifest import ARCHIVE_FORMAT, ARCHIVE_FORMAT_VERSION, ArchiveEntry
 from continuous_learning.archive import reader
+from continuous_learning.archive.manifest import ARCHIVE_FORMAT, ARCHIVE_FORMAT_VERSION, ArchiveEntry
 from continuous_learning.archive.reader import (
     named_after_hash,
     read_manifest,
