@@ -13,10 +13,12 @@ Usage:
 
 import argparse
 import datetime
+import io
 import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import cast
 
 ROOT = Path(__file__).resolve().parents[2]
 FRAGMENTS = "changes"
@@ -245,6 +247,8 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
         0 on success, 1 when a fragment or the release is refused.
     """
     args = build_parser().parse_args(argv)
+    # redirected output is not in the console code page on Windows
+    cast(io.TextIOWrapper, sys.stdout).reconfigure(encoding="utf-8")
     try:
         print(run(args, root))
     except ChangelogError as error:
