@@ -290,6 +290,33 @@ return { first, again: calls.filter((c) => c[0] === "session.write").length };
 
 
 @needs_node
+def test_a_label_for_an_image_removed_elsewhere_leaves_the_list_with_the_whole_message():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+const note = document.createElement("p");
+note.setAttribute("id", "label-save");
+root.append(note);
+queue.remove = (id) => { const index = queue.indexOfId(id); queue.items.splice(index, 1); return { index,
+  wasCurrent: false }; };
+const error = Object.assign(new Error("gone"), { code: "image_not_found" });
+s.outcome = { status: "error", error };
+mod.assign(s, classes[0], "key");
+await tick();
+await tick();
+return { items: queue.items.map((item) => item.id), retry: s.retryLast ?? null, hidden: note.hidden,
+  toasts: toasts.querySelectorAll(".toast-message").length };
+""",
+    )
+
+    assert shown["items"] == ["i2"]
+    assert shown["retry"] is None
+    assert shown["hidden"] is True
+    assert shown["toasts"] == 1
+
+
+@needs_node
 def test_assign_over_a_class_someone_else_gave_says_what_was_replaced():
     toasts = dom_run(
         MODULE,
