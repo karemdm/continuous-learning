@@ -91,7 +91,7 @@ def test_the_new_project_dialog_ticks_no_type_and_enter_without_one_goes_to_the_
 
 
 @needs_node
-def test_deleting_a_project_shows_what_goes_and_asks_for_the_name():
+def test_deleting_a_project_asks_for_the_name_only_to_delete_it_for_good():
     shown = dom_run(
         MODULE,
         DIALOGS
@@ -101,13 +101,19 @@ def test_deleting_a_project_shows_what_goes_and_asks_for_the_name():
         const dialog = document.querySelector("dialog");
         const button = dialog.querySelector(".btn-danger");
         const input = dialog.querySelector("#delete-project-name");
-        const out = { impact: [...dialog.querySelectorAll("[data-impact]")].map((li) => li.dataset.impact), first: button.disabled,
+        const purge = dialog.querySelector("#delete-project-purge");
+        const out = { impact: [...dialog.querySelectorAll("[data-impact]")].map((li) => li.dataset.impact), first: [button.disabled, input.closest("[hidden]") !== null],
           label: dialog.querySelector('label[for="delete-project-name"]').textContent };
+        purge.checked = true;
+        purge.dispatchEvent(new Event("change"));
+        out.asked = [button.disabled, input.closest("[hidden]") !== null];
         type(input, "Dogs");
         out.wrong = button.disabled;
         type(input, " Cats ");
         out.right = button.disabled;
-        button.click();
+        purge.checked = false;
+        purge.dispatchEvent(new Event("change"));
+        enter(input);
         await tick();
         await tick();
         out.sent = requests.at(-1);
@@ -116,7 +122,8 @@ def test_deleting_a_project_shows_what_goes_and_asks_for_the_name():
         """,
     )
     assert shown["impact"] == ["images", "labels"]
-    assert shown["first"] is True and shown["wrong"] is True and shown["right"] is False
+    assert shown["first"][0] is False and shown["first"][1] is True
+    assert shown["asked"] == [True, False] and shown["wrong"] is True and shown["right"] is False
     assert shown["label"] == "ui.project.delete_type"
     assert shown["sent"] == ["DELETE", "/api/projects/p1", None] and shown["deleted"] == ["p1"]
 

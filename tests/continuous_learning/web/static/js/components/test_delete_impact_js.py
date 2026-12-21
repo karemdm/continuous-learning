@@ -42,6 +42,9 @@ def test_a_project_delete_stays_off_while_a_job_uses_it_even_with_the_name_typed
         + """
         const typeName = (value) => {
           const field = document.querySelector("#delete-project-name");
+          const purge = document.querySelector("#delete-project-purge");
+          purge.checked = true;
+          purge.dispatchEvent(new Event("change"));
           field.value = value;
           field.dispatchEvent(new Event("input"));
           return dialog().querySelector(".btn-danger").disabled;
