@@ -26,7 +26,7 @@ const make = () => {
   return {
     list, scroller, images, total: 500, drawn: { from: 0, to: 0 }, pages: new Map([[0, "done"]]),
     selected: new Set(), anchor: 0, activeIndex: 0, changed: () => {}, onOpen: (index) => opened.push(index),
-    clickOpens: false, signal: { aborted: false }, generation: 0, scope: { type: "detection" },
+    clickOpens: false, signal: liveSignal(), generation: 0, scope: { type: "detection" },
     classes: new Map(), filter: {}, projectId: "p1", newFrom: Infinity,
   };
 };

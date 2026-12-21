@@ -32,4 +32,5 @@ export const DEFAULT_ENGINE = "sam21";
 /** The opacity of the preview fill (the design asks 50 %). */
 export const PREVIEW_ALPHA = 0.5;
 
-export const ENDED = new Set(["done", "failed", "cancelled", "interrupted"]);
+/** The states of a job that has ended (an interrupted job is `failed` with the error code `interrupted`). */
+export const ENDED = new Set(["done", "failed", "cancelled"]);

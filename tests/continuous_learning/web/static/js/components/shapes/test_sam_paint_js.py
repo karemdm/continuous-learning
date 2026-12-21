@@ -38,7 +38,7 @@ const makeService = (over = {}) => ({
     log.prepares.push({ ids, consent, engine });
     return { ready: Object.fromEntries(ids.map((id) => [id, true])), encode_seconds: 3 };
   },
-  job: async () => ({ state: "done" }),
+  job: async () => jobOut({ state: "done" }),
   cancel: async (id) => { log.cancels.push(id); },
   decode: async (body) => {
     log.decodes.push(body);
@@ -165,12 +165,12 @@ def test_switching_the_engine_keeps_it_cancels_the_job_and_prepares_the_image_ag
     found = run("""
     const { readSetting } = await import(URLS.store);
     const s = ready(await build());
-    s.job = { id: "j3" };
+    s.job = jobOut({ id: "j3" });
     s.candidates = [{ area: 0.1 }];
     s.points = [{ point: [0.5, 0.5], positive: true }];
     s.service.prepare = async (ids, consent, engine) => {
       log.prepares.push({ ids, engine });
-      return { ready: { i1: false }, job: { id: "j4" } };
+      return { ready: { i1: false }, job: jobOut({ id: "j4" }) };
     };
     mod.setEngine(s, "mobilesam");
     return { engine: s.engine, kept: readSetting("sam_engine"), cancels: log.cancels, ready: s.ready.size,
@@ -410,11 +410,11 @@ def test_the_preview_is_hidden_without_a_candidate_or_when_the_tool_is_not_activ
 def test_the_pill_shows_while_the_image_is_prepared_with_its_text_and_cancel_button():
     found = run("""
     const s = await build();
-    s.imageId = "i1"; s.status = "preparing"; s.seconds = 7.6; s.job = { id: "j1", ahead: 0 };
+    s.imageId = "i1"; s.status = "preparing"; s.seconds = 7.6; s.job = jobOut({ id: "j1", ahead: 0 });
     mod.paint(s);
     const first = [s.pill.hidden, s.pillText.textContent, s.pillRuns.hidden, s.pillCancel.hidden,
       s.pillCancel.textContent];
-    s.job = { id: "j1", ahead: 3 };
+    s.job = jobOut({ id: "j1", ahead: 3 });
     mod.paint(s);
     const queued = [s.pillText.textContent, s.pillRuns.hidden];
     s.job = null;

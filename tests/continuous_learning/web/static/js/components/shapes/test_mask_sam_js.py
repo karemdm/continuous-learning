@@ -21,7 +21,8 @@ const makeHost = (over = {}) => ({
       log.prepares.push(ids);
       return { ready: Object.fromEntries(ids.map((id) => [id, true])) };
     },
-    job: async () => ({ state: "done" }), cancel: async () => {}, decode: async () => ({ candidates: [] }),
+    job: async () => jobOut({ state: "done" }), cancel: async () => {},
+    decode: async () => ({ candidates: [] }),
     outline: async () => ({ polygons: [] }), consent: async () => false, engines: async () => [], close() {},
   },
   currentClass: () => ({ id: "c1", name: "cat", color: "#ff0000" }),

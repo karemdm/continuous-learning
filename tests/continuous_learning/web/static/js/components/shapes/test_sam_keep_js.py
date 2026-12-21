@@ -39,7 +39,7 @@ const makeService = (over = {}) => ({
     log.prepares.push({ ids, consent, engine });
     return { ready: Object.fromEntries(ids.map((id) => [id, true])), encode_seconds: 3 };
   },
-  job: async () => ({ state: "done" }),
+  job: async () => jobOut({ state: "done" }),
   cancel: async (id) => { log.cancels.push(id); },
   decode: async (body) => {
     log.decodes.push(body);

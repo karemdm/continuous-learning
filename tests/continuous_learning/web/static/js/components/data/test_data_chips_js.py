@@ -28,7 +28,7 @@ for (const id of ["filters-chips", "filters-toggle", "filters-count", "data-load
 }
 const classes = [{ id: "c1", name: "cat" }, { id: "c2", name: "dog" }];
 const s = createState({ root, project: { id: "p1", name: "P", type: "classification", classes },
-  signal: { aborted: false } });
+  signal: liveSignal() });
 s.classes = classes;
 s.grid = { setScope: (q) => calls.push(["setScope", q]), reload: (f) => calls.push(["reload", f]),
   selectedImages: () => [] };

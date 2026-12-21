@@ -38,7 +38,7 @@ const makeService = (over = {}) => ({
     log.prepares.push({ ids, consent, engine });
     return { ready: Object.fromEntries(ids.map((id) => [id, true])), encode_seconds: 3 };
   },
-  job: async () => ({ state: "done" }),
+  job: async () => jobOut({ state: "done" }),
   cancel: async (id) => { log.cancels.push(id); },
   decode: async (body) => {
     log.decodes.push(body);
@@ -180,7 +180,7 @@ def test_a_new_image_resets_the_prompts_the_job_and_the_failure_and_prepares_it(
     found = run("""
     const s = ready(await build());
     s.points = [{ point: [0.5, 0.5], positive: true }];
-    s.job = { id: "j1" }; s.failure = "broken";
+    s.job = jobOut({ id: "j1" }); s.failure = "broken";
     mod.samStateApi(s).setImage("i2", "i3");
     await settle();
     return [s.imageId, s.nextId, s.points, s.job, s.failure, log.prepares.map((call) => call.ids),
@@ -194,11 +194,11 @@ def test_leaving_an_image_stops_its_encoder_unless_it_also_encodes_the_new_image
     found = run("""
     const s = ready(await build({}, "select"));
     const api = mod.samStateApi(s);
-    s.job = { id: "j1", state: "queued", params: { images: "i1" } };
+    s.job = jobOut({ id: "j1", state: "queued", params: { images: "i1" } });
     api.setImage("i0", null);
-    s.job = { id: "j2", state: "running", params: { images: "i0,i5" } };
+    s.job = jobOut({ id: "j2", state: "running", params: { images: "i0,i5" } });
     api.setImage("i5", null);
-    s.job = { id: "j3", state: "done", params: { images: "i5" } };
+    s.job = jobOut({ id: "j3", state: "done", params: { images: "i5" } });
     api.setImage("i6", null);
     await settle();
     return log.cancels;

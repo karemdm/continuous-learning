@@ -38,7 +38,7 @@ const makeService = (over = {}) => ({
     log.prepares.push({ ids, consent, engine });
     return { ready: Object.fromEntries(ids.map((id) => [id, true])), encode_seconds: 3 };
   },
-  job: async () => ({ state: "done" }),
+  job: async () => jobOut({ state: "done" }),
   cancel: async (id) => { log.cancels.push(id); },
   decode: async (body) => {
     log.decodes.push(body);
@@ -214,7 +214,7 @@ def test_the_retry_and_region_buttons_prepare_again_and_use_the_region():
 def test_the_pill_cancel_stops_the_job_and_its_activity_button_opens_the_activity_panel():
     found = run("""
     const s = await build();
-    s.imageId = "i1"; s.status = "preparing"; s.job = { id: "j9", ahead: 1 };
+    s.imageId = "i1"; s.status = "preparing"; s.job = jobOut({ id: "j9", ahead: 1 });
     mod.wireSamOptions(s);
     let opened = 0;
     const activity = document.createElement("button");

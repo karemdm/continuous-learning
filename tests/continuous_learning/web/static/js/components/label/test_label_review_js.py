@@ -38,7 +38,7 @@ const s = {
   base: "/api/projects/p1",
   project: { id: "p1", type: "detection" },
   scope: null,
-  signal: { aborted: false },
+  signal: liveSignal(),
   classIds: [],
   byId: new Map(),
   filter: { kind: "to_label" },

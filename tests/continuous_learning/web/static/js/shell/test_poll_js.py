@@ -185,3 +185,14 @@ return { posts, refused, asked, ended };
     assert seen["refused"] == 500
     assert seen["asked"]["cancel_requested"] is True
     assert seen["ended"] is None
+
+
+@needs_node
+def test_the_signal_helper_of_the_js_tests_gives_a_real_signal_that_is_not_aborted():
+    found = dom_run(
+        MODULE,
+        "const signal = liveSignal(); let heard = false;"
+        " signal.addEventListener('abort', () => { heard = true; });"
+        " return [signal.aborted, signal instanceof AbortSignal, heard];",
+    )
+    assert found == [False, True, False]

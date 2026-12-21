@@ -5,10 +5,12 @@ from functools import partial
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
 
 from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.core.job import Job
-from continuous_learning.web.api.system.jobs_api import job_out
+from continuous_learning.web.api.system.jobs_api import JobOut, ProgressOut, job_out
 from continuous_learning.web.app import create_app
 
 WAIT = 10
@@ -263,3 +265,10 @@ def test_a_queued_job_says_how_many_jobs_it_waits_for(client, scheduler):
     assert client.get(f"/api/jobs/{running.id}").json()["ahead"] == 0
     gate.set()
     assert poll(client, waiting.id, "done")["ahead"] == 0
+
+
+@needs_node
+def test_the_job_helper_of_the_js_tests_has_every_field_the_server_sends_and_no_other():
+    made = dom_run(("components", "shapes", "sam-config.js"), "return jobOut();")
+    assert set(made) == set(JobOut.model_fields)
+    assert set(made["progress"]) == set(ProgressOut.model_fields)
