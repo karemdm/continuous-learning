@@ -1,0 +1,1 @@
+- The top bar stays in view while the page scrolls.

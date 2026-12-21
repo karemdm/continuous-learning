@@ -149,6 +149,11 @@ a.menu-item { text-decoration: none; }
   background: var(--surface);
   border-block-end: 1px solid var(--border);
 }
+@media (min-width: 768px) {
+  /* the bar stays in view on a long page; the Label screen keeps its own header */
+  body:not([data-workspace]) .topbar { position: sticky; inset-block-start: 0; z-index: 20; }
+  body:not([data-workspace]) .table thead th { inset-block-start: 48px; }  /* table heads stop under the bar */
+}
 .breadcrumb { flex: 1; min-inline-size: 0; }
 .breadcrumb ol { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; font-size: var(--text-base); white-space: nowrap; }
 .crumb { display: flex; align-items: center; min-inline-size: 0; flex: 0 1 auto; color: var(--text-2); }
