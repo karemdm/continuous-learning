@@ -275,13 +275,14 @@ export function requestReview(projectId, review) {
 }
 
 /**
- * Open one image on the Label screen: its task, every image listed and that one selected.
+ * Open one image on the Label screen: the whole project, every image listed and that one selected. The task or job
+ * the person chose in Label is left as it is, so Label opens there again next time.
  * @param {string} projectId - the project.
- * @param {{id: string, task?: number|null}} image - the image.
+ * @param {{id: string}} image - the image.
  */
 export function openImageInLabel(projectId, image) {
   requestReview(projectId, { segment: null, level: null, includeReference: false, imageId: image.id });
-  window.location.hash = sectionHref("label", image.task ?? null);
+  window.location.hash = sectionHref("label");
 }
 
 /**

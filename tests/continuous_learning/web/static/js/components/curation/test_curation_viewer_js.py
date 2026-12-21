@@ -72,9 +72,7 @@ def test_open_in_label_asks_for_that_image_and_goes_to_the_label_screen():
         return {{ hash: location.hash, review: filter.takeRequestedReview("p1") }};
         """,
     )
-    assert "p1" in shown["hash"]
-    assert "label" in shown["hash"]
-    assert shown["hash"].endswith("3") or "task=3" in shown["hash"] or "/3" in shown["hash"]
+    assert shown["hash"].endswith("/p1/label")  # the whole project: the task chosen in Label stays as it is
     assert shown["review"]["imageId"] == "a"
     assert shown["review"]["includeReference"] is False
 

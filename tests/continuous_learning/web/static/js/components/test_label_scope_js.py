@@ -18,7 +18,7 @@ const asked = [];
 globalThis.fetch = async (url) => {
   const path = decodeURIComponent(String(url));
   asked.push(path);
-  const scope = path.includes("task=") ? { total_images: 3, labeled: 1, per_class: { c1: 1 }, references: 1 } : null;
+  const scope = path.includes("task=") ? { total_images: 3, labeled: globalThis.taskLabeled ?? 1, per_class: { c1: 1 }, references: 1 } : null;
   const body = { total_images: 20, labeled: 5, unlabeled: 15, per_class: { c1: 5 }, reference: { total: 6 }, scope };
   return { ok: true, status: 200, json: async () => body, headers: new Headers() };
 };
@@ -222,3 +222,27 @@ def test_finishing_a_job_saves_the_done_state_and_draws_the_strip_again():
     )
     assert shown["asked"] == [["/api/projects/p1/tasks/1/jobs/2", "PATCH", '{"state":"done"}']]
     assert shown["state"] == "done" and shown["painted"] == 1 and shown["toast"] is True
+
+
+@needs_node
+def test_label_without_a_scope_reopens_the_task_chosen_last_only_while_it_has_images_to_label():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        globalThis.location = { hash: "" };
+        localStorage.setItem("cl.label_scope_p1", "3");
+        const s = { project: { id: "p1", type: "detection" }, tasks: [{ id: 3 }], scope: null,
+                    base: "/api/projects/p1/types/detection", scopeMemory: "label_scope_p1" };
+        const open = (hash, asked = false) => { window.location.hash = hash; return mod.reopenScope(s, asked); };
+        const seen = [await open("#/p/p1/label"), await open("#/p/p1/label?segment=review"), await open("#/p/p1/label", true)];
+        globalThis.taskLabeled = 2;  // every image of the task is labeled
+        seen.push(await open("#/p/p1/label"));
+        s.scope = { task: 3, job: null };
+        seen.push(await open("#/p/p1/label/3"));
+        return { seen, kept: localStorage.getItem("cl.label_scope_p1") };
+        """,
+    )
+    # a link with a segment or an image, or a request of another page, counts on the whole project
+    assert shown["seen"] == [{"task": 3, "job": None}, None, None, None, None]
+    assert shown["kept"] == "3"  # opening an address with a task does not change the choice

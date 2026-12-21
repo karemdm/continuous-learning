@@ -6,8 +6,8 @@
 import { api, errorText } from "../../shell/api.js";
 import { sectionHref } from "../../shell/current-project.js";
 import { takeRequestedReview } from "../../shell/image-filter.js";
-import { readSetting, writeSetting } from "../../shell/store.js";
-import { formatScope, noWorkKey, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
+import { readSetting } from "../../shell/store.js";
+import { noWorkKey, readOpening, reopenScope, showLabelError } from "../label-scope.js";
 import { readScope } from "../label/label-screen.js";
 import { placeFromRoute } from "../label-place.js";
 import { askedFilter, segmentFilter } from "../review-scope.js";
@@ -27,20 +27,17 @@ export async function openScope(s) {
   } catch (error) {
     /* no tasks: the screen works on the whole project */
   }
-  if (s.scope === null) {
-    const remembered = parseScope(readSetting(s.scopeMemory));
-    if (remembered !== null && (await scopeExists(s.project.id, s.project.type, remembered, s.tasks))) {
-      window.location.replace(sectionHref("label", remembered.task, remembered.job));
-      return false;
-    }
-  } else {
-    writeSetting(s.scopeMemory, formatScope(s.scope));
+  const requested = takeRequestedReview(s.project.id);
+  const remembered = await reopenScope(s, requested !== null);
+  if (remembered !== null) {
+    window.location.replace(sectionHref("label", remembered.task, remembered.job));
+    return false;
   }
   if (s.signal.aborted) {
     return false;
   }
   // "Review these in Label" of Data, an Overview count, or the place kept in the address (Back, a reload)
-  s.asked = takeRequestedReview(s.project.id) ?? placeFromRoute(window.location.hash);
+  s.asked = requested ?? placeFromRoute(window.location.hash);
   s.includeHeld = Boolean(s.asked?.includeReference);
   try {
     if (s.scope) {
