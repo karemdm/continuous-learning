@@ -116,6 +116,30 @@ def test_a_refused_archive_changes_nothing(kit, tmp_path):
         assert projects.list_projects() == [] and store_files(workspace.root) == []
 
 
+def tamper_images(project_dir):
+    data = read(project_dir / "images.json")
+    entry = next(iter(data["images"].values()))
+    entry["ext"] = "/../../../secret.txt"
+    (project_dir / "images.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def tamper_card(project_dir):
+    card = read(project_dir / "models/m1/card.json")
+    card["artefact"]["files"] = ["../../../../secret.txt"]
+    (project_dir / "models/m1/card.json").write_text(json.dumps(card), encoding="utf-8")
+
+
+@pytest.mark.parametrize("tamper", [tamper_images, tamper_card])
+def test_an_archive_naming_files_outside_their_folders_is_refused(kit, tmp_path, tamper):
+    tamper(kit.project_dir)
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        with pytest.raises(ArchiveDamaged):
+            import_archive(projects, tmp_path / "a.zip", no_progress, never)
+        assert projects.list_projects() == []
+
+
 def test_a_newer_format_changes_nothing(kit, tmp_path):
     write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
     with zipfile.ZipFile(tmp_path / "a.zip") as source, zipfile.ZipFile(tmp_path / "new.zip", "w") as target:

@@ -1,3 +1,5 @@
+import pytest
+
 from continuous_learning.projects.image_records import ID_PATTERN, ImageRecord
 
 
@@ -10,3 +12,18 @@ def test_an_image_id_is_the_first_sixteen_hex_digits_of_the_hash():
 def test_record_round_trip():
     record = ImageRecord("a" * 16, "n.jpg", ("m.jpg",), ".jpg", "/x/n.jpg", 10, 4, 3, "t", "/x")
     assert ImageRecord.from_json(record.id, record.to_json()) == record
+
+
+@pytest.mark.parametrize(
+    ("image_id", "changes"),
+    [
+        ("a" * 16, {"ext": "/../../../secret.txt"}),
+        ("..\\..\\x", {}),
+        ("a" * 16, {"masks": [{"id": "a" * 16, "ext": "/../x.txt"}]}),
+        ("a" * 16, {"masks": [{"id": "../../x", "ext": ".png"}]}),
+    ],
+)
+def test_a_record_naming_a_file_outside_the_store_is_refused(image_id, changes):
+    record = ImageRecord("a" * 16, "n.jpg", (), ".jpg", "", 10, 4, 3, "t", "")
+    with pytest.raises(ValueError):
+        ImageRecord.from_json(image_id, {**record.to_json(), **changes})
