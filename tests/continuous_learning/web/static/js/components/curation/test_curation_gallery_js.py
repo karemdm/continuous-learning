@@ -153,3 +153,23 @@ def test_escape_in_the_gallery_clears_the_selection_and_goes_back_to_the_map_and
     assert shown["prevented"] is True
     assert shown["moves"] == ["closed", "cleared"]
     assert shown["open"] is False and shown["gone"] is None
+
+
+@needs_node
+def test_the_gallery_closes_when_the_address_changes_to_another_screen():
+    # Open in Label sets the address; the modal gallery is not part of the page, so it must close itself
+    shown = dom_run(
+        MODULE,
+        GALLERY
+        + """
+        const listeners = [];
+        window.addEventListener = (type, fn, options) => listeners.push({ type, fn, options });
+        const g = mod.openGallery(s, hooks, { kind: "cluster", id: 1 });
+        await tick();
+        const change = listeners.find((item) => item.type === "hashchange");
+        change.fn();
+        const inBody = document.body.contains(g.dialog);
+        return { open: g.dialog.open, inBody, stored: s.gallery, aborted: g.controller.signal.aborted };
+        """,
+    )
+    assert shown == {"open": False, "inBody": False, "stored": None, "aborted": True}
