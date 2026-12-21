@@ -3084,6 +3084,8 @@
   "ui.review.empty.include": "Include images kept to measure",
   "ui.review.empty.done": "All suggestions are reviewed. Images left to label: {count}.",
   "ui.review.empty.show_to_label": "Show To label",
+  "ui.review.empty.to_label_waiting": "No image is left to label. Suggestions to review: {count}.",
+  "ui.review.empty.show_review": "Show Suggestions to review",
   "ui.boxes.empty.held.title": "Nothing to label right now",
   "ui.boxes.empty.held.text.one": "The remaining image is kept to measure and stays hidden while you label.",
   "ui.boxes.empty.held.text.other": "The {count} remaining images are kept to measure and stay hidden while you label.",

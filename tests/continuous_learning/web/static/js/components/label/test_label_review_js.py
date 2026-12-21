@@ -347,3 +347,27 @@ return { none, asked: requests.filter((url) => url.includes("/suggestions/summar
         "title": "ui.boxbatch.class.title",
         "intro": "ui.boxbatch.class.intro",
     }
+
+
+@needs_node
+def test_waiting_suggestions_open_the_review_only_from_an_empty_list_to_label():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.filters = { set: log("filters.set") };
+s.order = "default";
+s.includeHeld = false;
+s.reviewFilter.state = () => ({ segment: "review", level: null, includeReference: false, order: "default" });
+const run = (kind, total, toReview) => {
+  calls.length = 0;
+  s.filter = { kind };
+  s.queue.state = () => ({ total });
+  s.review = { to_review: toReview };
+  return [mod.showWaitingSuggestions(s), calls.filter((c) => c[0] === "queue.reload").map((c) => c[1].kind)];
+};
+return [run("to_label", 0, 26), run("to_label", 3, 26), run("to_label", 0, 0), run("labeled", 0, 5)];
+""",
+    )
+    assert shown[0] == [True, ["review"]]
+    assert shown[1:] == [[False, []], [False, []], [False, []]]

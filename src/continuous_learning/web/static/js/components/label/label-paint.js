@@ -21,7 +21,7 @@ import { emptyList } from "../review-empty.js";
 import { accept, reject } from "./label-answer.js";
 import { isChecking, paintCheck, showCheckEnd } from "../label-check.js";
 import { goToJob, loadSuggestion, openSearch } from "./label-nav.js";
-import { checkVersion, chooseReview, readReview, refreshSummary } from "./label-review.js";
+import { checkVersion, chooseReview, readReview, refreshSummary, showWaitingSuggestions } from "./label-review.js";
 import { q } from "./label-state.js";
 
 /**
@@ -346,6 +346,7 @@ export async function showNewer(s, model) {
   s.reviewFilter.setCounts(s.review, s.loadedModel);
   paintLegend(s);
   checkVersion(s);
+  showWaitingSuggestions(s);
 }
 
 /**

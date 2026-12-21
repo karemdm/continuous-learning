@@ -59,6 +59,21 @@ export function chooseReview(s, next, keep = null) {
 }
 
 /**
+ * Open "Suggestions to review" when the list of images to label is empty while suggestions wait for an answer (a
+ * newer version just made them), so the person lands on them and not on an empty list.
+ * @param {Object} s - the state of the editor.
+ * @returns {boolean} true when the filter changed.
+ */
+export function showWaitingSuggestions(s) {
+  const toLabel = s.filter.kind === "to_label" || s.filter.kind === "unlabeled";
+  if (!toLabel || s.queue.state().total > 0 || (s.review?.to_review ?? 0) === 0) {
+    return false;
+  }
+  chooseReview(s, { segment: "review", level: null });
+  return true;
+}
+
+/**
  * Forget the rejections of a class on the image on screen (Info > Rejected > Forget), with Undo.
  * @param {Object} s - the state of the editor.
  * @param {string} classId - the class.
