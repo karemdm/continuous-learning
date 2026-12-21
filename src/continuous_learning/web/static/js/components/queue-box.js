@@ -86,7 +86,7 @@ function paintBox(s, box, image, index) {
   const boxes = !item && marked !== "to_label" ? image.boxes ?? 0 : null;
   box.classList.toggle("is-labeled", (item !== undefined && item !== null) || boxes !== null);
   box.classList.toggle("is-suggested", guess !== null);
-  box.classList.toggle("is-stale", !matchesStatus(s.filter, image.boxes ?? 0, Boolean(image.complete), image.absent ?? 0));  // no longer in this list: faded, not moved
+  box.classList.toggle("is-stale", !matchesStatus(s.filter, stateOf(image)));  // no longer in this list: faded, not moved
   box.style.setProperty("--c", item ? item.color : guessed ? guessed.color : "transparent");
   box.setAttribute("aria-label", describe(s, image, index));
   const mark = box.querySelector(".queue-mark");
@@ -201,13 +201,15 @@ export function patchImage(s, imageId, patch) {
  * Change the box count shown for an image of the strip (annotation types of boxes).
  * @param {Object} s - the state of the queue.
  * @param {string} imageId - the image id.
- * @param {{boxes: number, complete: boolean}} marks - how many boxes it has and whether it is complete.
+ * @param {{boxes: number, complete: boolean, status: ?string}} marks - how many boxes it has, whether it is complete
+ *   and its state as the server last saved it (none keeps the state the queue has).
  */
 export function setBoxes(s, imageId, marks) {
   const index = indexOfId(s, imageId);
   const image = itemAt(s, index);
-  if (image && (image.boxes !== marks.boxes || image.complete !== marks.complete)) {
-    patchImage(s, imageId, { boxes: marks.boxes, complete: marks.complete });
+  const status = marks.status ?? image?.status;
+  if (image && (image.boxes !== marks.boxes || image.complete !== marks.complete || image.status !== status)) {
+    patchImage(s, imageId, { boxes: marks.boxes, complete: marks.complete, status });
   }
 }
 

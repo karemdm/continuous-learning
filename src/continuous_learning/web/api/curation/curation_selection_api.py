@@ -93,7 +93,7 @@ def read_selection(
         [(item.id, entry) for item, entry in everything], measure, tasks.membership(project_id)
     )
     page = everything[body.offset : body.offset + body.limit]
-    items = listed_items(tasks, project_id, page, False, False, {})
+    items = listed_items(tasks, project_id, page, False, False, {}, annotation_type=kind)
     return SelectionOut(
         total=len(everything), offset=body.offset, limit=body.limit, items=items, summary=summary, ids=ids
     )

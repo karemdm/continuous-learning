@@ -510,6 +510,24 @@ def test_status_splits_the_images_of_boxes_into_four_states_that_add_up(client, 
     assert legacy == 2
 
 
+def test_every_image_and_label_of_boxes_carries_its_state_and_classification_none(client, pid, ids, boxes):
+    box = {"class_id": "c003", "bbox": [0.1, 0.1, 0.4, 0.4]}
+    written = [
+        client.put(f"{boxes}/{ids[0]}/boxes", json={"rev": 0, "boxes": [box], "complete": True}).json(),
+        client.put(f"{boxes}/{ids[1]}/boxes", json={"rev": 0, "boxes": [], "complete": True}).json(),
+        client.put(f"{boxes}/{ids[2]}/boxes", json={"rev": 0, "boxes": [], "absent": ["c004"]}).json(),
+    ]
+    assert [out["status"] for out in written] == ["complete", "no_object", "in_progress"]
+    assert client.get(f"{boxes}/{ids[3]}").json()["status"] == "to_label"
+    url = f"/api/projects/{pid}/images"
+    items = client.get(url, params={"type": "detection"}).json()["items"]
+    states = {item["id"]: item["status"] for item in items}
+    assert [states[image] for image in ids[:4]] == ["complete", "no_object", "in_progress", "to_label"]
+    assert {item["status"] for item in client.get(url).json()["items"]} == {None}  # classification
+    label = client.get(f"/api/projects/{pid}/types/classification/labels/{ids[0]}").json()
+    assert label["status"] is None
+
+
 def test_status_is_refused_for_classification_and_for_an_unknown_state(client, pid, ids, boxes):
     url = f"/api/projects/{pid}/images"
     wrong = client.get(url, params={"status": "complete"})

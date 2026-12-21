@@ -4,6 +4,8 @@ from collections.abc import Iterable, Mapping
 from typing import cast
 
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.labeling.boxes.status import box_status
+from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import has_suggestion, shows_suggestion
 from continuous_learning.labeling.labels import Labels
@@ -30,6 +32,7 @@ def image_out(
     include_reference: bool = False,
     reasons: Mapping[str, str | None] | None = None,
     image_state: str = IMAGE_ACTIVE,
+    annotation_type: str | None = None,
 ) -> ImageOut:
     """Turn an image of the domain into its JSON shape.
 
@@ -42,6 +45,7 @@ def image_out(
             empty ``suggestion``: no class and no level, so the measure stays blind); by default it has none.
         reasons: the reason of each image in a most useful order; an image kept to measure never gets one.
         image_state: ``active`` or ``excluded``.
+        annotation_type: the annotation type of the entry; a type of boxes or shapes gives the ``status``.
 
     Returns:
         The response model.
@@ -76,6 +80,7 @@ def image_out(
         masks=len(record.masks),
         complete=entry is not None and entry.complete,
         absent=0 if entry is None else len(entry.absent),
+        status=box_status(entry) if annotation_type in OBJECT_TYPES else None,
         reference=reference,
         label=label,
         suggestion=suggestion,
@@ -185,6 +190,7 @@ def listed_items(
     include_reference: bool,
     reasons: Mapping[str, str | None],
     image_state: str = IMAGE_ACTIVE,
+    annotation_type: str | None = None,
 ) -> list[ImageOut]:
     """Turn a page of images and their label entries into the items of a list.
 
@@ -196,6 +202,7 @@ def listed_items(
         include_reference: whether the images held back by the reference rule are included.
         reasons: the reason of each image in the most useful order.
         image_state: ``active`` or ``excluded`` (the state of every image of the page).
+        annotation_type: the annotation type of the entries (a type of boxes or shapes gives each ``status``).
 
     Returns:
         The items.
@@ -203,7 +210,14 @@ def listed_items(
     member = tasks.membership(project_id)
     return [
         image_out(
-            record, entry, member.get(record.id), show_reference, include_reference, reasons, image_state
+            record,
+            entry,
+            member.get(record.id),
+            show_reference,
+            include_reference,
+            reasons,
+            image_state,
+            annotation_type,
         )
         for record, entry in page
     ]

@@ -1,11 +1,10 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
 
 
 @needs_node
 def test_the_marks_of_an_image_say_what_the_type_draws_and_the_overlay_keeps_the_ratio():
-    expression = (
-        '[stateText({boxes: 2, complete: true}, (key) => "say:" + key), stateText({boxes: 0}, () => "x")]'
-    )
+    expression = '[stateText({boxes: 2, complete: true, status: "complete"}, (key) => "say:" + key), stateText({boxes: 0}, () => "x")]'
     said, empty = node_json(("components", "status-mark.js"), "stateText", expression)
     assert said == "say:ui.boxes.count, say:ui.status.complete" and empty == ""
     sizes = node_json(
@@ -26,7 +25,7 @@ def test_the_mark_of_a_thumbnail_says_its_state_what_it_means_and_the_count():
     none, done, empty = node_json(
         ("components", "status-mark.js"),
         "stateHint",
-        f"[stateHint({{boxes: 0, complete: true}}, {say}), stateHint({{boxes: 2, complete: true}}, {say}),"
+        f"[stateHint({{boxes: 0, complete: true, status: 'no_object'}}, {say}), stateHint({{boxes: 2, complete: true, status: 'complete'}}, {say}),"
         f" stateHint({{boxes: 0}}, {say})]",
     )
     assert none == "ui.status.mark(ui.status.no_object|ui.status.hint.no_object|ui.boxes.count(0))"

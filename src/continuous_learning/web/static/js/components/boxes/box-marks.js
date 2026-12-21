@@ -39,7 +39,7 @@ export function changeMarks(s, change) {
   recount(s, state, next);
   uncheck(s, image.id);
   s.session.change(image.id, next);
-  s.queue.setBoxes(image.id, { boxes: next.boxes.length, complete: next.complete });
+  s.queue.setBoxes(image.id, { boxes: next.boxes.length, complete: next.complete, status: next.status });
   paintShapes(s);
   paintCurrent(s);
   return true;
@@ -190,7 +190,7 @@ export function undoOn(s, imageId) {
   if (state === null) {
     return;
   }
-  s.queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete });
+  s.queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete, status: state.status });
   const index = s.queue.indexOfId(imageId);
   if (index !== -1) {
     s.queue.select(index);  // showImage draws the state kept in the session
@@ -282,7 +282,7 @@ export function travel(s, back) {
   }
   uncheck(s, image.id);
   s.editor.setBoxes(state.boxes, s.session.seen(image.id));
-  s.queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete });
+  s.queue.setBoxes(image.id, { boxes: state.boxes.length, complete: state.complete, status: state.status });
   paintShapes(s);
   paintCurrent(s);
   announce(s, t(back ? "ui.label.undo.done" : "ui.boxes.redo_done"));
@@ -341,7 +341,7 @@ export function changed(s, boxes, kind) {
   recount(s, state, { ...state, boxes, absent });
   uncheck(s, image.id);
   s.session.change(image.id, { ...state, boxes, absent });
-  s.queue.setBoxes(image.id, { boxes: boxes.length, complete: state.complete });
+  s.queue.setBoxes(image.id, { boxes: boxes.length, complete: state.complete, status: state.status });
   noteSource(s, image, boxes.length);
   leftMeasure(s, image.id, boxes.length);
   if (kind === "add") {
@@ -376,7 +376,7 @@ export function saved(s, imageId, state) {
   if (uncheck(s, imageId) && s.queue.current()?.id === imageId) {
     paintCurrent(s);  // a change that did not pass the editor (an answer, an undo from a toast)
   }
-  s.queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete });
+  s.queue.setBoxes(imageId, { boxes: state.boxes.length, complete: state.complete, status: state.status });
   leftMeasure(s, imageId, state.boxes.length);
   if (s.queue.current()?.id === imageId) {
     noteSource(s, s.queue.current(), state.boxes.length);  // an accepted suggestion gives boxes too

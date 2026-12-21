@@ -265,7 +265,7 @@ def list_images(
     offset = start_of(read, paging)
     total, page = read(offset, paging.limit)
     shown = (review.show_reference, review.include_reference)
-    items = listed_items(tasks, project_id, page, *shown, reasons, image_state)
+    items = listed_items(tasks, project_id, page, *shown, reasons, image_state, annotation_type)
     marked.fill(project_id, annotation_type, items)
     order = OrderOut(ready=kept is not None, model=number) if useful else None
     return ImageListOut(total=total, offset=offset, limit=paging.limit, items=items, order=order)

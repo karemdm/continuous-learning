@@ -14,7 +14,7 @@ WORDS = json.dumps({key: text for key, text in texts("en").items() if key.starts
 
 SETUP = """
 const classes = new Map([["c1", { id: "c1", name: "cat", color: "#f00" }]]);
-const image = { id: "i1", name: "cat.jpg", boxes: 2, complete: false };
+const image = { id: "i1", name: "cat.jpg", boxes: 2, complete: false, status: "in_progress" };
 """
 
 

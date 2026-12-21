@@ -94,6 +94,8 @@ class LabelOut(BaseModel):
 
     ``rejected`` lists the classes a person rejected as its suggestion, oldest first (a forgotten one has
     ``forgotten_at``); the next suggestion skips the others. In a type of boxes it lists the rejected boxes.
+    ``status`` is the state of the image in a type of boxes or shapes (``labeling/boxes/status.py``); null
+    in the other types.
     """
 
     image_id: str
@@ -109,6 +111,7 @@ class LabelOut(BaseModel):
     has_reference: bool = False
     complete: bool = False
     absent: list[str] = []
+    status: str | None = None
     history: list[dict[str, Any]] = []
     rejected: list[RejectionOut] = []
 
