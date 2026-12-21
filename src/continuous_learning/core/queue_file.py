@@ -16,6 +16,7 @@ from continuous_learning.core.job import (
     CANCELLED,
     FAILED,
     FINISHED_STATES,
+    INTERRUPTED,
     QUEUED,
     RUNNING,
     Job,
@@ -29,7 +30,6 @@ LOGGER = logging.getLogger(__name__)
 FORMAT_VERSION = 1
 QUEUE_FILE = "queue.json"
 DAMAGED_FILE = "queue.damaged.json"
-INTERRUPTED = "interrupted"
 RETAIN = 200  # finished jobs kept in the history
 
 

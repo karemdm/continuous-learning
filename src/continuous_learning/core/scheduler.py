@@ -13,7 +13,9 @@ State of a job: ``queued -> running -> done | failed | cancelled``.
 
 - Cancelling a queued job takes effect at once. Cancelling a running job only asks: the job stops at its next
   check of ``context.cancelled()`` and then ends as ``cancelled``, with whatever result it returned. A job
-  whose last check came before the request ends as ``done``: it was not stopped.
+  whose last check came before the request ends as ``done``: it was not stopped. A stop because the app closes
+  is no cancel by a person: the job goes back to the queue if it can resume, else it ends ``failed`` with the
+  code ``interrupted``, as after a crash.
 - An error inside a job ends it as ``failed`` with the code and params of the ``AppError``; any other
   exception is logged and becomes the code ``unknown``. A traceback never reaches the API.
 - The queue is written to ``<workspace>/queue.json`` on every state change and, while a job runs, at most
@@ -39,6 +41,7 @@ from continuous_learning.core.job import (
     ACTIVE_STATES,
     CANCELLED,
     FINISHED_STATES,
+    INTERRUPTED,
     QUEUED,
     RUNNING,
     Job,
@@ -56,7 +59,7 @@ from continuous_learning.core.job_entry import (
     record_step,
 )
 from continuous_learning.core.logs import CURRENT_JOB
-from continuous_learning.core.queue_file import INTERRUPTED, QUEUE_FILE, prune, read_queue, write_queue
+from continuous_learning.core.queue_file import QUEUE_FILE, prune, read_queue, write_queue
 from continuous_learning.core.restart import Remakes, Resume
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.core.workspace import Workspace

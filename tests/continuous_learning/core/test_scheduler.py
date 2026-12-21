@@ -430,10 +430,11 @@ def test_shutdown_asks_the_running_job_to_stop_and_waits_for_it(workspace):
     assert started.wait(WAIT)
     waiting = scheduler.submit("demo", quick)
     scheduler.shutdown()
-    assert scheduler.get(running.id).state == "cancelled"
+    stopped = scheduler.get(running.id)  # the app closing is no cancel by a person: it reads as after a crash
+    assert (stopped.state, stopped.error_code, stopped.cancel_requested) == ("failed", "interrupted", False)
     assert scheduler.get(waiting.id).state == "queued"  # it never ran
     states = {item["id"]: item["state"] for item in queue_file(workspace)["jobs"]}
-    assert states == {running.id: "cancelled", waiting.id: "queued"}
+    assert states == {running.id: "failed", waiting.id: "queued"}
     restarted = Scheduler(workspace)
     assert restarted.get(waiting.id).error_code == "interrupted"
 
@@ -472,14 +473,14 @@ def test_shutdown_waits_for_all_the_lanes_within_one_deadline(workspace):
         scheduler.shutdown()
 
 
-def test_a_stop_request_cancels_the_running_job_before_anyone_waits(workspace):
+def test_a_stop_request_interrupts_the_running_job_before_anyone_waits(workspace):
     scheduler = Scheduler(workspace)
     scheduler.start()
     started = threading.Event()
     job = scheduler.submit("demo", partial(spin, started))
     assert started.wait(WAIT)
     scheduler.request_stop()
-    assert scheduler.wait(job.id, WAIT).state == "cancelled"
+    assert scheduler.wait(job.id, WAIT).error_code == "interrupted"
     scheduler.shutdown(deadline=time.monotonic())
 
 

@@ -13,6 +13,7 @@ RUNNING = "running"
 DONE = "done"
 FAILED = "failed"
 CANCELLED = "cancelled"
+INTERRUPTED = "interrupted"  # the error of a job the app stopped (or lost) before it could finish
 ACTIVE_STATES: tuple[str, ...] = (QUEUED, RUNNING)
 FINISHED_STATES: tuple[str, ...] = (DONE, FAILED, CANCELLED)
 
