@@ -259,6 +259,7 @@
   "ui.projects.col.updated": "Atualizado",
   "ui.projects.col.actions": "Ações",
   "ui.projects.no_match": "Nenhum projeto corresponde a “{query}”.",
+  "ui.projects.no_images_yet": "Sem imagens",
   "ui.projects.tile_meta_split.one": "{images} imagem · {summary}",
   "ui.projects.tile_meta_split.other": "{images} imagens · {summary}",
   "ui.settings.api": "Para desenvolvedores",
