@@ -36,9 +36,9 @@ export function noteInput(id, onEnter) {
  *   of the reason; resolves to true when saved.
  * @param {Function} [options.describe] - gives the text of a flag (by default "Flagged: note").
  * @param {boolean} [options.withNote=true] - offer the box of a note; false: Flag alone.
- * @returns {{element: HTMLElement, show: Function, focus: Function}} the row; `show(image)` draws the flag of an
- *   image (the typed note stays while the same image is shown again) and `focus()` puts the focus on the note box,
- *   or on Unflag when the image is flagged.
+ * @returns {{element: HTMLElement, show: Function, focus: Function, refresh: Function}} the row; `show(image)` draws
+ *   the flag of an image (the typed note stays while the same image is shown again), `focus()` puts the focus on
+ *   the note box, or on Unflag when the image is flagged, and `refresh()` writes the texts again (language).
  */
 export function createFlagRow({ id, save, describe = flagTitle, withNote = true }) {
   const v = { image: null, describe, withNote };
@@ -57,7 +57,17 @@ export function createFlagRow({ id, save, describe = flagTitle, withNote = true 
     element: v.element,
     show: (image) => showFlagRow(v, image),
     focus: () => entry(v).focus(),
+    refresh: () => retextFlagRow(v),
   };
+}
+
+/**
+ * Write the texts of the row again after a change of the language.
+ * @param {Object} v - the row (its image and parts).
+ */
+function retextFlagRow(v) {
+  v.element.setAttribute("aria-label", t("ui.flags.title"));
+  paintFlagRow(v);
 }
 
 /**

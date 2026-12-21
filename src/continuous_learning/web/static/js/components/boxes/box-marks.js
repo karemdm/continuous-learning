@@ -330,8 +330,10 @@ export function recount(s, before, after) {
  * @param {Object} s - the state of the screen (`createState`).
  * @param {Object[]} boxes - the boxes now.
  * @param {string} kind - what changed (`add`, `move`, `resize`, `delete`, `class`).
+ * @param {boolean} [keyed=false] - true for a press of the arrow keys: a run of them on the same objects is one
+ *   undo step.
  */
-export function changed(s, boxes, kind) {
+export function changed(s, boxes, kind, keyed = false) {
   s.shapes.setAllHidden(false);  // a new or changed box is never drawn out of sight
   const image = s.queue.current();
   const state = image ? s.session.state(image.id) : null;
@@ -347,7 +349,7 @@ export function changed(s, boxes, kind) {
   const next = { ...state, boxes, absent, complete: state.complete && !emptied };
   recount(s, state, next);
   uncheck(s, image.id);
-  s.session.change(image.id, next);
+  s.session.change(image.id, next, keyed ? `${kind}:${s.editor.selectedIds().join(",")}` : null);
   s.queue.setBoxes(image.id, { boxes: boxes.length, complete: next.complete, status: state.status });
   noteSource(s, image, boxes.length);
   leftMeasure(s, image.id, boxes.length);

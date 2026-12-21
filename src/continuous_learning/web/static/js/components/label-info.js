@@ -244,6 +244,16 @@ function update(s, next) {
 }
 
 /**
+ * Write every text of the panel again after a change of the language, the flag and tag sections included.
+ * @param {Object} s - the state of the panel.
+ */
+function retext(s) {
+  paint(s);
+  s.flag?.refresh?.();
+  s.tags?.refresh?.();
+}
+
+/**
  * Put the focus on the Forget button of a class, else on the next one, else on the heading of the section.
  * @param {Object} s - the state of the panel.
  * @param {number} index - the place of the row that was forgotten.
@@ -268,7 +278,7 @@ export function createLabelInfo({ onForget = null, tags = null, flag = null, not
   return {
     element: s.element,
     update: (next) => update(s, next),
-    refresh: () => paint(s),
+    refresh: () => retext(s),
     focusRejected: (index) => focusRejected(s, index),
   };
 }

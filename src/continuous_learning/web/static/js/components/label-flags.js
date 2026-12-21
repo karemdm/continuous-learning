@@ -74,8 +74,9 @@ function showFlag(parts, image) {
  * Make the flag section of the Info tab and its badge above the image.
  * @param {Object} s - the state of the screen (`project` and, once built, `queue`).
  * @param {HTMLElement} badge - the badge beside the name of the image (`#label-flag-badge`).
- * @returns {{element: HTMLElement, show: Function, focus: Function}} the section; `show(image)` draws the flag of
- *   the image on screen (null for none) and its badge, `focus()` puts the focus on the note box or on Unflag.
+ * @returns {{element: HTMLElement, show: Function, focus: Function, refresh: Function}} the section; `show(image)`
+ *   draws the flag of the image on screen (null for none) and its badge, `focus()` puts the focus on the note box or
+ *   on Unflag, and `refresh()` writes its texts again after a change of the language.
  */
 export function labelFlagSection(s, badge) {
   const parts = { badge };
@@ -91,6 +92,7 @@ export function labelFlagSection(s, badge) {
   parts.element = el("div", { class: "label-flag" }, parts.row.element);
   section.element = parts.element;
   section.focus = parts.row.focus;
+  section.refresh = parts.row.refresh;
   return section;
 }
 

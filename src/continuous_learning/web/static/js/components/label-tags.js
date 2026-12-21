@@ -41,13 +41,28 @@ export function filterByTags(s, scope, chosen) {
 /**
  * Make the tag section of the Info tab.
  * @param {Object} s - the state of the screen.
- * @returns {{element: HTMLElement, show: Function}} the section; `show(image)` draws the tags of the image on
- *   screen (null for none).
+ * @returns {{element: HTMLElement, show: Function, refresh: Function}} the section; `show(image)` draws the tags of
+ *   the image on screen (null for none) and `refresh()` writes its texts again after a change of the language.
  */
 export function labelTagSection(s) {
   const editor = createTagEditor({ projectId: s.project.id, onChange: (change) => onTagChange(s, change) });
-  const element = el("section", { class: "label-tags", "aria-labelledby": "label-tags-title" }, el("h3", { class: "label-history-title", id: "label-tags-title", text: t("ui.tags.title") }), editor.element);
-  return { element, show: (image) => editor.show(image ? [image] : []) };
+  const title = el("h3", { class: "label-history-title", id: "label-tags-title", text: t("ui.tags.title") });
+  const element = el("section", { class: "label-tags", "aria-labelledby": "label-tags-title" }, title, editor.element);
+  return {
+    element,
+    show: (image) => editor.show(image ? [image] : []),
+    refresh: () => retextTags(title, editor),
+  };
+}
+
+/**
+ * Write the texts of the tag section again after a change of the language.
+ * @param {HTMLElement} title - the heading of the section.
+ * @param {{refresh: Function}} editor - the tag editor.
+ */
+function retextTags(title, editor) {
+  title.textContent = t("ui.tags.title");
+  editor.refresh();
 }
 
 /**

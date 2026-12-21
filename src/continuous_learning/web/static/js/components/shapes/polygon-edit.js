@@ -33,8 +33,9 @@ import { drawDraft, drawHandles, paintHud, render, showSnap } from "./polygon-vi
  * @param {Object} s - the state of the editor.
  * @param {Object[]} next - the shapes.
  * @param {string} kind - what changed.
+ * @param {boolean} [keyed=false] - true for a press of the arrow keys: the screen joins a run of them in one undo step.
  */
-export function commit(s, next, kind) {
+export function commit(s, next, kind, keyed = false) {
   const before = new Map(s.shapes.map((shape) => [shape.id, shape]));
   // a polygon the person edited no longer follows the outline traced from its mask: Simplify goes
   s.shapes = next.map((shape) => (shape.outline && kind !== "simplify" && before.has(shape.id) && before.get(shape.id).points !== shape.points ? { ...shape, outline: undefined } : shape));
@@ -42,7 +43,7 @@ export function commit(s, next, kind) {
     s.taken.add(shape.id);
   }
   render(s);
-  s.onCommit(s.shapes.map((shape) => copy(s, shape)), kind);
+  s.onCommit(s.shapes.map((shape) => copy(s, shape)), kind, keyed);
 }
 
 /**
@@ -393,9 +394,10 @@ export function simplifySelected(s, tolerance) {
  * @param {Object} polygon - the selected polygon.
  * @param {number[][][]} rings - its new rings.
  * @param {string} kind - what changed.
+ * @param {boolean} [keyed=false] - true for a press of the arrow keys.
  */
-export function changeRings(s, polygon, rings, kind) {
-  commit(s, s.shapes.map((shape) => (shape.id === polygon.id ? withRings(shape, rings) : shape)), kind);
+export function changeRings(s, polygon, rings, kind, keyed = false) {
+  commit(s, s.shapes.map((shape) => (shape.id === polygon.id ? withRings(shape, rings) : shape)), kind, keyed);
 }
 
 /**

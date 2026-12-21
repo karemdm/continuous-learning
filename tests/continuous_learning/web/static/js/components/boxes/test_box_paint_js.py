@@ -271,6 +271,7 @@ def test_the_complete_button_follows_whether_the_image_is_marked_complete():
           complete.classList.contains("btn-primary"),
           complete.classList.contains("btn-secondary"),
           complete.querySelector(".label-long").textContent,
+          complete.title,
         ];
         mod.paintButtons(withButtons([{ id: "b1" }], { complete: false }));
         const open = read();
@@ -280,8 +281,9 @@ def test_the_complete_button_follows_whether_the_image_is_marked_complete():
         return { open, done, unknown: complete.disabled };
         """,
     )
-    assert shown["open"] == [False, "false", True, False, "ui.boxes.complete.mark"]
-    assert shown["done"] == [False, "true", False, True, "ui.boxes.complete.undo"]
+    mark = "ui.boxes.complete.mark"
+    assert shown["open"] == [False, "false", True, False, mark, "ui.boxes.complete.hint"]
+    assert shown["done"] == [False, "true", False, True, mark, "ui.boxes.complete.hint_done"]
     assert shown["unknown"] is True
 
 

@@ -257,6 +257,7 @@
 @container (max-width: 900px) {
   .current-how { display: none; }
   .current-how.current-first, .current-how.current-editing, .current-how.current-selected { display: inline; }
+  .current-how.current-new { display: inline-flex; align-items: center; gap: var(--space-1_5); }
 }
 /* in the Correct state the keys matter more than accepting in bulk: the hint takes the room of the two buttons */
 .label-current:has(.current-editing) > .threshold-actions { display: none; }

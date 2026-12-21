@@ -367,9 +367,9 @@ export function pointsApi(s) {
       const ry = dy / s.size.height;
       if (s.picked.size > 0) {
         const keys = [...s.picked].map(readVertexKey);
-        changeRings(s, polygon, ringsOf(polygon).map((ring, at) => moveVertices(ring, keys.filter(([r]) => r === at).map(([, i]) => i), rx, ry)), "point");
+        changeRings(s, polygon, ringsOf(polygon).map((ring, at) => moveVertices(ring, keys.filter(([r]) => r === at).map(([, i]) => i), rx, ry)), "point", true);
       } else {
-        changeRings(s, polygon, moveRings(ringsOf(polygon), rx, ry), "move");
+        changeRings(s, polygon, moveRings(ringsOf(polygon), rx, ry), "move", true);
       }
       return true;
     },

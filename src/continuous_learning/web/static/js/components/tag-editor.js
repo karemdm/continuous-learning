@@ -42,8 +42,9 @@ export function countTags(images) {
  * @param {string} options.projectId - the project.
  * @param {Function} options.onChange - called with each change (`{kind: "add"|"remove"|"rename", ids?, name,
  *   to?}`) once the server took it, after the images given to `show` have it.
- * @returns {{element: HTMLElement, show: Function, focus: Function}} the editor, `show(images)` (draw the tags
- *   of these images; they are changed in place) and `focus()` (put the focus in the box to add a tag).
+ * @returns {{element: HTMLElement, show: Function, focus: Function, refresh: Function}} the editor, `show(images)`
+ *   (draw the tags of these images; they are changed in place), `focus()` (put the focus in the box to add a tag) and
+ *   `refresh()` (write the texts again after a change of the language).
  */
 export function createTagEditor({ projectId, onChange }) {
   editors += 1;
@@ -53,15 +54,29 @@ export function createTagEditor({ projectId, onChange }) {
   s.input = el("input", { class: "input tag-input", id: `${id}-input`, maxlength: String(TAG_MAX), autocomplete: "off", list: `${id}-known`, placeholder: t("ui.tags.placeholder") });
   s.known = el("datalist", { id: `${id}-known` });
   s.error = el("p", { class: "field-error", role: "alert" });
-  const add = el("button", { type: "submit", class: "btn btn-secondary btn-sm" }, icon("plus"), el("span", { text: t("ui.tags.add") }));
-  const form = el("form", { class: "tag-add" }, el("label", { class: "field-label", for: s.input.id, text: t("ui.tags.add_label") }), el("div", { class: "tag-add-row" }, s.input, add), s.known);
+  s.addText = el("span", { text: t("ui.tags.add") });
+  s.addLabel = el("label", { class: "field-label", for: s.input.id, text: t("ui.tags.add_label") });
+  const add = el("button", { type: "submit", class: "btn btn-secondary btn-sm" }, icon("plus"), s.addText);
+  const form = el("form", { class: "tag-add" }, s.addLabel, el("div", { class: "tag-add-row" }, s.input, add), s.known);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     submitAdd(s);
   });
   s.input.addEventListener("keydown", (event) => clearOnEscape(event, s.input));
   const element = el("div", { class: "tag-editor" }, s.list, form, s.error);
-  return { element, show: (images) => show(s, images), focus: () => s.input.focus() };
+  return { element, show: (images) => show(s, images), focus: () => s.input.focus(), refresh: () => refresh(s) };
+}
+
+/**
+ * Write the texts again after a change of the language, and draw the chips again.
+ * @param {Object} s - the state of the editor.
+ */
+function refresh(s) {
+  s.list.setAttribute("aria-label", t("ui.tags.title"));
+  s.input.placeholder = t("ui.tags.placeholder");
+  s.addText.textContent = t("ui.tags.add");
+  s.addLabel.textContent = t("ui.tags.add_label");
+  paint(s);
 }
 
 /**

@@ -217,7 +217,7 @@ function nudge(s, dx, dy) {
     return false;
   }
   const [mx, my] = groupShift(moving.map((box) => box.bbox), dx / s.size.width, dy / s.size.height);
-  commit(s, s.boxes.map((item) => (s.group.has(item.id) ? { ...item, bbox: shiftBox(item.bbox, mx, my) } : item)), "move");
+  commit(s, s.boxes.map((item) => (s.group.has(item.id) ? { ...item, bbox: shiftBox(item.bbox, mx, my) } : item)), "move", true);
   return true;
 }
 
@@ -234,7 +234,7 @@ function resizeBy(s, dw, dh) {
     return false;
   }
   const bbox = resizeBox(box.bbox, "se", dw / s.size.width, dh / s.size.height, minW(s), minH(s));
-  commit(s, s.boxes.map((item) => (item.id === box.id ? { ...item, bbox } : item)), "resize");
+  commit(s, s.boxes.map((item) => (item.id === box.id ? { ...item, bbox } : item)), "resize", true);
   return true;
 }
 
@@ -449,14 +449,15 @@ export const EDITOR_API = {
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @param {Object[]} next - the boxes.
  * @param {string} kind - what changed.
+ * @param {boolean} [keyed=false] - true for a press of the arrow keys: the screen joins a run of them in one undo step.
  */
-export function commit(s, next, kind) {
+export function commit(s, next, kind, keyed = false) {
   s.boxes = next;
   for (const box of next) {
     s.taken.add(box.id);
   }
   render(s);
-  s.onCommit(next.map((box) => ({ ...box, bbox: [...box.bbox] })), kind);
+  s.onCommit(next.map((box) => ({ ...box, bbox: [...box.bbox] })), kind, keyed);
 }
 
 /**

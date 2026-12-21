@@ -41,13 +41,16 @@ const NEAR_START_PX = 400;
  *   changes (`orderReady`: the `order.ready` of the list in the most useful order, else null).
  * @param {Object<string, string|string[]>} [options.scope] - extra query parameters for the images list (default none).
  * @param {Function} [options.canLeave] - asked before the person moves to another image; false keeps the image on screen.
+ * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes,
+ *   in a segmentation type).
  * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `goTo`, `current`, `index`, `itemAt`, `indexOfId`,
  *   `setLabel`, `update`, `remove`, `restore`, `setBoxes`, `setClasses`, `setScope`, `reveal`, `focus`, `refresh`,
  *   `state`, `filter` and `loadMore`.
  */
-export function createLabelQueue({ projectId, signal, classes, onSelect, onChange, scope = {}, canLeave = () => true }) {
+export function createLabelQueue({ projectId, signal, classes, onSelect, onChange, scope = {}, canLeave = () => true, words = t }) {
   const s = createState(projectId, signal, classes, onSelect, onChange, scope);
   s.canLeave = canLeave;
+  s.words = words;
   const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && loadMore(s), { root: s.list, rootMargin: "400px" });
   observer.observe(s.sentinel);
   signal.addEventListener("abort", () => observer.disconnect(), { once: true });

@@ -242,7 +242,7 @@ export function nudgeGroup(s, dx, dy) {
   const sx = nudgeShare(s, dx, s.size.width, "width");
   const next = movedGroup(s, s.shapes, s.group, sx, nudgeShare(s, dy, s.size.height, "height"));
   if (next !== s.shapes) {
-    commit(s, next, "move");
+    commit(s, next, "move", true);
   }
   return true;
 }

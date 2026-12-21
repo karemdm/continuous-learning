@@ -113,6 +113,20 @@ function copiedCount(s, imageId) {
 }
 
 /**
+ * Tell whether two images have another shape (width to height), so a copy keeps the place and the share of each
+ * object but not its size in pixels.
+ * @param {{width?: number, height?: number}} source - the image the objects come from.
+ * @param {{width?: number, height?: number}} image - the image on screen.
+ * @returns {boolean} true when the ratios differ by more than 2 percent.
+ */
+function shapesDiffer(source, image) {
+  if (!(source.width > 0 && source.height > 0 && image.width > 0 && image.height > 0)) {
+    return false;
+  }
+  return Math.abs((source.width / source.height) / (image.width / image.height) - 1) > 0.02;
+}
+
+/**
  * Write the text of the Info tab row: how many boxes came from which image, and that they are not saved yet.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {{id: string}} image - the image on screen.
@@ -157,7 +171,9 @@ function paintCopyNote(s) {
   const image = s.queue.current();
   const note = s.q("#label-note");
   if (image && s.copies.has(image.id) && s.session.isStaged(image.id)) {
-    const text = s.say("ui.boxes.copy.note", { count: copiedCount(s, image.id), name: s.copies.get(image.id).name });
+    const copy = s.copies.get(image.id);
+    const said = s.say("ui.boxes.copy.note", { count: copiedCount(s, image.id), name: copy.name });
+    const text = copy.scaled ? `${said} ${s.say("ui.boxes.copy.scaled")}` : said;
     if (note.dataset.kind === NOTE_KIND && note.firstChild?.textContent === text) {
       return;  // already drawn: the focus on Keep stays
     }
@@ -236,7 +252,7 @@ function stageCopy(s, image, source, items) {
   }
   const absent = state.absent.filter((classId) => !copies.some((box) => box.class_id === classId));
   s.session.stage(image.id, { ...state, boxes: [...state.boxes, ...copies], absent });
-  s.copies.set(image.id, { name: source.name, ids: new Set(copies.map((box) => box.id)) });
+  s.copies.set(image.id, { name: source.name, ids: new Set(copies.map((box) => box.id)), scaled: shapesDiffer(source, image) });
   s.editor.setBoxes(s.session.state(image.id).boxes, s.session.seen(image.id));
   s.editor.select(copies[0].id);
   s.canvas.element.focus({ preventScroll: true });
