@@ -21,7 +21,7 @@ import { readRegions } from "./map-api.js";
 import { moveHandle } from "./regions-edit.js";
 import { readCuration, readPicks, refreshPicks, savePickCount, startHealth } from "./curation-api.js";
 import { joinEmbed } from "./curation-embed.js";
-import { decorateFinding, emptySelection, gridLineText } from "./curation-findings-view.js";
+import { decorateFinding, emptySelection, gridLineText, redecorateFindings } from "./curation-findings-view.js";
 import { drawGroups } from "./curation-groups.js";
 import { drawExcluded, readExcluded, reloadExcluded, turnExcluded } from "./curation-excluded.js";
 import { drawHealth, drawMislabels, drawPicks, moreHealth, reloadHealth } from "./curation-lists.js";
@@ -280,12 +280,14 @@ function afterAction(s) {
  * @param {Object} s - the state of the tab.
  */
 function paint(s) {
+  s.tilesRow.setAttribute("aria-label", t("ui.curation.checks"));
   paintScope(s);
   drawTiles(s, s.tilesRow, (check) => setCheck(s, check));
   paintPanel(s);
   paintSummary(s);
   paintBar(s);
   repaintMap(s);
+  redecorateFindings(s);
 }
 
 /**
@@ -298,6 +300,7 @@ function paintScope(s) {
   s.scopeSelect.replaceChildren(...options);
   s.scopeSelect.value = s.task === null ? "" : String(s.task);
   s.scopeLabel.querySelector("span").textContent = t("ui.curation.scope");
+  s.scopeSelect.setAttribute("aria-label", t("ui.curation.scope"));
   s.search.refresh();
 }
 
