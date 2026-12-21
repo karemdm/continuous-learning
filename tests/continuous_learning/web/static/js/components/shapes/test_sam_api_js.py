@@ -248,14 +248,14 @@ def test_the_hud_says_how_to_start_then_what_to_do_with_the_candidates():
     return [start, withMask.key, withMask.params];
     """)
     assert found == [
-        {"key": "ui.sam.hud.start", "params": {"name": "cat"}, "count": "ui.sam.hud.alt"},
+        {"key": "ui.sam.hud.start", "params": {"name": "cat"}, "count": ""},
         "ui.sam.hud.candidates",
         {"name": "cat"},
     ]
 
 
 @needs_node
-def test_the_hud_counts_the_prompts_and_leaves_the_alt_hint_out_on_touch():
+def test_the_hud_counts_the_prompts_and_has_no_count_before_the_first_one():
     found = run("""
     const s = await build();
     const api = mod.samStateApi(s);

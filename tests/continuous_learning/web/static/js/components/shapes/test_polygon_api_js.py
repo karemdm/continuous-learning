@@ -31,7 +31,8 @@ dom.buildPolygonOptions(s);
 const flags = { painting: false, brushOn: false };
 s.brush = {
   cancel() { calls.cancelled = (calls.cancelled ?? 0) + 1; }, setTool() {}, painting: () => flags.painting,
-  active: () => flags.brushOn, escape: () => false, setZoom() {}, refresh() {}, setFocus() {},
+  active: () => flags.brushOn, tool: () => "brush", escape: () => false, setZoom() {}, refresh() {},
+  setFocus() {},
   hidden: () => null,
 };
 s.sam = { setTool() {}, active: () => false, escape: () => false, refresh() {} };

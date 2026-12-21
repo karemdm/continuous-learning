@@ -191,7 +191,8 @@ def test_the_label_shortcuts_are_grouped_and_a_detection_type_lists_no_brush_key
     assert "boxes" in shown["boxGroups"] and "shapes" not in shown["boxGroups"]
     assert {"shapes", "brush", "segment", "suggestions"} <= set(shown["shapeGroups"])
     assert shown["w"] == ["view"]
-    assert set(shown["tools"]) == {"S", "R", "E", "V", "P"}
+    # the mouse ways of click-to-segment are listed beside its key
+    assert set(shown["tools"]) == {"S", "R", "E", "V", "P", "Alt + click / Right click", "Drag"}
     assert {"brush", "segment", "shapes"} <= set(shown["enter"])
 
 

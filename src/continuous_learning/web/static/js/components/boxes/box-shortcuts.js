@@ -219,6 +219,9 @@ export function segmentKeys(s) {
     { match: (event) => isEnter(event) && !event.shiftKey && sam.hasCandidates() && !isTypingTarget(event.target), label: "Enter", description: () => t("ui.sam.keys.accept"), handler: () => sam.accept() },
     { ...keyMatch("box.sam_remove_last", () => sam.busy()), description: () => t("ui.sam.keys.remove_last"), handler: () => sam.removeLast() },
     { ...keyMatch("box.candidates", () => sam.active()), description: () => t("ui.sam.keys.candidates"), handler: (event) => sam.walk(event.code === "Period" ? 1 : -1) },
+    // the mouse ways of click-to-segment, listed so the keys dialog tells the whole tool
+    { match: () => false, group: "tools", label: "Alt + click / Right click", description: () => t("ui.sam.keys.negative"), handler: listedOnly },
+    { match: () => false, group: "tools", label: "Drag", description: () => t("ui.sam.keys.box"), handler: listedOnly },
   ];
 }
 
@@ -401,6 +404,7 @@ export function registerKeys(s) {
         { ...pageKey("box.errors"), when: () => !s.errorLayer.button.hidden, description: () => s.say("ui.boxes.keys.errors"),
           handler: listedOnly },
         { ...pageKey("box.full"), description: () => t("ui.label.keys.full"), handler: () => toggleFull() },
+        { match: () => false, label: "Space", description: () => t("ui.label.keys.pan"), handler: listedOnly },
       ]),
     ],
     s.signal,

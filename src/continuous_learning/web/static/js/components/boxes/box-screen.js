@@ -30,6 +30,7 @@
  * @module components/boxes/box-screen
  */
 
+import { setScreenVariant } from "../../shell/help-dialog.js";
 import { t } from "../../shell/i18n.js";
 import { buildIssuesFilter, countLater } from "../geometry-filter.js";
 import { buildGeometryStrip } from "../geometry-strip.js";
@@ -98,6 +99,7 @@ export async function mountBoxes(root, project, signal, scope, restart) {
     return;
   }
   initReview(s);
+  setScreenVariant(project.id, "label", s.shaped ? "label_shapes" : "label_boxes");  // what the Help says about this screen
   buildHeader(s);
   buildStage(s);
   buildEditor(s);

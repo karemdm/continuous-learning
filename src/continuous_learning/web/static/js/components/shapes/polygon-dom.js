@@ -137,7 +137,7 @@ export function buildTools(s) {
     coarse: () => coarse(s),
     picture: () => s.canvasElement?.querySelector(".canvas-img") ?? null,
   });
-  s.options = el("div", { class: "poly-options" }, s.polygonOptions, s.brush.options, s.sam.options);  // always shown: no jump of the image on a change of tool
+  s.options = el("div", { class: "poly-options", role: "group" }, s.polygonOptions, s.brush.options, s.sam.options);  // always shown: no jump of the image on a change of tool
 }
 
 /**

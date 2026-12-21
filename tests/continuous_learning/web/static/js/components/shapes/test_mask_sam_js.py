@@ -77,13 +77,13 @@ def test_the_screen_hears_that_the_next_image_is_ready_only_for_the_tool_on_scre
 
 
 @needs_node
-def test_the_hint_names_the_class_and_offers_the_negative_click_with_a_mouse_but_not_a_finger():
+def test_the_hint_names_the_class_and_counts_nothing_before_the_first_prompt():
     found = run("""
     const mouse = mod.createMaskSam(makeHost());
     const finger = mod.createMaskSam(makeHost({ coarse: () => true }));
     return [mouse.hud().key, mouse.hud().params, Boolean(mouse.hud().count), Boolean(finger.hud().count)];
     """)
-    assert found == ["ui.sam.hud.start", {"name": "cat"}, True, False]
+    assert found == ["ui.sam.hud.start", {"name": "cat"}, False, False]
 
 
 @needs_node

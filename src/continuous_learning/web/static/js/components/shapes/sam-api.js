@@ -78,7 +78,7 @@ export function samStateApi(s) {
       return {
         key: s.candidates.length > 0 ? "ui.sam.hud.candidates" : "ui.sam.hud.start",
         params: { name: s.host.currentClass()?.name ?? "" },
-        count: parts.length > 0 ? parts.join(", ") : s.host.coarse() ? "" : t("ui.sam.hud.alt"),
+        count: parts.join(", "),
       };
     }
   };
