@@ -116,7 +116,7 @@ def test_the_settings_page_starts_its_sections_and_lays_them_out_side_by_side():
     # the start of the whole page, the stylesheet and the text files: no runtime equivalent in Node
     main = read_static("js", "main.js")
     assert (
-        'showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"));'
+        'showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"), stop.signal);'
         in main
     )
     assert "showSettingsSections(page);" in main

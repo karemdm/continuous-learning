@@ -28,7 +28,8 @@ const components = document.createElement("div");
 components.setAttribute("data-components-body", "");
 card.append(store);
 document.body.append(region, card, components);
-await mod.showStorage(card, components);
+const leave = new AbortController();
+await mod.showStorage(card, components, leave.signal);
 const block = (kind) => store.querySelector(`[data-storage-block="${kind}"]`);
 const clearBlock = async (kind) => {
   asked.length = 0;
@@ -135,3 +136,23 @@ def test_the_weights_list_shows_the_detail_of_each_file():
         "RF-DETRui.storage.weights.used",
         "ui.storage.weights.revision · ui.storage.weights.needed_by",
     ]
+
+
+@needs_node
+def test_the_card_is_drawn_again_for_a_language_change_until_its_page_is_left():
+    reads = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const count = () => asked.filter(([, url]) => String(url).includes("/api/storage")).length;
+        const first = count();
+        document.dispatchEvent(new CustomEvent("cl:language"));
+        await tick();
+        const heard = count() - first;
+        leave.abort();
+        document.dispatchEvent(new CustomEvent("cl:language"));
+        await tick();
+        return [heard > 0, count() - first === heard];
+        """,
+    )
+    assert reads == [True, True]
