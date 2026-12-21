@@ -1,0 +1,1 @@
+- Overview: the Labels card and the Progress rows keep a readable width on wide screens.
