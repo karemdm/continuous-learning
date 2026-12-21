@@ -1,5 +1,6 @@
 """The models of a project: classes, annotation types, names and the JSON of a project file."""
 
+import re
 import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -36,6 +37,10 @@ PROJECT_FILE = "project.json"
 
 
 PROJECT_COUNTER = "project"
+
+
+# The form of a project id: ``p`` and the counter, at least four digits (``p0001``); nothing else is one.
+PROJECT_ID_PATTERN = re.compile(r"p[0-9]{4,}")
 
 
 NAME_MAX = 80

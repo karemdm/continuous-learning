@@ -56,6 +56,7 @@ from continuous_learning.projects.project_models import (
     MIGRATIONS,
     PROJECT_COUNTER,
     PROJECT_FILE,
+    PROJECT_ID_PATTERN,
     PROJECTS_FOLDER,
     TRASH_FOLDER,
     DamagedProject,
@@ -111,7 +112,13 @@ class Projects:
 
         Returns:
             ``<workspace>/projects/<id>``.
+
+        Raises:
+            ProjectNotFound: if the id has not the form of a project id (``PROJECT_ID_PATTERN``), so no other
+                spelling of a folder can name a project or leave the projects folder.
         """
+        if not PROJECT_ID_PATTERN.fullmatch(project_id):
+            raise ProjectNotFound(project_id)
         return self.folder / project_id
 
     def create(

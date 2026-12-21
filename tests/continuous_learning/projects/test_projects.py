@@ -86,6 +86,17 @@ def test_get_and_update_of_a_missing_project(projects):
         projects.edit("p0042", "x")
 
 
+@pytest.mark.parametrize(
+    "alias", ["..\\projects\\p0001", "../projects/p0001", "p0001/.", "P0001", "p1", "p0001\n"]
+)
+def test_an_id_not_shaped_like_a_project_id_names_no_project(projects, alias):
+    projects.create("a")
+    with pytest.raises(ProjectNotFound):
+        projects.get(alias)
+    with pytest.raises(ProjectNotFound):
+        projects.path_of(alias)
+
+
 def test_list_is_ordered_by_id_and_empty_at_first(projects):
     assert projects.list_projects() == []
     for name in ("b", "a", "c"):
