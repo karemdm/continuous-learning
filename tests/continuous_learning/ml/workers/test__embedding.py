@@ -49,6 +49,24 @@ def test_decode_applies_exif_and_gives_rgb_for_grey_and_sixteen_bits(tmp_path, m
     assert _embedding.decode(str(small)).getpixel((0, 0)) == (100, 100, 100)
 
 
+@pytest.mark.parametrize("mode", ["RGBA", "LA", "P"])
+def test_decode_lays_transparency_on_the_background_of_the_screens(tmp_path, mode):
+    path = tmp_path / "cut.png"
+    image = Image.new("RGBA", (6, 6), (255, 0, 0, 0))
+    image.putpixel((3, 3), (0, 0, 255, 255))
+    image.putpixel((4, 4), (255, 255, 255, 128))
+    if mode == "P":
+        palette = image.convert("RGB").convert("P")
+        palette.save(path, transparency=palette.getpixel((0, 0)))
+    else:
+        image.convert(mode).save(path)
+    decoded = _embedding.decode(str(path))
+    with Image.open(path) as opened:
+        shown = display.flatten(opened).convert("RGB")
+    assert decoded.getpixel((0, 0)) == display.BACKGROUND
+    assert np.array_equal(np.asarray(decoded), np.asarray(shown))
+
+
 @pytest.mark.parametrize("name", ["d.png", "d.tif"])
 def test_decode_stretches_a_twelve_bit_picture(tmp_path, name):
     path = tmp_path / name

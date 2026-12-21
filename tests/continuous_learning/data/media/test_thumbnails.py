@@ -8,7 +8,7 @@ from PIL import Image
 from continuous_learning.core import storage
 from continuous_learning.core.errors_data import ImageRefused
 from continuous_learning.core.errors_projects import DiskFull, WriteFailed
-from continuous_learning.data.media import thumbnails
+from continuous_learning.data.media import display, thumbnails
 from continuous_learning.data.media.thumbnails import THUMB_SIZE, content_type_of, read_image, thumb_name
 
 
@@ -97,12 +97,12 @@ def test_small_image_is_not_enlarged(tmp_path, make_image):
         assert thumb.size == (40, 30)
 
 
-def test_transparency_is_kept(tmp_path):
+def test_transparent_pixels_show_the_background(tmp_path):
     Image.new("RGBA", (30, 30), (255, 0, 0, 0)).save(tmp_path / "a.png")
     read_image(tmp_path / "a.png", tmp_path / "t.webp")
     with Image.open(tmp_path / "t.webp") as thumb:
-        assert thumb.mode == "RGBA"
-        assert thumb.getpixel((5, 5))[3] == 0
+        assert thumb.mode == "RGB"
+        assert all(abs(a - b) <= 2 for a, b in zip(thumb.getpixel((5, 5)), display.BACKGROUND, strict=True))
 
 
 @pytest.mark.parametrize("mode", ["L", "P", "CMYK", "1", "LA", "I;16", "I", "F"])
