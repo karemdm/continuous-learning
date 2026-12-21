@@ -1,0 +1,1 @@
+- The notice of an ended project import or export shows once, and goes away when the imported project is deleted.

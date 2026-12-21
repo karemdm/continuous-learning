@@ -1,8 +1,8 @@
 /**
  * The project archive on the Projects page: "Import a project" in the header, "Export project" in the menu of a
  * project, and the card that follows the job. On arrival the page takes back an archive job that still runs, or
- * the last one that ended until it is hidden. When an import ends the list is read again and the new project is
- * highlighted.
+ * the last one that ended if it was never shown: the end of a job is said once. When an import ends the list is read
+ * again and the new project is highlighted; the card of an import goes away once its project is no longer listed.
  * @module components/archive-panel
  */
 
@@ -12,8 +12,21 @@ import { readSetting, writeSetting } from "../shell/store.js";
 import { ARCHIVE_FOLDER_KEY, openArchiveExportDialog, openArchiveImportDialog } from "./archive-dialogs.js";
 import { createArchiveCard, findArchiveJob } from "./archive-card.js";
 
-/** The id of the last archive job the person hid, so it does not come back on the next visit. */
+/** The id of the last archive job whose end was shown (or hidden), so it does not come back on the next visit. */
 const DISMISSED_KEY = "archive_dismissed";
+
+/**
+ * Draw a job in the card (null empties it); the end of a job is said once, so it is remembered as shown.
+ * @param {Object} s - the state of the panel.
+ * @param {Object|null} job - the job, or null.
+ */
+function show(s, job) {
+  s.shown = job;
+  s.card.update(job);
+  if (job !== null && FINISHED_STATES.includes(job.state)) {
+    writeSetting(DISMISSED_KEY, job.id);
+  }
+}
 
 /**
  * Follow a job until it ends, then read the list again after an import.
@@ -24,15 +37,15 @@ const DISMISSED_KEY = "archive_dismissed";
 async function follow(s, job) {
   s.controller?.abort();
   s.controller = new AbortController();
-  s.card.update(job);
-  const onUpdate = (current) => (s.root.isConnected ? s.card.update(current) : s.controller.abort());
+  show(s, job);
+  const onUpdate = (current) => (s.root.isConnected ? show(s, current) : s.controller.abort());
   try {
     const ended = await pollJob(job.id, onUpdate, s.controller.signal);
     if (ended?.state === "done" && ended.kind === "import_project" && ended.result?.project) {
       await s.refresh(ended.result.project);
     }
   } catch (error) {
-    s.card.update(null);  // the job is gone (the app restarted): nothing to follow
+    show(s, null);  // the job is gone (the app restarted): nothing to follow
   }
 }
 
@@ -51,7 +64,7 @@ function openProject(projectId) {
  */
 function dismiss(s, jobId) {
   writeSetting(DISMISSED_KEY, jobId);
-  s.card.update(null);
+  show(s, null);
 }
 
 /**
@@ -60,7 +73,7 @@ function dismiss(s, jobId) {
  * @param {string} jobId - the job.
  */
 function cancel(s, jobId) {
-  cancelJob(jobId).then((job) => job && s.card.update(job), () => undefined);
+  cancelJob(jobId).then((job) => job && show(s, job), () => undefined);
 }
 
 /**
@@ -76,7 +89,23 @@ async function adopt(s) {
   if (!FINISHED_STATES.includes(job.state)) {
     await follow(s, job);
   } else if (readSetting(DISMISSED_KEY, "") !== job.id) {
-    s.card.update(job);
+    show(s, job);
+    keepProjects(s, s.listed);  // the list may have been read before the job
+  }
+}
+
+/**
+ * Empty the card of an ended import whose project is no longer listed (deleted since): Open project would lead to
+ * "Project not found".
+ * @param {Object} s - the state of the panel.
+ * @param {Array<string>|null} ids - the ids of the projects listed now (null before the list is read).
+ */
+function keepProjects(s, ids) {
+  s.listed = ids;
+  const job = s.shown;
+  const project = job?.kind === "import_project" && FINISHED_STATES.includes(job.state) ? job.result?.project : null;
+  if (project && ids !== null && !ids.includes(project)) {
+    show(s, null);
   }
 }
 
@@ -84,10 +113,11 @@ async function adopt(s) {
  * Put the archive on the Projects page.
  * @param {HTMLElement} root - the page.
  * @param {Function} refresh - reads the list again; takes the id of the project to highlight.
- * @returns {{exportProject: Function}} `exportProject(project)` opens the export dialog of a project.
+ * @returns {{exportProject: Function, keepProjects: Function}} `exportProject(project)` opens the export dialog of a
+ *   project; `keepProjects(ids)` is called with the ids of the projects each time the list is read.
  */
 export function mountArchive(root, refresh) {
-  const s = { root, refresh, controller: null, card: null };
+  const s = { root, refresh, controller: null, card: null, shown: null, listed: null };
   s.card = createArchiveCard({
     onCancel: (jobId) => cancel(s, jobId),
     onDismiss: (jobId) => dismiss(s, jobId),
@@ -97,5 +127,8 @@ export function mountArchive(root, refresh) {
   root.querySelector("#archive-slot").replaceChildren(s.card.element);
   root.querySelector("#import-archive").addEventListener("click", () => openArchiveImportDialog((job) => follow(s, job)));
   adopt(s);
-  return { exportProject: (project) => openArchiveExportDialog(project, (job) => follow(s, job)) };
+  return {
+    exportProject: (project) => openArchiveExportDialog(project, (job) => follow(s, job)),
+    keepProjects: (ids) => keepProjects(s, ids),
+  };
 }
