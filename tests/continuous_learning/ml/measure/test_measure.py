@@ -90,6 +90,34 @@ def test_only_the_numbers_whose_draws_never_vary_take_the_wilson_interval():
     assert recall["b"] == {"value": 0.0, "low": 0.0, "high": 0.2775, "bound": "wilson"}
 
 
+def test_each_class_has_its_precision_and_f1_with_an_interval():
+    # "b" takes 2 images of "a" and gives 1 to "a": precision a 18/19, b 14/16; F1 a 36/39, b 28/31
+    rows = {row["class"]: row for row in measure(TRUTH, ANSWERED, LEVELS, SINGLES)["classes"]}
+    assert rows["a"]["precision"]["value"] == pytest.approx(18 / 19, abs=1e-4)
+    assert rows["b"]["precision"]["value"] == pytest.approx(14 / 16, abs=1e-4)
+    assert rows["a"]["f1"]["value"] == pytest.approx(36 / 39, abs=1e-4)
+    assert rows["b"]["f1"]["value"] == pytest.approx(28 / 31, abs=1e-4)
+    for row in rows.values():
+        assert row["precision"]["low"] <= row["precision"]["value"] <= row["precision"]["high"]
+        assert row["f1"]["low"] <= row["f1"]["value"] <= row["f1"]["high"]
+
+
+def test_a_class_that_takes_the_images_of_another_has_full_recall_and_a_low_precision():
+    truth = ["a"] * 10 + ["b"] * 10
+    answered = ["a"] * 10 + ["a"] * 5 + ["b"] * 5
+    rows = measure(truth, answered, ["likely"] * 20, [str(n) for n in range(20)])["classes"]
+    assert (rows[0]["recall"]["value"], rows[0]["precision"]["value"]) == (
+        1.0,
+        pytest.approx(10 / 15, abs=1e-4),
+    )
+    assert rows[1]["precision"] == {
+        "value": 1.0,
+        "low": pytest.approx(0.5655, abs=1e-3),
+        "high": 1.0,
+        "bound": "wilson",
+    }
+
+
 def test_the_confusion_matrix_has_the_truth_in_the_rows_and_the_answer_in_the_columns():
     result = measure(TRUTH, ANSWERED, LEVELS, SINGLES)
     assert result["confusion"] == {"classes": ["a", "b"], "counts": [[18, 2], [1, 14]]}

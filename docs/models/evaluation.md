@@ -117,8 +117,8 @@ versions; nothing is simulated.
 Each time `learn_and_suggest` or a fine-tuning (`ml_train`) finishes, the model is measured on the **reference images** (the ones with a reference
 label that no person has labeled) and the numbers go into its card (`models/m<N>/card.json`, `measure`):
 
-- accuracy, macro-F1 (primary) and balanced accuracy, each with a 95% interval; the recall of each class with its n;
-  the share of answers that are Likely with their accuracy (the real precision of Likely, to compare with the 90% it
+- accuracy, macro-F1 (primary) and balanced accuracy, each with a 95% interval; the recall, precision and F1 of each
+  class with their interval and n (a class the model never answered has no precision); the share of answers that are Likely with their accuracy (the real precision of Likely, to compare with the 90% it
   aims at; the leave-one-out figure it was calibrated on is in `head.likely`), and how many are Don't know;
 - the **confusion matrix** (the reference class in the rows, the answer in the columns) is kept in the measure as
   `confusion: {classes, counts}`; a card made before it was kept has none;
@@ -346,7 +346,7 @@ versions, which must be the same (`models_not_comparable`, reason `different_out
 
 | Functionality | Primary | Also shown | Functionality view |
 |---|---|---|---|
-| Classification | macro-F1 | balanced accuracy, per-class recall, coverage vs accuracy of "Don't know" | confusion matrix with links to the images of each cell |
+| Classification | macro-F1 | balanced accuracy, per-class recall, precision and F1, coverage vs accuracy of "Don't know" | confusion matrix with links to the images of each cell |
 | Detection | mAP50 | mAP50-95, recall at the chosen score threshold, per class | false positives and misses, side by side with the reference boxes |
 | Instance segmentation | mask mAP50 | per class | worst images by mask IoU |
 | Semantic segmentation | mIoU | Dice, per-class IoU | overlay of predicted and reference regions, worst images first |

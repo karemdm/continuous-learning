@@ -60,14 +60,25 @@ export function drawReferenceSet(reference, classes) {
 }
 
 /**
- * Draw the recall of each class.
- * @param {Object} measure - a measure with `classes` (`class`, `n`, `enough`, `recall`).
+ * Write one score of a class with its interval in a cell, or a dash when there is none (a precision of a class the
+ * model never answered).
+ * @param {{value: (number|null), low: (number|null), high: (number|null)}|undefined} estimate - the score.
+ * @returns {HTMLElement} the cell.
+ */
+function scoreCell(estimate) {
+  return el("td", { class: "num", text: estimate && estimate.value !== null ? rangeText(estimate) : "–" });
+}
+
+/**
+ * Draw the recall, precision and F1 of each class.
+ * @param {Object} measure - a measure with `classes` (`class`, `n`, `enough`, `recall`, `precision`, `f1`).
  * @param {Array<Object>} classes - the classes of the type.
  * @returns {HTMLElement} the table.
  */
 function drawPerClass(measure, classes) {
-  const rows = measure.classes.map((item) => el("tr", {}, el("td", {}, classChip(classOf(classes, item.class))), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { class: "num", text: item.recall ? rangeText(item.recall) : "–" }), el("td", { text: item.enough ? "" : t("ui.evaluate.not_enough_class", { floor: measure.floor }) })));
-  return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.perclass.caption") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.recall") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
+  const rows = measure.classes.map((item) => el("tr", {}, el("td", {}, classChip(classOf(classes, item.class))), el("td", { class: "num", text: formatNumber(item.n) }), scoreCell(item.recall), scoreCell(item.precision), scoreCell(item.f1), el("td", { text: item.enough ? "" : t("ui.evaluate.not_enough_class", { floor: measure.floor }) })));
+  const heads = [t("ui.evaluate.recall"), t("ui.evaluate.precision"), t("ui.evaluate.f_score")].map((text) => el("th", { scope: "col", class: "num", text }));
+  return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.perclass.caption") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), ...heads, el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
 }
 
 /**
