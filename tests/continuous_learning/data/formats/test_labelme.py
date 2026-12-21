@@ -123,6 +123,16 @@ def test_two_files_of_one_image_are_joined_and_the_missing_and_ambiguous_are_nam
     assert source.images[0].size == SIZE and source.missing == ["gone.jpg"] and source.ambiguous == []
 
 
+def test_the_manifest_of_an_export_of_this_app_is_not_listed_as_an_unreadable_file(tmp_path, make_image):
+    make_image(tmp_path / "a.jpg", seed=1, size=SIZE)
+    (tmp_path / "a.json").write_text(json.dumps({"imagePath": "a.jpg", "shapes": []}), encoding="utf-8")
+    (tmp_path / "manifest.json").write_text(json.dumps({"format_version": 1, "files": []}), encoding="utf-8")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "manifest.json").write_text("{}", encoding="utf-8")
+    source = read_labelme(tmp_path)
+    assert source.unreadable == ["sub/manifest.json"]  # only the one at the top is the app's own
+
+
 def shape(label="Crack", points=((10, 5), (30, 15)), kind="rectangle"):
     return {"label": label, "points": [list(point) for point in points], "shape_type": kind}
 

@@ -55,10 +55,10 @@ def model_description(
         "opset": check.get("opset"),
         "input": {
             "name": "image",
-            "shape": ["N", 3, component["size"], component["size"]],
+            "shape": ["batch", 3, component["size"], component["size"]],
             "dtype": "float32",
         },
-        "outputs": [{"name": "logits", "shape": ["N", len(card["classes"])], "then": "softmax"}],
+        "outputs": [{"name": "logits", "shape": ["batch", len(card["classes"])], "then": "softmax"}],
         "classes": [{"id": class_id, "name": names.get(class_id, class_id)} for class_id in card["classes"]],
         "preprocessing": {
             "decode": "8-bit RGB after the EXIF orientation",
@@ -100,10 +100,14 @@ def detector_description(
         "format_version": FORMAT_VERSION,
         "file": "model.onnx",
         "opset": check.get("opset"),
-        "input": {"name": "image", "shape": ["N", 3, size, size], "dtype": "float32"},
+        "input": {"name": "image", "shape": ["batch", 3, size, size], "dtype": "float32"},
         "outputs": [
-            {"name": "scores", "shape": ["N", "queries", classes], "meaning": "probability of each class"},
-            {"name": "boxes", "shape": ["N", "queries", 4], "meaning": "relative cx, cy, w, h"},
+            {
+                "name": "scores",
+                "shape": ["batch", "queries", classes],
+                "meaning": "probability of each class",
+            },
+            {"name": "boxes", "shape": ["batch", "queries", 4], "meaning": "relative cx, cy, w, h"},
         ],
         "classes": [{"id": class_id, "name": names.get(class_id, class_id)} for class_id in card["classes"]],
         "preprocessing": {
@@ -152,10 +156,10 @@ def memory_description(
         "format_version": FORMAT_VERSION,
         "file": "model.onnx",
         "opset": check.get("opset"),
-        "input": {"name": "image", "shape": ["N", 3, extractor.size, extractor.size], "dtype": "float32"},
+        "input": {"name": "image", "shape": ["batch", 3, extractor.size, extractor.size], "dtype": "float32"},
         "outputs": [
-            {"name": "scores", "shape": ["N", len(classes)], "then": "the largest is the answer"},
-            {"name": "distance", "shape": ["N"], "then": "Don't know from distance_threshold"},
+            {"name": "scores", "shape": ["batch", len(classes)], "then": "the largest is the answer"},
+            {"name": "distance", "shape": ["batch"], "then": "Don't know from distance_threshold"},
         ],
         "head": head.get("head"),
         "levels": {
@@ -208,11 +212,11 @@ def region_description(
         "format_version": FORMAT_VERSION,
         "file": "model.onnx",
         "opset": check.get("opset"),
-        "input": {"name": "image", "shape": ["N", 3, size, size], "dtype": "float32"},
+        "input": {"name": "image", "shape": ["batch", 3, size, size], "dtype": "float32"},
         "outputs": [
             {
                 "name": "probs",
-                "shape": ["N", len(classes), *grid],
+                "shape": ["batch", len(classes), *grid],
                 "meaning": "probability of each class on the patch grid, the background left out; the "
                 "threshold each class chose on the examples is moved to 0.5",
             }
@@ -295,11 +299,11 @@ def finetuned_region_description(
         "format_version": FORMAT_VERSION,
         "file": "model.onnx",
         "opset": check.get("opset"),
-        "input": {"name": "image", "shape": ["N", 3, size, size], "dtype": "float32"},
+        "input": {"name": "image", "shape": ["batch", 3, size, size], "dtype": "float32"},
         "outputs": [
             {
                 "name": "probs",
-                "shape": ["N", len(classes) + 1, size, size],
+                "shape": ["batch", len(classes) + 1, size, size],
                 "meaning": "the softmax over the planes, on the pixels of the input: plane 0 is the "
                 "background and plane i + 1 the class i of classes",
             }

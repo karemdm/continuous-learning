@@ -860,6 +860,7 @@
   "ui.labeled.purpose.teach_all.title": "Teach from all",
   "ui.labeled.purpose.teach_all.help": "Every label becomes an example of yours.",
   "ui.labeled.purpose.teach_all.warning": "With every label as an example, measuring the model needs images that you label later as a check.",
+  "ui.labeled.purpose.teach_all.warning_kept": "The images this import already keeps to measure stay kept: they measure the model.",
   "ui.labeled.purpose.keep_none": "With this number nothing is kept to measure. Lower the examples per class to keep some images.",
   "ui.labeled.purpose.keep_none_one": "Every class has one image, so none can be kept to measure. Import more images per class, or choose another option.",
   "ui.labeled.purpose.margin": "Classes with few images teach with fewer examples, so that {keep} {keep:image is|images are} kept to measure.",

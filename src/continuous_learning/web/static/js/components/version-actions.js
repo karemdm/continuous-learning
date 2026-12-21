@@ -17,6 +17,7 @@ import { pollJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { busyText } from "./delete-impact.js";
+import { createPathPicker } from "./path-picker.js";
 
 const FOLDER_KEY = "model_export_folder";
 
@@ -244,10 +245,11 @@ async function startExport(state) {
  */
 export function openModelExport(ctx, number) {
   const folder = el("input", { class: "input", id: "model-export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(FOLDER_KEY, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "model-export-help model-export-error" });
+  const picker = createPathPicker({ input: folder, id: "model-export-picker" });  // Browse, as the other folder fields
   const error = el("p", { class: "field-error", id: "model-export-error", role: "alert" });
   const warning = createFolderWarning();
   const status = el("p", { class: "muted", id: "model-export-status", role: "status", "aria-live": "polite" });
-  const body = el("div", { class: "form" }, el("p", { text: t("ui.models.export.intro", { model: number }) }), el("div", { class: "field" }, el("label", { class: "field-label", for: "model-export-folder", text: t("ui.export.folder.label") }), folder, error), el("p", { class: "muted", id: "model-export-help", text: t("ui.models.export.help") }), status);
+  const body = el("div", { class: "form" }, el("p", { text: t("ui.models.export.intro", { model: number }) }), el("div", { class: "field" }, el("label", { class: "field-label", for: "model-export-folder", text: t("ui.export.folder.label") }), picker.row, picker.panel, error), el("p", { class: "muted", id: "model-export-help", text: t("ui.models.export.help") }), status);
 
   const state = { ctx, number, folder, error, warning, status };
   folder.addEventListener("keydown", (event) => {

@@ -73,3 +73,19 @@ def test_the_preview_of_a_labeled_import_asks_about_masks_only_with_segmentation
     # the second dialog needs a whole preview of a folder to draw; its settings row is checked on the source
     preview = read_static("js", "components", "labeled-preview.js")
     assert "const masksRow2 = offersMasks(s.project) ?" in preview
+
+
+@needs_node
+def test_the_remembered_path_of_the_labeled_import_is_selected_so_typing_replaces_it():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        let selected = 0;
+        const proto = Object.getPrototypeOf(document.createElement("input"));
+        proto.select = function select() { if (this.id === "labeled-path") selected += 1; };
+        mod.openLabeledImport({ id: "p1", type: "classification" }, () => {});
+        return [selected];
+        """,
+    )
+    assert shown == [1]

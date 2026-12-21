@@ -134,11 +134,19 @@ def query_layout(size: int, grid: int, classes: int, component: JsonObject) -> J
         ``{input, outputs, preprocessing, objects, masks}``.
     """
     return {
-        "input": {"name": "image", "shape": ["N", 3, size, size], "dtype": "float32"},
+        "input": {"name": "image", "shape": ["batch", 3, size, size], "dtype": "float32"},
         "outputs": [
-            {"name": "scores", "shape": ["N", "queries", classes], "meaning": "probability of each class"},
-            {"name": "boxes", "shape": ["N", "queries", 4], "meaning": "relative cx, cy, w, h"},
-            {"name": "masks", "shape": ["N", "queries", grid, grid], "meaning": "mask logits of each query"},
+            {
+                "name": "scores",
+                "shape": ["batch", "queries", classes],
+                "meaning": "probability of each class",
+            },
+            {"name": "boxes", "shape": ["batch", "queries", 4], "meaning": "relative cx, cy, w, h"},
+            {
+                "name": "masks",
+                "shape": ["batch", "queries", grid, grid],
+                "meaning": "mask logits of each query",
+            },
         ],
         "preprocessing": {
             "decode": "8-bit RGB after the EXIF orientation",

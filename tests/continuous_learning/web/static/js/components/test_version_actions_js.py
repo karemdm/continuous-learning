@@ -201,3 +201,17 @@ def test_a_version_is_deleted_from_its_card_after_reading_what_goes():
     ]  # refused up front, in words
     assert shown["sent"] == ["DELETE /api/projects/p0001/types/detection/models/2"]
     assert shown["removed"] == [2]
+
+
+@needs_node
+def test_the_onnx_export_dialog_has_a_browse_button_as_the_other_folder_fields():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.openModelExport(ctx, 2);
+        const dialog = document.querySelector("dialog");
+        return [dialog.querySelector("#model-export-picker-browse")?.textContent ?? null, Boolean(dialog.querySelector("#model-export-picker-panel"))];
+        """,
+    )
+    assert shown[0] == ENGLISH["ui.browse.button"] and shown[1] is True

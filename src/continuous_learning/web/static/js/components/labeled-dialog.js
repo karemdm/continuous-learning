@@ -148,4 +148,5 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
     }
   });
   openDialog({ title: t("ui.labeled.title"), body, initialFocus: "#labeled-path", actions: [{ label: t("ui.labeled.preview"), kind: "primary", onClick: () => preview(form) }] });
+  path.select();  // the remembered path is chosen whole: typing a new one replaces it
 }

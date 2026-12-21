@@ -1,6 +1,7 @@
 import json
 import random
 
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_labeled_dialog, read_static
 
 from continuous_learning.data.importing.reference_split import (
@@ -125,3 +126,32 @@ def test_the_preview_keeps_the_margin_of_the_apply_and_names_the_classes_still_s
     ):
         assert f"{name} = {value};" in script
     assert "keep: KEEP_TO_MEASURE" in read_labeled_dialog()
+
+
+@needs_node
+def test_an_import_that_already_keeps_images_to_measure_teaches_from_all_by_default_and_says_so():
+    shown = dom_run(
+        ("components", "labeled-purpose.js"),
+        """
+        const checked = (chooser) =>
+          chooser.element.querySelector("input:checked")?.getAttribute("value") ?? null;
+        const make = () => mod.createPurposeChooser({ onChange() {} });
+        const kept = [{ key: "id:c1", name: "a", images: 8, kept: 3 }];
+        const plain = [{ key: "id:c1", name: "a", images: 8, kept: 0 }];
+        const first = make();
+        first.paint(kept);
+        const second = make();
+        second.paint(plain);
+        const third = make();
+        third.element.querySelector("#labeled-purpose-teach_some").dispatchEvent(new Event("change"));
+        third.paint(kept);
+        const note = first.element.querySelector(".purpose-note").textContent;
+        return [checked(first), note, checked(second), checked(third)];
+        """,
+    )
+    assert shown == [
+        "teach_all",
+        "ui.labeled.purpose.teach_all.warning_kept",
+        "teach_some",
+        "teach_some",
+    ]
