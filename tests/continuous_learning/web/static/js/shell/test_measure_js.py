@@ -151,3 +151,19 @@ def test_a_block_that_measured_other_images_than_the_card_says_so():
     )
     found = node_json(("shell", "measure.js"), "setDiffersText", expression)
     assert found == ["ui.evaluate.set_differs", "", "", ""]
+
+
+@needs_node
+def test_images_left_out_as_near_duplicates_are_not_counted_as_kept_since_the_version_learned():
+    measure = (
+        "{status: 'not_enough_data', n: 98, similar_to_example: 2, without_embedding: 0, floor: 10,"
+        " classes: [{class: 'a', n: 9}, {class: 'b', n: 10}]}"
+    )
+    expression = (
+        f"[keptSince({measure}, 100), keptSince({measure}, 101),"
+        f" shortByNearCopies({measure}, {{a: 10, b: 10}}), shortByNearCopies({measure}, {{a: 9, b: 10}}),"
+        " shortByNearCopies({status: 'not_enough_data', n: 9, floor: 10,"
+        " classes: [{class: 'a', n: 9}]}, {a: 10})]"
+    )
+    found = node_json(("shell", "measure.js"), "keptSince, shortByNearCopies", expression)
+    assert found == [False, True, ["a"], [], []]

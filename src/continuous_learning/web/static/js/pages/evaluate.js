@@ -28,12 +28,12 @@ import { versionName } from "../components/version-card.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
+import { formatList, formatNumber } from "../shell/format.js";
 import { icon } from "../shell/icons.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
-import { allLeftOut, curvePoints, isUnscored, measureN, measureStatus } from "../shell/measure.js";
+import { allLeftOut, curvePoints, isUnscored, keptSince, measureN, measureStatus, shortByNearCopies } from "../shell/measure.js";
 import { modelsHref, projectHref } from "../shell/routes.js";
 import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, typePath, withTypes } from "../shell/types.js";
 
@@ -100,27 +100,55 @@ function drawNoVersions(project) {
 }
 
 /**
+ * Pick the sentence of the step that asks for more images kept to measure.
+ * @param {Object|undefined} measure - the measure of the version shown.
+ * @param {string[]} short - the classes below the floor once the near-duplicates of an example are left out.
+ * @returns {string} the i18n key.
+ */
+function reserveKey(measure, short) {
+  if (allLeftOut(measure)) {
+    return "ui.evaluate.next.reserve_other";
+  }
+  return short.length > 0 ? "ui.evaluate.next.reserve_near" : "ui.evaluate.next.reserve";
+}
+
+/**
+ * Give the values of the sentence on the classes short because of near-duplicates.
+ * @param {Object} project - the project (its classes name the short ones).
+ * @param {Object|undefined} measure - the measure of the version shown.
+ * @param {string[]} short - the ids of the short classes.
+ * @returns {{classes: string, left: string, floor: string}} the values.
+ */
+function nearParams(project, measure, short) {
+  const names = new Map((project.classes ?? []).map((item) => [item.id, item.name]));
+  return { classes: formatList(short.map((id) => names.get(id) ?? id)), left: formatNumber(measure?.similar_to_example ?? 0), floor: formatNumber(measure?.floor ?? 0) };
+}
+
+/**
  * Draw the next-step band at the end of Evaluate.
  * @param {Object} project - the project.
  * @param {Object} card - the version shown.
  * @param {number|null} suggesting - the version the suggestions come from.
  * @param {Array<Object>} cards - every version.
- * @param {number|null} reference - the images kept to measure now (`labels/summary`), or null when unknown.
+ * @param {{total: number, per_class?: Object<string, number>}|null} kept - the images kept to measure now
+ *   (`labels/summary`), or null when unknown.
  * @returns {HTMLElement} the band.
  */
-function drawNext(project, card, suggesting, cards, reference) {
+function drawNext(project, card, suggesting, cards, kept) {
+  const reference = kept?.total ?? null;
   const measured = cards.filter((item) => measureStatus(item.measure ?? { status: "none" }) === "measured").length;
   // a measure with images but nothing to score would not get better with more images kept to measure
   const status = isUnscored(card.measure) ? "unscored" : measureStatus(card.measure ?? { status: "none" });
   const missed = status === "measured" && missesMost(card.measure);
-  // a classification version is measured only when it learns: images kept to measure since need a new version (one
-  // that left them all out as near-duplicates of its examples was measured on them)
-  const newer = !isObjectType(project.type) && project.type !== ANOMALY && !allLeftOut(card.measure) && (reference ?? 0) > measureN(card.measure);
+  // a classification version is measured only when it learns: images kept to measure since need a new version (the
+  // ones it left out as near-duplicates of its examples were there when it learned)
+  const newer = !isObjectType(project.type) && project.type !== ANOMALY && !allLeftOut(card.measure) && keptSince(card.measure, reference);
+  const short = shortByNearCopies(card.measure, kept?.per_class ?? {});
   const step = evaluateNext({ status, shown: card.number, current: suggesting, measured, missed, newer });
   // the sentence, the address and the button of each step
   const target = {
     learn_again: ["ui.evaluate.next.learn_again", modelsHref(project.id, "train"), "ui.evaluate.next.open_train"],
-    reserve: [allLeftOut(card.measure) ? "ui.evaluate.next.reserve_other" : "ui.evaluate.next.reserve", reserveHref(), "ui.evaluate.next.open_data"],
+    reserve: [reserveKey(card.measure, short), reserveHref(), "ui.evaluate.next.open_data"],
     missed: ["ui.evaluate.next.missed", projectHref(project.id, "label"), "ui.next.open_label"],
     current: ["ui.evaluate.next.current", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
     label: ["ui.evaluate.next.label", projectHref(project.id, "label"), "ui.next.open_label"],
@@ -129,7 +157,7 @@ function drawNext(project, card, suggesting, cards, reference) {
   return el(
     "section",
     { class: "next-step evaluate-next", "aria-labelledby": "evaluate-next-title" },
-    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.next.title") }), el("p", { text: t(target[0], { model: card.number, n: measureN(card.measure), kept: reference ?? 0, ...foundOf(card) }) })),
+    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.next.title") }), el("p", { text: t(target[0], { model: card.number, n: measureN(card.measure), kept: reference ?? 0, ...nearParams(project, card.measure, short), ...foundOf(card) }) })),
     el("div", { class: "next-step-actions" }, el("a", { class: "btn btn-secondary", href: target[1], text: t(target[2]) })),
   );
 }
@@ -182,7 +210,7 @@ function subtitle(card, key, params) {
 function paintMeasure(s) {
   const { cards, project, data, groups, likely, threshold } = s;
   const card = cards.find((item) => item.number === s.shown);
-  s.nextHost.replaceChildren(...(card ? [drawNext(project, card, data.suggesting, cards, data.reference?.total ?? null)] : []));
+  s.nextHost.replaceChildren(...(card ? [drawNext(project, card, data.suggesting, cards, data.reference ?? null)] : []));
   if (!card) {
     s.subtitle.textContent = "";
     s.measure.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));

@@ -166,6 +166,23 @@ def test_a_version_that_learned_from_every_image_kept_to_measure_is_not_said_mea
 
 
 @needs_node
+def test_a_version_short_only_by_near_duplicates_asks_to_keep_more_images_and_not_to_learn_again():
+    found = run("""
+    const short = { ...card(1), measure: { status: "not_enough_data", n: 8, similar_to_example: 2, floor: 10,
+      classes: [{ class: "c1", n: 8 }] } };
+    serve({ models: [short], suggesting: 1, total: 10 });
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    const next = root.querySelector(".evaluate-next-host").textContent;
+    return [next.includes("ui.evaluate.next.learn_again"), next.includes("ui.evaluate.next.reserve_near")];
+    """)
+    assert found == [False, True]
+    for language in ("pt", "en"):
+        assert "{classes}" in texts(language)["ui.evaluate.next.reserve_near"]
+
+
+@needs_node
 def test_a_failure_to_read_the_models_is_shown_in_the_page_in_place_of_the_loading_shape():
     found = run("""
     serve({ models: [card(1)] });

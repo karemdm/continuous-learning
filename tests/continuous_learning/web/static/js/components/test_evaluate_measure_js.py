@@ -103,7 +103,7 @@ def test_evaluate_ends_with_the_next_step():
     evaluate = read_static("js", "pages", "evaluate.js")
     assert (
         "nextHost" in evaluate
-        and "drawNext(project, card, data.suggesting, cards, data.reference?.total ?? null)" in evaluate
+        and "drawNext(project, card, data.suggesting, cards, data.reference ?? null)" in evaluate
     )
 
 
