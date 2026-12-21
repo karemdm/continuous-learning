@@ -17,8 +17,7 @@ env:
   CL_REQUIRE_NODE: "1"
 
 # A pull request keeps only its newest run. Every other run (each push to main, a manual run) has a group of its
-# own commit, so a newer push never cancels it, not even while it waits in the queue: each main commit gets the
-# full matrix, macOS included.
+# own commit, so a newer push never cancels it, not even while it waits in the queue.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -59,9 +58,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS runners often wait long in the queue: pull requests and runs on other branches use Linux and
-        # Windows, and macOS runs on main (each push, or on demand), where a failure is fixed in a follow-up.
-        os: ${{ fromJSON(github.ref == 'refs/heads/main' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        # macOS has its own workflow (macos.yml): its runners are sometimes not granted at all, which must not
+        # turn the status of main red.
+        os: [ubuntu-latest, windows-latest]
         python: ["3.12"]  # the only supported version: requires-python in pyproject.toml allows only these
     if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
