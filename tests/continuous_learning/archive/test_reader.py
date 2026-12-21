@@ -5,6 +5,7 @@ import zipfile
 import pytest
 
 from continuous_learning.archive.manifest import ARCHIVE_FORMAT, ARCHIVE_FORMAT_VERSION, ArchiveEntry
+from continuous_learning.archive import reader
 from continuous_learning.archive.reader import (
     named_after_hash,
     read_manifest,
@@ -58,6 +59,13 @@ def test_a_good_archive_is_read_and_verified(tmp_path):
     seen = []
     assert verify(path, lambda done, total: seen.append((done, total)), never).files == manifest.files
     assert seen[-1] == (3, 3)
+
+
+def test_a_manifest_larger_than_the_limit_is_refused_before_it_is_read(tmp_path, monkeypatch):
+    path = build(tmp_path / "a.zip", ok_files())
+    monkeypatch.setattr(reader, "MANIFEST_MAX", len(manifest_of(ok_files())) - 1)
+    with pytest.raises(ArchiveInvalid):
+        read_manifest(path)
 
 
 def test_a_cancel_stops_the_check(tmp_path):
