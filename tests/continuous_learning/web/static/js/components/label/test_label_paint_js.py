@@ -42,7 +42,6 @@ const s = {
     cached: () => s.cache ?? null },
   outline: { show: (level) => calls.push(["outline.show", level]), hide: () => calls.push(["outline.hide"]) },
   info: { update: (view) => calls.push(["info.update", view]) },
-  heldStrip: document.createElement("div"),
   legend: { element: document.createElement("div") },
 };
 const byId = (id) => root.querySelector(`#${id}`);
@@ -345,17 +344,32 @@ return { none, empty: { children: holder.childNodes.length,
 
 
 @needs_node
-def test_an_image_kept_to_measure_says_so_even_when_the_list_was_not_opened_for_them():
+def test_an_image_kept_to_measure_says_so_in_the_strip_and_offers_its_suggestion_once_a_version_exists():
     shown = dom_run(
         MODULE,
         SCREEN
         + """
 s.queue.items = [{ id: "i9", name: "kept.jpg", width: 10, height: 10, label: null,
   reference: { class_id: null, seen: false } }];
+const holder = byId("label-current");
+const read = () => [...holder.children].map((child) => child.className);
+s.hasModel = false;
 mod.paintCurrent(s);
-return { text: byId("label-current").textContent, strip: !s.heldStrip.hidden,
-  says: s.heldStrip.textContent.includes("ui.review.held_strip") };
+const none = { pieces: read(), text: holder.textContent, why: holder.querySelector(".held-chip").title };
+s.hasModel = true;
+mod.paintCurrent(s);
+return { none, model: read() };
 """,
     )
 
-    assert shown == {"text": "ui.label.current.held", "strip": True, "says": True}
+    # one line in the strip that every image has, so the image does not move between images
+    assert shown["none"] == {
+        "pieces": ["chip chip-warn held-chip", "muted held-text"],
+        "text": "ui.label.held_chipui.label.held_note",
+        "why": "ui.label.current.held",
+    }
+    assert shown["model"] == [
+        "chip chip-warn held-chip",
+        "muted held-text",
+        "btn btn-secondary btn-sm held-show",
+    ]

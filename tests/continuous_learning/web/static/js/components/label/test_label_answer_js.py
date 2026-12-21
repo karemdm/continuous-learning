@@ -79,7 +79,6 @@ const s = {
   },
   outline: { show: log("outline.show"), hide: log("outline.hide") },
   info: { update: log("info.update") },
-  heldStrip: document.createElement("div"),
   reviewFilter: { setNewer: log("reviewFilter.setNewer") },
   legend: { element: document.createElement("div") },
   outcome: { status: "ok", label: { classId: "c1", source: "confirmed", rev: 3 } },

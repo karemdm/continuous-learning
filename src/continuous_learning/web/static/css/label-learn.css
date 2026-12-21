@@ -253,7 +253,7 @@
 .queue-reason.is-looks_new { color: var(--muted); }
 .queue-reason.is-variety { color: var(--text-2); }
 
-/* an image kept to measure in the review: a band above the image, the suggestion only on request */
+/* an image kept to measure: a chip in the strip above the image, the suggestion only on request */
 .held-icon { display: grid; color: var(--warn); }
 .held-icon .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .held-chip { flex: none; gap: var(--space-1); }

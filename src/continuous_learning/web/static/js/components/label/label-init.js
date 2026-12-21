@@ -49,7 +49,7 @@ import { isChecking, paintWhich } from "../label-check.js";
 import { AUTO_KEY, ORDER_KEY, QUEUE_KEY, QUEUE_OPEN_FROM, TAB_KEY } from "./label-config.js";
 import { readScope } from "./label-helpers.js";
 import { changeScope, setQueueOpen, showImage } from "./label-nav.js";
-import { describeClass, paintLegend, paintQueue, paintSave, paintZoom, showEmpty, showListEmpty, showNewer } from "./label-paint.js";
+import { describeClass, paintCurrent, paintLegend, paintQueue, paintSave, paintZoom, showEmpty, showListEmpty, showNewer } from "./label-paint.js";
 import {
   applyReview,
   forget,
@@ -210,8 +210,6 @@ export function buildFilters(s) {
   s.likelyNote = createLikelyNote(s.project.id, s.project.type, true);  // the Likely level chosen in Evaluate
   s.reviewFilter.element.append(s.likelyNote.element);
   showChosenLevel(s);
-  s.heldStrip = el("div", { class: "held-strip", role: "note", hidden: true });
-  q(s, "#label-current").before(s.heldStrip);
 }
 
 /**
@@ -417,6 +415,8 @@ function buildPanelsOnState(s, data) {
   s.reviewFilter.setModel(s.hasModel);
   if (had !== s.hasModel && s.queue?.state().total === 0) {
     showListEmpty(s);  // an empty list drawn before the models were read says "Learn first", not "all reviewed"
+  } else if (had !== s.hasModel && s.queue?.current()) {
+    paintCurrent(s);  // "Show suggestion" is offered only once a version can suggest
   }
 }
 

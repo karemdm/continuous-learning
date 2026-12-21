@@ -122,7 +122,6 @@ export function paintCurrent(s) {
   q(s, "#label-undo").disabled = !s.session.canUndo();
   q(s, "#label-redo").disabled = !s.session.canRedo();
   const guess = image && !item && s.openSuggestion?.image_id === image.id && !hiddenHeld(s, image) ? s.openSuggestion : null;
-  paintHeld(s, image && !item ? image : null);
   const guessed = guess && guess.level !== DONT_KNOW ? (s.byId.get(guess.class_id) ?? null) : null;
   if (guess) {
     s.outline.show(guess.level);
@@ -168,10 +167,12 @@ export function paintCurrent(s) {
   if (!item) {
     // the sentence "no label yet" is dropped next to a suggestion: the chip and the answers already say it, and the
     // room goes to the chip and the note of the rejected classes
+    const held = heldPieces(s, image, guess);
     holder.replaceChildren(
+      ...held,
       ...(guess
         ? [strip(s, guess, guessed), answerButtons(s, guessed), rejectedLine(s, guess, guessed)].filter(Boolean)
-        : [el("span", { class: "current-state", text: t(isHeld(s, image) ? "ui.label.current.held" : "ui.label.current.none") })]),
+        : held.length > 0 ? [] : [el("span", { class: "current-state", text: t("ui.label.current.none") })]),
     );
     return;
   }
@@ -230,33 +231,36 @@ export function paintLegend(s) {
 }
 
 /**
- * Draw the band above the image when it is kept to measure, however it came on screen (the review with the images
- * kept to measure, every image of the project, or Open in Label of Data).
+ * Build what the strip says of an image kept to measure, however it came on screen (the review with the images
+ * kept to measure, every image of the project, or Open in Label of Data): a chip whose tooltip says why, then,
+ * without a suggestion on screen, the line "Choosing a class takes it out of the measure" and "Show suggestion"
+ * while a version can suggest and the person did not ask yet. It sits in the strip, so the image does not move.
  * @param {Object} s - the state of the editor.
- * @param {Object|null} image - the image on screen without a label, or null.
+ * @param {Object} image - the image on screen without a label.
+ * @param {Object|null} guess - the suggestion on screen, or null.
+ * @returns {HTMLElement[]} the pieces; none when the image is not kept to measure.
  */
-function paintHeld(s, image) {
-  const shown = Boolean(image && isHeld(s, image));
-  s.heldStrip.hidden = !shown;
-  if (!shown) {
-    s.heldStrip.replaceChildren();
-    return;
+function heldPieces(s, image, guess) {
+  if (!isHeld(s, image)) {
+    return [];
   }
-  s.heldStrip.replaceChildren(
-    el("span", { class: "held-icon", "aria-hidden": "true" }, icon("warning")),
-    el("span", { class: "held-text", text: t("ui.review.held_strip") }),
-    ...(s.revealed.has(image.id)
-      ? []
-      : [el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.show_suggestion"), onclick: () => paintHeldOnclick(s, image) })]),
-  );
+  const chip = el("span", { class: "chip chip-warn held-chip", title: t("ui.label.current.held") }, el("span", { class: "held-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text: t("ui.label.held_chip") }));
+  if (guess) {
+    return [chip];
+  }
+  const note = el("span", { class: "muted held-text", text: t("ui.label.held_note"), title: t("ui.label.held_note") });
+  if (!s.hasModel || s.revealed.has(image.id)) {
+    return [chip, note];
+  }
+  return [chip, note, el("button", { type: "button", class: "btn btn-secondary btn-sm held-show", text: t("ui.review.show_suggestion"), onclick: () => revealHeld(s, image) })];
 }
 
 /**
- * The `onclick` callback of `paintHeld`.
+ * Show the suggestion of an image kept to measure (the person asked: the image stops being blind).
  * @param {Object} s - the state of the screen.
- * @param {Object} image - the image whose held suggestion is shown.
+ * @param {Object} image - the image whose suggestion is shown.
  */
-function paintHeldOnclick(s, image) {
+function revealHeld(s, image) {
   s.revealed.add(image.id); loadSuggestion(s, image); paintCurrent(s);
 }
 

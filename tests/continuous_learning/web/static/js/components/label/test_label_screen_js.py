@@ -146,5 +146,4 @@ def test_the_strip_of_a_suggestion_drops_the_no_label_sentence_to_give_room_to_t
     # at 900 px the sentence took the room and the chip and the rejection note were cut
     screen = read_label_screen()
     assert "strip(s, guess, guessed), answerButtons(s, guessed), rejectedLine(s, guess, guessed)" in screen
-    sentence = 't(isHeld(s, image) ? "ui.label.current.held" : "ui.label.current.none")'
-    assert f': [el("span", {{ class: "current-state", text: {sentence} }})]' in screen
+    assert ': [el("span", { class: "current-state", text: t("ui.label.current.none") })]' in screen

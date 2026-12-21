@@ -1,0 +1,1 @@
+- On the Label screen, an image kept to measure says so in one short line of the strip above the image, so the image no longer moves between images, and Show suggestion appears only once a version can suggest.
