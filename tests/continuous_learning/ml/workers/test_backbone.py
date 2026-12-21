@@ -9,6 +9,7 @@ is marked ``ml`` and skipped when that Python lacks torch or timm.
 
 import json
 import os
+import signal
 import subprocess
 import sys
 from functools import cache
@@ -126,11 +127,32 @@ def run(worker, tmp_path, images, op="embed", cancel=False, inputs=None, views=1
         timeout=600,
         check=False,
     )
-    assert completed.returncode == 0, completed.stderr[-2000:]
     # a heartbeat may come at any time, even before hello when imports are slow
-    return folder, [
-        line for line in map(json.loads, completed.stdout.splitlines()) if line["type"] != "heartbeat"
-    ]
+    lines = [line for line in map(json.loads, completed.stdout.splitlines()) if line["type"] != "heartbeat"]
+    ended = completed.returncode == 0 or after_done_crash(completed.returncode, lines)
+    assert ended, completed.stderr[-2000:]
+    return folder, lines
+
+
+def after_done_crash(returncode, lines):
+    """Whether the process died of a segmentation fault at interpreter exit, after its ``done`` line.
+
+    The macOS runner now and then crashes this way while the native libraries unload. The server decides by
+    the ``done`` line (``ml/core/runner.py``), not by the exit code, so the run itself is complete.
+
+    Args:
+        returncode: the exit code of the worker process.
+        lines: its protocol lines.
+
+    Returns:
+        True on macOS for a SIGSEGV that came after the ``done`` line.
+    """
+    return (
+        sys.platform == "darwin"
+        and returncode == -signal.SIGSEGV
+        and bool(lines)
+        and lines[-1]["type"] == "done"
+    )
 
 
 def vectors_of(folder, lines):

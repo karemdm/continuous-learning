@@ -1,0 +1,1 @@
+- The backbone worker test no longer fails when the macOS runner crashes at interpreter exit after the worker has written its final line.
