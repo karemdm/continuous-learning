@@ -1,8 +1,9 @@
-"""``continuous-learning versions``: list the versions a type of a project has learned."""
+"""``continuous-learning versions`` and ``suggest``: list versions, make one current, suggest."""
 
 import argparse
 from typing import Any
 
+from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.runner import project_options, run_command
 from continuous_learning.cli_api.transport import Transport
 
@@ -10,7 +11,7 @@ DEFAULT_TYPE = "classification"
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Add ``versions``.
+    """Add ``versions`` and ``suggest``.
 
     Args:
         commands: the sub-parsers of the program.
@@ -19,9 +20,62 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "versions",
         parents=project_options(),
         help="list the versions of a type, newest first",
-        description="List the versions a type learned, newest first, with the current one marked.",
+        description=(
+            "List the versions a type learned, newest first, with the current one marked. With --current N "
+            "version N becomes the current one instead: from then on only it writes the suggestions."
+        ),
     )
     versions.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
+    versions.add_argument("--current", type=int, default=None, metavar="N", help="make version N current")
+    suggest = commands.add_parser(
+        "suggest",
+        parents=project_options(),
+        help="suggest labels for the images added since the current version was made",
+        description=(
+            "Run the current version on the images nobody labeled, so the images added after a learn get "
+            "suggestions without a new version. It needs a current version (versions --current N)."
+        ),
+    )
+    suggest.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
+    suggest.add_argument("--device", default=None, help="auto, cpu, mps or cuda:N (default: auto)")
+    for sub in (versions, suggest):
+        sub.add_argument(
+            "--no-wait", action="store_true", help="queue the job and print it, do not follow it"
+        )
+
+
+def make_current(transport: Transport, args: argparse.Namespace) -> object:
+    """Make a version the current one and follow the job that writes its suggestions.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``project``, ``type``, ``current``, ``no_wait``).
+
+    Returns:
+        The job when there is one and it ended (as queued with ``--no-wait``), else the answer of
+        ``POST /api/projects/{id}/types/{type}/models/{n}/current``.
+    """
+    path = f"/api/projects/{args.project}/types/{args.type}/models/{args.current}/current"
+    answer = transport.call("POST", path, {})
+    job = answer.get("job") if isinstance(answer, dict) else None
+    if not isinstance(job, dict):
+        return answer
+    return job if args.no_wait else wait_for_job(transport, job)
+
+
+def start_suggest(transport: Transport, args: argparse.Namespace) -> object:
+    """Queue the prediction of the current version and follow the job.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``project``, ``type``, ``device``, ``no_wait``).
+
+    Returns:
+        The job when it ended, or as queued with ``--no-wait``.
+    """
+    body: dict[str, object] = {"device": args.device} if args.device else {}
+    job = transport.call("POST", f"/api/projects/{args.project}/types/{args.type}/predict", body)
+    return job if args.no_wait else wait_for_job(transport, job)
 
 
 def list_versions(transport: Transport, args: argparse.Namespace) -> object:
@@ -54,6 +108,19 @@ def version_line(card: dict[str, Any], current: int | None) -> str:
     return "  ".join(parts)
 
 
+def current_text(result: object) -> str:
+    """Write the answer of ``versions --current``.
+
+    Args:
+        result: the job that followed, or the answer of the route when no job was needed.
+
+    Returns:
+        The end of the job, or ``m<number> is current.``.
+    """
+    assert isinstance(result, dict)
+    return job_text(result) if "kind" in result else f"m{result.get('current')} is current."
+
+
 def versions_text(result: object) -> str:
     """Write the versions of a type.
 
@@ -69,7 +136,7 @@ def versions_text(result: object) -> str:
 
 
 def run(args: argparse.Namespace) -> int:
-    """Run ``versions``.
+    """Run ``versions`` or ``suggest``.
 
     Args:
         args: the parsed options.
@@ -77,4 +144,8 @@ def run(args: argparse.Namespace) -> int:
     Returns:
         The exit code.
     """
+    if args.command == "suggest":
+        return run_command(args, start_suggest, job_text)
+    if args.current is not None:
+        return run_command(args, make_current, current_text)
     return run_command(args, list_versions, versions_text)

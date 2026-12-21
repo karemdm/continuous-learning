@@ -88,4 +88,4 @@ def test_nothing_new_names_what_to_run_in_the_terminal(capsys):
     refusal = ApiError(409, "nothing_new", "Nothing new to learn.", {"model": 3})
     assert fail(refusal, "en", False) == 1
     last = capsys.readouterr().err.splitlines()[-1]
-    assert "learn --again" in last and "m3" in last  # not a button of the app
+    assert "versions --current 3" in last and "suggest" in last  # not a button of the app

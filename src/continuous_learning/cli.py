@@ -360,7 +360,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return import_cmd.run(args)
     if args.command == "export":
         return export_cmd.run(args)
-    if args.command == "versions":
+    if args.command in ("versions", "suggest"):
         return versions_cmd.run(args)
     if args.command == "notes":
         return notes_cmd.run(args)

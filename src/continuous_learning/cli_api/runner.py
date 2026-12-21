@@ -27,10 +27,10 @@ NEXT_STEP = {
         "pt": "Rode de novo com --download para baixá-los.",
     },
     "nothing_new": {
-        "en": "In the terminal: learn --again adds a copy of m{model} that suggests for the images added"
-        " since.",
-        "pt": "No terminal: learn --again adiciona uma cópia da m{model} que sugere para as imagens"
-        " adicionadas depois.",
+        "en": "In the terminal: versions --current {model} makes m{model} current (if it is not yet), then"
+        " suggest writes suggestions for the images added since.",
+        "pt": "No terminal: versions --current {model} torna a m{model} atual (se ainda não for), e depois"
+        " suggest escreve sugestões para as imagens adicionadas depois.",
     },
 }
 # the text of an error said in terminal words, in place of the one of the screens (which points to a button)

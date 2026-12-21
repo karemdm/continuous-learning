@@ -1495,6 +1495,8 @@ the route.
 | `learn --project ID [--type T] [--family F] [--variant V] [--download]` | `POST .../types/{type}/learn` (adds a version, never makes one current), or `POST .../types/{type}/train` for detection and segmentation (the server picks the family that matches by example and the variant of the device unless `--family` or `--variant` says) and for a fine-tuning family of classification; `--family` and `--variant` apply to every type, and a family that is not one of the type (`GET /api/families?functionality=`) stops with `family_not_of_type` and the list of its families; `--download` is the `consent` to download weights |
 | `measure --project ID --model N [--type T]` | `POST .../types/{type}/models/{n}/measure` (detection and segmentation) |
 | `versions --project ID [--type T]` | `GET .../types/{type}/models` (newest first, the current one marked) |
+| `versions --project ID [--type T] --current N` | `POST .../types/{type}/models/{n}/current` (follows the job that writes its suggestions) |
+| `suggest --project ID [--type T]` | `POST .../types/{type}/predict` (the current version on the images nobody labeled; no new version) |
 | `notes list --project ID [--type T] [--state open\|resolved\|all] [--task N [--job N]]` | `GET .../types/{type}/notes` (open ones by default) |
 | `jobs list [--project ID] [--state S]... [--kind K]... [--limit N]`, `jobs cancel JOB`, `jobs wait JOB`, `jobs clear [--project ID]` | `GET /jobs`, `POST /jobs/{id}/cancel`, `GET /jobs/{id}` until it ends, `DELETE /jobs` |
 | `trash list`, `trash restore ID`, `trash purge ID\|--all` | `GET /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}`, `POST /storage/trash/clear` |
