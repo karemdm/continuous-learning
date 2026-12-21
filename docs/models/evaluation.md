@@ -86,7 +86,9 @@ After the class mapping, one question: **"What are these labels for?"**
 The draw is reproducible and does not depend on the order of the files (an image is ranked by a hash of the seed and
 its id), so importing the same dataset again keeps the same examples and the same references. The seed, the number
 per class and the counts (taught, kept to measure) are in the result of the import. A class with fewer images than N
-teaches with all of them. The examples are spread over the import folders, but a near-duplicate group by embedding
+teaches with all of them. A class that would keep fewer than 13 images to measure (the floor of 10 plus a margin
+for the near-copies the measure leaves out) teaches with fewer, never fewer than 5, when that lets it keep 10; the
+preview names the classes that still keep fewer. The examples are spread over the import folders, but a near-duplicate group by embedding
 (section 5) is drawn whole, as in a grouped split: all its images teach or all are kept to measure, because the
 measure leaves out an image kept to measure whose group holds an example. Only the last group taken may be split,
 when no whole group fits in what is left of the number. Embeddings come after an import, so the first import of a
@@ -96,7 +98,9 @@ groups the same way. Images without a class name are imported unlabelled. The ch
 concerns the classes of the classification type; masks found next to the images are kept as masks as before. The
 imports with boxes and with polygons and masks (COCO, YOLO or YOLO-seg, CVAT XML, mask PNG) ask the same question; an
 image there teaches for every class it shows, the rarest classes are served first and each class gets its number of
-examples when the import has them, so the most common class is never left short.
+examples when the import has them, so the most common class is never left short. The same margin applies there,
+counted in the images that show a class: each holds at least one of its objects, so the floor of 10 objects is
+kept too.
 
 ### 2.2 Learning curve
 

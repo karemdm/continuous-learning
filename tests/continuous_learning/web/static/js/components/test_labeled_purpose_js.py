@@ -42,8 +42,9 @@ def test_the_split_of_an_import_with_several_classes_per_image_is_the_one_of_the
         sets: dict[frozenset[str], int] = {}
         for _ in range(rng.randint(1, 8)):
             members = frozenset(rng.sample(keys, rng.randint(1, len(keys))))
-            sets[members] = sets.get(members, 0) + rng.randint(1, 9)
+            sets[members] = sets.get(members, 0) + rng.randint(1, 15)
         per_class = rng.choice([1, 3, 5, 10])
+        keep = rng.choice([0, KEEP_TO_MEASURE])
         names = {key: key.upper() for key in keys}
         ordered = list(sets.items())
         body = json.dumps([{"keys": sorted(members), "images": count} for members, count in ordered])
@@ -56,14 +57,23 @@ def test_the_split_of_an_import_with_several_classes_per_image_is_the_one_of_the
         split = node_json(
             ("components", "labeled-purpose.js"),
             "splitCounts",
-            f"splitCounts({totals}, 'teach_some', {per_class}, Infinity, null, {body})",
+            f"splitCounts({totals}, 'teach_some', {per_class}, Infinity, null, {body}, {keep})",
         )
-        plan = plan_sets(sets, per_class, names)
+        plan = plan_sets(sets, per_class, names, keep)
         assert split["taught"] == sum(plan.values())
         for row in split["rows"]:
             expected = sum(count for members, count in plan.items() if row["key"] in members)
             available = sum(count for members, count in ordered if row["key"] in members)
-            assert row["taught"] == expected and expected >= min(per_class, available)
+            assert row["taught"] == expected and expected >= examples_of(available, per_class, keep)
+            assert row["lowered"] == (examples_of(available, per_class, keep) < min(per_class, available))
+
+
+def test_the_previews_of_boxes_polygons_and_masks_keep_the_margin_of_the_apply():
+    chooser = "createPurposeChooser({ onChange: ignore, keep: KEEP_TO_MEASURE })"
+    assert chooser in read_static("js", "components", "boxes", "boxes-dialog-preview.js")
+    assert "createPurposeChooser({ onChange: ignore, keep: KEEP_TO_MEASURE })" in read_static(
+        "js", "components", "data", "data-masks.js"
+    )
 
 
 @needs_node

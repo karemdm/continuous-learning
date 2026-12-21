@@ -10,7 +10,7 @@ import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { newClassesText, paintPrefix, reloadPreview } from "../import-preview.js";
 import { createMappingTable } from "../labeled-mapping.js";
-import { createPurposeChooser } from "../labeled-purpose.js";
+import { KEEP_TO_MEASURE, createPurposeChooser } from "../labeled-purpose.js";
 import { createTaskFields } from "../task-fields.js";
 import { CONFLICTS, KINDS, ambiguousList, boxesBody, missingList, nothingFound, notes, onlyShapes, requestPreview, shapeNotes, unreadableList, textKey } from "./boxes-dialog-parts.js";
 import { openSource } from "./boxes-dialog-source.js";
@@ -38,7 +38,7 @@ function createPreviewState(project, state, first, onStarted, tasks) {
   s.extra = el("div", { class: "boxes-notes" });
   s.prefix = el("div", { class: "notice-info", hidden: true });
   s.missing = el("div");
-  s.purpose = createPurposeChooser({ onChange: ignore });
+  s.purpose = createPurposeChooser({ onChange: ignore, keep: KEEP_TO_MEASURE });
   s.table = createMappingTable({ classes: project.classes ?? [], onChange: () => paintSummary(s), boxes: true, unit: KINDS[kind].unit });
   buildOptions(s);
   s.body = el(

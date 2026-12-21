@@ -84,6 +84,14 @@ def test_the_draw_of_sets_is_reproducible_and_spread_over_groups():
     assert choose_taught_sets(found, MEASURE_ALL, 5, 11, {}) == set()
 
 
+@pytest.mark.parametrize(("images", "taught"), [(15, 5), (18, 5), (22, 9), (30, 10)])
+def test_boxes_keep_the_margin_above_the_floor_as_classification_does(images, taught):
+    found = [Tagged(f"{name}{n}", frozenset({name}), "f") for name in ("a", "b") for n in range(images)]
+    chosen = choose_taught_sets(found, TEACH_SOME, 10, 3, {}, KEEP_TO_MEASURE)
+    assert [sum(1 for i in chosen if i.startswith(name)) for name in ("a", "b")] == [taught, taught]
+    assert plan_sets({frozenset({"a"}): images}, 10, {}) == {frozenset({"a"}): min(10, images)}  # no margin
+
+
 def test_the_sets_of_a_preview_follow_the_order_of_the_names():
     sets = name_sets([["b", "a"], ["a"], ["a", "b", "a"]], ["a", "b"])
     assert [(item.names, item.images) for item in sets] == [(("a", "b"), 2), (("a",), 1)]

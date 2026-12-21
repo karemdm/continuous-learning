@@ -34,6 +34,7 @@ from continuous_learning.data.groups import load_groups
 from continuous_learning.data.importing.jobs import submit_import
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
+    KEEP_TO_MEASURE,
     MEASURE_ALL,
     PURPOSES,
     TEACH_ALL,
@@ -218,6 +219,7 @@ def run_label_masks(
         plan.purpose,
         plan.per_class,
         plan.seed,
+        KEEP_TO_MEASURE,
     )
     via = REFERENCE_SOME if plan.purpose != MEASURE_ALL else REFERENCE_ALL
     cancelled = False
