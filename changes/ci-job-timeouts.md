@@ -1,1 +1,1 @@
-- Every CI, release and image job has a time limit, so a hung job fails in minutes instead of holding its runner for six hours.
+- CI: every CI, release and image job has a time limit, so a hung job fails in minutes instead of holding its runner for six hours.

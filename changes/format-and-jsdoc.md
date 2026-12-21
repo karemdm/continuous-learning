@@ -1,1 +1,0 @@
-- Times and percentages with a tenth are written in the language of the interface, and the JSDoc of several Label modules matches their parameters.

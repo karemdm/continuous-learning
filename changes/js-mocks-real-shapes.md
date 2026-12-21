@@ -1,1 +1,0 @@
-- The tests of the interface build jobs and abort signals the way the server and the browser do (a job that was interrupted is a failed job with the error code interrupted, not a state of its own), so a drifting field or state is caught.

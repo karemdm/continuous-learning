@@ -1,1 +1,1 @@
-- The macOS tests run in their own workflow, so a macOS runner that GitHub does not grant no longer turns the status of `main` red; `ci` keeps Linux and Windows.
+- CI: the macOS tests run in their own workflow, so a macOS runner that GitHub does not grant no longer turns the status of `main` red; `ci` keeps Linux and Windows.
