@@ -141,6 +141,36 @@ function emptyButton(count, busy, reload) {
 }
 
 /**
+ * Write the number of projects in the Trash on the tab's badge (hidden when it is empty).
+ * @param {Element|null} page - the Settings page.
+ * @param {number} count - the projects in the Trash.
+ */
+function paintTrashCount(page, count) {
+  const badge = page?.querySelector("[data-trash-count]");
+  if (badge) {
+    badge.textContent = formatNumber(count);
+    badge.hidden = count === 0;
+  }
+}
+
+/**
+ * Put the number of projects in the Trash on its tab at once, without drawing the tab (it is left as it was when
+ * the list cannot be read).
+ * @param {HTMLElement} page - the Settings page.
+ * @returns {Promise<void>} resolves when the badge is written.
+ */
+export async function showTrashCount(page) {
+  try {
+    const trash = await api("/api/trash", { quiet: true });
+    paintTrashCount(page, trash.projects.length);
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+  }
+}
+
+/**
  * Fill the Trash tab of the Settings page and follow the language.
  * @param {HTMLElement} page - the page.
  * @param {AbortSignal} signal - aborting it (the page is left) stops the tab following the language.
@@ -178,11 +208,7 @@ async function drawTrash(body) {
   if (busy) {
     body.append(el("p", { class: "notice-note", role: "status", text: t("ui.trash.busy", { reason: reasonText(storage.busy) }) }));
   }
-  const badge = body.closest(".view-page")?.querySelector("[data-trash-count]");
-  if (badge) {
-    badge.textContent = formatNumber(count);
-    badge.hidden = count === 0;
-  }
+  paintTrashCount(body.closest(".view-page"), count);
   const summary = count === 0 ? t("ui.trash.none") : t(count === 1 ? "ui.trash.count.one" : "ui.trash.count.other", { count });
   body.append(
     el("div", { class: "storage-head" }, el("p", { class: count === 0 ? "storage-empty" : "storage-total", text: summary }), emptyButton(count, busy, reload)),

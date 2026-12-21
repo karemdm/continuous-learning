@@ -1,0 +1,1 @@
+- Settings: the Trash tab shows how many projects it holds as soon as Settings opens.
