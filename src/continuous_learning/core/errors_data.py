@@ -119,6 +119,15 @@ class BoxFormatUnknown(AppError):
         super().__init__("box_format_unknown", {"path": path})
 
 
+class BoxImportEmpty(AppError):
+    """A source of boxes gave no image to import: the person learns why instead of a plain "0 added"."""
+
+    def __init__(self, annotation_format: str, orphans: int, missing: int) -> None:
+        super().__init__(
+            "box_import_empty", {"format": annotation_format, "orphans": orphans, "missing": missing}
+        )
+
+
 class ColumnMissing(AppError):
     """A column chosen for the import is not in the CSV header."""
 

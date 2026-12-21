@@ -224,6 +224,20 @@ def test_a_polygon_label_file_that_is_not_text_is_named_and_the_folder_is_still_
     assert len(b.shapes) == 1
 
 
+def test_a_labels_folder_of_boxes_reads_the_images_of_the_images_folder(tmp_path, make_image):
+    images, labels = tmp_path / "flat" / "images", tmp_path / "flat" / "labels"
+    for number, name in enumerate("ab"):
+        make_image(images / f"{name}.jpg", seed=number, size=SIZE)
+    labels.mkdir()
+    (labels / "a.txt").write_text("0 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+    (labels / "z.txt").write_text("", encoding="utf-8")
+    alone = scan_yolo(labels)
+    assert (alone.images, alone.orphans) == ([], 2)  # no image under the labels folder
+    scan = scan_yolo(labels, images_folder=images)
+    assert [item.candidate.name for item in scan.images] == ["a.jpg", "b.jpg"]
+    assert (scan.background, scan.orphans, len(scan.images[0].boxes)) == (1, 1, 1)
+
+
 def test_a_labels_folder_reads_the_images_of_the_images_folder(tmp_path, make_image):
     images, labels = tmp_path / "flat" / "images", tmp_path / "flat" / "labels"
     for number, name in enumerate("ab"):

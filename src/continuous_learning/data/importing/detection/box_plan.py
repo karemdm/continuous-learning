@@ -332,7 +332,8 @@ def scan_boxes(
     Args:
         path: the COCO JSON or CVAT XML file, the YOLO folder, or the VOC folder (or one VOC XML file).
         annotation_format: ``coco``, ``yolo``, ``cvat``, ``voc`` or ``labelme``.
-        images_folder: the folder of the images when they are not next to the file (not YOLO).
+        images_folder: the folder of the images when they are not next to the file (for YOLO: the labels are
+            in ``path``).
         polygons_as_boxes: read a YOLO-seg polygon as the box around it; COCO and CVAT ignore it.
 
     Returns:
@@ -351,7 +352,7 @@ def scan_boxes(
     ):
         raise BoxFormatUnknown(str(path))
     if annotation_format == YOLO:
-        return scan_yolo(path, polygons_as_boxes)
+        return scan_yolo(path, polygons_as_boxes, images_folder)
     if annotation_format == VOC:
         return scan_voc(path, images_folder)
     if annotation_format == LABELME:

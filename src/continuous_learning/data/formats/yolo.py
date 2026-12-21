@@ -317,43 +317,46 @@ def parse_line(line: str, names: list[str], polygons_as_boxes: bool = False) -> 
     return RawBox(name, (cx - width / 2, cy - height / 2, width, height))
 
 
-def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
+def scan_yolo(root: Path, polygons_as_boxes: bool = False, images_folder: Path | None = None) -> BoxScan:
     """Read a YOLO folder: the images with their boxes (none for an image without a label file).
 
     Args:
-        root: the folder (it holds the images and labels, or ``images`` and ``labels``).
+        root: the folder (it holds the images and labels, or ``images`` and ``labels``), or the folder of the
+            labels when ``images_folder`` is given.
         polygons_as_boxes: read a YOLO-seg polygon as the box around it (a detection project), instead of
             counting it as a refused shape; nothing else changes, a polygon of fewer than three points is
             still refused.
+        images_folder: the folder of the images when they are not under ``root`` (the label files are found
+            as ``yolo_label_paths`` says).
 
     Returns:
         The scan, with the class names found and the file they came from.
     """
+    images_root = images_folder or root
     names, names_file = read_names([root, root / LABELS, root.parent])
     items: list[ImageBoxes] = []
-    labels_seen = polygons = 0
+    polygons = 0
     unreadable: list[str] = []
     background: list[ImageBoxes] = []
-    for folder, subfolders, files in os.walk(root):
+    labels_seen = count_label_files(root, names_file)
+    for folder, subfolders, files in os.walk(images_root):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
         for file_name in sorted(files):
             image = Path(folder) / file_name
-            if image.suffix.lower() == ".txt" and image.name != (names_file and Path(names_file).name):
-                labels_seen += 1
             if file_name.startswith("._") or image.suffix.lower() not in EXTENSIONS:
                 continue
-            label = next((item for item in yolo_label_candidates(image, root) if item.is_file()), None)
+            found = yolo_label_paths(image, root, images_root)
+            label = next((item for item in found if item.is_file()), None)
             entry = ImageBoxes(Candidate(image, image.name, str(image.parent)))
+            items.append(entry)
             if label is None:
                 background.append(entry)
-                items.append(entry)
                 continue
             try:
                 lines = read_lines(label)
             except BoxFileNotReadable:
-                unreadable.append(label.relative_to(root).as_posix())
+                unreadable.append(shown(label, root))
                 entry.refused.append(UNREADABLE)
-                items.append(entry)
                 continue
             for line in lines:
                 polygons += len(line.split()) > WITH_CONFIDENCE
@@ -362,7 +365,6 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
                     entry.refused.append(made)
                 else:
                     entry.boxes.append(made)
-            items.append(entry)
     orphans = max(0, labels_seen - len(items) + len(background))
     if len(items) == len(background):  # no image has a label file: not a YOLO folder, nothing is background
         return BoxScan(YOLO, [], names, [], len(background), names_file, orphans=orphans, polygons=polygons)
@@ -378,6 +380,19 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False) -> BoxScan:
         unreadable=unreadable,
         background=len(background),
     )
+
+
+def shown(label: Path, root: Path) -> str:
+    """Give the path of a label file as the preview lists it: from the folder chosen when it is inside.
+
+    Args:
+        label: the label file.
+        root: the folder chosen.
+
+    Returns:
+        The relative path with ``/``, or the full path of a file outside ``root``.
+    """
+    return label.relative_to(root).as_posix() if label.is_relative_to(root) else label.as_posix()
 
 
 def parse_seg_line(line: str, names: list[str], position: int) -> RawShape | str:
@@ -408,8 +423,8 @@ def parse_seg_line(line: str, names: list[str], position: int) -> RawShape | str
     return RawShape(name, RINGS, (ring,), (float(position),))
 
 
-def seg_label_paths(image: Path, root: Path, images_root: Path) -> list[Path]:
-    """Give where the YOLO-seg label file of an image may be.
+def yolo_label_paths(image: Path, root: Path, images_root: Path) -> list[Path]:
+    """Give where the YOLO or YOLO-seg label file of an image may be.
 
     Args:
         image: the image file under ``images_root``.
@@ -468,7 +483,7 @@ def scan_yolo_shapes(root: Path, images_folder: Path | None = None) -> ShapeScan
             image = Path(folder) / file_name
             if file_name.startswith("._") or image.suffix.lower() not in EXTENSIONS:
                 continue
-            found = seg_label_paths(image, root, images_root)
+            found = yolo_label_paths(image, root, images_root)
             label = next((item for item in found if item.is_file()), None)
             size = image_size(image)
             if size is None:
