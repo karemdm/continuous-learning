@@ -9,6 +9,7 @@ const act = {
   select: (ids) => calls.push(["select", ids]),
   pick: (count) => calls.push(["pick", count]), runHealth: () => calls.push(["run"]),
   setLimit: (name, value) => calls.push(["limit", name, value]),
+  moreHealth: (check) => calls.push(["more", check]),
 };
 const limits = { min_side: 64, max_aspect: 4, min_contrast: 0.02, dark: 0.08, bright: 0.92,
   min_sharpness: 25 };
@@ -71,17 +72,20 @@ def test_health_offers_to_run_when_it_has_not_run_and_lists_findings_after():
         + """
         const waiting = mod.drawHealth(state({ health: { ready: false } }), "blurry", act);
         waiting.querySelector("button").click();
-        const health = { ready: true, findings: { blurry: [{ id: "a", name: "a.png", task: 1,
-          measures: { sharpness: 4.25 } }] } };
-        const done = mod.drawHealth(state({ health }), "blurry", act);
+        const health = { ready: true, counts: { blurry: 1 } };
+        const loading = mod.drawHealth(state({ health }), "blurry", act);
+        const rows = [{ id: "a", name: "a.png", task: 1, issue: "blurry", measures: { sharpness: 4.25 } }];
+        const healthList = { tile: "blurry", health, rows, total: 1, failed: false };
+        const done = mod.drawHealth(state({ health }, { healthList }), "blurry", act);
         done.querySelector(".cur-row button").click();
-        return { waiting: waiting.textContent, calls, rows: names(done),
+        return { waiting: waiting.textContent, calls, rows: names(done), loading: loading.textContent,
           detail: done.querySelector(".cur-row .muted").textContent,
                  sliders: done.querySelectorAll(".cur-slider").length };
         """,
     )
     assert "ui.curation.health_not_run" in shown["waiting"]
-    assert shown["calls"] == [["run"], ["select", ["a"]]]
+    assert "ui.loading" in shown["loading"]
+    assert shown["calls"] == [["run"], ["more", "blurry"], ["select", ["a"]]]
     assert shown["rows"] == ["a.png"]
     assert shown["detail"].endswith(("4.2", "4.3"))
     assert shown["sliders"] == 1
@@ -93,8 +97,7 @@ def test_a_threshold_slider_reports_its_name_and_value_and_counts_what_it_finds(
         MODULE,
         PAGE
         + """
-        const health = { ready: true, findings: { dark: [{ id: "a", name: "a", task: 1, measures: {} }],
-                                                     bright: [] } };
+        const health = { ready: true, counts: { dark: 1, bright: 0 } };
         const body = mod.drawHealth(state({ health }), "exposure", act);
         const sliders = body.querySelectorAll(".cur-slider");
         const dark = sliders[0].querySelector("input");
@@ -107,9 +110,46 @@ def test_a_threshold_slider_reports_its_name_and_value_and_counts_what_it_finds(
         """,
     )
     assert shown["count"] == 2
-    assert shown["calls"] == [["limit", "dark", 0.2]]
+    assert shown["calls"] == [["more", "exposure"], ["limit", "dark", 0.2], ["more", "unusable"]]
     assert shown["line"] == "ui.curation.limit_count"
     assert shown["none"] == 0
+
+
+@needs_node
+def test_health_rows_are_read_a_page_at_a_time_and_a_new_answer_starts_again():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          const query = new URL(String(url), "http://x").searchParams;
+          const offset = Number(query.get("offset"));
+          asked.push([query.get("tile"), offset, query.get("task")]);
+          const rows = [{ id: `r${offset}`, name: `r${offset}`, issue: "blurry", measures: {} }];
+          const json = async () => ({ rows, rows_total: 2 });
+          return { ok: true, status: 200, json, headers: new Headers() };
+        };
+        const s = state({ health: { ready: true } }, { project: { id: "p1" }, task: 2, healthList: null });
+        let painted = 0;
+        await mod.moreHealth(s, "blurry", () => { painted += 1; });
+        const first = s.healthList.rows.length;
+        await mod.moreHealth(s, "blurry", () => { painted += 1; });
+        await mod.moreHealth(s, "blurry", () => { painted += 1; });  // all read: nothing more to ask
+        const body = mod.drawHealth(s, "blurry", act);
+        s.parts = { health: { ready: true } };  // a new answer (other thresholds)
+        await mod.moreHealth(s, "blurry", () => { painted += 1; });
+        const more = body.querySelectorAll(".cur-rows-more").length;
+        return { asked, first, painted, rows: names(body), more,
+                 again: s.healthList.rows.map((r) => r.id) };
+        """,
+    )
+    assert shown["asked"] == [["blurry", 0, "2"], ["blurry", 1, "2"], ["blurry", 0, "2"]]
+    assert shown["first"] == 1
+    assert shown["painted"] == 3
+    assert shown["rows"] == ["r0", "r1"]
+    assert shown["more"] == 0  # no marker once every row is read
+    assert shown["again"] == ["r0"]
 
 
 @needs_node

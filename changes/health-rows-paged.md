@@ -1,0 +1,1 @@
+- The image health lists on the Curation screen load a page at a time as you scroll, so large projects open them quickly.

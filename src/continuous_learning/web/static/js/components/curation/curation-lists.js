@@ -10,7 +10,7 @@ import { t } from "../../shell/i18n.js";
 import { readHealth } from "./curation-api.js";
 import { embedNote } from "./curation-embed.js";
 import { measureLabel } from "./curation-text.js";
-import { HEALTH_ISSUES, LIMIT_ISSUES, inScope, healthRows } from "./curation-state.js";
+import { LIMIT_ISSUES, inScope } from "./curation-state.js";
 
 /**
  * Draw the thumbnail of a row.
@@ -183,9 +183,82 @@ export function drawHealth(s, check, act) {
   if (!health.ready) {
     return el("div", { class: "cur-run" }, el("p", { class: "muted", text: t("ui.curation.health_not_run") }), el("button", { type: "button", class: "btn btn-primary", text: t("ui.curation.health_run"), onclick: act.runHealth }));
   }
-  const rows = healthRows(health, HEALTH_ISSUES[check], s.task);
-  const list = rows.length === 0 ? el("p", { class: "muted", text: t("ui.curation.none_found") }) : el("ul", { class: "cur-rows" }, ...rows.map((item) => row(item.id, item.name, measureText(item.measures, item.issue), small(t("ui.curation.select"), () => act.select([item.id])))));
-  return el("div", {}, el("div", { class: "cur-limits" }, ...sliders(check, s, act.setLimit)), list);
+  const limits = el("div", { class: "cur-limits" }, ...sliders(check, s, act.setLimit));
+  const listed = listedRows(s, check);
+  if (listed === null) {
+    act.moreHealth(check);  // the first page of this tile, scope and answer
+    return el("div", {}, limits, el("p", { class: "muted", text: t("ui.loading") }));
+  }
+  return el("div", {}, limits, healthList(s, listed, check, act));
+}
+
+/**
+ * Give the rows of a health tile read so far, or null when none were read for this tile and this answer.
+ * @param {Object} s - the state of the tab.
+ * @param {string} check - the tile.
+ * @returns {Object|null} the list (`rows`, `total`, `failed`).
+ */
+function listedRows(s, check) {
+  const list = s.healthList ?? null;
+  return list !== null && list.tile === check && list.health === s.parts.health && list.total !== null ? list : null;
+}
+
+/**
+ * Draw the rows of a health tile; while more remain, a marker at the end reads the next page when it scrolls near.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} listed - the rows read so far.
+ * @param {string} check - the tile.
+ * @param {Object} act - the actions of the tab (`select`, `moreHealth`).
+ * @returns {HTMLElement} the list, or the sentence that says there is none.
+ */
+function healthList(s, listed, check, act) {
+  if (listed.failed && listed.rows.length === 0) {
+    return el("p", { class: "muted", text: t("ui.curation.unavailable") });
+  }
+  if (listed.rows.length === 0) {
+    return el("p", { class: "muted", text: t("ui.curation.none_found") });
+  }
+  const rows = listed.rows.map((item) => row(item.id, item.name, measureText(item.measures, item.issue), small(t("ui.curation.select"), () => act.select([item.id]))));
+  const list = el("ul", { class: "cur-rows" }, ...rows);
+  s.healthObserver?.disconnect();
+  if (listed.rows.length < listed.total && !listed.failed) {
+    const sentinel = el("li", { class: "cur-rows-more", "aria-hidden": "true" });
+    list.append(sentinel);
+    s.healthObserver = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && act.moreHealth(check), { rootMargin: "400px" });
+    s.healthObserver.observe(sentinel);
+  }
+  return list;
+}
+
+/**
+ * Read the next page of the rows of a health tile (the first one for another tile, scope or answer) and draw.
+ * @param {Object} s - the state of the tab.
+ * @param {string} check - the tile.
+ * @param {Function} paint - draws the panel again.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+export async function moreHealth(s, check, paint) {
+  const health = s.parts.health;
+  const fresh = s.healthList?.tile === check && s.healthList.health === health ? s.healthList : null;
+  const list = fresh ?? { tile: check, health, rows: [], total: null, failed: false, loading: false };
+  if (list.loading || list.failed || (list.total !== null && list.rows.length >= list.total)) {
+    return;
+  }
+  list.loading = true;
+  s.healthList = list;
+  const answer = await readHealth(s.project.id, s.limits, s.task, check, list.rows.length);
+  list.loading = false;
+  if (s.healthList !== list || s.parts.health !== health) {
+    return;  // another tile, scope or answer meanwhile: its own reading draws
+  }
+  if (answer === null) {
+    list.failed = true;
+    list.total = list.rows.length;
+  } else {
+    list.rows.push(...answer.rows);
+    list.total = answer.rows_total;
+  }
+  paint();
 }
 
 /**

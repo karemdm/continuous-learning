@@ -24,7 +24,7 @@ import { decorateFinding, emptySelection, gridLineText } from "./curation-findin
 import { drawGroups } from "./curation-groups.js";
 import { waitForJob } from "./curation-jobs.js";
 import { drawExcluded, readExcluded, reloadExcluded, turnExcluded } from "./curation-excluded.js";
-import { drawHealth, drawMislabels, drawPicks, reloadHealth } from "./curation-lists.js";
+import { drawHealth, drawMislabels, drawPicks, moreHealth, reloadHealth } from "./curation-lists.js";
 import { createState, freshExcluded, HEALTH_ISSUES } from "./curation-state.js";
 import { actionIds, refreshSelection } from "./curation-selection.js";
 import { checkHelp, checkLabel } from "./curation-text.js";
@@ -365,6 +365,7 @@ function paintPanel(s) {
     excludedPage: (step) => turnExcluded(s, step, () => paintChecks(s)),
     runHealth: () => runHealth(s),
     setLimit: (name, value) => setLimit(s, name, value),
+    moreHealth: (check) => moreHealth(s, check, () => s.check === check && paintPanel(s)),
     pick: (count) => pick(s, count),
   };
   const body = bodyOf(s, act);

@@ -148,7 +148,10 @@ def test_the_health_job_measures_the_images_and_the_filters_follow_the_threshold
     store = client.app.state.images
     path = store.original_path(ids[0], store.load(pid)[ids[0]].extension)
     path.unlink()
-    assert [item["id"] for item in client.get(url).json()["findings"]["missing"]] == [ids[0]]
+    rows = client.get(url, params={"tile": "unusable", "offset": 0, "limit": 1}).json()
+    assert [item["id"] for item in rows["rows"]] == [ids[0]] and rows["rows_total"] == 1
+    assert client.get(url, params={"tile": "other"}).status_code == 422
+    assert client.get(url, params={"limit": 0}).status_code == 422
     assert client.get(url, params={"dark": 2}).status_code == 422
     assert client.get(url, params={"task": 99}).json()["code"] == "task_not_found"
     missing = client.get(url).json()

@@ -35,9 +35,10 @@ def world(tmp_path, measures, present=("a", "b", "c", "d"), hidden=()):
 
 
 def test_before_the_job_nothing_is_ready_but_a_missing_file_is_already_known(tmp_path):
-    data = build_health(world(tmp_path, {}, present=("a", "b", "c")), TASKS, "p1", Thresholds())
+    images = world(tmp_path, {}, present=("a", "b", "c"))
+    data = build_health(images, TASKS, "p1", Thresholds(), page=("unusable", 0, 10))
     assert data["ready"] is False and data["measured"] == 0 and data["total"] == 4
-    assert [item["id"] for item in data["findings"]["missing"]] == ["d"]
+    assert [(item["id"], item["issue"]) for item in data["rows"]] == [("d", "missing")]
 
 
 def test_findings_follow_the_thresholds_and_carry_the_measures_and_the_state(tmp_path):
@@ -48,10 +49,10 @@ def test_findings_follow_the_thresholds_and_carry_the_measures_and_the_state(tmp
         "d": {**GOOD, "brightness": 0.02},
     }
     images = world(tmp_path, measures, hidden=["b"])
-    data = build_health(images, TASKS, "p1", Thresholds())
+    data = build_health(images, TASKS, "p1", Thresholds(), page=("blurry", 0, 10))
     assert data["ready"] and data["measured"] == 4
     assert data["counts"]["blurry"] == 1 and data["counts"]["unreadable"] == 1 and data["counts"]["dark"] == 1
-    blurry = data["findings"]["blurry"][0]
+    blurry = data["rows"][0]
     assert (
         blurry["id"] == "b" and blurry["image_state"] == "excluded" and blurry["measures"]["sharpness"] == 5.0
     )
@@ -81,7 +82,20 @@ def test_the_scope_narrows_the_counts_and_tiles_while_the_chips_cover_the_projec
     assert whole["task"] is None and whole["tiles"] == {"unusable": 0, "odd": 1, "exposure": 1, "blurry": 2}
     assert whole["counts"]["tiny"] == 1 and whole["counts"]["odd_shape"] == 1
     assert whole["flagged"] == {"a": ["odd"], "b": ["exposure", "blurry"], "d": ["blurry"]}
-    scoped = build_health(images, TASKS, "p1", Thresholds(), task=2)
+    scoped = build_health(images, TASKS, "p1", Thresholds(), task=2, page=("blurry", 0, 10))
     assert scoped["tiles"] == {"unusable": 0, "odd": 0, "exposure": 1, "blurry": 1}
-    assert [item["id"] for item in scoped["findings"]["blurry"]] == ["b"] and scoped["total"] == 4
+    assert [item["id"] for item in scoped["rows"]] == ["b"] and scoped["total"] == 4
     assert scoped["flagged"] == whole["flagged"]
+
+
+def test_rows_come_a_page_at_a_time_each_image_once_under_its_first_issue(tmp_path):
+    odd = {**GOOD, "width": 10, "aspect": 9.0}  # tiny and odd shape, listed once as tiny
+    measures = {"a": odd, "b": {**GOOD, "aspect": 9.0}, "c": {**GOOD, "width": 10}, "d": GOOD}
+    images = world(tmp_path, measures)
+    first = build_health(images, TASKS, "p1", Thresholds(), page=("odd", 0, 2))
+    rest = build_health(images, TASKS, "p1", Thresholds(), page=("odd", 2, 2))
+    assert first["rows_total"] == 3 and rest["rows_total"] == 3 and first["tiles"]["odd"] == 3
+    issues = [(item["id"], item["issue"]) for item in first["rows"] + rest["rows"]]
+    assert sorted(issues) == [("a", "tiny"), ("b", "odd_shape"), ("c", "tiny")]
+    assert len(first["rows"]) == 2 and len(rest["rows"]) == 1
+    assert build_health(images, TASKS, "p1", Thresholds())["rows"] == []  # no tile asked, no rows

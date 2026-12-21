@@ -25,6 +25,8 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.curation.clustering import K_HIGH, K_LOW, make_choice, write_choice
 from continuous_learning.ml.curation.health import Thresholds
 from continuous_learning.ml.curation.health_job import submit_health
+from continuous_learning.ml.curation.health_report import PAGE as HEALTH_PAGE
+from continuous_learning.ml.curation.health_report import PAGE_MAX as HEALTH_PAGE_MAX
 from continuous_learning.ml.curation.health_report import build_health
 from continuous_learning.ml.curation.label_report import build_label_check
 from continuous_learning.ml.curation.map_job import submit_map
@@ -177,6 +179,9 @@ def curation_health(
     bright: Annotated[float, Query(ge=0, le=1)] = Thresholds.bright,
     min_sharpness: Annotated[float, Query(ge=0, le=1_000_000)] = Thresholds.min_sharpness,
     task: Annotated[int | None, Query(ge=1)] = None,
+    tile: Literal["unusable", "odd", "exposure", "blurry"] | None = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=HEALTH_PAGE_MAX)] = HEALTH_PAGE,
 ) -> JsonObject:
     """List the images that are unusable or odd, at thresholds the caller can move.
 
@@ -191,16 +196,19 @@ def curation_health(
         bright: a brightness above this is ``bright``.
         min_sharpness: a sharpness below this is ``blurry``.
         task: count and list only the images of this task.
+        tile: the tile whose rows to list, a page at a time.
+        offset: the first row of the page.
+        limit: the rows of the page.
 
     Returns:
-        ``ready``, ``measured``, ``total``, the ``thresholds``, and in the scope ``counts`` and
-        ``findings`` by issue and ``tiles``; ``flagged`` (the tiles of every flagged image); see
-        ``ml/curation/health_report.py``. 404 ``project_not_found`` or ``task_not_found``.
+        ``ready``, ``measured``, ``total``, the ``thresholds``, and in the scope ``counts`` by issue,
+        ``tiles``, the page ``rows`` of ``tile`` and ``rows_total``; ``flagged`` (the tiles of every flagged
+        image); see ``ml/curation/health_report.py``. 404 ``project_not_found`` or ``task_not_found``.
     """
     if task is not None:
         tasks.get(project_id, task)
     limits = Thresholds(min_side, max_aspect, min_contrast, dark, bright, min_sharpness)
-    return build_health(images, tasks, project_id, limits, task)
+    return build_health(images, tasks, project_id, limits, task, (tile, offset, limit))
 
 
 @router.get("/projects/{project_id}/curation/picks")
