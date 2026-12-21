@@ -1,9 +1,9 @@
 """Tests of model_compare_api."""
 
-import time
 from dataclasses import replace
 
 import pytest
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
@@ -13,20 +13,7 @@ from continuous_learning.ml.versions.models import reserve_number, version_card,
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import ANOMALY
 
-WAIT = 60
-
-
 TYPE = "/types/classification"
-
-
-def poll(client, job_id):
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["state"] in ("done", "failed", "cancelled"):
-            return job
-        time.sleep(0.05)
-    raise AssertionError(f"job {job_id} did not end")
 
 
 def project(client, tmp_path, fake_families, fake_components, make_colour):
@@ -57,7 +44,7 @@ def project(client, tmp_path, fake_families, fake_components, make_colour):
 def train(client, pid, **body):
     response = client.post(f"/api/projects/{pid}{TYPE}/train", json={"device": "cpu", **body})
     assert response.status_code == 202, response.json()
-    return poll(client, response.json()["id"])
+    return wait_for_job(client, response.json()["id"])
 
 
 def test_train_follow_make_current_predict_compare_and_export(
@@ -76,10 +63,13 @@ def test_train_follow_make_current_predict_compare_and_export(
     assert client.get(f"{base}/models/current").json() == {"current": None, "job": None}
     assert client.post(f"{base}/predict", json={}).json()["code"] == "no_current_version"
     made = client.post(f"{base}/models/1/current").json()
-    assert made["current"] == 1 and poll(client, made["job"]["id"])["result"]["suggested"] == 24
+    assert made["current"] == 1 and wait_for_job(client, made["job"]["id"])["result"]["suggested"] == 24
     assert client.get(f"{base}/models/current").json()["current"] == 1
     predicted = client.post(f"{base}/predict", json={"model": 1, "device": "cpu"})
-    assert predicted.status_code == 202 and poll(client, predicted.json()["id"])["result"]["suggested"] == 24
+    assert (
+        predicted.status_code == 202
+        and wait_for_job(client, predicted.json()["id"])["result"]["suggested"] == 24
+    )
     compared = client.get(f"{base}/models/compare?a=1&b=2").json()
     assert compared["n"] == 20 and compared["verdict"] == "no_clear_difference"
     assert compared["a"]["model"] == 1 and compared["b"]["variant"] == "other"
@@ -121,7 +111,7 @@ def test_a_version_that_is_not_current_can_be_deleted_and_its_number_is_never_us
     for seed in range(3):
         assert train(client, pid, params={"epochs": 1, "seed": seed})["result"]["model"] == seed + 1
     made = client.post(f"{base}/models/1/current").json()
-    poll(client, made["job"]["id"])
+    wait_for_job(client, made["job"]["id"])
     impact = client.get(f"{base}/models/2/impact").json()
     assert impact["number"] == 2 and impact["current"] is False and impact["busy"] is None
     assert impact["examples"] == 12 and impact["answers"] == 24 and impact["bytes"] > 0
@@ -175,13 +165,13 @@ def test_detection_versions_are_compared_on_map50_from_a_job_then_from_the_cache
     base = f"/api/projects/{pid}{BOXES}"
     for _ in range(2):
         response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
-        assert poll(client, response.json()["id"])["state"] == "done"
+        assert wait_for_job(client, response.json()["id"])["state"] == "done"
     monkeypatch.setattr(compare_boxes_cache, "BUDGET_SECONDS", 0.0)
     queued = client.get(f"{base}/models/compare", params={"a": 1, "b": 2})
     if queued.status_code == 202:  # over the budget: the client follows the job and asks again
         job = queued.json()["job"]
         assert job["kind"] == "ml_compare" and job["params"]["a"] == 1 and job["params"]["b"] == 2
-        assert poll(client, job["id"])["state"] == "done"
+        assert wait_for_job(client, job["id"])["state"] == "done"
     monkeypatch.setattr(compare_boxes_cache, "BUDGET_SECONDS", 2.0)
     answered = client.get(f"{base}/models/compare", params={"a": 1, "b": 2})
     assert answered.status_code == 200

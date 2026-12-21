@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
@@ -14,11 +15,6 @@ WAIT = 20
 def unit_vectors(count, dim=8):
     vectors = np.random.default_rng(0).standard_normal((count, dim)).astype(np.float32)
     return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
-
-
-def wait_for(client, job_id):
-    client.app.state.scheduler.wait(job_id, WAIT)
-    return client.get(f"/api/jobs/{job_id}").json()
 
 
 @pytest.fixture
@@ -34,7 +30,7 @@ def make_folder(tmp_path, dataset, name, count):
 def import_folder(client, pid, folder, **body):
     response = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder), **body})
     assert response.status_code == 202, response.text
-    done = wait_for(client, response.json()["id"])
+    done = wait_for_job(client, response.json()["id"])
     assert done["state"] == "done", done
     return done
 
@@ -46,7 +42,7 @@ def upload(client, pid, tmp_path, make_image, seeds, url=None, **fields):
     ]
     response = client.post(url or f"/api/projects/{pid}/images/upload", files=files, data=fields)
     assert response.status_code == 202, response.text
-    done = wait_for(client, response.json()["id"])
+    done = wait_for_job(client, response.json()["id"])
     assert done["state"] == "done", done
     return done
 

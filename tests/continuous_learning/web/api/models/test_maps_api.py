@@ -1,20 +1,17 @@
 """Tests of web.api.maps_api."""
 
-import time
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.ml.anomaly.anomaly import Threshold, map_values
 from continuous_learning.ml.anomaly.scores import MAPS_FOLDER
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.versions.models import read_card, version_dir
-
-WAIT = 60
-
 
 TYPE = "types/classification"
 
@@ -23,16 +20,6 @@ ANOMALY_TYPE = "types/anomaly"
 
 
 FAKE_ANOMALY = Path(__file__).parents[3] / "ml" / "fake_anomaly.py"
-
-
-def poll(client, job_id):
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["state"] in ("done", "failed", "cancelled"):
-            return job
-        time.sleep(0.05)
-    raise AssertionError(f"job {job_id} did not end")
 
 
 def anomaly_families():
@@ -74,7 +61,7 @@ def parts(client, tmp_path, fake_components):
     job = client.post(
         f"/api/projects/{pid}/images/import-folder", json={"path": str(tmp_path / "parts")}
     ).json()
-    assert poll(client, job["id"])["state"] == "done"
+    assert wait_for_job(client, job["id"])["state"] == "done"
     by_name = {item["name"]: item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]}
     return pid, by_name, classes[0]["id"], classes[1]["id"]
 
@@ -92,7 +79,7 @@ def test_the_anomaly_learn_writes_a_version_and_the_maps_of_the_images_nobody_la
     label_anomaly(client, pid, [by_name[f"d{number}.png"] for number in range(3)], defect)
     response = client.post(f"/api/projects/{pid}/{ANOMALY_TYPE}/learn", json={"component": "fakenet"})
     assert response.status_code == 202, response.json()
-    job = poll(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert (job["kind"], job["state"]) == ("learn_and_suggest", "done"), job
     models = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/models").json()
     assert models["models"][0]["artefact"]["kind"] == "bank" and models["state"]["reason"] is None
@@ -133,7 +120,7 @@ def learn_parts(client, pid, by_name, normal, defect):
         pid, by_name["u1.png"], defect, "measure_some", annotation_type="anomaly"
     )
     response = client.post(f"/api/projects/{pid}/{ANOMALY_TYPE}/learn", json={"component": "fakenet"})
-    assert poll(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
 
 
 def test_the_map_of_an_image_is_on_the_scale_of_the_version_that_suggests(client, parts):

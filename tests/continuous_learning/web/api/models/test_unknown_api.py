@@ -1,23 +1,13 @@
-import time
 from concurrent.futures import ThreadPoolExecutor
+
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.ml.embeddings.unknown_report import ignored_ids
 from continuous_learning.projects.image_records import Candidate
 
-WAIT = 60
 PARALLEL = 16
 TYPE = "/types/classification"
 COLOURS = ((200, 40, 40), (40, 40, 200))
-
-
-def poll(client, job_id):
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["state"] in ("done", "failed", "cancelled"):
-            return job
-        time.sleep(0.05)
-    raise AssertionError(f"job {job_id} did not end")
 
 
 def project(client, tmp_path, fake_families, fake_components, make_colour):
@@ -48,7 +38,7 @@ def project(client, tmp_path, fake_families, fake_components, make_colour):
 def train(client, pid, **body):
     response = client.post(f"/api/projects/{pid}{TYPE}/train", json={"device": "cpu", **body})
     assert response.status_code == 202, response.json()
-    return poll(client, response.json()["id"])
+    return wait_for_job(client, response.json()["id"])
 
 
 def test_the_unknown_report_counts_dont_know_per_batch_and_ignore_leaves_images_out(

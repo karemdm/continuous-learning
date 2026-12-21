@@ -1,8 +1,8 @@
 import json
 
 import pytest
+from tests.continuous_learning.web.conftest import wait_for_job
 
-WAIT = 20
 SIZE = (100, 50)
 
 
@@ -51,11 +51,6 @@ def preview(client, pid, path, **body):
     return client.post(f"/api/projects/{pid}/labeled-import/boxes/preview", json={"path": str(path), **body})
 
 
-def wait_for(client, job_id):
-    client.app.state.scheduler.wait(job_id, WAIT)
-    return client.get(f"/api/jobs/{job_id}").json()
-
-
 def test_the_preview_marks_no_image_complete_when_the_files_do_not_list_every_object(client, pid, coco):
     assert preview(client, pid, coco).json()["complete"] == 3
     assert preview(client, pid, coco, all_listed=False).json()["complete"] == 0
@@ -102,7 +97,7 @@ def test_the_apply_imports_the_images_with_their_boxes_and_the_report(client, pi
         json={"path": str(coco), "choices": choices, "purpose": "teach_all", "task_name": "Batch 1"},
     )
     assert response.status_code == 202, response.text
-    job = wait_for(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert job["state"] == "done" and job["params"]["source"] == "boxes" and job["params"]["format"] == "coco"
     report = job["result"]["labels"]
     assert (report["taught"], report["boxes"], report["refused"]) == (3, 3, {"box_degenerate": 1})
@@ -123,7 +118,7 @@ def test_without_the_option_the_images_stay_in_progress(client, pid, coco):
         f"/api/projects/{pid}/labeled-import/boxes",
         json={"path": str(coco), "choices": choices, "purpose": "teach_all", "all_listed": False},
     )
-    job = wait_for(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     report = job["result"]["labels"]
     assert (report["taught"], report["complete"], report["unlabeled"], report["all_listed"]) == (
         2,
@@ -158,7 +153,7 @@ def test_importing_a_yolo_seg_folder_as_boxes_keeps_the_box_around_each_polygon(
         },
     )
     assert response.status_code == 202, response.text
-    job = wait_for(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     report = job["result"]["labels"]
     assert (job["state"], report["taught"], report["boxes"], report["refused"]) == ("done", 2, 2, {})
 
@@ -169,7 +164,7 @@ def test_the_apply_keeps_a_part_as_reference_that_the_label_answer_never_shows(c
         f"/api/projects/{pid}/labeled-import/boxes",
         json={"path": str(coco), "choices": choices, "purpose": "measure_all", "conflicts": "replace"},
     )
-    job = wait_for(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert job["result"]["labels"]["reference"] == 3 and job["result"]["labels"]["taught"] == 0
     images = client.get(f"/api/projects/{pid}/images?type=detection").json()
     listed = next(item for item in images["items"] if item["name"] == "a.jpg")
@@ -187,7 +182,7 @@ def test_promoting_box_references_from_the_api_shows_them_in_label_and_empties_t
         f"/api/projects/{pid}/labeled-import/boxes",
         json={"path": str(coco), "choices": choices, "purpose": "measure_all", "conflicts": "replace"},
     )
-    wait_for(client, response.json()["id"])
+    wait_for_job(client, response.json()["id"])
     base = f"/api/projects/{pid}/types/detection"
     images = client.get(f"/api/projects/{pid}/images?type=detection").json()["items"]
     ids = [item["id"] for item in images]
@@ -268,7 +263,9 @@ def test_a_voc_folder_is_previewed_with_its_flags_and_what_is_refused(client, pi
 def test_a_voc_apply_keeps_the_flags_and_can_keep_the_boxes_to_measure(client, pid, voc):
     choices = [{"name": "Crack", "action": "new"}, {"name": "Free", "action": "new"}]
     body = {"path": str(voc), "choices": choices, "purpose": "teach_all"}
-    job = wait_for(client, client.post(f"/api/projects/{pid}/labeled-import/boxes", json=body).json()["id"])
+    job = wait_for_job(
+        client, client.post(f"/api/projects/{pid}/labeled-import/boxes", json=body).json()["id"]
+    )
     report = job["result"]["labels"]
     assert job["state"] == "done" and report["format"] == "voc" and report["boxes"] == 2
     assert report["flags"] == {"truncated": 1, "difficult": 1} and report["refused"] == {"box_shape": 1}
@@ -281,7 +278,7 @@ def test_a_voc_apply_keeps_the_flags_and_can_keep_the_boxes_to_measure(client, p
     assert marked["difficult"] is True and marked["truncated"] is True and "occluded" not in marked
     measured = client.post("/api/projects", json={"name": "Measure", "types": ["detection"]}).json()["id"]
     body = {"path": str(voc), "choices": choices, "purpose": "measure_all"}
-    job = wait_for(
+    job = wait_for_job(
         client, client.post(f"/api/projects/{measured}/labeled-import/boxes", json=body).json()["id"]
     )
     assert job["result"]["labels"]["reference"] == 2 and job["result"]["labels"]["taught"] == 0
@@ -310,7 +307,9 @@ def test_a_labelme_folder_is_previewed_and_applied_with_what_it_refuses(client, 
     assert data["refused"] == {"box_shape": 2}
     choices = [{"name": "Crack", "action": "new"}, {"name": "Free", "action": "new"}]
     body = {"path": str(labelme), "choices": choices, "purpose": "measure_all"}
-    job = wait_for(client, client.post(f"/api/projects/{pid}/labeled-import/boxes", json=body).json()["id"])
+    job = wait_for_job(
+        client, client.post(f"/api/projects/{pid}/labeled-import/boxes", json=body).json()["id"]
+    )
     report = job["result"]["labels"]
     assert job["state"] == "done" and report["format"] == "labelme" and report["refused"] == {"box_shape": 2}
     assert report["reference"] == 2 and report["taught"] == 0 and report["reference_boxes"] == 2

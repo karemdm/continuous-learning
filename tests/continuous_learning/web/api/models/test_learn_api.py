@@ -1,13 +1,13 @@
 """Tests of web.api.learn_api."""
 
 import json
-import time
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.ml.anomaly.learn_state import NEED_NORMAL, NEED_NORMAL_FOR_SUGGESTIONS
 from continuous_learning.ml.catalog.components import Components
@@ -15,9 +15,6 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.envs.devices import Device, Probe
 from continuous_learning.ml.versions.models import card_path, write_card
 from continuous_learning.ml.versions.versions import write_current
-
-WAIT = 60
-
 
 TYPE = "types/classification"
 
@@ -38,16 +35,6 @@ class WithoutTimm:
         return Probe(python=self.python, ok=True, devices=(cpu,), modules={"torch": "2.5", "timm": None})
 
 
-def poll(client, job_id):
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["state"] in ("done", "failed", "cancelled"):
-            return job
-        time.sleep(0.05)
-    raise AssertionError(f"job {job_id} did not end")
-
-
 @pytest.fixture
 def project(client, tmp_path, make_image, fake_components):
     client.app.state.components = fake_components
@@ -59,7 +46,7 @@ def project(client, tmp_path, make_image, fake_components):
     job = client.post(
         f"/api/projects/{pid}/images/import-folder", json={"path": str(tmp_path / "src")}
     ).json()
-    assert poll(client, job["id"])["state"] == "done"
+    assert wait_for_job(client, job["id"])["state"] == "done"
     return pid
 
 
@@ -85,10 +72,10 @@ def learn(client, project, **body):
     body = {"component": "fakenet", **body}
     response = client.post(f"/api/projects/{project}/{TYPE}/learn", json=body)
     assert response.status_code == 202, response.json()
-    job = poll(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert job["state"] == "done", job
     if job["kind"] == "ml_embed":
-        job = poll(client, job["result"]["next_job"])
+        job = wait_for_job(client, job["result"]["next_job"])
         assert job["kind"] == "learn_and_suggest" and job["state"] == "done", job
     return job
 
@@ -112,8 +99,8 @@ def test_learn_embeds_then_suggests_and_lists_the_card(client, project, ids):
     teach(client, project, ids)
     first = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"component": "fakenet"}).json()
     assert first["kind"] == "ml_embed"  # nothing has an embedding yet: it comes first
-    embedded = poll(client, first["id"])
-    follow = poll(client, embedded["result"]["next_job"])
+    embedded = wait_for_job(client, first["id"])
+    follow = wait_for_job(client, embedded["result"]["next_job"])
     assert follow["kind"] == "learn_and_suggest" and follow["state"] == "done"
     assert follow["result"]["model"] == 1 and follow["result"]["suggested"] == 6
     models = client.get(f"/api/projects/{project}/{TYPE}/models").json()
@@ -249,7 +236,7 @@ def test_the_orientation_option_embeds_the_images_again_for_its_own_variant(clie
     assert (
         first["kind"] == "ml_embed" and first["params"]["views"] == 4
     )  # a variant of its own: not cached yet
-    follow = poll(client, poll(client, first["id"])["result"]["next_job"])
+    follow = wait_for_job(client, wait_for_job(client, first["id"])["result"]["next_job"])
     assert follow["state"] == "done"
     card = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"][0]
     assert (
@@ -261,7 +248,7 @@ def test_the_orientation_option_embeds_the_images_again_for_its_own_variant(clie
         json={"component": "fakenet", "no_orientation": True, "symmetries": 8},
     ).json()
     assert eight["params"]["views"] == 8
-    poll(client, poll(client, eight["id"])["result"]["next_job"])
+    wait_for_job(client, wait_for_job(client, eight["id"])["result"]["next_job"])
     odd = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"component": "fakenet", "symmetries": 5})
     assert odd.status_code == 422
 
@@ -374,7 +361,7 @@ def parts(client, tmp_path, fake_components):
     job = client.post(
         f"/api/projects/{pid}/images/import-folder", json={"path": str(tmp_path / "parts")}
     ).json()
-    assert poll(client, job["id"])["state"] == "done"
+    assert wait_for_job(client, job["id"])["state"] == "done"
     by_name = {item["name"]: item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]}
     return pid, by_name, classes[0]["id"], classes[1]["id"]
 
@@ -410,10 +397,10 @@ def test_the_anomaly_learn_runs_at_the_size_asked_for_and_refuses_one_the_family
     asked = client.post(url, json={"component": "fakenet", "size": 224})
     assert asked.status_code == 202, asked.json()
     assert asked.json()["params"]["resolution"] == "224"
-    poll(client, asked.json()["id"])
+    wait_for_job(client, asked.json()["id"])
     default = client.post(url, json={"component": "fakenet", "device": "cpu"})
     assert default.json()["params"]["resolution"] == "448"  # the default of the CPU; 672 on CUDA
-    poll(client, default.json()["id"])
+    wait_for_job(client, default.json()["id"])
 
 
 def test_the_anomaly_learn_passes_the_parameters_the_person_changed(client, parts):
@@ -425,6 +412,6 @@ def test_the_anomaly_learn_passes_the_parameters_the_person_changed(client, part
     asked = client.post(url, json={"component": "fakenet", "params": {"k": 3}, "size": 224})
     assert asked.status_code == 202, asked.json()
     assert asked.json()["params"]["resolution"] == "224"
-    poll(client, asked.json()["id"])
+    wait_for_job(client, asked.json()["id"])
     card = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/models").json()["models"][0]
     assert card["params"]["k"] == 3 and card["params"]["resolution"] == 224

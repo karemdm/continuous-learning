@@ -1,21 +1,10 @@
 import sys
-import time
 from pathlib import Path
+
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.envs.devices import Probe, core_cpu
-
-WAIT = 60
-
-
-def poll(client, job_id):
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["state"] in ("done", "failed", "cancelled"):
-            return job
-        time.sleep(0.05)
-    raise AssertionError(f"job {job_id} did not end")
 
 
 def project_with_images(client, tmp_path, make_image, count=4):
@@ -25,7 +14,7 @@ def project_with_images(client, tmp_path, make_image, count=4):
     job = client.post(
         f"/api/projects/{project}/images/import-folder", json={"path": str(tmp_path / "src")}
     ).json()
-    assert poll(client, job["id"])["state"] == "done"
+    assert wait_for_job(client, job["id"])["state"] == "done"
     return project
 
 
@@ -43,7 +32,7 @@ def test_embed_then_read_counts_and_groups(client, tmp_path, make_image, fake_co
     assert before["groups"] is None and before["variant"] == "tiny" and before["size"] == 56
     response = client.post(f"/api/projects/{project}/ml/embed", json={"component": "fakenet"})
     assert response.status_code == 202 and response.json()["kind"] == "ml_embed"
-    job = poll(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert job["state"] == "done", job
     after = client.get(f"/api/projects/{project}/ml/embeddings?component=fakenet").json()
     assert (after["embedded"], after["missing"]) == (4, 0) and after["bytes_on_disk"] > 0

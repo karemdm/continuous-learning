@@ -1,9 +1,8 @@
 import pytest
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.core.errors_projects import ImportInProgress
 from continuous_learning.web.api.imports import examples_api
-
-WAIT = 20
 
 
 @pytest.fixture
@@ -11,11 +10,6 @@ def kit(client, example_kit):
     client.app.state.examples = example_kit.build()
     client.app.state.examples_url = example_kit.url
     return example_kit
-
-
-def wait_for(client, job_id):
-    client.app.state.scheduler.wait(job_id, WAIT)
-    return client.get(f"/api/jobs/{job_id}").json()
 
 
 def download(client, consent=True):
@@ -61,14 +55,14 @@ def test_a_project_needs_the_download_first(client, kit):
 def test_download_then_project_imports_the_class_folders_as_a_classification_project(client, kit):
     job = download(client)
     assert job.status_code == 202 and job.json()["kind"] == "example_download"
-    assert wait_for(client, job.json()["id"])["state"] == "done"
+    assert wait_for_job(client, job.json()["id"])["state"] == "done"
     assert client.get("/api/examples").json()["examples"][0]["ready"] is True
 
     made = client.post("/api/examples/tiles/project", json={"language": "pt"})
     assert made.status_code == 201, made.text
     project = made.json()["project"]
     assert project["name"] == "Pisos"
-    done = wait_for(client, made.json()["job"]["id"])
+    done = wait_for_job(client, made.json()["job"]["id"])
     assert done["state"] == "done" and done["params"]["example"] == "tiles"
     classes = client.get(f"/api/projects/{project['id']}/types/classification/classes").json()["classes"]
     assert sorted(item["name"] for item in classes) == ["cracked", "healthy"]
@@ -77,9 +71,9 @@ def test_download_then_project_imports_the_class_folders_as_a_classification_pro
 
 
 def test_a_second_project_from_the_same_example_gets_a_free_name_and_needs_no_new_download(client, kit):
-    wait_for(client, download(client).json()["id"])
+    wait_for_job(client, download(client).json()["id"])
     first = client.post("/api/examples/tiles/project", json={"name": "Mine"}).json()
-    wait_for(client, first["job"]["id"])
+    wait_for_job(client, first["job"]["id"])
     second = client.post("/api/examples/tiles/project", json={"name": "mine"}).json()
     assert first["project"]["name"] == "Mine" and second["project"]["name"] == "mine 2"
     assert download(client, consent=False).status_code == 202  # ready: no consent asked
@@ -90,7 +84,7 @@ def raise_import_in_progress(*_):
 
 
 def test_an_import_that_cannot_be_queued_leaves_no_empty_project(client, kit, monkeypatch):
-    wait_for(client, download(client).json()["id"])
+    wait_for_job(client, download(client).json()["id"])
     monkeypatch.setattr(examples_api, "import_classes", raise_import_in_progress)
     made = client.post("/api/examples/tiles/project", json={"language": "pt"})
     assert made.status_code == 409
@@ -100,7 +94,7 @@ def test_an_import_that_cannot_be_queued_leaves_no_empty_project(client, kit, mo
 
 def test_a_checksum_failure_ends_the_job_with_an_error_and_keeps_nothing(client, kit):
     client.app.state.examples = kit.build(sha256="0" * 64)
-    ended = wait_for(client, download(client).json()["id"])
+    ended = wait_for_job(client, download(client).json()["id"])
     assert ended["state"] == "failed" and ended["error_code"] == "example_invalid"
     assert client.get("/api/examples").json()["examples"][0]["ready"] is False
 
@@ -129,9 +123,9 @@ def test_an_example_teaches_a_few_keeps_a_few_to_measure_and_leaves_the_rest_to_
         counts={"cracked": 6, "healthy": 6}, images=12, labeled=labeled, unlabeled=unlabeled, teach=2
     )
     client.app.state.examples_url = example_kit.url
-    wait_for(client, download(client).json()["id"])
+    wait_for_job(client, download(client).json()["id"])
     made = client.post("/api/examples/tiles/project", json={}).json()
-    done = wait_for(client, made["job"]["id"])
+    done = wait_for_job(client, made["job"]["id"])
     assert done["state"] == "done"
     labels = done["result"]["labels"]
     assert (labels["taught"], labels["reference"], labels["unlabeled"]) == (4, 4, 4)
@@ -146,12 +140,12 @@ def test_a_detection_example_makes_a_detection_project_with_boxes_and_images_to_
     unlabeled = ["img_6.jpg", "img_7.jpg"]
     client.app.state.examples = example_kit.build_boxes(count=8, images=8, unlabeled=unlabeled, **pinned)
     client.app.state.examples_url = example_kit.url
-    wait_for(client, download(client).json()["id"])
+    wait_for_job(client, download(client).json()["id"])
     made = client.post("/api/examples/tiles/project", json={"name": "Boxes"})
     assert made.status_code == 201, made.text
     project = made.json()["project"]
     assert project["types"] == ["detection"]
-    done = wait_for(client, made.json()["job"]["id"])
+    done = wait_for_job(client, made.json()["job"]["id"])
     assert done["state"] == "done", done
     labels = done["result"]["labels"]
     assert (labels["taught"], labels["reference"], labels["unlabeled"]) == (2, 4, 2)

@@ -7,13 +7,12 @@ import os
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.data.media import image_ingest as images_module
 from continuous_learning.data.media.masks import REGION_FILL_ALPHA
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_answers, write_order
-
-WAIT = 10
 
 
 def create(client, name="Flowers"):
@@ -39,16 +38,10 @@ def import_folder(client, pid, path, **headers):
     return client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(path)}, headers=headers)
 
 
-def wait_for(client, job_id):
-    """Wait for a job through the scheduler (no polling) and read it through the API."""
-    client.app.state.scheduler.wait(job_id, WAIT)
-    return client.get(f"/api/jobs/{job_id}").json()
-
-
 def import_done(client, pid, path):
     response = import_folder(client, pid, path)
     assert response.status_code == 202, response.text
-    return wait_for(client, response.json()["id"])
+    return wait_for_job(client, response.json()["id"])
 
 
 def test_importing_again_adds_nothing(client, pid, folder):
@@ -287,7 +280,7 @@ def test_project_is_busy_while_the_import_runs(client, pid, folder, monkeypatch)
     monkeypatch.setattr(images_module, "read_image", spy)
     first = import_folder(client, pid, folder)
     assert first.status_code == 202
-    assert wait_for(client, first.json()["id"])["state"] == "done"
+    assert wait_for_job(client, first.json()["id"])["state"] == "done"
     for key in ("delete", "remove"):
         assert seen[key].status_code == 409 and seen[key].json()["code"] == "project_busy", key
     assert "import" in seen["delete"].json()["params"]["reason"]
@@ -295,7 +288,7 @@ def test_project_is_busy_while_the_import_runs(client, pid, folder, monkeypatch)
     assert pid not in seen["second"].json()["detail"] and "Flowers" in seen["second"].json()["detail"]
     again = import_folder(client, pid, folder)  # the first one is over: a new one is accepted
     assert again.status_code == 202
-    second = wait_for(client, again.json()["id"])
+    second = wait_for_job(client, again.json()["id"])
     assert second["state"] == "done" and second["result"]["counts"]["duplicates"] == 4
     assert client.delete(f"/api/projects/{pid}").status_code == 204  # free again
 
@@ -358,7 +351,7 @@ def test_import_folder_can_turn_mask_detection_off(client, pid, folder):
     response = client.post(
         f"/api/projects/{pid}/images/import-folder", json={"path": str(folder), "detect_masks": False}
     )
-    job = wait_for(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert job["params"]["detect_masks"] == 0
     assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (0, 5)
 

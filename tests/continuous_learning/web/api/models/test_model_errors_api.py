@@ -1,22 +1,9 @@
 """Tests of model_errors_api."""
 
-import time
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.projects.image_records import Candidate
-
-WAIT = 60
-
-
-def poll(client, job_id):
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["state"] in ("done", "failed", "cancelled"):
-            return job
-        time.sleep(0.05)
-    raise AssertionError(f"job {job_id} did not end")
-
 
 BOXES = "/types/detection"
 
@@ -49,7 +36,7 @@ def test_the_errors_layer_of_label_compares_the_answer_with_the_boxes_drawn(clie
     pid, ids = boxes_project(client, tmp_path, make_image)
     base = f"/api/projects/{pid}{BOXES}"
     response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})
-    assert poll(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
     blind = client.get(f"{base}/models/1/image-errors/{ids[8]}").json()
     assert blind["available"] is False and blind["image"] is None and blind["saved_threshold"] == 0.3
     alone = ids[20]

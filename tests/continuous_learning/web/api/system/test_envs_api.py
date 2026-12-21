@@ -1,9 +1,9 @@
 import threading
-import time
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.ml.catalog import uninstall
 from continuous_learning.ml.catalog.install import PipRun
@@ -60,16 +60,6 @@ def managed_env(client, extras=("ml", "onnx")):
     write_state(env_dir(root), EnvState(extras, "cpu"))
     client.app.state.devices = Devices(python, modules(client, sam=True))
     return root
-
-
-def poll(client, job_id):
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["state"] in ("done", "failed", "cancelled"):
-            return job
-        time.sleep(0.02)
-    raise AssertionError(f"job {job_id} never ended")
 
 
 def modules(client, sam):
@@ -171,7 +161,7 @@ def test_the_create_job_makes_the_environment_and_the_install_goes_into_it(clien
     client.app.state.devices = devices
     response = client.post("/api/envs/ml/create", json={"consent": True})
     assert response.status_code == 202
-    job = poll(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert (job["kind"], job["state"], job["device"]) == ("ml_env_create", "done", "cpu"), job
     assert "path" not in str(job["params"]) and str(root) not in str(job)
     assert devices.python == venv_python(env_dir(root))
@@ -248,7 +238,7 @@ def test_the_removal_job_forgets_the_extra_and_carries_no_path(client, monkeypat
     assert families["cls-finetune-timm"]["can_remove"] is True
     response = client.post("/api/ml/uninstall", json={"extra": "ml", "consent": True})
     assert response.status_code == 202
-    job = poll(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert (job["kind"], job["state"], job["params"]) == ("ml_uninstall_extra", "done", {"extra": "ml"}), job
     assert str(root) not in str(job) and "secret" not in str(job)
     assert read_state(env_dir(root)).extras == ("onnx",)
@@ -273,7 +263,7 @@ def test_the_delete_job_goes_back_to_the_server_python(client, monkeypatch):
     root = managed_env(client)
     response = client.request("DELETE", "/api/envs/ml", json={"consent": True})
     assert response.status_code == 202
-    job = poll(client, response.json()["id"])
+    job = wait_for_job(client, response.json()["id"])
     assert (job["kind"], job["state"], job["params"]) == ("ml_env_delete", "done", {}), job
     assert not env_dir(root).exists() and str(root) not in str(job)
     assert client.get("/api/envs").json()["ml"]["kind"] == "server"
