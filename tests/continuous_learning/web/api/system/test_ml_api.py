@@ -203,7 +203,7 @@ def test_installing_the_extra_runs_a_job_and_the_family_becomes_usable(client, m
         None,
         True,
     )
-    assert pip.commands[0][1:4] == ["-m", "pip", "install"] and "torch>=2.8" in pip.commands[0]
+    assert pip.commands[0][1:4] == ["-m", "pip", "install"] and "torch>=2.8,<2.16" in pip.commands[0]
     family = matching(client)
     assert (family["status"], family["can_install"]) == ("installed", False)
 

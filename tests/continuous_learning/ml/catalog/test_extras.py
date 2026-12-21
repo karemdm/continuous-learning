@@ -58,7 +58,7 @@ def test_the_core_table_and_pyproject_list_the_same_requirements():
 @pytest.mark.parametrize(
     ("line", "name"),
     [
-        ("torch>=2.8", "torch"),
+        ("torch>=2.8,<2.16", "torch"),
         ("hydra-core>=1.3.2", "hydra-core"),
         ("SAM-2 @ git+https://github.com/facebookresearch/sam2@abc", "sam-2"),
         ("python_multipart.x>=1", "python-multipart-x"),

@@ -222,5 +222,18 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --no-cache-dir --upgrade --upgrade-strategy eager -e ".[dev]"
           python -m pip freeze --exclude-editable
+      - name: Newest torch against the range the extras allow
+        # The extras cap torch at a tested release; this fails when a newer one is published (or one loses
+        # an API the families call), so the cap is raised on purpose after the ml workers pass with it.
+        run: |
+          python -m pip install --no-cache-dir --upgrade torch --index-url https://download.pytorch.org/whl/cpu
+          python - <<'PY'
+          import torch
+          from packaging.requirements import Requirement
+          from continuous_learning.ml.catalog.extras import EXTRA_REQUIREMENTS
+          allowed = Requirement(next(r for r in EXTRA_REQUIREMENTS["ml"] if r.startswith("torch")))
+          assert torch.__version__.split("+")[0] in allowed.specifier, f"torch {torch.__version__} is above the range"
+          assert hasattr(torch.jit, "script"), "torch.jit.script is gone"
+          PY
       - name: Tests
         run: python -m pytest -q -n auto -m "not integration and not gpu"

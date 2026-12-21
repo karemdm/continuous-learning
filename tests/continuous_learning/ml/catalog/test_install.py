@@ -137,7 +137,7 @@ def matching():
 
 def test_the_requirements_of_an_extra_come_from_the_table():
     assert extra_requirements("onnx") == ["onnx>=1.17", "onnxruntime>=1.17"]
-    assert extra_requirements("sam")[0] == "torch>=2.8" and len(extra_requirements("sam")) == 5
+    assert extra_requirements("sam")[0] == "torch>=2.8,<2.16" and len(extra_requirements("sam")) == 5
     assert extra_requirements("none") == []
 
 
