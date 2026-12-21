@@ -64,12 +64,12 @@ export function segmentFilter(s, segment, level = null, status = null) {
  * @param {Object} s - the state of the screen (`classIds`, `includeHeld`, `order`).
  * @param {{segment: string|null, level: string|null, check?: string}} asked - what was asked; a null segment is
  *   every image (the **Open in Label** of the image viewer of Data); `check` starts "Check labels" on that choice
- *   of images (`all` or `flagged`, the link of Overview).
+ *   of images (`all` or `flagged`, the link of Overview; `classes`, the classes of the address, when it kept the walk).
  * @returns {Object} the filter.
  */
 export function askedFilter(s, asked) {
   if (asked.check) {
-    return checkFilter(asked.check, []);
+    return checkFilter(asked.check, s.classIds ?? []);
   }
   return asked.segment === null ? withClassIds(ALL, s.classIds) : segmentFilter(s, asked.segment, asked.level ?? null);
 }
@@ -90,11 +90,13 @@ export function reviewSegment(filter) {
 
 /**
  * Give the image a Label screen opens first when another page asked for one.
- * @param {{imageId?: string}|null} asked - what was asked (`takeRequestedReview`).
- * @returns {{id: string, index: number}|null} the image to select in the first list (`keep` of the queue), or null.
+ * @param {{imageId?: string, index?: number}|null} asked - what was asked (`takeRequestedReview`, or the place kept in
+ *   the address with the position of the image).
+ * @returns {{id: string, index: number}|null} the image to select in the first list (`keep` of the queue: the image
+ *   now at its position when it left the list), or null.
  */
 export function askedImage(asked) {
-  return asked?.imageId ? { id: asked.imageId, index: 0 } : null;
+  return asked?.imageId ? { id: asked.imageId, index: asked.index ?? 0 } : null;
 }
 
 /**

@@ -27,6 +27,7 @@ import { labelFlagSection } from "../label-flags.js";
 import { labelNotes, notesTab } from "../label-notes.js";
 import { createLabelInfo } from "../label-info.js";
 import { createLabelProgress } from "../label-progress.js";
+import { keepPlace } from "../label-place.js";
 import { createLabelQueue } from "../label-queue.js";
 import { labelTagSection, queueTagFilter } from "../label-tags.js";
 import { createLabelTabs } from "../label-tabs.js";
@@ -250,11 +251,22 @@ export function buildRail(s) {
 }
 
 /**
+ * Show the image the queue selected and keep its place in the address (Back, a reload).
+ * @param {Object} s - the state of the screen.
+ * @param {number} index - its position (-1: none).
+ * @param {Object|null} image - the image.
+ */
+function showImageAndPlace(s, index, image) {
+  showImage(s, index, image);
+  keepPlace(s);
+}
+
+/**
  * Build the queue, the Info and Learn panels, the Shapes list, the tabs and the class picker.
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function buildPanels(s) {
-  s.queue = createLabelQueue({ projectId: s.project.id, signal: s.signal, classes: s.classes, scope: s.queueScope, onSelect: (index, image) => showImage(s, index, image), onChange: () => paintQueue(s), canLeave: () => canLeave(s) });
+  s.queue = createLabelQueue({ projectId: s.project.id, signal: s.signal, classes: s.classes, scope: s.queueScope, onSelect: (index, image) => showImageAndPlace(s, index, image), onChange: () => paintQueue(s), canLeave: () => canLeave(s) });
   s.q("#label-queue").append(s.queue.element);
   s.errorLayer.setModel(s.loadedModel);  // after the queue: the layer asks which image is on screen as it opens
   s.flag = labelFlagSection(s, s.q("#label-flag-badge"));

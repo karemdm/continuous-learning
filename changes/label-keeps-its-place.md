@@ -1,0 +1,1 @@
+- Label keeps its place in the address: Back, Forward, a reload and the Label link of the sidebar open the same image again, with the same segment, Show everything or Check labels (and its choice of images); when the image left the list, the one now at its place opens.

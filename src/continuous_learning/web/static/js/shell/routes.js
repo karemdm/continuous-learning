@@ -37,6 +37,27 @@ export function projectHref(projectId, section = "overview", task = null, job = 
   return path + queryString(query);
 }
 
+/** The last address of Label of each project (the image, the segment and the walk on screen), by project id. */
+const labelAddresses = new Map();
+
+/**
+ * Remember the address of Label of a project, so the Label link of the sidebar opens the same place again.
+ * @param {string} projectId - the project id.
+ * @param {string} hash - the address (`#/p/p0001/label/1?segment=labeled&image=...`).
+ */
+export function rememberLabelAddress(projectId, hash) {
+  labelAddresses.set(projectId, hash);
+}
+
+/**
+ * Give the address of Label of a project: the one remembered last, else the start of Label.
+ * @param {string} projectId - the project id.
+ * @returns {string} the address.
+ */
+export function labelAddress(projectId) {
+  return labelAddresses.get(projectId) ?? projectHref(projectId, "label");
+}
+
 /**
  * Build the address of Models, with its tab.
  * @param {string} projectId - the project id.

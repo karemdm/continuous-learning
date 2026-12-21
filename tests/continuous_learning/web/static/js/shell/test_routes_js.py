@@ -148,3 +148,16 @@ def test_the_trash_page_lives_under_the_settings():
         ["settings", "storage"],
     ]
     assert result["redirect"] == [None, "#/settings", "#/settings", None]
+
+
+@needs_node
+def test_the_label_address_of_a_project_is_the_one_remembered_last_else_the_start():
+    names = "labelAddress, rememberLabelAddress"
+    expression = """(() => {
+  const before = labelAddress("p0001");
+  rememberLabelAddress("p0001", "#/p/p0001/label/1?image=a&at=4");
+  rememberLabelAddress("p0001", "#/p/p0001/label/1?image=b&at=5");
+  return [before, labelAddress("p0001"), labelAddress("p0002")];
+})()"""
+    result = node_json(("shell", "routes.js"), names, expression)
+    assert result == ["#/p/p0001/label", "#/p/p0001/label/1?image=b&at=5", "#/p/p0002/label"]
