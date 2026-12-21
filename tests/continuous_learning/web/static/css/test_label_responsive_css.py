@@ -80,3 +80,11 @@ def test_from_900_px_the_classes_and_the_list_of_images_stay_beside_the_image():
     assert filmstrip in css
     panel = read_static("css", "label-panel.css")
     assert "@media (min-width: 900px) {\n  .label-classes { contain: size; }" in panel
+
+
+def test_a_short_phone_window_lets_the_picker_and_the_image_scroll_with_the_page():
+    # at 200% zoom (683x400) the pinned image and the fixed class picker left no image in view
+    css = read_static("css", "label-responsive.css")
+    short = css[css.index("@media (max-width: 767px) and (max-height: 520px)") :]
+    assert '.label-app[data-kind="classes"] .label-stage { position: static; }' in short
+    assert '.label-app[data-kind="classes"] .label-picker-host { position: static;' in short
