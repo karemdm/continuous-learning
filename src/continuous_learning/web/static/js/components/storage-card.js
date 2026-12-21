@@ -75,15 +75,14 @@ function pathLine(paths) {
 /**
  * Call the clear route of a confirmed dialog.
  * @param {Object} options - what to send and where to show a refusal.
- * @param {string} options.path - the clear route.
- * @param {Object} [options.body] - the JSON body of the request.
+ * @param {string} options.path - the clear route (with its query).
  * @param {HTMLElement} options.error - the line that shows the refusal.
  * @param {Function} options.done - called after a successful clear.
  * @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal.
  */
-async function runClear({ path, body, error, done }) {
+async function runClear({ path, error, done }) {
   try {
-    await api(path, { method: "POST", body: body ?? {}, quiet: true });
+    await api(path, { method: "POST", body: {}, quiet: true });
     showToast(t("ui.storage.done"), { kind: "ok" });
   } catch (failure) {
     if (!(failure instanceof ApiError)) {
@@ -102,12 +101,11 @@ async function runClear({ path, body, error, done }) {
  * @param {string} options.title - the dialog title.
  * @param {string} options.what - what goes.
  * @param {string} options.label - the confirm button.
- * @param {string} options.path - the clear route.
- * @param {Object} [options.body] - the JSON body of the request.
+ * @param {string} options.path - the clear route (with its query).
  * @param {string} [options.note] - the line under what goes (by default: the app makes it again).
  * @param {Function} options.done - called after a successful clear (to read the lists again).
  */
-function confirmClear({ title, what, label, path, body, note, done }) {
+function confirmClear({ title, what, label, path, note, done }) {
   const error = el("p", { class: "field-error", role: "alert" });
   const content = el(
     "div",
@@ -116,12 +114,12 @@ function confirmClear({ title, what, label, path, body, note, done }) {
     el("p", { class: "muted", text: note ?? t("ui.storage.confirm.rebuilt") }),
     error,
   );
-  openDialog({ title, body: content, actions: [{ label, kind: "danger", onClick: () => runClear({ path, body, error, done }) }] });
+  openDialog({ title, body: content, actions: [{ label, kind: "danger", onClick: () => runClear({ path, error, done }) }] });
 }
 
 /**
  * Draw the embeddings block.
- * @param {Object} data - the `embeddings` part of `GET /api/cache`.
+ * @param {Object} data - the `embeddings` part of `GET /api/storage`.
  * @param {boolean} busy - whether a job runs (the buttons stay off).
  * @param {Function} reload - read the lists again.
  * @param {string[]} paths - the folders of the cache.
@@ -140,7 +138,7 @@ function embeddingsBlock(data, busy, reload, paths) {
         title: t("ui.storage.embeddings.confirm_all"),
         what: t("ui.storage.embeddings.what_all", { count: data.vectors }),
         label: t("ui.storage.clear_all"),
-        path: "/api/cache/embeddings/clear",
+        path: "/api/storage/embeddings/clear",
         done: reload,
       }),
   });
@@ -158,8 +156,7 @@ function embeddingsBlock(data, busy, reload, paths) {
           title: t("ui.storage.embeddings.confirm_project", { name: project.name }),
           what: t("ui.storage.embeddings.what_project", { count: project.vectors, name: project.name }),
           label: t("ui.storage.clear"),
-          path: "/api/cache/embeddings/clear",
-          body: { project: project.id },
+          path: `/api/storage/embeddings/clear?project=${encodeURIComponent(project.id)}`,
           done: reload,
         }),
     });
@@ -206,7 +203,7 @@ function verifyButton(disabled, reload) {
 /**
  * Say what one weights file is: its pinned revision and the versions that need it.
  * @param {{revision: (string|null), versions: Array<{project_name: string, type: string, number: number}>}} file - one
- *   file of the `weights` part of `GET /api/cache`.
+ *   file of the `weights` part of `GET /api/storage`.
  * @returns {string} the words, empty when the file has neither.
  */
 export function weightsDetail(file) {
@@ -220,7 +217,7 @@ export function weightsDetail(file) {
 
 /**
  * Draw the weights block.
- * @param {Object} data - the `weights` part of `GET /api/cache`.
+ * @param {Object} data - the `weights` part of `GET /api/storage`.
  * @param {boolean} busy - whether a job runs.
  * @param {Function} reload - read the lists again.
  * @param {string[]} paths - the folders of the cache.
@@ -377,12 +374,11 @@ async function loadStorage(state) {
   const { body, componentsBody, reload } = state;
   state.aborter.abort();
   state.aborter = new AbortController();
-  let report;
   let storage;
   let settings;
   let trash;
   try {
-    [report, storage, settings, trash] = await Promise.all(["/api/cache", "/api/storage", "/api/storage/settings", "/api/trash"].map((path) => api(path, { quiet: true })));
+    [storage, settings, trash] = await Promise.all(["/api/storage", "/api/storage/settings", "/api/trash"].map((path) => api(path, { quiet: true })));
   } catch (failure) {
     if (!(failure instanceof ApiError)) {
       throw failure;
@@ -391,11 +387,11 @@ async function loadStorage(state) {
     body.append(el("p", { class: "field-error", role: "alert", text: errorText(failure) }));
     return;
   }
-  const busy = Boolean(report.busy);
+  const busy = Boolean(storage.busy);
   const sections = await componentSections({ reload, signal: state.aborter.signal });
   clear(body);
   if (busy) {
-    body.append(el("p", { class: "notice-note", role: "status", text: t("ui.storage.busy", { reason: reasonText(report.busy) }) }));
+    body.append(el("p", { class: "notice-note", role: "status", text: t("ui.storage.busy", { reason: reasonText(storage.busy) }) }));
   }
   if (componentsBody === null) {
     body.append(...sections);
@@ -405,10 +401,10 @@ async function loadStorage(state) {
   body.append(
     el("h3", { class: "storage-section", text: t("ui.storage.caches.title") }),
     el("p", { class: "muted", text: t("ui.storage.caches.help") }),
-    weightsBlock(report.weights, busy, reload, storage.paths.weights),
+    weightsBlock(storage.weights, busy, reload, storage.paths.weights),
     autoClearRow(settings.clear_weights_after_learning),
     ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, reload, storage.paths[kind], storage.files?.[kind])),
-    embeddingsBlock(report.embeddings, busy, reload, storage.paths.embeddings),
+    embeddingsBlock(storage.embeddings, busy, reload, storage.paths.embeddings),
     folderBlock("thumbs", storage.caches.thumbs, busy, reload, storage.paths.thumbs, storage.files?.thumbs),
     folderBlock("runs", storage.caches.runs, busy, reload, storage.paths.runs, storage.files?.runs),
     trashBlock(trash.projects.length, storage.caches.trash, busy, reload, storage.paths.trash),

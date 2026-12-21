@@ -9,8 +9,7 @@ MODULE = ("components", "storage-card.js")
 SETUP = """
 const asked = [];
 const answers = {
-  "/api/cache": { busy: null, weights: { files: [{ network: "RF-DETR", used: true, revision: "abcdef0123456789", versions: [{ project_name: "Parts", type: "detection", number: 2 }] }] }, embeddings: { vectors: 0, projects: [] } },
-  "/api/storage": { caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, files: { runs: 3 }, paths: Object.fromEntries(["weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
+  "/api/storage": { busy: null, weights: { files: [{ network: "RF-DETR", used: true, revision: "abcdef0123456789", versions: [{ project_name: "Parts", type: "detection", number: 2 }] }] }, embeddings: { vectors: 4, projects: [{ id: "p 1", name: "Parts", vectors: 4 }] }, caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, files: { runs: 3 }, paths: Object.fromEntries(["weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
   "/api/storage/settings": { clear_weights_after_learning: false },
   "/api/trash": { projects: [{ id: "a", name: "Old" }, { id: "b", name: "Older" }] },
 };
@@ -63,6 +62,24 @@ def test_the_run_folders_left_by_jobs_have_a_block_to_clear():
         "said": ["ui.storage.kind.runs.what", "ui.storage.confirm.rebuilt", ""],
         "posted": [["POST", "/api/storage/runs/clear"]],
     }
+
+
+@needs_node
+def test_the_embeddings_of_one_project_are_cleared_with_its_id_in_the_query_and_the_card_reads_one_report():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const read = asked.filter(([method]) => method === "GET").map(([, path]) => path);
+        asked.length = 0;
+        block("embeddings").querySelector('[data-storage="clear-project"]').click();
+        document.querySelector("dialog .dialog-foot .btn-danger").click();
+        await tick();
+        return { read, posted: asked.filter(([method]) => method === "POST") };
+        """,
+    )
+    assert "/api/cache" not in shown["read"] and "/api/storage" in shown["read"]
+    assert shown["posted"] == [["POST", "/api/storage/embeddings/clear?project=p%201"]]
 
 
 @needs_node

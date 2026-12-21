@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import CacheBusy, CacheNotClearable
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core import caches
@@ -37,23 +38,26 @@ IDLE = queue()
 FAMILIES = Families()
 
 
-def test_the_allowlist_is_closed(home):
+def test_the_allowlist_is_closed_and_only_the_embeddings_take_a_project(home):
     assert caches.KINDS == ("weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash")
     with pytest.raises(ValueError):
         caches.clear(IDLE, home, IMAGES, FAMILIES, "projects")
+    with pytest.raises(InvalidRequest):
+        caches.clear(IDLE, home, IMAGES, FAMILIES, "thumbs", "p0001")
+    assert (home / "cache" / "thumbs" / "top.bin").is_file()
 
 
 @pytest.mark.parametrize(
-    ("kind", "gone", "kept"),
+    ("kind", "gone", "kept", "freed"),
     [
-        ("pip", ["pip"], ["hf", "torch", "embeddings", "thumbs"]),
-        ("hub", ["hf", "torch"], ["pip", "embeddings", "thumbs"]),
-        ("embeddings", ["embeddings"], ["pip", "hf", "thumbs"]),
-        ("thumbs", ["thumbs"], ["pip", "hf", "embeddings"]),
+        ("pip", ["pip"], ["hf", "torch", "embeddings", "thumbs"], 2),
+        ("hub", ["hf", "torch"], ["pip", "embeddings", "thumbs"], 4),
+        ("embeddings", ["embeddings"], ["pip", "hf", "thumbs"], 2),
+        ("thumbs", ["thumbs"], ["pip", "hf", "embeddings"], 2),
     ],
 )
-def test_one_kind_empties_its_folders_and_no_other(home, kind, gone, kept):
-    assert caches.clear(IDLE, home, IMAGES, FAMILIES, kind) == {"kind": kind}
+def test_one_kind_empties_its_folders_and_no_other(home, kind, gone, kept, freed):
+    assert caches.clear(IDLE, home, IMAGES, FAMILIES, kind) == {"kind": kind, "bytes": freed}
     for name in gone:
         assert (home / "cache" / name).is_dir() and not any((home / "cache" / name).iterdir())
     for name in kept:
@@ -65,7 +69,8 @@ def test_the_report_says_which_caches_hold_something_and_how_many_files(home):
     first = caches.report(IDLE, home, IMAGES, FAMILIES)
     assert first == {
         "busy": None,
-        "weights": {"used": 0, "unused": 0},
+        "weights": {"used": 0, "unused": 0, "files": [], "used_bytes": 0, "unused_bytes": 0},
+        "embeddings": first["embeddings"],
         "caches": {
             "pip": True,
             "hub": True,
@@ -96,7 +101,7 @@ def test_the_report_says_which_caches_hold_something_and_how_many_files(home):
 
 
 def test_the_run_folders_left_by_jobs_are_cleared_and_the_caches_stay(home):
-    assert caches.clear(IDLE, home, IMAGES, FAMILIES, "runs") == {"kind": "runs"}
+    assert caches.clear(IDLE, home, IMAGES, FAMILIES, "runs") == {"kind": "runs", "bytes": 1}
     assert (home / "runs").is_dir() and not any((home / "runs").iterdir())
     assert (home / "cache" / "thumbs" / "top.bin").is_file()
     assert caches.report(IDLE, home, IMAGES, FAMILIES)["caches"]["runs"] is False
@@ -105,7 +110,7 @@ def test_the_run_folders_left_by_jobs_are_cleared_and_the_caches_stay(home):
 def test_a_missing_folder_is_nothing_to_clear(tmp_path):
     root = tmp_path / "ws"
     root.mkdir()
-    assert caches.clear(IDLE, root, IMAGES, FAMILIES, "pip") == {"kind": "pip"}
+    assert caches.clear(IDLE, root, IMAGES, FAMILIES, "pip") == {"kind": "pip", "bytes": 0}
     assert caches.report(IDLE, root, IMAGES, FAMILIES)["caches"]["pip"] is False
 
 

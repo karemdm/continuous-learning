@@ -16,21 +16,26 @@ Only folders inside the home are cleared: each folder is resolved and must stay 
 must not be a symbolic link or a junction (``CacheNotClearable``); a link found inside a folder is removed as
 a link and never followed. The cache of ``pip`` of the person (outside the home) is never touched. Nothing is
 cleared while a job is queued or running (``CacheBusy``). The report names the folder of each kind and the
-trash (``paths``) and how many files each folder cache holds (``files``); no answer carries a size.
+trash (``paths``), how many files each folder cache holds (``files``) and, for the weights and the embeddings,
+each file and each project (``ml/core/cleanup.py``). Clearing the embeddings can be narrowed to one project
+(the vectors of its images); every clear answers the bytes it freed in the folders of its kind.
 """
 
 import os
 import shutil
 from pathlib import Path
 
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import CacheNotClearable
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
+from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.install import CACHE_FOLDER
 from continuous_learning.ml.catalog.weights import WEIGHTS_FOLDER
 from continuous_learning.ml.core import cleanup, purge
+from continuous_learning.ml.core.delete import folder_bytes
 from continuous_learning.ml.core.run_folder import RUNS_DIR
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER
 from continuous_learning.projects.image_records import THUMBS_FOLDER
@@ -171,35 +176,54 @@ def folder_paths(root: Path) -> dict[str, list[str]]:
     return paths
 
 
-def report(scheduler: Scheduler, root: Path, images: Images, families: Families) -> JsonObject:
-    """Say which caches hold something and how many files, without sizes.
+def report(
+    scheduler: Scheduler,
+    root: Path,
+    images: Images,
+    families: Families,
+    components: Components | None = None,
+) -> JsonObject:
+    """Say what each cache holds.
 
     Args:
         scheduler: the job queue.
         root: the home of the application.
         images: the image store.
         families: the family catalogue.
+        components: the component catalogue, to give each weights file its revision; None gives none.
 
     Returns:
         ``busy`` (the kinds of the active jobs, or None); ``weights``: ``used`` and ``unused`` (how many
-        files); ``caches``: for ``pip``, ``hub``, ``embeddings``, ``thumbs``, ``runs`` and ``trash``, whether
-        each ``has_content``; ``files``: how many files each of them holds (``content_files``, never a size).
+        files) with the ``files``, ``used_bytes`` and ``unused_bytes`` of ``cleanup.report``; ``embeddings``:
+        the ``bytes``, ``vectors`` and ``projects`` of ``cleanup.report``; ``caches``: for ``pip``, ``hub``,
+        ``embeddings``, ``thumbs``, ``runs`` and ``trash``, whether each ``has_content``; ``files``: how many
+        files each of them holds (``content_files``); ``paths``: the folders (``folder_paths``).
     """
-    files = cleanup.weights_files(root, images, families)
+    detail = cleanup.report(scheduler, root, images, families, components)
+    files = detail["weights"]["files"]
     return {
-        "busy": cleanup.busy_reason(scheduler),
+        "busy": detail["busy"],
         "weights": {
-            "used": sum(1 for item in files if item.used),
-            "unused": sum(1 for item in files if not item.used),
+            "used": sum(1 for item in files if item["used"]),
+            "unused": sum(1 for item in files if not item["used"]),
+            **detail["weights"],
         },
+        "embeddings": detail["embeddings"],
         "caches": {kind: has_content(root, kind) for kind in FOLDERS},
         "files": {kind: content_files(root, kind) for kind in FOLDERS},
         "paths": folder_paths(root),
     }
 
 
-def clear(scheduler: Scheduler, root: Path, images: Images, families: Families, kind: str) -> JsonObject:
-    """Clear one cache.
+def clear(
+    scheduler: Scheduler,
+    root: Path,
+    images: Images,
+    families: Families,
+    kind: str,
+    project_id: str | None = None,
+) -> JsonObject:
+    """Clear one cache, or the part of one project of the embeddings.
 
     Args:
         scheduler: the job queue.
@@ -207,25 +231,35 @@ def clear(scheduler: Scheduler, root: Path, images: Images, families: Families, 
         images: the image store.
         families: the family catalogue.
         kind: one of ``KINDS``.
+        project_id: only with ``embeddings``: the project whose images lose their vectors; None clears all.
 
     Returns:
-        ``{"kind": kind}``.
+        ``{"kind": kind, "bytes": freed}``: the bytes freed in the folders of the kind, measured on disk (the
+        store files the trash frees are not counted).
 
     Raises:
         ValueError: if ``kind`` is not in ``KINDS`` (the route validates it first).
+        InvalidRequest: if a project is given with another kind than ``embeddings``.
         CacheBusy: if a job is queued or running.
+        ProjectNotFound: if ``project_id`` is not a project.
         CacheNotClearable: if a folder is a link or lies outside the home; nothing is deleted then.
     """
     if kind not in KINDS:
         raise ValueError(kind)
+    if project_id is not None and kind != EMBEDDINGS:
+        raise InvalidRequest("project")
     with cleanup.idle(scheduler):
         if kind == WEIGHTS:
-            cleanup.clear_weights(scheduler, root, images, families)
-            return {"kind": kind}
+            return {"kind": kind, "bytes": cleanup.clear_weights(scheduler, root, images, families)["bytes"]}
+        if project_id is not None:
+            freed = cleanup.clear_embeddings(scheduler, root, images, project_id)["bytes"]
+            return {"kind": kind, "bytes": freed}
         folders = [safe_folder(root, relative) for relative in FOLDERS[kind]]  # every folder is checked first
+        before = sum(folder_bytes(folder) for folder in folders if folder is not None)
         for folder in folders:
             if folder is not None:
                 empty_folder(folder)
         if kind == TRASH:
             purge.free_store(root, images)
-        return {"kind": kind}
+        after = sum(folder_bytes(folder) for folder in folders if folder is not None)
+        return {"kind": kind, "bytes": max(0, before - after)}
