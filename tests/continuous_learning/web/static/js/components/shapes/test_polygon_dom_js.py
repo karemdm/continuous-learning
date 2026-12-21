@@ -57,7 +57,14 @@ def test_the_surface_holds_the_svg_with_its_hatch_and_groups_and_goes_into_the_h
     assert result["svgKids"] == ["defs", "g", "g"]
     assert result["defsKids"] == ["pattern"] and result["hatchRects"] == 2
     assert result["hatchId"].startswith("poly-hatch-")
-    assert result["layers"] == ["poly-svg", "poly-chips", "poly-handles", "poly-snap", "poly-swatch"]
+    assert result["layers"] == [
+        "poly-svg",
+        "poly-chips",
+        "poly-handles",
+        "poly-snap",
+        "poly-swatch",
+        "poly-area",
+    ]
     assert result["hidden"] == [True, True]
 
 

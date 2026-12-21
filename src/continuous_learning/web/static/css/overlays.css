@@ -150,7 +150,7 @@
   pointer-events: none;
 }
 /* the area of a selection (Shift and a drag on empty space): a dashed frame, no class */
-.box-draft.is-area {
+.box-draft.is-area, .poly-area {
   background: color-mix(in srgb, var(--focus) 8%, transparent);
   box-shadow: none;
   outline: calc(var(--k) * 1) dashed var(--focus);
@@ -359,7 +359,8 @@
   box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-fill);
   pointer-events: none;
 }
-.poly-snap[hidden], .poly-swatch[hidden] { display: none; }
+.poly-area { position: absolute; z-index: 3; box-sizing: border-box; pointer-events: none; }
+.poly-snap[hidden], .poly-swatch[hidden], .poly-area[hidden] { display: none; }
 
 /* ---------- the brush and the eraser (components/shapes/mask-brush.js) ----------
    The masks are a canvas of the working grid stretched to the picture, under the SVG of the polygons; the stroke

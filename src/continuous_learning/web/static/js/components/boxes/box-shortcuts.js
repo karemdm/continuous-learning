@@ -283,7 +283,7 @@ export function polygonKeys(s) {
 export function selectionKeys(s) {
   return [
     { match: () => false, label: "Shift / Ctrl", description: () => s.say("ui.boxes.keys.pick_more"), handler: listedOnly },
-    ...(s.shaped ? [] : [{ match: () => false, label: "Shift", description: () => s.say("ui.boxes.keys.pick_area"), handler: listedOnly }]),
+    { match: () => false, label: "Shift", description: () => s.say("ui.boxes.keys.pick_area"), handler: listedOnly },
     { ...pageKey("box.select_all"), description: () => s.say("ui.boxes.keys.select_all"), handler: () => s.editor.selectAll() },
   ];
 }

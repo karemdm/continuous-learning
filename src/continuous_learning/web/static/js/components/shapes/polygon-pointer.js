@@ -5,10 +5,11 @@
 
 import { TAP_TOUCH_PX } from "../boxes/box-editor.js";
 import { clickTarget, pressTarget } from "../box-pick.js";
+import { place as placeBox, spanned } from "../boxes/box-editor-state.js";
 import { CLICK_PX } from "../label/label-config.js";
 import { commit, edgeAt, place, select, startVertexDrag, tap, vertexAt } from "./polygon-edit.js";
 import { moveVertices, ringsOf, shapesUnder, withRings, withVertex } from "./polygon-geometry.js";
-import { movedGroup, toggle } from "./polygon-group.js";
+import { movedGroup, selectWithin, toggle } from "./polygon-group.js";
 import { readVertexKey, vertexKey } from "./polygon-helpers.js";
 import { covers, placeAt, selectedPolygon, toImage, visible } from "./polygon-query.js";
 import { drawChips, drawDraft, drawHandles, drawShapes, paintHud, render, showSnap } from "./polygon-view.js";
@@ -96,6 +97,12 @@ function onPointerDown(s, event) {
   }
   const under = shapesUnder(visible(s), { x: point[0], y: point[1] }, (shape, at) => covers(s, shape, at));
   const target = event.altKey ? clickTarget(under, s.selectedId) : pressTarget(under, s.selectedId);
+  if (event.shiftKey && under.length === 0 && s.tool === "select") {
+    event.stopPropagation();
+    s.surface.setPointerCapture(event.pointerId);
+    s.gesture = { kind: "area", start: point, touch, startX: event.clientX, startY: event.clientY, area: null };
+    return;
+  }
   if (addsToSelection(event) && under.length > 0) {
     event.stopPropagation();
     s.surface.setPointerCapture(event.pointerId);
@@ -159,6 +166,12 @@ function onPointerMove(s, event) {
   if (!moved || s.gesture.kind === "tap" || s.gesture.kind === "toggle") {
     return;
   }
+  if (s.gesture.kind === "area") {
+    s.gesture.area = spanned({ x: s.gesture.start[0], y: s.gesture.start[1] }, { x: point[0], y: point[1] });
+    placeBox(s.areaMark, s.gesture.area);
+    s.areaMark.hidden = false;
+    return;
+  }
   if (s.gesture.kind === "vertex") {
     const [ringIndex, index] = readVertexKey(s.gesture.key);
     let rings;
@@ -199,6 +212,13 @@ function onPointerEnd(s, event) {
   s.gesture = null;
   const cancelled = event.type === "pointercancel";
   const moved = Math.hypot(event.clientX - done.startX, event.clientY - done.startY) >= (done.touch ? TAP_TOUCH_PX : CLICK_PX);
+  if (done.kind === "area") {
+    s.areaMark.hidden = true;
+    if (!cancelled && done.area !== null) {
+      selectWithin(s, done.area);  // the shapes whole inside the area join the selection
+    }
+    return;
+  }
   if (done.kind === "toggle") {
     if (!cancelled) {
       toggle(s, done.id);  // Shift or Ctrl and a click: the shape goes in or out of the selection

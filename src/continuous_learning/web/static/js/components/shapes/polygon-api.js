@@ -267,6 +267,7 @@ export function toolsApi(s) {
       }
       s.tool = next;
       s.gesture = null;
+      s.areaMark.hidden = true;
       s.edgeHover = null;
       s.swatch.hidden = true;
       showSnap(s, null);
@@ -319,6 +320,7 @@ export function toolsApi(s) {
           s.shapes = s.gesture.base;
         }
         s.gesture = null;
+        s.areaMark.hidden = true;
         showSnap(s, null);
         render(s);
         return true;
