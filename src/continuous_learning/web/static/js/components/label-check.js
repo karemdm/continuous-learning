@@ -4,8 +4,10 @@
  * work area says which images it walks and how far it got ("12 of 80 checked"). C (or Confirm) marks the label
  * checked and opens the next image; on classes a class (a digit, Shift + digit or the picker) changes the label and
  * checks it, on boxes and masks the shapes are fixed in the editor first and C checks what is there; Shift + M (or
- * Flag) opens the flag with its note, and once flagged the next image opens. A checked image leaves the walk; Ctrl + Z
- * (in its turn among the other changes) or the Undo of its message brings it back and opens it. Checks and flags never change what a model learns or how it is measured.
+ * Flag) flags the image, which checks it too (a flag is an answer: someone must decide this image), and the next
+ * image opens. A checked image leaves the walk; Ctrl + Z (in its turn among the other changes) or the Undo of its
+ * message brings it back and opens it, and takes the flag off when the flag checked it. Removing a flag later keeps
+ * the image checked. Checks and flags never change what a model learns or how it is measured.
  *
  * The screen gives what differs (`buildCheck(s, screen)`): how it shows an image and its empty state, how it goes
  * back to a review segment, how it reads its counts again, whether an image is labeled, the name a check is said
@@ -20,8 +22,8 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { CHECKING, keepClassesInRoute } from "../shell/image-filter.js";
 import { showToast } from "../shell/toast.js";
-import { readMarks } from "./image-flags.js";
-import { toggleFlag } from "./label-flags.js";
+import { readMarks, sendFlag } from "./image-flags.js";
+import { onLabelFlag, toggleFlag } from "./label-flags.js";
 import { createPopover } from "./popover.js";
 import { scopeQuery } from "./scope-bar.js";
 
@@ -149,6 +151,7 @@ export function buildCheck(s, screen) {
   createPopover({ wrapper: c.help.parentElement, button: c.help, panel: c.hint });
   s.check = c;
   s.onFlagged = (change) => afterFlag(s, change);
+  s.flagChecks = (image) => isChecking(s) && c.screen.labeled(s, image);  // a flag here checks the image
   s.reviewFilter.element.querySelector(".review-row-upper")?.append(c.button);
   s.root.querySelector("#label-layout").before(c.element);
   paintWhich(s);
@@ -252,16 +255,36 @@ function toggleCheck(s) {
 }
 
 /**
- * Walk the labels to check of a choice from the start: the counter of this walk starts at 0.
- * @param {Object} s - the state of the screen.
- * @param {string} which - `all`, `flagged`, `classes` or `class:<id>`.
+ * Start the counter of the walk again at 0: the images walked are not the same any more (another choice, or other
+ * classes in the filter of the queue). A check of the walk before is no longer counted, nor brought back here.
+ * @param {Object} s - the state of the screen (`check`).
  */
-export function enterCheck(s, which) {
+function restartWalk(s) {
   s.check.done = 0;
   s.check.ended = false;
   s.check.walk += 1;
   s.check.confirms = [];
   s.check.left.clear();
+}
+
+/**
+ * The filter of the queue changed while walking (a class added or taken off in the image list): the walk goes on
+ * over the images of the new filter, counted from 0, so "x of y checked" is of those images only.
+ * @param {Object} s - the state of the screen.
+ */
+export function checkScopeChanged(s) {
+  restartWalk(s);
+  paintWhich(s);
+  paintCheck(s);
+}
+
+/**
+ * Walk the labels to check of a choice from the start: the counter of this walk starts at 0.
+ * @param {Object} s - the state of the screen.
+ * @param {string} which - `all`, `flagged`, `classes` or `class:<id>`.
+ */
+export function enterCheck(s, which) {
+  restartWalk(s);
   s.filter = checkFilter(which, s.filter.classIds ?? []);
   s.classIds = s.filter.classIds;
   keepClassesInRoute(s.filter, s.classes);
@@ -320,9 +343,10 @@ export async function checkChanged(s, image) {
  * @param {Object} s - the state of the screen.
  * @param {Object} image - the image of the queue.
  * @param {boolean} say - show "Checked" with Undo (a class change has its own message).
+ * @param {boolean} [flagged=false] - the flag checked it: the message says so, and an undo takes the flag off too.
  * @returns {Promise<void>} resolves when the image left the walk (or the API refused).
  */
-async function markChecked(s, image, say) {
+async function markChecked(s, image, say, flagged = false) {
   if (s.check.saving.has(image.id)) {
     return;
   }
@@ -350,9 +374,10 @@ async function markChecked(s, image, say) {
   paintCheck(s);
   readCheckCounts(s);
   if (say) {
-    const check = { image, index: removed?.index ?? 0, walk: s.check.walk };
+    const check = { image, index: removed?.index ?? 0, walk: s.check.walk, flagged };
     keepConfirm(s, check);
-    showToast(t("ui.check.checked", { name: s.check.screen.name(s, image) }), { kind: "ok", plain: true, group: "check-answer", actionLabel: t("ui.label.undo"), onAction: () => undoFromToast(s, check), timeout: 6000 });
+    const text = flagged ? "ui.check.flagged" : "ui.check.checked";
+    showToast(t(text, { name: s.check.screen.name(s, image) }), { kind: "ok", plain: true, group: "check-answer", actionLabel: t("ui.label.undo"), onAction: () => undoFromToast(s, check), timeout: 6000 });
   }
 }
 
@@ -407,9 +432,16 @@ export function undoLastCheck(s) {
  * @returns {Promise<void>} resolves when the API has answered.
  */
 export async function undoConfirm(s, check) {
-  if (await undoCheck(s, check)) {
-    showToast(t("ui.check.undone", { name: s.check.screen.name(s, check.image) }), { kind: "ok", plain: true, group: "check-answer" });
+  if (!(await undoCheck(s, check))) {
+    return;
   }
+  if (check.flagged && check.image.flag) {
+    // one step: the flag that checked the image goes with the check
+    const change = { kind: "remove", ids: [check.image.id] };
+    await sendFlag(s.project.id, change, null, (done) => onLabelFlag(s, s.flag, done));
+  }
+  const text = check.flagged ? "ui.check.flag_undone" : "ui.check.undone";
+  showToast(t(text, { name: s.check.screen.name(s, check.image) }), { kind: "ok", plain: true, group: "check-answer" });
 }
 
 /**
@@ -472,17 +504,25 @@ async function undoCheck(s, check) {
 }
 
 /**
- * A flag was saved on the screen: in "Check labels" flagging the image on screen opens the next one (it stays not
- * checked, so it is still in the walk) and the focus goes back to the image.
+ * A flag was saved on the screen: in "Check labels" flagging the image on screen is an answer, so its label is
+ * checked, it leaves the walk and the next image opens; the focus goes back to the image.
  * @param {Object} s - the state of the screen.
  * @param {{kind: string, ids: string[]}} change - what changed.
+ * @returns {Promise<void>} resolves when the check is saved.
  */
-function afterFlag(s, change) {
-  readCheckCounts(s);
-  if (isChecking(s) && change.kind === "add" && change.ids.includes(s.queue.current()?.id)) {
-    s.queue.move(1);
-    s.canvas.element.focus({ preventScroll: true });  // C and the class keys work again at once
+async function afterFlag(s, change) {
+  const image = s.queue.current();
+  if (!isChecking(s) || change.kind !== "add" || !image || !change.ids.includes(image.id)) {
+    readCheckCounts(s);
+    return;
   }
+  if (s.check.screen.labeled(s, image)) {
+    await markChecked(s, image, true, true);
+  } else {
+    readCheckCounts(s);
+    s.queue.move(1);
+  }
+  s.canvas.element.focus({ preventScroll: true });  // C and the class keys work again at once
 }
 
 /**

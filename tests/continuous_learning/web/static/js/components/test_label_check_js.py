@@ -195,7 +195,7 @@ def test_the_screen_of_boxes_polygons_and_masks_walks_the_labels_with_the_same_m
     paint = read_static("js", "components", "boxes", "box-paint.js")
     assert "export function paintQueue(s) {\n  paintCheck(s);" in paint
     hooks = read_static("js", "components", "boxes", "box-hooks.js")
-    assert 'paintWhich(s);  // "Check labels" keeps walking' in hooks
+    assert 'checkScopeChanged(s);  // "Check labels" walks the classes chosen now' in hooks
     build = read_static("js", "components", "boxes", "box-build.js")
     assert "paintWhich(s);\n  paintCheck(s);" in build  # the language change
     # a change to the label takes Checked off at once, before the save (the server drops it with the new rev)
@@ -277,3 +277,53 @@ def test_an_undone_class_change_brings_its_image_back_to_the_walk_but_not_to_a_n
     )
     assert shown["back"] == ["a", "b", "c"] and shown["toasts"] == ""
     assert shown["other"] == ["b", "c"]
+
+
+@needs_node
+def test_a_flag_checks_the_image_and_one_ctrl_z_takes_the_flag_and_the_check_back():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        s.flag = { show() {} };
+        globalThis.fetch = async (url, init = {}) => {
+          const path = String(url);
+          if (init.method === "POST") log.push(`${path.split("/").slice(-2).join("/")} ${JSON.parse(init.body).ids}`);
+          const body = path.endsWith("/marks") ? { not_checked: 2, flagged: 1 } : path.includes("flag") ? { ids: ["a"] } : {};
+          return { ok: true, status: 200, json: async () => body, headers: new Headers() };
+        };
+        mod.enterCheck(s, "all");
+        const checks = s.flagChecks(items[0]);
+        items[0].flag = { note: "", at: "2026-12-01T10:00:00Z" };
+        await s.onFlagged({ kind: "add", ids: ["a"] });
+        await settle();
+        const after = { log: [...log], walk: items.map((item) => item.id), done: s.check.done, toast: toasts.textContent };
+        const start = log.length;
+        mod.undoLastCheck(s);
+        await settle();
+        return { checks, after, undone: log.slice(start), back: items.map((item) => item.id), flag: items[0].flag, done: s.check.done };
+        """,
+    )
+    assert shown["checks"] is True
+    assert "checked/add a" in shown["after"]["log"] and shown["after"]["walk"] == ["b", "c"]
+    assert shown["after"]["done"] == 1 and "ui.check.flagged" in shown["after"]["toast"]
+    assert shown["undone"][:3] == ["checked/remove a", "show a", "flags/remove a"]
+    assert shown["back"] == ["a", "b", "c"] and shown["flag"] is None and shown["done"] == 0
+
+
+@needs_node
+def test_a_new_class_filter_counts_the_walk_from_zero():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        mod.enterCheck(s, "all");
+        await mod.confirmCheck(s);
+        await settle();
+        const before = s.check.done;
+        s.filter = { kind: "checking", classIds: ["c1"], flagged: false };
+        mod.checkScopeChanged(s);
+        return { before, after: s.check.done, undo: mod.undoLastCheck(s) };
+        """,
+    )
+    assert shown == {"before": 1, "after": 0, "undo": False}

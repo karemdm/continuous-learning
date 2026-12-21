@@ -1,0 +1,1 @@
+- Check labels: a flag counts as an answer, so a flagged image is checked and leaves the walk (it keeps its flag); one Ctrl + Z takes the flag and the check back; a new class filter counts the walk from 0.

@@ -79,6 +79,21 @@ def test_shift_m_flags_the_image_at_once_says_so_and_flags_off_on_the_second_pre
     assert shown["sent"] == ["/api/projects/p1/flags/add", "/api/projects/p1/flags/remove"]
 
 
+@needs_node
+def test_a_flag_that_check_labels_takes_as_an_answer_leaves_the_message_to_the_walk():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        s.flagChecks = () => true;
+        await mod.toggleFlag(s);
+        await settle();
+        return { flag: images[0].flag !== null, toast: region.textContent, flagged };
+        """,
+    )
+    assert shown == {"flag": True, "toast": "", "flagged": ["add"]}
+
+
 def test_both_label_screens_have_the_flag_badge_and_shift_m():
     # the wiring of the whole Label screens, their page and their style sheet: no runtime equivalent in Node
     for module, badge in (
