@@ -27,7 +27,9 @@ class TypeOut(BaseModel):
     """An annotation type of a project, with its classes in display order and its labelled images.
 
     ``changeable`` is True while the type holds no label, reference, suggestion or model version, so another
-    type can take its place (``POST .../types/{type}/change``).
+    type can take its place (``POST .../types/{type}/change``). ``references`` counts the images kept to
+    measure in the type: they are not work to label, so its progress counts ``labeled`` against the images
+    minus them.
     """
 
     id: str
@@ -35,6 +37,7 @@ class TypeOut(BaseModel):
     classes: list[ClassOut]
     labeled: int
     changeable: bool
+    references: int
 
 
 class TypeKindListOut(BaseModel):
@@ -70,6 +73,7 @@ def type_out(info: TypeInfo) -> TypeOut:
         classes=[class_out(item) for item in info.classes],
         labeled=info.labeled,
         changeable=info.changeable,
+        references=info.references,
     )
 
 

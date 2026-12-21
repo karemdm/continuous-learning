@@ -9,7 +9,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { labeledSummary } from "../shell/progress.js";
+import { labelableImages, labeledSummary } from "../shell/progress.js";
 import { showToast } from "../shell/toast.js";
 import { progressBar } from "./task-list.js";
 
@@ -51,21 +51,22 @@ async function addOnce(button, action) {
 /**
  * Build the row of one annotation type: its classes, the images labeled in it and Change type (only for a type
  * that holds no work: another one cannot take the place of a type with labels, suggestions or versions).
- * @param {Object} item - the type of the project, with its `classes` and `labeled`.
- * @param {Object} counts - `images`, the images a person can label, and `kept`, the images kept to measure that
- *   carry a label of this type too.
+ * @param {Object} item - the type of the project, with its `classes`, `labeled` and `references` (its images kept to
+ *   measure: they belong to this type only and are not work to label).
+ * @param {number} images - every image of the project.
  * @param {Function} onChange - called with a type id to open Change type for it.
  * @returns {HTMLElement} the `<tr>`.
  */
-function typeRow(item, { images, kept }, onChange) {
+function typeRow(item, images, onChange) {
   const name = t(`ui.type.${item.id}.chip`);
+  const kept = item.references ?? 0;
   return el(
     "tr",
     {},
     el("th", { scope: "row", text: name }),
     el("td", { class: "num", text: formatNumber(item.classes.length) }),
-    el("td", { class: "num", text: labeledSummary(images + kept, item.labeled, kept) }),
-    el("td", {}, progressBar(item.labeled, images, name)),
+    el("td", { class: "num", text: labeledSummary(images, item.labeled, kept) }),
+    el("td", {}, progressBar(item.labeled, labelableImages(images, kept), name)),
     el(
       "td",
       { class: "col-actions" },
@@ -81,16 +82,14 @@ function typeRow(item, { images, kept }, onChange) {
  * @param {HTMLElement} host - the element to fill.
  * @param {Object} data - what the section needs.
  * @param {Object} data.project - the project with its `typeList` and `type`.
- * @param {number} data.images - the images of the project a person can label (not those kept to measure).
- * @param {number} data.references - the images kept to measure: they carry a label too, in the type worked on.
+ * @param {number} data.images - every image of the project; each type leaves out its own images kept to measure.
  * @param {Array<{id: string}>} data.catalogue - every type the application knows; each can be added.
  * @param {Function} data.onAdd - called with a type id to add it to the project.
  * @param {Function} data.onChange - called with a type id to open Change type for it.
  */
-export function drawTypes(host, { project, images, references = 0, catalogue, onAdd, onChange }) {
-  const counts = { images };  // `images`: the images a person can label
+export function drawTypes(host, { project, images, catalogue, onAdd, onChange }) {
   const own = new Set(project.typeList.map((item) => item.id));
-  const rows = project.typeList.map((item) => typeRow(item, { ...counts, kept: item.id === project.type ? references : 0 }, onChange));
+  const rows = project.typeList.map((item) => typeRow(item, images, onChange));
   const addable = catalogue.filter((item) => !own.has(item.id));
   const offers = addable.map((item) =>
     el(

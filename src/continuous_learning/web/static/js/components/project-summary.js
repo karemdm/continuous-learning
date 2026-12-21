@@ -418,8 +418,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   }
   drawTypes(types, {
     project,
-    images: labelableImages(images, references),
-    references,
+    images,
     catalogue,
     onAdd: (type) => addType(project.id, type, onTypeAdded),
     onChange: (type) => changeTypeDialog(project, type, onTypeAdded),

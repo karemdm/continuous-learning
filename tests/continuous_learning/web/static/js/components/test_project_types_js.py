@@ -55,8 +55,8 @@ def test_settings_says_the_labeled_images_in_the_words_of_the_other_screens():
         MODULE,
         """
         const host = document.createElement("section");
-        const project = { type: "classification", typeList: [{ id: "classification", classes: [{}], labeled: 30 }] };
-        mod.drawTypes(host, { project, images: 30, references: 30, catalogue: [], onAdd: () => {}, onChange: () => {} });
+        const project = { type: "classification", typeList: [{ id: "classification", classes: [{}], labeled: 30, references: 30 }] };
+        mod.drawTypes(host, { project, images: 60, catalogue: [], onAdd: () => {}, onChange: () => {} });
         return host.querySelectorAll("tbody td")[1].textContent;
         """,
     )
@@ -82,3 +82,19 @@ def test_settings_keeps_the_types_of_the_project_apart_from_the_types_it_can_add
     for language in ("en", "pt"):
         words = texts(language)
         assert words["ui.project.types.own"] != words["ui.project.types.can_add"]
+
+
+@needs_node
+def test_each_type_counts_out_of_its_own_images_kept_to_measure():
+    shown = dom_run(
+        MODULE,
+        """
+        const host = document.createElement("section");
+        const typeList = [{ id: "classification", classes: [{}], labeled: 30, references: 6 }, { id: "detection", classes: [], labeled: 0, references: 0 }];
+        mod.drawTypes(host, { project: { type: "classification", typeList }, images: 36, catalogue: [], onAdd: () => {}, onChange: () => {} });
+        const bar = (row) => row.querySelector("[role=progressbar]").getAttribute("aria-valuemax");
+        return host.querySelectorAll("tbody tr").map((row) => [row.querySelectorAll("td")[1].textContent, bar(row)]);
+        """,
+    )
+    kept = "ui.label.progress.text · ui.data.count.references"
+    assert shown == [[kept, "30"], ["ui.label.progress.text", "36"]]  # Detection: 0 of 36, not 0 of 30
