@@ -2572,6 +2572,7 @@
   "ui.activity.result.refused": "{count} refused",
   "ui.activity.result.exported": "{n} {count:image|images} exported to {folder}",
   "ui.activity.result.file": "Exported to {file}",
+  "ui.activity.result.version": "Version m{model}",
   "ui.activity.kind.curation_map": "Drawing the similarity map",
   "ui.activity.kind.curation_health": "Checking the images for problems",
   "ui.activity.phase.suggest": "Suggesting",

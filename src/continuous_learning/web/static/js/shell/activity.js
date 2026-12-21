@@ -48,6 +48,8 @@ const PAGES = {
   import_project: "overview",
   example_download: "overview",
 };
+/** The jobs whose id names their run on the Runs tab (a learn by examples, a training). */
+const RUN_KINDS = ["ml_train", "learn_and_suggest"];
 /** The jobs of the application, not of a project: their rows open the components of App settings. */
 const APP_KINDS = ["ml_install_extra", "ml_uninstall_extra", "ml_env_create", "ml_env_rebuild", "ml_env_delete"];
 
@@ -130,8 +132,11 @@ export function jobHref(job) {
   if (!project || !page) {
     return null;
   }
-  if (page === "runs" || page === "versions") {
-    return modelsHref(project, page, job.kind === "ml_train" ? { run: job.id } : {});
+  if (page === "runs") {
+    return modelsHref(project, page, RUN_KINDS.includes(job.kind) ? { run: job.id } : {});
+  }
+  if (page === "versions") {
+    return modelsHref(project, page, job.params?.model != null ? { version: job.params.model } : {});
   }
   return page === "curation" ? projectHref(project, "data", null, null, { tab: "curation" }) : projectHref(project, page);
 }
@@ -170,12 +175,16 @@ function importResult(job) {
 }
 
 /**
- * Say what a finished export wrote: how many images and the folder, or the file of a whole project.
+ * Say what a finished export wrote: how many images and the folder, or the file of a whole project; and which version
+ * an export of a model takes, whatever its state.
  * @param {Object} job - the job of the API.
- * @returns {string} the text, or "" for a job that is not a finished export.
+ * @returns {string} the text, or "" for a job that is not a finished export nor an export of a model.
  */
 function exportResult(job) {
   const result = job.result ?? {};
+  if (job.kind === "ml_export_model") {
+    return job.params?.model != null ? t("ui.activity.result.version", { model: job.params.model }) : "";
+  }
   if (job.state !== "done" || !["export_dataset", "export_project"].includes(job.kind)) {
     return "";
   }
@@ -210,7 +219,7 @@ export function jobRow(job) {
   const details = [
     rowPhase(job) ? el("span", { class: "activity-phase muted", text: rowPhase(job) }) : null,
     importResult(job) ? el("span", { class: "activity-phase", text: importResult(job) }) : null,
-    exportResult(job) ? el("span", { class: "activity-phase", text: exportResult(job), title: job.result.folder ?? null }) : null,
+    exportResult(job) ? el("span", { class: "activity-phase", text: exportResult(job), title: job.result?.folder ?? null }) : null,
     rowDuration(job) ? el("span", { class: "activity-phase muted", text: rowDuration(job) }) : null,
     job.resumed > 0 && ACTIVE.includes(job.state) ? el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") }) : null,
     job.finished ? el("span", { class: "activity-phase muted", text: formatDate(job.finished) }) : null,
