@@ -193,16 +193,21 @@ function typeChip(type, count, chosen, onPick) {
 }
 
 /**
- * Draw the chips of the type filter: All, then each type the projects use. They show only with two types or more.
+ * Draw the chips of the type filter: All, then each type the projects use. They show only with two types or more;
+ * each count is of the projects the search finds, so the chips and the list agree.
  * @param {HTMLElement} bar - the place of the chips.
  * @param {Array<Object>} projects - every project.
+ * @param {Array<Object>} found - the projects that have the words of the search (of any type).
  * @param {string} chosen - the type chosen ("" for All).
  * @param {Function} onPick - called with the type when a chip is pressed.
  */
-function drawTypeChips(bar, projects, chosen, onPick) {
-  const counts = typeCounts(projects);
-  bar.hidden = counts.length < 2;
-  bar.replaceChildren(...(bar.hidden ? [] : [typeChip("", projects.length, chosen, onPick), ...counts.map(([type, count]) => typeChip(type, count, chosen, onPick))]));
+function drawTypeChips(bar, projects, found, chosen, onPick) {
+  const types = typeCounts(projects).map(([type]) => type);
+  const counts = typeCounts(found).reduce((all, [type, count]) => all.set(type, count), new Map());
+  bar.hidden = types.length < 2;
+  bar.replaceChildren(
+    ...(bar.hidden ? [] : [typeChip("", found.length, chosen, onPick), ...types.map((type) => typeChip(type, counts.get(type) ?? 0, chosen, onPick))]),
+  );
 }
 
 /**
@@ -243,9 +248,10 @@ function render(root, listing, actions, highlight) {
   const view = readSetting("projects_view", "list") === "tiles" ? "tiles" : "list";
   const used = typeCounts(projects).map(([type]) => type);
   const type = used.length > 1 && used.includes(readSetting("projects_type", "")) ? readSetting("projects_type", "") : "";
-  drawTypeChips(q("#projects-types"), projects, type, actions.pickType);
   const order = readOrder();
-  const shown = visibleProjects(projects, q("#projects-search").value.trim(), order.sort, type, order.descending);
+  const query = q("#projects-search").value.trim();
+  drawTypeChips(q("#projects-types"), projects, visibleProjects(projects, query, order.sort), type, actions.pickType);
+  const shown = visibleProjects(projects, query, order.sort, type, order.descending);
   q("#projects-toolbar").dataset.view = view;
   drawSortControls(root, order);
   for (const button of root.querySelectorAll("#projects-view button")) {

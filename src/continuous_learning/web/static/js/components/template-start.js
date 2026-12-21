@@ -20,7 +20,16 @@ async function readSources() {
     quietly(api("/api/templates", { quiet: true })),
     quietly(api("/api/projects", { quiet: true })),
   ]);
-  return { templates: templates?.templates ?? [], projects: projects?.projects ?? [] };
+  return { templates: templates?.templates ?? [], projects: newestFirst(projects?.projects ?? []) };
+}
+
+/**
+ * Put the projects in the order of the Projects list: the most recently changed first.
+ * @param {Array<{id: string, updated: string}>} projects - the projects.
+ * @returns {Array<{id: string, updated: string}>} a new array, newest first (the id breaks a tie).
+ */
+function newestFirst(projects) {
+  return [...projects].sort((a, b) => b.updated.localeCompare(a.updated) || b.id.localeCompare(a.id));
 }
 
 /**
@@ -89,8 +98,9 @@ function sourceBody(select) {
 /**
  * Build the "Start from" field.
  * @param {Function} onChange - called with true when a template or a project is chosen, false for an empty project.
- * @returns {Promise<{row: HTMLElement, source: Function}|null>} the field and a function that gives what to send in
- *   the body of `POST /api/projects`; null when there is nothing to start from.
+ * @returns {Promise<{row: HTMLElement, source: Function, names: string[]}|null>} the field, a function that gives what
+ *   to send in the body of `POST /api/projects`, and the names the projects have now; null when there is nothing to
+ *   start from.
  */
 export async function startFromField(onChange) {
   const sources = await readSources();
@@ -110,5 +120,5 @@ export async function startFromField(onChange) {
     onChange(select.value !== "");
     showPreview(select, preview, sources.templates);
   });
-  return { row, source: () => sourceBody(select) };
+  return { row, source: () => sourceBody(select), names: sources.projects.map((item) => item.name) };
 }
