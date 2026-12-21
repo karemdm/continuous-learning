@@ -6,7 +6,9 @@ real backbone (``backbone.py``, torch) and the fake backbone of the tests. A bac
 
 - **Decode** (``rgb8_exif``): Pillow, EXIF orientation applied, converted to 8-bit RGB (a grey image repeats
   its channel; 16-bit and float images are scaled to 8 bits by the range of their pixels, ``eight_bits``;
-  transparent pixels show the fixed grey ``BACKGROUND`` of the screens, ``flatten``).
+  transparent pixels show the fixed grey ``BACKGROUND`` of the screens, ``flatten``). A JPEG is decoded at a
+  reduced scale (``draft``) that keeps both sides at least ``DRAFT_MARGIN`` times the input side, so a large
+  photo costs far less to read and the resize still works from more pixels than it keeps.
 - **Resize** (``squash``): the whole image to ``size x size`` with the chosen interpolation (Pillow filters
   the image when it shrinks it). Nothing is cropped: a defect near the border stays in the input.
 - **Normalise**: ``(pixel / 255 - mean) / std`` per channel, channels first.
@@ -42,6 +44,7 @@ ALPHA_MODES = frozenset({"RGBA", "LA", "La", "PA", "RGBa"})
 BACKGROUND = (128, 128, 128)  # the grey under transparent pixels, as data/media/display.py shows them
 QUARTER_TURNS = 4
 DIHEDRAL = 8  # the 4 rotations and the 4 rotations of the mirror image
+DRAFT_MARGIN = 2  # a JPEG is decoded with both sides at least this many times the input side
 
 Encode = Callable[[np.ndarray], np.ndarray]
 Prepare = Callable[[str], np.ndarray]
@@ -95,11 +98,14 @@ def flatten(image: Image.Image) -> Image.Image:
     return Image.alpha_composite(Image.new("RGBA", layer.size, (*BACKGROUND, 255)), layer).convert("RGB")
 
 
-def decode(path: str) -> Image.Image:
+def decode(path: str, side: int | None = None) -> Image.Image:
     """Read an image as 8-bit RGB with its EXIF orientation applied and transparency on ``BACKGROUND``.
 
     Args:
         path: the file.
+        side: the side of the square the image is shrunk to next, or None to read every pixel. With a side,
+            a JPEG is decoded at the smallest scale that keeps both its sides at least ``DRAFT_MARGIN`` times
+            that side (a smaller JPEG is read whole).
 
     Returns:
         The image in mode ``RGB``.
@@ -108,6 +114,9 @@ def decode(path: str) -> Image.Image:
         OSError: if the file cannot be read or decoded (``PIL.UnidentifiedImageError`` is one).
     """
     with Image.open(path) as opened:
+        if side is not None and opened.format == "JPEG":
+            least = side * DRAFT_MARGIN
+            opened.draft(None, (least, least))  # the decoder skips pixels the resize would drop
         image = ImageOps.exif_transpose(opened)
         image.load()
     if image.mode.startswith("I;16") or image.mode in ("I", "F"):
@@ -152,7 +161,7 @@ def prepare(
     Returns:
         float32 ``(3, size, size)``.
     """
-    return preprocess(decode(path), size, mean, std, interpolation)
+    return preprocess(decode(path, size), size, mean, std, interpolation)
 
 
 def views_of(batch: np.ndarray, views: int) -> list[np.ndarray]:
