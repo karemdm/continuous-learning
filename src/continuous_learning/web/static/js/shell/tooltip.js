@@ -8,6 +8,7 @@
  * While it is shown, the title of the control moves into the tooltip (so the browser does not draw a second one) and
  * the control is described by the tooltip (`aria-describedby`), so a screen reader still reads the text. Escape hides
  * it without moving the focus, the pointer can move onto it to read or select it, and it never covers its control.
+ * It also goes away by itself when its control is removed or hidden, or when a dialog opens over it.
  * @module shell/tooltip
  */
 
@@ -16,12 +17,13 @@ export const HOVER_MIN_WORDS = 4;
 const HOVER_DELAY_MS = 450;
 const HIDE_GRACE_MS = 150;  // time for the pointer to move from the control onto the tooltip
 const LONG_PRESS_MS = 500;
+const WATCH_MS = 200;  // how often a shown tooltip checks that its control is still there
 const PRESS_SLOP_PX = 10;  // a finger that moves less than this is still a press, not a scroll
 const GAP_PX = 6;
 const EDGE_PX = 8;
 const TIP_ID = "cl-tooltip";
 
-const state = { tip: null, owner: null, title: "", described: null, showTimer: 0, hideTimer: 0, pressTimer: 0, pressed: false, pressX: 0, pressY: 0, touch: false };
+const state = { tip: null, owner: null, title: "", described: null, showTimer: 0, hideTimer: 0, watchTimer: 0, pressTimer: 0, pressed: false, pressX: 0, pressY: 0, touch: false };
 
 /**
  * The number of words of a text.
@@ -77,6 +79,20 @@ function place(tip, owner) {
 }
 
 /**
+ * Tell whether the control of the shown tooltip is gone: removed, hidden, in a closed dialog, or under a dialog
+ * that opened after the tooltip (the control is then out of reach).
+ * @param {HTMLElement} owner - the control.
+ * @returns {boolean} true when the tooltip no longer belongs on screen.
+ */
+function isGone(owner) {
+  if (!owner.isConnected || owner.closest("[hidden]") || owner.closest("dialog:not([open])")) {
+    return true;
+  }
+  const open = [...document.querySelectorAll("dialog[open]")];
+  return open.length > 0 && !open.at(-1).contains(owner);
+}
+
+/**
  * Show the title of a control in the tooltip.
  * @param {HTMLElement} owner - the control.
  */
@@ -101,12 +117,14 @@ export function showTip(owner) {
   owner.setAttribute("aria-describedby", [state.described, TIP_ID].filter(Boolean).join(" "));
   tip.hidden = false;
   place(tip, owner);
+  state.watchTimer = setInterval(() => state.owner && isGone(state.owner) && hideTip(), WATCH_MS);
 }
 
 /**
  * Hide the tooltip and give its control back its title and its description.
  */
 export function hideTip() {
+  clearInterval(state.watchTimer);
   clearTimeout(state.showTimer);
   clearTimeout(state.hideTimer);
   const owner = state.owner;
