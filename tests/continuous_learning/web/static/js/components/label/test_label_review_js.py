@@ -63,7 +63,6 @@ const s = {
   session: { canUndo: () => false, canRedo: () => false },
   outline: { hide: log("outline.hide"), show: log("outline.show") },
   info: { update: log("info.update") },
-  heldStrip: document.createElement("div"),
 };
 """
 
