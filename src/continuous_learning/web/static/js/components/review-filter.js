@@ -50,7 +50,8 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @property {boolean} includeReference - true to include the images held back because they are kept to measure.
  * @property {"complete"|"no_object"|null} status - under "Labeled" of a type of objects: the state shown,
  *   or null for all of them.
- * @property {"default"|"useful"} order - the order of "To label" and "Suggestions to review" (with `ordering`).
+ * @property {"default"|"useful"|"different"} order - the order of "To label" and "Suggestions to review" (with
+ *   `ordering`; "different" only in "Suggestions to review" of an anomaly type).
  */
 
 /**
@@ -63,6 +64,8 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @param {Function} [options.onShow] - called when the person presses Show on the line of a newer version; it returns a
  *   promise that rejects when the new suggestions could not be loaded.
  * @param {boolean} [options.ordering=false] - draw the menu Order in "To label" and "Suggestions to review".
+ * @param {boolean} [options.different=false] - an anomaly type: the menu Order of "Suggestions to review" also has
+ *   "Most different first" (the images that differ most from the Normal images first).
  * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes, in a
  *   segmentation type); it words the hints of the tab Labeled and of the states.
  * @param {Function} [options.onLearn] - called when the person presses "Go to Learn" (under "Suggestions to review"
@@ -76,8 +79,9 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  *   `setNewer(model)`, `setOrderReady(ready)`, `openCount()` (the number on the open segment), `show()` (as the Show
  *   button) and `refresh()` (texts again).
  */
-export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, onLearn = null, onClear = null, onBatch = null, words = t }) {
+export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, different = false, onLearn = null, onClear = null, onBatch = null, words = t }) {
   const s = createState({ onChange, onEverything, boxes, onShow, ordering, onLearn, onClear, onBatch, words });
+  s.different = different;
   buildElements(s);
   s.include.addEventListener("change", () => change(s, { includeReference: s.include.checked }));
   s.segments.addEventListener("keydown", (event) => onSegmentKey(s, event));
@@ -183,12 +187,12 @@ function setState(s, next) {
 /**
  * Change the order of the list (the menu Order) and say so to a screen reader.
  * @param {Object} s - the state of the filter.
- * @param {string} order - "default" or "useful".
+ * @param {string} order - "default", "useful" or "different".
  */
 function chooseOrder(s, order) {
   s.orderReady = null;
   change(s, { order });
-  s.live.textContent = t(order === "useful" ? "ui.review.order.announce_useful" : "ui.review.order.announce_default");
+  s.live.textContent = t(`ui.review.order.announce_${order}`);
 }
 
 /**

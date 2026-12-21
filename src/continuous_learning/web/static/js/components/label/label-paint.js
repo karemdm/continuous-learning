@@ -18,7 +18,7 @@ import { historyLines } from "../label-history.js";
 import { canFinishJob, createScopeStrip, finishJob } from "../label-scope.js";
 import { DONT_KNOW, personChip, rejectedNote, suggestionChip } from "../provenance-chip.js";
 import { emptyList } from "../review-empty.js";
-import { accept, reject } from "./label-answer.js";
+import { accept, otherSide, reject, sendToLabel } from "./label-answer.js";
 import { isChecking, paintCheck, showCheckEnd } from "../label-check.js";
 import { goToJob, loadSuggestion, openSearch } from "./label-nav.js";
 import { checkVersion, chooseReview, readReview, refreshSummary, showWaitingSuggestions } from "./label-review.js";
@@ -267,23 +267,32 @@ function revealHeld(s, image) {
 
 /**
  * Build the buttons that answer the suggestion on screen: Accept, another class and Reject; a Don't know offers
- * only "Pick a class" (it has no guess to accept or reject).
+ * only "Pick a class" (it has no guess to accept or reject). In an anomaly type with two classes there is only one
+ * other class, so Reject offers it first ("It is Defect", key X) and "Send to To label" second.
  * @param {Object} s - the state of the editor.
  * @param {Object|null} guessed - the suggested class, or null for Don't know.
  * @returns {HTMLElement} the group of buttons.
  */
 function answerButtons(s, guessed) {
+  const other = guessed ? otherSide(s) : null;
+  const pick = el(
+    "button",
+    { type: "button", class: "btn btn-secondary answer-pick", title: guessed ? null : t("ui.review.dont_know_keys"), onclick: () => openSearch(s) },
+    el("span", { class: "answer-long", text: t(guessed ? "ui.review.pick" : "ui.review.pick_class") }),
+    el("span", { class: "answer-short", text: t(guessed ? "ui.review.pick_short" : "ui.review.pick_class_short") }),
+  );
+  const rejecting = other
+    ? [
+      el("button", { type: "button", class: "btn btn-secondary answer-other", text: t("ui.review.it_is", { name: other.name }), title: t("ui.review.it_is_key", { name: other.name }), onclick: () => reject(s) }),
+      el("button", { type: "button", class: "btn btn-ghost answer-send", text: t("ui.review.send_to_label"), title: t("ui.review.send_to_label_title"), onclick: () => sendToLabel(s) }),
+    ]
+    : [guessed ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: () => reject(s) }) : null];
   return el(
     "span",
     { class: "answer-buttons", role: "group", "aria-label": t("ui.review.answers") },
     guessed ? el("button", { type: "button", class: "btn btn-primary", text: t("ui.review.accept"), title: t("ui.review.accept_key"), onclick: () => accept(s) }) : null,
-    el(
-      "button",
-      { type: "button", class: "btn btn-secondary answer-pick", title: guessed ? null : t("ui.review.dont_know_keys"), onclick: () => openSearch(s) },
-      el("span", { class: "answer-long", text: t(guessed ? "ui.review.pick" : "ui.review.pick_class") }),
-      el("span", { class: "answer-short", text: t(guessed ? "ui.review.pick_short" : "ui.review.pick_class_short") }),
-    ),
-    guessed ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: () => reject(s) }) : null,
+    other ? null : pick,
+    ...rejecting,
   );
 }
 

@@ -27,7 +27,7 @@ from continuous_learning.ml.workers._common import BANK_FILE
 WRITES_ORDER = False
 
 
-MAPS_FOLDER = "maps"  # in the version folder: the score map of every image it suggested for
+MAPS_FOLDER = "maps"  # in the version folder: the map of every image it suggested for or labelled a defect
 
 
 OUT = "out"
@@ -359,7 +359,7 @@ def measure_kept(
 
 
 def keep_maps(out: Path, target: Path, ids: Sequence[str]) -> None:
-    """Keep the score maps of the images a version suggested for, in its folder (never another image's).
+    """Keep the score maps of some images a version scored, in its folder (never another image's).
 
     Args:
         out: the output folder of the worker.

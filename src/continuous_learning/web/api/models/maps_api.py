@@ -42,8 +42,9 @@ def get_anomaly_map(project_id: str, annotation_type: str, image_id: str, labels
 
     Returns:
         The map; 404 ``no_anomaly_map`` with ``reason`` ``kept_to_measure`` for an image kept to measure (it
-        never shows a map), ``no_version`` before the first version, ``labeled`` for an image that had a label
-        when the version learned (maps are made for the images still to label), ``no_map`` when the version
+        never shows a map), ``no_version`` before the first version, ``labeled`` for an image labelled Normal
+        or labelled after the version learned (maps are made for the images still to label and the images
+        labelled with a defect class), ``no_map`` when the version
         did not suggest for another reason; 422 ``type_not_available`` for another type.
     """
     if annotation_type != ANOMALY:

@@ -1,0 +1,1 @@
+- Label: anomaly types can order the suggestions to review by how different each image is from Normal, Reject in a two-class anomaly type answers with the other class (with a separate Send to To label), and defect-labelled images keep their map from the learning.

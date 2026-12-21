@@ -53,8 +53,10 @@ const ROUTE_SEGMENTS = ["to_label", "review", "labeled"];
  *   of `review` (images nobody labeled); `check` (only with `review`) lists the images to check instead.
  * @property {boolean} [includeReference] - `to_label` and `review`: include the images held back because they are
  *   kept to measure (by default they are not in the review and their suggestion is hidden).
- * @property {"default"|"useful"} [order] - `to_label` and `review`: "useful" lists them most useful first (the order
- *   the version whose suggestions are shown kept, `sort=useful`); the default is import order and Uncertain first.
+ * @property {"default"|"useful"|"different"} [order] - `to_label` and `review`: "useful" lists them most useful first
+ *   (the order the version whose suggestions are shown kept, `sort=useful`); "different" (`review` of an anomaly
+ *   type) lists them most different from the Normal images first (`sort=different`); the default is import order
+ *   and Uncertain first.
  */
 
 /** @type {ImageFilter} */
@@ -96,11 +98,12 @@ export function filterQuery(filter) {
   const held = filter.includeReference ? "&include_reference=true" : "";
   const classes = classParams(filter);
   const useful = filter.order === "useful";
+  const sort = useful || filter.order === "different" ? filter.order : "review";
   if (filter.kind === "review" && filter.level === CHECK) {
-    return `suggested=true&check=true&sort=${useful ? "useful" : "review"}${held}${classes}`;
+    return `suggested=true&check=true&sort=${sort}${held}${classes}`;
   }
   if (filter.kind === "review") {
-    return `suggested=true&sort=${useful ? "useful" : "review"}${filter.level ? `&level=${encodeURIComponent(filter.level)}` : ""}${held}${classes}`;
+    return `suggested=true&sort=${sort}${filter.level ? `&level=${encodeURIComponent(filter.level)}` : ""}${held}${classes}`;
   }
   if (filter.kind === "to_label") {
     return `suggested=false${useful ? "&sort=useful" : ""}${held}${classes}`;

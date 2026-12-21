@@ -800,6 +800,15 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   its accessible name, never a number. Images kept to measure come last in import order without a reason. When the
   version shown kept no order (no version yet, a fine-tuned one, or one made before orders were kept) the popover says
   "The order is ready after the next learning. Until then the list keeps its usual order."
+- **Most different first** (built, Label, anomaly): in "Suggestions to review" of an anomaly type the Order menu
+  adds **Most different first** (`sort=different`): the suggestions by how far the image is from Normal on the
+  score of the version shown (the score of the defect side, or one minus the score of the Normal side), so the
+  clearest defects come first and the doubtful ones last. The score itself is never shown; the levels stay words.
+- **Reject in an anomaly type with two classes** (built, Label): with Normal and one defect class, **X** answers
+  "It is <the other class>" at once (the button reads "It is Normal" on a Defect suggestion), the toast says
+  "Corrected to Normal." with Undo; a second, quiet button **Send to To label** keeps the plain reject (the image
+  goes back to To label with no class) and **Pick another class** is not offered. With more defect classes the
+  strip stays as above.
 - **Suggestions of a deleted version** (built, Label): deleting a version removes the suggestions it left on the
   images. Suggestions still waiting on the images whose version no longer exists (`suggestions.orphaned`) make the
   line of the model, in "Suggestions to review", say "(!) These suggestions come from a version that no longer
