@@ -4,6 +4,7 @@ from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from itertools import islice
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.labels import BoxLabels
 from continuous_learning.labeling.boxes.status import has_status
@@ -239,7 +240,9 @@ class LabelQueries(BoxLabels):
         """Give the times a person last labeled the images whose label file changed since a moment.
 
         The stamp of a file (its modification time, kept in the index) tells which files can hold a recent
-        time, so only those are read; the time itself is the ``updated.at`` stored in the label.
+        time; the time itself is the ``updated.at`` stored in the label. A label kept by the store for that
+        stamp (written or read before) is not read again, so the labels of a large import are not read on
+        every call.
 
         Args:
             project_id: the project id.
@@ -259,14 +262,17 @@ class LabelQueries(BoxLabels):
         with self.projects.lock(project_id):
             index = self._index(project_id, annotation_type)
             wanted = [
-                image_id
+                (image_id, index.stamps[image_id])
                 for image_id, entry in index.entries.items()
                 if image_id in known and entry.labeled and index.stamps[image_id][0] >= since_ns
             ]
         times: list[str] = []
-        for image_id in wanted:
-            record = self._peek(project_id, image_id, annotation_type)
-            stamp = (record.updated if record is not None else None) or {}
+        for image_id, file_stamp in wanted:
+            try:
+                record = self._stamped_record(project_id, annotation_type, image_id, file_stamp)
+            except AppError:
+                continue  # a damaged file holds no time
+            stamp = record.updated or {}
             if stamp.get("by") in LABEL_SOURCES and stamp.get("via") != IMPORT and "at" in stamp:
                 times.append(str(stamp["at"]))  # an import is not a pace of labeling
         return times

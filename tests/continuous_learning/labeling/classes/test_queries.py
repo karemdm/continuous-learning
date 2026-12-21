@@ -18,6 +18,7 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes import filters as labels_module
+from continuous_learning.labeling.classes import store as store_module
 from continuous_learning.labeling.classes.constants import (
     CONFIRMED,
     HUMAN,
@@ -511,6 +512,23 @@ def test_recent_label_times_give_only_what_a_person_labeled_recently(labels, pid
     assert labels.recent_label_times(pid, time.time_ns() + 10**12) == []  # no file changed after that moment
     with pytest.raises(TypeNotFound):
         labels.recent_label_times(pid, 0, annotation_type="detection")
+
+
+def test_recent_label_times_read_a_label_file_once_per_change(labels, pid, ids, monkeypatch):
+    for image in ids[:3]:
+        labels.set_class(pid, image, "c001", 0)
+    read = []
+    real = store_module.read_json
+    monkeypatch.setattr(
+        store_module, "read_json", lambda path, *args, **kw: read.append(path) or real(path, *args, **kw)
+    )
+    assert len(labels.recent_label_times(pid, 0)) == 3
+    assert read == []  # the labels written are kept with the stamp of their file
+    restarted = Labels(labels.projects, labels.images)
+    assert len(restarted.recent_label_times(pid, 0)) == 3  # a new store reads them once
+    read.clear()
+    assert len(restarted.recent_label_times(pid, 0)) == 3
+    assert read == []
 
 
 def test_evaluation_stamps_refuse_a_type_the_project_does_not_have(labels, pid, ids):

@@ -466,17 +466,38 @@ class LabelStore:
                 if (entry := index.entries.get(image_id)) is not None
                 and (entry.started if started else entry.complete)
             ]
-        records: list[tuple[str, LabelRecord]] = []
-        for image_id, stamp in wanted:
-            key = (project_id, annotation_type, image_id)
-            kept = self._stamped.get(key)
-            if kept is not None and kept[0] == stamp:
-                records.append((image_id, kept[1]))
-                continue
-            record = self._peek(project_id, image_id, annotation_type)
-            if record is None:
-                with self.projects.lock(project_id):
-                    record = self._read(project_id, image_id).record(annotation_type)
-            self._stamped[key] = (stamp, record)
-            records.append((image_id, record))
-        return records
+        return [
+            (image_id, self._stamped_record(project_id, annotation_type, image_id, stamp))
+            for image_id, stamp in wanted
+        ]
+
+    def _stamped_record(
+        self, project_id: str, annotation_type: str, image_id: str, stamp: Stamp
+    ) -> LabelRecord:
+        """Give the label of an image as its file was at a stamp, read only when not kept for that stamp.
+
+        The file is read without the lock; a file that cannot be read that way is read again under the lock,
+        which restores its backup.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            image_id: the image id.
+            stamp: the stamp of the file in the index.
+
+        Returns:
+            The label.
+
+        Raises:
+            DamagedFile: if the label file cannot be read.
+        """
+        key = (project_id, annotation_type, image_id)
+        kept = self._stamped.get(key)
+        if kept is not None and kept[0] == stamp:
+            return kept[1]
+        record = self._peek(project_id, image_id, annotation_type)
+        if record is None:
+            with self.projects.lock(project_id):
+                record = self._read(project_id, image_id).record(annotation_type)
+        self._stamped[key] = (stamp, record)
+        return record
