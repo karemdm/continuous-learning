@@ -7,6 +7,7 @@
 import { el } from "../../shell/dom.js";
 import { formatDecimal, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { readHealth } from "./curation-api.js";
 import { embedNote } from "./curation-embed.js";
 import { measureLabel } from "./curation-text.js";
 import { HEALTH_ISSUES, LIMIT_ISSUES, inScope, healthRows } from "./curation-state.js";
@@ -126,7 +127,7 @@ function slider(text, name, range, s, onChange) {
     value.textContent = formatDecimal(Number(input.value), decimals);
   });
   input.addEventListener("change", () => onChange(name, Number(input.value)));
-  const found = healthRows(s.parts.health, [LIMIT_ISSUES[name]], s.task).length;
+  const found = s.parts.health?.counts?.[LIMIT_ISSUES[name]] ?? 0;  // counted by the server in the scope
   const line = el("span", { class: "muted cur-slider-count", text: t("ui.curation.limit_count", { limit: text, value: formatDecimal(s.limits[name], decimals), count: found, shown: formatNumber(found) }) });
   return el("label", { class: "cur-slider" }, el("span", { text }), input, value, line);
 }
@@ -149,6 +150,22 @@ function sliders(check, s, onChange) {
     return [slider(t("ui.curation.limit.min_sharpness"), "min_sharpness", { min: 0, max: 300, step: 5 }, s, onChange)];
   }
   return [];
+}
+
+/**
+ * Read the health findings of the scope again (it changed) and draw; an answer for a scope left meanwhile is dropped.
+ * @param {Object} s - the state of the tab.
+ * @param {Function} paint - draws the tiles and the panel of the active check.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+export async function reloadHealth(s, paint) {
+  const { task } = s;
+  const health = await readHealth(s.project.id, s.limits, task);
+  if (task !== s.task) {
+    return;  // the scope changed meanwhile: its own reading draws
+  }
+  s.parts = { ...s.parts, health };
+  paint();
 }
 
 /**

@@ -24,7 +24,7 @@ import { decorateFinding, emptySelection, gridLineText } from "./curation-findin
 import { drawGroups } from "./curation-groups.js";
 import { waitForJob } from "./curation-jobs.js";
 import { drawExcluded, readExcluded, reloadExcluded, turnExcluded } from "./curation-excluded.js";
-import { drawHealth, drawMislabels, drawPicks } from "./curation-lists.js";
+import { drawHealth, drawMislabels, drawPicks, reloadHealth } from "./curation-lists.js";
 import { createState, freshExcluded, HEALTH_ISSUES } from "./curation-state.js";
 import { actionIds, refreshSelection } from "./curation-selection.js";
 import { checkHelp, checkLabel } from "./curation-text.js";
@@ -257,7 +257,7 @@ function show(s, on) {
 async function reload(s) {
   s.generation += 1;
   const mine = s.generation;
-  const [parts, excluded] = await Promise.all([readCuration(s.project.id, s.project.type, s.limits), readExcluded(s)]);
+  const [parts, excluded] = await Promise.all([readCuration(s.project.id, s.project.type, s.limits, s.task), readExcluded(s)]);
   if (mine !== s.generation) {
     return;
   }
@@ -311,6 +311,7 @@ function setScope(s) {
   s.excludedView = freshExcluded();
   paint(s);
   reloadExcluded(s, () => paintChecks(s));
+  reloadHealth(s, () => paintChecks(s));  // the server counts the health tiles of the scope
   s.map.load().then(() => repaintMap(s));
   narrowSelection(s);
 }

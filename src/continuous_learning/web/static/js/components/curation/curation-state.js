@@ -123,8 +123,8 @@ export function countChecks(s) {
     picks: s.picks === null ? null : s.picks.picks.length,
     excluded: excluded === null ? null : excluded.total,  // read for the scope by the server
   };
-  for (const [tile, issues] of Object.entries(HEALTH_ISSUES)) {
-    counts[tile] = health?.ready ? healthRows(health, issues, task).length : null;
+  for (const tile of Object.keys(HEALTH_ISSUES)) {
+    counts[tile] = health?.ready ? (health.tiles?.[tile] ?? 0) : null;  // counted by the server in the scope
   }
   return counts;
 }

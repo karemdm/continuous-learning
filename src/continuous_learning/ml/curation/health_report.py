@@ -4,7 +4,9 @@ The measures come from ``curation/health.json`` (the health job). Whether a file
 so a file that vanished after the job is ``missing`` at once; the folders of the store are listed once each
 instead of asking for every file, which keeps a large project quick to open. The thresholds are the person's:
 each answer carries the count at the thresholds asked, so a slider can show how many images a value would
-flag, and nothing is applied or excluded automatically.
+flag, and nothing is applied or excluded automatically. The counts and the findings are those of a scope (one
+task, or the whole project); the tiles of the screen are counted here, each image once per tile, and
+``flagged`` names the tiles of every flagged image of the project, so its chip follows it into any scope.
 """
 
 import os
@@ -17,6 +19,13 @@ from continuous_learning.ml.curation.health import ISSUES, Thresholds, issues_of
 from continuous_learning.projects.tasks import Tasks
 
 SHOWN = ("width", "height", "aspect", "brightness", "contrast", "sharpness")
+# the tiles of the Curation screen and the issues each one gathers, in the order the chips name them
+TILES: dict[str, tuple[str, ...]] = {
+    "unusable": ("unreadable", "missing", "changed"),
+    "odd": ("tiny", "odd_shape", "uniform"),
+    "exposure": ("dark", "bright"),
+    "blurry": ("blurry",),
+}
 
 
 def present_files(paths: Iterable[Path]) -> set[Path]:
@@ -39,7 +48,9 @@ def present_files(paths: Iterable[Path]) -> set[Path]:
     return wanted & found
 
 
-def build_health(images: Images, tasks: Tasks, project_id: str, limits: Thresholds) -> JsonObject:
+def build_health(
+    images: Images, tasks: Tasks, project_id: str, limits: Thresholds, task: int | None = None
+) -> JsonObject:
     """Find the images with a health issue at some thresholds.
 
     Args:
@@ -47,11 +58,13 @@ def build_health(images: Images, tasks: Tasks, project_id: str, limits: Threshol
         tasks: the task store.
         project_id: the project.
         limits: the thresholds.
+        task: the scope: only the images of this task are counted and listed; None for the whole project.
 
     Returns:
-        ``ready`` (the job ran), ``measured`` and ``total`` images, the ``thresholds``, ``counts`` by issue
-        and ``findings``: for each issue the images (``id``, ``name``, ``task``, ``image_state``,
-        ``measures``).
+        ``ready`` (the job ran), ``measured`` and ``total`` images of the project, the ``thresholds``, and in
+        the scope ``counts`` by issue, ``tiles`` (the images of each tile, each once) and ``findings``: for
+        each issue the images (``id``, ``name``, ``task``, ``image_state``, ``measures``); ``flagged``: the
+        tiles of each flagged image of the whole project.
 
     Raises:
         ProjectNotFound: if there is no such project.
@@ -66,10 +79,16 @@ def build_health(images: Images, tasks: Tasks, project_id: str, limits: Threshol
     }
     on_disk = present_files(originals.values())
     findings: dict[str, list[JsonObject]] = {name: [] for name in ISSUES}
+    flagged: dict[str, list[str]] = {}
     for image_id, record in records.items():
         present = originals[image_id] in on_disk
         measure = measures.get(image_id)
         if measure is None and present:
+            continue
+        found = issues_of(measure or {}, present, limits)
+        if found:
+            flagged[image_id] = [tile for tile, issues in TILES.items() if set(issues) & set(found)]
+        if task is not None and member.get(image_id) != task:
             continue
         item: JsonObject = {
             "id": image_id,
@@ -78,12 +97,13 @@ def build_health(images: Images, tasks: Tasks, project_id: str, limits: Threshol
             "image_state": "excluded" if image_id in hidden else "active",
             "measures": {} if measure is None else {key: measure[key] for key in SHOWN if key in measure},
         }
-        for issue in issues_of(measure or {}, present, limits):
+        for issue in found:
             findings[issue].append(item)
     return {
         "ready": bool(measures),
         "measured": sum(1 for item in records if item in measures),
         "total": len(records),
+        "task": task,
         "thresholds": {
             "min_side": limits.min_side,
             "max_aspect": limits.max_aspect,
@@ -93,5 +113,20 @@ def build_health(images: Images, tasks: Tasks, project_id: str, limits: Threshol
             "min_sharpness": limits.min_sharpness,
         },
         "counts": {name: len(found) for name, found in findings.items()},
+        "tiles": {tile: tile_count(findings, issues) for tile, issues in TILES.items()},
         "findings": findings,
+        "flagged": flagged,
     }
+
+
+def tile_count(findings: dict[str, list[JsonObject]], issues: Iterable[str]) -> int:
+    """Count the images of a tile: an image with two of its issues counts once.
+
+    Args:
+        findings: the images of each issue.
+        issues: the issues of the tile.
+
+    Returns:
+        How many images.
+    """
+    return len({item["id"] for issue in issues for item in findings[issue]})

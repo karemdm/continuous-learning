@@ -67,3 +67,21 @@ def test_present_files_lists_each_folder_once_and_skips_folders_and_missing_ones
     wanted = [tmp_path / "ab" / "ab1.jpg", tmp_path / "ab" / "ab2.jpg", tmp_path / "ab" / "ab3.jpg"]
     wanted.append(tmp_path / "cd" / "cd1.jpg")  # a folder that does not exist holds nothing
     assert present_files(wanted) == {tmp_path / "ab" / "ab1.jpg"}
+
+
+def test_the_scope_narrows_the_counts_and_tiles_while_the_chips_cover_the_project(tmp_path):
+    measures = {
+        "a": {**GOOD, "width": 10, "aspect": 9.0},  # tiny and odd shape: one image of the tile
+        "b": {**GOOD, "sharpness": 5.0, "brightness": 0.02},
+        "c": GOOD,
+        "d": {**GOOD, "sharpness": 1.0},
+    }
+    images = world(tmp_path, measures)
+    whole = build_health(images, TASKS, "p1", Thresholds())
+    assert whole["task"] is None and whole["tiles"] == {"unusable": 0, "odd": 1, "exposure": 1, "blurry": 2}
+    assert whole["counts"]["tiny"] == 1 and whole["counts"]["odd_shape"] == 1
+    assert whole["flagged"] == {"a": ["odd"], "b": ["exposure", "blurry"], "d": ["blurry"]}
+    scoped = build_health(images, TASKS, "p1", Thresholds(), task=2)
+    assert scoped["tiles"] == {"unusable": 0, "odd": 0, "exposure": 1, "blurry": 1}
+    assert [item["id"] for item in scoped["findings"]["blurry"]] == ["b"] and scoped["total"] == 4
+    assert scoped["flagged"] == whole["flagged"]

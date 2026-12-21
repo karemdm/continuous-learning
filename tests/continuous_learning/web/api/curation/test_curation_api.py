@@ -150,6 +150,9 @@ def test_the_health_job_measures_the_images_and_the_filters_follow_the_threshold
     path.unlink()
     assert [item["id"] for item in client.get(url).json()["findings"]["missing"]] == [ids[0]]
     assert client.get(url, params={"dark": 2}).status_code == 422
+    assert client.get(url, params={"task": 99}).json()["code"] == "task_not_found"
+    missing = client.get(url).json()
+    assert missing["tiles"]["unusable"] == 1 and missing["flagged"][ids[0]][0] == "unusable"
     assert client.post("/api/projects/p9/curation/health").status_code == 404
 
 
