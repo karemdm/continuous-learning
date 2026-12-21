@@ -132,7 +132,7 @@
   "error.worker_stalled": "O modelo ficou muito tempo sem avançar e foi interrompido. Tente de novo; se acontecer outra vez, reinicie o app.",
   "error.worker_protocol": "O modelo deu uma resposta que o app não entende e foi interrompido. Tente de novo; se acontecer outra vez, reinicie o app.",
   "error.worker_protocol_mismatch": "O ambiente dos modelos não combina com esta versão do app. Instale os componentes de novo e tente outra vez.",
-  "error.worker_error": "O modelo falhou ({error}). O log tem os detalhes.",
+  "error.worker_error": "O modelo falhou ({error}). Os detalhes estão no arquivo logs/app.log, na pasta de dados do app.",
   "error.worker_operation_unknown": "A família {family} não oferece a operação {op}.",
   "error.device_unavailable": "O dispositivo {device} não está disponível.",
   "error.ml_python_unavailable": "Não foi possível usar o Python de aprendizado de máquina. Confira se ele está instalado e tente de novo.",

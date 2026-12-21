@@ -132,7 +132,7 @@
   "error.worker_stalled": "The model made no progress for a long time, so it was stopped. Try again; if it happens again, restart the app.",
   "error.worker_protocol": "The model gave an answer the app does not understand, so it was stopped. Try again; if it happens again, restart the app.",
   "error.worker_protocol_mismatch": "The environment of the models does not match this version of the app. Install the components again, then try again.",
-  "error.worker_error": "The model failed ({error}). The log has the details.",
+  "error.worker_error": "The model failed ({error}). The details are in the file logs/app.log, in the data folder of the app.",
   "error.worker_operation_unknown": "The family {family} does not offer the operation {op}.",
   "error.device_unavailable": "The device {device} is not available.",
   "error.ml_python_unavailable": "The Python used for machine learning could not be used. Check that it is installed and try again.",
