@@ -113,3 +113,30 @@ def test_a_batch_accept_is_undone_by_ctrl_z_or_by_its_message_once_and_never_red
     assert shown["undone"] == ["ok", 2, True] and shown["again"] is None and shown["byMessage"] == "ok"
     assert shown["sent"] == [["/api/projects/p1/types/classification/suggestions/undo-likely", 2]] * 2
     assert shown["redo"] is False and shown["left"] is False  # a batch is never redone
+
+
+@needs_node
+def test_a_check_takes_its_turn_on_the_undo_stack_and_is_taken_back_once():
+    shown = dom_run(
+        MODULE,
+        """
+        const sent = [];
+        globalThis.fetch = async (url, init = {}) => {
+          sent.push(url);
+          return { ok: true, status: 200, json: async () => ({ class_id: null, rev: 3 }), headers: new Headers() };
+        };
+        const session = mod.createLabelSession({ projectId: "p1", onSave() {}, onSettled() {} });
+        session.remember("a", { rev: 1, classId: "c1" });
+        await session.write("a", "c2");
+        const check = { image: { id: "b" }, index: 0 };
+        session.keepCheck(check);
+        const undone = await session.undo();
+        const writes = sent.length;
+        session.keepCheck(check);
+        return { undone: [undone.status, undone.check === check], writes, taken: session.takeCheck(check),
+          again: session.takeCheck(check), left: (await session.undo()).imageId };
+        """,
+    )
+    # the check comes off the stack first, with no write; the class change waits under it
+    assert shown["undone"] == ["ok", True] and shown["writes"] == 1
+    assert shown["taken"] is True and shown["again"] is False and shown["left"] == "a"

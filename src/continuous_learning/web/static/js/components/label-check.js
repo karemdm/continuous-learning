@@ -4,8 +4,8 @@
  * work area says which images it walks and how far it got ("12 of 80 checked"). C (or Confirm) marks the label
  * checked and opens the next image; on classes a class (a digit, Shift + digit or the picker) changes the label and
  * checks it, on boxes and masks the shapes are fixed in the editor first and C checks what is there; Shift + M (or
- * Flag) opens the flag with its note, and once flagged the next image opens. A checked image leaves the walk, with
- * Undo on a toast. Checks and flags never change what a model learns or how it is measured.
+ * Flag) opens the flag with its note, and once flagged the next image opens. A checked image leaves the walk; Ctrl + Z
+ * (in its turn among the other changes) or the Undo of its message brings it back and opens it. Checks and flags never change what a model learns or how it is measured.
  *
  * The screen gives what differs (`buildCheck(s, screen)`): how it shows an image and its empty state, how it goes
  * back to a review segment, how it reads its counts again, whether an image is labeled, the name a check is said
@@ -107,6 +107,9 @@ export async function openNear(s, index, showImage) {
  * @property {Function} labeled - `(s, image)`, true while the image has a label to check.
  * @property {Function} [settle] - `(s, image)`, resolves once the label on screen is saved (checked as it is).
  * @property {Function} name - `(s, image)`, what "Checked: …" names (the class, or the image).
+ * @property {Function} [keep] - `(s, check)`, keeps a confirm on the undo history of the screen (else Ctrl + Z of the
+ *   screen asks `undoLastCheck` first).
+ * @property {Function} [take] - `(s, check)`, takes a confirm off that history; true when it was still there.
  * @property {Function} help - `(s)`, the title of the "Check labels" button.
  * @property {Function} hint - `(s)`, the line on the keys under the bar.
  */
@@ -117,7 +120,7 @@ export async function openNear(s, index, showImage) {
  * @param {CheckScreen} screen - what the screen does for the walk.
  */
 export function buildCheck(s, screen) {
-  const c = { done: 0, counts: null, saving: new Set(), ended: false, screen };
+  const c = { done: 0, counts: null, saving: new Set(), ended: false, screen, left: new Map(), confirms: [], walk: 0 };
   c.openText = el("span");
   c.button = el("button", { type: "button", class: "btn btn-secondary btn-sm label-check-open", "aria-pressed": "false", onclick: () => toggleCheck(s) }, icon("check"), c.openText);
   c.title = el("h2", { class: "label-check-title", id: "label-check-title" });
@@ -251,6 +254,9 @@ function toggleCheck(s) {
 export function enterCheck(s, which) {
   s.check.done = 0;
   s.check.ended = false;
+  s.check.walk += 1;
+  s.check.confirms = [];
+  s.check.left.clear();
   s.filter = checkFilter(which, s.filter.classIds ?? []);
   s.classIds = s.filter.classIds;
   keepClassesInRoute(s.filter, s.classes);
@@ -331,6 +337,7 @@ async function markChecked(s, image, say) {
   const removed = isChecking(s) ? s.queue.remove(image.id) : null;
   if (removed) {
     s.check.done += 1;
+    s.check.left.set(image.id, { image, index: removed.index, walk: s.check.walk });  // an undo of its class change brings it back
   }
   if (removed?.wasCurrent) {
     await openNear(s, removed.index, s.check.screen.showImage);
@@ -338,18 +345,97 @@ async function markChecked(s, image, say) {
   paintCheck(s);
   readCheckCounts(s);
   if (say) {
-    showToast(t("ui.check.checked", { name: s.check.screen.name(s, image) }), { kind: "ok", plain: true, group: "check-answer", actionLabel: t("ui.label.undo"), onAction: () => undoCheck(s, image, removed?.index ?? 0), timeout: 6000 });
+    const check = { image, index: removed?.index ?? 0, walk: s.check.walk };
+    keepConfirm(s, check);
+    showToast(t("ui.check.checked", { name: s.check.screen.name(s, image) }), { kind: "ok", plain: true, group: "check-answer", actionLabel: t("ui.label.undo"), onAction: () => undoFromToast(s, check), timeout: 6000 });
   }
 }
 
 /**
- * Put an image back in the walk at its place and open it (a check undone).
+ * Keep a confirm so Ctrl + Z takes it back in its turn: on the undo history of the screen when it has one, else on
+ * the list of the confirms of the walk.
  * @param {Object} s - the state of the screen.
- * @param {Object} image - the image.
- * @param {number} index - its place in the queue.
+ * @param {{image: Object, index: number, walk: number}} check - the image checked, its place and its walk.
  */
-function putBack(s, image, index) {
+function keepConfirm(s, check) {
+  if (s.check.screen.keep) {
+    s.check.screen.keep(s, check);
+  } else {
+    s.check.confirms.push(check);
+  }
+}
+
+/**
+ * The Undo of the "Checked" message: take the check back unless Ctrl + Z already did.
+ * @param {Object} s - the state of the screen.
+ * @param {{image: Object, index: number, walk: number}} check - the confirm.
+ * @returns {Promise<void>} resolves when the API has answered.
+ */
+async function undoFromToast(s, check) {
+  const at = s.check.confirms.indexOf(check);
+  if (at >= 0) {
+    s.check.confirms.splice(at, 1);
+  }
+  if (at >= 0 || s.check.screen.take?.(s, check)) {
+    await undoConfirm(s, check);
+  }
+}
+
+/**
+ * Take back the last confirm of the walk when the screen keeps no undo history of its own (Ctrl + Z).
+ * @param {Object} s - the state of the screen.
+ * @returns {boolean} true when there was one to take back.
+ */
+export function undoLastCheck(s) {
+  const check = s.check?.confirms.pop();
+  if (check) {
+    undoConfirm(s, check);
+  }
+  return Boolean(check);
+}
+
+/**
+ * Take back a confirm: the label is not checked any more, the image is back in the walk and opens, and the message
+ * names it.
+ * @param {Object} s - the state of the screen.
+ * @param {{image: Object, index: number, walk: number}} check - the confirm.
+ * @returns {Promise<void>} resolves when the API has answered.
+ */
+export async function undoConfirm(s, check) {
+  if (await undoCheck(s, check)) {
+    showToast(t("ui.check.undone", { name: s.check.screen.name(s, check.image) }), { kind: "ok", plain: true, group: "check-answer" });
+  }
+}
+
+/**
+ * Bring back to the walk an image whose class change (checked with it) was undone: the server no longer counts it
+ * checked, as its label changed again.
+ * @param {Object} s - the state of the screen.
+ * @param {string} imageId - the image.
+ */
+export function bringBack(s, imageId) {
+  const left = s.check?.left.get(imageId);
+  if (!left || !isChecking(s) || s.queue.indexOfId(imageId) !== -1) {
+    return;
+  }
+  s.check.left.delete(imageId);
+  left.image.checked_at = null;
+  putBack(s, left);
+  readCheckCounts(s);
+}
+
+/**
+ * Put an image back in the walk at its place and open it (a check undone). A check of an earlier walk only counts
+ * again: the image may not belong to the walk on screen.
+ * @param {Object} s - the state of the screen.
+ * @param {{image: Object, index: number, walk: number}} check - the image, its place in the queue and its walk.
+ */
+function putBack(s, { image, index, walk }) {
+  if (walk !== s.check.walk) {
+    return;
+  }
   s.check.done = Math.max(0, s.check.done - 1);
+  s.check.ended = false;
   if (isChecking(s) && s.queue.indexOfId(image.id) === -1) {
     s.queue.select(s.queue.restore(image, index));
   }
@@ -357,13 +443,13 @@ function putBack(s, image, index) {
 }
 
 /**
- * Undo a check (Undo of the toast): the label is not checked any more and the image is back in the walk.
+ * Undo a check: the label is not checked any more and the image is back in the walk.
  * @param {Object} s - the state of the screen.
- * @param {Object} image - the image.
- * @param {number} index - its place in the queue before.
- * @returns {Promise<void>} resolves when the API has answered.
+ * @param {{image: Object, index: number, walk: number}} check - the image, its place in the queue and its walk.
+ * @returns {Promise<boolean>} true once undone, false when the API refused (a message says why).
  */
-async function undoCheck(s, image, index) {
+async function undoCheck(s, check) {
+  const { image } = check;
   try {
     await api(`${s.base}/checked/remove`, { method: "POST", body: { ids: [image.id] }, quiet: true });
   } catch (error) {
@@ -371,11 +457,13 @@ async function undoCheck(s, image, index) {
       throw error;
     }
     showToast(`${t("ui.check.not_saved")} ${errorText(error)}`, { kind: "error" });
-    return;
+    return false;
   }
   image.checked_at = null;
-  putBack(s, image, index);
+  s.check.left.delete(image.id);
+  putBack(s, check);
   readCheckCounts(s);
+  return true;
 }
 
 /**

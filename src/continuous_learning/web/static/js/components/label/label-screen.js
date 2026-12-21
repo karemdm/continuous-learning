@@ -53,6 +53,8 @@ const CHECK_SCREEN = {
   refreshSummary,
   labeled: (s, image) => Boolean(image.label),
   name: (s, image) => s.byId.get(image.label.class_id)?.name ?? image.label.class_id,
+  keep: (s, check) => s.session.keepCheck(check),
+  take: (s, check) => s.session.takeCheck(check),
   help: () => t("ui.check.open_help"),
   hint: () => t("ui.check.hint"),
 };

@@ -4397,6 +4397,7 @@
   "ui.check.leave": "Parar de conferir",
   "ui.check.hint": "C confirma a classe; um número ou um clique troca a classe; Shift + M sinaliza a imagem para revisar. Conferências e sinalizações nunca mudam o que o modelo aprende ou mede.",
   "ui.check.checked": "Conferida: {name}.",
+  "ui.check.undone": "Conferência desfeita: {name}.",
   "ui.check.not_saved": "A conferência não foi salva.",
   "ui.check.empty": "Nenhum rótulo espera conferência aqui.",
   "ui.check.end.one": "Pronto: 1 rótulo conferido aqui.",
