@@ -404,7 +404,7 @@ class Family:
             "validation": {"ap50": round(best[0], 5), "n": len(check)},
             "predicted": predicted + len(checked),
             "skipped": skipped + missed,
-            "train_seconds": round(trained - started, 3),
+            "train_seconds": round(trained - started + resumable.carried, 3),
             "predict_seconds": round(time.monotonic() - trained, 3),
             "versions": self.engine.versions(),
         }

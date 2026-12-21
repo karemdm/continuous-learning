@@ -24,6 +24,7 @@ import json
 import os
 import pickle
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -128,6 +129,16 @@ class Resumable:
         self.batches = batches
         self.device = str(getattr(batches, "device", device))  # the batches know the device of the training
         self.active = bool(self.parts) and has_torch()  # nothing to keep without PyTorch parts
+        self.carried = 0.0  # seconds of training before the stop this run goes on from (read by ``restore``)
+        self._began = time.monotonic()
+
+    def seconds(self) -> float:
+        """Give the seconds of training so far, those before a stop included.
+
+        Returns:
+            The seconds the checkpoint carried plus those since this object was made.
+        """
+        return self.carried + time.monotonic() - self._began
 
     def save(
         self, epoch: int, history: list[Any], best: tuple[float, int, Any] | None, over: bool, **extra: Any
@@ -149,6 +160,7 @@ class Resumable:
             "epoch": epoch,
             "over": over,
             "history": history,
+            "seconds": self.seconds(),
             "best": None if best is None else [float(best[0]), int(best[1])],
             "best_state": None if best is None else best[2],
             "parts": {name: part.state_dict() for name, part in self.parts.items()},
@@ -207,6 +219,7 @@ class Resumable:
         if self.batches is not None:
             self.batches.restore(state.get("batches") or {}, session)
         set_rng_state(state["rng"])
+        self.carried = float(state.get("seconds", 0.0))
         best = state.get("best")
         state["best"] = None if best is None else (float(best[0]), int(best[1]), state.get("best_state"))
         session.log(f"resumed after epoch {state['epoch']}")

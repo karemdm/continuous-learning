@@ -450,7 +450,7 @@ class Family:
             if stop:
                 session.log(f"early stop at epoch {epoch}: no better macro-F1 since epoch {best[1]}")
                 break
-        train_seconds = time.perf_counter() - started
+        train_seconds = time.perf_counter() - started + resumable.carried
         if best is None or session.cancelled():
             return {"epochs_run": len(history), "history": history, "trained": False}
         model.load_state_dict(best[2])
