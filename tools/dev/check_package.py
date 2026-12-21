@@ -1,10 +1,13 @@
-"""Check a built package: the wheel holds every tracked file of the app, and a server started from it answers.
+"""Check a built package: the wheel, the sdist and a server started from the wheel.
+
+The wheel holds every tracked file of the app, the sdist the files meant for it, and the server answers.
 
 The tests use an editable install, which reads the source folder, so a file the build leaves out (a new
 template, script or data file outside the package-data globs) is only seen in the built wheel.
 
 Usage:
     ``python tools/dev/check_package.py wheel dist/continuous_learning-X.Y.Z-py3-none-any.whl``
+    ``python tools/dev/check_package.py sdist dist/continuous_learning-X.Y.Z.tar.gz``
     ``python tools/dev/check_package.py serve http://127.0.0.1:PORT`` (a server started from the wheel)
 """
 
@@ -12,6 +15,7 @@ import argparse
 import re
 import subprocess
 import sys
+import tarfile
 import time
 import urllib.error
 import urllib.request
@@ -24,6 +28,17 @@ PACKAGE = "src/continuous_learning/"
 STATIC = re.compile(r"""(?:href|src)="/?(static/[^"?#]+)""")
 PAGES = ("/", "/api/i18n/en", "/api/i18n/pt")
 WAIT_SECONDS = 60
+# tracked files that stay in the repository and out of the sdist (MANIFEST.in)
+SDIST_LEFT_OUT = (
+    "changes/",
+    ".github/",
+    ".pre-commit-config.yaml",
+    ".editorconfig",
+    ".gitignore",
+    ".dockerignore",
+    "Dockerfile",
+    "compose.yaml",
+)
 
 
 class PackageError(Exception):
@@ -44,6 +59,27 @@ def missing_files(tracked: Iterable[str], names: Iterable[str]) -> list[str]:
     return sorted(
         path for path in tracked if path.startswith(PACKAGE) and path.removeprefix("src/") not in inside
     )
+
+
+def sdist_problems(tracked: Iterable[str], names: Iterable[str]) -> list[str]:
+    """Compare the entries of an sdist with the tracked files.
+
+    Args:
+        tracked: repository paths, as ``git ls-files`` gives them.
+        names: the entries of the sdist, without the top folder.
+
+    Returns:
+        One line per tracked file the sdist should hold and does not, and per left-out file it holds.
+    """
+    inside = set(names)
+    problems = []
+    for path in tracked:
+        left_out = path.startswith(SDIST_LEFT_OUT)
+        if not left_out and path not in inside:
+            problems.append(f"misses {path}")
+        elif left_out and path in inside:
+            problems.append(f"holds {path}")
+    return sorted(problems)
 
 
 def static_paths(html: str) -> list[str]:
@@ -79,6 +115,30 @@ def check_wheel(wheel: Path, root: Path) -> str:
     if missing:
         raise PackageError("the wheel misses " + ", ".join(missing))
     return f"The wheel holds the {len(tracked)} tracked files of the package."
+
+
+def check_sdist(sdist: Path, root: Path) -> str:
+    """Compare an sdist with the tracked files of the repository.
+
+    Args:
+        sdist: the ``.tar.gz`` file.
+        root: the repository root.
+
+    Returns:
+        A summary line.
+
+    Raises:
+        PackageError: when a file is missing from the sdist or a repository-only file is in it.
+    """
+    tracked = subprocess.run(
+        ["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True
+    ).stdout.splitlines()
+    with tarfile.open(sdist) as archive:
+        names = [name.split("/", 1)[1] for name in archive.getnames() if "/" in name]
+    problems = sdist_problems(tracked, names)
+    if problems:
+        raise PackageError("the sdist " + ", ".join(problems))
+    return "The sdist holds the tracked files meant for it and none of the repository-only ones."
 
 
 def fetch(url: str) -> str:
@@ -147,12 +207,14 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the command line parser.
 
     Returns:
-        The parser with the ``wheel`` and ``serve`` subcommands.
+        The parser with the ``wheel``, ``sdist`` and ``serve`` subcommands.
     """
     parser = argparse.ArgumentParser(description="Check a built package.")
     commands = parser.add_subparsers(dest="command", required=True)
     wheel = commands.add_parser("wheel", help="compare a wheel with the tracked files")
     wheel.add_argument("path", type=Path)
+    sdist = commands.add_parser("sdist", help="compare an sdist with the tracked files")
+    sdist.add_argument("path", type=Path)
     serve = commands.add_parser("serve", help="request the pages of a running server")
     serve.add_argument("base")
     return parser
@@ -172,6 +234,8 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
     try:
         if args.command == "wheel":
             print(check_wheel(args.path, root))
+        elif args.command == "sdist":
+            print(check_sdist(args.path, root))
         else:
             print(check_server(args.base.rstrip("/")))
     except PackageError as error:

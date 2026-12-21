@@ -1,6 +1,7 @@
 """The built package check (tools/dev/check_package.py)."""
 
 import subprocess
+import tarfile
 import urllib.error
 import zipfile
 
@@ -49,6 +50,33 @@ def test_a_wheel_without_a_tracked_file_fails(tmp_path, monkeypatch, capsys):
     wheel = fake_wheel(tmp_path, ["continuous_learning/a.py"])
     assert check_package.main(["wheel", str(wheel)], tmp_path) == 1
     assert "src/continuous_learning/b.txt" in capsys.readouterr().err
+
+
+def fake_sdist(tmp_path, names):
+    sdist = tmp_path / "p.tar.gz"
+    with tarfile.open(sdist, "w:gz") as archive:
+        for name in names:
+            archive.addfile(tarfile.TarInfo("p-1/" + name))
+    return sdist
+
+
+TRACKED = ["src/a.py", "tests/t.py", "CHANGELOG.md", "changes/x.md", ".github/ci.yml", "Dockerfile"]
+
+
+def test_a_complete_sdist_passes(tmp_path, monkeypatch, capsys):
+    fake_ls_files(monkeypatch, TRACKED)
+    sdist = fake_sdist(tmp_path, ["src/a.py", "tests/t.py", "CHANGELOG.md", "PKG-INFO"])
+    assert check_package.main(["sdist", str(sdist)], tmp_path) == 0
+    assert "holds the tracked files meant for it" in capsys.readouterr().out
+
+
+def test_an_sdist_without_tests_or_with_a_repository_folder_fails(tmp_path, monkeypatch, capsys):
+    fake_ls_files(monkeypatch, TRACKED)
+    sdist = fake_sdist(tmp_path, ["src/a.py", "CHANGELOG.md", "changes/x.md"])
+    assert check_package.main(["sdist", str(sdist)], tmp_path) == 1
+    error = capsys.readouterr().err
+    assert "misses tests/t.py" in error
+    assert "holds changes/x.md" in error
 
 
 class FakeServer:
