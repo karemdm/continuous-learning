@@ -361,7 +361,8 @@ export async function showNewer(s, model) {
  */
 export function showEnd(s) {
   if (s.summary.unlabeled > 0) {
-    showNote(s, t("ui.label.end.more", { count: s.summary.unlabeled }), s.filter.kind === "unlabeled" ? { label: t("ui.label.end.reload"), onClick: () => s.queue.reload(s.filter) } : { label: t("ui.label.end.show_unlabeled"), onClick: () => showEndOnClick(s) });
+    const { text, action } = endOfUnlabeled(s);
+    showNote(s, text, action);
   } else if (s.scope?.job != null) {
     const next = s.scopeInfo.jobs[s.scopeInfo.jobs.indexOf(s.scope.job) + 1];
     showNote(s, 
@@ -375,11 +376,24 @@ export function showEnd(s) {
 }
 
 /**
- * The `onClick` callback of `showEnd`.
- * @param {Object} s - the state of the screen.
+ * Give the end-of-list note while images are still not labeled: the images to label, else the suggestions that
+ * wait for an answer (a learning made them), each with the button that opens the segment holding them.
+ * @param {Object} s - the state of the editor (`summary`, `review` and `filter`).
+ * @returns {{text: string, action: {label: string, onClick: Function}}} the sentence and its button.
  */
-function showEndOnClick(s) {
-  s.filter = withClassIds({ kind: "unlabeled", classIds: [] }, s.classIds); s.filters.set(s.filter); s.queue.reload(s.filter);
+function endOfUnlabeled(s) {
+  const toLabel = s.review ? (s.review.to_label ?? 0) : s.summary.unlabeled;
+  const toReview = s.review?.to_review ?? 0;
+  if (toLabel === 0 && toReview > 0) {
+    const open = () => chooseReview(s, { segment: "review", level: null });
+    return { text: t("ui.label.end.review", { count: toReview }), action: { label: t("ui.label.end.show_review"), onClick: open } };
+  }
+  const count = toLabel > 0 ? toLabel : s.summary.unlabeled;
+  const here = s.filter.kind === "to_label" || s.filter.kind === "unlabeled";
+  const action = here
+    ? { label: t("ui.label.end.reload"), onClick: () => s.queue.reload(s.filter) }
+    : { label: t("ui.label.end.show_unlabeled"), onClick: () => chooseReview(s, { segment: "to_label", level: null }) };
+  return { text: t("ui.label.end.more", { count }), action };
 }
 
 /**

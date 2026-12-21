@@ -145,12 +145,13 @@ export function onEverything(s) {
 }
 
 /**
- * Open the same view in Label: the segment, the level and the classes go with the link.
+ * Open the same view in Label: the segment, the level and the classes go with the link; with no segment chosen
+ * ("Show everything") Label shows every image too, never an empty list of suggestions.
  * @param {Object} s - the state of the page.
  */
 export function openInLabel(s) {
   const state = s.reviewFilter.state();
-  requestReview(s.project.id, { segment: state.segment ?? "review", level: state.level, includeReference: state.includeReference });
+  requestReview(s.project.id, { segment: state.segment ?? null, level: state.level, includeReference: state.includeReference });
   window.location.hash = routeWithClasses(sectionHref("label", s.scope.task, s.scope.job), s.filter.classIds ?? [], s.classes);  // the classes go with the link
 }
 

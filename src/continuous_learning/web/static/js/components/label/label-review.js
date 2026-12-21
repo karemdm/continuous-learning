@@ -138,11 +138,11 @@ export async function refreshSummary(s) {
     syncJobFinish(s);  // "Mark job completed" once every image of the job is labeled
     s.goal?.refresh();
     s.picker.setCounts(s.summary.per_class);
-    if (s.endNote) {
-      showEnd(s);
-    }
     s.review = (await readReview(s)) ?? s.review;
     s.reviewFilter.setCounts(s.review, s.loadedModel);
+    if (s.endNote) {
+      showEnd(s);  // after the review counts: a learning turns the images to label into suggestions to review
+    }
     paintQueueCount(s);
     paintLegend(s);
     checkVersion(s);

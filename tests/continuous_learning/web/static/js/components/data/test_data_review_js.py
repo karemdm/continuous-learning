@@ -184,13 +184,18 @@ def test_opening_the_same_view_in_label_asks_for_the_segment_and_goes_there_with
         s.scope = { task: 3, job: 5 };
         s.filter = { kind: "review", classIds: ["c2"], level: "likely", includeReference: false };
         mod.openInLabel(s);
-        return { hash: location.hash, asked: filters.takeRequestedReview("p1"),
-          again: filters.takeRequestedReview("p1") };
+        const asked = filters.takeRequestedReview("p1");
+        const again = filters.takeRequestedReview("p1");
+        s.reviewFilter.state = () => ({ segment: null, level: null, includeReference: false });
+        mod.openInLabel(s);
+        return { hash: location.hash, asked, again, everything: filters.takeRequestedReview("p1") };
         """,
     )
     assert shown["hash"].startswith("#/p/p1/label/3/5") and "class=c2" in shown["hash"]
     assert shown["asked"] == {"segment": "review", "level": "likely", "includeReference": False}
     assert shown["again"] is None
+    # Show everything opens every image in Label, not an empty list of suggestions
+    assert shown["everything"] == {"segment": None, "level": None, "includeReference": False}
 
 
 @needs_node

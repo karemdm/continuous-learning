@@ -372,12 +372,21 @@ def test_label_leaves_the_first_normal_images_to_its_goal_line_and_the_button_na
         routes["/models"] = [200, { models: [], current: null, state: first }];
         const data = await panelOf({ type: "anomaly" });
         const labelScreen = await panelOf({ projectId: "p2", type: "anomaly", goalLine: true });
-        return [label(data.button), data.reason.textContent, labelScreen.reason.hidden, labelScreen.button.title];
+        const before = [label(data.button), data.reason.textContent, labelScreen.reason.hidden, labelScreen.button.title];
+        const some = state({ can_learn: true, reason: "need_normal_for_suggestions", needed: 4, per_class: { n1: 1 }, min_classes: 1 });
+        routes["/models"] = [200, { models: [], current: null, state: some }];
+        const one = await panelOf({ projectId: "p3", type: "anomaly", goalLine: true });
+        return [...before, label(one.button), one.reason.hidden, one.button.title, one.button.disabled];
         """,
     )
     assert shown[0] == "Learn and suggest"
-    assert shown[1] == "Label 1 more image as Normal to learn."
-    assert shown[2] is True and shown[3].startswith("Label 1 more image as Normal to learn.")
+    assert shown[1] == "Label images as Normal to learn: the suggestions need 5 Normal images."
+    assert shown[2] is True and shown[3].startswith("Label images as Normal to learn: the suggestions need 5")
+    # with 1 Normal image: Learn works, the goal line keeps the one number, the button says it suggests nothing yet
+    assert shown[4] == "Learn and suggest · 1 Normal" and shown[5] is True and shown[7] is False
+    assert shown[6].startswith(
+        "Learning works now but suggests nothing yet: the suggestions need 5 Normal images"
+    )
 
 
 @needs_node
