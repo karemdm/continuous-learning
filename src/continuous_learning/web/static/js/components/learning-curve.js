@@ -261,11 +261,11 @@ function paintCurve(curve, width) {
 }
 
 /**
- * Show or hide the table of the curve and say so on its button.
+ * Show or hide the table of a curve chart and say so on its button (the learning curve and the Likely chart).
  * @param {HTMLElement} toggle - the button.
  * @param {HTMLElement} table - the table frame.
  */
-function toggleTable(toggle, table) {
+export function toggleTable(toggle, table) {
   table.hidden = !table.hidden;
   toggle.setAttribute("aria-expanded", String(!table.hidden));
   toggle.textContent = table.hidden ? t("ui.models.chart.table") : t("ui.models.chart.hide_table");

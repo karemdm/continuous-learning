@@ -5,7 +5,7 @@
  * @module components/curation/regions-actions
  */
 
-import { ApiError, errorText } from "../../shell/api.js";
+import { ApiError, attempt, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
@@ -17,23 +17,6 @@ import { hullShape, shapeOfEditing } from "./regions-edit.js";
 
 const TAG_MAX = 40;
 const UNDO_MS = 8000;
-
-/**
- * Run a call and show a refusal in a toast.
- * @param {Function} call - the call.
- * @returns {Promise<Object|null>} the answer, or null after a refusal.
- */
-async function attempt(call) {
-  try {
-    return await call();
-  } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    showToast(errorText(error), { kind: "error" });
-    return null;
-  }
-}
 
 /**
  * Give the name a new region takes when the person gives none, in the language of the screen.

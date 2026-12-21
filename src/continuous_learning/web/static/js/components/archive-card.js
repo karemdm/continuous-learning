@@ -8,7 +8,7 @@
  */
 
 import { api, codeText } from "../shell/api.js";
-import { el } from "../shell/dom.js";
+import { el, flipDetails } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { FINISHED_STATES } from "../shell/poll.js";
@@ -130,16 +130,6 @@ function endedDetails(job) {
     ].filter(Boolean),
   );
   return more;
-}
-
-/**
- * Show or hide the details.
- * @param {HTMLElement} more - the details.
- * @param {HTMLButtonElement} toggle - the Details button.
- */
-function flipDetails(more, toggle) {
-  more.hidden = !more.hidden;
-  toggle.setAttribute("aria-expanded", String(!more.hidden));
 }
 
 /**

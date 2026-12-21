@@ -87,3 +87,13 @@ export function toImage(surface, event) {
 export function reducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
+
+/**
+ * Show or hide a block of details and say so on its button.
+ * @param {HTMLElement} more - the details.
+ * @param {HTMLElement} toggle - the button that opens them.
+ */
+export function flipDetails(more, toggle) {
+  more.hidden = !more.hidden;
+  toggle.setAttribute("aria-expanded", String(!more.hidden));
+}

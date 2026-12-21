@@ -7,7 +7,7 @@
  */
 
 import { api, codeText } from "../shell/api.js";
-import { el } from "../shell/dom.js";
+import { el, flipDetails } from "../shell/dom.js";
 import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -119,16 +119,6 @@ function figuresOf(counts) {
     items.push(figure(counts.kept_to_measure_left_out, t("ui.export.card.left_out", { count: counts.kept_to_measure_left_out })));
   }
   return items;
-}
-
-/**
- * Show or hide the details of a finished export.
- * @param {HTMLElement} more - the details.
- * @param {HTMLButtonElement} toggle - the Details button.
- */
-function flipDetails(more, toggle) {
-  more.hidden = !more.hidden;
-  toggle.setAttribute("aria-expanded", String(!more.hidden));
 }
 
 /**

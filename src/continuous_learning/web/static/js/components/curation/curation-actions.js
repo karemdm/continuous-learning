@@ -8,7 +8,7 @@
  * @module components/curation/curation-actions
  */
 
-import { ApiError, errorText } from "../../shell/api.js";
+import { ApiError, attempt, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { icon } from "../../shell/icons.js";
@@ -26,23 +26,6 @@ import { reasonLabel } from "./curation-text.js";
 const REASONS = ["duplicate", "blurry", "unusable", "off_topic", "other"];
 const TAG_MAX = 40;
 const NO_NOTES = { teach: null, measure: null, review: null };  // before the bar knows what the images hold
-
-/**
- * Run a call and report a refusal in a toast.
- * @param {Function} call - the call to run.
- * @returns {Promise<Object|null>} the answer, or null after a refusal (already shown).
- */
-async function attempt(call) {
-  try {
-    return await call();
-  } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    showToast(errorText(error), { kind: "error" });
-    return null;
-  }
-}
 
 /**
  * Exclude images and tell how many.
