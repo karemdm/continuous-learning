@@ -1,0 +1,1 @@
+- Label: deleting the last shape of a Complete image takes the Complete mark off instead of turning it into No object; a message offers No object, and Ctrl+Z puts back the shapes and the mark.

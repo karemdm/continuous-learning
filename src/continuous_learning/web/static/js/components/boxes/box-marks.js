@@ -342,10 +342,13 @@ export function changed(s, boxes, kind) {
   keepCopy(s);  // editing a box that was copied (or any other) confirms the whole copy
   // a class gets a box: it is no longer "not here"
   const absent = state.absent.filter((classId) => !boxes.some((box) => box.class_id === classId));
-  recount(s, state, { ...state, boxes, absent });
+  // the last shape of a Complete image is gone: the person redraws, so the image is not read as No object
+  const emptied = state.complete && state.boxes.length > 0 && boxes.length === 0;
+  const next = { ...state, boxes, absent, complete: state.complete && !emptied };
+  recount(s, state, next);
   uncheck(s, image.id);
-  s.session.change(image.id, { ...state, boxes, absent });
-  s.queue.setBoxes(image.id, { boxes: boxes.length, complete: state.complete, status: state.status });
+  s.session.change(image.id, next);
+  s.queue.setBoxes(image.id, { boxes: boxes.length, complete: next.complete, status: state.status });
   noteSource(s, image, boxes.length);
   leftMeasure(s, image.id, boxes.length);
   if (kind === "add") {
@@ -354,6 +357,24 @@ export function changed(s, boxes, kind) {
   paintShapes(s);
   paintCurrent(s);
   announce(s, doneText(s, boxes, kind, image));
+  if (emptied) {
+    tellNotComplete(s, image.id);
+  }
+}
+
+/**
+ * Say that an image lost its Complete mark with its last shape; the toast can mark it No object.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {string} imageId - the image.
+ */
+function tellNotComplete(s, imageId) {
+  showToast(t("ui.boxes.not_complete"), {
+    plain: true,
+    actionLabel: t("ui.status.no_object"),
+    onAction: () => s.queue.current()?.id === imageId && changeMarks(s, { complete: true }),
+    timeout: UNDO_TOAST_MS,
+    group: UNDO_GROUP,
+  });
 }
 
 /**

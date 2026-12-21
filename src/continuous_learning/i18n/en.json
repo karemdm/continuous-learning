@@ -2901,6 +2901,7 @@
   "ui.boxes.delete_all.done.zero": "Deleted {count} boxes.",
   "ui.boxes.delete_all.done.one": "Deleted {count} box.",
   "ui.boxes.delete_all.done.other": "Deleted {count} boxes.",
+  "ui.boxes.not_complete": "Nothing is drawn now, so the image is no longer Complete. Choose No object if it has nothing to find.",
   "ui.boxes.delete_all.title": "Delete all boxes of this image?",
   "ui.boxes.delete_all.body.zero": "{count} boxes will be deleted. You can undo it right after.",
   "ui.boxes.delete_all.body.one": "{count} box will be deleted. You can undo it right after.",
