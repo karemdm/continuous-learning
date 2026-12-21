@@ -160,22 +160,22 @@ export function placeError(error, { name, description, general }) {
 }
 
 /**
- * Read which annotation types can be chosen now.
- * @returns {Promise<Array<{id: string, available: boolean}>>} the catalogue of the server, or the known types with
- *   only classification available when the server cannot be asked.
+ * Read the annotation types a project can have.
+ * @returns {Promise<Array<{id: string}>>} the catalogue of the server, or the known types when the server cannot be
+ *   asked.
  */
 async function readCatalogue() {
   try {
     return await loadCatalogue();
   } catch (error) {
-    return KNOWN_TYPES.map((id) => ({ id, available: id === CLASSIFICATION }));
+    return KNOWN_TYPES.map((id) => ({ id }));
   }
 }
 
 /**
  * Build the cards to choose the annotation types of a new project: none is ticked, so the type is always a choice;
- * the types that exist can be ticked, the others are shown dimmed and disabled with "Arrives later".
- * @param {Array<{id: string, available: boolean}>} catalogue - every type, in the order to show them.
+ * every type can be ticked.
+ * @param {Array<{id: string}>} catalogue - every type, in the order to show them.
  * @returns {HTMLElement} the fieldset.
  */
 function typeCards(catalogue) {
@@ -186,8 +186,8 @@ function typeCards(catalogue) {
     el("p", { class: "muted", id: "np-types-hint", text: t("ui.project.field.types_hint") }),
   );
   for (const item of catalogue) {
-    const checkbox = el("input", { type: "checkbox", name: "np-type", value: item.id, disabled: !item.available, "aria-labelledby": `np-type-${item.id}-title` });
-    cards.append(typeCard({ id: item.id, input: checkbox, titleId: `np-type-${item.id}-title`, soon: !item.available }));
+    const checkbox = el("input", { type: "checkbox", name: "np-type", value: item.id, "aria-labelledby": `np-type-${item.id}-title` });
+    cards.append(typeCard({ id: item.id, input: checkbox, titleId: `np-type-${item.id}-title` }));
   }
   return cards;
 }

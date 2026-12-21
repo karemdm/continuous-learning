@@ -16,7 +16,7 @@ toasts.id = "toasts";
 document.body.append(toasts);
 const requests = [];
 const answers = {
-  "/api/types": { types: [{ id: "classification", available: true }, { id: "detection", available: true }, { id: "pose", available: false }] },
+  "/api/types": { types: [{ id: "classification" }, { id: "detection" }, { id: "anomaly" }] },
   "/api/templates": { templates: [] },
   "/api/projects": { projects: [] },
   "/api/projects/p1/impact": { images: 12, labels: 3, references: 0, suggestions: 0, busy: null },
@@ -43,23 +43,21 @@ const openNew = async () => {
 
 
 @needs_node
-def test_the_new_project_dialog_chooses_types_and_disables_the_ones_that_arrive_later():
+def test_the_new_project_dialog_offers_every_type_unticked():
     shown = dom_run(
         MODULE,
         DIALOGS
         + """
         const { dialog, boxes } = await openNew();
         return { boxes: boxes.map((box) => [box.value, box.disabled, box.checked]),
-          soon: [...dialog.querySelectorAll(".type-card")].map((card) => card.classList.contains("is-soon")),
           create: dialog.querySelector(".dialog-foot .btn-primary").disabled };
         """,
     )
     assert shown["boxes"] == [
         ["classification", False, False],
         ["detection", False, False],
-        ["pose", True, False],
+        ["anomaly", False, False],
     ]
-    assert shown["soon"] == [False, False, True]
     assert shown["create"] is True  # no name yet
 
 
