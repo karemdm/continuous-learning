@@ -21,7 +21,7 @@ Out stay, counted by reason in the manifest:
 """
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -194,8 +194,37 @@ def plan_project(project_dir: Path) -> Plan:
     """
     plan = Plan()
     plan.skip(CACHE, cache_count(project_dir))
+    sort_files(project_dir, walk(project_dir), plan)
+    return plan
+
+
+def plan_weights(project_dir: Path) -> list[Planned]:
+    """List the weight files an archive of a project would carry, walking only the folder of the versions.
+
+    Args:
+        project_dir: ``projects/<id>``.
+
+    Returns:
+        The planned files of role ``weights``, in the order of ``plan_project``.
+    """
+    models = project_dir / MODELS_FOLDER
+    if not models.is_dir():
+        return []
+    plan = Plan()
+    sort_files(project_dir, walk(models), plan)
+    return [planned for planned in plan.files if planned.role == WEIGHTS]
+
+
+def sort_files(project_dir: Path, paths: Iterable[Path], plan: Plan) -> None:
+    """Add files of a project folder to a plan: kept with their role, or counted out by reason.
+
+    Args:
+        project_dir: ``projects/<id>``.
+        paths: files under it.
+        plan: the plan that gets them.
+    """
     weights: dict[str, frozenset[str]] = {}
-    for path in walk(project_dir):
+    for path in paths:
         relative = path.relative_to(project_dir).parts
         reason = file_reason(path)
         version = version_of(relative)
@@ -217,4 +246,3 @@ def plan_project(project_dir: Path) -> Plan:
             plan.skip(reason)
         else:
             plan.files.append(Planned("/".join(relative), path, role))
-    return plan

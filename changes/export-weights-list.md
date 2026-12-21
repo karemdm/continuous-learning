@@ -1,0 +1,1 @@
+- The export dialog lists the weights of the versions without walking every file of the project, so it opens quickly on a large project.
