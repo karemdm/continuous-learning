@@ -187,7 +187,7 @@ export function createAnomalyMap({ projectId, base, layer, onChange, onBlocked, 
       s.imageId = next;
       return refreshMap(s);
     },
-    reasonText: (key) => t(REASONS[key] ?? REASONS.no_map),
+    reasonKey: (key) => REASONS[key] ?? REASONS.no_map,
     refresh: () => paintLegend(legend),
   };
 }

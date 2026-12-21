@@ -137,7 +137,8 @@ export function paintCurrent(s) {
   const cached = item ? s.session.cached(image.id) : null;
   const source = item ? (image.label.source ?? cached?.source ?? "human") : null;
   if (item) {
-    how = [t(`ui.label.source.${source}`), cached?.via === "batch" ? t("ui.label.source.batch") : null, cached?.at ? formatDate(cached.at) : null].filter(Boolean).join(" · ");
+    const said = source === "human" && cached?.via === "import" ? "imported" : source;  // a mapping a person chose
+    how = [t(`ui.label.source.${said}`), cached?.via === "batch" ? t("ui.label.source.batch") : null, cached?.at ? formatDate(cached.at) : null].filter(Boolean).join(" · ");
   }
   s.info.update({
     image,

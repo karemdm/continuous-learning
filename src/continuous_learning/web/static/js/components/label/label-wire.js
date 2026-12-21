@@ -11,11 +11,11 @@ import { anchorToasts } from "../../shell/toast.js";
 import { flagKey } from "../label-flags.js";
 import { noteKey } from "../label-notes.js";
 import { wireGoto } from "../label-goto.js";
-import { accept, assign, canAccept, clearLabel, hasSuggestion, redo, reject, takeLabel, undo } from "./label-answer.js";
+import { accept, assign, canAccept, clearLabel, hasSuggestion, redo, reject, suggestionLoading, takeLabel, undo } from "./label-answer.js";
 import { confirmCheck, isChecking, paintCheck, paintWhich } from "../label-check.js";
 import { AUTO_KEY } from "./label-config.js";
 import { isLetter } from "./label-helpers.js";
-import { openSearch, setQueueOpen } from "./label-nav.js";
+import { openSearch, paintDimensions, setQueueOpen } from "./label-nav.js";
 import { paintCurrent, paintQueue, paintSave, paintScope, paintZoom } from "./label-paint.js";
 import { chooseReview, openBatch, refreshSummary } from "./label-review.js";
 import { q } from "./label-state.js";
@@ -65,7 +65,7 @@ export function registerKeys(s) {
       { ...pageKey("label.zoom_in"), description: () => t("ui.label.keys.zoom_in"), handler: () => s.canvas.zoomBy(1) },
       { ...pageKey("label.zoom_out"), description: () => t("ui.label.keys.zoom_out"), handler: () => s.canvas.zoomBy(-1) },
       { ...pageKey("label.fit"), description: () => t("ui.label.keys.fit"), handler: () => s.canvas.fit() },
-      { match: (event) => event.key === "Enter" && !event.shiftKey && canAccept(s) && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
+      { match: (event) => event.key === "Enter" && !event.shiftKey && (canAccept(s) || suggestionLoading(s)) && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
       { ...pageKey("label.accept"), description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
       // X answers a suggestion wherever one is on screen, so it never falls into the class search
       { ...keyMatch("label.reject", () => s.filter.kind === "review" || hasSuggestion(s)), description: () => t("ui.review.keys.reject"), handler: () => reject(s) },
@@ -154,6 +154,7 @@ function onLanguage(s) {
   paintZoom(s, s.canvas.zoom());
   paintSave(s, q(s, "#label-save").dataset.state ?? "saved");
   paintCurrent(s);
+  paintDimensions(s, s.queue.current());
   s.learn.refreshTexts();
   paintWhich(s);
   paintCheck(s);

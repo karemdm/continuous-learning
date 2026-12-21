@@ -58,7 +58,7 @@ function paintButton(state, buttons, id) {
   const item = state.get(id);
   const button = buttons.get(id);
   button.setAttribute("aria-pressed", String(item.pressed));
-  const name = item.reason ? `${t(item.label)}. ${item.reason}` : t(item.label);
+  const name = item.reason ? `${t(item.label)}. ${t(item.reason)}` : t(item.label);
   button.setAttribute("aria-label", name);
   button.setAttribute("aria-disabled", item.disabled ? "true" : "false");
   button.classList.toggle("is-disabled", item.disabled);
@@ -66,6 +66,9 @@ function paintButton(state, buttons, id) {
   button.classList.toggle("is-marked", item.marked);
   button.hidden = item.hidden;
   button.querySelector(".tool-caption").textContent = t(item.caption);
+  if (item.keys) {
+    button.setAttribute("aria-keyshortcuts", item.keys);
+  }
 }
 
 /**
@@ -83,12 +86,12 @@ function updateButton(state, buttons, id, change) {
 /**
  * Create the rail.
  * @param {Object} options - how it works.
- * @param {Array<{id: string, icon: string, label: string, caption: string, pressed?: boolean, onClick?: Function}>} options.items
+ * @param {Array<{id: string, icon: string, label: string, caption: string, keys?: string, pressed?: boolean, onClick?: Function}>} options.items
  *   - the buttons in order (text keys, not texts). Tools and view buttons look the same; `onClick` is optional
- *   for a tool that is always active.
+ *   for a tool that is always active; `keys` is the `aria-keyshortcuts` of a button whose name gives its key.
  * @returns {Object} the rail: `element`, `setPressed(id, pressed)`, `setLabel(id, key)`, `setMarked(id, marked)`,
- *   `setDisabled(id, disabled, reason)` (the button stays, `aria-disabled`, and the reason is its tooltip and part
- *   of its name), `setHidden(id, hidden)` (a view that has nothing to show on this image) and `refresh()` (texts again).
+ *   `setDisabled(id, disabled, reason)` (the button stays, `aria-disabled`, and the reason, a text key written in
+ *   the language in use at each paint, is its tooltip and part of its name), `setHidden(id, hidden)` (a view that has nothing to show on this image) and `refresh()` (texts again).
  */
 export function createToolRail({ items }) {
   const state = new Map(items.map((item) => [item.id, { ...item, pressed: item.pressed ?? false, marked: false, disabled: false, reason: "", hidden: false }]));

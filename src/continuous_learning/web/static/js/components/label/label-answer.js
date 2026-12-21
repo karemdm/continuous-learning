@@ -11,6 +11,7 @@ import { ANOMALY } from "../../shell/types.js";
 import { openConflict } from "../conflict-dialog.js";
 import { DONT_KNOW } from "../provenance-chip.js";
 import { bringBack, checkChanged, confirmCheck, isChecking, undoConfirm } from "../label-check.js";
+import { reviewSegment } from "../review-scope.js";
 import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js";
 import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
 import { batchUndone, refreshSummary, scheduleSummary, shiftReview } from "./label-review.js";
@@ -46,12 +47,26 @@ function canReject(s) {
 }
 
 /**
- * Accept the suggestion on screen as it is: it becomes a label, `confirmed`, and the next image opens.
+ * Tell whether, in the suggestions to review, the suggestion of the image on screen is still being read (a key
+ * pressed then has nothing to act on).
+ * @param {Object} s - the state of the editor.
+ * @returns {boolean} true while it loads.
+ */
+export function suggestionLoading(s) {
+  const image = s.queue.current();
+  return Boolean(image && !image.label && s.loadingSuggestion === image.id && reviewSegment(s.filter) === "review");
+}
+
+/**
+ * Accept the suggestion on screen as it is: it becomes a label, `confirmed`, and the next image opens. While the
+ * suggestion is still being read nothing is accepted (the person has not seen it) and a toast says to wait.
  * @param {Object} s - the state of the editor.
  */
 export function accept(s) {
   if (canAccept(s)) {
     answer(s, s.queue.current(), "accept", s.openSuggestion.class_id);
+  } else if (suggestionLoading(s)) {
+    showToast(t("ui.review.wait_suggestion"), { plain: true, group: "answer" });
   } else {
     sayDontKnow(s);
   }

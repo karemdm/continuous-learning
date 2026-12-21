@@ -258,10 +258,10 @@ export function buildStage(s) {
     items: [
       { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: s.queueOpen, onClick: () => setQueueOpen(s, !s.queueOpen) },
       ...railTools(s.project.type).map((tool) => ({ ...tool, pressed: true })),
-      ...(s.project.type === ANOMALY ? [{ id: "where", icon: "layers", label: "ui.anomaly.where.label", caption: "ui.anomaly.where.caption", onClick: () => s.where.toggle() }] : []),
+      ...(s.project.type === ANOMALY ? [{ id: "where", icon: "layers", label: "ui.anomaly.where.label", caption: "ui.anomaly.where.caption", keys: "M", onClick: () => s.where.toggle() }] : []),
       { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => s.tune.toggle() },
       // last: it is hidden on an image that came with no mask, and nothing below it moves
-      ...(s.project.type === ANOMALY ? [{ id: "region", icon: "eye", label: "ui.anomaly.region.label", caption: "ui.anomaly.region.caption", pressed: true, onClick: () => s.region.toggle() }] : []),
+      ...(s.project.type === ANOMALY ? [{ id: "region", icon: "eye", label: "ui.anomaly.region.label", caption: "ui.anomaly.region.caption", keys: "D", pressed: true, onClick: () => s.region.toggle() }] : []),
     ],
   });
   q(s, "#label-rail").append(s.rail.element);
@@ -305,7 +305,7 @@ export function buildStage(s) {
  */
 function buildStageOnChange(s, { on, reason }) {
   s.rail.setPressed("where", on && reason === null);
-  s.rail.setDisabled("where", reason !== null, reason === null ? "" : s.where.reasonText(reason));
+  s.rail.setDisabled("where", reason !== null, reason === null ? "" : s.where.reasonKey(reason));
 }
 
 /**
@@ -372,6 +372,8 @@ export function buildPanels(s) {
   s.outline = createSuggestionOutline(s.canvas.element);
   /** The suggestion of the image on screen while nobody has labeled it (null otherwise). */
   s.openSuggestion = null;
+  /** The id of the image whose suggestion is being read (null when none is). */
+  s.loadingSuggestion = null;
   s.learn = createLearnPanel({
     projectId: s.project.id,
     type: s.project.type,

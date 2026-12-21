@@ -25,6 +25,15 @@ import { scheduleSummary } from "./label-review.js";
 import { q } from "./label-state.js";
 
 /**
+ * Write the size of the image under its name, in the number format of the language in use.
+ * @param {Object} s - the state of the editor.
+ * @param {Object|null} image - the image on screen.
+ */
+export function paintDimensions(s, image) {
+  q(s, "#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
+}
+
+/**
  * Open an image of the queue on screen.
  * @param {Object} s - the state of the editor.
  * @param {number} index - its position (-1 when the queue is empty).
@@ -40,7 +49,7 @@ export function showImage(s, index, image) {
   q(s, "#label-name").textContent = image ? image.name : "";
   q(s, "#label-name").title = image ? image.name : "";  // the full name when a phone shortens it
   q(s, "#label-sep").hidden = !image;
-  q(s, "#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
+  paintDimensions(s, image);
   s.picker.setCurrent(image?.label?.class_id ?? null);
   s.openSuggestion = null;
   paintCurrent(s);
@@ -93,7 +102,12 @@ export async function loadSuggestion(s, image) {
   if (hiddenHeld(s, image)) {
     return;  // kept to measure: nothing is even read until the person presses "Show suggestion"
   }
-  const found = await s.suggestions.load(image.id, s.includeHeld);
+  s.loadingSuggestion = image.id;
+  const found = await s.suggestions.load(image.id, s.includeHeld).finally(() => {
+    if (s.loadingSuggestion === image.id) {
+      s.loadingSuggestion = null;
+    }
+  });
   if (s.signal.aborted || s.queue.current()?.id !== image.id || image.label || !found?.has_suggestion) {
     return;
   }
