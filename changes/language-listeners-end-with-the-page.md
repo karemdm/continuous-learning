@@ -1,1 +1,1 @@
-- Pages and dialogs stop following the language once they are closed, so repeated visits to App settings no longer pile up listeners.
+- Pages, dialogs and the Storage card of App settings stop following the language once they are closed or left, so repeated visits to App settings no longer pile up listeners.

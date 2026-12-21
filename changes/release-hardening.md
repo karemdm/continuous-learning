@@ -1,1 +1,1 @@
-- Release builds pin their packaging tools and keep no repository token on disk, the Docker image is pushed to GHCR only once the release is published, and the image is built on a base pinned by digest.
+- CI: release builds pin their packaging tools and keep no repository token on disk, the Docker image is pushed to GHCR only once the release is published, and the image is built on a base pinned by digest.
