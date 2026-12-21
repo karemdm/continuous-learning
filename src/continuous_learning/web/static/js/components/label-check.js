@@ -21,7 +21,7 @@ import { icon } from "../shell/icons.js";
 import { CHECKING, keepClassesInRoute } from "../shell/image-filter.js";
 import { showToast } from "../shell/toast.js";
 import { readMarks } from "./image-flags.js";
-import { openFlag } from "./label-flags.js";
+import { toggleFlag } from "./label-flags.js";
 import { scopeQuery } from "./scope-bar.js";
 
 /** The choice of the images to walk: every labeled image. */
@@ -128,7 +128,7 @@ export function buildCheck(s, screen) {
   c.confirmText = el("span");
   c.confirm = el("button", { type: "button", class: "btn btn-primary label-check-confirm", onclick: () => confirmCheck(s) }, icon("check"), c.confirmText, el("kbd", { class: "label-check-key", text: "C" }));
   c.flagText = el("span");
-  c.flag = el("button", { type: "button", class: "btn btn-secondary label-check-flag", onclick: () => openFlag(s) }, icon("flag"), c.flagText, el("kbd", { class: "label-check-key", text: "Shift + M" }));
+  c.flag = el("button", { type: "button", class: "btn btn-secondary label-check-flag", onclick: () => toggleFlag(s) }, icon("flag"), c.flagText, el("kbd", { class: "label-check-key", text: "Shift + M" }));
   c.stopText = el("span");
   c.stop = el("button", { type: "button", class: "btn btn-ghost label-check-stop", onclick: () => leaveCheck(s) }, icon("close"), c.stopText);
   c.hint = el("p", { class: "muted label-check-hint" });

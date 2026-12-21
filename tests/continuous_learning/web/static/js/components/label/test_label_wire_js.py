@@ -52,9 +52,19 @@ def test_shift_m_flags_the_image_and_plain_m_and_the_other_keys_keep_their_own_m
         MODULE,
         SETUP
         + """
-        mod.registerKeys(makeScreen());
+        const region = document.createElement("div");
+        region.id = "toasts";
+        document.body.append(region);
+        globalThis.fetch = async (path, init) => {
+          calls.push(`flag:${path}`);
+          const ids = JSON.parse(init.body).ids;
+          return { ok: true, status: 200, json: async () => ({ ids }), headers: new Headers() };
+        };
+        const queue = { current: () => ({ id: "img" }), itemAt: () => null };
+        mod.registerKeys(makeScreen({ project: { id: "p1" }, flag: { show() {} }, queue }));
         const out = {};
         press("KeyM", "M", { shiftKey: true });
+        await new Promise((done) => setTimeout(done, 20));
         out.flag = calls.splice(0);
         press("KeyM", "m");
         out.plainM = calls.splice(0);
@@ -65,7 +75,7 @@ def test_shift_m_flags_the_image_and_plain_m_and_the_other_keys_keep_their_own_m
         return out;
         """,
     )
-    assert found["flag"] == ["tab:info", "flag"]
+    assert found["flag"] == ["flag:/api/projects/p1/flags/add"]  # at once, no trip to the Info tab
     assert found["plainM"] == ["search:m"]
     assert found["note"] == ["notes"] and found["withCtrl"] == []
 
