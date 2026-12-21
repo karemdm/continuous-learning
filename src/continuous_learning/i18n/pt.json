@@ -466,6 +466,7 @@
   "ui.class.color_button": "Cor: {color}",
   "ui.class.add": "Adicionar classe",
   "ui.class.added": "Classe {name} adicionada.",
+  "ui.class.next_images": "Próximo: Importar imagens",
   "ui.class.color_new_title": "Cor da nova classe",
   "ui.class.color_title": "Cor da classe “{name}”",
   "ui.class.recolor": "Mudar a cor da classe {name}",

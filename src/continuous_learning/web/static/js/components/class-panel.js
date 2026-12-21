@@ -58,6 +58,7 @@ export function mountClassPanel(root, project, onChange = ignoreChange) {
     el("p", { class: "muted prose", text: t(introKey(project.type)) }),
     buildForm(s),
     s.empty,
+    s.next,
     el("div", { class: "class-table" }, buildListHead(), s.list),
     s.counted,
     s.live,
@@ -76,7 +77,7 @@ export function mountClassPanel(root, project, onChange = ignoreChange) {
  */
 function createState(project, onChange) {
   const s = { project, onChange, base: `${typePath(project.id, project.type)}/classes`, classes: [...project.classes] };
-  Object.assign(s, { pendingColor: null, highlight: null, adding: Promise.resolve(), dragged: null, counts: null });
+  Object.assign(s, { pendingColor: null, highlight: null, adding: Promise.resolve(), dragged: null, counts: null, images: null });
   s.handlers = {
     rename: (item, name) => rename(s, item, name),
     recolor: (item) => recolor(s, item),
@@ -88,6 +89,8 @@ function createState(project, onChange) {
   s.list = el("ul", { class: "class-list", "aria-label": t("ui.project.classes.title") });
   s.empty = el("p", { class: "muted class-empty", text: t("ui.project.classes.none") });
   s.count = el("span", { class: "count", "aria-live": "polite" });
+  const importHref = sectionHref("data", null, null, { import: "folder" });
+  s.next = el("p", { class: "class-next", hidden: true }, el("a", { class: "btn btn-link", href: importHref, text: t("ui.class.next_images") }));
   s.counted = el("p", { class: "muted", hidden: true });  // says that the images kept to measure are not in the column
   s.nameInput = el("input", { id: "class-name", class: "input", type: "text", autocomplete: "off", "aria-describedby": "class-name-error" });
   s.nameError = el("p", { id: "class-name-error", class: "field-error", role: "alert" });
@@ -137,6 +140,7 @@ function readCounts(s) {
   api(`${typePath(s.project.id, s.project.type)}/labels/summary`, { quiet: true })
     .then((summary) => {
       s.counts = summary.per_class;
+      s.images = summary.total_images ?? null;
       const kept = summary.reference?.total ?? 0;
       s.counted.hidden = kept === 0;
       s.counted.textContent = t("ui.project.classes.counted", { reference: formatNumber(kept), total: formatNumber(summary.total_images ?? 0) });
@@ -192,6 +196,7 @@ function draw(s, keep = {}) {
   const handlers = { ...s.handlers, firstReserved: classes[0]?.reserved === true };
   s.list.replaceChildren(...classes.map((item, index) => classRow(item, index, classes.length, counts === null ? null : (counts[item.id] ?? 0), handlers)));
   s.empty.hidden = classes.length > 0;
+  s.next.hidden = classes.length === 0 || s.images !== 0;  // the classes are there and no image is: the next step
   s.list.closest(".class-table").hidden = classes.length === 0;
   s.count.textContent = formatNumber(classes.length);
   s.count.title = t("ui.project.classes.count", { count: classes.length });

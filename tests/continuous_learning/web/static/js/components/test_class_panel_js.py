@@ -81,6 +81,37 @@ def test_the_classes_of_boxes_have_their_own_intro():
 
 
 @needs_node
+def test_the_panel_points_to_importing_images_once_it_has_classes_and_the_project_no_image():
+    shown = dom_run(
+        MODULE,
+        PANEL.replace("total_images: 2", "total_images: 0")
+        + """
+        const root = mount("classification");
+        await tick();
+        await tick();
+        const empty = root.querySelector(".class-next");
+        return [empty.hidden, empty.querySelector("a").textContent];
+        """,
+    )
+    assert shown == [False, "ui.class.next_images"]
+
+
+@needs_node
+def test_the_panel_does_not_point_to_importing_when_the_project_has_images():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const root = mount("classification");
+        await tick();
+        await tick();
+        return root.querySelector(".class-next").hidden;
+        """,
+    )
+    assert shown is True
+
+
+@needs_node
 def test_deleting_a_class_says_how_many_images_kept_to_measure_lose_the_label():
     shown = dom_run(
         MODULE,
