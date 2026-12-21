@@ -1,5 +1,8 @@
 """Checks of static/js/main.js: the router and the views it shows."""
 
+import re
+from pathlib import Path
+
 import pytest
 from tests.continuous_learning.web.page_helpers import read_label_screen, read_static
 
@@ -89,3 +92,38 @@ def test_the_palette_offers_activity_new_project_import_and_learn_and_suggest():
     script = read_static("js", "main.js")
     for command in ("go.activity", "go.trash", "project.new", "project.import", "project.learn"):
         assert f'["{command}"' in script
+
+
+STATIC_IMPORT = re.compile(r'^\s*(?:import|export)\s[^;]*?from\s+"(\.[^"]+)"|^\s*import\s+"(\.[^"]+)"', re.M)
+
+
+def static_graph(module: Path) -> set[Path]:
+    """Give the modules a browser reads with ``module`` before it runs: its static imports, transitively.
+
+    Args:
+        module: the entry module.
+
+    Returns:
+        The modules, the entry included (``import()`` is left out: it is read later).
+    """
+    found: set[Path] = set()
+    waiting = [module.resolve()]
+    while waiting:
+        current = waiting.pop()
+        if current not in found:
+            found.add(current)
+            text = current.read_text(encoding="utf-8")
+            waiting += [(current.parent / (a or b)).resolve() for a, b in STATIC_IMPORT.findall(text)]
+    return found
+
+
+def test_the_first_screen_loads_the_shell_and_the_projects_page_only():
+    # the whole application (about 230 modules) was read before the projects list could draw
+    js = STATIC_DIR / "js"
+    graph = static_graph(js / "main.js")
+    pages = {path.name for path in graph if path.parent == js / "pages"}
+    assert pages == {"projects.js"}
+    assert len(graph) < 100
+    router = read_static("js", "main.js")
+    for name in ("project", "data", "label", "models", "evaluate", "activity"):
+        assert f'import("./pages/{name}.js")' in router

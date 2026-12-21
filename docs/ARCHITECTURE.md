@@ -1520,9 +1520,9 @@ projects already deleted to the trash.
 - **Exit codes**: 0 it worked; 1 the API or the settings refused (the text goes to stderr; with `--json` stderr holds
   `{"error": {"code", "detail", "params"}}`); 2 a wrong option.
 
-ES modules without a build step: `main.js` loads the shell and the pages, a page builds its screen from the
-`components/` it needs, and both use the shared modules of `shell/` (`api.js` is the only place that talks to the
-server).
+ES modules without a build step: `main.js` loads the shell and the Projects page, and reads every other page with
+`import()` the first time its address opens; a page builds its screen from the `components/` it needs, and both use
+the shared modules of `shell/` (`api.js` is the only place that talks to the server).
 
 ```
 js/main.js

@@ -1,0 +1,1 @@
+- The projects list draws sooner: each project page and its components load the first time the page opens.
