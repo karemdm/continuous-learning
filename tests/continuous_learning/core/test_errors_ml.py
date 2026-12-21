@@ -17,3 +17,13 @@ def test_a_measure_that_cannot_be_split_names_the_version_in_both_languages():
     assert (refused.code, refused.params) == ("groups_not_available", {"model": 4, "reason": "size"})
     for lang in ("pt", "en"):
         assert "m4" in message(refused.code, refused.params, lang)
+
+
+def test_a_failed_model_says_which_file_has_the_details_in_both_languages():
+    for lang in ("pt", "en"):
+        text = message("worker_error", {"error": "AttributeError", "message": "x"}, lang)
+        assert (
+            "AttributeError" in text
+            and "logs/app.log" in text
+            and "x" not in text.replace("AttributeError", "")
+        )

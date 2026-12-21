@@ -1,0 +1,1 @@
+- A failed model run says where its details are: the file logs/app.log in the data folder of the app.
