@@ -2,7 +2,8 @@
 # family is installed from the interface, into an ML environment it makes inside its home folder (/data), so they
 # survive a new image. Build: docker build -t continuous-learning . (compose.yaml does it too).
 
-FROM python:3.12-slim AS build
+# the base image is pinned by digest (python:3.12-slim); a new digest comes in its own pull request
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS build
 # the version of the package; the release workflow passes the version of the tag
 ARG VERSION=0.0.0+docker
 WORKDIR /src
@@ -10,7 +11,7 @@ COPY . .
 RUN SETUPTOOLS_SCM_PRETEND_VERSION="${VERSION}" \
     python -m pip wheel --no-cache-dir --no-deps --wheel-dir /wheels .
 
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 LABEL org.opencontainers.image.title="continuous-learning" \
       org.opencontainers.image.description="Local web platform for few-shot and continual learning" \
       org.opencontainers.image.source="https://github.com/karemdm/continuous-learning" \

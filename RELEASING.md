@@ -24,7 +24,9 @@ The team may tag a release.
    it is red. Then it builds the wheel and the sdist, checks their metadata (`twine check`) and that the
    version is the tag, and creates a **draft** release with both files. The notes of the draft are the
    `## X.Y.Z` section of CHANGELOG.md (`python tools/dev/changelog.py notes X.Y.Z` prints them).
-5. **Review the draft** in **Releases**, try the wheel in a clean environment and publish it.
+5. **Review the draft** in **Releases**, try the wheel in a clean environment and publish it. Publishing starts
+   the `image` workflow, which builds the Docker image of the tag and pushes it to GHCR as `:X.Y.Z` and
+   `:latest`; nothing is pushed while the release is a draft.
 
 If the workflow fails before the draft, nothing was published: fix `main`, delete and recreate the tag. A
 published release is never retagged: release the next patch version.
