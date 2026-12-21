@@ -157,7 +157,8 @@ def test_a_version_of_regions_has_no_groups_yet(client):
     assert refused.status_code == 409 and refused.json()["params"]["reason"] == "output"
 
 
-def test_anomaly_is_measured_by_tag_on_the_image_auroc_and_has_no_object_size(client, tmp_path, colour_image):
+def anomaly_project(client, tmp_path, colour_image):
+    """48 images kept to measure, normal and defect in turn; the second half is tagged Glare."""
     state = client.app.state
     pid = client.post("/api/projects", json={"name": "Parts"}).json()["id"]
     state.projects.add_type(pid, "anomaly")
@@ -174,11 +175,21 @@ def test_anomaly_is_measured_by_tag_on_the_image_auroc_and_has_no_object_size(cl
         )
     glare = ids[24:]
     state.tags.add(pid, glare, "Glare")
-    project_dir = state.projects.path_of(pid)
+    return pid, ids, glare
+
+
+def anomaly_version(client, pid, ids, glare, backwards_on_glare):
+    """A version whose scores rank every image right, or backwards on the images with glare."""
     number = version(client, pid, None, "anomaly", {"levels": {"threshold": 0.5}})
-    # ranked right on the first half, backwards on the images with glare
-    scores = {i: (0.8 if (n % 2) != (i in glare) else 0.2) + n / 1000 for n, i in enumerate(ids)}
-    write_reference_scores(project_dir, number, scores)
+    wrong = set(glare) if backwards_on_glare else set()
+    scores = {i: (0.8 if (n % 2) != (i in wrong) else 0.2) + n / 1000 for n, i in enumerate(ids)}
+    write_reference_scores(client.app.state.projects.path_of(pid), number, scores)
+    return number
+
+
+def test_anomaly_is_measured_by_tag_on_the_image_auroc_and_has_no_object_size(client, tmp_path, colour_image):
+    pid, ids, glare = anomaly_project(client, tmp_path, colour_image)
+    number = anomaly_version(client, pid, ids, glare, backwards_on_glare=True)
     base = f"/api/projects/{pid}/types/anomaly/models/{number}/groups"
     result = client.get(base, params={"by": "tag"}).json()
     assert result["metric"] == "auroc" and result["unit"] == "images" and result["measured"] == 48
@@ -191,6 +202,19 @@ def test_anomaly_is_measured_by_tag_on_the_image_auroc_and_has_no_object_size(cl
     assert [row["group"] for row in by_batch["groups"]] == ["src"]
     by_size = client.get(base, params={"by": "size"})
     assert by_size.status_code == 409 and by_size.json()["params"]["reason"] == "size"
+
+
+def test_two_anomaly_versions_are_compared_by_tag_on_the_image_auroc(client, tmp_path, colour_image):
+    pid, ids, glare = anomaly_project(client, tmp_path, colour_image)
+    first = anomaly_version(client, pid, ids, glare, backwards_on_glare=True)
+    second = anomaly_version(client, pid, ids, glare, backwards_on_glare=False)
+    base = f"/api/projects/{pid}/types/anomaly/models/compare/groups"
+    result = client.get(base, params={"a": first, "b": second, "by": "tag"}).json()
+    assert result["metric"] == "auroc" and result["unit"] == "images" and result["measured"] == 48
+    tagged, untagged = result["groups"]
+    assert tagged["group"] == "Glare" and tagged["change"] == "better"
+    assert tagged["a"]["value"] == 0.0 and tagged["b"]["value"] == 1.0
+    assert untagged["group"] is None and untagged["change"] == "no_clear_difference"
 
 
 def test_two_classifiers_are_compared_by_group_on_the_images_both_answered(client, tmp_path, colour_image):

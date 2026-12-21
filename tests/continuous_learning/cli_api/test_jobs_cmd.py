@@ -1,11 +1,13 @@
 import pytest
 
-from continuous_learning.cli import build_parser
+from continuous_learning.cli import build_parser, main
+from continuous_learning.cli_api import jobs_cmd
 from continuous_learning.cli_api.jobs_cmd import (
     cancel_job,
     cancel_text,
     clear_jobs,
     clear_text,
+    job_text,
     list_jobs,
     list_text,
     wait_job,
@@ -81,3 +83,19 @@ def test_clear_takes_the_finished_jobs_of_a_project_or_of_all():
     assert transport.calls == [("DELETE", "/api/jobs?project=p1"), ("DELETE", "/api/jobs")]
     assert clear_text({"removed": ["j0001"]}) == "Cleared 1 finished job."
     assert clear_text({"removed": []}) == "Cleared 0 finished jobs."
+
+
+@pytest.mark.parametrize(
+    ("argv", "action", "formatter"),
+    [
+        (["jobs", "list"], list_jobs, list_text),
+        (["jobs", "cancel", "j0007"], cancel_job, cancel_text),
+        (["jobs", "wait", "j0007"], wait_job, job_text),
+        (["jobs", "clear"], clear_jobs, clear_text),
+    ],
+)
+def test_each_action_runs_its_request_and_its_text(monkeypatch, argv, action, formatter):
+    chosen = []
+    monkeypatch.setattr(jobs_cmd, "run_command", lambda args, run, text: chosen.append((run, text)) or 0)
+    assert main(argv) == 0
+    assert chosen == [(action, formatter)]

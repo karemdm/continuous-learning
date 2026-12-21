@@ -6,6 +6,8 @@ import pytest
 from continuous_learning.ml.embeddings.embed import choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.projects.image_records import Candidate
+from continuous_learning.web.api.models import auto_learn_state
+from continuous_learning.web.api.models.auto_learn_state import after_label_write, auto_out
 
 WAIT = 60
 TYPE = "types/classification"
@@ -162,3 +164,29 @@ def test_the_anomaly_type_has_an_auto_block_and_a_normal_label_looks_at_it(clien
     assert written.status_code == 200
     found = client.get(f"/api/projects/{pid}/types/anomaly/models").json()["state"]["auto"]
     assert (found["state"], found["support"]) == ("below_min", 1)
+
+
+class RefusingCheck:
+    """Stands for the auto-learning checker: records the checks asked and fails each one."""
+
+    def __init__(self):
+        self.asked = []
+
+    def check(self, project_id, annotation_type):
+        self.asked.append((project_id, annotation_type))
+        raise OSError("disk")
+
+
+def test_a_type_without_learning_on_its_own_has_no_state_and_is_never_checked(monkeypatch):
+    checker = RefusingCheck()
+    monkeypatch.setattr(auto_learn_state, "auto_learn_of", lambda request: checker)
+    assert auto_out(None, "p0001", "keypoints") is None
+    assert list(after_label_write(None, "p0001", "keypoints")) == [None]
+    assert checker.asked == []
+
+
+def test_a_failed_check_never_fails_the_label_write(monkeypatch):
+    checker = RefusingCheck()
+    monkeypatch.setattr(auto_learn_state, "auto_learn_of", lambda request: checker)
+    assert list(after_label_write(None, "p0001", "classification")) == [None]
+    assert checker.asked == [("p0001", "classification")]
