@@ -63,6 +63,7 @@ def test_to_eight_bits_keeps_other_modes():
         ("a.png", Image.new("RGB", (4, 4)), False),
         ("b.png", Image.fromarray(ramp()), True),
         ("c.tif", Image.new("RGB", (4, 4)), True),
+        ("d.png", Image.new("RGBA", (4, 4), (255, 0, 0, 0)), True),
     ],
 )
 def test_needs_conversion(tmp_path, name, image, expected):
@@ -82,3 +83,37 @@ def test_displayable_png_of_a_cmyk_tiff_is_rgb(tmp_path):
     Image.new("CMYK", (4, 4)).save(tmp_path / "a.tif")
     with Image.open(io.BytesIO(display.displayable_png(tmp_path / "a.tif"))) as shown:
         assert shown.mode == "RGB"
+
+
+def cut_out():
+    image = Image.new("RGBA", (4, 4), (255, 0, 0, 0))
+    image.putpixel((1, 1), (0, 0, 255, 255))
+    image.putpixel((2, 2), (255, 255, 255, 128))
+    return image
+
+
+def test_flatten_lays_transparent_pixels_on_the_background():
+    flat = display.flatten(cut_out())
+    assert flat.mode == "RGB"
+    assert flat.getpixel((0, 0)) == display.BACKGROUND
+    assert flat.getpixel((1, 1)) == (0, 0, 255)
+    assert flat.getpixel((2, 2)) == (192, 192, 192)
+    grey = Image.new("L", (4, 4))
+    assert display.flatten(grey) is grey
+
+
+def test_flatten_reads_the_transparent_colour_of_a_palette_picture(tmp_path):
+    palette = Image.new("P", (4, 4), 0)
+    palette.putpalette([255, 0, 0, 0, 0, 255])
+    palette.putpixel((1, 1), 1)
+    palette.save(tmp_path / "p.png", transparency=0)
+    with Image.open(tmp_path / "p.png") as opened:
+        flat = display.flatten(opened)
+    assert flat.getpixel((0, 0)) == display.BACKGROUND
+    assert flat.getpixel((1, 1)) == (0, 0, 255)
+
+
+def test_displayable_png_of_a_transparent_picture_shows_the_background(tmp_path):
+    cut_out().save(tmp_path / "a.png")
+    with Image.open(io.BytesIO(display.displayable_png(tmp_path / "a.png"))) as shown:
+        assert shown.mode == "RGB" and shown.getpixel((0, 0)) == display.BACKGROUND

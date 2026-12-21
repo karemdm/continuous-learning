@@ -1,0 +1,1 @@
+- Transparent pixels of an image now show one fixed grey in the thumbnail, in Label and in every model input, instead of the colour the file keeps under them.

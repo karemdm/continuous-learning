@@ -22,7 +22,7 @@ from PIL import Image, UnidentifiedImageError
 from continuous_learning.core.errors_data import ImageRefused
 from continuous_learning.core.errors_projects import WriteFailed
 from continuous_learning.core.storage import write_bytes
-from continuous_learning.data.media.display import WIDE, to_eight_bits
+from continuous_learning.data.media.display import flatten, to_eight_bits
 
 THUMB_SIZE = 256  # pixels, long side
 THUMB_QUALITY = 80
@@ -220,20 +220,16 @@ def _orientation(image: Image.Image) -> int:
 
 
 def _displayable(image: Image.Image) -> Image.Image:
-    """Convert an image to a mode a thumbnail can be saved in (RGB, or RGBA when it has transparency).
+    """Convert an image to the RGB a thumbnail is saved in.
 
     Args:
         image: the decoded image.
 
     Returns:
-        An ``RGB`` or ``RGBA`` image; 16-bit and float images are scaled to 8 bits by the range of their
-        pixels (``display.eight_bits``).
+        An ``RGB`` image; 16-bit and float images are scaled to 8 bits by the range of their pixels
+        (``display.eight_bits``) and transparent pixels show ``display.BACKGROUND`` (``display.flatten``).
     """
-    if image.mode in WIDE:
-        return to_eight_bits(image).convert("RGB")
-    if image.mode in {"RGBA", "LA", "La", "PA", "RGBa"} or "transparency" in image.info:
-        return image.convert("RGBA")
-    return image.convert("RGB")
+    return flatten(to_eight_bits(image)).convert("RGB")
 
 
 def _write_thumbnail(image: Image.Image, target: Path) -> None:

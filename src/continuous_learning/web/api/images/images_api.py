@@ -330,7 +330,7 @@ def get_file(image_id: str, request: Request, images: ImagesDep) -> Response:
 @router.get("/images/{image_id}/view")
 @router.head("/images/{image_id}/view", include_in_schema=False)
 def get_view(image_id: str, request: Request, images: ImagesDep) -> Response:
-    """Send an image as a browser can show it: the original, or an 8-bit PNG of a 16-bit, float or TIFF one.
+    """Send an image as a browser can show it: the original, or a PNG of a wide, TIFF or transparent one.
 
     Args:
         image_id: the image id.
@@ -339,7 +339,8 @@ def get_view(image_id: str, request: Request, images: ImagesDep) -> Response:
 
     Returns:
         The original file (as ``/file``), or a PNG upright and scaled to 8 bits by the range of its pixels
-        (the rule of the thumbnail and the models); cacheable forever; 404 for an id no project has.
+        (the rule of the thumbnail and the models) with transparent pixels on ``display.BACKGROUND``;
+        cacheable forever; 404 for an id no project has.
     """
     record, path = images.original_of(image_id)
     if not needs_conversion(path):

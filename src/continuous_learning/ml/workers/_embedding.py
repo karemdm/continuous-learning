@@ -5,7 +5,8 @@ real backbone (``backbone.py``, torch) and the fake backbone of the tests. A bac
 ``encode``, that turns a float32 batch ``(B, 3, size, size)`` into float32 L2-normalised rows ``(B, dim)``.
 
 - **Decode** (``rgb8_exif``): Pillow, EXIF orientation applied, converted to 8-bit RGB (a grey image repeats
-  its channel; 16-bit and float images are scaled to 8 bits by the range of their pixels, ``eight_bits``).
+  its channel; 16-bit and float images are scaled to 8 bits by the range of their pixels, ``eight_bits``;
+  transparent pixels show the fixed grey ``BACKGROUND`` of the screens, ``flatten``).
 - **Resize** (``squash``): the whole image to ``size x size`` with the chosen interpolation (Pillow filters
   the image when it shrinks it). Nothing is cropped: a defect near the border stays in the input.
 - **Normalise**: ``(pixel / 255 - mean) / std`` per channel, channels first.
@@ -37,6 +38,8 @@ SIXTEEN_BITS = 65535.0
 LOW_PERCENTILE = 0.5
 HIGH_PERCENTILE = 99.5
 SAMPLE = 1_000_000  # pixels: the percentiles of a bigger picture are taken on an even grid of about this many
+ALPHA_MODES = frozenset({"RGBA", "LA", "La", "PA", "RGBa"})
+BACKGROUND = (128, 128, 128)  # the grey under transparent pixels, as data/media/display.py shows them
 QUARTER_TURNS = 4
 DIHEDRAL = 8  # the 4 rotations and the 4 rotations of the mirror image
 
@@ -77,8 +80,23 @@ def eight_bits(values: np.ndarray, sixteen: bool) -> np.ndarray:
     return result
 
 
+def flatten(image: Image.Image) -> Image.Image:
+    """Lay a picture with transparency on ``BACKGROUND`` (a copy of ``data/media/display.py``).
+
+    Args:
+        image: the decoded 8-bit picture.
+
+    Returns:
+        An ``RGB`` picture for one with an alpha channel or a transparent colour, else ``image``.
+    """
+    if image.mode not in ALPHA_MODES and "transparency" not in image.info:
+        return image
+    layer = image.convert("RGBA")
+    return Image.alpha_composite(Image.new("RGBA", layer.size, (*BACKGROUND, 255)), layer).convert("RGB")
+
+
 def decode(path: str) -> Image.Image:
-    """Read an image as 8-bit RGB with its EXIF orientation applied.
+    """Read an image as 8-bit RGB with its EXIF orientation applied and transparency on ``BACKGROUND``.
 
     Args:
         path: the file.
@@ -94,7 +112,7 @@ def decode(path: str) -> Image.Image:
         image.load()
     if image.mode.startswith("I;16") or image.mode in ("I", "F"):
         image = Image.fromarray(eight_bits(np.asarray(image), image.mode.startswith("I;16")))
-    return image.convert("RGB")
+    return flatten(image).convert("RGB")
 
 
 def preprocess(

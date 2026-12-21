@@ -8,6 +8,9 @@ in a 32-bit integer or float picture are kept as they are.
 
 The same rule is used for the thumbnail, for the picture in Label and for the input of the models
 (``ml/workers/_embedding.py`` has a copy, because the workers do not import the program).
+
+A picture with transparency is laid on one fixed grey (``BACKGROUND``, ``flatten``) in the same three places,
+so the colour a file keeps under its transparent pixels is never what a person or a model sees.
 """
 
 import io
@@ -24,6 +27,35 @@ LOW_PERCENTILE = 0.5
 HIGH_PERCENTILE = 99.5
 SAMPLE = 1_000_000  # pixels: the percentiles of a bigger picture are taken on an even grid of about this many
 BROWSER_FORMATS = frozenset({"JPEG", "PNG", "BMP", "WEBP"})
+ALPHA_MODES = frozenset({"RGBA", "LA", "La", "PA", "RGBa"})
+BACKGROUND = (128, 128, 128)  # the grey under transparent pixels, the same for the screens and the models
+
+
+def has_alpha(image: Image.Image) -> bool:
+    """Tell whether a picture has transparent pixels it may show.
+
+    Args:
+        image: the opened picture.
+
+    Returns:
+        True for a mode with an alpha channel or a picture with a transparent colour.
+    """
+    return image.mode in ALPHA_MODES or "transparency" in image.info
+
+
+def flatten(image: Image.Image) -> Image.Image:
+    """Lay a picture with transparency on ``BACKGROUND``; give any other picture as it is.
+
+    Args:
+        image: the decoded 8-bit picture.
+
+    Returns:
+        An ``RGB`` picture for one with transparency, else ``image``.
+    """
+    if not has_alpha(image):
+        return image
+    layer = image.convert("RGBA")
+    return Image.alpha_composite(Image.new("RGBA", layer.size, (*BACKGROUND, 255)), layer).convert("RGB")
 
 
 def eight_bits(values: np.ndarray, sixteen: bool) -> np.ndarray:
@@ -74,14 +106,14 @@ def needs_conversion(path: Path) -> bool:
         path: the stored original.
 
     Returns:
-        True for a TIFF, or a 16-bit, 32-bit or float picture.
+        True for a TIFF, a 16-bit, 32-bit or float picture, or one with transparency.
     """
     with Image.open(path) as image:
-        return image.format not in BROWSER_FORMATS or image.mode in WIDE
+        return image.format not in BROWSER_FORMATS or image.mode in WIDE or has_alpha(image)
 
 
 def displayable_png(path: Path) -> bytes:
-    """Make a PNG a browser can show of a stored picture: upright, 8 bits, the full size.
+    """Make a PNG a browser can show of a stored picture: upright, 8 bits, on ``BACKGROUND``, the full size.
 
     Args:
         path: the stored original.
@@ -92,9 +124,9 @@ def displayable_png(path: Path) -> bytes:
     with Image.open(path) as opened:
         image = ImageOps.exif_transpose(opened)
         image.load()
-    image = to_eight_bits(image)
-    if image.mode not in {"L", "LA", "RGB", "RGBA"}:
-        image = image.convert("RGBA" if "transparency" in image.info or "A" in image.mode else "RGB")
+    image = flatten(to_eight_bits(image))
+    if image.mode not in {"L", "RGB"}:
+        image = image.convert("RGB")
     buffer = io.BytesIO()
     image.save(buffer, "PNG", compress_level=1)
     return buffer.getvalue()
