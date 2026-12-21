@@ -2796,6 +2796,7 @@
   "ui.boxes.keys.walk": "Selecionar a próxima caixa (Shift: a anterior); depois da última, o Tab segue adiante",
   "ui.boxes.keys.delete": "Apagar as caixas selecionadas (uma caixa sugerida é rejeitada)",
   "ui.boxes.keys.pick_more": "Com um clique numa caixa, na imagem ou na lista: pô-la na seleção ou tirá-la",
+  "ui.boxes.keys.pick_area": "Com um arrasto num espaço vazio: selecionar as caixas que ficam inteiras dentro da área",
   "ui.boxes.keys.select_all": "Selecionar todas as caixas da imagem",
   "ui.boxes.keys.redo": "Refazer",
   "ui.boxes.keys.escape": "Cancelar o desenho, depois desfazer a seleção, depois voltar a Selecionar",

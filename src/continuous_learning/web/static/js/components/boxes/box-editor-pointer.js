@@ -1,5 +1,6 @@
 /**
- * The pointer on the box editor: the Box tool (a drag or two clicks), the move and the resize of a box, the pinch of two fingers, the hover and the end of a stroke.
+ * The pointer on the box editor: the Box tool (a drag or two clicks), the move and the resize of a box, the area that
+ * selects the boxes inside it (Shift and a drag on empty space), the pinch of two fingers, the hover and the end of a stroke.
  * @module components/boxes/box-editor-pointer
  */
 
@@ -7,7 +8,7 @@ import { toImage } from "../../shell/dom.js";
 import { boxesUnder, boxToolClick, clickTarget, pressTarget } from "../box-pick.js";
 import { CLICK_PX } from "../label/label-config.js";
 import { TAP_TOUCH_PX, groupShift, pickHandle, resizeBox, shiftBox } from "./box-geometry.js";
-import { add, commit, select, toggle } from "./box-editor-api.js";
+import { add, commit, select, selectWithin, toggle } from "./box-editor-api.js";
 import { minH, minW, place, spanned } from "./box-editor-state.js";
 import { dropStroke, paintHover, render, showCorner, showReadout } from "./box-editor-view.js";
 
@@ -57,6 +58,18 @@ function startMove(s, event, picked, under, at) {
 }
 
 /**
+ * Start the area of a selection: Shift and a press on empty space, with either tool.
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {PointerEvent} event - the press.
+ * @param {{x: number, y: number}} at - the press, relative.
+ */
+function startArea(s, event, at) {
+  event.stopPropagation();
+  s.surface.setPointerCapture(event.pointerId);
+  s.gesture = { kind: "area", start: at, touch: event.pointerType === "touch", startX: event.clientX, startY: event.clientY, bbox: null };
+}
+
+/**
  * Start a press on the layer: a stroke of the Box tool, a handle, a box to move, or empty space.
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @param {PointerEvent} event - the event.
@@ -81,6 +94,10 @@ function onPress(s, event) {
   const handle = touch ? (frame ? pickHandle(frame, event.clientX, event.clientY) : null) : event.target.closest?.("[data-handle]")?.dataset.handle;
   // the box is found by geometry, not by the element on top, so a box inside another one can be reached
   const reachable = s.boxes.filter((box) => !s.hiddenIds.has(box.id));
+  if (event.shiftKey && s.corner === null && boxesUnder(reachable, at).length === 0 && !(s.tool === "box" && s.suggestionAt(at))) {
+    startArea(s, event, at);
+    return;
+  }
   if (s.tool === "box") {
     event.stopPropagation();
     s.surface.setPointerCapture(event.pointerId);
@@ -148,12 +165,15 @@ function onMove(s, event) {
   }
   const dx = at.x - s.gesture.start.x;
   const dy = at.y - s.gesture.start.y;
-  if (s.gesture.kind === "draw") {
+  if (s.gesture.kind === "draw" || s.gesture.kind === "area") {
     s.gesture.bbox = spanned(s.gesture.start, at);
+    s.draft.classList.toggle("is-area", s.gesture.kind === "area");
     s.draft.hidden = false;
     s.draft.style.setProperty("--c", s.currentClass()?.color ?? "#808080");
     place(s.draft, s.gesture.bbox);
-    showReadout(s, s.gesture.bbox);
+    if (s.gesture.kind === "draw") {
+      showReadout(s, s.gesture.bbox);
+    }
   } else if (s.gesture.kind === "move") {
     const { moving } = s.gesture;
     s.gesture.shift = groupShift(moving.map((item) => item.origin), dx, dy);
@@ -189,6 +209,10 @@ function onFinish(s, event) {
     if (event.type !== "pointercancel") {
       toggle(s, done.id);
     }
+    return;
+  }
+  if (done.kind === "area") {
+    finishArea(s, done, moved && event.type !== "pointercancel");
     return;
   }
   if (done.kind === "draw" && event.type !== "pointercancel" && !moved) {
@@ -246,6 +270,22 @@ function onFinish(s, event) {
     return;
   }
   commit(s, s.boxes.map((box) => (box.id === s.selectedId ? { ...box, bbox: done.bbox } : box)), done.kind);
+}
+
+/**
+ * End the area of a selection: the boxes inside it join the selection. Shift and a click without a drag does what it
+ * did before: nothing with the Select tool, the first corner of a box with the Box tool.
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {Object} done - the gesture of the area.
+ * @param {boolean} dragged - true when the pointer went far enough and the stroke was not cancelled.
+ */
+function finishArea(s, done, dragged) {
+  if (dragged && done.bbox !== null) {
+    selectWithin(s, done.bbox);
+  } else if (s.tool === "box") {
+    s.corner = done.start;
+    showCorner(s, s.corner);
+  }
 }
 
 /**

@@ -18,7 +18,8 @@
  * screen pixels is a click. Overlapping boxes follow `box-pick.js`: boxes are drawn largest first, a press takes
  * the selected box when it is under the pointer and else the smallest one there, and a click on the selected box
  * goes on to the next box under the pointer. Shift or Ctrl and a click add a box to the selection or take it out
- * (with either tool), and Ctrl+A selects every box: several selected boxes are dragged, nudged, deleted and given a
+ * (with either tool), Shift and a drag on empty space adds the boxes whole inside the area, and Ctrl+A selects
+ * every box: several selected boxes are dragged, nudged, deleted and given a
  * class together, each time as one change, and show no handles. Every finished change is handed to `onCommit` with the whole new list (the screen
  * keeps the undo history and saves); while dragging only the moved element is restyled, so 100 boxes stay smooth.
  * @module components/boxes/box-editor

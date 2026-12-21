@@ -1,0 +1,1 @@
+- Label: Shift and a drag on empty space selects the boxes inside the area.
