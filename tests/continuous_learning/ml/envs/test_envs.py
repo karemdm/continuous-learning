@@ -238,6 +238,20 @@ def test_the_state_is_written_read_and_extended(tmp_path):
     assert [item.name for item in tmp_path.iterdir()] == ["state.json"]
 
 
+def test_an_older_state_file_is_read_without_a_warning_and_rewritten_once(tmp_path, caplog):
+    (tmp_path / "state.json").write_text('{"extras": ["ml"], "torch_index": "cpu"}', encoding="utf-8")
+    with caplog.at_level("WARNING"):
+        assert read_state(tmp_path) == EnvState(("ml",), "cpu")
+        assert read_state(tmp_path) == EnvState(("ml",), "cpu")
+    assert "damaged_file" not in caplog.text
+    assert json.loads((tmp_path / "state.json").read_text(encoding="utf-8")) == {
+        "format_version": 1,
+        "extras": ["ml"],
+        "torch_index": "cpu",
+    }
+    assert [item.name for item in tmp_path.iterdir()] == ["state.json"]
+
+
 def test_the_state_carries_a_format_version_and_an_older_file_is_still_read(tmp_path):
     write_state(tmp_path, EnvState(("sam",), "cu126"))
     assert json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))["format_version"] == 1

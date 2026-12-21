@@ -299,6 +299,9 @@ def index_url(index: str) -> str | None:
 def read_state(folder: Path) -> EnvState:
     """Read ``state.json`` of the managed environment.
 
+    A file written before it carried a ``format_version`` is read without a warning and rewritten once in
+    the current format.
+
     Args:
         folder: the folder of the environment.
 
@@ -306,17 +309,24 @@ def read_state(folder: Path) -> EnvState:
         The state; an empty one when the file is missing or damaged.
     """
     path = folder / STATE_FILE
-    try:
-        data = read_json(path, STATE_VERSION)
-    except DamagedFile:
-        data = legacy_state(path)
-    except UnsupportedFormatVersion:
-        return EnvState()
+    data = legacy_state(path)
+    legacy = FORMAT_VERSION not in data and ("extras" in data or "torch_index" in data)
+    if not legacy:
+        try:
+            data = read_json(path, STATE_VERSION)
+        except (DamagedFile, UnsupportedFormatVersion):
+            return EnvState()
     try:
         extras = tuple(sorted({str(item) for item in data.get("extras", [])}))
-        return EnvState(extras=extras, torch_index=str(data.get("torch_index", CPU_INDEX)))
+        state = EnvState(extras=extras, torch_index=str(data.get("torch_index", CPU_INDEX)))
     except (AttributeError, TypeError):
         return EnvState()
+    if legacy:
+        try:
+            write_state(folder, state)
+        except OSError:
+            LOGGER.debug("state.json could not be rewritten: %s", path)
+    return state
 
 
 def legacy_state(path: Path) -> JsonObject:
