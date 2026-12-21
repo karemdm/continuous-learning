@@ -3138,7 +3138,6 @@
   "ui.project.labels.person": "Rotuladas por uma pessoa",
   "ui.project.labels.batch": "das quais aceitas em batch, não usadas para aprender",
   "ui.project.labels.suggestions": "Sugestões do modelo",
-  "ui.project.labels.likely_boxes": "Imagens com caixas Prováveis para revisar",
   "ui.project.labels.show_labeled": "Ver rotuladas",
   "ui.project.labels.review": "Revisar",
   "ui.project.labels.show_to_label": "Ver para rotular",
