@@ -57,6 +57,20 @@ def test_a_job_whose_cancel_was_asked_shows_cancelling_from_the_job():
 
 
 @needs_node
+def test_a_file_of_a_project_that_never_had_images_says_nothing_about_images():
+    shown = dom_run(
+        MODULE,
+        CARD
+        + """
+        const result = { name: "Empty", project: "p3", restored: { images: 0, classes: 1 }, skipped: {} };
+        card.update(job({ state: "done", result }));
+        return card.element.querySelector(".archive-no-images") === null;
+        """,
+    )
+    assert shown is True
+
+
+@needs_node
 def test_the_archive_card_reports_what_was_restored_and_skipped_and_a_file_without_images_says_so():
     shown = dom_run(
         MODULE,
