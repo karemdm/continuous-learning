@@ -9,7 +9,7 @@ import { CLICK_PX } from "../label/label-config.js";
 import { TAP_TOUCH_PX, pickHandle, resizeBox } from "./box-geometry.js";
 import { add, commit, select } from "./box-editor-api.js";
 import { minH, minW, place, spanned } from "./box-editor-state.js";
-import { dropStroke, render, showCorner, showReadout } from "./box-editor-view.js";
+import { dropStroke, paintHover, render, showCorner, showReadout } from "./box-editor-view.js";
 
 /**
  * Listen to the pointer on the layer of the boxes.
@@ -97,8 +97,9 @@ function onMove(s, event) {
     const node = event.target.closest?.("[data-box]");
     const id = node ? node.dataset.box : null;
     if (id !== s.hoverId && s.tool !== "box") {
+      const previous = s.hoverId;
       s.hoverId = id;
-      render(s);
+      paintHover(s, previous);
       s.onHover(id);
     }
     return;
@@ -194,8 +195,9 @@ function onFinish(s, event) {
  */
 function onLeave(s) {
   if (s.gesture === null && s.hoverId !== null) {
+    const previous = s.hoverId;
     s.hoverId = null;
-    render(s);
+    paintHover(s, previous);
     s.onHover(null);
   }
 }

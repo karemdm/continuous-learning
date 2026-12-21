@@ -1,0 +1,1 @@
+- The box editor no longer redraws every box when the pointer moves from one box to another: only the two boxes that changed are redrawn, and the chip checks read all positions before writing, so hovering stays smooth on images with hundreds of boxes.
