@@ -169,7 +169,7 @@ def test_running_the_embed_joins_the_job_that_runs_instead_of_queueing_another()
         stubJobs({ id: "j1", state: "running", progress: { done: 1, total: 2 } },
                  { id: "j1", state: "done", progress: { done: 2, total: 2 } });
         const seen = [];
-        const result = await mod.runEmbed("p1", (job) => seen.push(job.id));
+        const result = await mod.runEmbed("p1", new AbortController().signal, (job) => seen.push(job.id));
         return { result, posts: asked.filter((line) => line.startsWith("POST")).length, seen };
         """,
     )
@@ -186,7 +186,7 @@ def test_a_second_block_joins_the_run_of_the_first_and_takes_its_progress():
         + """
         stubJobs({ id: "j1", state: "running", progress: { done: 1, total: 2 } },
                  { id: "j1", state: "done", progress: { done: 2, total: 2 } });
-        const s = { project: { id: "p1" }, embedding: null, embedProgress: null };
+        const s = { project: { id: "p1" }, embedding: null, embedProgress: null, signal: new AbortController().signal };
         let reloads = 0;
         const first = [];
         const second = [];
@@ -214,7 +214,7 @@ def test_a_missing_component_is_named_in_the_block_with_its_install_button_and_n
           if (url === "/api/families") return answer(200, { families });
           return answer(200, { jobs: [] });
         };
-        const s = { project: { id: "p1" }, embedding: null, embedProgress: null };
+        const s = { project: { id: "p1" }, embedding: null, embedProgress: null, signal: new AbortController().signal };
         const block = mod.embedBlock((onProgress) => mod.joinEmbed(s, onProgress, async () => {}), "p1");
         await tick();
         block.querySelector("button.cur-embed").click();
@@ -231,3 +231,26 @@ def test_a_missing_component_is_named_in_the_block_with_its_install_button_and_n
         "alert": True,
         "toasts": 0,
     }
+
+
+@needs_node
+def test_leaving_the_screen_stops_the_wait_for_the_embed_job_and_does_not_read_the_tab_again():
+    shown = dom_run(
+        MODULE,
+        FETCH
+        + """
+        stubJobs({ id: "j1", state: "running", progress: { done: 1, total: 2 } },
+                 { id: "j1", state: "running", progress: { done: 1, total: 2 } });
+        const controller = new AbortController();
+        const s = { project: { id: "p1" }, embedding: null, embedProgress: null, signal: controller.signal };
+        let reloads = 0;
+        const run = mod.joinEmbed(s, () => {}, async () => { reloads += 1; });
+        await tick();
+        controller.abort();
+        await run;
+        const polls = asked.filter((line) => line.startsWith("GET /api/jobs/j1")).length;
+        await new Promise((done) => setTimeout(done, 1200));
+        return { reloads, later: asked.filter((line) => line.startsWith("GET /api/jobs/j1")).length - polls };
+        """,
+    )
+    assert shown == {"reloads": 0, "later": 0}
