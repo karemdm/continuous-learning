@@ -158,8 +158,9 @@ async function read(n) {
 /**
  * Write the note typed in the box, about the selected shape or else the image.
  * @param {Object} n - the notes.
+ * @param {boolean} [leave] - give the keys back to the image once written (Enter), else stay in the box (Add).
  */
-async function add(n) {
+async function add(n, leave = false) {
   if (!n.image) {
     return;
   }
@@ -168,7 +169,11 @@ async function add(n) {
     await api(notesUrl(n), { method: "POST", body, quiet: true });
     n.input.value = "";
     await read(n);
-    n.input.focus();
+    if (leave) {
+      n.onLeave();
+    } else {
+      n.input.focus();
+    }
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
@@ -197,6 +202,22 @@ async function resolve(n, note, resolved) {
 }
 
 /**
+ * The keys of the box of a note: Enter adds the note and gives the keys back to the image, Esc leaves the box.
+ * @param {Object} n - the notes.
+ * @param {KeyboardEvent} event - the key.
+ */
+function onNoteKey(n, event) {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    add(n, true);
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    n.onLeave();
+  }
+}
+
+/**
  * Build the parts of the tab: the notes of the image, the box to write one, the resolved ones and those of the job.
  * @param {Object} n - the notes.
  */
@@ -206,12 +227,7 @@ function build(n) {
   n.empty = el("p", { class: "muted note-empty" });
   n.label = el("label", { class: "field-label", for: "label-note-text" });
   n.input = el("input", { type: "text", class: "input notes-input", id: "label-note-text", maxlength: String(NOTE_MAX), autocomplete: "off" });
-  n.input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      add(n);
-    }
-  });
+  n.input.addEventListener("keydown", (event) => onNoteKey(n, event));
   n.addText = el("span");
   const addButton = el("button", { type: "button", class: "btn btn-secondary btn-sm note-add" }, icon("plus"), n.addText);
   addButton.addEventListener("click", () => add(n));
@@ -248,13 +264,14 @@ function none() {
  * @param {Function} options.onOpen - shows the Notes tab.
  * @param {Function} options.onOpenImage - opens an image of the list by its id; false when the list does not hold it.
  * @param {Function} [options.onCount] - gets the number of open notes of the image after each read.
+ * @param {Function} [options.onLeave] - gives the keys back to the image (Enter wrote the note, or Esc in the box).
  * @returns {{element: HTMLElement, button: HTMLElement, show: Function, focus: Function, open: Function, refresh: Function, count: Function}}
  *   the notes: `element` is the panel of the tab, `button` the Note button for the head of the image, `show(image)`
  *   reads the notes of a new image, `open()` shows the tab with the focus in the box, `refresh()` draws the texts again
  *   and `count()` gives the open notes of the image.
  */
-export function createLabelNotes({ projectId, type, scope, selected = null, describeShape = null, onOpen, onOpenImage, onCount = null }) {
-  const n = { projectId, type, scope, selected: selected ?? none, describeShape: describeShape ?? none, onOpenImage, onCount: onCount ?? none, image: null, notes: [], others: [], key: "Shift + T" };
+export function createLabelNotes({ projectId, type, scope, selected = null, describeShape = null, onOpen, onOpenImage, onCount = null, onLeave = null }) {
+  const n = { projectId, type, scope, selected: selected ?? none, describeShape: describeShape ?? none, onOpenImage, onCount: onCount ?? none, onLeave: onLeave ?? none, image: null, notes: [], others: [], key: "Shift + T" };
   build(n);
   n.button.addEventListener("click", () => openNotes(n, onOpen));
   paint(n);
@@ -327,6 +344,7 @@ export function labelNotes(s, badge, shapes = {}) {
     onOpen: () => s.tabs.show("notes"),
     onOpenImage: (id) => openImage(s, id),
     onCount: () => s.tabs?.refresh(),
+    onLeave: () => s.canvas.element.focus({ preventScroll: true }),
   });
   badge.after(notes.button);
   return notes;

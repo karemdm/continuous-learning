@@ -1,0 +1,1 @@
+- On the Label screen, Escape in the class search and Escape or Enter in the note box give the keys back to the image in one press.

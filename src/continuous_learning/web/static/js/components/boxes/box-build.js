@@ -329,6 +329,7 @@ export function buildPanels(s) {
     createHint: "ui.boxes.picker.create_hint",
     describe: (item, count, place) => [s.say("ui.boxes.class.draw", { name: item.name }), t("ui.picker.images", { count }), place < 9 ? t("ui.label.class.key", { key: place + 1 }) : null].filter(Boolean).join(", "),
     onPick: (item) => chooseClass(s, item),
+    onEscape: () => s.canvas.element.focus({ preventScroll: true }),  // the keys go back to the image
     onCreate: (name) => createClass(s, name),
   });
   s.q("#label-picker-host").append(s.picker.element);

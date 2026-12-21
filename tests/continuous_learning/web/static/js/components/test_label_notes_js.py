@@ -15,7 +15,8 @@ globalThis.fetch = async (url, init = {}) => {
 };
 const settle = async () => { for (let i = 0; i < 10; i += 1) await tick(); };
 const tabs = [];
-const s = { project: { id: "p1", type: "detection" }, scope: { task: 3, job: 2 }, tabs: { show: (tab) => tabs.push(tab), refresh() {} },
+const focused = [];  // the image takes the keys back
+const s = { project: { id: "p1", type: "detection" }, scope: { task: 3, job: 2 }, canvas: { element: { focus: () => focused.push(true) } }, tabs: { show: (tab) => tabs.push(tab), refresh() {} },
   queue: { current: () => ({ id: "i1" }), indexOfId: () => -1, select() {} } };
 const head = document.createElement("div");
 const badge = document.createElement("span");
@@ -94,3 +95,24 @@ def test_both_label_screens_have_the_note_button_the_tab_and_shift_t():
 def test_the_new_note_field_takes_the_whole_width_of_the_panel():
     # beside the Add button it was about 100 px wide and cut its own placeholder
     assert ".note-form .input { flex: 1 1 100%;" in read_static("css", "flags.css")
+
+
+@needs_node
+def test_enter_and_escape_in_the_note_box_give_the_keys_back_to_the_image():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        s.notes.show({ id: "i1" });
+        await settle();
+        const input = s.notes.element.querySelector(".notes-input");
+        const key = (name) => input.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: name }));
+        input.value = "check the label";
+        key("Enter");
+        await settle();
+        const written = focused.length;
+        key("Escape");
+        return [written, focused.length];
+        """,
+    )
+    assert shown == [1, 2]
