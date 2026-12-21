@@ -152,10 +152,25 @@ def test_serve_rejects_an_invalid_port(served, capsys, port):
     assert served == []
 
 
-def test_serve_host_option_listens_on_all_interfaces_for_a_container(served):
+def test_serve_host_option_listens_on_all_interfaces_for_a_container(served, monkeypatch, caplog):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_CONTAINER", "1")
     assert main(["serve", "--host", "0.0.0.0"]) == 0
     assert served[-1]["host"] == "0.0.0.0"
     assert served[-1]["app"].state.settings.host == "127.0.0.1"  # the guard still accepts only loopback names
+    assert cli.OPEN_HOST_WARNING in caplog.text
+
+
+@pytest.mark.parametrize("flag", [None, "0", ""])
+def test_serve_refuses_all_interfaces_outside_the_container(served, monkeypatch, capsys, flag):
+    if flag is None:
+        monkeypatch.delenv("CONTINUOUS_LEARNING_CONTAINER", raising=False)
+    else:
+        monkeypatch.setenv("CONTINUOUS_LEARNING_CONTAINER", flag)
+    with pytest.raises(SystemExit) as exit_info:
+        main(["serve", "--host", "0.0.0.0"])
+    assert exit_info.value.code == 2
+    assert "CONTINUOUS_LEARNING_CONTAINER=1" in capsys.readouterr().err
+    assert served == []
 
 
 @pytest.mark.parametrize("host", ["192.168.0.10", "::", "localhost"])

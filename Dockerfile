@@ -29,11 +29,13 @@ RUN useradd --create-home --uid 1000 app \
 USER app
 ENV CONTINUOUS_LEARNING_HOME=/data \
     CONTINUOUS_LEARNING_PORT=8095 \
+    CONTINUOUS_LEARNING_CONTAINER=1 \
     PYTHONUNBUFFERED=1
 VOLUME ["/data"]
 EXPOSE 8095
-# the guard of the server accepts only the Host names 127.0.0.1 and localhost with its own port: publish the
-# port on the same number of the loopback of the host (compose.yaml does)
+# the guard of the server accepts only the Host names 127.0.0.1 and localhost with its own port, and the API has
+# no authentication: publish the port on the same number of the loopback of the host only (compose.yaml does;
+# by hand: docker run -p 127.0.0.1:8095:8095 ...)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['CONTINUOUS_LEARNING_PORT'] + '/api/health', timeout=4)"
 ENTRYPOINT ["continuous-learning"]

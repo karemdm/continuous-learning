@@ -1,6 +1,7 @@
 """Command line: ``continuous-learning`` (also ``cl``)."""
 
 import argparse
+import logging
 import os
 import sys
 import threading
@@ -24,7 +25,7 @@ from continuous_learning.cli_api import (
     versions_cmd,
 )
 from continuous_learning.cli_api.runner import home_option, port_option
-from continuous_learning.core.config import DEFAULT_HOST, ENV_HOME, load_settings
+from continuous_learning.core.config import DEFAULT_HOST, ENV_CONTAINER, ENV_HOME, TRUE_TEXTS, load_settings
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.logs import LEVELS, setup_logging
 from continuous_learning.core.storage import JsonObject
@@ -47,6 +48,15 @@ GRACEFUL_SECONDS = 10  # on stop, the most time the open connections of a browse
 MAX_BENCH_IMAGES = 100_000
 ALL_INTERFACES = "0.0.0.0"  # only inside a container, whose port the host maps to its own loopback
 BIND_HOSTS: tuple[str, ...] = (DEFAULT_HOST, ALL_INTERFACES)
+OPEN_HOST_REFUSED = (
+    f"--host {ALL_INTERFACES} is accepted only inside the Docker image ({ENV_CONTAINER}=1): the API has no"
+    " authentication, so any computer of the network could use it"
+)
+OPEN_HOST_WARNING = (
+    "Listening on all interfaces of the container: the API has no authentication, publish its port on"
+    " 127.0.0.1 of the host only (as compose.yaml does)"
+)
+LOGGER = logging.getLogger(__name__)
 HOME_HELP = "data folder for this run (default: ~/.continuous-learning or CONTINUOUS_LEARNING_HOME)"
 
 
@@ -70,7 +80,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--host",
         choices=BIND_HOSTS,
         default=DEFAULT_HOST,
-        help=f"address to listen on (default: {DEFAULT_HOST}; {ALL_INTERFACES} only inside a container)",
+        help=(
+            f"address to listen on (default: {DEFAULT_HOST}); {ALL_INTERFACES} is refused unless"
+            f" {ENV_CONTAINER}=1, which only the Docker image sets"
+        ),
     )
     serve.add_argument("--home", type=home_option, default=None, help=HOME_HELP)
     serve.add_argument("--open", dest="open_browser", action="store_true", help="open the browser when ready")
@@ -163,6 +176,8 @@ def serve(
         print(error.translate(settings.language), file=sys.stderr)
         return 1
     setup_logging(settings.workspace, settings.log_level)
+    if bind == ALL_INTERFACES:
+        LOGGER.warning(OPEN_HOST_WARNING)
     url = f"http://{settings.host}:{settings.port}"
     if open_browser:
         opener = threading.Timer(OPEN_DELAY, webbrowser.open, args=(url,))
@@ -300,6 +315,15 @@ def utf8_output() -> None:
             reconfigure(encoding="utf-8")
 
 
+def in_container() -> bool:
+    """Tell whether the server runs inside the Docker image, the only place it may listen on all interfaces.
+
+    Returns:
+        True when ``CONTINUOUS_LEARNING_CONTAINER`` is set to a true value (``1``, ``true``, ``yes``, ``on``).
+    """
+    return os.environ.get(ENV_CONTAINER, "").strip().lower() in TRUE_TEXTS
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point.
 
@@ -314,6 +338,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     apply_home(args)
     if args.command == "serve":
+        if args.host == ALL_INTERFACES and not in_container():
+            parser.error(OPEN_HOST_REFUSED)
         return serve(args.port, args.open_browser, args.log_level, args.host)
     if args.command == "bench":
         return bench(args)
