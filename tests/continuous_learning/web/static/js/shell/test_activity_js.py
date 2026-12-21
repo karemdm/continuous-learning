@@ -226,12 +226,13 @@ def test_every_row_opens_where_its_job_shows_whatever_its_state():
         const of = (kind, state = "done", project = "p0001") => mod.jobHref({ id: "j9", kind, project, state });
         return [of("ml_train"), of("learn_and_suggest"), of("ml_measure"), of("ml_train", "running"), of("ml_train", "done", null), of("unknown"),
           of("ml_embed"), of("curation_map", "queued"), of("ml_install_extra", "done", null), of("ml_export_model"),
-          mod.jobHref({ id: "j9", kind: "import_project", project: null, state: "done", result: { project: "p0007" } })];
+          mod.jobHref({ id: "j9", kind: "import_project", project: null, state: "done", result: { project: "p0007" } }),
+          mod.jobHref({ id: "j9", kind: "ml_export_model", project: "p0001", state: "done", params: { model: 3 } })];
         """,
     )
     assert shown == [
         "#/p/p0001/models/runs?run=j9",
-        "#/p/p0001/models/runs",
+        "#/p/p0001/models/runs?run=j9",  # a learn opens its own run, not the latest
         "#/p/p0001/evaluate",
         "#/p/p0001/models/runs?run=j9",  # a running training opens its run too
         None,
@@ -241,6 +242,7 @@ def test_every_row_opens_where_its_job_shows_whatever_its_state():
         "#/settings/components",  # a job of the application
         "#/p/p0001/models/versions",
         "#/p/p0007/overview",  # the project the import made
+        "#/p/p0001/models/versions?version=3",  # an export of a model opens the version it exports
     ]
 
 
@@ -252,10 +254,13 @@ def test_a_finished_export_says_how_many_images_it_wrote_and_where():
         const row = ended("export_dataset", { folder: "/out/coco", counts: { images: 126 } });
         const archive = ended("export_project", { file: "Parts.zip" });
         const said = (node) => node.querySelectorAll(".activity-phase").map((span) => [span.textContent, span.title]);
-        return [said(row)[0], said(archive)[0][0]];
+        const model = mod.jobRow({ id: "j8", kind: "ml_export_model", project: "p0001", state: "running",
+          params: { model: 3 } });
+        return [said(row)[0], said(archive)[0][0], said(model).map((pair) => pair[0])];
         """,
     )
-    assert shown == [["ui.activity.result.exported", "/out/coco"], "ui.activity.result.file"]
+    assert shown[:2] == [["ui.activity.result.exported", "/out/coco"], "ui.activity.result.file"]
+    assert "ui.activity.result.version" in shown[2]
 
 
 def test_every_state_and_filter_of_the_activity_has_a_text_in_both_languages():

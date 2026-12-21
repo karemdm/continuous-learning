@@ -200,8 +200,11 @@ function mountModels(root, project, data, signal, restart) {
   const saved = asked ?? readSetting(TAB_KEY + project.id, "train");
   tabs.select(TABS.includes(saved) ? saved : "train");
   const deepRun = readQuery(window.location.hash).run ?? null;  // #/p/<id>/models?run=<job> opens that run
+  const deepVersion = Number(readQuery(window.location.hash).version ?? 0);  // #/p/<id>/models?version=<n> opens it
   if (deepRun) {
     tabs.select("runs");
+  } else if (deepVersion > 0) {
+    tabs.select("versions");
   }
   opening = false;
   feed.refresh().then(() => {
@@ -210,6 +213,8 @@ function mountModels(root, project, data, signal, restart) {
     versions.repaint();
     if (deepRun) {
       runs.open(deepRun);
+    } else if (deepVersion > 0) {
+      versions.open(deepVersion);
     }
   });
   // a training that was started before this page was drawn (a reload, or a visit to another screen) keeps its card,
