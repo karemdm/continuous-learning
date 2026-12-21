@@ -323,6 +323,26 @@ def test_an_answer_for_an_image_that_left_the_screen_is_dropped():
 
 
 @needs_node
+def test_the_job_queued_for_an_image_that_left_the_screen_is_stopped():
+    found = run("""
+    const s = await build();
+    s.imageId = "i1";
+    const answers = [];
+    s.service.prepare = () => new Promise((done) => { answers.push(done); });
+    const first = mod.prepare(s, false);
+    s.imageId = "i2";
+    answers[0]({ ready: { i1: false }, job: { id: "j1", state: "queued", params: { images: "i1" } } });
+    await first;
+    const second = mod.prepare(s, false);
+    s.imageId = "i3";
+    answers[1]({ ready: { i2: false }, job: { id: "j2", state: "queued", params: { images: "i2,i3" } } });
+    await second;
+    return [log.cancels, s.job];
+    """)
+    assert found == [["j1"], None]
+
+
+@needs_node
 def test_cancel_job_stops_the_encoder_and_goes_back_to_idle_keeping_the_points():
     found = run("""
     const s = await build();

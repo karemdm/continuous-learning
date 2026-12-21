@@ -190,6 +190,23 @@ def test_a_new_image_resets_the_prompts_the_job_and_the_failure_and_prepares_it(
 
 
 @needs_node
+def test_leaving_an_image_stops_its_encoder_unless_it_also_encodes_the_new_image():
+    found = run("""
+    const s = ready(await build({}, "select"));
+    const api = mod.samStateApi(s);
+    s.job = { id: "j1", state: "queued", params: { images: "i1" } };
+    api.setImage("i0", null);
+    s.job = { id: "j2", state: "running", params: { images: "i0,i5" } };
+    api.setImage("i5", null);
+    s.job = { id: "j3", state: "done", params: { images: "i5" } };
+    api.setImage("i6", null);
+    await settle();
+    return log.cancels;
+    """)
+    assert found == ["j1"]
+
+
+@needs_node
 def test_an_image_whose_encoding_is_cached_is_ready_at_once_and_an_unknown_one_is_idle():
     found = run("""
     const s = await build({}, "select");
