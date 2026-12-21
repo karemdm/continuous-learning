@@ -14,6 +14,7 @@ from continuous_learning.core.errors_labels import (
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable, TypeNotFound
 from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes import store as store_module
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
     HUMAN,
@@ -130,6 +131,27 @@ def test_the_box_dataset_reads_the_support_and_refuses_a_type_of_classes(labels,
     assert [line["complete"] for line in opted] == [True, True]
     with pytest.raises(TypeNotAvailable):
         labels.box_dataset(pid, annotation_type="classification")
+
+
+def test_the_box_dataset_reads_again_only_the_labels_written_since_the_last_call(
+    labels, boxes_project, monkeypatch
+):
+    pid, ids = boxes_project
+    for image in ids[:3]:
+        labels.set_boxes(pid, image, [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    labels.box_dataset(pid)
+    read = []
+    real = store_module.read_json
+    monkeypatch.setattr(
+        store_module, "read_json", lambda path, *args, **kw: read.append(path) or real(path, *args, **kw)
+    )
+    assert len(labels.box_dataset(pid)) == 3
+    assert read == []
+    labels.set_boxes(pid, ids[1], [box("c003", [0.1, 0.1, 0.5, 0.5])], 1, complete=True)
+    read.clear()
+    view = labels.box_dataset(pid)
+    assert read == [labels.path_of(pid, ids[1])]
+    assert [line["objects"][0]["class"] for line in view] == ["c002", "c003", "c002"]
 
 
 def test_imported_boxes_keep_or_replace_what_the_image_has(labels, boxes_project):
