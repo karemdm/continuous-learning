@@ -1,5 +1,5 @@
 /**
- * Dates in the language of the interface.
+ * Dates, times and numbers in the language of the interface.
  * @module shell/format
  */
 
@@ -62,12 +62,22 @@ export function formatDecimal(value, digits = 2) {
 }
 
 /**
- * Format a share as a whole percentage.
+ * Format a share as a percentage, whole by default.
  * @param {number} fraction - a number from 0 to 1.
- * @returns {string} for example "30%" (the sign and spacing follow the language).
+ * @param {number} [digits=0] - the most decimals to keep (a tenth: 1).
+ * @returns {string} for example "30%" or, with one digit, "99.5%" (the sign and spacing follow the language).
  */
-export function formatPercent(fraction) {
-  return new Intl.NumberFormat(currentLocale(), { style: "percent", maximumFractionDigits: 0 }).format(fraction);
+export function formatPercent(fraction, digits = 0) {
+  return new Intl.NumberFormat(currentLocale(), { style: "percent", maximumFractionDigits: digits }).format(fraction);
+}
+
+/**
+ * Format the time of day of a moment in the language of the interface.
+ * @param {Date} [moment] - the moment (now by default).
+ * @returns {string} for example "11:03 AM" in en and "11:03" in pt.
+ */
+export function formatTime(moment = new Date()) {
+  return new Intl.DateTimeFormat(currentLocale(), { timeStyle: "medium" }).format(moment);
 }
 
 /**

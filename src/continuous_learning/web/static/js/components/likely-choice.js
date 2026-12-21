@@ -9,7 +9,7 @@
 
 import { el } from "../shell/dom.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
-import { currentLocale, t } from "../shell/i18n.js";
+import { t } from "../shell/i18n.js";
 import { projectHref } from "../shell/routes.js";
 
 /**
@@ -27,7 +27,7 @@ export function percentDown(share) {
  * @returns {string} for example "95%" or "99.5%".
  */
 export function targetPercent(share) {
-  return new Intl.NumberFormat(currentLocale(), { style: "percent", maximumFractionDigits: 1 }).format(share);
+  return formatPercent(share, 1);
 }
 
 /**

@@ -15,7 +15,7 @@ import { api } from "../shell/api.js";
 import { cancelJob } from "../shell/poll.js";
 import { el, reducedMotion } from "../shell/dom.js";
 import { bestEpoch, findVariant, localized, nameWithSize } from "../shell/families.js";
-import { formatDate, formatDay, formatDecimal, formatNumber } from "../shell/format.js";
+import { formatDate, formatDay, formatDecimal, formatNumber, formatTime } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { suggestionsLine } from "../shell/measure.js";
@@ -416,7 +416,7 @@ async function cleared(s) {
 function onFeed(s) {
   s.loaded = true;
   if (!s.feed.error?.()) {
-    s.readAt = new Date().toLocaleTimeString();
+    s.readAt = formatTime();
   }
   paint(s);
 }

@@ -193,7 +193,6 @@ function paintEnded(s, job) {
 
 /**
  * Pick the title of a running job.
- * @param {Object} s - the state of the card.
  * @param {Object} job - the job.
  * @returns {string} the translated title.
  */

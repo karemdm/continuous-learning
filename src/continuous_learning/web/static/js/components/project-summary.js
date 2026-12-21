@@ -89,6 +89,7 @@ export function pickNextStep({ classes, images, labeled, references = 0, toRevie
  * @param {string} label - what it counts.
  * @param {string} value - the number, already formatted.
  * @param {HTMLElement|null} [bar] - a progress bar under the number.
+ * @param {string|null} [note] - a small muted note after the number.
  * @returns {HTMLElement} the tile (a `<div>` with a `dt` and a `dd`, to sit in a `dl`).
  */
 function metric(label, value, bar = null, note = null) {

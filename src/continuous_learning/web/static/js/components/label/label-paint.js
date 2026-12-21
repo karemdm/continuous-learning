@@ -254,6 +254,7 @@ function paintHeld(s, image) {
 /**
  * The `onclick` callback of `paintHeld`.
  * @param {Object} s - the state of the screen.
+ * @param {Object} image - the image whose held suggestion is shown.
  */
 function paintHeldOnclick(s, image) {
   s.revealed.add(image.id); loadSuggestion(s, image); paintCurrent(s);

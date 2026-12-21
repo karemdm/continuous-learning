@@ -93,3 +93,20 @@ def test_a_date_that_cannot_be_read_stays_as_it_was_and_a_name_of_a_format_is_th
     )
     assert shown["raw"] == ["soon", "soon"] and "2026" in shown["day"]
     assert shown["formats"] == ["Pascal VOC", "LabelMe", "PNG", "COCO", ""]
+
+
+@needs_node
+def test_a_time_of_day_and_a_percentage_with_a_tenth_follow_the_language_of_the_interface():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const moment = new Date(2026, 10, 28, 15, 4, 5);
+        await i18n.setLanguage("en", false);
+        const en = [mod.formatTime(moment), mod.formatPercent(0.995, 1), mod.formatPercent(0.995)];
+        await i18n.setLanguage("pt", false);
+        return { en, pt: [mod.formatTime(moment), mod.formatPercent(0.995, 1)] };
+        """,
+    )
+    assert shown["en"][0].startswith("3:04:05") and shown["en"][1:] == ["99.5%", "100%"]
+    assert shown["pt"][0] == "15:04:05" and shown["pt"][1].startswith("99,5")

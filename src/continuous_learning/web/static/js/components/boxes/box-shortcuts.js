@@ -175,7 +175,6 @@ function escapeKey(s) {
 
 /**
  * Tell whether a key is a plain Enter that the screen may take (a focused button, link or summary keeps its own).
- * @param {Object} s - the state of the screen (`createState`).
  * @param {KeyboardEvent} event - the key.
  * @returns {boolean} true for Enter or the Enter of the keypad outside a button.
  */
