@@ -1,0 +1,1 @@
+- A project id in a URL must have the form of a project id (`p0001`); any other spelling, such as a path with backslashes, answers project not found instead of reaching a project under another name.
