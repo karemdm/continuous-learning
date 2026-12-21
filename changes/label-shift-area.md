@@ -1,0 +1,1 @@
+- Shift + drag draws the selection area wherever it starts, on a box or a shape too, so area selection works on dense images; Shift + click still adds or takes out the box or shape under the pointer.

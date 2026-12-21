@@ -97,10 +97,11 @@ function onPointerDown(s, event) {
   }
   const under = shapesUnder(visible(s), { x: point[0], y: point[1] }, (shape, at) => covers(s, shape, at));
   const target = event.altKey ? clickTarget(under, s.selectedId) : pressTarget(under, s.selectedId);
-  if (event.shiftKey && under.length === 0 && s.tool === "select") {
+  if (event.shiftKey && s.tool === "select") {
+    // the area starts on a shape too (on a dense image every point is in one); a click without a drag toggles it
     event.stopPropagation();
     s.surface.setPointerCapture(event.pointerId);
-    s.gesture = { kind: "area", start: point, touch, startX: event.clientX, startY: event.clientY, area: null };
+    s.gesture = { kind: "area", start: point, under, touch, startX: event.clientX, startY: event.clientY, area: null };
     return;
   }
   if (addsToSelection(event) && under.length > 0) {
@@ -214,8 +215,10 @@ function onPointerEnd(s, event) {
   const moved = Math.hypot(event.clientX - done.startX, event.clientY - done.startY) >= (done.touch ? TAP_TOUCH_PX : CLICK_PX);
   if (done.kind === "area") {
     s.areaMark.hidden = true;
-    if (!cancelled && done.area !== null) {
+    if (!cancelled && moved && done.area !== null) {
       selectWithin(s, done.area);  // the shapes whole inside the area join the selection
+    } else if (!cancelled && done.under.length > 0) {
+      toggle(s, done.under[0]);  // Shift and a click: the shape goes in or out of the selection
     }
     return;
   }
