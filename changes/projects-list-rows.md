@@ -1,0 +1,1 @@
+- The projects list shows "No images yet" for an empty project, keeps the id under the name and no longer squeezes the table for a long name.

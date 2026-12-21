@@ -31,11 +31,14 @@ export function labeledCount(project) {
 /**
  * Tell how much of a project is labeled, in the words of Data and Overview (`labeledSummary`).
  * @param {Object} project - the project, with `images` (null when the count could not be read) and `references`.
- * @returns {string} for example "20 of 92 labeled (22%) · 40 kept to measure", or "–" when it is unknown.
+ * @returns {string} for example "20 of 92 labeled (22%) · 40 kept to measure", "No images yet" or "–" when unknown.
  */
 function labeledText(project) {
   if (project.images === null || project.images === undefined) {
     return "–";
+  }
+  if (project.images === 0) {
+    return t("ui.projects.no_images_yet");
   }
   return labeledSummary(project.images, labeledCount(project), project.references ?? 0);
 }
@@ -46,6 +49,9 @@ function labeledText(project) {
  * @returns {string} for example "132 images · 20 of 92 labeled (22%) · 40 kept to measure".
  */
 function tileMeta(project) {
+  if (project.images === 0) {
+    return t("ui.projects.no_images_yet");
+  }
   const images = project.images === null || project.images === undefined ? "–" : formatNumber(project.images);
   return t("ui.projects.tile_meta_split", { count: project.images ?? 0, images, summary: labeledText(project) });
 }
