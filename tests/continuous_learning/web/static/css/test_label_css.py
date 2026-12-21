@@ -63,7 +63,7 @@ def test_below_900_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_ca
         "body[data-workspace] .page { overflow-y: auto; }" in block
     )  # the page scrolls, the image is not squeezed
     assert (
-        ".label-work { min-block-size: var(--picture-min); }" in css
+        ".label-work { min-block-size: var(--picture-min); contain: size; }" in css
     )  # the floor of every width from 768 px
 
 
@@ -404,13 +404,16 @@ def test_the_tag_filter_shares_the_line_of_the_class_filter_and_add_class_is_cen
 def test_the_picture_of_label_never_shrinks_under_its_floor_on_a_short_window():
     """A zoomed page or a short window collapsed the picture to a strip.
 
-    The picture keeps max(320 px, 60% of the window) and the page scrolls when the rows around it do not fit.
+    The picture keeps max(240 px, 36% of the window) and the page scrolls when the rows around it do not fit; the
+    floor is one for every type and for Check labels, low enough to keep the bottom bar in a 1366 x 768 window.
     """
     css = read_label_css()
     pixels, percent = picture_floor(css)
-    assert pixels >= 320 and percent >= 60
+    assert pixels >= 240 and percent >= 36
+    assert css.count("--picture-min: max(") == 1
     work = css_rules(css, ".label-work")
     assert any("min-block-size: var(--picture-min)" in body for body in work)
+    assert any("contain: size" in body for body in work)  # a tall tool rail does not push the bottom bar down
     # no later rule of the wide layouts lowers the floor (a phone has its own image row of 46% of the screen)
     wide = css[css.index("--picture-min") : css.index("/* ---------- narrower screens")]
     assert all("min-block-size: 0" not in body for body in css_rules(wide, ".label-work"))
@@ -420,6 +423,16 @@ def test_the_picture_of_label_never_shrinks_under_its_floor_on_a_short_window():
     assert ".label-classes { contain: size; }" in css
     page = [body for body in css_rules(css, "body[data-workspace] .page") if "overflow" in body]
     assert page and all("overflow-y: auto" in body for body in page)
+
+
+def test_the_notes_and_the_geometry_warning_float_over_the_image_so_the_frame_keeps_its_size():
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    canvas = page[page.index('<div class="label-canvas" id="label-canvas">') :][:300]
+    assert '<div class="label-bars" id="label-bars"><p class="label-note" id="label-note"' in canvas
+    css = read_label_css()
+    bars = css_rules(css, ".label-bars")[0]
+    assert "position: absolute;" in bars and "pointer-events: none;" in bars
+    assert ".label-bars > * { pointer-events: auto;" in css
 
 
 def test_the_image_number_field_is_never_narrower_than_a_touch_target():

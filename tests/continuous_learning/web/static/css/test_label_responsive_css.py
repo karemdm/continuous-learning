@@ -27,23 +27,6 @@ def test_copy_previous_and_its_arrow_read_as_one_control():
     assert "#label-copy-split, #label-clear) { order: 3; }" in css
 
 
-def test_the_shapes_editor_lowers_the_picture_floor_so_the_image_bar_fits():
-    """Polygons and masks have a row of tools over the picture: their floor is lower, so 1440 x 900 fits."""
-    css = read_static("css", "label-responsive.css")
-    shapes = ".label-app:has(.label-stage > .poly-options) { --picture-min: max(320px, 52dvh); }"
-    assert shapes in css
-    assert css.index(".label-app { --picture-min: max(320px, 60dvh); }") < css.index(shapes)
-
-
-def test_check_labels_lowers_the_picture_floor_so_the_bottom_bar_stays_in_the_window():
-    css = read_static("css", "label-responsive.css")
-    checking = ".label-app:has(.label-check:not([hidden]))"
-    assert checking + " { --picture-min: max(300px, 44dvh); }" in css  # the bar stays in a 1366 x 768 window
-    both = checking + ":has(.label-stage > .poly-options) {\n  --picture-min: max(300px, 40dvh);\n}"
-    assert both in css
-    assert css.index(".label-app:has(.label-stage > .poly-options)") < css.index(checking)
-
-
 def test_a_phone_folds_the_label_header_and_docks_the_classes_above_the_bottom_bar():
     """Under 768 px the header is one row with a ⋯, and the class buttons stay above the bottom bar."""
     css = read_static("css", "label-responsive.css")

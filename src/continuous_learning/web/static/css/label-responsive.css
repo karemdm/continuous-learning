@@ -5,17 +5,11 @@
 
 /* ---------- fit the window (768 and up): the page fills the window and the panels scroll ---------- */
 
-/* the picture is the main thing on Label: it keeps a floor of height (60% of the window, never under 320 px). When the
-   rows around it do not fit (a short window, a zoomed page), the page scrolls instead: the picture never shrinks to a
-   strip. Each block grows to fill the window (flex 1 0 auto) and never below its content */
-.label-app { --picture-min: max(320px, 60dvh); }
-/* polygons and masks add the row of their tools over the picture: a lower floor keeps the image bar in the window */
-.label-app:has(.label-stage > .poly-options) { --picture-min: max(320px, 52dvh); }
-/* Check labels adds its bar over the picture: a lower floor keeps the bottom bar in a 1366 x 768 window */
-.label-app:has(.label-check:not([hidden])) { --picture-min: max(300px, 44dvh); }
-.label-app:has(.label-check:not([hidden])):has(.label-stage > .poly-options) {
-  --picture-min: max(300px, 40dvh);
-}
+/* the picture is the main thing on Label: it takes the height the other rows leave, and keeps a floor (36% of the
+   window, never under 240 px) so a short window or a zoomed page scrolls instead of squeezing it to a strip. The
+   floor is low enough for every type, with Check labels on, to keep the bottom bar in a 1366 x 768 window. Each
+   block grows to fill the window (flex 1 0 auto) and never below its content */
+.label-app { --picture-min: max(240px, 36dvh); }
 @media (min-width: 768px) {
   body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh; min-block-size: 0; grid-template-rows: minmax(0, 1fr); }
   body[data-workspace] .content { min-block-size: 0; }
@@ -64,7 +58,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
 @media (min-width: 900px) and (max-width: 1099px) {
   .label-layout { grid-template-columns: minmax(0, 1fr) 15rem; }
   .label-layout[data-queue="open"] { grid-template-columns: 10rem minmax(0, 1fr) 15rem; }
-  .label-app { --picture-min: max(280px, 44dvh); }
 }
 
 .label-head-more { display: none; }  /* the ⋯ of the header exists on a phone only */
@@ -99,7 +92,6 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
      tabs under it, so it scrolls away with the page and the Classes, Boxes, Shapes and Info tabs stay in reach; only
      the classes of the whole image, docked above the bottom bar, keep the image in view */
   .label-app:not([data-kind="classes"]) .label-stage { position: static; }
-  .label-note { grid-row: 1; margin-block-end: var(--space-2); }
   .label-note .btn { min-block-size: var(--hit-min); }  /* Close and Keep copy are touch targets */
   .label-stage-head { grid-row: 2; justify-self: stretch; justify-content: space-between; margin: 0 0 var(--space-1); padding: 0; }  /* a line above the image, never over it */
   .label-current { grid-row: 3; margin: 0 0 var(--space-2); justify-self: stretch; }  /* the state strip is a row above the image, never over it */

@@ -286,11 +286,25 @@
   font-weight: var(--weight-medium);
 }
 .label-note[hidden] { display: none; }
+/* the notes and the geometry warning float over the top edge of the image instead of taking a row: the frame keeps
+   its size from one image to the next; the empty space between them lets the pointer through to the image */
+.label-bars {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: var(--space-2);
+  inset-inline: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+.label-bars > * { pointer-events: auto; box-shadow: var(--elev-2); }
 
 /* the image takes everything that is left: the rail on its left, the panels of the tune and its badge over it */
 .label-work { position: relative; flex: 1; min-block-size: 0; display: flex; gap: var(--space-2); }
 @media (min-width: 768px) {
-  .label-work { min-block-size: var(--picture-min); }
+  /* the height comes from the window, not from the content: a tall tool rail scrolls instead of pushing the bar down */
+  .label-work { min-block-size: var(--picture-min); contain: size; }
 }
 @media (max-width: 767px) {
   .label-work { grid-row: 4; min-block-size: 10rem; }
