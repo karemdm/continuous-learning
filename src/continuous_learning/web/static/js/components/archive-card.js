@@ -134,7 +134,8 @@ function endedDetails(job) {
 
 /**
  * Build the line under the title of an ended job: the folder of an export, or the note of an import from a file
- * without images (how many images the new project misses, or that the app already had them).
+ * without images (how many images the new project misses, or that the app already had them; nothing when the
+ * project never had images).
  * @param {Object} s - the state of the card.
  * @param {Object} job - the job.
  * @returns {HTMLElement|null} the line.
@@ -152,6 +153,9 @@ function endedLine(s, job) {
     return null;
   }
   const missing = job.result.skipped?.images_missing ?? 0;
+  if (missing === 0 && !job.result.restored?.images) {
+    return null;
+  }
   return el("p", { class: "archive-no-images", text: missing > 0 ? t("ui.archive.card.no_images", { count: missing }) : t("ui.archive.card.no_images_here") });
 }
 
