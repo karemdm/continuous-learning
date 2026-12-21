@@ -238,6 +238,8 @@
   "ui.projects.count.zero": "Nenhum projeto ainda.",
   "ui.projects.count.one": "{count} projeto",
   "ui.projects.count.other": "{count} projetos",
+  "ui.projects.count_found.one": "{shown} de {count} projeto",
+  "ui.projects.count_found.other": "{shown} de {count} projetos",
   "ui.projects.empty": "Ensine um modelo com poucas imagens rotuladas: classificar imagens, encontrar objetos com caixas, contornar regiões ou achar defeitos a partir de imagens normais. Suas imagens nunca são enviadas a lugar nenhum.",
   "ui.projects.new": "Novo projeto",
   "ui.projects.search": "Buscar projetos",

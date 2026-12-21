@@ -1,0 +1,1 @@
+- Searching the projects list shows how many projects match in the header, and an empty result offers to clear the search.
