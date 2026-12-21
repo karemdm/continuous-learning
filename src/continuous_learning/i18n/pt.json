@@ -3084,6 +3084,8 @@
   "ui.review.empty.include": "Incluir imagens reservadas para medir",
   "ui.review.empty.done": "Todas as sugestões foram revisadas. Imagens para rotular: {count}.",
   "ui.review.empty.show_to_label": "Ver Para rotular",
+  "ui.review.empty.to_label_waiting": "Nenhuma imagem sobrou para rotular. Sugestões para revisar: {count}.",
+  "ui.review.empty.show_review": "Mostrar Sugestões para revisar",
   "ui.boxes.empty.held.title": "Nada para rotular agora",
   "ui.boxes.empty.held.text.one": "A imagem que falta está reservada para medir e fica escondida enquanto você rotula.",
   "ui.boxes.empty.held.text.other": "As {count} imagens que faltam estão reservadas para medir e ficam escondidas enquanto você rotula.",

@@ -53,6 +53,9 @@ export function emptyList({ kind, hasModel, level, includeHeld, review, waiting,
     }
     return { text: t("ui.review.empty.done", { count: formatNumber(review?.to_label ?? 0) }), ...toLabel };
   }
+  if ((kind === "unlabeled" || kind === "to_label") && (review?.to_review ?? 0) > 0) {
+    return { text: t("ui.review.empty.to_label_waiting", { count: formatNumber(review.to_review) }), label: t("ui.review.empty.show_review"), next: { segment: "review", level: null } };
+  }
   if (kind === "unlabeled" || kind === "to_label") {
     return { text: t("ui.label.empty.unlabeled"), label: t("ui.label.empty.show_labeled"), next: { segment: "labeled", level: null } };
   }

@@ -13,3 +13,15 @@ def test_an_empty_review_offers_the_images_left_to_label_before_the_ones_kept_to
     assert held["label"] == "ui.review.empty.include" and held["next"] == {"includeReference": True}
     assert to_label["label"] == "ui.review.empty.show_to_label"
     assert to_label["next"] == {"segment": "to_label", "level": None}
+
+
+@needs_node
+def test_an_empty_to_label_list_points_to_the_suggestions_waiting_for_review():
+    expression = (
+        "[{to_review: 26}, {to_review: 0}].map((review) =>"
+        " emptyList({kind: 'to_label', hasModel: true, level: null, includeHeld: false, review, waiting: 0}))"
+    )
+    waiting, none = node_json(("components", "review-empty.js"), "emptyList", expression)
+    assert waiting["label"] == "ui.review.empty.show_review"
+    assert waiting["next"] == {"segment": "review", "level": None}
+    assert none["label"] == "ui.label.empty.show_labeled"
