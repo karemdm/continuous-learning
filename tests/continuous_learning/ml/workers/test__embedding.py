@@ -75,6 +75,19 @@ def test_decode_stretches_a_twelve_bit_picture(tmp_path, name):
     assert pixels.max() == 255 and pixels.mean() > 100
 
 
+def test_a_large_jpeg_is_decoded_at_a_reduced_scale_that_keeps_twice_the_input_side(tmp_path, make_image):
+    photo = make_image(tmp_path / "big.jpg", size=(400, 300))
+    turned = make_image(tmp_path / "turned.jpg", size=(400, 300), orientation=6)
+    flat = make_image(tmp_path / "big.png", size=(400, 300))
+    assert _embedding.decode(str(photo)).size == (400, 300)
+    assert _embedding.decode(str(photo), 50).size == (200, 150)  # the scale of 1/2 keeps both sides >= 100
+    assert _embedding.decode(str(photo), 100).size == (400, 300)  # 1/2 would give 150 < 200: read whole
+    assert _embedding.decode(str(turned), 50).size == (150, 200)
+    assert _embedding.decode(str(flat), 50).size == (400, 300)  # only a JPEG has a reduced scale
+    full = _embedding.preprocess(_embedding.decode(str(photo)), 50, MEAN, STD, "bicubic")
+    assert np.abs(_embedding.prepare(str(photo), 50, MEAN, STD, "bicubic") - full).max() < 0.1
+
+
 def test_preprocess_squashes_to_a_normalised_square(tmp_path, make_image):
     path = make_image(tmp_path / "a.jpg", size=(80, 30))
     data = prepare(str(path))
