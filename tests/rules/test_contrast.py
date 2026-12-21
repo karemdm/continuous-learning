@@ -43,7 +43,13 @@ TEXT_SURFACES = (
     *SURFACES,
     "surface-3",
 )  # text also sits on the active nav item, the pressed segment, a selected row
-# the stylesheets of the interface, besides the tokens
+# the stylesheets of the interface: every one in the folder, so a new sheet is checked too,
+# except the tokens and the ones that paint in the class colour on purpose
+NOT_CHECKED = {
+    "tokens.css": "it defines the colours, it does not use them",
+    "overlays.css": "it paints the shapes of the images in the class colour on purpose",
+}
+SHEETS = tuple(sorted(sheet.name for sheet in CSS_DIR.glob("*.css") if sheet.name not in NOT_CHECKED))
 LABEL_SHEETS = (
     "label.css",
     "label-panel.css",
@@ -52,7 +58,11 @@ LABEL_SHEETS = (
     "label-side.css",
     "label-shapes.css",
 )
-SHEETS = ("app.css", "shell.css", "projects.css", "data.css", *LABEL_SHEETS, "models.css")
+
+
+def test_every_stylesheet_but_the_listed_ones_is_checked():
+    assert {"checks.css", "curation.css", "draw.css", "flags.css", "tags.css", "templates.css"} <= set(SHEETS)
+    assert not set(NOT_CHECKED) & set(SHEETS)
 
 
 def parse_tokens() -> dict[str, tuple[str, str]]:

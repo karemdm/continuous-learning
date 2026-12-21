@@ -580,7 +580,8 @@ def test_a_job_that_names_no_phase_has_none_and_the_two_argument_call_still_work
     gate.set()
 
 
-def test_the_eta_counts_from_the_start_of_the_current_phase(workspace):
+def test_the_progress_a_job_reports_reaches_the_eta_of_the_job(workspace):
+    # the arithmetic of the phases is tested in test_job_entry.py; here only that the scheduler passes it on
     clock = Clock()
     scheduler = Scheduler(workspace, clock)
     scheduler.start()
@@ -588,19 +589,11 @@ def test_the_eta_counts_from_the_start_of_the_current_phase(workspace):
     try:
         job = scheduler.submit("demo", partial(with_phases, started, gate, [(0, 100, "items", "patches")]))
         assert started.wait(WAIT)
-        clock.now += 100.0  # a long first phase
         entry = scheduler._entries[job.id]
-        scheduler.report_progress(entry, 100, 100, "items", "patches")
-        scheduler.report_progress(entry, 0, 100, "items", "predict")  # the next phase starts at 0
+        scheduler.report_progress(entry, 0, 100, "items", "predict")
         clock.now += 10.0
         scheduler.report_progress(entry, 10, 100, "items", "predict")
-        assert scheduler.get(job.id).eta_seconds == 90  # 10 s for 10 units: not 110 s for 10
-        scheduler.report_progress(entry, 10, 100, "items", "predict")
-        scheduler.report_progress(entry, 0, 100, "items", "predict")  # the same name starts again at 0
-        assert scheduler.get(job.id).eta_seconds is None  # a new phase: nothing done yet
-        clock.now += 2.0
-        scheduler.report_progress(entry, 50, 100, "items", "predict")
-        assert scheduler.get(job.id).eta_seconds is None  # not 5 s into the phase yet
+        assert scheduler.get(job.id).eta_seconds == 90
     finally:
         gate.set()
         scheduler.shutdown()

@@ -1,0 +1,1 @@
+- Test rules now check every stylesheet of the folder for the class and area colours (not only a hand list), and the scheduler test of the ETA only checks that the progress reaches the job.
