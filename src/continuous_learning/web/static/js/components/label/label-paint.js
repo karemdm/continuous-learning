@@ -11,6 +11,7 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { keepClassesInRoute, withClassIds } from "../../shell/image-filter.js";
 import { ANOMALY } from "../../shell/types.js";
+import { showLabelEmpty } from "../label-empty.js";
 import { paintGoto } from "../label-goto.js";
 import { queueTitle } from "../label-queue.js";
 import { historyLines } from "../label-history.js";
@@ -279,9 +280,6 @@ function answerButtons(s, guessed) {
   );
 }
 
-/** The title of each empty state of the screen, by the key of its sentence. */
-const EMPTY_TITLES = { "ui.label.no_classes": "ui.label.no_classes_title", "ui.label.no_images": "ui.label.no_images_title", "ui.label.all_kept": "ui.label.all_kept_title" };
-
 /**
  * Show a sentence and a link instead of the screen (no classes yet, no images yet).
  * @param {Object} s - the state of the editor.
@@ -290,11 +288,7 @@ const EMPTY_TITLES = { "ui.label.no_classes": "ui.label.no_classes_title", "ui.l
  * @param {string} href - where the link goes.
  */
 export function showEmpty(s, textKey, linkKey, href) {
-  q(s, "#label-empty-title").textContent = t(EMPTY_TITLES[textKey]);
-  q(s, "#label-empty-text").textContent = t(textKey);
-  q(s, "#label-empty-link").textContent = t(linkKey);
-  q(s, "#label-empty-link").setAttribute("href", href);
-  q(s, "#label-empty").hidden = false;
+  showLabelEmpty(s.root, s.signal, textKey, linkKey, href);
 }
 
 /**

@@ -1,0 +1,1 @@
+- Label: the empty states (no classes, no images, all kept) follow the language when it changes, in every editor.
