@@ -11,6 +11,7 @@ from continuous_learning.archive.contents import (
     WEIGHTS,
     file_reason,
     plan_project,
+    plan_weights,
     version_of,
     weight_files,
 )
@@ -95,3 +96,16 @@ def test_the_card_of_a_version_is_read_once_whatever_its_number_of_files(tmp_pat
     monkeypatch.setattr(contents, "weight_files", lambda folder: reads.append(folder.name) or frozenset())
     plan_project(root)
     assert reads == ["m1"]
+
+
+def test_the_weights_are_those_of_the_plan_and_only_the_folder_of_the_versions_is_walked(
+    tmp_path, monkeypatch
+):
+    root = project_folder(tmp_path / "p")
+    expected = [item for item in plan_project(root).files if item.role == WEIGHTS]
+    walked = []
+    real = contents.walk
+    monkeypatch.setattr(contents, "walk", lambda folder: walked.append(folder) or real(folder))
+    assert plan_weights(root) == expected
+    assert walked[0] == root / "models"
+    assert plan_weights(tmp_path / "empty") == []

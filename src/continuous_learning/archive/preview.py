@@ -1,15 +1,16 @@
 """What the "Export project" dialog shows before an export, and the name of the file it writes.
 
 The dialog lists the weights of the versions with their licences, so the person knows what a check box
-adds before the archive is written; it reads the same plan as the writer (``contents.plan_project``), so the
-list is what the archive would carry. The file is named after the project and never replaces another one:
-a free name is chosen in the folder (``Flowers.zip``, then ``Flowers (2).zip``).
+adds before the archive is written; it sorts the files of the versions as the writer does
+(``contents.plan_weights``), so the list is what the archive would carry. The file is named after the
+project and never replaces another one: a free name is chosen in the folder (``Flowers.zip``, then
+``Flowers (2).zip``).
 """
 
 import re
 from pathlib import Path
 
-from continuous_learning.archive.contents import WEIGHTS, plan_project
+from continuous_learning.archive.contents import plan_weights
 from continuous_learning.archive.media import version_weights
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
@@ -35,9 +36,7 @@ def weights_preview(project_dir: Path, families: Families | None = None) -> Json
         version first; ``name`` is the name of the family per language (empty for one the catalogue lacks).
     """
     files: dict[str, list[str]] = {}
-    for planned in plan_project(project_dir).files:
-        if planned.role != WEIGHTS:
-            continue
+    for planned in plan_weights(project_dir):
         version, inside = planned.relative.split("/", 2)[1:]
         files.setdefault(version, []).append(inside)
     catalogue = families or Families()
