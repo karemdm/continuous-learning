@@ -27,7 +27,9 @@ from continuous_learning.cli_api import (
 from continuous_learning.cli_api.runner import home_option, port_option
 from continuous_learning.core.config import DEFAULT_HOST, ENV_CONTAINER, ENV_HOME, TRUE_TEXTS, load_settings
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_projects import PortInUse
 from continuous_learning.core.logs import LEVELS, setup_logging
+from continuous_learning.core.ports import port_in_use
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog.components import Components
@@ -159,7 +161,8 @@ def serve(
         bind: the address to listen on, the loopback address unless the server runs in a container.
 
     Returns:
-        The exit code: 0 after a normal stop, 1 if the settings are invalid or the workspace is in use.
+        The exit code: 0 after a normal stop, 1 if the settings are invalid, the port is taken or the
+        workspace is in use (nothing is created then).
     """
     try:
         settings = load_settings()
@@ -170,6 +173,9 @@ def serve(
         settings = replace(settings, port=port)
     if log_level is not None:
         settings = replace(settings, log_level=log_level)
+    if port_in_use(bind, settings.port):  # before the workspace: a refused start creates nothing
+        print(PortInUse(settings.port).translate(settings.language), file=sys.stderr)
+        return 1
     try:
         Workspace.open(settings.workspace).close()  # fail early with a friendly text if it is in use
     except AppError as error:

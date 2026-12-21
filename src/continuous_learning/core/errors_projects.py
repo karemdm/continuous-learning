@@ -88,6 +88,13 @@ class WorkspaceInUse(AppError):
         super().__init__("workspace_in_use", {"path": str(path), "pid": pid, "host": host})
 
 
+class PortInUse(AppError):
+    """Another program already listens on the port the server was asked to use."""
+
+    def __init__(self, port: int) -> None:
+        super().__init__("port_in_use", {"port": port})
+
+
 class ServerNotListening(AppError):
     """No server answers on the port a command was given, and the workspace is held by another instance."""
 
