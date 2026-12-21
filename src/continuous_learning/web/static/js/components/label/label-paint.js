@@ -148,6 +148,7 @@ export function paintCurrent(s) {
     source,
     via: cached?.via ?? null,
     how,
+    measureOnly: s.project.type === ANOMALY && Boolean(item) && !item.reserved,  // a defect never teaches the model
     hasReference: Boolean(image.reference),
     history: historyLines(s.session.cached(image.id), s.byId),
     rejected: (s.session.cached(image.id)?.rejected ?? [])
@@ -172,7 +173,7 @@ export function paintCurrent(s) {
       ...held,
       ...(guess
         ? [strip(s, guess, guessed), answerButtons(s, guessed), rejectedLine(s, guess, guessed)].filter(Boolean)
-        : held.length > 0 ? [] : [el("span", { class: "current-state", text: t("ui.label.current.none") })]),
+        : held.length > 0 ? [] : [el("span", { class: "current-state", text: t(s.project.type === ANOMALY ? "ui.label.current.none_anomaly" : "ui.label.current.none") })]),
     );
     return;
   }

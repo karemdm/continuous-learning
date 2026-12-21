@@ -38,6 +38,24 @@ def test_the_info_of_an_anomaly_suggestion_says_what_it_looks_like_and_why():
 
 
 @needs_node
+def test_the_info_of_a_defect_label_says_it_only_measures_the_model():
+    shown = dom_run(
+        MODULE,
+        FACTS
+        + """
+        const info = mod.createLabelInfo();
+        const rows = (measureOnly) => {
+          info.update(facts({ measureOnly }));
+          return [...info.element.querySelectorAll("dd")].map((row) => row.textContent);
+        };
+        return { defect: rows(true), normal: rows(false) };
+        """,
+    )
+    assert "ui.label.info.measure_only" in shown["defect"]
+    assert "ui.label.info.measure_only" not in shown["normal"]
+
+
+@needs_node
 def test_the_info_tells_the_flag_and_the_notes_which_image_is_on_screen_and_says_when_it_was_checked():
     shown = dom_run(
         MODULE,

@@ -140,3 +140,21 @@ def test_the_help_opens_at_the_top_with_the_focus_on_the_close_button():
         """,
     )
     assert shown == {"onClose": True, "onLink": False}
+
+
+@needs_node
+def test_the_help_of_a_screen_speaks_of_the_variant_its_project_asked_for():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.setScreenVariant("p1", "label", "label_anomaly");
+        mod.setScreenVariant("p2", "label", null);
+        const texts = (hash) => [...openAt(hash).querySelectorAll(".help-body > p")].slice(0, 2).map((p) => p.textContent);
+        return { anomaly: texts("#/p/p1/label"), other: texts("#/p/p2/label") };
+        """,
+    )
+    assert shown == {
+        "anomaly": ["ui.help.screen.label_anomaly.what", "ui.help.screen.label_anomaly.do"],
+        "other": ["ui.help.screen.label.what", "ui.help.screen.label.do"],
+    }

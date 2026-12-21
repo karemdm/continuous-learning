@@ -357,12 +357,18 @@
 .canvas-defs { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
 .canvas-layer .anomaly-map { display: block; inline-size: 100%; block-size: 100%; }
 .canvas-layer .anomaly-map[hidden] { display: none; }
-.canvas-layer .anomaly-region { display: block; inline-size: 100%; block-size: 100%; opacity: 0.55; pointer-events: none; }
+.canvas-layer .anomaly-region { display: block; inline-size: 100%; block-size: 100%; pointer-events: none; }  /* the picture carries its tint and outline */
 .canvas-layer .anomaly-region[hidden] { display: none; }
-.anomaly-legend { position: absolute; z-index: 3; inset-block-end: var(--space-2); inset-inline-end: var(--space-2); inline-size: min(16rem, calc(100% - 44px - var(--space-6))); }
+/* the legend of the map sits beside the image, never over it */
+.anomaly-legend { flex: none; align-self: flex-end; inline-size: 12rem; max-inline-size: none; }
 .anomaly-legend[hidden] { display: none; }
+.anomaly-legend .legend-scale { font-family: inherit; }  /* the words of the ramp in the font of the screen */
+.legend-opacity { display: grid; gap: var(--space-1); }
+.legend-opacity-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.legend-opacity-value { color: var(--muted); font-variant-numeric: tabular-nums; }
+.legend-opacity-range { inline-size: 100%; min-block-size: var(--control-sm); accent-color: var(--brand); }
 @media (max-width: 767px) {  /* a phone: the legend sits below the image, never on the map */
-  .anomaly-legend { position: static; inline-size: auto; margin-block-start: var(--space-2); padding: var(--space-2); }
+  .anomaly-legend { inline-size: auto; margin-block-start: var(--space-2); padding: var(--space-2); }
   .anomaly-legend .legend-note { display: none; }
   .label-work:has(> .anomaly-legend:not([hidden])) { flex-wrap: wrap; align-content: flex-start; }
   .label-work > .anomaly-legend { flex: 1 0 100%; }

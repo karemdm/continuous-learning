@@ -96,6 +96,9 @@ function paint(s) {
   if (facts.how) {
     row(s, "ui.label.info.how", facts.how);
   }
+  if (facts.measureOnly) {
+    row(s, "ui.label.info.use", t("ui.label.info.measure_only"));
+  }
   if (facts.suggestion) {
     paintSuggestion(s, facts.suggestion);
   }
@@ -223,6 +226,7 @@ function paintSuggestion(s, suggestion) {
  *   `copied` is the sentence that says boxes were copied onto the image from the previous one (and are not saved yet).
  *   `history` is the lines of the history of the label, newest first (see `paintHistory`).
  *   `rejected` is the classes a person rejected on the image (see `paintRejected`).
+ *   `measureOnly` says that the label is a defect of an anomaly project: it measures the model and never teaches it.
  *   `image` is the image on screen (its `id`, `tags`, `flag` and `checked_at`), for the flag and tag sections and
  *   the Checked row.
  */

@@ -131,10 +131,10 @@ def test_the_defect_region_is_on_by_default_shows_the_mask_and_says_why_it_is_di
     assert shown["shown"] == [
         False,
         "/api/projects/p1/images/i2/defect-region.png",
-        {"on": True, "available": True},
+        {"on": True, "available": True, "empty": False},
     ]
     assert shown["off"] == [False, True, "off"]
-    assert shown["broken"] == [True, {"on": True, "available": False}]
+    assert shown["broken"] == [True, {"on": True, "available": False, "empty": False}]
 
 
 def test_the_label_screen_wires_show_where_and_the_defect_region_to_its_layers_rail_and_keys():
@@ -144,6 +144,12 @@ def test_the_label_screen_wires_show_where_and_the_defect_region_to_its_layers_r
     assert 'canvas.layer("labels")' in screen and "region?.setImage(image)" in screen
     assert 'pageKey("label.region")' in screen and "hasVersion: () => s.loadedModel !== null," in screen
     assert ".canvas-layer .anomaly-region" in read_label_css()
+    assert (
+        'setScreenVariant(s.project.id, "label", s.project.type === ANOMALY ? "label_anomaly" : null)'
+        in screen
+    )
+    assert '{ id: "region", icon: "eye", label: "ui.anomaly.region.label"' in screen
+    assert 'empty ? "ui.anomaly.region.empty_label" : "ui.anomaly.region.label"' in screen
 
 
 @needs_node
@@ -165,3 +171,33 @@ def test_the_legend_writes_its_words_again_when_asked():
         "ui.anomaly.where.high",
         "ui.anomaly.where.note",
     ]
+
+
+@needs_node
+def test_the_opacity_of_the_map_starts_low_and_is_remembered_per_project():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const { where, canvas } = build();
+        const slider = where.legend.querySelector("input[type=range]");
+        const start = [canvas.style.getPropertyValue("--heat-opacity"), slider.value];
+        slider.value = "70";
+        slider.dispatchEvent(new Event("input"));
+        const again = build();
+        return {
+          start,
+          moved: canvas.style.getPropertyValue("--heat-opacity"),
+          kept: again.canvas.style.getPropertyValue("--heat-opacity"),
+          output: again.where.legend.querySelector("output").textContent,
+          label: again.where.legend.querySelector("label").textContent,
+        };
+        """,
+    )
+    assert shown == {
+        "start": ["0.4", "40"],
+        "moved": "0.7",
+        "kept": "0.7",
+        "output": "70%",
+        "label": "ui.anomaly.where.opacity",
+    }

@@ -239,9 +239,28 @@ def test_the_region_overlay_marks_every_pixel_that_is_not_zero(tmp_path, mode):
     overlay = Image.open(io.BytesIO(module.region_overlay(path, (1, 2, 3)))).convert("RGBA")
     pixels = np.asarray(overlay)
     assert overlay.size == SIZE
-    marked = pixels[..., 3] == 255
+    marked = pixels[..., 3] == module.REGION_FILL_ALPHA
     assert 0 < marked.sum() < marked.size  # half of the pixels
-    assert (pixels[marked][:, :3] == (1, 2, 3)).all()
+    assert (pixels[..., :3] == (1, 2, 3)).all()  # the others are all on the outline
+
+
+def test_the_region_overlay_tints_a_thin_defect_and_draws_its_outline_outside_it(tmp_path):
+    mask = np.zeros((60, 100), dtype=np.uint8)
+    mask[30, 10:90] = 255  # a crack one pixel thin
+    path = tmp_path / "crack.png"
+    Image.fromarray(mask).save(path)
+    alpha = np.asarray(Image.open(io.BytesIO(module.region_overlay(path, (1, 2, 3)))))[..., 3]
+    assert (alpha[30, 10:90] == module.REGION_FILL_ALPHA).all()  # the crack shows through a light tint
+    assert (alpha[28:30, 10:90] == 255).all() and (alpha[31:33, 10:90] == 255).all()  # 2 pixels on each side
+    assert not alpha[:27].any() and not alpha[34:].any()
+
+
+def test_a_region_grows_by_a_square_of_its_radius():
+    marked = np.zeros((7, 7), dtype=bool)
+    marked[3, 3] = True
+    grown = module.grow_region(marked, 2)
+    assert grown[1:6, 1:6].all() and grown.sum() == 25
+    assert not marked[1, 1]  # the mask itself is left as it was
 
 
 def test_the_region_overlay_ignores_the_alpha_channel_and_refuses_a_broken_file(tmp_path):

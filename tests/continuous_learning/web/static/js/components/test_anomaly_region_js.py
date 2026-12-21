@@ -40,7 +40,7 @@ def test_an_image_with_a_mask_shows_its_region_and_reports_the_control_as_availa
     assert found == {
         "src": "/api/projects/p1/images/i7/defect-region.png",
         "hidden": False,
-        "last": {"on": True, "available": True},
+        "last": {"on": True, "available": True, "empty": False},
     }
 
 
@@ -57,7 +57,7 @@ def test_an_image_without_a_mask_or_no_image_keeps_the_region_hidden_and_unavail
     """
     )
     found = dom_run(MODULE, script)
-    unavailable = {"hidden": True, "last": {"on": True, "available": False}}
+    unavailable = {"hidden": True, "last": {"on": True, "available": False, "empty": False}}
     assert found == {"plain": unavailable, "none": unavailable}
 
 
@@ -110,6 +110,47 @@ def test_a_region_picture_that_fails_to_load_marks_the_control_unavailable():
     found = dom_run(MODULE, script)
     assert found == {
         "hidden": True,
-        "last": {"on": True, "available": False},
+        "last": {"on": True, "available": False, "empty": False},
         "blocked": ["ui.anomaly.region.none"],
     }
+
+
+@needs_node
+def test_a_mask_that_marks_nothing_is_reported_empty_and_said_when_asked_for():
+    script = (
+        SETUP
+        + """
+    const region = mod.createAnomalyRegion({
+      projectId: "p1", layer, onChange: (state) => seen.push(state), onBlocked: (text) => blocked.push(text),
+      readsBlank: () => true,
+    });
+    region.setImage({ id: "i1", masks: 1 });
+    picture().dispatchEvent(new Event("load"));
+    const quiet = [...blocked];  // shown by default: nothing is said
+    region.toggle();
+    region.toggle();  // on again: the same picture, already known to mark nothing
+    return { quiet, last: seen.at(-1), blocked };
+    """
+    )
+    assert dom_run(MODULE, script) == {
+        "quiet": [],
+        "last": {"on": True, "available": True, "empty": True},
+        "blocked": ["ui.anomaly.region.empty"],
+    }
+
+
+@needs_node
+def test_a_mask_that_marks_something_is_not_empty():
+    script = (
+        SETUP
+        + """
+    const region = mod.createAnomalyRegion({
+      projectId: "p1", layer, onChange: (state) => seen.push(state), onBlocked: (text) => blocked.push(text),
+      readsBlank: () => false,
+    });
+    region.setImage({ id: "i1", masks: 1 });
+    picture().dispatchEvent(new Event("load"));
+    return { last: seen.at(-1), blocked };
+    """
+    )
+    assert dom_run(MODULE, script) == {"last": {"on": True, "available": True, "empty": False}, "blocked": []}
