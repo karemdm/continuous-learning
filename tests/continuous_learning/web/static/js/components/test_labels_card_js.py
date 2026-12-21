@@ -83,4 +83,4 @@ def test_overview_gives_every_type_the_review_rows_of_the_summary():
     # the wiring of the whole Overview, which does not run in Node
     summary = read_static("js", "components", "project-summary.js")
     assert "const waiting = summary.suggestions ?? null;" in summary
-    assert "markRows(marks, project, labelsRow))" in summary
+    assert "images > 0 ? markRows(marks, project, labelsRow) : []" in summary  # no card for an empty project

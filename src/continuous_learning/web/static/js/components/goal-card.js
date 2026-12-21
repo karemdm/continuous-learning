@@ -89,7 +89,7 @@ function projectNote(missing, unlabeled) {
     return [el("span", { class: "goal-ok", text: t("ui.goal.reached") })];
   }
   const note = el("span", { class: "goal-missing", text: t("ui.goal.missing", { count: formatNumber(missing) }) });
-  return unlabeled === 0 ? [note, el("a", { class: "btn btn-link btn-sm", href: sectionHref("data"), text: t("ui.data.add") })] : [note];
+  return unlabeled === 0 ? [note, el("a", { class: "btn btn-link btn-sm", href: sectionHref("data"), text: t("ui.next.images.action") })] : [note];
 }
 
 /**
@@ -135,11 +135,11 @@ function defectRow(item, count) {
  * @returns {HTMLElement} the form.
  */
 function goalForm(goal, onSave) {
-  const input = el("input", { type: "number", class: "input goal-input", id: "goal-per-class", min: String(GOAL_MIN), max: String(GOAL_MAX), step: "1", inputmode: "numeric", value: String(goal) });
+  const input = el("input", { type: "number", class: "input goal-input", id: "goal-per-class", title: t("ui.goal.field_help"), min: String(GOAL_MIN), max: String(GOAL_MAX), step: "1", inputmode: "numeric", value: String(goal) });
   const form = el(
     "form",
     { class: "goal-form", novalidate: true },
-    el("label", { for: "goal-per-class", text: t("ui.goal.field") }),
+    el("label", { for: "goal-per-class", text: t("ui.goal.field"), title: t("ui.goal.field_help") }),
     input,
     el("button", { type: "submit", class: "btn btn-secondary btn-sm", text: t("ui.goal.save") }),
   );

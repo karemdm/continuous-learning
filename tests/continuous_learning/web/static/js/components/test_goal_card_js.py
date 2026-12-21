@@ -59,10 +59,12 @@ def test_the_progress_card_says_what_it_counts_and_what_the_goal_sets():
         ("en", ("once for each class", "never changes learning")),
         ("pt", ("uma vez para cada classe", "nunca muda o aprendizado")),
     ):
-        hint = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))[
-            "ui.goal.hint"
+        help_text = json.loads(
+            (STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        )[
+            "ui.goal.field_help"  # the long explanation is the tooltip of "Goal per class"
         ]
-        assert all(word in hint for word in words)
+        assert all(word in help_text for word in words)
 
 
 @needs_node
@@ -87,7 +89,7 @@ def test_the_progress_card_is_the_one_table_of_the_classes_and_links_to_data_whe
     # project links to Data once (not one identical link per class)
     assert shown["some"] == [["button", "ui.goal.label_class", None]]
     assert shown["none"] == []
-    assert shown["whole"] == [[], [["a", "ui.data.add", "#/p/p1/data"]]]
+    assert shown["whole"] == [[], [["a", "ui.next.images.action", "#/p/p1/data"]]]
 
 
 def test_the_project_summary_counts_the_images_left_to_label_for_the_card():
