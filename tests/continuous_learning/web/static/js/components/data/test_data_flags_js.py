@@ -11,7 +11,7 @@ globalThis.fetch = async (url, init = {}) => {
   requests.push({ url: String(url), method: init.method ?? "GET", body });
   const data = String(url).endsWith("/marks")
     ? { flagged: 2, checked: 3, not_checked: 4, open_notes: 1 }
-    : String(url).endsWith("/geometry-issues") ? { image_count: 5 } : { ids: body?.ids ?? [] };
+    : String(url).endsWith("/geometry-issues?limit=0") ? { image_count: 5 } : { ids: body?.ids ?? [] };
   return { ok: true, status: 200, json: async () => data, headers: new Headers() };
 };
 const root = document.createElement("div");

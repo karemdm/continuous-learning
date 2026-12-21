@@ -68,8 +68,8 @@ export function paintIssuesFilter(s) {
  */
 export async function readIssueCount(s) {
   try {
-    const query = new URLSearchParams(s.scope ? scopeQuery(s.scope) : {}).toString();
-    s.issuesFilter.count = (await api(`${s.base}/geometry-issues${query ? `?${query}` : ""}`, { quiet: true })).image_count;
+    const query = new URLSearchParams({ ...(s.scope ? scopeQuery(s.scope) : {}), limit: "0" }).toString();
+    s.issuesFilter.count = (await api(`${s.base}/geometry-issues?${query}`, { quiet: true })).image_count;
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;

@@ -117,7 +117,7 @@ export async function readCounts(s) {
   paintChips(s);
   if (s.issuesChip) {
     try {
-      s.issueCount = (await api(`${typePath(s.project.id, s.project.type)}/geometry-issues`, { quiet: true })).image_count;
+      s.issueCount = (await api(`${typePath(s.project.id, s.project.type)}/geometry-issues?limit=0`, { quiet: true })).image_count;
     } catch {
       s.issueCount = undefined;  // the chip keeps its name without a count
     }
