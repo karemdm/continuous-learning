@@ -213,3 +213,19 @@ def test_the_learning_pace_changes_alone_and_refuses_an_unknown_value(client):
         assert client.put("/api/storage/settings", json={"learning_pace": "turbo"}).status_code == 422
     finally:
         threads.set_pace("balanced")
+
+
+def test_every_storage_route_has_a_response_model_in_the_schema(client):
+    schema = client.get("/api/openapi.json").json()
+    paths = schema["paths"]
+    assert not [name for name in schema["components"]["schemas"] if "cleanup_api" in name]  # no name clashes
+    wanted = {
+        ("/api/storage", "get"): "StorageOut",
+        ("/api/storage/settings", "get"): "StorageSettingsOut",
+        ("/api/storage/settings", "put"): "StorageSettingsOut",
+        ("/api/storage/weights/verify", "post"): "VerifyOut",
+        ("/api/storage/{kind}/clear", "post"): "CacheClearOut",
+    }
+    for (path, method), model in wanted.items():
+        answer = paths[path][method]["responses"]["200"]["content"]["application/json"]["schema"]
+        assert answer.get("$ref", "").endswith(f"/{model}"), (path, method)
