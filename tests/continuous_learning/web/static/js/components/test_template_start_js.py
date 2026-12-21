@@ -79,6 +79,24 @@ def test_the_list_starts_with_an_empty_project_then_groups_templates_and_project
 
 
 @needs_node
+def test_the_projects_are_listed_newest_first_like_the_projects_page():
+    code = (
+        SETUP
+        + """
+        sources([], [
+          { id: "p1", name: "Old", updated: "2026-01-01T10:00:00" },
+          { id: "p3", name: "New", updated: "2026-03-01T10:00:00" },
+          { id: "p2", name: "Mid", updated: "2026-02-01T10:00:00" },
+        ]);
+        const field = await mod.startFromField(() => undefined);
+        const options = field.row.querySelectorAll("option").map((option) => option.getAttribute("value"));
+        return [options, field.names];
+        """
+    )
+    assert dom_run(MODULE, code) == [["", "project:p3", "project:p2", "project:p1"], ["New", "Mid", "Old"]]
+
+
+@needs_node
 def test_choosing_a_template_previews_it_tells_the_form_and_sends_the_template_id():
     code = (
         SETUP

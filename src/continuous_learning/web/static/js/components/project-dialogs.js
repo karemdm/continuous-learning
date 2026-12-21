@@ -12,7 +12,7 @@
 import { ApiError, api, codeText, errorText, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { descriptionProblem, nameProblem } from "../shell/field-rules.js";
+import { descriptionProblem, freeNameRule, nameKey, nameProblem } from "../shell/field-rules.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { CLASSIFICATION, loadCatalogue } from "../shell/types.js";
@@ -70,10 +70,11 @@ function checkFields(rules, submit) {
  * @param {{input: HTMLElement, error: HTMLElement, touched: boolean}} form.name - the name field.
  * @param {{input: HTMLElement, error: HTMLElement, touched: boolean}} [form.description] - the description field.
  * @param {Function} form.submit - returns the main button of the dialog (it exists once the dialog is open).
+ * @param {Function} [form.nameRule] - the check of the name (default: `nameProblem`).
  * @returns {() => boolean} the check; it returns true when both fields can be sent.
  */
-export function watchFields({ name, description, submit }) {
-  const rules = [[name, nameProblem]];
+export function watchFields({ name, description, submit, nameRule = nameProblem }) {
+  const rules = [[name, nameRule]];
   if (description) {
     rules.push([description, descriptionProblem]);
   }
@@ -194,7 +195,7 @@ function typeCards(catalogue) {
 
 /**
  * Send the New project form.
- * @param {Object} form - `name`, `description`, `general`, `body`, `cards`, `start`, `onCreated` and `check`.
+ * @param {Object} form - `name`, `description`, `general`, `body`, `cards`, `start`, `taken`, `onCreated` and `check`.
  * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the form or the API refused it.
  */
 async function createProject(form) {
@@ -202,7 +203,7 @@ async function createProject(form) {
   general.textContent = "";
   name.touched = true;
   description.touched = true;
-  if (!form.check()) {
+  if (!form.check() || !cards) {
     return false;
   }
   if (!cards.hidden && !typeChosen(body, general)) {
@@ -213,7 +214,7 @@ async function createProject(form) {
     const project = await api("/api/projects", {
       method: "POST",
       quiet: true,
-      body: { name: name.input.value, description: description.input.value, ...(types ? { types } : form.start.source()) },
+      body: { name: name.input.value, description: description.input.value, ...(types ? { types } : form.start?.source()) },
     });
     window.setTimeout(() => form.onCreated(project), 0);
     return undefined;
@@ -221,36 +222,66 @@ async function createProject(form) {
     if (!(error instanceof ApiError)) {
       throw error;
     }
+    if (error.code === "name_taken") {
+      form.taken.add(nameKey(name.input.value));  // the name stays refused while it is not changed
+    }
     placeError(error, { name, description, general });
     return false;
   }
 }
 
 /**
- * Open the New project dialog.
- * @param {Function} onCreated - called with the new project (as the API gave it) after the dialog closed.
- * @returns {Promise<void>} resolves when the dialog is open.
+ * Set the main button of the New project dialog: it stays off until the types are read.
+ * @param {Object} form - the form of `createProject`.
+ * @param {boolean} valid - whether the fields can be sent.
+ * @param {HTMLButtonElement} button - the main button.
+ * @returns {boolean} true when the project can be created.
  */
-export async function newProjectDialog(onCreated) {
+function checkWhenComplete(form, valid, button) {
+  button.disabled = !valid || form.cards === null;
+  return valid && form.cards !== null;
+}
+
+/**
+ * Add what the New project dialog needs the server for (where to start from, the types) once it is read; until then
+ * the dialog is open with its name and description, and the main button is off.
+ * @param {Object} form - the form of `createProject`; `cards`, `start` and `taken` are filled here.
+ */
+async function fillNewProject(form) {
   const catalogue = await readCatalogue();
-  const name = makeField({ id: "np-name", label: t("ui.project.field.name"), value: "" });
-  const description = makeField({ id: "np-description", label: t("ui.project.field.description"), value: "", multiline: true });
-  const general = el("p", { class: "field-error", role: "alert" });
   const cards = typeCards(catalogue);
   const start = await startFromField((chosen) => {
     cards.hidden = chosen;  // a template or another project brings its own types
-    general.textContent = "";
+    form.general.textContent = "";
+    form.check();
   });
+  for (const name of start?.names ?? []) {
+    form.taken.add(nameKey(name));
+  }
+  Object.assign(form, { cards, start });
+  form.general.before(...(start ? [start.row] : []), cards);
+  form.check();
+}
 
-  const body = el("div", { class: "form" }, name.row, description.row, ...(start ? [start.row] : []), cards, general);
-  submitOnEnter(body, () => cards.hidden || typeChosen(body, general));  // Enter with no type goes to the types, it creates nothing
+/**
+ * Open the New project dialog. It opens at once with the name field focused, so what is typed right away is kept.
+ * @param {Function} onCreated - called with the new project (as the API gave it) after the dialog closed.
+ * @returns {Promise<void>} resolves when the dialog is open and complete.
+ */
+export async function newProjectDialog(onCreated) {
+  const name = makeField({ id: "np-name", label: t("ui.project.field.name"), value: "" });
+  const description = makeField({ id: "np-description", label: t("ui.project.field.description"), value: "", multiline: true });
+  const general = el("p", { class: "field-error", role: "alert" });
+  const body = el("div", { class: "form" }, name.row, description.row, general);
+  const form = { name, description, general, body, cards: null, start: null, taken: new Set(), onCreated, check: () => true };
+  // Enter with no type goes to the types, it creates nothing
+  submitOnEnter(body, () => form.cards !== null && (form.cards.hidden || typeChosen(body, general)));
   // choosing a type answers the "choose at least one type" error
   body.addEventListener("change", (event) => {
     if (event.target.name === "np-type") {
       general.textContent = "";
     }
   });
-  const form = { name, description, general, body, cards, start, onCreated, check: () => true };
 
   const dialog = openDialog({
     title: t("ui.project.new_title"),
@@ -258,8 +289,11 @@ export async function newProjectDialog(onCreated) {
     initialFocus: "#np-name",
     actions: [{ label: t("ui.project.create"), kind: "primary", onClick: () => createProject(form) }],
   });
-  form.check = watchFields({ name, description, submit: () => dialog.element.querySelector(".dialog-foot .btn-primary") });
+  const submit = () => dialog.element.querySelector(".dialog-foot .btn-primary");
+  const check = watchFields({ name, description, submit, nameRule: freeNameRule(form.taken) });
+  form.check = () => checkWhenComplete(form, check(), submit());
   form.check();
+  await fillNewProject(form);
 }
 
 /**

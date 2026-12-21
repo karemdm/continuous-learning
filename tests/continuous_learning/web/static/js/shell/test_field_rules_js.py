@@ -18,3 +18,15 @@ def test_the_name_and_description_rules_are_the_servers_rules():
     assert description_ok is None
     assert description_long == {"code": "name_too_long", "params": {"length": 501, "max": 500}}
     assert blank is True and typed is False
+
+
+@needs_node
+def test_a_new_name_is_refused_when_another_project_has_it_ignoring_case():
+    expression = (
+        '(() => { const rule = freeNameRule(new Set([nameKey("Ação")]));'
+        ' return [rule("  AÇÃO "), rule("Other"), rule(" ")]; })()'
+    )
+    taken, free, empty = node_json(("shell", "field-rules.js"), "freeNameRule, nameKey", expression)
+    assert taken == {"code": "name_taken", "params": {"name": "AÇÃO"}}
+    assert free is None
+    assert empty["code"] == "name_empty"

@@ -62,6 +62,28 @@ def test_the_new_project_dialog_offers_every_type_unticked():
 
 
 @needs_node
+def test_the_new_project_dialog_opens_at_once_with_the_name_focused_and_refuses_a_taken_name():
+    shown = dom_run(
+        MODULE,
+        DIALOGS
+        + """
+        answers["/api/projects"] = { projects: [{ id: "p1", name: "Cats", updated: "2026-01-01" }] };
+        const pending = mod.newProjectDialog(() => undefined);
+        const early = [document.querySelector("dialog") !== null, document.activeElement?.id, document.querySelector("#np-source") === null];
+        await pending;
+        const { name, create } = { name: document.querySelector("#np-name"), create: document.querySelector(".dialog-foot .btn-primary") };
+        type(name, "  cats ");
+        const select = document.querySelector("#np-source");
+        select.value = "project:p1";
+        select.dispatchEvent(new Event("change"));
+        return { early, error: document.querySelector("#np-name-error").textContent, off: create.disabled };
+        """,
+    )
+    assert shown["early"] == [True, "np-name", True]
+    assert shown["error"] != "" and shown["off"] is True
+
+
+@needs_node
 def test_the_new_project_dialog_ticks_no_type_and_enter_without_one_goes_to_the_types():
     # Enter in the name created a classification project without the type ever being chosen
     shown = dom_run(

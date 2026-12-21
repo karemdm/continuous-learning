@@ -37,6 +37,24 @@ export function nameProblem(text) {
 }
 
 /**
+ * Give the key that tells two names apart as the server does: trimmed, normalised and without upper and lower case.
+ * @param {string} text - a name.
+ * @returns {string} the key.
+ */
+export function nameKey(text) {
+  return text.normalize("NFC").trim().toLocaleLowerCase().normalize("NFC");
+}
+
+/**
+ * Build the check of a new name: the rules of `nameProblem`, then whether another project already has it.
+ * @param {Set<string>} taken - the keys (`nameKey`) of the names in use; the caller may add to it later.
+ * @returns {(text: string) => ({code: string, params: Object}|null)} the check.
+ */
+export function freeNameRule(taken) {
+  return (text) => nameProblem(text) ?? (taken.has(nameKey(text)) ? { code: "name_taken", params: { name: text.trim() } } : null);
+}
+
+/**
  * Check a description as the server does: trimmed, at most `DESCRIPTION_MAX` characters.
  * @param {string} text - the description as typed.
  * @returns {{code: string, params: Object}|null} the problem, or null when the description is fine.
