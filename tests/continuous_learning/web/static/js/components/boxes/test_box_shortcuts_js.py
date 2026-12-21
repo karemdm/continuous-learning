@@ -132,7 +132,7 @@ def test_ctrl_a_selects_every_box_unless_a_field_has_the_focus_and_the_list_name
         """,
     )
     assert shown["done"] == [["all"]]
-    assert {"Ctrl / ⌘ + A", "Shift / Ctrl"} <= set(shown["rows"])
+    assert {"Ctrl / ⌘ + A", "Shift / Ctrl", "Shift"} <= set(shown["rows"])
 
 
 @needs_node

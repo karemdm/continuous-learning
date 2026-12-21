@@ -331,3 +331,34 @@ def test_a_click_on_one_of_several_selected_boxes_keeps_that_one_alone():
         """,
     )
     assert shown == {"picked": ["b2"], "handles": 8, "commits": 0}
+
+
+@needs_node
+def test_shift_and_a_drag_on_empty_space_adds_the_boxes_whole_inside_the_area_with_either_tool():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + TWO
+        + """
+        const s = make([CAT, DOG]);
+        s.surface.dispatchEvent(ev("pointerdown", 10, 10, { shiftKey: true }));
+        s.surface.dispatchEvent(ev("pointermove", 150, 110, { shiftKey: true }));
+        const area = { shown: !s.draft.hidden, dashed: s.draft.classList.contains("is-area"), readout: !s.readout.hidden };
+        s.surface.dispatchEvent(ev("pointerup", 150, 110, { shiftKey: true }));
+        const first = { picked: picked(s), hidden: s.draft.hidden };
+        EDITOR_API.setTool(s, "box");
+        s.surface.dispatchEvent(ev("pointerdown", 190, 190, { shiftKey: true }));
+        s.surface.dispatchEvent(ev("pointermove", 110, 110, { shiftKey: true }));
+        s.surface.dispatchEvent(ev("pointerup", 110, 110, { shiftKey: true }));
+        const both = { picked: picked(s), last: log.selects.at(-1) };
+        s.surface.dispatchEvent(ev("pointerdown", 190, 10, { shiftKey: true }));
+        s.surface.dispatchEvent(ev("pointerup", 190, 10, { shiftKey: true }));
+        return { area, first, both, corner: s.corner !== null, commits: log.commits.length };
+        """,
+    )
+    # the dog box crosses the first area, so only the cat box joins
+    assert shown["area"] == {"shown": True, "dashed": True, "readout": False}
+    assert shown["first"] == {"picked": ["b1"], "hidden": True}
+    assert shown["both"] == {"picked": ["b1", "b2"], "last": None}
+    assert shown["corner"] is True  # Shift and a click still starts a box with two clicks
+    assert shown["commits"] == 0

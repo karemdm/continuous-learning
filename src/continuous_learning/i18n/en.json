@@ -2796,6 +2796,7 @@
   "ui.boxes.keys.walk": "Select the next box (Shift: the previous one); after the last one, Tab moves on",
   "ui.boxes.keys.delete": "Delete the selected boxes (a suggested box is rejected)",
   "ui.boxes.keys.pick_more": "With a click on a box, on the image or in the list: add it to the selection or take it out",
+  "ui.boxes.keys.pick_area": "With a drag on empty space: select the boxes whole inside the area",
   "ui.boxes.keys.select_all": "Select every box of the image",
   "ui.boxes.keys.redo": "Redo",
   "ui.boxes.keys.escape": "Cancel the drawing, then deselect, then back to Select",

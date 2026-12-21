@@ -149,6 +149,12 @@
     0 0 0 calc(var(--k) * 3) var(--halo-outer);
   pointer-events: none;
 }
+/* the area of a selection (Shift and a drag on empty space): a dashed frame, no class */
+.box-draft.is-area {
+  background: color-mix(in srgb, var(--focus) 8%, transparent);
+  box-shadow: none;
+  outline: calc(var(--k) * 1) dashed var(--focus);
+}
 .box-draft[hidden], .box-readout[hidden] { display: none; }
 /* the size of the box being drawn or resized, in pixels of the image */
 .box-readout {

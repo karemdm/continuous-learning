@@ -275,14 +275,15 @@ export function polygonKeys(s) {
 }
 
 /**
- * The ways to select several boxes: Shift or Ctrl and a click (listed only: the pointer of the editor does it) and
- * Ctrl+A, every box of the image (not while typing: the field keeps its own Ctrl+A).
+ * The ways to select several boxes: Shift or Ctrl and a click, Shift and a drag on empty space (both listed only: the
+ * pointer of the editor does them) and Ctrl+A, every box of the image (not while typing: the field keeps its own Ctrl+A).
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Object[]} the shortcuts.
  */
 export function selectionKeys(s) {
   return [
     { match: () => false, label: "Shift / Ctrl", description: () => s.say("ui.boxes.keys.pick_more"), handler: listedOnly },
+    { match: () => false, label: "Shift", description: () => s.say("ui.boxes.keys.pick_area"), handler: listedOnly },
     { ...pageKey("box.select_all"), description: () => s.say("ui.boxes.keys.select_all"), handler: () => s.editor.selectAll() },
   ];
 }

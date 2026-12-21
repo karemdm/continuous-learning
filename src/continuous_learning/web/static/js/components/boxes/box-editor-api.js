@@ -114,6 +114,25 @@ function selectAll(s) {
 }
 
 /**
+ * Add to the selection every shown box that lies whole inside an area (Shift and a drag on empty space).
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {number[]} area - the area, relative `[x, y, w, h]`.
+ * @returns {number} how many boxes were added.
+ */
+export function selectWithin(s, area) {
+  const [x, y, w, h] = area;
+  const inside = s.boxes.filter(({ id, bbox }) => !s.hiddenIds.has(id) && !s.group.has(id)
+    && bbox[0] >= x && bbox[1] >= y && bbox[0] + bbox[2] <= x + w && bbox[1] + bbox[3] <= y + h);
+  for (const box of inside) {
+    s.group.add(box.id);
+  }
+  s.selectedId = inside.at(-1)?.id ?? s.selectedId;
+  render(s);
+  tell(s);
+  return inside.length;
+}
+
+/**
  * Give the ids of the selected boxes, in the order of the list.
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @returns {string[]} the ids (empty when nothing is selected).
