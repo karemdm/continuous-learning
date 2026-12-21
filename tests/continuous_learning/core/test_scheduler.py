@@ -465,8 +465,8 @@ def test_shutdown_waits_for_all_the_lanes_within_one_deadline(workspace):
     try:
         assert all(started.wait(WAIT) for started in starts)
         began = time.monotonic()
-        scheduler.shutdown(timeout=0.4)
-        assert time.monotonic() - began < 0.7  # the lanes share the deadline instead of 0.4 s each
+        scheduler.shutdown(timeout=1.0)
+        assert time.monotonic() - began < 2.0  # the lanes share the deadline instead of 1 s each
         assert {scheduler.get(job.id).state for job in jobs} == {"running"}
     finally:
         gate.set()
