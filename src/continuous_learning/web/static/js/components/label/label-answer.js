@@ -286,11 +286,30 @@ async function commit(s, image, classId, moveOn = false, source = "human", how =
     paintCurrent(s);
     refreshSummary(s);
     askConflict(s, image, classId, outcome.current);
+  } else if (outcome.error?.code === "image_not_found") {
+    dropGone(s, image, outcome.error);
   } else {
     apply(s, image, before);
     goTo(s, image.id);
     s.retryLast = () => commit(s, image, classId, false, source, how);
   }
+}
+
+/**
+ * The image was removed elsewhere while it was open: say so in a message that is read whole, take it out of the list
+ * and open the next one (a retry could never save it).
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image that is gone.
+ * @param {Error} error - the answer of the API.
+ */
+function dropGone(s, image, error) {
+  showToast(errorText(error), { kind: "error", plain: true, timeout: 10000 });
+  const removed = s.queue.remove(image.id);
+  if (removed?.wasCurrent) {
+    openAt(s, removed.index);
+  }
+  q(s, "#label-save").hidden = true;
+  refreshSummary(s);
 }
 
 /**

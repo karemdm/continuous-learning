@@ -1,0 +1,1 @@
+- Label: the last image of a project shows "Labeled as ..." right after it is labeled, and an image removed elsewhere leaves the list with its whole message and the next image opens.

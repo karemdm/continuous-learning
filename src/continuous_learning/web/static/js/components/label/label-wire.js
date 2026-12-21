@@ -127,8 +127,10 @@ function onFocus(s) {
   refreshSummary(s);
   const image = s.queue.current();
   if (image) {
+    const wrote = s.session.changes();
     s.session.load(image.id).then((info) => {
-      if (!s.signal.aborted && s.queue.current()?.id === image.id && takeLabel(s, image, info)) {
+      const same = s.queue.current()?.id === image.id && s.session.changes() === wrote;  // a write queued since is newer
+      if (!s.signal.aborted && same && takeLabel(s, image, info)) {
         s.picker.setCurrent(info.classId);
         paintCurrent(s);
       }
