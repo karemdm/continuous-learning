@@ -92,3 +92,28 @@ globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers(),
         """,
     )
     assert shown == [["cl:language", True]]
+
+
+@needs_node
+def test_the_badge_of_the_tab_shows_the_count_without_drawing_the_tab():
+    shown = dom_run(
+        ("components", "trash-page.js"),
+        """
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          asked.push(String(url));
+          const body = { projects: [{ id: "a" }, { id: "b" }] };
+          return { ok: true, status: 200, headers: new Headers(), json: async () => body };
+        };
+        const page = document.createElement("div");
+        const badge = document.createElement("span");
+        badge.setAttribute("data-trash-count", "");
+        badge.hidden = true;
+        const body = document.createElement("div");
+        body.setAttribute("data-trash-body", "");
+        page.append(badge, body);
+        await mod.showTrashCount(page);
+        return [badge.textContent, badge.hidden, asked, body.children.length];
+        """,
+    )
+    assert shown == ["2", False, ["/api/trash"], 0]

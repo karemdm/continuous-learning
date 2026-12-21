@@ -11,7 +11,7 @@
 import { newProjectDialog } from "./components/project-dialogs.js";
 import { showStorage } from "./components/storage-card.js";
 import { showLearningPace } from "./components/learning-pace.js";
-import { showTrash } from "./components/trash-page.js";
+import { showTrash, showTrashCount } from "./components/trash-page.js";
 import { showTemplates } from "./components/template-list.js";
 import { showData } from "./pages/data.js";
 import { showEvaluate } from "./pages/evaluate.js";
@@ -117,6 +117,7 @@ function bindSettings(page) {
     showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"), stop.signal);
   });
   loadWhenShown(page, ["general"], () => showLearningPace(page.querySelector("#pace-card")));
+  showTrashCount(page);  // the badge of the Trash tab does not wait for the tab
   loadWhenShown(page, ["trash"], () => showTrash(page, stop.signal));
   return () => stop.abort();
 }
