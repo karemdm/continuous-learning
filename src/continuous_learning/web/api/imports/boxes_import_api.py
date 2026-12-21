@@ -14,6 +14,7 @@ from typing import Literal
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
+from continuous_learning.core.errors_data import BoxImportEmpty
 from continuous_learning.core.job import Job
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.system_folders import ensure_confirmed
@@ -358,6 +359,7 @@ def import_boxes(
         TaskNameTaken: (409) if another task has the name.
         JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
         BoxFileNotReadable: (422) if the source is not in the format.
+        BoxImportEmpty: (422) if the source gives no image (the message says what was looked for).
     """
     source = check_source(body.path)
     ensure_confirmed(str(source), body.confirmed)
@@ -368,6 +370,8 @@ def import_boxes(
         images_folder_of(body),
         body.polygons_as_boxes,
     )
+    if not found.images:
+        raise BoxImportEmpty(annotation_format, found.orphans, len(found.missing))
     params: dict[str, str | int] = {"source": "boxes", "format": annotation_format, "path": str(source)}
     stores = (images, labels, classes, scheduler, tasks)
     return submit_annotated(submit_import_boxes, found, body, params, project_id, *stores)

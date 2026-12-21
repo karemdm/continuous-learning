@@ -365,6 +365,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "box_file_unsafe",
         "box_file_unsupported",
         "box_format_unknown",
+        "box_import_empty",
         "shapes_not_found",
         "absent_has_boxes",
         "shape_invalid",

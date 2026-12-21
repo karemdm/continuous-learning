@@ -76,6 +76,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "box_file_unsafe": HTTPStatus.UNPROCESSABLE_ENTITY,
     "box_file_unsupported": HTTPStatus.UNPROCESSABLE_ENTITY,
     "box_format_unknown": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "box_import_empty": HTTPStatus.UNPROCESSABLE_ENTITY,
     "shapes_not_found": HTTPStatus.UNPROCESSABLE_ENTITY,
     "column_missing": HTTPStatus.UNPROCESSABLE_ENTITY,
     "csv_too_few_columns": HTTPStatus.UNPROCESSABLE_ENTITY,

@@ -217,6 +217,20 @@ def test_a_second_import_while_one_is_queued_is_refused_and_a_bad_body_changes_n
     assert purpose.status_code == 422
 
 
+def test_an_apply_that_finds_no_image_says_why_instead_of_adding_nothing(client, pid, tmp_path):
+    labels = tmp_path / "split" / "labels"
+    labels.mkdir(parents=True)
+    (labels / "a.txt").write_text("0 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+    answer = client.post(
+        f"/api/projects/{pid}/labeled-import/boxes",
+        json={"path": str(labels), "format": "yolo", "choices": []},
+    )
+    body = answer.json()
+    assert answer.status_code == 422 and body["code"] == "box_import_empty"
+    assert body["params"]["orphans"] == 1 and "folder of the images" in body["detail"]
+    assert client.get("/api/jobs").json()["jobs"] == []
+
+
 def test_a_label_file_that_is_not_text_is_named_in_the_preview_and_the_rest_is_previewed(
     client, pid, yolo_seg
 ):
