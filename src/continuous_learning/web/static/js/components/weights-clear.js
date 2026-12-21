@@ -1,6 +1,6 @@
 /**
  * Models > Versions: one muted line, shown only when downloaded pretrained weights are used by no version, with a link
- * to App settings, where they are cleared. It reads `GET /api/cache`; the clearing itself lives in App settings only.
+ * to App settings, where they are cleared. It reads `GET /api/storage`; the clearing itself lives in App settings only.
  * @module components/weights-clear
  */
 
@@ -28,7 +28,7 @@ async function refresh(s) {
   const mine = s.seq;
   let data;
   try {
-    data = await api("/api/cache", { quiet: true });
+    data = await api("/api/storage", { quiet: true });
   } catch (failure) {
     if (failure instanceof ApiError) {
       return;
@@ -43,7 +43,7 @@ async function refresh(s) {
 /**
  * Draw the count of unused weights and the link to App settings.
  * @param {Object} s - the state of the line.
- * @param {Object} data - the answer of `GET /api/cache`.
+ * @param {Object} data - the answer of `GET /api/storage`.
  */
 function draw(s, data) {
   const count = data.weights.files.filter((file) => !file.used).length;

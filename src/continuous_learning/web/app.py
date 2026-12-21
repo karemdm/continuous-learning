@@ -371,7 +371,6 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(unknown_api.router)
     app.include_router(examples_api.router)
     app.include_router(cleanup_api.router)
-    app.include_router(cleanup_api.storage_router)
     app.include_router(trash_api.router)
     app.include_router(server_api.router)
     app.include_router(pages.router)

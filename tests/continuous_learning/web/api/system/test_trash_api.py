@@ -42,7 +42,7 @@ def test_empty_the_trash_frees_the_store_and_unknown_copies_are_404(client, tmp_
     for name in ("A", "B"):
         client.delete(f"/api/projects/{project_with_images(client, tmp_path, make_image, name, [3])}")
     assert client.get("/api/storage").json()["caches"]["trash"] is True
-    assert client.post("/api/storage/trash/clear").json() == {"kind": "trash"}
+    assert client.post("/api/storage/trash/clear").json()["kind"] == "trash"
     assert client.get("/api/trash").json() == {"projects": []} and store_files(client) == []
     assert client.get("/api/storage").json()["caches"]["trash"] is False
     missing = client.post("/api/trash/p0009-20260101T000000000000/restore")

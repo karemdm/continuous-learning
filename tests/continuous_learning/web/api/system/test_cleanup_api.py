@@ -35,36 +35,41 @@ def project_with_vectors(client, tmp_path, make_image):
 
 def test_the_report_then_clearing_one_project_and_all(client, tmp_path, make_image):
     project, ids = project_with_vectors(client, tmp_path, make_image)
-    data = client.get("/api/cache").json()
+    data = client.get("/api/storage").json()
     assert data["busy"] is None and data["embeddings"]["vectors"] == 3
     assert data["embeddings"]["projects"] == [{"id": project, "name": "P", "vectors": 3, "bytes": 3 * 8 * 4}]
-    assert data["weights"] == {"files": [], "used_bytes": 0, "unused_bytes": 0}
-    cleared = client.post("/api/cache/embeddings/clear", json={"project": project})
-    assert cleared.status_code == 200 and cleared.json()["bytes"] > 0
-    assert client.get("/api/cache").json()["embeddings"]["vectors"] == 0
+    assert data["weights"] == {"used": 0, "unused": 0, "files": [], "used_bytes": 0, "unused_bytes": 0}
+    cleared = client.post("/api/storage/embeddings/clear", params={"project": project})
+    assert (
+        cleared.status_code == 200 and cleared.json()["kind"] == "embeddings" and cleared.json()["bytes"] > 0
+    )
+    assert client.get("/api/storage").json()["embeddings"]["vectors"] == 0
     assert list(client.app.state.images.load(project)) == ids  # the images stay
     EmbeddingStore(client.app.state.workspace.root, "fp1").add(ids, np.eye(3, 8, dtype=np.float32))
-    assert client.post("/api/cache/embeddings/clear", json={}).json()["bytes"] > 0
-    assert client.get("/api/cache").json()["embeddings"] == {
+    assert client.post("/api/storage/embeddings/clear").json()["bytes"] > 0
+    assert client.get("/api/storage").json()["embeddings"] == {
         "bytes": 0,
         "vectors": 0,
         "projects": [{"id": project, "name": "P", "vectors": 0, "bytes": 0}],
     }
 
 
-def test_an_unknown_project_or_field_is_refused(client):
-    missing = client.post("/api/cache/embeddings/clear", json={"project": "p9"})
+def test_an_unknown_project_or_a_project_of_another_kind_is_refused_and_the_old_routes_are_gone(client):
+    missing = client.post("/api/storage/embeddings/clear", params={"project": "p9"})
     assert missing.status_code == 404 and missing.json()["code"] == "project_not_found"
-    assert client.post("/api/cache/embeddings/clear", json={"all": True}).status_code == 422
+    other = client.post("/api/storage/thumbs/clear", params={"project": "p9"})
+    assert (other.status_code, other.json()["code"]) == (422, "invalid_request")
+    assert client.get("/api/cache").status_code == 404
+    assert client.post("/api/cache/weights/clear").status_code == 404
 
 
 def test_unused_weights_go_and_the_answer_says_how_much(client):
     folder = client.app.state.workspace.root / "cache" / "weights"
     folder.mkdir(parents=True)
     (folder / "net-big-12345678.bin").write_bytes(b"x" * 1000)
-    data = client.get("/api/cache").json()["weights"]
-    assert data["unused_bytes"] == 1000 and data["files"][0]["used"] is False
-    assert client.post("/api/cache/weights/clear").json() == {"bytes": 1000, "files": 1}
+    data = client.get("/api/storage").json()["weights"]
+    assert data["unused_bytes"] == 1000 and data["files"][0]["used"] is False and data["unused"] == 1
+    assert client.post("/api/storage/weights/clear").json() == {"kind": "weights", "bytes": 1000}
     assert list(folder.iterdir()) == []
 
 
@@ -75,23 +80,22 @@ def test_nothing_is_cleared_while_a_job_runs(client, tmp_path, make_image):
         "ml_embed", lambda _context: release.wait(WAIT) and {}, project, {}
     )
     try:
-        assert client.get("/api/cache").json()["busy"] == "ml_embed"
-        for path, body in (("embeddings", {}), ("weights", None)):
-            refused = client.post(f"/api/cache/{path}/clear", json=body)
+        assert client.get("/api/storage").json()["busy"] == "ml_embed"
+        for path in ("embeddings", "weights"):
+            refused = client.post(f"/api/storage/{path}/clear")
             assert refused.status_code == 409 and refused.json()["code"] == "cache_busy"
             assert refused.json()["params"]["reason"] == "ml_embed"
-        assert client.get("/api/cache").json()["embeddings"]["vectors"] == 3
+        assert client.get("/api/storage").json()["embeddings"]["vectors"] == 3
     finally:
         release.set()
         poll(client, job.id)
-    assert client.post("/api/cache/embeddings/clear", json={}).status_code == 200
+    assert client.post("/api/storage/embeddings/clear").status_code == 200
 
 
 def test_the_storage_report_names_the_folders_and_counts_their_files(client):
     data = client.get("/api/storage").json()
-    assert set(data) == {"busy", "weights", "caches", "files", "paths"}
+    assert set(data) == {"busy", "weights", "embeddings", "caches", "files", "paths"}
     assert set(data["files"]) == set(data["caches"])
-    assert "bytes" not in str(data)  # a count of files, never a size
     assert set(data["caches"]) == {"pip", "hub", "embeddings", "thumbs", "runs", "trash"}
     assert set(data["paths"]) == {"weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"}
     root = str(client.app.state.workspace.root.resolve())
@@ -106,7 +110,7 @@ def test_a_kind_clears_only_its_own_cache(client):
     assert client.get("/api/storage").json()["caches"]["pip"] is True
     assert client.get("/api/storage").json()["files"]["thumbs"] == 1  # f.bin
     answer = client.post("/api/storage/pip/clear")
-    assert answer.status_code == 200 and answer.json() == {"kind": "pip"}
+    assert answer.status_code == 200 and answer.json() == {"kind": "pip", "bytes": 1}
     assert client.get("/api/storage").json()["caches"] == {
         "pip": False,
         "hub": False,

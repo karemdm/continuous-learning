@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
@@ -6,14 +7,19 @@ MODULE = ("components", "weights-clear.js")
 SETUP = """
 let answer = { weights: { files: [] } };
 let fail = false;
-globalThis.fetch = async () => ({
-  status: fail ? 500 : 200,
-  ok: !fail,
-  headers: { get: () => null },
-  json: async () => (fail ? { code: "boom" } : answer),
-});
+const asked = [];
+globalThis.fetch = async (url) => {
+  asked.push(String(url));
+  return { status: fail ? 500 : 200, ok: !fail, headers: { get: () => null }, json: async () => (fail ? { code: "boom" } : answer) };
+};
 const used = (flags) => ({ weights: { files: flags.map((flag) => ({ used: flag })) } });
 """
+
+
+@needs_node
+def test_the_line_reads_the_storage_report():
+    code = SETUP + "const line = mod.createWeightsClear(); await line.refresh(); return asked;"
+    assert dom_run(MODULE, code) == ["/api/storage"]
 
 
 @needs_node
