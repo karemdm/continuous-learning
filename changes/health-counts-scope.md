@@ -1,0 +1,1 @@
+- The Curation health tiles and thresholds are counted by the server for the chosen task.

@@ -21,19 +21,34 @@ async function readPart(path) {
 }
 
 /**
+ * Read the health findings of a scope, counted by the server (each tile, each threshold).
+ * @param {string} projectId - the project.
+ * @param {Object<string, number>} limits - the thresholds of the health filters.
+ * @param {number|null} task - the task of the scope, or null for all.
+ * @returns {Promise<Object|null>} the answer, or null when it cannot be read.
+ */
+export function readHealth(projectId, limits, task) {
+  const query = new URLSearchParams(Object.entries(limits).map(([key, value]) => [key, String(value)]));
+  if (task !== null) {
+    query.set("task", String(task));
+  }
+  return readPart(`/api/projects/${projectId}/curation/health?${query}`);
+}
+
+/**
  * Read the base of every part of the screen at once.
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type.
  * @param {Object<string, number>} limits - the thresholds of the health filters.
+ * @param {number|null} [task] - the task of the scope, or null for all.
  * @returns {Promise<{findings: Object|null, labelCheck: Object|null, health: Object|null}>} the parts.
  */
-export async function readCuration(projectId, type, limits) {
+export async function readCuration(projectId, type, limits, task = null) {
   const base = `/api/projects/${projectId}`;
-  const query = new URLSearchParams(Object.entries(limits).map(([key, value]) => [key, String(value)]));
   const [findings, labelCheck, health] = await Promise.all([
     readPart(`${base}/curation/findings?type=${type}`),
     readPart(`${base}/curation/label-check?type=${type}`),
-    readPart(`${base}/curation/health?${query}`),
+    readHealth(projectId, limits, task),
   ]);
   return { findings, labelCheck, health };
 }

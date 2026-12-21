@@ -114,11 +114,12 @@ def test_counts_follow_the_scope_and_wait_for_the_similar_check():
           findings: { ready: true, similar_ready: false, leaks: [group(1)], duplicates: [group(1),
             group(2)], similar: [group(1)] },
           labelCheck: { ready: true, suspects: [{ task: 1 }, { task: 2 }, { task: 2 }] },
-          health,
+          health: { ...health, tiles: { unusable: 0, odd: 3, exposure: 1, blurry: 0 } },  // by the server
           excluded: { total: 1, items: [{ task: 2 }] },  // the server reads the scope
         };
         const all = mod.countChecks({ parts, task: null, picks: { picks: [{}, {}] } });
-        const one = mod.countChecks({ parts, task: 2, picks: null });
+        const scoped = { ...parts, health: { ...health, tiles: { odd: 1 } } };  // read again for the task
+        const one = mod.countChecks({ parts: scoped, task: 2, picks: null });
         return { all, one };
         """,
     )
@@ -131,6 +132,6 @@ def test_counts_follow_the_scope_and_wait_for_the_similar_check():
     assert shown["all"]["exposure"] == 1
     assert shown["one"]["duplicates"] == 1
     assert shown["one"]["mislabels"] == 2
-    assert shown["one"]["odd"] == 1
+    assert shown["one"]["odd"] == 1 and shown["one"]["exposure"] == 0
     assert shown["one"]["picks"] is None
     assert shown["one"]["excluded"] == 1

@@ -9,7 +9,7 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { checkLabel } from "./curation-text.js";
-import { CHECKS, HEALTH_ISSUES, countChecks, healthRows } from "./curation-state.js";
+import { CHECKS, countChecks } from "./curation-state.js";
 
 /**
  * Add a finding to the list of an image.
@@ -41,8 +41,8 @@ function collect(parts) {
   for (const row of labelCheck?.ready ? labelCheck.suspects : []) {
     note(found, row.id, t("ui.curation.finding.mislabel", { name: row.suggested.name }));
   }
-  for (const [tile, issues] of Object.entries(HEALTH_ISSUES)) {
-    healthRows(health?.ready ? health : null, issues, null).forEach((row) => note(found, row.id, checkLabel(tile)));
+  for (const [id, tiles] of Object.entries(health?.ready ? health.flagged ?? {} : {})) {
+    tiles.forEach((tile) => note(found, id, checkLabel(tile)));  // every flagged image of the project
   }
   return found;
 }
