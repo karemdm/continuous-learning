@@ -104,6 +104,19 @@ def test_a_row_names_the_project_and_the_learning_not_its_preparation_and_the_st
 
 
 @needs_node
+def test_the_import_of_a_project_names_the_project_it_made_once_done():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await start([job({ id: "j3", kind: "import_project", state: "done", project: null, result: { project: "p0001", name: "Cracks" } })]);
+        return rows();
+        """,
+    )
+    assert shown[0]["project"] == "Cracks"
+
+
+@needs_node
 def test_a_finished_import_says_what_it_added_and_how_long_it_took():
     shown = dom_run(
         MODULE,

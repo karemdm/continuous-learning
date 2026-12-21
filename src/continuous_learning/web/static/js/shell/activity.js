@@ -128,6 +128,15 @@ function rowPhase(job) {
 }
 
 /**
+ * Tell which project a job is about: its own, or the one an import of a project made once done.
+ * @param {{project: string|null, result?: Object}} job - the job of the API.
+ * @returns {string|null} the project id, or null for a job that belongs to no project.
+ */
+function projectOf(job) {
+  return job.project ?? job.result?.project ?? null;
+}
+
+/**
  * Give the address where a job shows, so every row opens it: its run for a training, the page of the project it
  * changed (running or ended), the project an import of a project made, the components of App settings for a job of
  * the application.
@@ -139,7 +148,7 @@ export function jobHref(job) {
     return "#/settings/components";
   }
   const page = PAGES[kindOf(job)];
-  const project = job.project ?? job.result?.project ?? null;
+  const project = projectOf(job);
   if (!project || !page) {
     return null;
   }
@@ -240,7 +249,7 @@ export function jobRow(job) {
     "li",
     { class: "activity-row", "data-job-state": job.state },
     el("span", { class: "activity-kind" }, name, ...details),
-    el("span", { class: "activity-project muted", text: names.get(job.project) ?? job.project ?? "" }),
+    el("span", { class: "activity-project muted", text: names.get(projectOf(job)) ?? projectOf(job) ?? "" }),
     el("span", { class: "activity-state muted", text: stateText(job) }),
   );
 }
@@ -362,7 +371,7 @@ async function refreshActivity(withEnded = Boolean(popover?.isOpen())) {
   try {
     const live = (await api("/api/jobs?state=queued&state=running", { quiet: true })).jobs;
     const last = withEnded ? (await api(`/api/jobs?state=done&state=failed&limit=${MAX_ENDED}`, { quiet: true })).jobs : ended;
-    if ([...live, ...last].some((job) => job.project && !names.has(job.project))) {
+    if ([...live, ...last].some((job) => projectOf(job) && !names.has(projectOf(job)))) {
       rememberNames((await api("/api/projects", { quiet: true })).projects);
     }
     active = activeJobs(live);
