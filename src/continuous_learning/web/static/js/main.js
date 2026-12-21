@@ -5,6 +5,9 @@
  * `#/p/<id>/<section>` (overview, data, label[/<task>/<job>], models, evaluate, settings); the old addresses
  * (`#/data`, `#/label/<task>/<job>`, `#/projects/<id>`) are rewritten to these using the project opened last
  * (see `shell/routes.js`). The section sets `data-area` on `<body>`, which only tints the navigation icon and marker.
+ *
+ * Only the shell and the Projects page load with the application: every other page (and the components it
+ * uses) is read with `import()` the first time its address opens, so the first screen draws without the rest.
  * @module main
  */
 
@@ -13,12 +16,6 @@ import { showStorage } from "./components/storage-card.js";
 import { showLearningPace } from "./components/learning-pace.js";
 import { showTrash, showTrashCount } from "./components/trash-page.js";
 import { showTemplates } from "./components/template-list.js";
-import { showData } from "./pages/data.js";
-import { showEvaluate } from "./pages/evaluate.js";
-import { showLabel } from "./pages/label.js";
-import { showModels } from "./pages/models.js";
-import { showProject } from "./pages/project.js";
-import { showActivityPage } from "./pages/activity.js";
 import { showProjects } from "./pages/projects.js";
 import { initActivity } from "./shell/activity.js";
 import { errorText } from "./shell/api.js";
@@ -47,6 +44,15 @@ const GO_KEYS = { overview: "KeyO", data: "KeyD", label: "KeyL", models: "KeyM",
 const SECTION_SHAPES = { overview: "cards", settings: "cards", data: "tiles", label: "stage", models: "train", evaluate: "cards" };
 /** The template of each section of a project. */
 const SECTION_VIEWS = { overview: "view-project", settings: "view-project", data: "view-data", label: "view-label", models: "view-models", evaluate: "view-evaluate" };
+/** The pages read when their address first opens (`import()` keeps the module once read). */
+const PAGE_MODULES = {
+  "view-project": () => import("./pages/project.js"),
+  "view-data": () => import("./pages/data.js"),
+  "view-label": () => import("./pages/label.js"),
+  "view-models": () => import("./pages/models.js"),
+  "view-evaluate": () => import("./pages/evaluate.js"),
+  "view-activity": () => import("./pages/activity.js"),
+};
 let leavePage = null;  // stops what the page on screen started (the Data page polls and listens)
 let renderCount = 0;   // numbers the renders, so an answer that arrives after the person left draws nothing
 let route = parseHash("");
@@ -167,6 +173,7 @@ async function renderRoute(moveFocus) {
   route = parseHash(window.location.hash);
   let failure = null;
   if (route.kind === "project") {
+    PAGE_MODULES[SECTION_VIEWS[route.section]]?.().catch(() => undefined);  // read along with the project
     // a project that is not the current one is read first: the title is already the new section's, and the page shows
     // the shape of what is coming (after 150 ms) instead of the page before it
     const waiting = currentProject()?.id === route.projectId ? null : startLoading(view, SECTION_SHAPES[route.section], () => renderRoute(false));
@@ -200,26 +207,66 @@ async function renderRoute(moveFocus) {
     button.addEventListener("click", () => renderRoute(true));  // the address is read again: the project, then its section
   }
   translateDom(page);
-  if (id === "view-projects") {
-    showProjects(page).then(updateTitle);
-  } else if (id === "view-project") {
-    showProject(page, route.projectId, route.section);
-  } else if (id === "view-data") {
-    leavePage = showData(page, () => renderRoute(false));
-  } else if (id === "view-label") {
-    leavePage = showLabel(page, () => renderRoute(false), route.scope);
-  } else if (id === "view-models") {
-    leavePage = showModels(page, () => renderRoute(false));
-  } else if (id === "view-evaluate") {
-    leavePage = showEvaluate(page, () => renderRoute(false));
-  } else if (id === "view-activity") {
-    leavePage = showActivityPage(page);
-  } else if (id === "view-settings") {
-    leavePage = bindSettings(page);
+  const module = await readPage(id, turn);
+  if (module === null) {
+    return;  // the person went elsewhere while the page was read, or it could not be read (said on the page)
   }
+  startPage(id, page, module);
   syncControls();
   if (moveFocus) {
     view.querySelector("h1")?.focus();
+  }
+}
+
+/**
+ * Read the module of a page the first time it opens; when it cannot be read (the app stopped), say so like a
+ * project that cannot be read, with Try again.
+ * @param {string} id - the id of the template of the page.
+ * @param {number} turn - the number of the render that asked for it.
+ * @returns {Promise<Object|null>} the module (an empty one for the pages that come with the shell), or null
+ *   when the person went elsewhere meanwhile or it could not be read.
+ */
+async function readPage(id, turn) {
+  try {
+    const module = await (PAGE_MODULES[id]?.() ?? {});
+    return turn === renderCount ? module : null;
+  } catch (error) {
+    if (turn === renderCount) {
+      const page = document.createElement("div");
+      page.className = "view-page";
+      page.append(document.getElementById("view-offline").content.cloneNode(true));
+      view.replaceChildren(page);
+      translateDom(page);
+      page.querySelector("#offline-text").textContent = t("ui.error.network");
+      page.querySelector("[data-retry]")?.addEventListener("click", () => renderRoute(true));
+    }
+    return null;
+  }
+}
+
+/**
+ * Start the script of the page on screen; `leavePage` stops what it started when the person leaves.
+ * @param {string} id - the id of the template of the page.
+ * @param {HTMLElement} page - the page, a copy of the template.
+ * @param {Object} module - the module of the page (see `readPage`).
+ */
+function startPage(id, page, module) {
+  if (id === "view-projects") {
+    showProjects(page).then(updateTitle);
+  } else if (id === "view-project") {
+    module.showProject(page, route.projectId, route.section);
+  } else if (id === "view-data") {
+    leavePage = module.showData(page, () => renderRoute(false));
+  } else if (id === "view-label") {
+    leavePage = module.showLabel(page, () => renderRoute(false), route.scope);
+  } else if (id === "view-models") {
+    leavePage = module.showModels(page, () => renderRoute(false));
+  } else if (id === "view-evaluate") {
+    leavePage = module.showEvaluate(page, () => renderRoute(false));
+  } else if (id === "view-activity") {
+    leavePage = module.showActivityPage(page);
+  } else if (id === "view-settings") {
+    leavePage = bindSettings(page);
   }
 }
 
