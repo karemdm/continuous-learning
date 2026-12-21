@@ -1,5 +1,7 @@
 """The changelog fragments tool (tools/dev/changelog.py)."""
 
+import io
+
 import pytest
 
 from tools.dev import changelog
@@ -123,6 +125,15 @@ def test_preview_prints_the_entries_in_release_order(repo, capsys):
     fragment(repo, "7-b.md", "- seven\n")
     assert changelog.main(["preview"], repo) == 0
     assert capsys.readouterr().out == "- seven\n- five\n"
+
+
+def test_preview_writes_utf8_when_the_output_is_not_a_console(repo, monkeypatch):
+    fragment(repo, "5-a.md", "- back \u2190 and more \u2026 \u00b7\n")
+    raw = io.BytesIO()
+    monkeypatch.setattr(changelog.sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252", newline=""))
+    assert changelog.main(["preview"], repo) == 0
+    changelog.sys.stdout.flush()
+    assert raw.getvalue().decode("utf-8") == "- back \u2190 and more \u2026 \u00b7\n"
 
 
 def test_preview_without_entries_says_so(repo, capsys):
