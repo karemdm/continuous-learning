@@ -153,6 +153,7 @@ a.menu-item { text-decoration: none; }
   /* the bar stays in view on a long page; the Label screen keeps its own header */
   body:not([data-workspace]) .topbar { position: sticky; inset-block-start: 0; z-index: 20; }
   body:not([data-workspace]) .table thead th { inset-block-start: 48px; }  /* table heads stop under the bar */
+  body:not([data-workspace]) .table-frame .table thead th { inset-block-start: 0; }  /* a framed table scrolls inside its frame: its head stops at the frame, not under the bar */
 }
 .breadcrumb { flex: 1; min-inline-size: 0; }
 .breadcrumb ol { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; font-size: var(--text-base); white-space: nowrap; }
