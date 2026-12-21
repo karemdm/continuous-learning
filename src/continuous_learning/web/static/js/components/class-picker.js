@@ -6,7 +6,8 @@
  * Up to 30 classes they are wrapped chips (a big target each, the first nine with their number key); above
  * that the panel switches to a compact list with one class per line, which stays readable and fast with
  * hundreds of them. Typing filters by name (accents and case ignored, best matches first); the arrow keys move
- * through the matches, Enter picks, Esc clears the text. The list is a `listbox` driven from the search box
+ * through the matches, Enter picks, Esc clears the text (with `onEscape`, the Label screen, it also leaves the
+ * search in the same press, so the keys go back to the image). The list is a `listbox` driven from the search box
  * (`aria-activedescendant`), so a screen reader hears the match count and the highlighted class.
  *
  * With `onCreate` (the Label screen) a search with no result offers "Create the class ..." with the text typed,
@@ -40,7 +41,8 @@ let counter = 0;
  * @param {string|null} [options.currentId] - the class that is "current" (marked with a check).
  * @param {boolean} [options.numbered=true] - show the number key (1 to 9) on the first nine classes.
  * @param {Function} options.onPick - called with the class that was chosen and how (`click` or `key`).
- * @param {Function} [options.onEscape] - called when Esc is pressed with nothing typed.
+ * @param {Function} [options.onEscape] - called when Esc leaves the search: Esc then clears the text and leaves in one
+ *   press (without it, a first Esc only clears the text, so a dialog stays open).
  * @param {Function} [options.onCreate] - makes a class from the text typed, `(name) => Promise`; it rejects
  *   with the refusal (shown under the button). Without it the picker only chooses.
  * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes, in a
@@ -393,11 +395,13 @@ function onKey(s, event) {
     event.preventDefault();
     onEnter(s);
   } else if (event.key === "Escape") {
-    if (s.query !== "") {
+    const typed = s.query !== "";
+    if (typed) {
       event.preventDefault();
       event.stopPropagation();
       clearSearch(s);
-    } else {
+    }
+    if (!typed || s.onEscape) {
       s.input.blur();
       s.onEscape?.();
     }

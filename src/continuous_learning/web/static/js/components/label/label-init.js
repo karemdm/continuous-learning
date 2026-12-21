@@ -399,6 +399,7 @@ export function buildPanels(s) {
     recent: s.recent,
     describe: (...args) => describeClass(s, ...args),
     onPick: (item, how) => assign(s, item, how),
+    onEscape: () => s.canvas.element.focus({ preventScroll: true }),  // the keys go back to the image
     onCreate: (...args) => createClass(s, ...args),
   });
   q(s, "#label-picker-host").append(s.picker.element);

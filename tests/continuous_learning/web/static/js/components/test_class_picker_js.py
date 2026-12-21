@@ -180,3 +180,25 @@ def test_a_search_with_no_result_says_it_once_and_the_hint_follows_the_type():
     assert shown["texts"] == ["ui.picker.none", "ui.boxes.picker.create_hint"]
     assert shown["buttons"] == ["btn btn-primary picker-create"]
     assert shown["plain"] == "ui.picker.create_hint"
+
+
+@needs_node
+def test_one_escape_clears_the_search_and_leaves_it_when_the_screen_asks():
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        let left = 0;
+        const leaving = mod.createClassPicker({ classes: classes(3), onPick() {}, onEscape: () => { left += 1; } });
+        const input = type(leaving, "cla");
+        key(input, "Escape");
+        const once = [leaving.hasQuery(), left];
+        // without it (a dialog), the first Esc only clears the text
+        const staying = mod.createClassPicker({ classes: classes(3), onPick() {} });
+        const other = type(staying, "cla");
+        const event = Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape" });
+        other.dispatchEvent(event);
+        return { once, cleared: staying.hasQuery(), kept: event.defaultPrevented };
+        """,
+    )
+    assert shown == {"once": [False, 1], "cleared": False, "kept": True}
