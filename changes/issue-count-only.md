@@ -1,0 +1,1 @@
+- The Issues chip of Data and Label asks the server only for the count of images with geometry issues.

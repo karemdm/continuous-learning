@@ -62,7 +62,7 @@ def test_the_chip_is_added_to_the_upper_row_and_shows_the_count_once_read():
         """,
     )
     assert shown["before"] == "ui.checks.filter" and shown["after"] == "ui.flags.filter_count"
-    assert shown["url"] == "/api/projects/p1/detection/geometry-issues"
+    assert shown["url"] == "/api/projects/p1/detection/geometry-issues?limit=0"  # the count alone
     assert shown["pressed"] == "false" and shown["inRow"] is True
 
 
@@ -197,4 +197,4 @@ def test_the_count_asks_for_the_task_and_job_on_screen():
         return requests[0];
         """,
     )
-    assert shown == "/api/projects/p1/detection/geometry-issues?task=2&job=3"
+    assert shown == "/api/projects/p1/detection/geometry-issues?task=2&job=3&limit=0"
