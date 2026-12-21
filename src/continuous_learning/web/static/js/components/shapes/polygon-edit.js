@@ -25,7 +25,7 @@ import {
   withRings,
 } from "./polygon-geometry.js";
 import { polygonClick } from "./polygon-helpers.js";
-import { coarse, reach, say, scale, selectedPolygon, visible } from "./polygon-query.js";
+import { coarse, reach, say, scale, selectedIds, selectedPolygon, visible } from "./polygon-query.js";
 import { drawDraft, drawHandles, paintHud, render, showSnap } from "./polygon-view.js";
 
 /**
@@ -71,9 +71,27 @@ export function select(s, id) {
     s.picked = new Set();
     s.edgeHover = null;
   }
-  s.selectedId = next;
+  only(s, next);
   render(s);
-  s.onSelect(s.selectedId);
+  tell(s);
+}
+
+/**
+ * Make one shape (or none) the whole selection, without drawing or telling.
+ * @param {Object} s - the state of the editor.
+ * @param {string|null} id - the shape id, or null.
+ */
+export function only(s, id) {
+  s.selectedId = id;
+  s.group = id === null ? new Set() : new Set([id]);
+}
+
+/**
+ * Tell the screen what is selected: the shape when it is alone (else null), and the ids of every selected shape.
+ * @param {Object} s - the state of the editor.
+ */
+export function tell(s) {
+  s.onSelect(s.group.size > 1 ? null : s.selectedId, selectedIds(s));
 }
 
 /**
@@ -127,10 +145,10 @@ export function close(s) {
   s.draft = null;
   showSnap(s, null);
   const polygon = withRings({ id: nextBoxId(s.taken), kind: "polygon", class_id: item.id, source: "human" }, [ring]);
-  s.selectedId = polygon.id;
+  only(s, polygon.id);
   s.picked = new Set();
   commit(s, [...s.shapes, polygon], "add");
-  s.onSelect(s.selectedId);
+  tell(s);
 }
 
 /**
@@ -390,10 +408,11 @@ export function changeRings(s, polygon, rings, kind) {
  */
 export function commitSelecting(s, next, kind, id) {
   const before = s.selectedId;
-  s.selectedId = id ?? null;
+  const several = s.group.size > 1;
+  only(s, id ?? null);
   s.picked = new Set();
   commit(s, next, kind);
-  if (s.selectedId !== before) {
-    s.onSelect(s.selectedId);
+  if (s.selectedId !== before || several) {
+    tell(s);
   }
 }

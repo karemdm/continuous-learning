@@ -61,8 +61,20 @@ export function placeAt(s, node, [x, y]) {
  * @returns {Object|null} the polygon, or null.
  */
 export function selectedPolygon(s) {
+  if (s.group.size > 1) {
+    return null;  // the vertices belong to one polygon: with several selected none is edited
+  }
   const shape = s.shapes.find((item) => item.id === s.selectedId);
   return shape?.kind === "polygon" ? shape : null;
+}
+
+/**
+ * Give the ids of the selected shapes, in the order of the list.
+ * @param {Object} s - the state of the editor.
+ * @returns {string[]} the ids (empty when nothing is selected).
+ */
+export function selectedIds(s) {
+  return s.shapes.filter((shape) => s.group.has(shape.id)).map((shape) => shape.id);
 }
 
 /**

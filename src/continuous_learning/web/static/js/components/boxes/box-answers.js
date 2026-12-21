@@ -24,7 +24,7 @@ import { rejectedRows } from "./box-strip.js";
  *   from the selected one to it (`range`); a suggestion is always selected alone.
  */
 export function selectShape(s, id, guess, extend = null) {
-  if (!guess && extend !== null && s.editor.toggle) {
+  if (!guess && extend !== null) {
     s.editor[extend === "range" ? "extendTo" : "toggle"](id);
     return;
   }

@@ -43,7 +43,7 @@ function outline(group, d) {
  */
 function drawShape(s, shape) {
   const item = s.classOf(shape.class_id);
-  const selected = shape.id === s.selectedId;
+  const selected = s.group.has(shape.id);
   const hovered = shape.id === s.hoverId;
   const group = svg("g", { class: "poly-shape", "data-shape": shape.id, style: `--c: ${item ? item.color : "#808080"}` });
   group.classList.toggle("is-selected", selected);
@@ -105,7 +105,7 @@ export function drawMasks(s) {
     if (!bits) {
       continue;
     }
-    const selected = shape.id === s.selectedId;
+    const selected = s.group.has(shape.id);
     const hovered = shape.id === s.hoverId;
     const apart = s.isolatedClass !== null && shape.class_id !== s.isolatedClass;
     const dimmed = (s.hoverId !== null && !hovered && !selected) || (apart && !selected && !hovered);
@@ -292,7 +292,7 @@ export function drawChips(s) {
  */
 function chipAnchor(s, shape, shown) {
   const item = s.classOf(shape.class_id);
-  const selected = shape.id === s.selectedId;
+  const selected = s.group.has(shape.id);
   const hovered = shape.id === s.hoverId;
   const screenW = shape.bbox[2] * shown.width;
   const screenH = shape.bbox[3] * shown.height;

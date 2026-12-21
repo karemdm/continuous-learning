@@ -283,7 +283,7 @@ export function polygonKeys(s) {
 export function selectionKeys(s) {
   return [
     { match: () => false, label: "Shift / Ctrl", description: () => s.say("ui.boxes.keys.pick_more"), handler: listedOnly },
-    { match: () => false, label: "Shift", description: () => s.say("ui.boxes.keys.pick_area"), handler: listedOnly },
+    ...(s.shaped ? [] : [{ match: () => false, label: "Shift", description: () => s.say("ui.boxes.keys.pick_area"), handler: listedOnly }]),
     { ...pageKey("box.select_all"), description: () => s.say("ui.boxes.keys.select_all"), handler: () => s.editor.selectAll() },
   ];
 }
@@ -364,7 +364,7 @@ export function registerKeys(s) {
       ...inGroup(shapes, [
         { match: (event) => event.code === "Tab" && canWalk(s, event), label: "Tab", description: () => s.say("ui.boxes.keys.walk"), handler: (event) => walkKey(s, event) },
         { ...pageKey("box.delete"), description: () => s.say("ui.boxes.keys.delete"), handler: () => deleteSelection(s) },
-        ...(s.shaped ? [] : selectionKeys(s)),
+        ...selectionKeys(s),
       ]),
       ...inGroup("general", [
         { ...pageKey("label.undo"), description: () => t("ui.label.keys.undo"), handler: () => travel(s, true) },

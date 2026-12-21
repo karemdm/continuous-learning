@@ -1,0 +1,1 @@
+- Label: polygons and masks can be selected together too (Shift or Ctrl + click, the list, Ctrl + A) and then moved, deleted or given a class in one step.

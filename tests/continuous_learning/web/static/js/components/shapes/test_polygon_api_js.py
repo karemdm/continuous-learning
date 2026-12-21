@@ -387,3 +387,40 @@ def test_zoom_fill_and_peek_write_their_values_on_the_host():
       on, host.classList.contains("is-peek")];
     """
     assert run(script) == ["2", "35", 0.35, True, False]
+
+
+@needs_node
+def test_several_selected_shapes_move_change_class_and_go_as_one_change_and_the_brush_takes_one():
+    script = """
+    const mask = { id: "m", kind: "mask", class_id: "c1", source: "human", bbox: [0.6, 0.6, 0.2, 0.2] };
+    A.setImage(200, 100);
+    A.setBoxes([poly("p1", SQ), poly("p2", SQ.map(([x, y]) => [x + 0.4, y])), mask]);
+    A.select("p1");
+    A.toggle("p2");
+    const two = { ids: A.selectedIds(), told: calls.selects.at(-1), handles: s.handles.children.length };
+    A.nudge(2, 0);
+    const moved = last()[0].map((shape) => (shape.points ?? [[shape.bbox[0]]])[0][0].toFixed(2));
+    A.toggle("m");
+    A.setClassOfSelected("c2");
+    const classes = last()[0].map((shape) => shape.class_id);
+    A.extendTo("p1");
+    const range = A.selectedIds();
+    A.deleteSelected();
+    const gone = { list: last()[0].length, ids: A.selectedIds(), kinds: calls.commits.map((c) => c[1]) };
+    A.setBoxes([poly("p1", SQ), poly("p2", SQ)]);
+    const all = [A.selectAll(), A.selectedIds()];
+    flags.brushOn = true;
+    s.brush.hud = () => ({ key: "ui.brush.hud", params: {}, count: "" });
+    A.setTool("brush");
+    const brush = [A.selectedIds(), A.selectAll(), calls.selects.at(-1)];
+    return { two, moved, classes, range, gone, all, brush };
+    """
+    shown = run(script)
+    # several selected show no vertex: the vertices belong to one polygon
+    assert shown["two"] == {"ids": ["p1", "p2"], "told": None, "handles": 0}
+    assert shown["moved"] == ["0.11", "0.51", "0.60"]  # the mask stays where it is
+    assert shown["classes"] == ["c2", "c2", "c2"]
+    assert shown["range"] == ["p1", "p2", "m"]
+    assert shown["gone"] == {"list": 0, "ids": [], "kinds": ["move", "class", "delete"]}
+    assert shown["all"] == [True, ["p1", "p2"]]
+    assert shown["brush"] == [["p2"], False, "p2"]

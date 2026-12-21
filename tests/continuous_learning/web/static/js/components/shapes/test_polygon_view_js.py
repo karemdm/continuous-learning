@@ -97,7 +97,7 @@ def test_a_selected_polygon_keeps_one_frame_and_its_holes_a_hatch_while_others_s
         mod.drawShapes(s);
         const before = { plain: s.shapesGroup.querySelectorAll(".poly-ring-selected").length,
           holes: s.shapesGroup.querySelectorAll(".poly-hole").length };
-        s.selectedId = "a";
+        s.selectedId = "a"; s.group = new Set(["a"]);
         mod.drawShapes(s);
         const found = groups(s);
         const hole = found.a.querySelector(".poly-hole");
@@ -134,7 +134,7 @@ def test_hover_and_class_isolation_dim_the_shapes_that_are_not_the_focus():
         s.isolatedClass = "c2";
         mod.drawShapes(s);
         const isolated = classes();
-        s.selectedId = "a";
+        s.selectedId = "a"; s.group = new Set(["a"]);
         mod.drawShapes(s);
         return { hovered, isolated, selected: classes() };
         """,
@@ -163,11 +163,11 @@ def test_a_selected_mask_shows_one_frame_around_its_box_and_an_idle_one_nothing(
         const s = make([mask]);
         mod.drawShapes(s);
         const idle = paths(groups(s).m);
-        s.selectedId = "m";
+        s.selectedId = "m"; s.group = new Set(["m"]);
         mod.drawShapes(s);
         const selected = paths(groups(s).m);
         const line = groups(s).m.querySelector(".poly-line").getAttribute("d");
-        s.selectedId = null;
+        s.selectedId = null; s.group = new Set();
         s.hoverId = "m";
         mod.drawShapes(s);
         const group = groups(s).m.getAttribute("class");
@@ -190,7 +190,7 @@ def test_handles_follow_the_selected_polygon_its_picked_vertices_and_the_edge_un
         const s = make([tri("a", { holes: [[[0.3, 0.12], [0.45, 0.12], [0.45, 0.3]]] })]);
         mod.drawHandles(s);
         const none = s.handles.children.length;
-        s.selectedId = "a";
+        s.selectedId = "a"; s.group = new Set(["a"]);
         s.picked = new Set(["0:1", "1:0"]);
         s.edgeHover = { ring: 0, index: 2, point: [0.3, 0.3] };
         mod.drawHandles(s);
@@ -268,11 +268,11 @@ def test_the_hud_says_what_the_tool_does_and_counts_the_vertices_being_drawn():
           countHidden: s.hudCount.hidden, close: [s.closeButton.hidden, s.closeButton.disabled] });
         mod.paintHud(s);
         const idle = state();
-        s.selectedId = "a";
+        s.selectedId = "a"; s.group = new Set(["a"]);
         mod.paintHud(s);
         const edit = state();
         s.tool = "polygon";
-        s.selectedId = null;
+        s.selectedId = null; s.group = new Set();
         mod.paintHud(s);
         const start = state();
         s.mode = "cut";
@@ -342,7 +342,7 @@ def test_chips_skip_tiny_shapes_unless_selected_and_name_the_class_and_place():
           number: label.querySelector(".box-chip-number").textContent, title: label.title };
         const anchor = s.chips.firstChild;
         const place = [anchor.style.left, anchor.style.top, anchor.style.width, anchor.style.height];
-        s.selectedId = "t";
+        s.selectedId = "t"; s.group = new Set(["t"]);
         mod.drawChips(s);
         const picked = s.chips.children.map(klass);
         return { first, parts, place, picked,
@@ -368,13 +368,13 @@ def test_render_paints_everything_and_the_shape_options_follow_the_selection():
         mod.render(s);
         const none = { shapes: s.shapesGroup.children.length, chips: s.chips.children.length,
           convert: s.convertButton.hidden, simplify: s.simplifyLabel.hidden, hud: s.hud.hidden };
-        s.selectedId = "a";
+        s.selectedId = "a"; s.group = new Set(["a"]);
         mod.render(s);
         const traced_ = { convert: s.convertButton.hidden, simplify: s.simplifyLabel.hidden,
           slider: s.simplifySlider.value, value: s.simplifyValue.textContent,
             handles: s.handles.children.length,
           hud: s.hud.hidden };
-        s.selectedId = "b";
+        s.selectedId = "b"; s.group = new Set(["b"]);
         mod.render(s);
         return { none, traced: traced_, plain: { convert: s.convertButton.hidden,
           simplify: s.simplifyLabel.hidden } };
