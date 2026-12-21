@@ -191,7 +191,7 @@ export function placeActions(s) {
  */
 export function paintShapes(s) {
   const state = currentState(s);
-  s.shapes.update(s.editor.boxes(), s.selectedId, state ? { complete: state.complete, absent: state.absent } : null, s.review.list(), s.review.selected()?.id ?? null);
+  s.shapes.update(s.editor.boxes(), s.selectedIds.length > 1 ? s.selectedIds : s.selectedId, state ? { complete: state.complete, absent: state.absent } : null, s.review.list(), s.review.selected()?.id ?? null);
   s.tabs.refresh();
   s.notes?.refresh();  // what a note is about, and the shape a new one would name
   paintButtons(s);

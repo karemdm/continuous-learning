@@ -161,7 +161,7 @@ function escapeKey(s) {
   if (s.review.editing()) {
     s.review.setEditing(false);
   } else if (!s.editor.cancel()) {
-    if (s.editor.selected()) {
+    if (s.editor.selectedIds().length > 0) {
       s.editor.select(null);
     } else if (s.draw.isOpen()) {
       s.draw.close();
@@ -188,7 +188,7 @@ export function isEnter(event) {
  * @returns {"accept"|"add"|null} the action.
  */
 export function enter(s) {
-  return enterAction({ suggestion: s.review.active(), boxSelected: s.editor.selected() !== null, tool: s.editor.tool() });
+  return enterAction({ suggestion: s.review.active(), boxSelected: s.editor.selectedIds().length > 0, tool: s.editor.tool() });
 }
 
 /**
@@ -275,6 +275,19 @@ export function polygonKeys(s) {
 }
 
 /**
+ * The ways to select several boxes: Shift or Ctrl and a click (listed only: the pointer of the editor does it) and
+ * Ctrl+A, every box of the image (not while typing: the field keeps its own Ctrl+A).
+ * @param {Object} s - the state of the screen (`createState`).
+ * @returns {Object[]} the shortcuts.
+ */
+export function selectionKeys(s) {
+  return [
+    { match: () => false, label: "Shift / Ctrl", description: () => s.say("ui.boxes.keys.pick_more"), handler: listedOnly },
+    { ...pageKey("box.select_all"), description: () => s.say("ui.boxes.keys.select_all"), handler: () => s.editor.selectAll() },
+  ];
+}
+
+/**
  * Tell whether the keyboard focus is on the image or nowhere in particular (Tab then walks the boxes).
  * @param {Object} s - the state of the screen (`createState`).
  * @param {EventTarget} target - where the key was pressed.
@@ -338,7 +351,7 @@ export function registerKeys(s) {
       ]),
       ...inGroup(shapes, [
         { match: (event) => isEnter(event) && !event.shiftKey && enter(s) === "add", label: "Enter", description: () => s.say("ui.boxes.keys.add"), handler: () => s.editor.addAtCentre(visible(s)) },
-        { ...keyMatch("box.nudge", (event) => !event.ctrlKey && (s.editor.selected() !== null || s.review.editing())), description: () => s.say("ui.boxes.keys.nudge"), handler: (event) => nudgeKey(s, event) },
+        { ...keyMatch("box.nudge", (event) => !event.ctrlKey && (s.editor.selectedIds().length > 0 || s.review.editing())), description: () => s.say("ui.boxes.keys.nudge"), handler: (event) => nudgeKey(s, event) },
         ...(s.shaped ? [] : [{ ...keyMatch("box.resize", () => !s.shaped && (s.editor.selected() !== null || s.review.editing())), description: () => s.say("ui.boxes.keys.resize"), handler: (event) => resizeKey(s, event) }]),
       ]),
       ...inGroup("images", [
@@ -350,6 +363,7 @@ export function registerKeys(s) {
       ...inGroup(shapes, [
         { match: (event) => event.code === "Tab" && canWalk(s, event), label: "Tab", description: () => s.say("ui.boxes.keys.walk"), handler: (event) => walkKey(s, event) },
         { ...pageKey("box.delete"), description: () => s.say("ui.boxes.keys.delete"), handler: () => deleteSelection(s) },
+        ...(s.shaped ? [] : selectionKeys(s)),
       ]),
       ...inGroup("general", [
         { ...pageKey("label.undo"), description: () => t("ui.label.keys.undo"), handler: () => travel(s, true) },

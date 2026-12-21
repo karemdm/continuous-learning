@@ -76,7 +76,8 @@ export function paintStrip(s) {
   const item = box ? s.byId.get(box.class_id) : null;
   holder.classList.toggle("is-labeled", Boolean(item));
   holder.style.setProperty("--c", item ? item.color : "transparent");
-  s.q("#label-clear").disabled = box === null && !s.review.active();
+  const several = s.editor.selectedIds().length > 1;
+  s.q("#label-clear").disabled = box === null && !several && !s.review.active();
   s.q("#label-undo").disabled = !image || undoTarget(s) === null;
   s.redo.disabled = !image || !(s.session.canRedo(image.id) || s.review.canRedoEdit());
   s.draw?.setClass(s.byId.get(s.currentId) ?? null);
@@ -105,6 +106,13 @@ export function paintStrip(s) {
     hasReference: Boolean(image.reference),
     rejected: rejectedRows(s, currentState(s)),
   });
+  if (several) {
+    holder.replaceChildren(
+      el("span", { class: "current-state", text: s.say("ui.boxes.selected_many", { count: s.editor.selectedIds().length }) }),
+      el("span", { class: "muted current-how current-selected", text: s.say("ui.boxes.selected_many_keys"), title: s.say("ui.boxes.selected_many_keys") }),
+    );
+    return;
+  }
   if (box) {
     holder.replaceChildren(
       el("span", { class: "current-state", text: s.say("ui.boxes.selected") }),

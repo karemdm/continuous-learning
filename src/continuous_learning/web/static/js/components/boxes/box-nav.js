@@ -70,6 +70,7 @@ export function showImage(s, index, image) {
   s.q("#label-save").hidden = !image || (s.q("#label-save").dataset.state === "saved" && !hasLabels(image));
   s.q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
   s.selectedId = null;
+  s.selectedIds = [];
   s.editor.setBoxes([]);
   readIssues(s, image ? image.id : null);  // the strip of the geometry checks waits for the issues of this image
   s.review.clear();

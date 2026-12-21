@@ -31,6 +31,7 @@ const make = (over = {}) => new Proxy({
     atEdge: () => edge.value,
     walk: (step) => { done.push(["walk", step]); return null; },
     selected: () => ({ id: "b1" }),
+    selectedIds: () => ["b1"],
     nudge: (dx, dy) => done.push(["nudge", dx, dy]),
     describe: () => "",
   },
@@ -48,6 +49,7 @@ hotkeys.initHotkeys();
 )
 HINT_KEYS = (
     "ui.boxes.selected_keys",
+    "ui.boxes.selected_many_keys",
     "ui.boxes.canvas_keys",
     "ui.shapes.canvas_keys",
     "ui.boxes.review_keys",
@@ -110,6 +112,27 @@ def test_the_arrows_nudge_the_selected_box_by_one_pixel_and_ten_with_shift():
         """,
     )
     assert done == [["nudge", 1, 0], ["nudge", 0, -10]]
+
+
+@needs_node
+def test_ctrl_a_selects_every_box_unless_a_field_has_the_focus_and_the_list_names_the_clicks():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const s = make();
+        s.editor.selectAll = () => done.push(["all"]);
+        mod.registerKeys(s);
+        press("KeyA", { ctrlKey: true });
+        const field = document.createElement("input");
+        document.body.append(field);
+        press("KeyA", { ctrlKey: true, target: field });
+        const rows = hotkeys.listHotkeys().filter((row) => row.group === "boxes").map((row) => row.label);
+        return { done, rows };
+        """,
+    )
+    assert shown["done"] == [["all"]]
+    assert {"Ctrl / ⌘ + A", "Shift / Ctrl"} <= set(shown["rows"])
 
 
 @needs_node
@@ -209,7 +232,7 @@ def test_esc_with_nothing_to_cancel_leaves_full_screen_before_it_takes_the_selec
         SETUP
         + """
         window.dispatchEvent = () => true;
-        const s = make({ editor: { cancel: () => false, selected: () => null } });
+        const s = make({ editor: { cancel: () => false, selected: () => null, selectedIds: () => [] } });
         mod.registerKeys(s);
         document.body.setAttribute("data-label-full", "");
         const inFull = press("Escape", { key: "Escape" });
@@ -229,6 +252,7 @@ def test_esc_lets_go_of_the_selected_box_and_then_the_arrows_change_image():
         const picked = { value: { id: "b1" } };
         const s = make({
           editor: { cancel: () => false, selected: () => picked.value, select: (box) => { picked.value = box; },
+            selectedIds: () => (picked.value ? [picked.value.id] : []),
             nudge: (dx, dy) => done.push(["nudge", dx, dy]) },
           queue: { move: (step) => done.push(["image", step]) },
         });

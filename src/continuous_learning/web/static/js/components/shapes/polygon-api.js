@@ -87,6 +87,7 @@ export function shapesApi(s) {
     boxes: () => s.shapes.map((shape) => copy(s, shape)),
     select: (id) => select(s, id),
     selected: () => s.shapes.find((shape) => shape.id === s.selectedId) ?? null,
+    selectedIds: () => (s.selectedId === null ? [] : [s.selectedId]),
     /**
      * Highlight a shape (the Shapes list hovers it) and dim the others.
      * @param {string|null} id - the shape id, or null.

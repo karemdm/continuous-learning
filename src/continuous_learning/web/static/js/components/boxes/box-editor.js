@@ -17,7 +17,9 @@
  * (the canvas takes the pointer). A drag shorter than 4
  * screen pixels is a click. Overlapping boxes follow `box-pick.js`: boxes are drawn largest first, a press takes
  * the selected box when it is under the pointer and else the smallest one there, and a click on the selected box
- * goes on to the next box under the pointer. Every finished change is handed to `onCommit` with the whole new list (the screen
+ * goes on to the next box under the pointer. Shift or Ctrl and a click add a box to the selection or take it out
+ * (with either tool), and Ctrl+A selects every box: several selected boxes are dragged, nudged, deleted and given a
+ * class together, each time as one change, and show no handles. Every finished change is handed to `onCommit` with the whole new list (the screen
  * keeps the undo history and saves); while dragging only the moved element is restyled, so 100 boxes stay smooth.
  * @module components/boxes/box-editor
  */
@@ -55,7 +57,8 @@ function bind(s, table) {
  * @param {HTMLElement} options.host - the `labels` layer of the canvas.
  * @param {Function} options.onCommit - called with the whole new list of boxes and the kind of change
  *   (`add`, `move`, `resize`, `delete`, `class`).
- * @param {Function} options.onSelect - called with the id of the selected box, or null.
+ * @param {Function} options.onSelect - called with the id of the selected box (null when none or several are
+ *   selected) and the ids of every selected box.
  * @param {Function} options.onHover - called with the id of the box under the pointer, or null.
  * @param {Function} options.currentClass - gives the class a new box takes (`{id, name, color}`), or null.
  * @param {Function} options.classOf - gives the class of an id (`{id, name, color}`), or undefined.
@@ -63,7 +66,8 @@ function bind(s, table) {
  * @param {Function} [options.suggestionAt] - tells whether a suggested box that waits for an answer is under a point
  *   (relative `{x, y}`); the Box tool then hands the click to `pickSuggestion`.
  * @param {Function} [options.pickSuggestion] - selects the suggested box a click at a point takes.
- * @returns {Object} the editor: `setImage`, `setBoxes`, `boxes`, `select`, `selected`, `setHover`, `setTool`,
+ * @returns {Object} the editor: `setImage`, `setBoxes`, `boxes`, `select`, `selected`, `selectedIds`, `toggle`,
+ *   `extendTo`, `selectAll`, `setHover`, `setTool`,
  *   `tool`, `setZoom`, `setFill`, `setPeek`, `nudge`, `resizeBy`, `addAtCentre`, `deleteSelected`, `deleteAll`, `setVisibility`, `duplicate`,
  *   `deleteBox`, `setClassOfSelected`, `setFlag`, `cancel`, `walk`, `describe`, `sizeText` and `render`.
  */

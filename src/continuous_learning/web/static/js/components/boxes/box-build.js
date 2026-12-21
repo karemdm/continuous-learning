@@ -147,7 +147,7 @@ export function buildEditor(s) {
   }) : createBoxEditor({
     host: s.canvas.layer("labels"),
     onCommit: (boxes, kind) => changed(s, boxes, kind),
-    onSelect: (id) => selectBox(s, id),
+    onSelect: (id, ids) => selectBox(s, id, ids),
     onHover: (id) => s.shapes.setHover(id),
     currentClass: () => s.byId.get(s.currentId) ?? null,
     classOf: (id) => s.byId.get(id),
@@ -278,7 +278,7 @@ export function buildPanels(s) {
     sizeOf: (box) => s.editor.sizeText(box),
     detailOf: (box) => (s.editor.detailText ?? s.editor.sizeText)(box),
     words: s.say,
-    onSelect: (id, guess) => selectRow(s, id, guess),
+    onSelect: (id, guess, extend) => selectRow(s, id, guess, extend),
     onHover: (id, guess) => hoverRow(s, id, guess),
     onDelete: (id, guess) => deleteRow(s, id, guess),
     onPresent: (classId) => toggleAbsent(s, classId),

@@ -70,12 +70,14 @@ export function digitOf(s, id) {
 }
 
 /**
- * The editor selected a box (or none): draw the Shapes tab and the strip.
+ * The editor selected a box, several or none: draw the Shapes tab and the strip.
  * @param {Object} s - the state of the screen (`createState`).
- * @param {string|null} id - the box id.
+ * @param {string|null} id - the box id when it is the only one selected, else null.
+ * @param {string[]} [ids] - every selected box.
  */
-export function selectBox(s, id) {
+export function selectBox(s, id, ids = id === null ? [] : [id]) {
   s.selectedId = id;
+  s.selectedIds = ids;
   paintShapes(s);
   paintCurrent(s);
 }
@@ -119,7 +121,7 @@ export function modelSeen(s, model) {
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function pickedSuggestion(s) {
-  if (s.editor.selected()) {
+  if (s.editor.selectedIds().length > 0) {
     s.editor.select(null);
   }
 }
@@ -171,9 +173,11 @@ export function duplicateSelected(s) {
  * @param {Object} s - the state of the screen (`createState`).
  * @param {string} id - the id of the box or of the suggestion.
  * @param {boolean} guess - true for a suggestion.
+ * @param {"toggle"|"range"|null} [extend] - Ctrl and a click add the box to the selection (or take it out), Shift
+ *   and a click add every box from the selected one to it.
  */
-export function selectRow(s, id, guess) {
-  selectShape(s, id, guess);
+export function selectRow(s, id, guess, extend = null) {
+  selectShape(s, id, guess, extend);
   s.canvas.element.focus({ preventScroll: true });
 }
 

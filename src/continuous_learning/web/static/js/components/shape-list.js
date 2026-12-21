@@ -74,7 +74,8 @@ function ignoreHideAll() {}
  *   `sizeOf` by default.
  * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js`: the words of polygons
  *   in a segmentation type); `t` by default.
- * @param {Function} options.onSelect - called with `(id, guess)` when a row is chosen (guess: a suggestion).
+ * @param {Function} options.onSelect - called with `(id, guess, extend)` when a row is chosen (guess: a suggestion;
+ *   extend: `toggle` with Ctrl, `range` with Shift, else null).
  * @param {Function} options.onHover - called with `(id, guess)` of the hovered row, or `(null, false)`.
  * @param {Function} options.onDelete - called with `(id, guess)`: delete the box, or reject the suggestion.
  * @param {Function} options.onPresent - called with a class id whose "not here" mark is removed.
@@ -115,13 +116,13 @@ export function createShapeList({ classOf, describe, sizeOf, detailOf = sizeOf, 
  *   image (`{complete, absent}`, or null).
  */
 function createState(options) {
-  const s = { ...options, boxes: [], guesses: [], selectedId: null, guessId: null, hoverId: null, hidden: new Set(), isolated: null, allHidden: false, marks: null };
+  const s = { ...options, boxes: [], guesses: [], selectedId: null, chosen: new Set(), guessId: null, hoverId: null, hidden: new Set(), isolated: null, allHidden: false, marks: null };
   s.footer = el("div", { class: "shape-footer" });
   s.title = el("h3", { class: "shape-list-title", "aria-live": "polite" });
   s.eyeAll = el("button", { type: "button", class: "btn btn-ghost btn-icon shape-eye-all", onclick: () => setAllHidden(s, !s.allHidden) });
   s.deleteAll = s.onDeleteAll ? el("button", { type: "button", class: "btn btn-ghost btn-icon shape-delete-all", onclick: () => s.onDeleteAll() }, icon("trash")) : null;
   s.empty = el("p", { class: "muted shape-list-empty" });
-  s.list = el("ul", { class: "shape-list", role: "listbox" });
+  s.list = el("ul", { class: "shape-list", role: "listbox", "aria-multiselectable": "true" });
   s.flags = createFlagBox({ words: s.words, onToggle: s.onFlag });
   s.element = el("div", { class: "shape-panel" }, el("div", { class: "shape-head" }, s.title, el("span", { class: "shape-head-actions" }, s.eyeAll, s.deleteAll)), s.empty, s.list, s.flags.element, s.footer);
   return s;
@@ -312,9 +313,11 @@ function metaParts(texts) {
  */
 function paint(s) {
   const { boxes, guesses, words, list } = s;
-  s.title.textContent = guesses.length
-    ? `${words("ui.boxes.shapes.count", { count: boxes.length })} · ${words("ui.boxes.shapes.suggestions", { count: guesses.length })}`
-    : words("ui.boxes.shapes.count", { count: boxes.length });
+  s.title.textContent = [
+    words("ui.boxes.shapes.count", { count: boxes.length }),
+    ...(s.chosen.size > 1 ? [words("ui.boxes.shapes.selected", { count: s.chosen.size })] : []),
+    ...(guesses.length ? [words("ui.boxes.shapes.suggestions", { count: guesses.length })] : []),
+  ].join(" · ");
   paintEyeAll(s);
   const total = boxes.length + guesses.length;
   // with nothing on the image the one sentence below says it: the title would repeat it
@@ -359,7 +362,7 @@ function paintRow(s, box, guess, selectedKey, index) {
       class: `shape-row${guess ? " is-suggestion" : ""}${guess && box.edited ? " is-edited" : ""}`,
       role: "option",
       tabindex: tab,
-      "aria-selected": String(key === selectedKey),
+      "aria-selected": String(key === selectedKey || (!guess && s.chosen.has(box.id))),
       "aria-label": guess ? s.describe(box, guess) : [s.describe(box, guess), flagsText(box, words)].filter(Boolean).join(", "),
       "data-box": box.id,
       "data-guess": guess ? "yes" : "no",
@@ -372,10 +375,23 @@ function paintRow(s, box, guess, selectedKey, index) {
   );
   row.classList.toggle("is-hovered", key === s.hoverId);
   row.classList.toggle("is-hidden", s.hidden.has(key));
-  row.addEventListener("click", () => s.onSelect(box.id, guess));
+  row.addEventListener("click", (event) => s.onSelect(box.id, guess, extendOf(event)));
   row.addEventListener("pointerenter", () => s.onHover(box.id, guess));
   row.addEventListener("pointerleave", () => s.onHover(null, false));
   return row;
+}
+
+/**
+ * Tell how a click on a row changes the selection: Ctrl (or Command) adds the box or takes it out, Shift adds every
+ * box from the selected one to it, a plain click selects it alone.
+ * @param {MouseEvent} event - the click.
+ * @returns {"toggle"|"range"|null} the change, or null for a plain click.
+ */
+function extendOf(event) {
+  if (event.ctrlKey || event.metaKey) {
+    return "toggle";
+  }
+  return event.shiftKey ? "range" : null;
 }
 
 /**
@@ -428,7 +444,7 @@ function onListKey(s, event) {
  * Show the boxes of the image on screen.
  * @param {Object} s - the state of the list.
  * @param {Object[]} next - the boxes.
- * @param {string|null} selected - the id of the selected box.
+ * @param {string|string[]|null} selected - the id of the selected box, or the ids when several are selected.
  * @param {{complete: boolean, absent: string[]}|null} nextMarks - the marks of the image, or null.
  * @param {Object[]} nextGuesses - the suggestions waiting for an answer (`{id, class_id, bbox, level, edited}`).
  * @param {string|null} nextGuessId - the selected suggestion (its row is selected when no box is).
@@ -443,7 +459,9 @@ function update(s, next, selected, nextMarks, nextGuesses, nextGuessId) {
     s.hidden = shown;
     showView(s);
   }
-  s.selectedId = selected;
+  const ids = Array.isArray(selected) ? selected : [selected].filter((id) => id !== null && id !== undefined);
+  s.chosen = new Set(ids);
+  s.selectedId = ids.length === 1 ? ids[0] : null;
   s.marks = nextMarks;
   refresh(s);
   s.list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });

@@ -105,7 +105,8 @@ export function createState({ root, project, signal, scope, restart }) {
     filter: null,
     loadedModel: null,  // the version whose suggestions the list on screen shows; a newer one is offered with Show
     currentId: null,
-    selectedId: null,
+    selectedId: null,  // the selected box when it is the only one
+    selectedIds: [],  // every selected box (several with Shift, Ctrl or Ctrl+A)
     fill: 0,
     retryLast: null,
     summaryTimer: null,
