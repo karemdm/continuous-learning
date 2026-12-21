@@ -84,9 +84,7 @@ def read_selection(
         ``cluster`` and ``regions`` is given; 404 ``region_not_found``.
     """
     kind = body.annotation_type or default_type(images.projects.get(project_id))
-    ids = selected_ids(
-        images, labels, tasks, project_id, kind, body.ids, body.cluster, body.task, body.regions
-    )
+    ids = selected_ids(images, tasks, project_id, kind, body.ids, body.cluster, body.task, body.regions)
     _, everything = labels.list_images(project_id, "all", 0, max(1, len(ids)), annotation_type=kind, only=ids)
     measure = labels.reference_ids(project_id, kind)
     summary = summarize(

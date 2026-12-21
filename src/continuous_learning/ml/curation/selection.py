@@ -16,15 +16,13 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import is_pending
-from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.curation.map_report import build_map
+from continuous_learning.ml.curation.map_report import cluster_members
 from continuous_learning.ml.curation.regions import RegionNotFound, read_regions
 from continuous_learning.projects.tasks import Tasks
 
 
 def selected_ids(
     images: Images,
-    labels: Labels,
     tasks: Tasks,
     project_id: str,
     annotation_type: str,
@@ -37,7 +35,6 @@ def selected_ids(
 
     Args:
         images: the image store.
-        labels: the label store.
         tasks: the task store.
         project_id: the project.
         annotation_type: the annotation type (clusters are of the map of the project).
@@ -61,9 +58,7 @@ def selected_ids(
     if regions is not None:
         wanted = region_ids(images.projects.path_of(project_id), regions)
     elif cluster is not None:
-        found = build_map(images, labels, tasks, project_id, annotation_type, task)
-        columns = zip(found.get("ids") or [], found.get("cluster") or [], strict=False)
-        wanted = {item for item, number in columns if number == cluster}
+        wanted = cluster_members(images, project_id, annotation_type, cluster)
     else:
         wanted = set(ids or [])
     scope = None if task is None else set(tasks.get(project_id, task).images)

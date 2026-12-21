@@ -26,7 +26,7 @@ from continuous_learning.ml.curation.regions import (
 )
 from continuous_learning.ml.curation.selection import selected_ids
 from continuous_learning.projects.project_models import default_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
+from continuous_learning.web.api.deps import ImagesDep, TasksDep
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
 from continuous_learning.web.api.projects.projects_api import Strict
 
@@ -107,16 +107,13 @@ def list_regions(project_id: str, images: ImagesDep) -> JsonObject:
 
 
 @router.post("/projects/{project_id}/curation/regions", status_code=201)
-def save_region(
-    project_id: str, body: RegionIn, images: ImagesDep, labels: LabelsDep, tasks: TasksDep
-) -> JsonObject:
+def save_region(project_id: str, body: RegionIn, images: ImagesDep, tasks: TasksDep) -> JsonObject:
     """Save a region.
 
     Args:
         project_id: the project id.
         body: the images (``ids`` or a ``cluster``, in the ``task`` scope), the outline and the look.
         images: the image store.
-        labels: the label store.
         tasks: the task store.
 
     Returns:
@@ -124,7 +121,7 @@ def save_region(
         ``cluster`` are both or neither given.
     """
     kind = body.annotation_type or default_type(images.projects.get(project_id))
-    ids = selected_ids(images, labels, tasks, project_id, kind, body.ids, body.cluster, body.task)
+    ids = selected_ids(images, tasks, project_id, kind, body.ids, body.cluster, body.task)
     folder = images.projects.path_of(project_id)
     with images.projects.lock(project_id):
         region = new_region(folder, body.name, body.color, body.task, body.shape, body.layout, ids)

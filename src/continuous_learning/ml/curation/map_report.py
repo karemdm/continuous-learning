@@ -110,6 +110,33 @@ def pick_layout(
     return points.ids, xy, clusters, "pca", shown
 
 
+def cluster_members(images: Images, project_id: str, annotation_type: str, cluster_number: int) -> set[str]:
+    """Give the images of one cluster of the map, reading only its layout (no roles, groups or tasks).
+
+    Args:
+        images: the image store.
+        project_id: the project.
+        annotation_type: the annotation type (the project must have it).
+        cluster_number: the cluster, as ``build_map`` numbers it.
+
+    Returns:
+        The image ids; empty while the images are not embedded or are too few.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        TypeNotFound: if the project does not have the annotation type.
+    """
+    project_dir = images.projects.path_of(project_id)
+    require_type(images.projects.get(project_id), annotation_type)
+    points = embedded_points(images, project_id)
+    if points is None or len(points.ids) < MIN_POINTS:
+        return set()
+    stored = read_map(project_dir, points.extractor_fp)
+    fresh = stored is not None and stored.key == points.key
+    ids, _, clusters, _, _ = pick_layout(points, stored if fresh else None, read_choice(project_dir))
+    return {item for item, number in zip(ids, clusters, strict=False) if int(number) == cluster_number}
+
+
 def build_map(
     images: Images,
     labels: Labels,
