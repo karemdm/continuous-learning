@@ -1,6 +1,8 @@
 import numpy as np
 import pytest
 
+from continuous_learning.data.importing.reference_split import MEASURE_FLOOR
+from continuous_learning.ml.anomaly.anomaly import FLOOR_PER_SIDE
 from continuous_learning.ml.measure.measure import (
     FLOOR_PER_CLASS,
     MEASURED,
@@ -151,3 +153,7 @@ def test_confusion_metrics_ignore_classes_that_never_appear():
     accuracy, macro, balanced, recall = confusion_metrics(confusion)
     assert accuracy == pytest.approx(0.9) and balanced == pytest.approx((1.0 + 0.8) / 2)
     assert np.isnan(recall[2]) and macro == pytest.approx((10 / 11 + 8 / 9) / 2)
+
+
+def test_the_import_keeps_its_margin_above_the_floor_of_the_measure():
+    assert MEASURE_FLOOR == FLOOR_PER_CLASS == FLOOR_PER_SIDE

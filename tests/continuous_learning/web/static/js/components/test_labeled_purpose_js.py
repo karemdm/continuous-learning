@@ -3,7 +3,13 @@ import random
 
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_labeled_dialog, read_static
 
-from continuous_learning.data.importing.reference_split import plan_sets
+from continuous_learning.data.importing.reference_split import (
+    KEEP_TO_MEASURE,
+    LEAST_EXAMPLES,
+    MEASURE_FLOOR,
+    examples_of,
+    plan_sets,
+)
 
 
 @needs_node
@@ -22,7 +28,8 @@ def test_teaching_from_a_few_in_an_anomaly_project_gives_defect_no_example():
     assert (anomaly["taught"], anomaly["reference"]) == (10, 16)
     assert plain["taught"] == 20 and everything["taught"] == 26
     dialog = read_labeled_dialog()
-    assert "createPurposeChooser({ onChange: ignore, anomaly })" in dialog and "teachKeys" in dialog
+    chooser = "createPurposeChooser({ onChange: ignore, anomaly, keep: KEEP_TO_MEASURE })"
+    assert chooser in dialog and "teachKeys" in dialog
 
 
 @needs_node
@@ -91,3 +98,30 @@ def test_the_images_an_export_kept_to_measure_never_teach_whatever_the_purpose()
     everything, some = node_json(("components", "labeled-purpose.js"), "splitCounts", expression)
     assert (everything["taught"], everything["reference"]) == (7, 2)
     assert [(row["taught"], row["reference"]) for row in some["rows"]] == [(3, 3), (3, 0)]
+
+
+@needs_node
+def test_the_preview_keeps_the_margin_of_the_apply_and_names_the_classes_still_short():
+    cases = [(images, per_class) for images in range(1, 70, 3) for per_class in (1, 3, 5, 10, 20, 50)]
+    expression = f"{json.dumps(cases)}.map(([n, p]) => examplesOf(n, p, {KEEP_TO_MEASURE}))"
+    shown = node_json(("components", "labeled-purpose.js"), "examplesOf", expression)
+    assert shown == [examples_of(images, per_class, KEEP_TO_MEASURE) for images, per_class in cases]
+    totals = "[{key: 'a', name: 'Rose', images: 20}, {key: 'b', name: 'Tulip', images: 14}]"
+    split, note, none = node_json(
+        ("components", "labeled-purpose.js"),
+        "splitCounts, shortNote",
+        f"[splitCounts({totals}, 'teach_some', 10, Infinity, null, null, {KEEP_TO_MEASURE}),"
+        f" shortNote([{{name: 'Tulip', reference: 4}}], 'teach_some', {KEEP_TO_MEASURE}),"
+        f" shortNote([{{name: 'Tulip', reference: 4}}], 'teach_all', {KEEP_TO_MEASURE})]",
+    )
+    rows = [(row["taught"], row["reference"], row["lowered"]) for row in split["rows"]]
+    assert rows == [(7, 13, True), (10, 4, False)]
+    assert note == "ui.labeled.purpose.short" and none == ""
+    script = read_static("js", "components", "labeled-purpose.js")
+    for name, value in (
+        ("MEASURE_FLOOR", MEASURE_FLOOR),
+        ("KEEP_TO_MEASURE", KEEP_TO_MEASURE),
+        ("LEAST_EXAMPLES", LEAST_EXAMPLES),
+    ):
+        assert f"{name} = {value};" in script
+    assert "keep: KEEP_TO_MEASURE" in read_labeled_dialog()

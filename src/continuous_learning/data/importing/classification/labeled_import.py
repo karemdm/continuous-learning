@@ -20,8 +20,9 @@ in a column of a CSV. Both readers (``labeled_folder.py``, ``labeled_csv.py``) t
 
 **What the labels are for.** The apply also says what the labels of the dataset are for (``purpose``):
 ``teach_some`` (the default: ``per_class`` images of each class, drawn at random and spread over the groups
-(near-duplicate groups by embedding when the project has them, import folders otherwise), become examples
-and every other labelled image is kept as a *reference label* to measure),
+(near-duplicate groups by embedding when the project has them, import folders otherwise), become examples,
+fewer when that keeps ``KEEP_TO_MEASURE`` of the class to measure (``reference_split.examples_of``), and every
+other labelled image is kept as a *reference label* to measure),
 ``measure_all`` (every label is kept to measure) or ``teach_all`` (every label is an example). In an anomaly
 project ``teach_some`` draws from the Normal images only: the model learns what Normal looks like, so every
 image of a defect class is kept to measure. The draw is
@@ -85,6 +86,7 @@ from continuous_learning.data.importing.labeled_jobs import (
 )
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
+    KEEP_TO_MEASURE,
     MEASURE_ALL,
     TEACH_ALL,
     TEACH_SOME,
@@ -194,7 +196,7 @@ def _label_all(
         # the anomaly type learns from Normal images only: every image of a defect class is kept to measure
         normal = {item.id for item in classes if item.reserved}
         teachable = [item for item in teachable if item.class_id in normal]
-    taught = choose_taught(teachable, plan.purpose, plan.per_class, plan.seed)
+    taught = choose_taught(teachable, plan.purpose, plan.per_class, plan.seed, KEEP_TO_MEASURE)
     via = REFERENCE_SOME if plan.purpose != MEASURE_ALL else REFERENCE_ALL
     names = {item.id: item.name for item in classes}
     records = images.load(project_id)
