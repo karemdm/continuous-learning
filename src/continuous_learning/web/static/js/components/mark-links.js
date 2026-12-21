@@ -33,10 +33,10 @@ export function openCheck(projectId) {
 }
 
 /**
- * Give the rows of the card "Labels" of Overview for the flags and checks: "Not checked yet" and "Flagged", each
+ * Give the rows of the card "Labels" of Overview for the flags and checks: "Not checked yet", "Flagged" and "Open notes", each
  * with its count and the link to the grid of Data filtered by it ("Not checked yet" also starts "Check labels" in
  * Label); nothing while no label waits and nothing is flagged.
- * @param {{flagged: number, not_checked: number}|null} marks - the counts (`GET .../marks`), null when not read.
+ * @param {{flagged: number, not_checked: number, open_notes?: number}|null} marks - the counts (`GET .../marks`), null when not read.
  * @param {{id: string, type: string}} project - the project and the type on screen.
  * @param {Function} row - draws one row (`labelsRow(kind, name, count, link)` of Overview).
  * @returns {HTMLElement[]} the rows.
@@ -53,7 +53,10 @@ export function markRows(marks, project, row) {
     ]));
   }
   if (marks.flagged > 0) {
-    rows.push(row("none", t("ui.project.labels.flagged"), marks.flagged, { text: t("ui.project.labels.show_flagged"), onClick: () => openMarkedData(project.id, "all", { flagged: true }) }));
+    rows.push(row("none", t("ui.project.labels.flagged"), marks.flagged, { text: t("ui.project.labels.show_flagged"), onClick: () => openMarkedData(project.id, "all", { flagged: true }) }, t("ui.project.labels.flagged_help")));
+  }
+  if (marks.open_notes > 0) {
+    rows.push(row("none", t("ui.project.labels.notes"), marks.open_notes, { text: t("ui.project.labels.show_notes"), onClick: () => openMarkedData(project.id, "all", { notes: true }) }, t("ui.project.labels.notes_help")));
   }
   return rows;
 }

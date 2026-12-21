@@ -1,7 +1,11 @@
+import json
+
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 from continuous_learning.web.pages import STATIC_DIR
+
+FILTER_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "image-filter.js").as_uri())
 
 
 @needs_node
@@ -49,6 +53,25 @@ def test_a_link_with_notes_or_issues_presses_the_chip_once_and_the_grid_asks_for
         "geometry_issues": "true",
         "open_notes": "true",
     }
+
+
+@needs_node
+def test_the_row_open_notes_of_overview_presses_the_notes_chip():
+    shown = dom_run(
+        ("components", "data", "data-state.js"),
+        "const filters = await import("
+        + FILTER_URL
+        + """);
+        globalThis.location = { hash: "#/p/p0001/data" };
+        globalThis.history = { replaceState() {} };
+        filters.requestFilter("p0001", { kind: "all", classIds: [], marks: { notes: true } });
+        const s = mod.createState({ root: document.createElement("div"),
+          project: { id: "p0001", name: "P", type: "classification", classes: [] },
+            signal: new AbortController().signal });
+        return s.marks;
+        """,
+    )
+    assert shown["notes"] is True and shown["flagged"] is False
 
 
 @needs_node
