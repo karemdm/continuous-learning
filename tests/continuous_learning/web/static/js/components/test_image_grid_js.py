@@ -22,7 +22,7 @@ globalThis.fetch = async (url) => {
   }
   asked.push(decodeURIComponent(String(url)));
   const offset = Number(new URL(String(url), "http://x").searchParams.get("offset"));
-  const items = Array.from({ length: Math.min(120, total - offset) }, (_, at) => ({ id: `i${offset + at}`, name: `n${offset + at}`, width: 10, height: 10, boxes: 2, complete: true }));
+  const items = Array.from({ length: Math.min(120, total - offset) }, (_, at) => ({ id: `i${offset + at}`, name: `n${offset + at}`, width: 10, height: 10, boxes: 2, complete: true, status: "done" }));
   return { ok: true, status: 200, json: async () => ({ items, total }), headers: new Headers() };
 };
 const heard = [];
