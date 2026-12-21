@@ -1,0 +1,1 @@
+- The card "Labels" of Overview shows the same rows for a type of boxes as for classification: labeled by a person, suggestions with their levels, to label, not checked and flagged, counted in images.

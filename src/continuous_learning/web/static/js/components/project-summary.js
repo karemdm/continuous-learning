@@ -23,7 +23,7 @@ import { BOX_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "../shell/types.
 import { classSwatch } from "./class-chip.js";
 import { readMarks } from "./image-flags.js";
 import { drawGoalCard, readGoal } from "./goal-card.js";
-import { drawLabels, labelsRow, readLikelyBoxes } from "./labels-card.js";
+import { drawLabels, labelsRow } from "./labels-card.js";
 import { markRows } from "./mark-links.js";
 import { measureStatus } from "../shell/measure.js";
 import { primaryOf } from "./run-cells.js";
@@ -385,17 +385,15 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   let summary = { per_class: {}, reference: { total: 0 } };
   let versions = { models: [], current: null };
   let marks = null;
-  let likelyBoxes = null;
   let goalInfo = { goal: 10, pace: null };
   try {
-    [{ tasks: list }, catalogue, summary, versions, marks, goalInfo, likelyBoxes] = await Promise.all([
+    [{ tasks: list }, catalogue, summary, versions, marks, goalInfo] = await Promise.all([
       api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true }),
       loadCatalogue().catch(() => []),
       api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }),
       readVersions(project),
       readMarks(project.id, project.type).catch(() => null),
       readGoal(project),
-      readLikelyBoxes(project),
     ]);
   } catch (error) {
     report(error);
@@ -406,12 +404,12 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   const current = project.typeList.find((item) => item.id === project.type);
   // a type of boxes also counts the images marked complete (they teach what is background)
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
-  const waiting = BOX_TYPES.has(project.type) ? null : (summary.suggestions ?? null);  // what the card "Labels" counts
+  const waiting = summary.suggestions ?? null;  // what the card "Labels" counts
   const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions) };
   drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", projectId: project.id, newest: newestVersion(versions), onAddClasses });
   drawMetrics(metrics, numbers);
   if (labels) {
-    drawLabels(labels, waiting, project.id, markRows(marks, project, labelsRow), likelyBoxes);
+    drawLabels(labels, waiting, project.id, markRows(marks, project, labelsRow));
   }
   if (progress) {
     const unlabeled = Math.max(0, labelableImages(images, references) - numbers.labeled);
