@@ -6,13 +6,17 @@ already labelled. The draw is:
 - **Random, stratified by class**: each class gives the same share of its images, so every class has
   something to be measured on. A class with one image keeps it to teach.
 - **Always leaves examples**: at least one image of each class stays as an example.
+- **Whole near-duplicate groups**: when the project knows the near-duplicate groups of its images, the draw
+  keeps whole groups (``fill_whole``), so an image kept to measure seldom shares its group with an example
+  (the measure leaves such an image out). Only the last group taken may be split, when no whole group fits
+  in what is left of the share.
 - **Reproducible and independent of the order**: an image is ranked by a hash of the seed and its id, so the
   same labelled images give the same choice whatever the order they are listed in.
 """
 
 import hashlib
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 
 SHARE_MIN = 5  # the same bounds as the share typed in the dialog
 SHARE_MAX = 90
@@ -62,22 +66,69 @@ def share_count(size: int, percent: int) -> int:
     return min(size - 1, max(1, round(size * percent / 100)))
 
 
-def choose_reserved(items: Iterable[tuple[str, str]], percent: int, seed: int) -> list[str]:
+def fill_whole(chunks: Iterable[Sequence[str]], count: int) -> list[str]:
+    """Take ``count`` ids from chunks (near-duplicate groups) in their order, keeping each chunk whole.
+
+    Args:
+        chunks: the chunks, in the order of the draw.
+        count: how many ids to take.
+
+    Returns:
+        The ids taken: every chunk that still fits whole, in order; when that falls short, the first ids of
+        the smallest chunk that did not fit (the one that leaves the fewest of its images on the other side).
+    """
+    chosen: list[str] = []
+    split: list[Sequence[str]] = []
+    for chunk in chunks:
+        if len(chosen) >= count:
+            break
+        if len(chosen) + len(chunk) <= count:
+            chosen.extend(chunk)
+        else:
+            split.append(chunk)
+    if split and len(chosen) < count:
+        chosen.extend(min(split, key=len)[: count - len(chosen)])
+    return chosen
+
+
+def _group_chunks(members: Iterable[str], groups: Mapping[str, str], seed: int) -> list[list[str]]:
+    """Gather the images of a class by near-duplicate group, in the order of the draw.
+
+    Args:
+        members: the image ids of the class.
+        groups: the near-duplicate group of each image (an image without one is its own group).
+        seed: the seed.
+
+    Returns:
+        The groups, each one's images ranked, ranked by their best image (so with no groups the order is
+        the rank of the images).
+    """
+    together: dict[str, list[str]] = defaultdict(list)
+    for image_id in members:
+        together[groups.get(image_id, image_id)].append(image_id)
+    chunks = [sorted(ids, key=lambda image_id: _rank(seed, image_id)) for ids in together.values()]
+    return sorted(chunks, key=lambda chunk: _rank(seed, chunk[0]))
+
+
+def choose_reserved(
+    items: Iterable[tuple[str, str]], percent: int, seed: int, groups: Mapping[str, str] | None = None
+) -> list[str]:
     """Decide which labelled images are reserved to measure.
 
     Args:
         items: ``(image_id, class_id)`` of each labelled image (each image once).
         percent: the share of each class to reserve.
         seed: the seed of the draw.
+        groups: the near-duplicate group of each image, or None when the project has none.
 
     Returns:
-        The ids reserved, sorted: ``share_count`` of each class, drawn at random.
+        The ids reserved, sorted: ``share_count`` of each class, drawn at random by whole groups.
     """
     by_class: dict[str, list[str]] = defaultdict(list)
     for image_id, class_id in items:
         by_class[class_id].append(image_id)
     chosen: list[str] = []
     for members in by_class.values():
-        ranked = sorted(members, key=lambda image_id: _rank(seed, image_id))
-        chosen.extend(ranked[: share_count(len(members), percent)])
+        chunks = _group_chunks(members, groups or {}, seed)
+        chosen.extend(fill_whole(chunks, share_count(len(members), percent)))
     return sorted(chosen)
