@@ -22,6 +22,7 @@ import { CHECKING, keepClassesInRoute } from "../shell/image-filter.js";
 import { showToast } from "../shell/toast.js";
 import { readMarks } from "./image-flags.js";
 import { toggleFlag } from "./label-flags.js";
+import { createPopover } from "./popover.js";
 import { scopeQuery } from "./scope-bar.js";
 
 /** The choice of the images to walk: every labeled image. */
@@ -111,7 +112,7 @@ export async function openNear(s, index, showImage) {
  *   screen asks `undoLastCheck` first).
  * @property {Function} [take] - `(s, check)`, takes a confirm off that history; true when it was still there.
  * @property {Function} help - `(s)`, the title of the "Check labels" button.
- * @property {Function} hint - `(s)`, the line on the keys under the bar.
+ * @property {Function} hint - `(s)`, the sentence on the keys, behind the "?" at the end of the bar.
  */
 
 /**
@@ -129,23 +130,23 @@ export function buildCheck(s, screen) {
   c.progressText = el("p", { class: "label-check-progress num", role: "status" });
   c.fill = el("span", { class: "label-check-fill" });
   c.confirmText = el("span");
-  c.confirm = el("button", { type: "button", class: "btn btn-primary label-check-confirm", onclick: () => confirmCheck(s) }, icon("check"), c.confirmText, el("kbd", { class: "label-check-key", text: "C" }));
+  c.confirm = el("button", { type: "button", class: "btn btn-primary btn-sm label-check-confirm", onclick: () => confirmCheck(s) }, icon("check"), c.confirmText);
   c.flagText = el("span");
-  c.flag = el("button", { type: "button", class: "btn btn-secondary label-check-flag", onclick: () => toggleFlag(s) }, icon("flag"), c.flagText, el("kbd", { class: "label-check-key", text: "Shift + M" }));
+  c.flag = el("button", { type: "button", class: "btn btn-secondary btn-sm label-check-flag", "aria-pressed": "false", onclick: () => toggleFlag(s) }, icon("flag"), c.flagText);
   c.stopText = el("span");
-  c.stop = el("button", { type: "button", class: "btn btn-ghost label-check-stop", onclick: () => leaveCheck(s) }, icon("close"), c.stopText);
-  c.hint = el("p", { class: "muted label-check-hint" });
+  c.stop = el("button", { type: "button", class: "btn btn-ghost btn-sm label-check-stop", onclick: () => leaveCheck(s) }, icon("close"), c.stopText);
+  // the sentence on the keys sits behind a "?" at the end of the bar, so the bar keeps one row above the image
+  c.help = el("button", { type: "button", class: "btn btn-ghost btn-icon btn-sm label-check-help", "aria-controls": "label-check-hint" }, icon("help"));
+  c.hint = el("p", { class: "muted popover-panel label-check-hint", id: "label-check-hint", hidden: true });
   c.element = el(
     "section",
     { class: "label-check", "aria-labelledby": "label-check-title", hidden: true },
-    el("div", { class: "label-check-head" },
-      c.title,
-      el("div", { class: "label-check-pick" }, c.whichLabel, c.which),
-      el("div", { class: "label-check-count" }, c.progressText, el("span", { class: "label-check-bar", "aria-hidden": "true" }, c.fill)),
-    ),
-    el("div", { class: "label-check-actions" }, c.confirm, c.flag, c.stop),
-    c.hint,
+    c.title,
+    el("div", { class: "label-check-pick" }, c.whichLabel, c.which),
+    el("div", { class: "label-check-count" }, c.progressText, el("span", { class: "label-check-bar", "aria-hidden": "true" }, c.fill)),
+    el("div", { class: "label-check-actions" }, c.confirm, c.flag, c.stop, el("span", { class: "label-check-more" }, c.help, c.hint)),
   );
+  createPopover({ wrapper: c.help.parentElement, button: c.help, panel: c.hint });
   s.check = c;
   s.onFlagged = (change) => afterFlag(s, change);
   s.reviewFilter.element.querySelector(".review-row-upper")?.append(c.button);
@@ -217,12 +218,15 @@ export function paintCheck(s) {
   c.title.textContent = t("ui.check.title");
   c.whichLabel.textContent = t("ui.check.which");
   c.confirmText.textContent = t("ui.check.confirm");
+  c.confirm.title = t("ui.check.confirm_key");
   c.flagText.textContent = t("ui.check.flag");
-  c.flag.title = t("ui.label.keys.flag");
+  c.flag.title = t("ui.check.flag_key");
   c.stopText.textContent = t("ui.check.leave");
   c.stop.title = t("ui.check.leave");
   c.stop.setAttribute("aria-label", t("ui.check.leave"));
   c.hint.textContent = c.screen.hint(s);
+  c.help.title = c.hint.textContent;
+  c.help.setAttribute("aria-label", t("ui.check.help"));
   const { total } = s.queue.state();
   const all = c.done + total;
   c.progressText.parentElement.hidden = all === 0;  // nothing to walk: the empty state says so
@@ -232,6 +236,7 @@ export function paintCheck(s) {
   c.ended = c.ended && !image;
   c.confirm.disabled = !image || !c.screen.labeled(s, image);
   c.flag.disabled = !image;
+  c.flag.setAttribute("aria-pressed", String(Boolean(image?.flag)));
 }
 
 /**

@@ -48,24 +48,30 @@
 .label-flag .lightbox-flag-state { align-items: flex-start; overflow-wrap: anywhere; }
 .label-flag .lightbox-flag-state .icon { margin-block-start: 0.2em; }
 
-/* Label: "Check labels", the button beside the segments and the bar of the walk above the work area */
+/* Label: "Check labels", the button beside the segments and the bar of the walk above the work area. The bar is one
+   row (title, images, progress, then Confirm, Flag, Stop and the "?" of the keys), and while it is on the review row
+   keeps only the pressed button: the segments, Show everything and the hints do not apply to the walk */
 .label-check-open { flex: none; min-block-size: var(--control-row); }
 .label-check-open[aria-pressed="true"] { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
-.label-check { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.review-filter:has(.label-check-open[aria-pressed="true"]) > :not(.review-row-upper),
+.review-filter:has(.label-check-open[aria-pressed="true"]) .review-row-upper > :not(.label-check-open) { display: none; }
+.label-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .label-check[hidden] { display: none; }
-.label-check-actions .btn { white-space: nowrap; }
-.label-check-head, .label-check-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.label-check-title { margin: 0; font-size: var(--text-md); font-weight: var(--weight-strong); }
-.label-check-pick { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.label-check-title { flex: none; margin: 0; font-size: var(--text-md); font-weight: var(--weight-strong); }
+.label-check-pick { display: flex; flex: 0 1 auto; align-items: center; gap: var(--space-2); min-inline-size: 0; }
 .label-check-which-label { flex: none; margin: 0; color: var(--text-2); }
-.label-check-which { min-inline-size: 0; max-inline-size: 20rem; }
-.label-check-count { display: flex; flex: 1 1 12rem; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+.label-check-which { min-inline-size: 0; max-inline-size: 16rem; }
+.label-check-count { display: flex; flex: 1 1 8rem; align-items: center; gap: var(--space-2); min-inline-size: 0; }
 .label-check-count[hidden] { display: none; }
 .label-check-progress { flex: none; margin: 0; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
-.label-check-bar { flex: 1; max-inline-size: 16rem; block-size: 6px; overflow: hidden; border-radius: 3px; background: var(--surface-2); }
+.label-check-bar { flex: 1; max-inline-size: 12rem; block-size: 6px; overflow: hidden; border-radius: 3px; background: var(--surface-2); }
 .label-check-fill { display: block; block-size: 100%; background: var(--brand); transition: inline-size 0.2s ease; }
-.label-check-key { margin-inline-start: var(--space-1); border-color: currentColor; background: transparent; color: inherit; opacity: 0.85; }
-.label-check-hint { margin: 0; font-size: var(--text-sm); }
+.label-check-actions { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
+.label-check-actions .btn { white-space: nowrap; }
+.label-check-flag[aria-pressed="true"] { background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn); }
+.label-check-more { position: relative; display: inline-flex; }
+.label-check-hint { inset-inline: auto 0; inline-size: max-content; max-inline-size: min(28rem, 92vw); margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
+.label-check-hint[hidden] { display: none; }
 
 @media (min-width: 1280px) {
   .label-check-open { order: 2; }  /* the review row dissolves into one line: the button ends it, beside Show everything */
@@ -77,11 +83,11 @@
   .label-check-which { flex: 1; max-inline-size: none; }
   .label-check { padding: var(--space-2); }
   .label-check-title { display: none; }  /* the pressed "Check labels" button above already names the bar */
-  .label-check-actions { flex-wrap: nowrap; gap: var(--space-2); }
+  .label-check-actions { flex: 1 1 100%; gap: var(--space-2); margin: 0; }
   .label-check-actions .btn { flex: 1 1 auto; justify-content: center; min-inline-size: 0; }
   .label-check-actions .label-check-stop { flex: none; inline-size: 44px; padding: 0; }
   .label-check-stop > span { display: none; }  /* the close icon, named by its label */
-  .label-check-key, .label-check-hint { display: none; }  /* a phone has no keyboard: the keys and their sentence go */
+  .label-check-more { display: none; }  /* a phone has no keyboard: the sentence on the keys goes */
   .selection-flag-text { display: none; }  /* the bar keeps its other actions on one or two rows: the icon (named) is enough */
   /* a finger reaches every control of the flag: the dialog, the viewer and the Info tab */
   dialog:has(.flag-note) .dialog-foot .btn, .lightbox-flag .btn, .flag-note { min-block-size: 44px; }

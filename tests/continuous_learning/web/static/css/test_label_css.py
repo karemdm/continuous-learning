@@ -137,10 +137,10 @@ def test_the_label_queue_panel_scrolls_inside_itself_and_its_filters_fit():
     assert ".label-queue .segmented { flex-wrap: wrap; inline-size: 100%; }" in css
 
 
-def test_the_bottom_bar_of_boxes_fits_one_row_at_1280_px_and_keeps_the_text_of_mark_complete(client):
+def test_the_bottom_bar_of_boxes_fits_one_row_at_1920_px_and_keeps_the_text_of_mark_complete(client):
     css = read_label_css()
-    # a bar under 1000 px (narrow window, wide side column): icon-only buttons, Mark complete keeps its text
-    assert "@container (max-width: 999px) {" in css
+    # a bar under 1200 px (1920 px with both panels open): icon-only buttons, Mark complete keeps its text
+    assert "@container (max-width: 1199px) {" in css
     hidden_span = ".label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span"
     assert hidden_span in css
     # under 768 px the phone rule still hides the text of the secondary buttons (three widths covered)
@@ -236,8 +236,12 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     # the bar of the image keeps one row in a narrow stage; the rows around the picture are 6 px apart
     assert ".label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }" in css
     bar = css[css.index("@container (max-width: 699px)") :].split("\n  }\n")[0]
-    assert ".label-toolbar .label-complete { padding-inline: 0; inline-size: var(--control-md); }" in bar
     assert ".label-toolbar #label-copy-pick { inline-size: 1.25rem;" in bar  # also with Copy previous split
+    # Mark complete: its icon only below a 1440 px window with both panels open, its short word from there
+    icon_only = css[css.index("@container (max-width: 639px)") :].split("\n  }\n")[0]
+    assert (
+        ".label-toolbar .label-complete { padding-inline: 0; inline-size: var(--control-md); }" in icon_only
+    )
     wide = css[css.index("@media (min-width: 1100px) {") :].split("\n}\n")[0]
     assert ".label-stage { gap: var(--space-1_5); }" in wide
     # the name line and the state strip share one row on a wide stage; a phone keeps its grid
@@ -422,3 +426,11 @@ def test_the_image_number_field_is_never_narrower_than_a_touch_target():
     css = read_static("css", "label.css")
     rule = re.search(r"\.label-goto \{([^}]*)\}", css)
     assert rule is not None and "min-inline-size: 2.75rem" in rule.group(1)
+
+
+def test_check_labels_puts_labeled_as_in_the_name_row_on_classes():
+    css = read_label_css()
+    # every image of the walk is labeled, so the strip joins the row of the name (before Saved) on every image
+    classes = '.label-app[data-kind="classes"]:has(.label-check:not([hidden]))'
+    assert classes + " .label-stage-head { display: contents; }" in css
+    assert classes + " .label-save { order: 1; }" in css
