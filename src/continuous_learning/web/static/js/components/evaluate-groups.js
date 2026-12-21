@@ -11,8 +11,8 @@
 
 import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
-import { currentLocale, t } from "../shell/i18n.js";
+import { formatNumber, formatPercent } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
 import { measureStatus, rangeText, setDiffersText } from "../shell/measure.js";
 import { projectHref } from "../shell/routes.js";
 import { isObjectType } from "../shell/types.js";
@@ -64,7 +64,7 @@ export function groupName(group, by) {
  * @returns {string} for example "0.33%".
  */
 export function shareText(share) {
-  return `${new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 2 }).format(share * 100)}%`;
+  return formatPercent(share, 2);
 }
 
 /**

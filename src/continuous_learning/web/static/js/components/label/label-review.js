@@ -108,6 +108,8 @@ export async function forget(s, classId) {
 /**
  * The `onAction` callback of `forget`.
  * @param {Object} s - the state of the screen.
+ * @param {string} classId - the class whose rejections were forgotten.
+ * @param {Object} image - the image.
  */
 async function forgetOnAction(s, classId, image) {
   await s.session.forget(image.id, classId, true);

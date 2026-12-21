@@ -215,7 +215,7 @@ export function buildFilters(s) {
 /**
  * The `onChange` callback of `buildFilters`.
  * @param {Object} s - the state of the screen.
- * @param {...*} args - what the caller passes.
+ * @param {Object} next - the filter chosen.
  */
 function buildFiltersOnChange(s, next) {
   s.filter = next;
@@ -298,7 +298,7 @@ export function buildStage(s) {
 /**
  * The `onChange` callback of `buildStage`.
  * @param {Object} s - the state of the screen.
- * @param {...*} args - what the caller passes.
+ * @param {{on: boolean, reason: string|null}} where - whether Where is on and why it cannot be.
  */
 function buildStageOnChange(s, { on, reason }) {
   s.rail.setPressed("where", on && reason === null);
@@ -308,7 +308,7 @@ function buildStageOnChange(s, { on, reason }) {
 /**
  * The `onChange` callback of `buildStage`.
  * @param {Object} s - the state of the screen.
- * @param {...*} args - what the caller passes.
+ * @param {{on: boolean, available: boolean}} region - whether the region tool is on and can be used.
  */
 function buildStageOnChange2(s, { on, available }) {
   s.rail.setPressed("region", on && available);
@@ -318,7 +318,7 @@ function buildStageOnChange2(s, { on, available }) {
 /**
  * The `onChange` callback of `buildStage`.
  * @param {Object} s - the state of the screen.
- * @param {...*} args - what the caller passes.
+ * @param {Object|null} values - the tuning of the image (null: none).
  */
 function buildStageOnChange3(s, values) {
   s.canvas.setTune(values);
@@ -395,7 +395,7 @@ export function buildPanels(s) {
 /**
  * The `onState` callback of `buildPanels`.
  * @param {Object} s - the state of the screen.
- * @param {...*} args - what the caller passes.
+ * @param {{models: Array}} data - what the panels read (the versions).
  */
 function buildPanelsOnState(s, data) {
   const had = s.hasModel;
