@@ -1,0 +1,1 @@
+- The header Activity button opens a small panel on any screen with the running and waiting jobs (progress, time left, Cancel), the last 3 that ended and a link to all activity; it reads the queue only while open.

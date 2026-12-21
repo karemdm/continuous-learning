@@ -2536,6 +2536,8 @@
   "ui.activity.cancelling": "Cancelando…",
   "ui.activity.filter.label": "Mostrar jobs",
   "ui.activity.see_all": "Ver toda a atividade",
+  "ui.activity.panel.active": "Em andamento e na fila",
+  "ui.activity.panel.ended": "Finalizadas recentemente",
   "ui.activity.page.lead": "Todos os jobs de todos os projetos, do mais recente ao mais antigo, e o histórico das versões.",
   "ui.activity.page.project": "Projeto",
   "ui.activity.page.all_projects": "Todos os projetos",

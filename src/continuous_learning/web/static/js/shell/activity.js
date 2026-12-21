@@ -1,9 +1,10 @@
 /**
- * The activity button of the top bar: how many jobs of the queue are running or waiting, and, in a panel, only those
- * jobs (what and which step, which project, how far in that step, with Cancel) and a link to the Activity page
- * (`pages/activity.js`), where the history, the filters and the versions live. With nothing running the button opens
- * that page directly. It asks `GET /api/jobs` every few seconds while the page is visible; a failed request is
- * ignored, the next one tries again.
+ * The activity button of the top bar: how many jobs of the queue are running or waiting (the badge) and, in a small
+ * panel under it that opens on any screen, up to 5 of those jobs (what and which step, which project, how far, the time
+ * left, with Cancel), the last 3 that ended (done or failed, each linking to where its result shows) and a link to the
+ * Activity page (`pages/activity.js`), where the history, the filters and the versions live. While the panel is open
+ * the queue is read every few seconds; closed, only the count is, more slowly. A failed request is ignored, the
+ * next one tries again.
  * @module shell/activity
  */
 
@@ -16,6 +17,11 @@ import { cancelJob } from "./poll.js";
 import { modelsHref, projectHref } from "./routes.js";
 
 const EVERY_MS = 3000;
+/** While the panel is closed only the badge needs the queue: one read every this many ticks. */
+const CLOSED_TICKS = 5;
+/** How many running or waiting jobs the panel lists, and how many ended ones. */
+const MAX_LIVE = 5;
+const MAX_ENDED = 3;
 /** The states of a job that is not finished. */
 export const ACTIVE = ["queued", "running"];
 const MAX_ROWS = 30;
@@ -53,8 +59,13 @@ const RUN_KINDS = ["ml_train", "learn_and_suggest"];
 /** The jobs of the application, not of a project: their rows open the components of App settings. */
 const APP_KINDS = ["ml_install_extra", "ml_uninstall_extra", "ml_env_create", "ml_env_rebuild", "ml_env_delete"];
 
-/** @type {Array<Object>} the jobs, as the API gave them (newest first) */
-let jobs = [];
+/** @type {Array<Object>} the jobs running or waiting, as the API gave them */
+let active = [];
+/** @type {Array<Object>} the last jobs that ended (done or failed), newest first */
+let ended = [];
+/** @type {{isOpen: Function}|null} the panel */
+let popover = null;
+let ticks = 0;
 /** @type {Map<string, string>} the name of each project seen, so a row says the name and not the id */
 const names = new Map();
 
@@ -245,14 +256,27 @@ export function rememberNames(projects) {
 }
 
 /**
- * Build the row of a job that is running or waiting in the panel: the row of the page, the share done as a bar and
- * Cancel.
+ * Say the time left of a running job, when the queue could estimate it.
+ * @param {{state: string, eta_seconds?: number|null}} job - the job of the API.
+ * @returns {string} for example "up to about 2 min left", or "" while there is no estimate.
+ */
+function timeLeft(job) {
+  return job.state === "running" && typeof job.eta_seconds === "number" ? t("ui.models.run.left", { time: formatDuration(job.eta_seconds) }) : "";
+}
+
+/**
+ * Build the row of a job that is running or waiting in the panel: the row of the page, the share done as a bar, the
+ * time left and Cancel.
  * @param {Object} job - the job of the API.
  * @returns {HTMLElement} the list item.
  */
 export function liveRow(job) {
   const row = jobRow(job);
   const { done, total } = job.progress ?? {};
+  const left = timeLeft(job);
+  if (left) {
+    row.querySelector(".activity-kind").append(el("span", { class: "activity-phase muted", text: left }));
+  }
   if (job.state === "running" && total > 0) {
     row.querySelector(".activity-kind").append(el("progress", { class: "activity-bar", max: total, value: done ?? 0, "aria-label": jobName(job) }));
   }
@@ -273,10 +297,46 @@ async function cancelAndRefresh(job) {
 }
 
 /**
- * Draw the count on the button and the jobs running or waiting in the panel.
+ * Make the controls of a row of the panel reachable with the arrow keys, and mark the row by its job.
+ * @param {HTMLElement} row - the list item.
+ * @param {{id: string}} job - the job of the API.
+ * @param {boolean} [isEnded] - the row of a job that ended (its date and time taken stay on the Activity page).
+ * @returns {HTMLElement} the row.
+ */
+function reachable(row, job, isEnded = false) {
+  row.dataset.jobId = job.id;
+  row.classList.toggle("is-ended", isEnded);
+  row.querySelectorAll("a, button").forEach((control) => control.classList.add("popover-item"));
+  return row;
+}
+
+/**
+ * Build the sub-heading of a group of rows of the panel.
+ * @param {string} key - the text of the heading.
+ * @returns {HTMLElement} the list item.
+ */
+function groupHeading(key) {
+  return el("li", { class: "menu-group", role: "presentation", text: t(key) });
+}
+
+/**
+ * Build the items of the panel: the jobs running or waiting (or that nothing is), then the last ones that ended.
+ * @returns {HTMLElement[]} the list items.
+ */
+function panelItems() {
+  const live = active.slice(0, MAX_LIVE).map((job) => reachable(liveRow(job), job));
+  const items = [groupHeading("ui.activity.panel.active"), ...(live.length > 0 ? live : [el("li", { class: "menu-empty muted", text: t("ui.activity.none") })])];
+  if (ended.length > 0) {
+    items.push(groupHeading("ui.activity.panel.ended"), ...ended.slice(0, MAX_ENDED).map((job) => reachable(jobRow(job), job, true)));
+  }
+  return items;
+}
+
+/**
+ * Draw the count on the button and the jobs in the panel, keeping the keyboard focus on the same control of the
+ * same job when the list is drawn again.
  */
 function drawActivity() {
-  const active = activeJobs(jobs);
   const button = document.getElementById("activity-button");
   const count = document.getElementById("activity-count");
   button.dataset.state = active.length > 0 ? "busy" : "idle";
@@ -284,23 +344,29 @@ function drawActivity() {
   count.textContent = String(active.length);
   button.setAttribute("title", t("ui.activity.running", { count: active.length }));
   const list = document.getElementById("activity-list");
-  if (active.length === 0) {
-    list.replaceChildren(el("li", { class: "menu-empty muted", text: t("ui.activity.none") }));
-    return;
+  const focused = list.contains(document.activeElement) ? document.activeElement : null;
+  const place = focused ? [focused.closest("[data-job-id]")?.dataset.jobId, focused.tagName] : null;
+  list.replaceChildren(...panelItems());
+  if (place) {  // the same control of the same job, or the first of the panel when that job is gone from the list
+    const kept = [...list.querySelectorAll("[data-job-id]")].find((row) => row.dataset.jobId === place[0])?.querySelector(place[1].toLowerCase());
+    (kept ?? document.getElementById("activity-panel").querySelector(".popover-item"))?.focus();
   }
-  list.replaceChildren(...active.slice(0, MAX_ROWS).map(liveRow));
 }
 
 /**
- * Read the queue once and draw it.
+ * Read the queue and draw it: the jobs running or waiting and, with the panel open, the last ones that ended.
+ * @param {boolean} [withEnded] - read the ended ones too (default: when the panel is open).
  * @returns {Promise<void>} resolves when drawn (a failed read leaves what was drawn).
  */
-async function refreshActivity() {
+async function refreshActivity(withEnded = Boolean(popover?.isOpen())) {
   try {
-    jobs = (await api(`/api/jobs?limit=${MAX_ROWS * 2}`, { quiet: true })).jobs;
-    if (jobs.some((job) => job.project && !names.has(job.project))) {
+    const live = (await api("/api/jobs?state=queued&state=running", { quiet: true })).jobs;
+    const last = withEnded ? (await api(`/api/jobs?state=done&state=failed&limit=${MAX_ENDED}`, { quiet: true })).jobs : ended;
+    if ([...live, ...last].some((job) => job.project && !names.has(job.project))) {
       rememberNames((await api("/api/projects", { quiet: true })).projects);
     }
+    active = activeJobs(live);
+    ended = last;
   } catch (error) {
     return;
   }
@@ -312,46 +378,34 @@ async function refreshActivity() {
  */
 function openActivity() {
   drawActivity();
-  refreshActivity();
+  refreshActivity(true);  // the panel is not shown yet when it calls this
 }
 
 /**
- * Read the queue when the page is visible; the poll of every few seconds.
+ * Read the queue when the page is visible: every few seconds with the panel open, and for the badge alone every
+ * few ticks while it is closed.
  */
 function tickActivity() {
-  if (document.visibilityState === "visible") {
+  ticks += 1;
+  if (document.visibilityState === "visible" && (popover?.isOpen() || ticks % CLOSED_TICKS === 0)) {
     refreshActivity();
   }
 }
 
 /**
- * With nothing running there is nothing to list: go to the Activity page, which has the history.
- * @returns {boolean} true when the panel should open (a job is running or waiting).
- */
-function openPageWhenIdle() {
-  const idle = activeJobs(jobs).length === 0;
-  if (idle) {
-    window.location.hash = "#/activity";
-  }
-  return !idle;
-}
-
-/**
- * Start the button: the panel and the polling while the page is visible.
+ * Start the button: the panel, and the polling of the queue while the page is visible.
  */
 export function initActivity() {
   const panel = document.getElementById("activity-panel");
-  const popover = createPopover({
+  popover = createPopover({
     wrapper: document.getElementById("activity"),
     button: document.getElementById("activity-button"),
     panel,
     onOpen: openActivity,
-    canOpen: openPageWhenIdle,
   });
   window.addEventListener("hashchange", () => popover.close(false));  // a link of the panel was followed
-  document.addEventListener("visibilitychange", tickActivity);
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refreshActivity());
   const timer = window.setInterval(tickActivity, EVERY_MS);
   window.addEventListener("pagehide", () => window.clearInterval(timer), { once: true });
-  tickActivity();
-  drawActivity();
+  refreshActivity();
 }
