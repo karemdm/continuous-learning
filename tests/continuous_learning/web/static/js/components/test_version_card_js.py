@@ -64,18 +64,21 @@ def test_a_version_names_the_suggestions_that_are_left():
 
 @needs_node
 def test_export_is_offered_when_the_server_says_the_version_exports():
-    """A fine-tuned detector the server refuses gets no Export; a version it exports does."""
+    """A version the server refuses gets Export disabled with the reason; one it exports gets it enabled."""
     shown = dom_run(
         MODULE,
         SETUP
         + """
-        const offered = (card) => texts(draw(card), "button").includes(english["ui.models.export.button"]);
-        return [offered({ type: "detection", approach: "finetune", exportable: false }),
-          offered({ type: "segmentation", output: "region_probs", approach: "memory", exportable: true }),
-          offered({ approach: "memory" })];
+        const state = (card) => {
+          const button = draw(card).querySelectorAll("button").find((item) => item.textContent === english["ui.models.export.button"]);
+          return button ? [button.disabled, button.getAttribute("title")] : null;
+        };
+        return [state({ type: "detection", approach: "finetune", exportable: false }),
+          state({ type: "segmentation", output: "region_probs", approach: "memory", exportable: true }),
+          state({ approach: "memory" })];
         """,
     )
-    assert shown == [False, True, False]
+    assert shown == [[True, ENGLISH["ui.models.export.unavailable"]], [False, None], None]
 
 
 @needs_node

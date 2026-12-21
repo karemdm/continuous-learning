@@ -165,6 +165,18 @@ export function megabytesText(progress) {
 }
 
 /**
+ * Give the title of the step of a job: a queued one says how many jobs run before it.
+ * @param {Object} job - the job of the step (`ahead` comes with a queued job read by its id).
+ * @returns {string} the title.
+ */
+export function phaseText(job) {
+  if (job.state !== "running" && (job.ahead ?? 0) > 0) {
+    return t("ui.learn.phase.queued_ahead", { count: formatNumber(job.ahead) });
+  }
+  return t(phaseKey(job));
+}
+
+/**
  * Give the key of the title of the step that runs.
  * @param {Object} job - the job of the step.
  * @returns {string} the text key.
