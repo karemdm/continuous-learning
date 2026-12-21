@@ -31,7 +31,7 @@ import { createGoalLine } from "../goal-status.js";
 import { createLabelProgress } from "../label-progress.js";
 import { keepPlace, placeFromRoute } from "../label-place.js";
 import { createLabelQueue } from "../label-queue.js";
-import { formatScope, noWorkKey, parseScope, readOpening, scopeExists, showLabelError } from "../label-scope.js";
+import { noWorkKey, readOpening, reopenScope, showLabelError } from "../label-scope.js";
 import { createLabelSession } from "../label-session.js";
 import { createSuggestionOutline, createSuggestions } from "../label-suggestion.js";
 import { labelTagSection, queueTagFilter } from "../label-tags.js";
@@ -89,19 +89,17 @@ export async function loadTasks(s) {
 }
 
 /**
- * Open the scope the person used last time, when the page was opened without one.
+ * Open the task or job the person chose last time, when the page was opened without one (see `reopenScope`). The
+ * request of another page is taken here, so a request keeps the whole project.
  * @param {Object} s - the state of the screen.
  * @returns {Promise<boolean>} true when the page was sent to that scope (nothing more is drawn here).
  */
 export async function restoreScope(s) {
-  if (s.scope === null) {
-    const saved = parseScope(readSetting(s.scopeMemory));
-    if (saved !== null && (await scopeExists(s.project.id, s.project.type, saved, s.tasks))) {
-      window.location.replace(sectionHref("label", saved.task, saved.job));  // the router draws the page again on it
-      return true;
-    }
-  } else {
-    writeSetting(s.scopeMemory, formatScope(s.scope));
+  s.requested = takeRequestedReview(s.project.id);
+  const saved = await reopenScope(s, s.requested !== null);
+  if (saved !== null) {
+    window.location.replace(sectionHref("label", saved.task, saved.job));  // the router draws the page again on it
+    return true;
   }
   return false;
 }
@@ -146,7 +144,7 @@ export async function loadSummary(s) {
  */
 export function initReview(s) {
   // "Review these in Label" of Data, an Overview count, or the place kept in the address (Back, a reload)
-  s.asked = takeRequestedReview(s.project.id) ?? placeFromRoute(window.location.hash);
+  s.asked = s.requested ?? placeFromRoute(window.location.hash);
   s.includeHeld = Boolean(s.asked?.includeReference);
   s.orderKey = `${ORDER_KEY}.${s.project.id}.${s.project.type}`;
   s.order = readSetting(s.orderKey, "default") === "useful" ? "useful" : "default";

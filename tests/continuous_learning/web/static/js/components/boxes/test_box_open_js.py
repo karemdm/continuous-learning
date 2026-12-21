@@ -75,7 +75,8 @@ def test_a_remembered_scope_that_still_exists_is_opened_by_replacing_the_address
         SCREEN
         + """
         const replaced = [];
-        globalThis.location = { replace: (href) => replaced.push(href) };
+        globalThis.location = { hash: "#/p/p1/label", replace: (href) => replaced.push(href) };
+        answers.summary.scope = { total_images: 2, labeled: 1, per_class: {}, references: 0 };
         localStorage.setItem("cl.project", "p1");
         localStorage.setItem("cl.label_scope_p1", "3");
         const go = await mod.openScope(s);
@@ -86,19 +87,20 @@ def test_a_remembered_scope_that_still_exists_is_opened_by_replacing_the_address
 
 
 @needs_node
-def test_a_scope_that_comes_with_the_page_is_remembered_for_the_next_visit():
+def test_a_scope_that_comes_with_the_page_does_not_change_the_one_the_person_chose():
     shown = dom_run(
         MODULE,
         SCREEN
         + """
+        localStorage.setItem("cl.label_scope_p1", "project");
         s.scope = { task: 3, job: 8 };
         s.scopeInfo = null;
         answers.summary.total_images = 0;
-        const go = await mod.openScope(s).catch(() => "failed");
-        return { saved: localStorage.getItem("cl.label_scope_p1"), go };
+        await mod.openScope(s).catch(() => "failed");
+        return localStorage.getItem("cl.label_scope_p1");
         """,
     )
-    assert shown["saved"] == "3/8"
+    assert shown == "project"
 
 
 @needs_node

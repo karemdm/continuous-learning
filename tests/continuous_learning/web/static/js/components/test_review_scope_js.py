@@ -15,7 +15,7 @@ def test_a_segment_of_the_review_filters_the_classes_and_a_labeled_state_is_a_st
 
 
 @needs_node
-def test_open_in_label_of_the_viewer_opens_that_image_among_every_image_of_its_task():
+def test_open_in_label_of_the_viewer_opens_that_image_among_every_image_of_the_project():
     first, review, image, none, kept, walk = node_json(
         ("components", "review-scope.js"),
         "askedFilter, reviewSegment, askedImage",
@@ -38,7 +38,7 @@ def test_open_in_label_of_the_viewer_opens_that_image_among_every_image_of_its_t
         "requestReview(projectId, { segment: null, level: null, includeReference: false, imageId: image.id"
         in shell
     )
-    assert 'window.location.hash = sectionHref("label", image.task ?? null);' in shell
+    assert 'window.location.hash = sectionHref("label");' in shell
     viewers = (("components", "data", "data-selection.js"), ("components", "curation", "curation-viewer.js"))
     for path in viewers:
         assert "openImageInLabel(s.project.id, image)" in read_static("js", *path)

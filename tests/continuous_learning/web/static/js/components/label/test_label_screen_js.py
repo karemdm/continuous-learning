@@ -87,7 +87,7 @@ def test_label_has_the_task_and_job_selects_and_opens_where_the_person_left_it()
     screen = read_label_screen()
     assert "createScopeBar({ projectId: s.project.id" in screen and "function changeScope(s, next)" in screen
     assert "label_scope_${s.project.id}" in screen and "window.location.replace(sectionHref(" in screen
-    assert "scopeExists(" in screen  # a task or job that is gone is not opened again
+    assert "reopenScope(s, s.requested !== null)" in screen  # a task that is gone or done is not opened again
     css = read_label_css()
     assert ".label-scope-host .scope-bar" in css and ".label-scope-host[hidden]" in css
 

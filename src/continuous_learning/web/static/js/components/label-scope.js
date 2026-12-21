@@ -14,7 +14,8 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelableImages } from "../shell/progress.js";
-import { projectHref } from "../shell/routes.js";
+import { projectHref, readQuery } from "../shell/routes.js";
+import { readSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { summaryQuery } from "./review-scope.js";
 import { scopeQuery } from "./scope-bar.js";
@@ -62,6 +63,29 @@ export function formatScope(scope) {
 export function parseScope(text) {
   const found = /^(\d+)(?:\/(\d+))?$/.exec(text ?? "");
   return found ? { task: Number(found[1]), job: found[2] === undefined ? null : Number(found[2]) } : null;
+}
+
+/**
+ * Tell which task or job Label opens on when the address names none: the one the person chose last in the Task and
+ * Job selects, while it still exists and has images left to label. An address with a query (a segment, an image) or
+ * a request of another page opens the whole project, since its counts and its image are those of the whole project.
+ * @param {Object} s - the state of the screen (`project`, `tasks`, `base`, `scope` and `scopeMemory`).
+ * @param {boolean} asked - true when another page asked for a segment or an image (`takeRequestedReview`).
+ * @returns {Promise<{task: number, job: number|null}|null>} the scope to open, or null to open the address as it is.
+ */
+export async function reopenScope(s, asked) {
+  if (s.scope !== null || asked || Object.keys(readQuery(window.location.hash)).length > 0) {
+    return null;
+  }
+  const saved = parseScope(readSetting(s.scopeMemory));
+  if (saved === null || !(await scopeExists(s.project.id, s.project.type, saved, s.tasks))) {
+    return null;
+  }
+  try {
+    return (await readScopeSummary(s.base, saved)).unlabeled > 0 ? saved : null;
+  } catch (error) {
+    return null;
+  }
 }
 
 /**
