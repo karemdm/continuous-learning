@@ -299,7 +299,7 @@ class ShapeLabels(LabelStore):
         lines: list[JsonObject] = []
         with self.projects.lock(project_id):
             known = self.images.load(project_id)
-        for image_id, record in self._complete_records(project_id, annotation_type, known):
+        for image_id, record in self.stamped_records(project_id, annotation_type, known):
             line = shape_dataset_item(folder, image_id, record.objects, record.complete, record.absent)
             if line is not None:
                 lines.append(line)

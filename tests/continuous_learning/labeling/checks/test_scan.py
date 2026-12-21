@@ -1,9 +1,13 @@
 import numpy as np
 
-from continuous_learning.labeling.checks.issues import ISLANDS, TINY, Limits
-from continuous_learning.labeling.checks.scan import image_issues, read_mask
+from continuous_learning.core.storage import write_json
+from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.checks.issues import DUPLICATE, ISLANDS, TINY, Limits
+from continuous_learning.labeling.checks.scan import image_issues, project_issues, read_mask
+from continuous_learning.labeling.classes import store as store_module
 from continuous_learning.labeling.shapes.mask_files import relative_path, write_mask
 from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_name
+from continuous_learning.projects.image_records import ImageRecord
 
 LIMITS = Limits()
 
@@ -51,3 +55,35 @@ def test_a_mask_in_many_bits_is_found_through_the_scan():
         pixels[40, 2 + 3 * number] = True
     found = image_issues([{"id": "o1", "kind": "mask"}], 80, 60, LIMITS, lambda item: pixels)
     assert [item.kind for item in found] == [ISLANDS]
+
+
+def test_the_scan_of_a_project_reads_no_label_file_it_already_read_or_wrote(
+    labels, projects, classes, monkeypatch
+):
+    pid = projects.create("Boxes", types=["detection"]).id
+    class_id = classes.add(pid, "Scratch", annotation_type="detection").id
+    ids = [f"{n:016x}" for n in range(1, 4)]
+    records = {
+        key: ImageRecord(key, f"{key}.jpg", (), ".jpg", "x", 10, 400, 300, "2026-01-01", "g") for key in ids
+    }
+    write_json(
+        projects.path_of(pid) / "images.json",
+        {"format_version": 1, "images": {k: v.to_json() for k, v in records.items()}},
+    )
+    twice = [BoxInput(None, class_id, [0.1, 0.1, 0.5, 0.5], "human")] * 2
+    read = []
+    real = store_module.read_json
+    monkeypatch.setattr(
+        store_module, "read_json", lambda path, *args, **kw: read.append(path) or real(path, *args, **kw)
+    )
+    for key in ids:
+        labels.set_boxes(pid, key, twice, 0, complete=True, annotation_type="detection")
+    assert list(project_issues(labels, pid, "detection", LIMITS)) == ids
+    labels.set_boxes(pid, ids[1], twice[:1], 1, complete=True, annotation_type="detection")
+    read.clear()
+    found = project_issues(labels, pid, "detection", LIMITS)
+    assert read == []  # every label was kept with the stamp of its write
+    assert {key: [item.kind for item in items] for key, items in found.items()} == {
+        ids[0]: [DUPLICATE],
+        ids[2]: [DUPLICATE],
+    }

@@ -325,7 +325,7 @@ class BoxLabels(LabelStore):
         allowed = REVIEWED_SOURCES | ({ACCEPTED_BATCH} if include_batch_accepted else frozenset())
         known = self.images.load(project_id)
         lines: list[JsonObject] = []
-        for image_id, record in self._complete_records(project_id, annotation_type, known):
+        for image_id, record in self.stamped_records(project_id, annotation_type, known):
             line = dataset_item(image_id, record.objects, record.complete, record.absent, allowed)
             if line is not None:
                 lines.append(line)

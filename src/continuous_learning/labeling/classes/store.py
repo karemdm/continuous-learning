@@ -62,7 +62,7 @@ class LabelStore:
         self.projects = projects
         self.images = images
         self._indexes: dict[tuple[str, str], LabelIndex] = {}
-        self._complete: dict[tuple[str, str, str], tuple[Stamp, LabelRecord]] = {}
+        self._stamped: dict[tuple[str, str, str], tuple[Stamp, LabelRecord]] = {}
 
     def path_of(self, project_id: str, image_id: str) -> Path:
         """Give where the label file of an image is (or would be).
@@ -362,6 +362,10 @@ class LabelStore:
         kept = self._previous_masks(path, stored.image_id)
         write_json(path, stored.to_json(), backup=True)
         info = path.stat()
+        self._stamped[(project_id, annotation_type, stored.image_id)] = (
+            (info.st_mtime_ns, info.st_size),
+            stored.record(annotation_type),
+        )
         prune(self.projects.path_of(project_id), stored.image_id, file_masks(stored) | kept)
         for (owner, other_type), index in list(self._indexes.items()):
             if owner != project_id:
@@ -432,20 +436,21 @@ class LabelStore:
                 self._indexes[(project_id, annotation_type)] = index
             return index
 
-    def _complete_records(
-        self, project_id: str, annotation_type: str, known: Iterable[str]
+    def stamped_records(
+        self, project_id: str, annotation_type: str, known: Iterable[str], started: bool = False
     ) -> list[tuple[str, LabelRecord]]:
-        """Give the labels of the images marked complete, reading only the files that changed since last time.
+        """Give the labels of the images marked complete, reading only the files not seen in their state.
 
-        The index tells which images are complete and the stamp of their files, under the lock. The files are
-        read after the lock is released, and each label is kept with the stamp it was read for, so the next
-        call reads only the files written since. A write meanwhile gives the old or the new label (the file
+        The index tells which images are wanted and the stamp of their files, under the lock. The files are
+        read after the lock is released. Each label is kept with the stamp it was read or written with, so a
+        file is read again only after it changed. A write meanwhile gives the old or the new label (the file
         is replaced atomically); the new stamp then makes the next call read it again.
 
         Args:
             project_id: the project id.
             annotation_type: the annotation type.
             known: the image ids of the project, in import order.
+            started: True to give the images in progress too (any work in the annotation type).
 
         Returns:
             ``[(image_id, label)]`` in the order of ``known``.
@@ -458,12 +463,13 @@ class LabelStore:
             wanted = [
                 (image_id, index.stamps[image_id])
                 for image_id in known
-                if (entry := index.entries.get(image_id)) is not None and entry.complete
+                if (entry := index.entries.get(image_id)) is not None
+                and (entry.started if started else entry.complete)
             ]
         records: list[tuple[str, LabelRecord]] = []
         for image_id, stamp in wanted:
             key = (project_id, annotation_type, image_id)
-            kept = self._complete.get(key)
+            kept = self._stamped.get(key)
             if kept is not None and kept[0] == stamp:
                 records.append((image_id, kept[1]))
                 continue
@@ -471,6 +477,6 @@ class LabelStore:
             if record is None:
                 with self.projects.lock(project_id):
                     record = self._read(project_id, image_id).record(annotation_type)
-            self._complete[key] = (stamp, record)
+            self._stamped[key] = (stamp, record)
             records.append((image_id, record))
         return records
