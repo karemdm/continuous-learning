@@ -37,8 +37,9 @@ processed twice: a new box only scores again.
 its patches look most like the exemplars (``_det_guided``); the SAM embedding of the image is computed again
 for them.
 
-Each region gives one box, its best class with a score from 0 to 1 (``_matching.class_scores``); the core
-applies the threshold and the suppression. Progress phases: ``masks`` (SAM), ``embeddings`` (DINOv2),
+Each region gives one box, its best class with a score from 0 to 1 (``_matching.class_scores``); a region
+that is a part of a larger one of its class at the tuned threshold is left out (``_matching_nested``); the
+core applies the threshold and the suppression. Progress phases: ``masks`` (SAM), ``embeddings`` (DINOv2),
 ``matching``. An unreadable image gives a ``bad_image`` warning and no line; the cancel is checked between
 images. The same seed and inputs always give the same boxes.
 """
@@ -55,6 +56,7 @@ import _det_references
 import _dino_patches
 import _embedding
 import _matching
+import _matching_nested
 import _sam_adapters
 import _sam_masks
 import numpy as np
@@ -405,6 +407,7 @@ class Family:
             return {"trained": False, "predicted": 0, "skipped": []}
         bank, support = built
         tuned = _matching.tune(support)
+        bank.threshold = float(tuned["score_threshold"])
         self.write_references(bank, tuned)
         self.write_support(bank, support)
         support.clear()  # the regions of the support images (and their masks) are not needed to predict
@@ -559,6 +562,7 @@ class Family:
                     continue
                 regions = self.with_guided(item, found[0], bank.vectors)
                 best, scores = _matching.class_scores(regions["vectors"], bank, self.top_k)
+                parts = _matching_nested.left_out(regions["boxes"], best, scores, bank.threshold)
                 boxes = [
                     {
                         "bbox": [round(float(value), 6) for value in regions["boxes"][row]],
@@ -566,7 +570,10 @@ class Family:
                         "score": round(float(scores[row]), 6),
                     }
                     for row in range(len(best))
-                    if best[row] >= 0 and scores[row] >= MIN_SCORE and regions["boxes"][row][2] > 0
+                    if best[row] >= 0
+                    and scores[row] >= MIN_SCORE
+                    and regions["boxes"][row][2] > 0
+                    and row not in parts
                 ]
                 out.write(json.dumps({"image_id": item["id"], "boxes": boxes}) + "\n")
                 predicted += 1

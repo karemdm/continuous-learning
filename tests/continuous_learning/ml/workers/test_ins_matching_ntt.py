@@ -165,15 +165,26 @@ def test_a_class_of_one_support_image_finds_nothing_of_its_own_on_it(tmp_path):
 
 
 def test_the_masks_kept_have_a_class_a_score_and_a_pixel_best_first_and_capped(monkeypatch):
-    bank = SimpleNamespace(classes=["c001", "c002"])
+    bank = SimpleNamespace(classes=["c001", "c002"], threshold=0.5)
     masks = np.ones((4, 3, 3), dtype=bool)
     masks[2] = False
     best = np.array([0, 1, 0, -1])
     scores = np.array([0.4, 0.9, 0.95, 0.99])
-    kept = worker.kept_masks(bank, best, scores, masks)
+    boxes = np.array([[0.0, 0.0, 0.5, 0.5]] * 4)
+    kept = worker.kept_masks(bank, best, scores, masks, boxes)
     assert [(name, score) for name, _, score in kept] == [("c002", 0.9), ("c001", 0.4)]
     monkeypatch.setattr(worker, "MAX_WRITTEN", 1)
-    assert len(worker.kept_masks(bank, best, scores, masks)) == 1
+    assert len(worker.kept_masks(bank, best, scores, masks, boxes)) == 1
+
+
+def test_a_mask_inside_a_larger_one_of_its_class_is_not_written():
+    bank = SimpleNamespace(classes=["c001"], threshold=0.5)
+    masks = np.zeros((2, 10, 10), dtype=bool)
+    masks[0, 2:8, 2:8] = True
+    masks[1, 3:5, 3:5] = True
+    boxes = np.array([[0.2, 0.2, 0.6, 0.6], [0.3, 0.3, 0.2, 0.2]])
+    kept = worker.kept_masks(bank, np.array([0, 0]), np.array([0.7, 0.9]), masks, boxes)
+    assert [score for _, _, score in kept] == [0.7]
 
 
 def test_the_regions_are_never_cached_because_they_keep_masks(tmp_path):

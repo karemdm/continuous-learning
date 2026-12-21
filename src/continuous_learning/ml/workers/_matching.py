@@ -21,12 +21,15 @@ the two networks, so it runs (and is tested) without torch:
    regions of each support image are scored with the exemplars and negatives of the other images, kept above
    the threshold and after the suppression, and matched to the image's boxes at IoU 0.5; the pair with the
    best F1 wins (false positives only count on complete images, where an unmatched region is surely wrong).
+   The regions that are a part of a larger one of their class, or the background around it, are left out
+   first at each threshold (``_matching_nested``), as the prediction does with the tuned threshold.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import _common
+import _matching_nested
 import numpy as np
 from PIL import Image
 
@@ -54,6 +57,7 @@ class Bank:
         sources: the support image of each exemplar.
         negatives: L2-normalised negative embeddings ``(N, D)``.
         negative_sources: the support image of each negative.
+        threshold: the tuned score threshold (the regions inside a larger one are left out from it).
     """
 
     classes: list[str]
@@ -62,6 +66,7 @@ class Bank:
     sources: list[str] = field(default_factory=list)
     negatives: np.ndarray = field(default_factory=lambda: np.zeros((0, 0), dtype=np.float32))
     negative_sources: list[str] = field(default_factory=list)
+    threshold: float = DEFAULT_THRESHOLD
 
     def without(self, image_id: str) -> "Bank":
         """Leave out the exemplars and negatives of one support image (the leave-one-image-out of the tuning).
@@ -81,6 +86,7 @@ class Bank:
             [source for source in self.sources if source != image_id],
             self.negatives[keep_neg] if keep_neg.size else self.negatives,
             [source for source in self.negative_sources if source != image_id],
+            self.threshold,
         )
 
 
@@ -297,13 +303,31 @@ def tune(images: Sequence[SupportImage]) -> dict[str, float]:
         ``{score_threshold, nms_iou, f1}``; the defaults (and ``f1`` 0) when no pair finds any box.
     """
     best = {"score_threshold": DEFAULT_THRESHOLD, "nms_iou": DEFAULT_NMS, "f1": 0.0}
+    inside = [
+        _matching_nested.overlaps(
+            item.boxes,
+            item.labels,
+            [row for row in range(len(item.scores)) if item.scores[row] >= THRESHOLDS[0]],
+            item.masks,
+        )
+        for item in images
+    ]
+    parts = {
+        threshold: [
+            _matching_nested.nested(found, item.labels, item.scores, threshold)
+            for item, found in zip(images, inside, strict=True)
+        ]
+        for threshold in THRESHOLDS
+    }
     for nms in NMS_CHOICES:
         kept = [suppress(item.boxes, item.labels, item.scores, nms) for item in images]
         for threshold in THRESHOLDS:
             found = false = missed = 0
-            for item, order in zip(images, kept, strict=True):
+            for item, order, left_out in zip(images, kept, parts[threshold], strict=True):
                 chosen = [
-                    index for index in order if item.scores[index] >= threshold and item.labels[index] >= 0
+                    index
+                    for index in order
+                    if item.scores[index] >= threshold and item.labels[index] >= 0 and index not in left_out
                 ]
                 boxes = item.boxes[chosen] if chosen else np.zeros((0, 4), dtype=np.float32)
                 hits = count_matches(boxes, item.labels[chosen], item.truth, item.truth_labels)

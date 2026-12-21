@@ -1,10 +1,11 @@
 """Workers import their neighbours as top-level modules (``import _common``), because they run as scripts.
 
-A test that imports a worker module as part of the package has no such path, so ``_common``, ``_gfsam`` and
-``_spm`` are loaded once here with the workers folder on the path, and stay in ``sys.modules`` for the workers
-that ask for them. ``bpe_model`` writes a tiny SentencePiece BPE model (the format of the tokenizer of TIPS).
-``deimv2_code`` gives the ``code`` of a DEIMv2 detector block: the model code is downloaded on demand, so
-the tests that build the real network read it from ``CL_DEIMV2_CODE`` (a folder the app downloaded) or skip.
+A test that imports a worker module as part of the package has no such path, so ``_common``, ``_gfsam``,
+``_matching_nested`` and ``_spm`` are loaded once here with the workers folder on the path, and stay in
+``sys.modules`` for the workers that ask for them. ``bpe_model`` writes a tiny SentencePiece BPE model (the
+format of the tokenizer of TIPS). ``deimv2_code`` gives the ``code`` of a DEIMv2 detector block: the model
+code is downloaded on demand, so the tests that build the real network read it from ``CL_DEIMV2_CODE`` (a
+folder the app downloaded) or skip.
 """
 
 import json
@@ -25,6 +26,7 @@ sys.path.insert(0, WORKERS)
 try:
     import _common  # noqa: F401
     import _gfsam  # noqa: F401
+    import _matching_nested  # noqa: F401
     import _spm  # noqa: F401
 finally:
     sys.path.remove(WORKERS)

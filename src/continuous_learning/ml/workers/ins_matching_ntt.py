@@ -25,6 +25,7 @@ import _det_guided
 import _embedding
 import _instances
 import _matching
+import _matching_nested
 import _sam_masks
 import det_matching
 import numpy as np
@@ -79,23 +80,31 @@ def polygon_mask(item: dict[str, Any], height: int, width: int) -> np.ndarray:
 
 
 def kept_masks(
-    bank: _matching.Bank, best: np.ndarray, scores: np.ndarray, masks: np.ndarray
+    bank: _matching.Bank, best: np.ndarray, scores: np.ndarray, masks: np.ndarray, boxes: np.ndarray
 ) -> list[tuple[str, np.ndarray, float]]:
     """Give the masks of an image that are written: a class, a score of at least ``MIN_SCORE`` and a pixel.
 
+    A mask that is a part of a larger one of its class, or the background around it, at the threshold of the
+    bank is not written (``_matching_nested``).
+
     Args:
-        bank: the references (their class ids).
+        bank: the references (their class ids and the tuned threshold).
         best: the best class of each region (-1 for none).
         scores: the score of each region.
         masks: the pixels of each region ``(R, H, W)``.
+        boxes: the box of each region ``(R, 4)`` relative ``x, y, w, h``.
 
     Returns:
         ``(class id, mask, score)`` of at most ``MAX_WRITTEN`` regions, best score first.
     """
+    parts = _matching_nested.left_out(boxes, best, scores, bank.threshold, masks)
     rows = [
         row
         for row in range(len(best))
-        if best[row] >= 0 and scores[row] >= det_matching.MIN_SCORE and bool(masks[row].any())
+        if best[row] >= 0
+        and scores[row] >= det_matching.MIN_SCORE
+        and bool(masks[row].any())
+        and row not in parts
     ]
     rows = sorted(rows, key=lambda row: (-float(scores[row]), row))[:MAX_WRITTEN]
     return [(bank.classes[int(best[row])], masks[row], round(float(scores[row]), 6)) for row in rows]
@@ -177,7 +186,7 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
             if item.masks is None:
                 continue
             size = (int(item.masks.shape[2]), int(item.masks.shape[1]))
-            found = kept_masks(bank, item.labels, item.scores, item.masks)
+            found = kept_masks(bank, item.labels, item.scores, item.masks, item.boxes)
             _instances.write_instances(folder / f"{item.image_id}.npz", size, found)
 
     def predict_file(
@@ -227,7 +236,7 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
                 rgb = np.asarray(_embedding.decode(str(item["path"])))
                 size = (int(rgb.shape[1]), int(rgb.shape[0]))
             _instances.write_instances(
-                folder / f"{item['id']}.npz", size, kept_masks(bank, best, scores, masks)
+                folder / f"{item['id']}.npz", size, kept_masks(bank, best, scores, masks, regions["boxes"])
             )
             predicted += 1
             session.progress(phases[1], number + 1, len(items))
