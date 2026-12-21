@@ -43,9 +43,9 @@ def test_the_state_of_an_epoch_comes_back_whole_and_goes_on_as_in_one_run(tmp_pa
     step(torch, model, optimizer, schedule)
     parts = {"model": model, "optimizer": optimizer, "schedule": schedule}
     best = (0.75, 1, {name: value.clone() for name, value in model.state_dict().items()})
-    Resumable(tmp_path, parts, batches=batches).save(
-        1, [{"epoch": 1, "loss": 0.5}], best, over=False, rng={"a": 2**70}
-    )
+    first = Resumable(tmp_path, parts, batches=batches)
+    first.carried = 3.0  # this run itself went on from an earlier stop
+    first.save(1, [{"epoch": 1, "loss": 0.5}], best, over=False, rng={"a": 2**70})
     assert sorted(path.name for path in (tmp_path / FOLDER).iterdir()) == [FILE]  # no part file left
     expected = torch.rand(2)  # the generator went on after the save
     step(torch, model, optimizer, schedule)
@@ -67,6 +67,7 @@ def test_the_state_of_an_epoch_comes_back_whole_and_goes_on_as_in_one_run(tmp_pa
     )
     assert saved["best"][:2] == (0.75, 1) and saved["extra"] == {"rng": {"a": 2**70}}
     assert torch.equal(torch.rand(2), expected)
+    assert 3.0 <= resumable.carried <= resumable.seconds()  # the time before the stop stays
     step(torch, model, optimizer, schedule)
     assert torch.allclose(model.weight, one_go)  # optimiser and schedule went on, not started again
     resumable.clear()
