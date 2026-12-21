@@ -67,7 +67,8 @@ classification type writes it.
   for a person who labels by hand: the class of each image (or, for boxes, its boxes and the `complete` mark) moves into
   a reference with `via: measure_hand`, and the image stops teaching. `percent` (1 to 90) draws that share of each class
   at random among the labelled images that are not kept yet (for boxes an image counts for the rarest class it has),
-  reproducibly from a seed of the project, and always leaves one image of each class as an example. An image
+  reproducibly from a seed of the project, takes near-duplicate groups whole (as the import does) and
+  always leaves one image of each class as an example. An image
   without a label, or that already has a reference, is listed in `failed` with `not_reservable`. "Use as examples"
   undoes it.
 - An example never turns into a reference silently.
@@ -85,10 +86,13 @@ After the class mapping, one question: **"What are these labels for?"**
 The draw is reproducible and does not depend on the order of the files (an image is ranked by a hash of the seed and
 its id), so importing the same dataset again keeps the same examples and the same references. The seed, the number
 per class and the counts (taught, kept to measure) are in the result of the import. A class with fewer images than N
-teaches with all of them. The examples are spread over groups: an image's group is its near-duplicate group by
-embedding when the project has one for it (section 5), else its import folder. Embeddings come after an import, so
-the first import of a dataset spreads over folders; an image already embedded in the project (an import into a
-project whose images were embedded) is drawn by its near-duplicate group. Images without a class name are imported unlabelled. The choice
+teaches with all of them. The examples are spread over the import folders, but a near-duplicate group by embedding
+(section 5) is drawn whole, as in a grouped split: all its images teach or all are kept to measure, because the
+measure leaves out an image kept to measure whose group holds an example. Only the last group taken may be split,
+when no whole group fits in what is left of the number. Embeddings come after an import, so the first import of a
+dataset spreads over folders and knows no groups; an image already embedded in the project (an import into a
+project whose images were embedded) is drawn with its near-duplicate group. Keeping a share to measure draws whole
+groups the same way. Images without a class name are imported unlabelled. The choice
 concerns the classes of the classification type; masks found next to the images are kept as masks as before. The
 imports with boxes and with polygons and masks (COCO, YOLO or YOLO-seg, CVAT XML, mask PNG) ask the same question; an
 image there teaches for every class it shows, the rarest classes are served first and each class gets its number of

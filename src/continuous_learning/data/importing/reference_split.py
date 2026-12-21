@@ -19,11 +19,14 @@ The draw is:
   kinds of image (sets of classes) depends only on how many images of each kind there are, so the preview,
   which knows those counts, says what the import does; which images of a kind teach is the draw below. An
   image with no object is drawn apart: ``per_class`` of them teach.
-- **Spread over groups**: inside a class the draw takes one image of each group in turn, so examples do not
-  all come from one group. The group of an image is its **near-duplicate group by embedding** when the
-  project has one for it (``data/groups.py``, written by the embed job), else its import folder
-  (``group_of``). Folders are a poor group when a dataset's folders are its classes; embedding groups keep
-  near-copies of one picture together whatever folder they sit in.
+- **Whole near-duplicate groups, spread over folders**: inside a class the draw takes one group of each
+  folder in turn, so examples do not all come from one folder. A **near-duplicate group by embedding** (when
+  the project has one for the image, ``data/groups.py``, written by the embed job; ``group_of``) is taken
+  whole: its near-copies all teach or are all kept to measure, as in a grouped split, because the measure
+  leaves out an image kept to measure whose group holds an example. Only the last group taken may be split,
+  when no whole group fits in what is left of the count (``fill_whole``). An image without a near-duplicate
+  group is drawn alone in its import folder. Folders are a poor group when a dataset's folders are its
+  classes; embedding groups keep near-copies of one picture together whatever folder they sit in.
 - **Reproducible and independent of the order**: an image is ranked by a hash of the seed and its id, so the
   same dataset gives the same examples whatever the order of the files, and importing it again keeps the
   choice. The seed is recorded in the result of the import.
@@ -35,6 +38,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from continuous_learning.data.groups import NEAR_PREFIX
+from continuous_learning.labeling.classes.reserve import fill_whole
 
 TEACH_SOME = "teach_some"  # N per class teach, the rest is kept to measure (the default)
 MEASURE_ALL = "measure_all"  # every label is kept to measure
@@ -105,7 +109,7 @@ def _rank(seed: int, text: str) -> str:
 
 
 def _draw(items: list[Labelled], count: int, seed: int) -> list[str]:
-    """Draw ``count`` images of one class, one of each group in turn.
+    """Draw ``count`` images of one class: one chunk of each group in turn, near-duplicate groups whole.
 
     Args:
         items: the images of the class.
@@ -118,18 +122,13 @@ def _draw(items: list[Labelled], count: int, seed: int) -> list[str]:
     groups: dict[str, list[str]] = defaultdict(list)
     for item in items:
         groups[item.group].append(item.image_id)
-    queues = [
-        sorted(ids, key=lambda image_id: _rank(seed, image_id))
-        for _, ids in sorted(groups.items(), key=lambda pair: _rank(seed, pair[0]))
-    ]
-    chosen: list[str] = []
-    depth = 0
-    while len(chosen) < count and any(depth < len(queue) for queue in queues):
-        for queue in queues:
-            if depth < len(queue) and len(chosen) < count:
-                chosen.append(queue[depth])
-        depth += 1
-    return chosen
+    queues: list[list[list[str]]] = []
+    for name, ids in sorted(groups.items(), key=lambda pair: _rank(seed, pair[0])):
+        ranked = sorted(ids, key=lambda image_id: _rank(seed, image_id))
+        queues.append([ranked] if name.startswith(NEAR_PREFIX) else [[image_id] for image_id in ranked])
+    depth = max((len(queue) for queue in queues), default=0)
+    turns = [queue[step] for step in range(depth) for queue in queues if step < len(queue)]
+    return fill_whole(turns, count)
 
 
 def examples_of(images: int, per_class: int, keep: int) -> int:

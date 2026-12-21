@@ -6,6 +6,7 @@ from continuous_learning.labeling.classes.reserve import (
     SHARE_MIN,
     choose_reserved,
     default_seed,
+    fill_whole,
     share_count,
 )
 
@@ -38,3 +39,20 @@ def test_images_without_a_class_are_drawn_together():
 
 def test_the_seed_of_a_project_is_stable_and_differs_between_projects():
     assert default_seed("p0001") == default_seed("p0001") != default_seed("p0002")
+
+
+def test_near_duplicate_groups_are_reserved_whole():
+    items = [(f"a{n:02}", "A") for n in range(30)]
+    groups = {f"a{n:02}": f"g{n // 3}" for n in range(30)}
+    chosen = choose_reserved(items, 20, seed=4, groups=groups)
+    touched = {groups[i] for i in chosen}
+    assert len(chosen) == 6 and len(touched) == 2
+    assert sorted(chosen) == sorted(i for i in groups if groups[i] in touched)
+    assert choose_reserved(list(reversed(items)), 20, seed=4, groups=groups) == chosen
+
+
+def test_only_the_smallest_group_that_does_not_fit_is_split():
+    chunks = [["a", "b", "c"], ["d"], ["e", "f"], ["g", "h", "i", "j"]]
+    assert fill_whole(chunks, 5) == ["a", "b", "c", "d", "e"]
+    assert fill_whole([["a", "b", "c"], ["d", "e", "f", "g"], ["h", "i"]], 4) == ["a", "b", "c", "h"]
+    assert fill_whole([["a"], ["b"]], 0) == []

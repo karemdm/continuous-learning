@@ -23,9 +23,11 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.data.groups import load_groups
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.curation.roles import record_role_change
 from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS
 from continuous_learning.ml.versions.models import has_version
@@ -189,6 +191,20 @@ def type_promote_references(
     return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
 
 
+def _near_groups(labels: Labels, project_id: str) -> dict[str, str] | None:
+    """Read the near-duplicate groups a share kept to measure is drawn by (whole groups).
+
+    Args:
+        labels: the label store.
+        project_id: the project id.
+
+    Returns:
+        The group of each image, or None when the project has not looked for near-duplicates.
+    """
+    found = load_groups(labels.projects.path_of(project_id))
+    return None if found is None else found.by_image
+
+
 @router.post(TYPE_PATH + "/labels/reserve")
 def type_reserve_labels(
     project_id: str, annotation_type: str, body: ReserveSet, labels: LabelsDep
@@ -214,7 +230,10 @@ def type_reserve_labels(
     if (body.image_ids is None) == (body.percent is None):
         raise InvalidRequest("image_ids,percent")
     if body.percent is not None:
-        report = labels.reserve_share(project_id, body.percent, annotation_type=annotation_type)
+        groups = _near_groups(labels, project_id)
+        report = labels.reserve_share(
+            project_id, body.percent, annotation_type=annotation_type, groups=groups
+        )
     else:
         report = labels.reserve(project_id, body.image_ids or [], annotation_type=annotation_type)
     if report.updated:
@@ -245,7 +264,8 @@ def type_reserve_preview(
         The images kept per class, the images each class would then have kept to measure and the floor of a
         class (only for a classification type).
     """
-    drawn = labels.reserve_share_preview(project_id, percent, annotation_type=annotation_type)
+    groups = _near_groups(labels, project_id)
+    drawn = labels.reserve_share_preview(project_id, percent, annotation_type=annotation_type, groups=groups)
     already = labels.summary(project_id, annotation_type=annotation_type).reference.per_class
     kept = {class_id: count + drawn.get(class_id, 0) for class_id, count in already.items()}
     return ReservePreviewOut(

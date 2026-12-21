@@ -126,13 +126,15 @@ def test_an_embedding_group_replaces_the_folder_and_the_folder_stays_without_one
     assert group_of("i1", "MT_Crack/Imgs", None) == "MT_Crack/Imgs"
 
 
-def test_with_embedding_groups_near_copies_are_not_all_drawn_from_one_folder():
-    # one class folder (the whole class, as in Magnetic Tile) with three near-duplicate groups of 4
-    near = {f"i{n}": f"g{n // 4}" for n in range(12)}
-    found = [Labelled(f"i{n}", "c1", group_of(f"i{n}", "c1/Imgs", near)) for n in range(12)]
-    taught = choose_taught(found, TEACH_SOME, 3, 5)
-    assert {near[image_id] for image_id in taught} == {"g0", "g1", "g2"}
-    assert choose_taught(list(reversed(found)), TEACH_SOME, 3, 5) == taught
+def test_a_near_duplicate_group_teaches_whole_or_is_kept_whole_to_measure():
+    # one class folder of ten pictures, each with three near-copies (a burst or a video)
+    near = {f"i{n}": f"g{n // 3}" for n in range(30)}
+    found = [Labelled(f"i{n}", "c1", group_of(f"i{n}", "c1/Imgs", near)) for n in range(30)]
+    taught = choose_taught(found, TEACH_SOME, 10, 5, KEEP_TO_MEASURE)
+    touched = {near[image_id] for image_id in taught}
+    measurable = [i for i in near if i not in taught and near[i] not in touched]
+    assert len(taught) == 10 and len(touched) == 4 and len(measurable) == 18
+    assert choose_taught(list(reversed(found)), TEACH_SOME, 10, 5, KEEP_TO_MEASURE) == taught
 
 
 @pytest.mark.parametrize(

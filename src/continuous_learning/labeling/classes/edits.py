@@ -1,7 +1,7 @@
 """Setting, clearing and reserving the classes of images."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from continuous_learning.core.errors import AppError
@@ -248,7 +248,12 @@ class ClassEdits(LabelStore):
         return BulkReport(tuple(updated), tuple(failed), boxes)
 
     def reserve_share(
-        self, project_id: str, percent: int, *, annotation_type: str = CLASSIFICATION
+        self,
+        project_id: str,
+        percent: int,
+        *,
+        annotation_type: str = CLASSIFICATION,
+        groups: Mapping[str, str] | None = None,
     ) -> BulkReport:
         """Keep a share of the labelled images to measure, drawn at random and stratified by class.
 
@@ -259,6 +264,7 @@ class ClassEdits(LabelStore):
             project_id: the project id.
             percent: the share of each class to keep, from 5 to 90.
             annotation_type: the annotation type; its label must be the class of the whole image or boxes.
+            groups: the near-duplicate group of each image (drawn whole), or None when the project has none.
 
         Returns:
             As ``reserve`` for the images drawn (none when no class has two labelled images).
@@ -269,11 +275,16 @@ class ClassEdits(LabelStore):
             TypeNotAvailable: if the label of the annotation type is neither a class of the whole image nor
                 boxes.
         """
-        chosen = self._share_draw(project_id, percent, annotation_type)
+        chosen = self._share_draw(project_id, percent, annotation_type, groups)
         return self.reserve(project_id, list(chosen), annotation_type=annotation_type)
 
     def reserve_share_preview(
-        self, project_id: str, percent: int, *, annotation_type: str = CLASSIFICATION
+        self,
+        project_id: str,
+        percent: int,
+        *,
+        annotation_type: str = CLASSIFICATION,
+        groups: Mapping[str, str] | None = None,
     ) -> dict[str, int]:
         """Tell what ``reserve_share`` would keep, without keeping anything (the dialog shows it before).
 
@@ -281,6 +292,7 @@ class ClassEdits(LabelStore):
             project_id: the project id.
             percent: the share of each class, from 5 to 90.
             annotation_type: the annotation type; its label must be the class of the whole image or boxes.
+            groups: the near-duplicate group of each image, or None (as ``reserve_share``).
 
         Returns:
             The images that would be kept per class (per the rarest class of an image for boxes; only the
@@ -292,15 +304,18 @@ class ClassEdits(LabelStore):
             TypeNotAvailable: if the label of the annotation type is neither a class of the whole image nor
                 boxes.
         """
-        return dict(Counter(self._share_draw(project_id, percent, annotation_type).values()))
+        return dict(Counter(self._share_draw(project_id, percent, annotation_type, groups).values()))
 
-    def _share_draw(self, project_id: str, percent: int, annotation_type: str) -> dict[str, str]:
+    def _share_draw(
+        self, project_id: str, percent: int, annotation_type: str, groups: Mapping[str, str] | None
+    ) -> dict[str, str]:
         """Draw the share of each class among the labelled images that are not kept yet.
 
         Args:
             project_id: the project id.
             percent: the share of each class.
             annotation_type: the annotation type.
+            groups: the near-duplicate group of each image, or None.
 
         Returns:
             The image ids drawn, each with the class it was drawn for, in the order of the ids.
@@ -325,7 +340,7 @@ class ClassEdits(LabelStore):
         for entry in entries:
             totals.update(dict(entry.boxes))
         strata = {entry.image_id: stratum(entry, totals) for entry in entries}
-        chosen = choose_reserved(strata.items(), percent, default_seed(project_id))
+        chosen = choose_reserved(strata.items(), percent, default_seed(project_id), groups)
         return {image_id: strata[image_id] for image_id in chosen}
 
     def _set_class(

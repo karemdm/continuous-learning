@@ -714,7 +714,8 @@ shared (`data/importing/labeled_import.py`).
   unless the request says another number, become examples and every other labelled image is kept as a
   reference label), `measure_all` (every label is a reference) or `teach_all`. The draw (`data/importing/reference_split.py`) is
   random and stratified by class, spreads the examples of a class over the import folders (one image of each
-  group in turn), ranks each image by a hash of the seed and its id (so the same dataset gives the same examples
+  folder in turn) but takes a near-duplicate group by embedding whole (all its images teach or all are kept to
+  measure, only the last group taken may be split), ranks each image by a hash of the seed and its id (so the same dataset gives the same examples
   in any order and importing it again keeps the choice) and uses the seed of the project unless the request gives
   `seed`; near-duplicate groups by embedding replace the folder when embeddings exist. An image taught by the
   import has no reference, and one already taught by an earlier import with the same class is not made a

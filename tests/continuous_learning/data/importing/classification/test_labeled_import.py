@@ -126,16 +126,17 @@ def test_the_seed_of_the_request_changes_the_draw_and_a_bad_purpose_is_refused(s
         )
 
 
-def test_near_duplicate_groups_spread_the_examples_of_a_class_folder(stack, pid, tmp_path, dataset):
+def test_a_near_duplicate_group_of_a_class_folder_teaches_whole(stack, pid, tmp_path, dataset):
     root = dataset.build(tmp_path / "src", {"Crack": 12})
     files = sorted((root / "Crack").glob("*.jpg"), key=lambda path: int(path.stem))
     ids = [hash_file(path) for path in files]
-    near = {image_id: ids[(n // 4) * 4] for n, image_id in enumerate(ids)}  # three groups of four
+    near = {image_id: ids[(n // 3) * 3] for n, image_id in enumerate(ids)}  # four groups of three
     save_groups(stack[0].path_of(pid), "fp", 0.95, near)
     found = scan_folder(check_folder(str(root)), ROOT, 1)
     purpose_run(stack, pid, found.scan, "teach_some", 3, seed=11)
     taught = set(stack[2].support(pid))
-    assert len(taught) == 3 and {near[image_id] for image_id in taught} == set(ids[::4])
+    groups = {near[image_id] for image_id in taught}
+    assert len(taught) == 3 and len(groups) == 1 and taught == {i for i in ids if near[i] in groups}
 
 
 def test_the_images_an_export_kept_to_measure_stay_kept_to_measure_whatever_the_purpose(

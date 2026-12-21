@@ -2,6 +2,8 @@
 
 import pytest
 
+from continuous_learning.data.groups import save_groups
+from continuous_learning.labeling.classes.reserve import choose_reserved, default_seed
 from continuous_learning.ml.versions.models import write_card
 from continuous_learning.ml.versions.versions import write_current
 
@@ -851,6 +853,18 @@ def test_reserving_a_share_draws_from_the_labelled_images(client, pid, ids):
         put(client, pid, image_id, "c001" if number < 2 else "c002", 0)
     answer = client.post(reserve_url(pid), json={"percent": 50}).json()
     assert len(answer["updated"]) == 2 and answer["failed"] == []
+
+
+def test_a_share_keeps_near_duplicate_groups_whole(client, pid, ids):
+    for image_id in ids:
+        put(client, pid, image_id, "c001", 0)
+    alone = choose_reserved([(image_id, "c001") for image_id in ids], 50, default_seed(pid))
+    rest = [image_id for image_id in ids if image_id not in alone]
+    pairs = {alone[0]: "g1", rest[0]: "g1", alone[1]: "g2", rest[1]: "g2"}  # a draw of images splits both
+    save_groups(client.app.state.labels.projects.path_of(pid), "fp1", 0.95, pairs)
+    preview = client.get(f"{reserve_url(pid)}/preview", params={"percent": 50}).json()
+    kept = client.post(reserve_url(pid), json={"percent": 50}).json()["updated"]
+    assert preview["per_class"] == {"c001": 2} and len(kept) == 2 and len({pairs[i] for i in kept}) == 1
 
 
 def test_the_preview_of_a_share_says_what_each_class_would_keep_and_the_floor(client, pid, ids):
