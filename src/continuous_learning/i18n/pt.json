@@ -10,6 +10,7 @@
   "error.invalid_log_level": "O nível de log “{value}” não é conhecido. Use um destes: {allowed}.",
   "error.invalid_workspace": "A pasta de dados “{value}” não é um caminho de pasta válido. Escolha outra pasta.",
   "error.workspace_in_use": "O app já está aberto em outra janela ou processo. Feche-o e tente de novo.",
+  "error.port_in_use": "A porta {port} já está em uso por outro programa. Escolha outra com --port.",
   "error.server_not_listening": "Nada responde na porta {port}, mas o app está aberto com esta pasta de dados em outra porta. Informe essa porta em --port ou feche o app.",
   "error.server_other_workspace": "O app na porta {port} está aberto com outra pasta de dados. Informe em --port a porta do app aberto com esta pasta de dados ou feche esse app.",
   "error.server_not_running": "Nada responde na porta {port}, então não há app para parar nela. Informe em --port a porta do app.",

@@ -95,6 +95,7 @@ def served(monkeypatch, tmp_path):
     monkeypatch.delenv("CONTINUOUS_LEARNING_PORT", raising=False)
     monkeypatch.delenv("CONTINUOUS_LEARNING_LANGUAGE", raising=False)
     monkeypatch.delenv("CONTINUOUS_LEARNING_LOG_LEVEL", raising=False)
+    monkeypatch.setattr(cli, "port_in_use", lambda host, port: False)  # a real server may hold the port
     monkeypatch.setattr(cli.uvicorn, "Config", fake_config)
     monkeypatch.setattr(cli.uvicorn, "Server", FakeServer)
     monkeypatch.setattr(cli, "setup_logging", lambda workspace, level: calls.append({"log": level}))
@@ -195,6 +196,22 @@ def test_serve_says_so_when_the_workspace_is_in_use(served, tmp_path, capsys):
     err = capsys.readouterr().err
     assert "already open" in err and "Traceback" not in err
     assert served == []
+
+
+def test_serve_says_so_when_the_port_is_taken_and_creates_nothing(served, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "port_in_use", lambda host, port: True)
+    assert main(["serve", "--port", "8128"]) == 1
+    err = capsys.readouterr().err
+    assert "Port 8128 is already in use" in err and "--port" in err
+    assert served == []
+    assert not (tmp_path / "ws").exists()
+
+
+def test_serve_port_message_follows_the_language_setting(served, monkeypatch, capsys):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_LANGUAGE", "pt")
+    monkeypatch.setattr(cli, "port_in_use", lambda host, port: True)
+    assert main(["serve"]) == 1
+    assert "já está em uso" in capsys.readouterr().err
 
 
 def test_serve_message_follows_the_language_setting(served, tmp_path, monkeypatch, capsys):

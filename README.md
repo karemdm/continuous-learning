@@ -119,7 +119,9 @@ on Windows, `.venv/bin/continuous-learning serve --open` on Linux and macOS.
 
 `serve` listens on `127.0.0.1` only; `--host 0.0.0.0` is refused outside the Docker image (port 8095 by default;
 `--port` or `CONTINUOUS_LEARNING_PORT` changes it) and keeps its data in `~/.continuous-learning` (or the folder in
-`CONTINUOUS_LEARNING_HOME`). Only one instance can open a workspace at a time. `--open` opens the browser on
+`CONTINUOUS_LEARNING_HOME`). Only one instance can open a workspace at a time. The exit code is 0 after a normal stop and 1 when the
+settings are invalid, the port is taken by another program or the workspace is in use (nothing is created then).
+`--open` opens the browser on
 **Projects**. The interface is in Portuguese or English (`CONTINUOUS_LEARNING_LANGUAGE`, or the language button in
 the top bar).
 

@@ -1,0 +1,1 @@
+- `serve` checks the port before it opens the workspace: a port taken by another program gives one translated line and exit code 1, and creates no data folder.
