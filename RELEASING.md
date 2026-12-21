@@ -6,7 +6,9 @@ build of any later commit adds the short commit (`0.5.1+g1a2b3c4`), shown by `--
 Without any tag a build carries a placeholder version.
 The team may tag a release.
 
-1. **Check `main`.** The last CI run of `main` is green.
+1. **Check `main`.** The last `ci` run of `main` is green (lint, tests on Linux and Windows, ml workers, package,
+   docker). The `macos` workflow is separate: if it failed on a test, fix it; if GitHub granted no macOS runner
+   (the job was cancelled), re-run it, but do not wait for it.
 2. **Update CHANGELOG.md** in a pull request: run `python tools/dev/changelog.py release X.Y.Z` (optionally
    `--date YYYY-MM-DD`; `python tools/dev/changelog.py preview` shows the entries first). It adds
    `## X.Y.Z - date` below `## Unreleased`, moves the entries of `changes/` there, newest issue first, and
