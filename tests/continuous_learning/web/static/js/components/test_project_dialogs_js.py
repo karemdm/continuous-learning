@@ -151,6 +151,32 @@ def test_deleting_a_project_asks_for_the_name_only_to_delete_it_for_good():
 
 
 @needs_node
+def test_the_toast_after_a_delete_offers_undo_that_restores_the_project_from_the_trash():
+    shown = dom_run(
+        MODULE,
+        DIALOGS
+        + """
+        answers["/api/trash"] = { projects: [{ id: "c9", project_id: "p1", name: "Cats" }, { id: "c1", project_id: "p1", name: "Cats" }] };
+        const order = [];
+        const restored = [];
+        await mod.deleteProjectDialog({ id: "p1", name: "Cats" }, async () => { order.push("page"); }, (project) => restored.push(project.id));
+        document.querySelector("dialog .btn-danger").click();
+        for (let i = 0; i < 8; i += 1) await tick();
+        const buttons = toasts.querySelectorAll("button").map((button) => button.textContent);
+        toasts.querySelectorAll("button").find((button) => button.textContent === "ui.project.deleted_undo").click();
+        for (let i = 0; i < 8; i += 1) await tick();
+        return { order, buttons, calls: requests.slice(-2), restored };
+        """,
+    )
+    assert shown["order"] == ["page"] and "ui.project.deleted_undo" in shown["buttons"]
+    assert shown["calls"] == [
+        ["GET", "/api/trash", None],
+        ["POST", "/api/trash/c9/restore", {}],
+    ]  # the last deleted copy
+    assert shown["restored"] == ["p2"]
+
+
+@needs_node
 def test_the_forms_disable_the_button_while_a_field_is_wrong():
     shown = dom_run(
         MODULE,

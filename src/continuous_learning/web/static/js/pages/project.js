@@ -135,6 +135,17 @@ async function draw(s) {
 }
 
 /**
+ * Go to the Projects list.
+ * @returns {Promise<void>} resolves once the address changed and the screen reacted to it.
+ */
+function goToProjects() {
+  return new Promise((resolve) => {
+    window.addEventListener("hashchange", () => resolve(), { once: true });
+    window.location.hash = "#/projects";
+  });
+}
+
+/**
  * Show a page of the project named by the address.
  * @param {HTMLElement} root - the element that holds the cloned `view-project` template.
  * @param {string} id - the project id taken from the address.
@@ -174,9 +185,17 @@ export async function showProject(root, id, section) {
     }),
   );
   q("#project-delete").addEventListener("click", () =>
-    deleteProjectDialog(s.project, () => {
-      setCurrentProject(null);
-      window.location.hash = "#/projects";
-    }),
+    deleteProjectDialog(
+      s.project,
+      () => {
+        setCurrentProject(null);
+        return goToProjects();
+      },
+      (restored) => {
+        if (window.location.hash === "#/projects") {
+          window.location.hash = projectHref(restored.id);  // Undo: back to the project it came from
+        }
+      },
+    ),
   );
 }

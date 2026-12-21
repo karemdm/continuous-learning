@@ -117,3 +117,19 @@ def test_the_badge_of_the_tab_shows_the_count_without_drawing_the_tab():
         """,
     )
     assert shown == ["2", False, ["/api/trash"], 0]
+
+
+@needs_node
+def test_the_not_found_page_links_to_the_trash_only_for_a_project_that_is_in_it():
+    shown = dom_run(
+        ("components", "trash-page.js"),
+        """
+        globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers(), json: async () => ({ projects: [{ id: "c1", project_id: "p0002", name: "Parts" }] }) });
+        const link = document.createElement("a");
+        await mod.offerTrash(link, "p0002");
+        const deleted = link.hidden;
+        await mod.offerTrash(link, "p9999");
+        return [deleted, link.hidden];
+        """,
+    )
+    assert shown == [False, True]

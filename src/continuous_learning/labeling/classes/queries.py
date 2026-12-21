@@ -641,6 +641,9 @@ class LabelQueries(BoxLabels):
     def count_for(self, project_id: str, image_ids: Collection[str]) -> LabelCounts:
         """Count the labels, references and suggestions of some images (what deleting them would delete).
 
+        The suggestions are the ones the person could still review: an image kept to measure (it has a
+        reference label) holds suggestions nobody reviews, so they are not counted, as in the Overview.
+
         Args:
             project_id: the project id.
             image_ids: the images; ids the project does not have are ignored.
@@ -662,5 +665,7 @@ class LabelQueries(BoxLabels):
                 found = [entries[image_id] for image_id in wanted if image_id in entries]
                 labels += sum(1 for entry in found if entry.started)
                 references += sum(1 for entry in found if entry.reference is not None)
-                suggestions += sum(1 for entry in found if entry.suggested is not None)
+                suggestions += sum(
+                    1 for entry in found if entry.suggested is not None and entry.reference is None
+                )
         return LabelCounts(labels, references, suggestions)
