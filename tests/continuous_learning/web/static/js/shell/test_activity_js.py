@@ -27,7 +27,8 @@ const words = {
   "ui.activity.state.done": "Done", "ui.activity.state.failed": "Failed", "ui.activity.state.cancelled": "Cancelled",
   "ui.activity.result.added": "{count} added", "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
-  "ui.activity.cancel": "Cancel", "ui.activity.cancelling": "Canceling…", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
+  "ui.activity.cancel": "Cancel", "ui.activity.panel.active": "Running and waiting", "ui.activity.panel.ended": "Recently ended",
+  "ui.models.run.left": "about {time} left", "ui.activity.cancelling": "Canceling…", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
   "error.disk_full": "Disk is full", "error.unknown": "Unexpected {code}",
   "ui.activity.kind.ml_install_extra": "Install of {name}", "ui.components.name.sam": "SAM 2.1",
   "error.extra_install_offline": "No connection for {component}",
@@ -38,7 +39,12 @@ globalThis.fetch = async (path) => {
   const url = String(path);
   calls.push(url);
   let data = words;
-  if (url.startsWith("/api/jobs")) data = { jobs };
+  if (url.startsWith("/api/jobs")) {
+    const query = new URL(url, "http://x").searchParams;
+    const states = query.getAll("state");
+    const found = jobs.filter((item) => states.length === 0 || states.includes(item.state));
+    data = { jobs: found.slice(0, Number(query.get("limit") ?? found.length)), total: found.length };
+  }
   else if (url === "/api/projects") data = { projects: [{ id: "p0001", name: "Cracks" }] };
   return { ok: true, status: 200, headers: { get: () => null }, json: async () => data };
 };
@@ -65,7 +71,7 @@ const start = async (given) => {
   mod.initActivity();
   await settle();
 };
-const rows = () => list.children.map((row) => ({
+const rows = () => list.querySelectorAll(".activity-row").map((row) => ({
   state: row.dataset.jobState,
   text: row.querySelector(".activity-kind").textContent,
   project: row.querySelector(".activity-project")?.textContent,
@@ -130,19 +136,25 @@ def test_a_job_that_started_again_after_a_restart_says_so():
 
 
 @needs_node
-def test_the_button_counts_the_running_and_waiting_jobs_and_the_panel_lists_only_them_running_first():
+def test_the_button_counts_the_running_and_waiting_jobs_and_the_panel_lists_them_then_the_last_three_that_ended():
     shown = dom_run(
         MODULE,
         SETUP
         + """
         await start([
           job({ id: "a", state: "done" }), job({ id: "b", state: "queued" }), job({ id: "c", state: "running" }),
+          job({ id: "d", state: "cancelled" }), job({ id: "e", state: "failed" }), job({ id: "f", state: "done" }),
+          job({ id: "g", state: "done" }),
         ]);
         return { states: rows().map((row) => row.state), count: count.textContent, hidden: count.hidden,
-          busy: button.dataset.state, title: button.getAttribute("title") };
+          busy: button.dataset.state, title: button.getAttribute("title"),
+          groups: list.querySelectorAll(".menu-group").map((node) => node.textContent),
+          links: rows().map((row) => row.link) };
         """,
     )
-    assert shown["states"] == ["running", "queued"]
+    assert shown["states"] == ["running", "queued", "done", "failed", "done"]  # the canceled one is no result
+    assert shown["groups"] == ["Running and waiting", "Recently ended"]
+    assert shown["links"] == [f"#/p/p0001/models/runs?run={name}" for name in "cbaef"]
     assert (shown["count"], shown["hidden"], shown["busy"], shown["title"]) == (
         "2",
         False,
@@ -162,8 +174,8 @@ def test_a_running_job_shows_its_progress_and_cancel_asks_the_queue_and_reads_it
           job({ id: "j2", state: "queued" }),
           job({ id: "j3", state: "failed" }),
         ]);
-        const before = list.children.length;
-        const bar = list.children[0].querySelector("progress");
+        const before = rows().length;
+        const bar = list.querySelector("progress");
         const cancels = list.querySelectorAll(".activity-cancel").map((node) => node.textContent);
         const asked = [];
         const fetched = globalThis.fetch;
@@ -176,7 +188,7 @@ def test_a_running_job_shows_its_progress_and_cancel_asks_the_queue_and_reads_it
         return { rows: before, bar: [bar.getAttribute("value"), bar.getAttribute("max")], cancels, asked, after: rows().length };
         """,
     )
-    assert shown["rows"] == 2 and shown["bar"] == ["1", "4"] and shown["cancels"] == ["Cancel", "Cancel"]
+    assert shown["rows"] == 3 and shown["bar"] == ["1", "4"] and shown["cancels"] == ["Cancel", "Cancel"]
     assert shown["asked"] == ["/api/jobs/j1/cancel"] and shown["after"] == 1
 
 
@@ -195,7 +207,7 @@ def test_a_job_asked_to_cancel_shows_it_is_cancelling_and_cannot_be_asked_again(
 
 
 @needs_node
-def test_with_nothing_running_the_button_opens_the_page_and_a_failed_read_keeps_what_was_drawn():
+def test_with_nothing_running_the_panel_still_opens_and_says_so_and_a_failed_read_keeps_what_was_drawn():
     shown = dom_run(
         MODULE,
         SETUP
@@ -203,19 +215,67 @@ def test_with_nothing_running_the_button_opens_the_page_and_a_failed_read_keeps_
         panel.hidden = true;
         await start([job({ state: "done" })]);
         button.click();
-        const opened = [where.hash, panel.hidden];
+        await settle();
+        const idle = [where.hash, panel.hidden, list.querySelector(".menu-empty").textContent, rows().length];
         jobs = [job({ state: "running" })];
         document.dispatchEvent(new Event("visibilitychange"));
         await settle();
-        button.click();
-        const withJob = [panel.hidden, rows().length];
+        const withJob = [panel.hidden, rows().map((row) => row.state)];
         globalThis.fetch = async () => { throw new Error("offline"); };
         document.dispatchEvent(new Event("visibilitychange"));
         await settle();
-        return { opened, withJob, after: rows().length };
+        return { idle, withJob, after: rows().length };
         """,
     )
-    assert shown == {"opened": ["#/activity", True], "withJob": [False, 1], "after": 1}
+    assert shown == {"idle": ["", False, "Nothing", 1], "withJob": [False, ["running"]], "after": 1}
+
+
+@needs_node
+def test_the_queue_is_read_every_few_seconds_only_while_the_panel_is_open_and_the_badge_alone_otherwise():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        let timer = null;
+        window.setInterval = (callback) => { timer = callback; return 1; };
+        panel.hidden = true;
+        await start([job({ id: "b", state: "queued" }), job({ id: "a", state: "done" })]);
+        calls.length = 0;
+        for (let n = 0; n < 4; n += 1) timer();
+        await settle();
+        const closedFour = calls.length;
+        timer();
+        await settle();
+        const closed = calls.filter((url) => url.startsWith("/api/jobs"));
+        button.click();
+        await settle();
+        calls.length = 0;
+        timer();
+        await settle();
+        return { closedFour, closed, open: calls.filter((url) => url.startsWith("/api/jobs")), count: count.textContent };
+        """,
+    )
+    assert shown["closedFour"] == 0  # nothing is read for the first ticks
+    assert shown["closed"] == ["/api/jobs?state=queued&state=running"]  # the badge alone, every fifth tick
+    assert shown["open"] == [
+        "/api/jobs?state=queued&state=running",
+        "/api/jobs?state=done&state=failed&limit=3",
+    ]
+    assert shown["count"] == "1"
+
+
+@needs_node
+def test_a_running_job_with_an_estimate_says_the_time_left_and_a_waiting_one_does_not():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await start([job({ id: "r", state: "running", progress: { done: 1, total: 4 }, eta_seconds: 90 }),
+          job({ id: "w", state: "queued", eta_seconds: 90 })]);
+        return rows().map((row) => row.text);
+        """,
+    )
+    assert "about" in shown[0] and "left" in shown[0] and "left" not in shown[1]
 
 
 @needs_node
