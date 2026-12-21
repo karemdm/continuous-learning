@@ -20,6 +20,9 @@ globalThis.fetch = async (url, init) => {
 const page = document.createElement("main");
 const work = document.createElement("div");
 work.setAttribute("id", "label-work");
+const bars = document.createElement("div");
+bars.setAttribute("id", "label-bars");
+work.append(bars);
 page.append(work);
 document.body.append(page);
 const fixed = [];
@@ -35,7 +38,7 @@ const s = {
 
 
 @needs_node
-def test_the_geometry_strip_sits_under_the_editor_and_fix_selects_the_object():
+def test_the_geometry_strip_floats_over_the_image_and_fix_selects_the_object():
     shown = dom_run(
         MODULE,
         SETUP
@@ -45,7 +48,7 @@ def test_the_geometry_strip_sits_under_the_editor_and_fix_selects_the_object():
         const strip = page.querySelector(".geo-strip");
         strip.querySelector(".geo-fix").click();
         return {
-          after: page.children.indexOf(strip) === page.children.indexOf(work) + 1, hidden: strip.hidden, text: strip.querySelector(".geo-text").textContent,
+          after: strip.parentNode === bars, hidden: strip.hidden, text: strip.querySelector(".geo-text").textContent,
           outlined: work.querySelectorAll(".geo-box").length, fixed, asked,
         };
         """,

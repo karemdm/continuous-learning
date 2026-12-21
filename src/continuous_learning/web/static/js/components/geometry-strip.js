@@ -127,7 +127,7 @@ export function buildGeometryStrip(s) {
   );
   g.surface = el("div", { class: "er-surface geo-surface", "aria-hidden": "true" });
   s.canvas.layer("errors").append(g.surface);
-  s.q("#label-work").after(g.element);
+  s.q("#label-bars").append(g.element);  // over the top of the image: the frame keeps its size
   s.geometry = g;
   paintGeometryWords(s);
 }

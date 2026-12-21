@@ -57,7 +57,7 @@
 }
 
 @media (max-width: 767px) {
-  .label-stage > .geo-strip { grid-row: 8; margin-block-start: var(--space-2); padding: var(--space-1) var(--space-2); }  /* under the image and its toolbar, never above it */
+  .geo-strip { padding: var(--space-1) var(--space-2); }
   .geo-text { flex: 1 1 0; }  /* the icon and the sentence share the first row, the actions take the next one */
   .geo-actions { flex: 1 1 100%; margin-inline-start: 0; }
   .geo-actions .btn-sm { flex: 1 1 auto; justify-content: center; min-block-size: 44px; }
