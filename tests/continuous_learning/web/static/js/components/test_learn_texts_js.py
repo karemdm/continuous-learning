@@ -192,3 +192,17 @@ def test_the_learn_step_says_the_model_loads_once_its_weights_are_in():
     assert node_json(MODULE, "phaseKey", expression) == ["ui.learn.phase.download", "ui.learn.phase.loading"]
     for language in ("pt", "en"):
         assert texts(language)["ui.learn.phase.loading"] and texts(language)["ui.learn.download.megabytes"]
+
+
+@needs_node
+def test_a_queued_learn_step_says_how_many_jobs_run_before_it():
+    queued = "{state: 'queued', kind: 'learn_and_suggest', ahead: 2}"
+    expression = (
+        f"[phaseText({queued}), phaseText({{state: 'queued', ahead: 0}}), "
+        "phaseText({state: 'running', kind: 'learn_and_suggest', ahead: 3, progress: {}})]"
+    )
+    shown = node_json(MODULE, "phaseText", expression)
+    assert shown[0] == "ui.learn.phase.queued_ahead" and shown[1] == "ui.learn.phase.queued"
+    assert shown[2] != "ui.learn.phase.queued_ahead"
+    for language in ("pt", "en"):
+        assert "{count}" in texts(language)["ui.learn.phase.queued_ahead"]

@@ -283,6 +283,11 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   if (card.exportable === true) {  // the server decides which versions export to ONNX
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.export(card.number) }, icon("download"), el("span", { text: t("ui.models.export.button") })));
   }
+  if (card.exportable === false) {  // stays in view, disabled, with the reason
+    const exportReason = `export-reason-${card.number}`;
+    buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: true, title: t("ui.models.export.unavailable"), "aria-describedby": exportReason }, icon("download"), el("span", { text: t("ui.models.export.button") })));
+    buttons.push(el("span", { id: exportReason, class: "sr-only", text: t("ui.models.export.unavailable") }));
+  }
   const reasonId = `compare-reason-${card.number}`;
   buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: !canCompare, title: canCompare ? null : t("ui.models.compare.needs_two"), "aria-describedby": canCompare ? null : reasonId, onclick: () => actions.compare(card.number) }, icon("copy"), el("span", { text: t("ui.models.compare.with") })));
   if (!canCompare) {
