@@ -161,8 +161,8 @@ def serve(
         bind: the address to listen on, the loopback address unless the server runs in a container.
 
     Returns:
-        The exit code: 0 after a normal stop, 1 if the settings are invalid, the port is taken or the
-        workspace is in use (nothing is created then).
+        The exit code: 0 after a normal stop (also Ctrl+C), 1 if the settings are invalid, the port is taken
+        or the workspace is in use (nothing is created then).
     """
     try:
         settings = load_settings()
@@ -200,7 +200,10 @@ def serve(
     )
     server = uvicorn.Server(config)
     app.state.server = server  # the stop route asks it to exit (web/api/system/server_api.py)
-    server.run()
+    try:
+        server.run()
+    except KeyboardInterrupt:  # uvicorn raises the interrupt again after a complete shutdown: a normal stop
+        LOGGER.info("Stopped by the user (Ctrl+C)")
     return 0
 
 

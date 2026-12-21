@@ -86,6 +86,13 @@ class FakeServer:
         SERVED.append({**self.config, "server": self})
 
 
+class InterruptedServer(FakeServer):
+    """Stands in for ``uvicorn.Server`` after Ctrl+C: it raises the interrupt once it has shut down."""
+
+    def run(self):
+        raise KeyboardInterrupt
+
+
 @pytest.fixture
 def served(monkeypatch, tmp_path):
     """Run ``serve`` without a real server: the uvicorn server only records its arguments."""
@@ -112,6 +119,11 @@ def test_serve_runs_uvicorn_on_loopback_with_the_default_port(served):
     assert call["app"].state.settings.port == 8095
     assert call["app"].state.warm_probe is True
     assert call["app"].state.server is call["server"]  # what the stop route asks to exit
+
+
+def test_serve_stops_cleanly_when_the_server_raises_the_interrupt_after_shutdown(served, monkeypatch):
+    monkeypatch.setattr(cli.uvicorn, "Server", InterruptedServer)
+    assert main(["serve"]) == 0
 
 
 def test_serve_home_option_sets_the_data_folder_of_the_run(served, tmp_path):

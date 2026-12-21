@@ -1,0 +1,1 @@
+- Pressing Ctrl+C on `continuous-learning serve` stops the app quietly, without a traceback.
