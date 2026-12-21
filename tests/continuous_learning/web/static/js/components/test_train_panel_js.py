@@ -29,12 +29,12 @@ globalThis.fetch = async (url, init = {}) => {
 };
 const settle = async () => { for (let i = 0; i < 10; i += 1) await tick(); };
 const family = (id, approach, functionality = "classification") => ({ id, group: "dino", approach, functionality, name: { en: id }, variants: [{ id: "s", label: "S" }], defaults: { cpu: { variant: "s", params: { epochs: 10 } } }, params: { properties: {} }, licence: { weights: "apache-2.0", code: "apache-2.0" }, recommended_for: ["cpu"] });
-const panelOf = async ({ type = "classification", families = [family("cls-ft", "finetune")], per_class = { c1: 5, c2: 5 }, unit = "examples", runs = [], current = null, inProgress = 0, derived = null, reference = null } = {}) => {
+const panelOf = async ({ type = "classification", families = [family("cls-ft", "finetune")], per_class = { c1: 5, c2: 5 }, unit = "examples", runs = [], current = null, inProgress = 0, derived = null, reference = null, images = null } = {}) => {
   const feed = { runs: () => runs, subscribe() {}, watch: () => () => {}, refresh: async () => {} };
   const ctx = { project: { id: "p0001", type, classes: [{ id: "c1", name: "cat", color: "#f00" }, { id: "c2", name: "dog", color: "#00f" }] }, base: `/api/projects/p0001/types/${type}`,
     signal: new AbortController().signal, feed, devices: { auto: "cpu", ml_python: { ok: true } }, families,
     info: () => ({ state: { per_class, unit, support: 4, latest: null, auto: null, new_since_last: 0, derived }, models: [], current }),
-    reload: async () => {}, openVersion() {}, openRuns() {}, restart() {}, reference, inProgress };
+    reload: async () => {}, openVersion() {}, openRuns() {}, restart() {}, reference, inProgress, images };
   const panel = mod.createTrainPanel(ctx);
   document.body.append(panel.element);
   await settle();
@@ -404,3 +404,23 @@ def test_a_family_that_learns_by_example_says_learn_and_a_fine_tuning_says_train
         == unknown
         == {"title": "ui.models.train.run_title_learn", "consent": "ui.learn.consent.accept"}
     )
+
+
+@needs_node
+def test_train_of_a_project_without_images_points_to_data_and_offers_no_reserve():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        localStorage.setItem("cl.project", "p0001");
+        const text = async (images) => {
+          const { side } = await panelOf({ per_class: { c1: 0, c2: 0 }, images });
+          return [side.textContent, side.querySelector("a.btn-link")?.getAttribute("href") ?? null];
+        };
+        return [await text(0), await text(5)];
+        """,
+    )
+    empty, some = shown
+    assert "ui.models.train.no_images" in empty[0] and "ui.models.train.go_import" in empty[0]
+    assert "ui.models.boxrun.reserve" not in empty[0] and empty[1].endswith("/data")
+    assert "ui.models.train.no_images" not in some[0] and "ui.models.boxrun.reserve" in some[0]

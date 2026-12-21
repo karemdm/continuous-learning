@@ -11,6 +11,7 @@
  */
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { sectionHref } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { BOXES_UNIT, OBJECTS_UNIT, deviceKind, licenceName, runsAsTraining, variantLabel } from "../shell/families.js";
 import { formatDuration, formatList, formatNumber } from "../shell/format.js";
@@ -233,6 +234,9 @@ function shownRun(s) {
  * @returns {string} the sentence.
  */
 function noExamples(s, words) {
+  if (s.ctx.images === 0) {
+    return t("ui.models.train.no_images");
+  }
   return t(words.none_open && s.ctx.inProgress > 0 ? words.none_open : words.none);
 }
 
@@ -268,7 +272,7 @@ export function classesNotKept(classes, examples, reference = {}) {
 function paintExamples(s, state, words, boxes, total) {
   const { examples, ctx } = s;
   s.examplesTitle.textContent = t(words.title);
-  examples.replaceChildren(total > 0 ? examplesList(s.project.classes, state.per_class) : el("p", { class: "muted", text: noExamples(s, words) }));
+  examples.replaceChildren(total > 0 ? examplesList(s.project.classes, state.per_class) : el("p", { class: "muted" }, noExamples(s, words), ...(ctx.images === 0 ? [" ", el("a", { class: "btn-link hit", href: sectionHref("data"), text: t("ui.models.train.go_import") })] : [])));
   examples.prepend(el("p", { class: "side-count", text: t(words.count, { count: total, shown: formatNumber(total), images: formatNumber(state.support) }) }));
   if (fine(s) && state.latest !== null) {
     const again = boxes ? t("ui.models.train.again_images", { count: state.new_since_last, model: state.latest }) : t("ui.learn.again.text", { count: state.new_since_last, model: state.latest });
@@ -277,7 +281,7 @@ function paintExamples(s, state, words, boxes, total) {
   const ref = ctx.reference;
   const missing = ref && ref.total > 0 ? classesNotKept(s.project.classes, state.per_class, ref.per_class) : [];
   const gap = missing.length > 0 ? [" ", t("ui.models.train.reference_missing", { count: missing.length, classes: formatList(missing) }), " ", reserveLink()] : [];
-  s.reference.replaceChildren(...(ref && ref.total > 0 ? [referenceText(s, state, ref), ...gap] : [t("ui.models.train.no_reference"), " ", reserveLink()]));
+  s.reference.replaceChildren(...(ctx.images === 0 ? [] : ref && ref.total > 0 ? [referenceText(s, state, ref), ...gap] : [t("ui.models.train.no_reference"), " ", reserveLink()]));
   s.leftOut.hidden = !(ctx.inProgress > 0);
   s.leftOut.replaceChildren(t("ui.models.train.in_progress", { count: ctx.inProgress, shown: formatNumber(ctx.inProgress) }), " ", el("button", { type: "button", class: "btn btn-link btn-sm", text: t("ui.models.train.in_progress_show"), onclick: () => showInProgress(s) }));
 }

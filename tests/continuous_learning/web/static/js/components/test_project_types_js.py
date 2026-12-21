@@ -43,10 +43,10 @@ def test_settings_offers_change_type_only_for_a_type_that_holds_no_work():
         const host = document.createElement("section");
         const typeList = [{ id: "classification", classes: [{}], labeled: 3, changeable: false }, { id: "detection", classes: [], labeled: 0, changeable: true }];
         mod.drawTypes(host, { project: { type: "classification", typeList }, images: 6, catalogue: [], onAdd: () => {}, onChange: () => {} });
-        return host.querySelectorAll("tbody tr").map((row) => Boolean(row.querySelector(".type-change")));
+        return host.querySelectorAll("tbody tr").map((row) => [Boolean(row.querySelector(".type-change")), row.querySelector(".type-locked")?.textContent ?? null]);
         """,
     )
-    assert shown == [False, True]  # no dialog opens with nothing to do
+    assert shown == [[False, "ui.project.change_type.locked"], [True, None]]  # a locked type says why
 
 
 @needs_node
