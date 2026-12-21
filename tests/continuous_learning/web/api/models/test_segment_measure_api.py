@@ -1,4 +1,5 @@
-from tests.continuous_learning.web.api.models.test_models_api import TRIANGLE, poll
+from tests.continuous_learning.web.api.models.test_models_api import TRIANGLE
+from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.projects.image_records import Candidate
@@ -36,7 +37,7 @@ def masks_with_reference(client, tmp_path, make_image, apart=False):
 def train(client, pid, family):
     response = client.post(f"/api/projects/{pid}{BASE}/train", json={"family": family, "device": "cpu"})
     assert response.status_code == 202, response.json()
-    assert poll(client, response.json()["id"])["state"] == "done"
+    assert wait_for_job(client, response.json()["id"])["state"] == "done"
 
 
 def test_the_worst_images_of_objects_are_paged_and_have_no_overlay(client, tmp_path, make_image):
