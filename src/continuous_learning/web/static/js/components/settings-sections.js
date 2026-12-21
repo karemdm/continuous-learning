@@ -83,15 +83,37 @@ function choose(page, name) {
 }
 
 /**
- * Wire the tabs of the Settings page and open the section kept (General the first time).
+ * Run a loader once, when the first of some sections is in view (now, when one already is).
+ * @param {HTMLElement} page - the Settings page.
+ * @param {string[]} names - the sections that need the loader.
+ * @param {Function} load - reads the data and draws the cards; called at most once.
+ */
+export function loadWhenShown(page, names, load) {
+  const panels = names.map((name) => page.querySelector(`[data-settings-panel="${name}"]`)).filter(Boolean);
+  if (panels.some((panel) => !panel.hidden)) {
+    load();
+    return;
+  }
+  let loaded = false;
+  for (const panel of panels) {
+    panel.addEventListener(SHOWN_EVENT, () => {
+      if (!loaded) {
+        loaded = true;
+        load();
+      }
+    });
+  }
+}
+
+/**
+ * Wire the tabs of the Settings page and open the section the address names (General when it names none).
  * @param {HTMLElement} page - the Settings page.
  */
 export function showSettingsSections(page) {
   const tabs = [...page.querySelectorAll("[data-settings-tab]")];
   const names = tabs.map((tab) => tab.dataset.settingsTab);
   const asked = parseHash(window.location.hash).tab;  // `#/settings/storage`
-  const saved = names.includes(asked) ? asked : readSetting(SECTION_KEY, names[0]);
-  choose(page, names.includes(saved) ? saved : names[0]);
+  choose(page, names.includes(asked) ? asked : names[0]);  // `#/settings` is the address of General
   for (const tab of tabs) {
     tab.addEventListener("click", () => open(page, tab.dataset.settingsTab));
   }

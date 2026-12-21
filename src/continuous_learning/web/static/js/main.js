@@ -33,7 +33,7 @@ import { initSidebar, updateSidebar } from "./shell/sidebar.js";
 import { showHelp } from "./shell/help-dialog.js";
 import { showPalette } from "./shell/palette.js";
 import { showKeymap } from "./shell/keymap-settings.js";
-import { showSettingsSections } from "./components/settings-sections.js";
+import { loadWhenShown, showSettingsSections } from "./components/settings-sections.js";
 import { showShortcuts } from "./shell/shortcuts-dialog.js";
 import { applyTheme, currentTheme, initTheme } from "./shell/theme.js";
 import { drawBreadcrumb, drawTypeSwitcher, initTopbar, syncMenu } from "./shell/topbar.js";
@@ -107,12 +107,15 @@ function bindSettings(page) {
     setHotkeysEnabled(event.target.checked);
   });
   page.querySelector("#show-shortcuts").addEventListener("click", showShortcuts);
-  showKeymap(page.querySelector("#keymap-card"));
-  showTemplates(page.querySelector("#templates-card"));
-  showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"));
   showSettingsSections(page);
-  showLearningPace(page.querySelector("#pace-card"));
-  showTrash(page);
+  // a tab reads its data when it is first in view, not when the page opens
+  loadWhenShown(page, ["shortcuts"], () => showKeymap(page.querySelector("#keymap-card")));
+  loadWhenShown(page, ["templates"], () => showTemplates(page.querySelector("#templates-card")));
+  loadWhenShown(page, ["storage", "components"], () => {
+    showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"));
+  });
+  loadWhenShown(page, ["general"], () => showLearningPace(page.querySelector("#pace-card")));
+  loadWhenShown(page, ["trash"], () => showTrash(page));
 }
 
 /**

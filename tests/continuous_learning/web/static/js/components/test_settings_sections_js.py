@@ -46,7 +46,7 @@ def test_app_settings_is_split_into_sections_in_the_page(client):
 
 
 @needs_node
-def test_the_sections_show_one_at_a_time_and_the_last_one_chosen_comes_back():
+def test_the_sections_show_one_at_a_time_and_a_bare_settings_address_opens_general():
     result = dom_run(
         ("components", "settings-sections.js"),
         PAGE
@@ -59,12 +59,13 @@ def test_the_sections_show_one_at_a_time_and_the_last_one_chosen_comes_back():
         const address = location.hash;
         location.hash = "#/settings/shortcuts";
         const linked = shown(page())[0];
+        location.hash = "#/settings";
         return { opening, clicked, kept, address, linked, again: shown(page())[0] };
         """,
     )
     assert result["opening"][0] == ["general"]
     assert result["clicked"] == [["storage"], [["false", -1]] * 4 + [["true", 0]]]
-    assert result["kept"] == "storage" and result["again"] == ["shortcuts"]
+    assert result["kept"] == "storage" and result["again"] == ["general"]
     assert result["address"] == "#/settings/storage"  # reload and a shared link open this tab
     assert result["linked"] == ["shortcuts"]
 
@@ -126,3 +127,26 @@ def test_the_settings_page_starts_its_sections_and_lays_them_out_side_by_side():
         assert (
             all(words[f"ui.settings.section.{name}"] for name in SECTIONS) and words["ui.settings.sections"]
         )
+
+
+@needs_node
+def test_a_section_loads_its_data_once_when_it_is_first_in_view():
+    result = dom_run(
+        ("components", "settings-sections.js"),
+        PAGE
+        + """
+        const root = page();
+        const loaded = [];
+        mod.loadWhenShown(root, ["general"], () => loaded.push("general"));
+        mod.loadWhenShown(root, ["storage", "components"], () => loaded.push("storage"));
+        mod.loadWhenShown(root, ["templates"], () => loaded.push("templates"));
+        const opening = [...loaded];
+        const tab = (name) => root.querySelector(`[data-settings-tab="${name}"]`);
+        tab("components").click();
+        tab("storage").click();
+        tab("general").click();
+        tab("components").click();
+        return { opening, loaded };
+        """,
+    )
+    assert result == {"opening": ["general"], "loaded": ["general", "storage"]}
