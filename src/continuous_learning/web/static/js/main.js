@@ -14,7 +14,7 @@
 import { newProjectDialog } from "./components/project-dialogs.js";
 import { showStorage } from "./components/storage-card.js";
 import { showLearningPace } from "./components/learning-pace.js";
-import { showTrash, showTrashCount } from "./components/trash-page.js";
+import { offerTrash, showTrash, showTrashCount } from "./components/trash-page.js";
 import { showTemplates } from "./components/template-list.js";
 import { showProjects } from "./pages/projects.js";
 import { initActivity } from "./shell/activity.js";
@@ -200,6 +200,7 @@ async function renderRoute(moveFocus) {
   view.replaceChildren(page);
   if (id === "view-notfound") {
     page.querySelector("#notfound-text").textContent = t("ui.notfound.body");
+    offerTrash(page.querySelector("#notfound-trash"), route.projectId);
   } else if (id === "view-offline") {
     page.querySelector("#offline-text").textContent = errorText(failure);
   }

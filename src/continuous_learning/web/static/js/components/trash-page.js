@@ -6,7 +6,7 @@
  * @module components/trash-page
  */
 
-import { ApiError, api, errorText, reasonText } from "../shell/api.js";
+import { ApiError, api, errorText, quietly, reasonText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { clear, el } from "../shell/dom.js";
 import { formatDate, formatNumber } from "../shell/format.js";
@@ -151,6 +151,17 @@ function paintTrashCount(page, count) {
     badge.textContent = formatNumber(count);
     badge.hidden = count === 0;
   }
+}
+
+/**
+ * Show a link to the trash on the "Project not found" page when the project is in it (it was deleted, not mistyped).
+ * @param {HTMLElement} link - the hidden link of the page.
+ * @param {string} projectId - the project id of the address.
+ * @returns {Promise<void>} resolves when the link is shown, or when there is nothing to show.
+ */
+export async function offerTrash(link, projectId) {
+  const trash = await quietly(api("/api/trash", { quiet: true }));
+  link.hidden = !trash?.projects.some((item) => item.project_id === projectId);
 }
 
 /**

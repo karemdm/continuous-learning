@@ -18,7 +18,7 @@ import { labeledCount, projectCard, projectRow } from "../components/project-car
 import { TYPE_ICONS } from "../components/type-card.js";
 import { deleteProjectDialog, editProjectDialog, newProjectDialog } from "../components/project-dialogs.js";
 import { saveTemplateDialog } from "../components/template-dialogs.js";
-import { api, errorText } from "../shell/api.js";
+import { api, errorText, quietly } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
@@ -244,6 +244,9 @@ function render(root, listing, actions, highlight) {
   q("#example-project-top").hidden = projects.length === 0;
   q("#onboarding").hidden = projects.length > 0;
   q("#projects-toolbar").hidden = projects.length === 0;
+  const trash = q("#projects-trash");
+  trash.hidden = !(listing.trash > 0);  // the way to the deleted projects, only when there are some
+  trash.replaceChildren(icon("trash"), el("span", { text: t("ui.projects.trash_link", { n: formatNumber(listing.trash ?? 0) }) }));
 
   const view = readSetting("projects_view", "list") === "tiles" ? "tiles" : "list";
   const used = typeCounts(projects).map(([type]) => type);
@@ -302,9 +305,9 @@ function chooseType(s, type) {
 async function refreshList(s, highlight) {
   const { root } = s;
   try {
-    const listing = await api("/api/project-cards", { quiet: true });
+    const [listing, deleted] = await Promise.all([api("/api/project-cards", { quiet: true }), quietly(api("/api/trash", { quiet: true }))]);
     const projects = listing.projects.map(listedProject);
-    s.loaded = { ...listing, projects };
+    s.loaded = { ...listing, projects, trash: deleted?.projects.length ?? 0 };
     s.archive?.keepProjects(projects.map((project) => project.id));
     render(root, s.loaded, s.actions, highlight);
   } catch (error) {
@@ -313,6 +316,54 @@ async function refreshList(s, highlight) {
     root.querySelector("#projects-error").hidden = false;
     root.querySelector("#projects-error-text").textContent = errorText(error);
   }
+}
+
+/**
+ * Find the project row that comes after a project of the list (the one before it when it is the last).
+ * @param {HTMLElement} root - the Projects page.
+ * @param {string} id - the project id.
+ * @returns {string|null} the id of the neighbour, or null when the project is alone.
+ */
+function neighbourOf(root, id) {
+  const row = root.querySelector(`[data-project="${id}"]`);
+  return (row?.nextElementSibling ?? row?.previousElementSibling)?.dataset.project ?? null;
+}
+
+/**
+ * Put the focus where a keyboard user goes on after a project left the list: its neighbour, or the search field.
+ * @param {HTMLElement} root - the Projects page.
+ * @param {string|null} id - the id of the neighbour (see `neighbourOf`).
+ */
+function focusAfterDelete(root, id) {
+  const row = id ? root.querySelector(`[data-project="${id}"]`) : null;
+  const target = row ? row.querySelector("a, button") ?? row : root.querySelector("#projects-search");
+  if (target && !target.closest("[hidden]")) {
+    target.focus();
+  } else {
+    root.querySelector("h1")?.focus();
+  }
+}
+
+/**
+ * Confirm and delete a project of the list; then draw the list again with the focus on the next row, or put the
+ * project back when the toast Undo is pressed.
+ * @param {HTMLElement} root - the Projects page.
+ * @param {{id: string, name: string}} project - the project.
+ * @param {Function} refresh - read the list again (called with the id to highlight, or null).
+ * @returns {void}
+ */
+function deleteFromList(root, project, refresh) {
+  const next = neighbourOf(root, project.id);
+  deleteProjectDialog(
+    project,
+    () => {
+      if (currentProject()?.id === project.id) {
+        setCurrentProject(null);
+      }
+      return refresh(null).then(() => focusAfterDelete(root, next));
+    },
+    () => root.isConnected && refresh(project.id),  // Undo of the toast: the project is back in the list
+  );
 }
 
 /**
@@ -333,13 +384,7 @@ export async function showProjects(root) {
     edit: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id)),
     changeType: (project) => changeTypeDialog(project, project.type, () => refresh(project.id)),
     pickType: (type) => chooseType(s, type),
-    remove: (project) =>
-      deleteProjectDialog(project, () => {
-        if (currentProject()?.id === project.id) {
-          setCurrentProject(null);
-        }
-        refresh(null);
-      }),
+    remove: (project) => deleteFromList(root, project, refresh),
   };
   s.actions = actions;
   const create = () =>

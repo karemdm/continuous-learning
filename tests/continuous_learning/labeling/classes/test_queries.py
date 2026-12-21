@@ -358,6 +358,7 @@ def test_count_for_adds_labels_references_and_suggestions_of_the_images_asked(la
     labels.set_class(pid, ids[1], "c002", 0)
     labels.import_reference(pid, ids[2], "c001", "measure_all")
     labels.suggest(pid, ids[3], "c001", 0.9, 1, "r1")
+    labels.suggest(pid, ids[2], "c001", 0.9, 1, "r1")  # on an image kept to measure: nobody reviews it
     everything = labels.count_for(pid, ids)
     assert (everything.labels, everything.references, everything.suggestions) == (2, 1, 1)
     some = labels.count_for(pid, [ids[0], ids[2], image_id(99)])  # an id the project does not have is ignored

@@ -12,6 +12,7 @@
       <p class="muted" id="projects-count"></p>
     </div>
     <div class="page-head-buttons" id="projects-buttons" hidden>
+      <a class="btn btn-ghost btn-lg" id="projects-trash" href="#/settings/trash" hidden></a>
       <button type="button" class="btn btn-secondary btn-lg" id="import-archive">
         {{ icon("upload") }}<span class="import-archive-text" data-i18n="ui.projects.import_archive">{{ t["ui.projects.import_archive"] }}</span>
       </button>
@@ -503,6 +504,7 @@
     <span class="empty-icon" aria-hidden="true">{{ icon("warning") }}</span>
     <p class="prose" id="notfound-text" role="alert"></p>
     <a class="btn btn-primary" href="#/projects">{{ icon("projects") }}<span data-i18n="ui.nav.go_projects">{{ t["ui.nav.go_projects"] }}</span></a>
+    <a class="btn btn-secondary" id="notfound-trash" href="#/settings/trash" hidden data-i18n="ui.storage.trash.open">{{ t["ui.storage.trash.open"] }}</a>
   </section>
 </template>
 
