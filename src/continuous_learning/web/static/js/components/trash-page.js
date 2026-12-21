@@ -141,26 +141,14 @@ function emptyButton(count, busy, reload) {
 }
 
 /**
- * Draw the trash again in the new language; stop listening once it left the page.
- * @param {{body: HTMLElement, redraw: Function}} state - the body of the card and this function as a listener.
- */
-function redrawTrash(state) {
-  if (state.body.isConnected) {
-    drawTrash(state.body);
-  } else {
-    document.removeEventListener("cl:language", state.redraw);
-  }
-}
-
-/**
  * Fill the Trash tab of the Settings page and follow the language.
  * @param {HTMLElement} page - the page.
+ * @param {AbortSignal} signal - aborting it (the page is left) stops the tab following the language.
  * @returns {Promise<void>} resolves when drawn.
  */
-export async function showTrash(page) {
+export async function showTrash(page, signal) {
   const state = { body: page.querySelector("[data-trash-body]") };
-  state.redraw = () => redrawTrash(state);
-  document.addEventListener("cl:language", state.redraw);
+  document.addEventListener("cl:language", () => drawTrash(state.body), { signal });
   state.body.closest("[data-settings-panel]")?.addEventListener(SHOWN_EVENT, () => drawTrash(state.body));  // Storage may have emptied it
   await drawTrash(state.body);
 }

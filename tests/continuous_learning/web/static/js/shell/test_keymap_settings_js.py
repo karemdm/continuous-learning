@@ -15,7 +15,8 @@ hotkeys.declareHotkeys([
 ]);
 const host = document.createElement("div");
 document.body.append(host);
-mod.showKeymap(host);
+globalThis.leave = new AbortController();
+mod.showKeymap(host, leave.signal);
 const rows = () => host.querySelectorAll("li.keymap-row");
 const row = (index) => rows()[index];
 const buttons = (index) => row(index).querySelectorAll("button");
@@ -152,7 +153,7 @@ return {
 
 
 @needs_node
-def test_the_list_is_drawn_again_when_the_language_changes_while_it_is_on_screen():
+def test_the_list_is_drawn_again_when_the_language_changes_until_its_page_is_left():
     seen = dom_run(
         MODULE,
         PAGE
@@ -161,7 +162,7 @@ const before = host.querySelector("p.muted").textContent;
 host.querySelector("p.muted").textContent = "stale";
 document.dispatchEvent(new Event("cl:language"));
 const redrawn = host.querySelector("p.muted").textContent;
-host.remove();
+leave.abort();
 host.querySelector("p.muted").textContent = "stale";
 document.dispatchEvent(new Event("cl:language"));
 return { before, redrawn, detached: host.querySelector("p.muted").textContent };
@@ -198,3 +199,21 @@ return { plain, shifted, after, sequence, mod: status(), stored: JSON.parse(loca
     assert (seen["after"], seen["sequence"]) == ("ui.keymap.press_after", "g F4")
     assert seen["mod"] == "ui.keymap.press_mod"
     assert seen["stored"] == {"t_two": {"code": "F3", "shift": True}, "t_seq": {"code": "F4", "shift": False}}
+
+
+@needs_node
+def test_the_keymap_follows_the_language_only_while_its_page_is_open():
+    shown = dom_run(
+        MODULE,
+        """
+        const heard = [];
+        const hear = document.addEventListener.bind(document);
+        document.addEventListener = (type, fn, options) => { heard.push([type, Boolean(options?.signal)]); hear(type, fn, options); };
+const host = document.createElement("div");
+        document.body.append(host);
+        mod.showKeymap(host, new AbortController().signal);
+
+        return heard.filter(([type]) => type === "cl:language");
+        """,
+    )
+    assert shown == [["cl:language", True]]

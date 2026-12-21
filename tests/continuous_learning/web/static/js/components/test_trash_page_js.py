@@ -70,3 +70,25 @@ def test_delete_for_good_waits_for_the_queue_and_restore_does_not():
         + "return ['restore', 'delete', 'empty'].map((name) => button(name).disabled);",
     )
     assert shown == [False, True, True]
+
+
+@needs_node
+def test_the_trash_follows_the_language_only_while_its_page_is_open():
+    shown = dom_run(
+        ("components", "trash-page.js"),
+        """
+        const heard = [];
+        const hear = document.addEventListener.bind(document);
+        document.addEventListener = (type, fn, options) => { heard.push([type, Boolean(options?.signal)]); hear(type, fn, options); };
+globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers(), json: async () => ({ projects: [], busy: null }) });
+        const page = document.createElement("div");
+        const body = document.createElement("div");
+        body.setAttribute("data-trash-body", "");
+        page.append(body);
+        document.body.append(page);
+        await mod.showTrash(page, new AbortController().signal);
+
+        return heard.filter(([type]) => type === "cl:language");
+        """,
+    )
+    assert shown == [["cl:language", True]]

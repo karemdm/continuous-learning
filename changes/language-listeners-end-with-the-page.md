@@ -1,0 +1,1 @@
+- Pages and dialogs stop following the language once they are closed, so repeated visits to App settings no longer pile up listeners.

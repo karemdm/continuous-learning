@@ -222,7 +222,9 @@ function buildOptions(s) {
  */
 export function openPreview(project, state, first, onStarted, tasks) {
   const s = createPreviewState(project, state, first, onStarted, tasks);
+  const closed = new AbortController();  // the language is followed while the dialog is open
   s.handle = openDialog({
+    onClose: () => closed.abort(),
     title: t("ui.labeled.preview_title"),
     body: s.body,
     closeButton: false,  // as the preview of boxes: Back at the start, the import last (the X and Esc close)
@@ -233,7 +235,7 @@ export function openPreview(project, state, first, onStarted, tasks) {
   });
   s.handle.element.classList.add("dialog-wide");
   paint(s);
-  document.addEventListener("cl:language", () => s.handle.element.isConnected && (s.table.refresh(), s.purpose.refresh()), { once: true });
+  document.addEventListener("cl:language", () => (s.table.refresh(), s.purpose.refresh()), { signal: closed.signal });
 }
 
 /**

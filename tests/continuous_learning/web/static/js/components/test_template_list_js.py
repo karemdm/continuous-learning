@@ -113,17 +113,18 @@ def test_a_refused_delete_is_written_in_the_dialog_and_the_row_stays():
 
 
 @needs_node
-def test_the_card_is_drawn_again_when_the_language_changes_while_it_is_on_the_page():
+def test_the_card_is_drawn_again_when_the_language_changes_until_its_page_is_left():
     code = (
         SETUP
         + """
         routes["GET /api/templates"] = { templates: [template("t1", "Fruit")] };
-        await mod.showTemplates(card);
+        const leave = new AbortController();
+        await mod.showTemplates(card, leave.signal);
         routes["GET /api/templates"] = { templates: [template("t1", "Fruit"), template("t2", "Cars")] };
         document.dispatchEvent(new CustomEvent("cl:language"));
         await settle();
         const redrawn = rows().length;
-        card.remove();
+        leave.abort();
         document.dispatchEvent(new CustomEvent("cl:language"));
         await settle();
         return [redrawn, calls.length];
@@ -131,3 +132,30 @@ def test_the_card_is_drawn_again_when_the_language_changes_while_it_is_on_the_pa
     )
     redrawn, reads = dom_run(MODULE, code)
     assert redrawn == 2 and reads == 2
+
+
+@needs_node
+def test_the_templates_follow_the_language_only_while_their_page_is_open():
+    shown = dom_run(
+        ("components", "template-list.js"),
+        """
+        const heard = [];
+        const hear = document.addEventListener.bind(document);
+        document.addEventListener = (type, fn, options) => {
+          heard.push([type, Boolean(options?.signal)]);
+          hear(type, fn, options);
+        };
+        const json = async () => ({ templates: [] });
+        const answer = { ok: true, status: 200, headers: new Headers(), json };
+        globalThis.fetch = async () => answer;
+        const card = document.createElement("div");
+        const body = document.createElement("div");
+        body.setAttribute("data-templates-body", "");
+        card.append(body);
+        document.body.append(card);
+        await mod.showTemplates(card, new AbortController().signal);
+
+        return heard.filter(([type]) => type === "cl:language");
+        """,
+    )
+    assert shown == [["cl:language", True]]

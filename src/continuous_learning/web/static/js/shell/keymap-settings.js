@@ -159,8 +159,9 @@ function draw(k) {
 /**
  * Show the list of commands whose key can be changed.
  * @param {HTMLElement} host - where to draw it (in the Shortcuts card of the application Settings).
+ * @param {AbortSignal} signal - aborting it (the page is left) stops the card following the language.
  */
-export function showKeymap(host) {
+export function showKeymap(host, signal) {
   const k = { items: listRemappable, waiting: null, notice: null, onKey: null };
   k.intro = el("p", { class: "muted" });
   k.list = el("ul", { class: "keymap" });
@@ -169,5 +170,5 @@ export function showKeymap(host) {
   k.onKey = (event) => takeKey(k, event);
   host.replaceChildren(k.intro, k.list, k.status, el("p", {}, k.resetAll));
   draw(k);
-  document.addEventListener("cl:language", () => host.isConnected && draw(k));
+  document.addEventListener("cl:language", () => draw(k), { signal });
 }

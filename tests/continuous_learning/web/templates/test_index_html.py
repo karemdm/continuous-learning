@@ -28,7 +28,7 @@ def test_empty_states_and_folder_dialog_point_to_the_labeled_import_and_the_refe
 def test_settings_lists_the_templates_with_a_confirmed_delete_that_keeps_the_projects_made_from_them():
     html = read_static("..", "templates", "index.html")
     assert 'id="templates-card"' in html and "data-templates-body" in html
-    assert 'showTemplates(page.querySelector("#templates-card"))' in read_static("js", "main.js")
+    assert 'showTemplates(page.querySelector("#templates-card"), stop.signal)' in read_static("js", "main.js")
     listing = read_static("js", "components", "template-list.js")
     assert 'api("/api/templates"' in listing and 'method: "DELETE"' in listing
     assert "confirmDelete(template, reload)" in listing and 'kind: "danger"' in listing

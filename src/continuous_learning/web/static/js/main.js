@@ -95,8 +95,10 @@ async function chooseLanguage(code) {
 /**
  * Connect the controls of the application Settings page.
  * @param {HTMLElement} page - the page.
+ * @returns {Function} stops what the page listens to (called when the page is left).
  */
 function bindSettings(page) {
+  const stop = new AbortController();
   for (const chip of page.querySelectorAll("[data-theme-choice]")) {
     chip.addEventListener("click", () => applyTheme(chip.dataset.themeChoice));
   }
@@ -109,13 +111,14 @@ function bindSettings(page) {
   page.querySelector("#show-shortcuts").addEventListener("click", showShortcuts);
   showSettingsSections(page);
   // a tab reads its data when it is first in view, not when the page opens
-  loadWhenShown(page, ["shortcuts"], () => showKeymap(page.querySelector("#keymap-card")));
-  loadWhenShown(page, ["templates"], () => showTemplates(page.querySelector("#templates-card")));
+  loadWhenShown(page, ["shortcuts"], () => showKeymap(page.querySelector("#keymap-card"), stop.signal));
+  loadWhenShown(page, ["templates"], () => showTemplates(page.querySelector("#templates-card"), stop.signal));
   loadWhenShown(page, ["storage", "components"], () => {
     showStorage(page.querySelector("#storage-card"), page.querySelector("[data-components-body]"));
   });
   loadWhenShown(page, ["general"], () => showLearningPace(page.querySelector("#pace-card")));
-  loadWhenShown(page, ["trash"], () => showTrash(page));
+  loadWhenShown(page, ["trash"], () => showTrash(page, stop.signal));
+  return () => stop.abort();
 }
 
 /**
@@ -211,7 +214,7 @@ async function renderRoute(moveFocus) {
   } else if (id === "view-activity") {
     leavePage = showActivityPage(page);
   } else if (id === "view-settings") {
-    bindSettings(page);
+    leavePage = bindSettings(page);
   }
   syncControls();
   if (moveFocus) {
