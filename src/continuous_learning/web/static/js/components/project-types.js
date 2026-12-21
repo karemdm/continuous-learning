@@ -4,7 +4,7 @@
  * @module components/project-types
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
+import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
@@ -70,7 +70,7 @@ function typeRow(item, { images, kept }, onChange) {
       "td",
       { class: "col-actions" },
       item.changeable === false
-        ? null
+        ? el("span", { class: "muted type-locked", title: codeText("type_not_empty", { type: name }), text: t("ui.project.change_type.locked") })
         : el("button", { type: "button", class: "btn btn-ghost btn-sm type-change", "aria-label": t("ui.project.change_type.named", { type: name }), onclick: () => onChange(item.id) }, icon("sliders"), t("ui.project.menu.change_type")),
     ),
   );

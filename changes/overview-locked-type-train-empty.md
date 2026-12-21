@@ -1,0 +1,1 @@
+- The project overview says why Change type is not offered for a type that holds labels or versions, and Models > Train of a project with no images points to Data instead of offering to keep images to measure.
