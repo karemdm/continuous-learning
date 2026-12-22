@@ -12,6 +12,7 @@ import { t } from "../shell/i18n.js";
 import { cellText, confusionRows, measureN, measureStatus, noMeasureText, rangeText, suggestionsLine, usesWilson } from "../shell/measure.js";
 import { classChip, classSwatch } from "./class-chip.js";
 import { drawAnomalyMeasure } from "./evaluate-anomaly.js";
+import { drawMultiMeasure } from "./evaluate-multi.js";
 import { reserveLink } from "./reserve-link.js";
 import { similarNote } from "./version-card.js";
 
@@ -198,13 +199,17 @@ export function likelyText(likely, dont, target) {
  * @param {Function} redraw - called after the mode of the matrix changed.
  * @returns {HTMLElement} the tiles, the likely line, the per-class table and the matrix; or the honest sentence (for the
  *   anomaly type, which measures Normal against abnormal and has no list of classes, the sentence with both counts,
- *   and once measured what its threshold catches).
+ *   and once measured what its threshold catches; for a multi-label version the scores of each class and of the set).
  */
 export function drawMeasure(card, classes, view, redraw) {
   const measure = card.measure ?? { status: "none", n: 0, classes: [] };
   const status = measureStatus(measure);
   if (status === "none") {
     return el("p", { class: "muted" }, noMeasureText(measure, "ui.evaluate.measure.none"), " ", reserveLink());
+  }
+  if (measure.multi_label) {
+    // several classes per image: plain scores per class and for the whole set, no intervals and no matrix
+    return drawMultiMeasure(card, classes, similarNote(measure));
   }
   if (status === "not_enough_data" && !Array.isArray(measure.classes)) {
     // the anomaly type measures two sides (Normal and abnormal), not a list of classes
