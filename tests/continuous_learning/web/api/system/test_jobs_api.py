@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.core.job import Job
 from continuous_learning.web.api.system.jobs_api import JobOut, ProgressOut, job_out
@@ -135,6 +136,30 @@ def test_a_failed_job_carries_the_code_and_params_never_a_traceback(client, sche
     assert (body["error_code"], body["error_params"]) == ("disk_full", {})
     assert "somewhere" not in client.get(f"/api/jobs/{job.id}").text
     assert "Traceback" not in client.get(f"/api/jobs/{job.id}").text
+
+
+def test_a_failed_job_with_a_decimal_in_its_error_params_is_listed(client, scheduler):
+    params = {"model": 17, "difference": 0.4224069118499756, "name": {"pt": "a", "en": "b"}}
+    job = Job(
+        "j0001",
+        "ml_export",
+        "cpu",
+        None,
+        "failed",
+        "2026-01-01T00:00:00+00:00",
+        error_code="x",
+        error_params=params,
+    )
+    assert job_out(job).error_params == params
+    broken = scheduler.submit(
+        "demo", lambda context: (_ for _ in ()).throw(AppError("export_check_failed", params))
+    )
+    poll(client, broken.id, "failed")
+    assert client.get("/api/jobs").status_code == 200
+    body = client.get(f"/api/jobs/{broken.id}")
+    assert body.status_code == 200
+    assert body.json()["error_params"]["difference"] == 0.4224069118499756
+    assert body.json()["error_params"]["model"] == 17
 
 
 def test_cancel_a_queued_job(client, scheduler):
