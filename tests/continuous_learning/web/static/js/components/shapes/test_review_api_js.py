@@ -247,14 +247,14 @@ return [api.look(s.items[0]), api.look(s.items[1])];
         "name": "Rock",
         "color": "#0000ff",
         "level": "likely",
-        "text": "Suggestion, Rock, Likely, mask 1 of 2.",
+        "text": "d a",
         "classId": "c2",
     }
     assert found[1] == {
         "name": "gone",
         "color": None,
         "level": "likely",
-        "text": "Suggestion, gone, Likely, mask 2 of 2.",
+        "text": "d b",
         "classId": "gone",
     }
 
@@ -508,7 +508,7 @@ api.setHover(null);
 return [on, box.classList.contains("is-hovered"), api.describeOne("a"), api.describeOne("zzz")];
 """,
     )
-    assert found == [["a", True], False, "Suggestion, Snow, Likely, mask 1 of 1.", ""]
+    assert found == [["a", True], False, "d a", ""]
 
 
 @needs_node

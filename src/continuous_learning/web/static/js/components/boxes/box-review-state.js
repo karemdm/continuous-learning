@@ -6,8 +6,8 @@
 import { el } from "../../shell/dom.js";
 import { typePath } from "../../shell/types.js";
 import { createSuggestions } from "../label-suggestion.js";
+import { deriveReach } from "../review/review-core.js";
 
-const MIN_IMAGE_PX = 6;
 const SAME = 1e-6;
 
 /**
@@ -70,24 +70,6 @@ export function sameBox(a, b) {
 }
 
 /**
- * Give the smallest width of a box, relative to the image on screen.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @returns {number} the width.
- */
-export function minW(s) {
-  return Math.min(1, MIN_IMAGE_PX / s.size.width);
-}
-
-/**
- * Give the smallest height of a box, relative to the image on screen.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @returns {number} the height.
- */
-export function minH(s) {
-  return Math.min(1, MIN_IMAGE_PX / s.size.height);
-}
-
-/**
  * Tell whether the slider and the toggles of the levels show a suggestion.
  * @param {Object} s - the state of the review (`createReviewState`).
  * @param {Object} item - the suggestion.
@@ -97,33 +79,8 @@ export function shown(s, item) {
   return Number(item.score ?? 0) >= s.threshold && s.levels.has(item.level);
 }
 
-/**
- * Give the suggestions that wait for an answer and pass the slider and the levels.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @returns {Object[]} the suggestions, in review order.
- */
-export function waiting(s) {
-  return s.items.filter((item) => !item.pending && shown(s, item));
-}
-
-/**
- * Tell whether a suggestion is drawn: it passes the slider and the levels and the eye of the Shapes list did not hide it.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {Object} item - the suggestion.
- * @returns {boolean} true when it is drawn.
- */
-export function visible(s, item) {
-  return shown(s, item) && !s.hiddenIds.has(item.id);
-}
-
-/**
- * Give the suggestions the keys and the clicks can reach: waiting, shown and not hidden.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @returns {Object[]} the suggestions.
- */
-export function reachable(s) {
-  return waiting(s).filter((item) => visible(s, item));
-}
+/** The suggestions that wait for an answer, the test of one that is drawn and those the keys can reach. */
+export const { waiting, visible, reachable } = deriveReach(shown);
 
 /**
  * Give the boxes under the pointer tests: the reachable suggestions with the box on screen.

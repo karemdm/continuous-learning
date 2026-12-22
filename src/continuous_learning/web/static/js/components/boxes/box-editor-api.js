@@ -3,8 +3,8 @@
  * @module components/boxes/box-editor-api
  */
 
-import { clampBox, cycleIndex, groupShift, nextBoxId, resizeBox, shiftBox } from "./box-geometry.js";
-import { DUPLICATE_SHIFT, NEW_BOX_SHARE, minH, minW } from "./box-editor-state.js";
+import { clampBox, cycleIndex, groupShift, minH, minW, nextBoxId, resizeBox, shiftBox } from "./box-geometry.js";
+import { DUPLICATE_SHIFT, NEW_BOX_SHARE } from "./box-editor-state.js";
 import { withFlag } from "../object-flags.js";
 import { describe, detailText, paintHover, render, showCorner, sizeText } from "./box-editor-view.js";
 

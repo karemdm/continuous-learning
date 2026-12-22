@@ -5,7 +5,8 @@
 
 import { TAP_TOUCH_PX } from "../boxes/box-editor.js";
 import { clickTarget, pressTarget } from "../box-pick.js";
-import { place as placeBox, spanned } from "../boxes/box-editor-state.js";
+import { place as placeBox } from "../boxes/box-geometry.js";
+import { spanned } from "../boxes/box-editor-state.js";
 import { CLICK_PX } from "../label/label-config.js";
 import { commit, edgeAt, place, select, startVertexDrag, tap, vertexAt } from "./polygon-edit.js";
 import { moveVertices, ringsOf, shapesUnder, withRings, withVertex } from "./polygon-geometry.js";

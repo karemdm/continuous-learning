@@ -3,6 +3,8 @@
  * @module components/shapes/review-derived
  */
 
+import { deriveReach } from "../review/review-core.js";
+
 /**
  * Tell whether the suggestions of the version carry a score (the threshold and the levels then filter them).
  * @param {Object} s - the state of the review.
@@ -22,33 +24,8 @@ export function shown(s, item) {
   return !scored(s) || (Number(item.score ?? 0) >= s.threshold && s.levels.has(item.level));
 }
 
-/**
- * List the suggestions still waiting for an answer that pass the threshold and the levels.
- * @param {Object} s - the state of the review.
- * @returns {Object[]} the suggestions.
- */
-export function waiting(s) {
-  return s.items.filter((item) => !item.pending && shown(s, item));
-}
-
-/**
- * Tell whether a suggestion is shown and not hidden by the person.
- * @param {Object} s - the state of the review.
- * @param {Object} item - the suggestion.
- * @returns {boolean} true when it is drawn.
- */
-export function visible(s, item) {
-  return shown(s, item) && !s.hiddenIds.has(item.id);
-}
-
-/**
- * List the suggestions the person can walk through: waiting and visible.
- * @param {Object} s - the state of the review.
- * @returns {Object[]} the suggestions.
- */
-export function reachable(s) {
-  return waiting(s).filter((item) => visible(s, item));
-}
+/** The suggestions that wait for an answer, the test of one that is drawn and those the keys can reach. */
+export const { waiting, visible, reachable } = deriveReach(shown);
 
 /**
  * Give the class of a suggestion, the one the person chose when they edited it.

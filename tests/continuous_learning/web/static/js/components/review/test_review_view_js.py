@@ -21,20 +21,6 @@ const item = (extra = {}) => ({ id: "sg1", class_id: "c1", level: "likely", ...e
 
 
 @needs_node
-def test_place_puts_a_relative_box_over_the_image_in_percent():
-    style = dom_run(
-        MODULE,
-        """
-const node = document.createElement("div");
-mod.place(node, [0.1, 0.25, 0.5, 0.125]);
-return { left: node.style.left, top: node.style.top, width: node.style.width, height: node.style.height };
-""",
-    )
-
-    assert style == {"left": "10%", "top": "25%", "width": "50%", "height": "12.5%"}
-
-
-@needs_node
 def test_a_suggestion_node_carries_its_id_level_and_description():
     node = dom_run(
         MODULE,

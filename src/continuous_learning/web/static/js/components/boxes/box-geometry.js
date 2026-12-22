@@ -11,6 +11,7 @@ export const OPACITY_STEPS = [0, 20, 35, 70, 100];
 export const TAP_TOUCH_PX = 8;
 /** A hit area of a handle on touch, and the size under which a box keeps only its corners. */
 export const TOUCH_HIT_PX = 44;
+const MIN_IMAGE_PX = 6;
 const CORNERS = ["nw", "ne", "se", "sw"];
 /** From this many boxes on one image the outlines take the thin step (1.5 px and a 1 px halo). */
 export const DENSE_BOXES_FROM = 41;
@@ -170,4 +171,34 @@ export function groupShift(bboxes, dx, dy) {
  */
 export function shiftBox([x, y, w, h], dx, dy) {
   return [x + dx, y + dy, w, h];
+}
+
+/**
+ * Give the smallest width of a box, relative to the image on screen.
+ * @param {{size: {width: number, height: number}}} s - a state with the size of the image on screen.
+ * @returns {number} the width.
+ */
+export function minW(s) {
+  return Math.min(1, MIN_IMAGE_PX / s.size.width);
+}
+
+/**
+ * Give the smallest height of a box, relative to the image on screen.
+ * @param {{size: {width: number, height: number}}} s - a state with the size of the image on screen.
+ * @returns {number} the height.
+ */
+export function minH(s) {
+  return Math.min(1, MIN_IMAGE_PX / s.size.height);
+}
+
+/**
+ * Place an element over a relative box.
+ * @param {HTMLElement} node - the element.
+ * @param {number[]} bbox - `[x, y, w, h]`.
+ */
+export function place(node, [x, y, w, h]) {
+  node.style.left = `${x * 100}%`;
+  node.style.top = `${y * 100}%`;
+  node.style.width = `${w * 100}%`;
+  node.style.height = `${h * 100}%`;
 }

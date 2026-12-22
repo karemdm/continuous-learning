@@ -4,15 +4,14 @@
  */
 
 import { t } from "../../shell/i18n.js";
-import { cycleIndex } from "../boxes/box-geometry.js";
 import { clickTarget } from "../box-pick.js";
-import { fitChips } from "../chip-fit.js";
-import { acceptable, acceptAll, answer, following, open, refresh, select, settled, undo } from "../review/review-answers.js";
+import { acceptable, acceptAll, answer, open, refresh, select, settled, undo } from "../review/review-answers.js";
+import { atEdge, clear, describeOne, look, rejectOne, setHidden, setImage, setZoom, walk } from "../review/review-core.js";
 import {
   canRedoEdit, canUndoEdit, forgetEdits, recordEdit, redoEdit, undoEdit,
 } from "../review/review-edits.js";
 import { classIdOf, reachable, scored, shown, waiting } from "./review-derived.js";
-import { describe, paintHover, render } from "./review-draw.js";
+import { paintHover, render } from "./review-draw.js";
 import { heldAt } from "./review-pointer.js";
 
 /**
@@ -45,22 +44,9 @@ export function reviewViewApi(s) {
     prefetch(id) {
       s.reader.load(id);
     },
-    clear() {
-      s.found = null;
-      s.items = [];
-      s.edits.clear();
-      forgetEdits(s);
-      s.editing = false;
-      s.selectedId = null;
-      render(s);
-    },
-    setImage(width, height) {
-      s.size = { width, height };
-    },
-    setZoom(zoom) {
-      s.host.style.setProperty("--zoom", String(zoom));
-      fitChips(s.surface, ".sg-tag");
-    },
+    clear: () => clear(s),
+    setImage: (width, height) => setImage(s, width, height),
+    setZoom: (zoom) => setZoom(s, zoom),
     setPeek(on) {
       s.host.classList.toggle("is-peek", on);
     },
@@ -107,10 +93,7 @@ export function reviewAnswerApi(s) {
     count: () => waiting(s).length,
     selected: () => s.items.find((entry) => entry.id === s.selectedId && !entry.pending) ?? null,
     index: () => waiting(s).findIndex((entry) => entry.id === s.selectedId),
-    look(item) {
-      const named = s.classOf(classIdOf(s, item));
-      return { name: named?.name ?? classIdOf(s, item), color: named?.color ?? null, level: item.level, text: describe(s, item), classId: classIdOf(s, item) };
-    },
+    look: (item) => look(s, item),
     active: () => s.items.some((entry) => entry.id === s.selectedId && !entry.pending),
     editing: () => s.editing,
     setEditing(on) {
@@ -155,30 +138,12 @@ export function reviewAnswerApi(s) {
       },
       reduced: () => s.fix.reduced(s.items.find((entry) => entry.id === s.selectedId && !entry.pending) ?? null),
     }),
-    atEdge(step) {
-      const rest = reachable(s);
-      const at = rest.findIndex((entry) => entry.id === s.selectedId);
-      return at !== -1 && at === (step > 0 ? rest.length - 1 : 0);
-    },
-    walk(step) {
-      const rest = reachable(s);
-      if (rest.length === 0) {
-        return false;
-      }
-      const at = rest.findIndex((entry) => entry.id === s.selectedId);
-      select(s, rest[cycleIndex(at, step, rest.length)].id, true);
-      return true;
-    },
+    atEdge: (step) => atEdge(s, step),
+    walk: (step) => walk(s, step),
     select: (...args) => select(s, ...args),
     accept: () => answer(s, false),
     reject: () => answer(s, true),
-    rejectOne(id) {
-      if (!s.items.some((entry) => entry.id === id && !entry.pending)) {
-        return false;
-      }
-      s.selectedId = id;
-      return answer(s, true);
-    },
+    rejectOne: (id) => rejectOne(s, id),
     list() {
       return waiting(s).map((item) => ({ id: item.id, class_id: classIdOf(s, item), bbox: [...item.bbox], level: item.level, kind: item.kind, edited: s.edits.has(item.id) }));
     },
@@ -204,23 +169,12 @@ export function reviewAnswerApi(s) {
  */
 export function reviewEditApi(s) {
   return {
-    setHidden(ids, classId) {
-      s.hiddenIds = new Set(ids);
-      s.isolatedClass = classId;
-      if (s.selectedId !== null && s.hiddenIds.has(s.selectedId)) {
-        s.selectedId = following(s, s.selectedId);
-        s.editing = s.selectedId !== null && s.edits.has(s.selectedId);
-      }
-      render(s);
-    },
+    setHidden: (ids, classId) => setHidden(s, ids, classId),
     setHover(id) {
       s.hoverId = id;
       paintHover(s);
     },
-    describeOne(id) {
-      const item = s.items.find((entry) => entry.id === id);
-      return item ? describe(s, item) : "";
-    },
+    describeOne: (id) => describeOne(s, id),
     setClass(classId) {
       const item = this.selected();
       if (item) {
