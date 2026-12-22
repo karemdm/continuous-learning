@@ -1,8 +1,10 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 
 MODULE = ("components", "curation", "curation-viewer.js")
 FILTER_URL = (STATIC_DIR / "js" / "shell" / "image-filter.js").as_uri()
+RETURN_URL = (STATIC_DIR / "js" / "components" / "curation" / "curation-return.js").as_uri()
 PROJECT_URL = (STATIC_DIR / "js" / "shell" / "current-project.js").as_uri()
 
 PAGE = """
@@ -20,11 +22,13 @@ const makeGrid = (over = {}) => ({
   imageAt: (i) => images[i] ?? null,
   state: () => ({ total: images.length }),
   loadAt: () => {},
+  indexOf: (id) => images.findIndex((image) => image.id === id),
   focusIndex: (i) => closed.push(i),
   ...over,
 });
 const closed = [];
-const s = { project: { id: "p1", type: "detection" }, classes: [{ id: "c1", name: "Cat" }] };
+const s = { project: { id: "p1", type: "detection" }, classes: [{ id: "c1", name: "Cat" }], check: "odd", task: null,
+  limits: {}, ids: [], source: "", gallery: null };
 const lightbox = () => document.querySelector("dialog.lightbox");
 const find = (label) => lightbox().querySelectorAll("button").find((b) => b.textContent === label);
 """
@@ -67,13 +71,15 @@ def test_open_in_label_asks_for_that_image_and_goes_to_the_label_screen():
         PAGE
         + f"""
         const filter = await import("{FILTER_URL}");
+        const back = await import("{RETURN_URL}");
         (await import("{PROJECT_URL}")).setCurrentProject({{ id: "p1", name: "One" }});
         mod.viewImage(s, makeGrid(), 0);
         await tick();
         find("ui.data.lightbox.open_in_label").click();
-        return {{ hash: location.hash, review: filter.takeRequestedReview("p1") }};
+        return {{ hash: location.hash, review: filter.takeRequestedReview("p1"), kept: back.takeCurationPlace("p1") }};
         """,
     )
+    assert shown["kept"]["check"] == "odd" and shown["kept"]["imageId"] == "a"  # Back finds the tab as it was
     assert shown["hash"].endswith("/p1/label")  # the whole project: the task chosen in Label stays as it is
     assert shown["review"]["imageId"] == "a"
     assert shown["review"]["includeReference"] is False
