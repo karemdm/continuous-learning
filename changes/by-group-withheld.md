@@ -1,0 +1,1 @@
+- By group no longer shows a mAP50 for a version of boxes whose headline is withheld, and the next step of Evaluate names the classes that lack reference boxes.

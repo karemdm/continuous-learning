@@ -100,6 +100,16 @@ function drawNoVersions(project) {
 }
 
 /**
+ * Give the classes of a measure of boxes that lack reference boxes: the headline is withheld for them, while the
+ * other classes keep their own numbers.
+ * @param {Object|undefined} measure - the measure of the version shown (`classes` with `enough`, for boxes).
+ * @returns {string[]} the ids of the classes marked not enough.
+ */
+function lackingClasses(measure) {
+  return measureStatus(measure) === "not_enough_data" ? (measure.classes ?? []).filter((item) => item.enough === false).map((item) => item.class) : [];
+}
+
+/**
  * Pick the sentence of the step that asks for more images kept to measure.
  * @param {Object|undefined} measure - the measure of the version shown.
  * @param {string[]} short - the classes below the floor once the near-duplicates of an example are left out.
@@ -109,6 +119,9 @@ function reserveKey(measure, short) {
   if (allLeftOut(measure)) {
     return "ui.evaluate.next.reserve_other";
   }
+  if (short.length === 0 && lackingClasses(measure).length > 0) {
+    return "ui.evaluate.next.reserve_boxes";
+  }
   return short.length > 0 ? "ui.evaluate.next.reserve_near" : "ui.evaluate.next.reserve";
 }
 
@@ -117,11 +130,12 @@ function reserveKey(measure, short) {
  * @param {Object} project - the project (its classes name the short ones).
  * @param {Object|undefined} measure - the measure of the version shown.
  * @param {string[]} short - the ids of the short classes.
- * @returns {{classes: string, left: string, floor: string}} the values.
+ * @returns {{classes: string, count: number, left: string, floor: string}} the values.
  */
 function nearParams(project, measure, short) {
   const names = new Map((project.classes ?? []).map((item) => [item.id, item.name]));
-  return { classes: formatList(short.map((id) => names.get(id) ?? id)), left: formatNumber(measure?.similar_to_example ?? 0), floor: formatNumber(measure?.floor ?? 0) };
+  const lacking = short.length > 0 ? short : lackingClasses(measure);
+  return { classes: formatList(lacking.map((id) => names.get(id) ?? id)), count: lacking.length, left: formatNumber(measure?.similar_to_example ?? 0), floor: formatNumber(measure?.floor ?? 0) };
 }
 
 /**

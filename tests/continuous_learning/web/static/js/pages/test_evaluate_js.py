@@ -183,6 +183,23 @@ def test_a_version_short_only_by_near_duplicates_asks_to_keep_more_images_and_no
 
 
 @needs_node
+def test_a_headline_withheld_for_a_class_without_boxes_names_that_class_and_not_a_missing_number():
+    found = run("""
+    const held = { ...card(1), measure: { status: "not_enough_data", n: 8, floor: 10,
+      classes: [{ class: "c1", n: 0, enough: false }, { class: "c2", n: 30, enough: true }] } };
+    serve({ models: [held], suggesting: 1, total: 8 });
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    const next = root.querySelector(".evaluate-next-host").textContent;
+    return next.includes("ui.evaluate.next.reserve_boxes");
+    """)
+    assert found is True
+    for language in ("pt", "en"):
+        assert "{classes}" in texts(language)["ui.evaluate.next.reserve_boxes"]
+
+
+@needs_node
 def test_a_failure_to_read_the_models_is_shown_in_the_page_in_place_of_the_loading_shape():
     found = run("""
     serve({ models: [card(1)] });

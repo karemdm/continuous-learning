@@ -69,7 +69,7 @@ from continuous_learning.ml.measure.compare_boxes import saved_threshold, with_a
 from continuous_learning.ml.measure.compare_boxes_cache import reference_images
 from continuous_learning.ml.measure.compare_segment import class_matches
 from continuous_learning.ml.measure.compare_segment_sides import eligible
-from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, RESAMPLES, SEED
+from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, MEASURED, RESAMPLES, SEED
 from continuous_learning.ml.segmentation.measure import INSTANCES, KeptMatches, Loader, Reading, read_matches
 from continuous_learning.ml.versions.measured_set import as_measured
 from continuous_learning.ml.versions.models import version_card
@@ -467,5 +467,7 @@ def group_metrics(
     metric = "map50" if annotation_type in BOX_TYPES else "mask_map50"
     wrong = partial(object_wrong, classes, used, saved_threshold(card))
     parts = object_parts(keys, len(used), by == TAG)
-    rows = group_rows(parts, score, metric, wrong, ObjectPart(np.ones(len(used), dtype=bool))) if used else []
+    every = ObjectPart(np.ones(len(used), dtype=bool))
+    withheld = card.get("measure", {}).get("status", MEASURED) != MEASURED  # no headline: no group number
+    rows = group_rows(parts, score, metric, wrong, every, withheld) if used else []
     return {**result, "metric": metric, "unit": "objects", "measured": len(used), "groups": rows}

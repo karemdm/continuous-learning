@@ -2326,6 +2326,7 @@
   "ui.evaluate.next.reserve_other": "A versão m{model} aprendeu com todas as imagens reservadas para medir, então não tem números: reserve outras imagens rotuladas para medir ou aprenda uma nova versão sem elas.",
   "ui.evaluate.next.reserve": "A versão m{model} ainda não tem números: reserve mais imagens com rótulo para medir, até cada classe ter o bastante.",
   "ui.evaluate.next.reserve_near": "A versão m{model} não tem números: com {left} {left:imagem quase igual|imagens quase iguais} a um exemplo de fora, ficam menos de {floor} {floor:imagem|imagens} para medir em {classes}. Aprender de novo não muda isso: reserve mais imagens rotuladas dessas classes para medir.",
+  "ui.evaluate.next.reserve_boxes": "O número principal da m{model} fica retido: {classes} {count:tem|têm} menos de {floor} {floor:caixa de referência|caixas de referência} para medir. Reserve mais imagens rotuladas com {count:essa classe|essas classes} para medir.",
   "ui.evaluate.next.current": "m{model} não é a versão atual. Se é a que você quer, torne-a atual em Modelos, Versões: as sugestões passam a vir dela.",
   "ui.evaluate.next.label": "Rotule mais imagens e aprenda de novo: uma segunda versão mostra na curva se mais exemplos ainda ajudam.",
   "ui.evaluate.next.compare": "Para saber se uma versão é mesmo melhor que outra, compare as duas em Modelos, Versões: aqui, bandas que se sobrepõem não dizem isso.",
