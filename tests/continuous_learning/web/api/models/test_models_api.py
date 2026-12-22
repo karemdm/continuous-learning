@@ -448,3 +448,12 @@ def test_a_version_and_its_run_show_the_warnings_kept_and_an_old_card_reads_with
     assert one["warned"] == warned and one["params_used"] == {"batch_size": 2}
     rows = {row["job"]: row for row in client.get(f"{base}/runs").json()["runs"]}
     assert rows["j2"]["params_used"] == {"batch_size": 2} and rows["j1"]["warned"] == []  # j1 rebuilt
+
+
+def test_the_impact_and_the_deletions_of_versions_have_a_response_model(client):
+    paths = client.get("/api/openapi.json").json()["paths"]
+    base = "/api/projects/{project_id}/types/{annotation_type}"
+    routes = [("/runs/deleted", "delete"), ("/models/{number}/impact", "get"), ("/models/{number}", "delete")]
+    for path, method in routes:
+        answer = paths[base + path][method]["responses"]["200"]["content"]["application/json"]
+        assert "$ref" in answer["schema"]

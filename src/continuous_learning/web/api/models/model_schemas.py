@@ -76,3 +76,39 @@ class CurrentOut(BaseModel):
 
     current: int | None
     job: JobOut | None = None
+
+
+class ClearedRunsOut(BaseModel):
+    """Answer of ``DELETE .../runs/deleted``: how many runs left the list."""
+
+    removed: int
+
+
+class ImpactOut(BaseModel):
+    """Answer of ``GET .../models/{number}/impact``: what deleting a version takes.
+
+    ``examples`` are the examples it learned from, ``answers`` the answers it kept, ``suggestions`` the images
+    that lose a pending suggestion of it, ``weights_bytes`` and ``bytes`` the sizes of its weights and of its
+    folder, ``current`` whether it is the current version and ``busy`` the kinds of the jobs that use it.
+    """
+
+    number: int
+    examples: int
+    answers: int
+    suggestions: int
+    weights_bytes: int
+    bytes: int
+    current: bool
+    busy: str | None
+
+
+class DeletedModelOut(BaseModel):
+    """Answer of ``DELETE .../models/{number}``.
+
+    ``deleted`` is the number deleted, ``bytes`` the bytes freed and ``suggestions`` the images that lost a
+    suggestion of it.
+    """
+
+    deleted: int
+    bytes: int
+    suggestions: int
