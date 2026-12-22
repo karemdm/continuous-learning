@@ -16,6 +16,7 @@ import { applyTagChange, paintTileTags } from "../image-tags.js";
 import { createLabelOverlay } from "../label-overlay.js";
 import { openLightbox } from "../lightbox.js";
 import { createTagEditor } from "../tag-editor.js";
+import { keepCurationPlace } from "./curation-return.js";
 
 /**
  * Draw again the tiles of the images that changed, so the grid shows a flag or a tag made in the viewer.
@@ -49,6 +50,17 @@ function viewerParts(s, grid) {
 }
 
 /**
+ * Open one image on the Label screen, keeping the place of the tab so that Back finds it again.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} grid - the grid the image was opened from.
+ * @param {{id: string, task?: number|null}} image - the image.
+ */
+function openInLabel(s, grid, image) {
+  keepCurationPlace(s, grid, image);
+  openImageInLabel(s.project.id, image);
+}
+
+/**
  * Open the lightbox on an image of a grid of the tab.
  * @param {Object} s - the state of the tab (`project`, `classes`).
  * @param {Object} grid - the grid whose images it moves through.
@@ -68,7 +80,7 @@ export function viewImage(s, grid, index, onClose = (last) => grid.focusIndex(la
     onClose,
     describe: (image) => describeImage(image, classes, SHAPE_TYPES.has(s.project.type)),
     extra: viewerParts(s, grid),
-    openInLabel: (image) => openImageInLabel(s.project.id, image),
+    openInLabel: (image) => openInLabel(s, grid, image),
     marks: createLabelOverlay({ projectId: s.project.id, type: s.project.type, classOf: (id) => classes.get(id) ?? null }),
   });
 }

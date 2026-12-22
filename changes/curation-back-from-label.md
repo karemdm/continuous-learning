@@ -1,0 +1,1 @@
+- Back from Label returns to the same place in Curation: the check, the scope, the selection, the open gallery and the image.
