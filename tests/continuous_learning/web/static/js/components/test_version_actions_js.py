@@ -244,3 +244,26 @@ def test_the_onnx_export_dialog_has_a_browse_button_as_the_other_folder_fields()
         """,
     )
     assert shown[0] == ENGLISH["ui.browse.button"] and shown[1] is True
+
+
+@needs_node
+def test_after_a_reload_an_onnx_export_still_running_is_followed_to_its_message():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        routes["/api/jobs/j5"] = [200, { id: "j5", state: "done", result: { folder: "C:/out/m4", check: "passed" } }];
+        const job = (id, params, state = "running", kind = "ml_export_model") => ({ id, kind, state, params });
+        mod.resumeModelExports({ ...ctx, project: { id: "p0001", type: "detection" } }, [
+          job("j5", { type: "detection", model: 4, folder: "C:/out/m4" }),
+          job("j6", { type: "segmentation", model: 1 }),
+          job("j7", { type: "detection", model: 2 }, "done"),
+          job("j8", { type: "detection", version: 2 }, "running", "export_dataset"),
+        ]);
+        await settle();
+        return { polled: [...new Set(requests.map(([, path]) => path))], toast: toastOf() };
+        """,
+    )
+    assert shown["polled"] == ["/api/jobs/j5"]
+    done = ENGLISH["ui.models.export.done"].replace("{model}", "4").replace("{folder}", "C:/out/m4")
+    assert shown["toast"][0] == "toast toast-ok" and done in shown["toast"][1]

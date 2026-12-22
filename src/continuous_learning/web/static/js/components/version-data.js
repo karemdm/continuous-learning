@@ -2,7 +2,7 @@
  * "Export the data of this version" (Models > Versions): the images a version learned from go to `train` and the
  * images it was measured on to `test`, from the ids the version kept, with the labels they have now and the same
  * format and manifest as a training set of Data > Export. The export runs in the queue; a message says where the
- * files went when it is done.
+ * files went when it is done, also after a reload of the page.
  * @module components/version-data
  */
 
@@ -10,7 +10,7 @@ import { codeText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
-import { pollJob } from "../shell/poll.js";
+import { FINISHED_STATES, pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
 import { createFolderField, createFormatChoice, formatBody, rememberFormat, sendToFolder } from "./training-set-form.js";
 
@@ -47,7 +47,20 @@ async function follow(ctx, job, number) {
     showToast(t("ui.models.export.cancelled"), { kind: "info" });
   }
 }
-
+/**
+ * After a reload, follow again the exports of the data of a version of the type still in the queue, so the message
+ * that tells where the files went still comes.
+ * @param {Object} ctx - what the page knows (`project`, `signal`).
+ * @param {Object[]} jobs - the jobs of the project, as `GET /api/jobs` gives them.
+ */
+export function resumeVersionData(ctx, jobs) {
+  for (const job of jobs) {
+    const mine = job.kind === "export_dataset" && Number.isInteger(job.params?.version) && job.params?.type === ctx.project.type;
+    if (mine && !FINISHED_STATES.includes(job.state)) {
+      follow(ctx, job, job.params.version);
+    }
+  }
+}
 
 /**
  * Queue the export; the dialog closes once it is queued.

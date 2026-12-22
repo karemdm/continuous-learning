@@ -13,13 +13,14 @@ import { el } from "../shell/dom.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { pollJob } from "../shell/poll.js";
+import { FINISHED_STATES, pollJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { busyText } from "./delete-impact.js";
 import { createPathPicker } from "./path-picker.js";
 
 const FOLDER_KEY = "model_export_folder";
+const EXPORT_KIND = "ml_export_model";
 
 /**
  * Follow a job to its end and tell what happened.
@@ -326,6 +327,20 @@ function exportedText(number, ended) {
     return `${text} ${t("ui.models.export.checked")}`;
   }
   return check === "skipped" ? `${text} ${t("ui.models.export.not_checked")}` : text;
+}
+
+/**
+ * After a reload, follow again the ONNX exports of the type still in the queue: the dialog that started them is gone,
+ * so a message tells how each one ends.
+ * @param {Object} ctx - what the page knows (`project`, `signal`).
+ * @param {Object[]} jobs - the jobs of the project, as `GET /api/jobs` gives them.
+ */
+export function resumeModelExports(ctx, jobs) {
+  for (const job of jobs) {
+    if (job.kind === EXPORT_KIND && job.params?.type === ctx.project.type && !FINISHED_STATES.includes(job.state)) {
+      finishExport(ctx, job, job.params.model);
+    }
+  }
 }
 
 /**

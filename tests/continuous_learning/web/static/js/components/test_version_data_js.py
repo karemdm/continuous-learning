@@ -133,3 +133,27 @@ def test_a_failed_job_shows_its_error_and_a_cancelled_one_says_it_was_cancelled(
     failed, cancelled = dom_run(MODULE, code)
     assert "ui.toast.error" in failed and "error.unknown" in failed
     assert "ui.models.export.cancelled" in cancelled
+
+
+@needs_node
+def test_after_a_reload_an_export_of_the_data_of_a_version_still_running_is_followed_to_its_message():
+    code = (
+        SETUP
+        + """
+        const result = { counts: { train: 4, test: 1 }, folder: "D:/out" };
+        routes["GET /api/jobs/j7"] = { id: "j7", state: "done", result };
+        const job = (id, kind, params, state = "running") => ({ id, kind, state, params });
+        mod.resumeVersionData(ctx(), [
+          job("j7", "export_dataset", { version: 3, type: "detection", layout: "training_set" }),
+          job("j8", "export_dataset", { type: "detection", layout: "coco" }),
+          job("j9", "export_dataset", { version: 2, type: "segmentation" }),
+          job("j10", "export_dataset", { version: 1, type: "detection" }, "done"),
+        ]);
+        await settle();
+        await settle();
+        return { polled: calls.map((call) => call.path), toasts: toastTexts() };
+        """
+    )
+    result = dom_run(MODULE, code)
+    assert result["polled"] and all(path.startswith("/api/jobs/j7") for path in result["polled"])
+    assert any("ui.versiondata.done" in text for text in result["toasts"])

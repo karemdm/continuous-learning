@@ -14,9 +14,9 @@ import { CLASSIFICATION, SHAPE_TYPES, isObjectType } from "../shell/types.js";
 import { createComparePanel } from "./compare-panel.js";
 import { createUnknownPanel } from "./unknown-panel.js";
 import { createWeightsClear } from "./weights-clear.js";
-import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent } from "./version-actions.js";
+import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent, resumeModelExports } from "./version-actions.js";
 import { drawVersionCard, isAnomalyCard, isFinetuned, isShapeCard, referenceCell, versionName } from "./version-card.js";
-import { openVersionData } from "./version-data.js";
+import { openVersionData, resumeVersionData } from "./version-data.js";
 import { editNote, noteLine, readNotes } from "./version-note.js";
 
 /**
@@ -50,7 +50,19 @@ export function createVersionList(ctx) {
   readRounds(s);
   refreshNotes(s);
   s.weights.refresh();
+  resumeExports(ctx);
   return { element, repaint: () => repaint(s), open: (number) => openVersion(s, number) };
+}
+
+/**
+ * Follow again the exports of a version (ONNX, its data) that a reload left without a page to report them.
+ * @param {Object} ctx - what the page knows (`project`, `signal`).
+ */
+function resumeExports(ctx) {
+  api(`/api/jobs?project=${encodeURIComponent(ctx.project.id)}`, { quiet: true }).then((answer) => {
+    resumeModelExports(ctx, answer?.jobs ?? []);
+    resumeVersionData(ctx, answer?.jobs ?? []);
+  }, () => undefined);
 }
 
 /**
