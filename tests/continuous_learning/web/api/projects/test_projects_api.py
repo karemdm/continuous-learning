@@ -36,6 +36,17 @@ def test_create_project_returns_it_with_defaults(client):
     assert (body["name"], body["description"], body["types"]) == ("Flowers", "Petals", ["classification"])
     assert "tasks" not in body and "classes" not in body
     assert body["created"] == body["updated"]
+    assert body["multi_label"] is False
+
+
+def test_a_project_with_several_classes_per_image_keeps_the_choice(client, settings):
+    body = client.post(
+        "/api/projects", json={"name": "Scenes", "types": ["classification"], "multi_label": True}
+    )
+    assert (body.status_code, body.json()["multi_label"]) == (201, True)
+    stored = settings.workspace / "projects" / body.json()["id"] / "project.json"
+    assert '"multi_label": true' in stored.read_text(encoding="utf-8")
+    assert client.get(f"/api/projects/{body.json()['id']}/types/classification").json()["multi_label"] is True
 
 
 def test_list_returns_projects_in_order(client):
@@ -75,6 +86,8 @@ def test_list_survives_a_damaged_project_and_a_folder_without_project_json(clien
         ({"name": "taken"}, 409, "name_taken"),
         ({}, 422, "invalid_request"),
         ({"name": "A", "unknown": 1}, 422, "invalid_request"),
+        ({"name": "A", "types": ["detection"], "multi_label": True}, 404, "type_not_found"),
+        ({"name": "A", "template": "t0001", "multi_label": True}, 422, "invalid_request"),
     ],
 )
 def test_create_project_errors(client, body, status, code):

@@ -23,7 +23,7 @@ def test_settings_lists_the_types_with_change_type_and_offers_the_ones_that_can_
         add.click();
         const busy = add.disabled;
         await new Promise((resolve) => setTimeout(resolve, 0));
-        const rows = host.querySelectorAll("tbody tr").map((row) => row.querySelector("th").textContent);
+        const rows = host.querySelectorAll("tbody tr").map((row) => row.querySelector("th span").textContent);
         const offers = host.querySelectorAll(".type-offer-name").map((name) => name.textContent);
         return [host.hidden, rows, offers, asked, [busy, add.disabled], host.querySelectorAll("thead th").length];
         """,
@@ -33,6 +33,30 @@ def test_settings_lists_the_types_with_change_type_and_offers_the_ones_that_can_
     assert offers == ["ui.type.detection.chip", "ui.type.segmentation.chip"]
     assert ["change", "classification"] in asked and ["add", "detection"] in asked
     assert disabled == [True, False] and columns == 5  # a double click does not add it twice
+
+
+@needs_node
+def test_settings_lets_classification_choose_several_classes_per_image_only_while_it_holds_no_work():
+    shown = dom_run(
+        MODULE,
+        """
+        const host = document.createElement("section");
+        const asked = [];
+        const draw = (changeable) => {
+          const typeList = [{ id: "classification", classes: [], labeled: 0, changeable, multi_label: false }, { id: "detection", classes: [], labeled: 0 }];
+          mod.drawTypes(host, { project: { type: "classification", typeList }, images: 6, catalogue: [], onAdd: () => {}, onChange: () => {}, onMultiLabel: (value) => asked.push(value) });
+          return host.querySelectorAll(".type-multi-input");
+        };
+        const free = draw(true);
+        free[0].checked = true;
+        free[0].dispatchEvent(new Event("change"));
+        const locked = draw(false);
+        return [free.length, asked, locked[0].disabled, locked[0].parentElement.getAttribute("title")];
+        """,
+    )
+    count, asked, disabled, title = shown
+    assert count == 1 and asked == [True]  # only the classification type has the choice
+    assert disabled is True and title  # a locked choice says why
 
 
 @needs_node

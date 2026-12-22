@@ -10,16 +10,24 @@ refuses the removal (``project_busy``).
 
 Changing an annotation type puts another one in its place with the same classes, for a type chosen by mistake:
 only while the type holds no work, that is no label, reference, suggestion or model version
-(``type_not_empty`` otherwise). Images and tasks do not depend on the type and stay as they are.
+(``type_not_empty`` otherwise). Images and tasks do not depend on the type and stay as they are. The same
+rule holds for the choice of the classification type between one class per image and several
+(``set_multi_label``).
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Protocol
 
-from continuous_learning.core.errors_projects import ProjectBusy, TypeHasLabels, TypeNotEmpty
+from continuous_learning.core.errors_projects import (
+    ProjectBusy,
+    TypeHasLabels,
+    TypeNotAvailable,
+    TypeNotEmpty,
+)
 from continuous_learning.projects.project_models import (
+    CLASSIFICATION,
     DEFECT_NAME,
     KNOWN_TYPES,
     ProjectClass,
@@ -42,6 +50,7 @@ class TypeInfo:
         labeled: the number of images with a label in the annotation type.
         changeable: True when the annotation type holds no work, so another type can take its place.
         references: the number of images kept to measure in the annotation type (they are not work to label).
+        multi_label: True when an image can have several classes (the classification type only).
     """
 
     id: str
@@ -50,6 +59,7 @@ class TypeInfo:
     labeled: int
     changeable: bool = False
     references: int = 0
+    multi_label: bool = False
 
 
 def no_versions(project_id: str, annotation_type: str) -> int:
@@ -154,6 +164,7 @@ class AnnotationTypes:
             self.labels.count_settled(project_id, annotation_type),
             not self.in_use(project_id, annotation_type),
             len(self.labels.reference_ids(project_id, annotation_type)),
+            annotation_type == CLASSIFICATION and project.multi_label,
         )
 
     def in_use(self, project_id: str, annotation_type: str) -> bool:
@@ -206,6 +217,38 @@ class AnnotationTypes:
             self.labels.clear_type(project_id, old)  # the index files of the old type, with nothing in them
             self.projects.update(project_id, partial(changed_type, old, new, defect_name=defect_name))
         return self.info(project_id, new)
+
+    def set_multi_label(self, project_id: str, annotation_type: str, multi_label: bool) -> TypeInfo:
+        """Choose one class or several classes per image, while the annotation type holds no work.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type id; only the classification type has the choice.
+            multi_label: True for several classes per image, False for one.
+
+        Returns:
+            The annotation type as it is now (unchanged when it already had the choice).
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the annotation type is not the classification type.
+            ProjectBusy: if a job is using the project.
+            TypeNotEmpty: if the annotation type has a label, a reference, a suggestion or a model version.
+        """
+        with self.projects.lock(project_id):
+            project = self.projects.get(project_id)
+            require_type(project, annotation_type)
+            if annotation_type != CLASSIFICATION:
+                raise TypeNotAvailable(annotation_type, CLASSIFICATION)
+            if project.multi_label != multi_label:
+                reason = self.projects.busy_reason(project_id)
+                if reason is not None:
+                    raise ProjectBusy(project.name, reason, project_id)
+                if self.in_use(project_id, annotation_type):
+                    raise TypeNotEmpty(annotation_type)
+                self.projects.update(project_id, partial(replace, multi_label=multi_label))
+        return self.info(project_id, annotation_type)
 
     def add(self, project_id: str, annotation_type: str, defect_name: str = DEFECT_NAME) -> TypeInfo:
         """Add an annotation type to a project, last in the display order, with no classes and no labels.

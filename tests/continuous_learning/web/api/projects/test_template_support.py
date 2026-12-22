@@ -38,6 +38,16 @@ def test_the_settings_of_a_project_round_trip_through_a_template(projects):
     assert made.instructions == ""
 
 
+def test_several_classes_per_image_go_through_a_template_and_a_copied_project(workspace, projects):
+    settings = {"classification": {"auto_learn": {"enabled": False, "every": 50}, "multi_label": True}}
+    template = Template("t0001", "T", "", ("classification",), (TemplateClass("a", "#111111"),), settings)
+    made = create_from(projects, template, "Made", "")
+    assert made.multi_label is True
+    assert settings_of(projects.path_of(made.id), made) == settings
+    copied = create_from(projects, source_of(Templates(workspace), projects, None, made.id), "Copy", "")
+    assert copied.multi_label is True
+
+
 def test_a_project_made_from_a_template_gets_its_instructions_and_class_descriptions(projects):
     template = Template(
         "t0001",

@@ -1,4 +1,4 @@
-"""Routes of the annotation types: the catalogue, and the types of a project (list, add, remove).
+"""Routes of the annotation types: the catalogue, and the types of a project (list, add, change, remove).
 
 Removing an annotation type empties its labels and deletes its classes, which cannot be undone: an annotation
 type with labels answers 409 ``type_has_labels`` with the number of labelled images in ``params.count`` until
@@ -29,7 +29,7 @@ class TypeOut(BaseModel):
     ``changeable`` is True while the type holds no label, reference, suggestion or model version, so another
     type can take its place (``POST .../types/{type}/change``). ``references`` counts the images kept to
     measure in the type: they are not work to label, so its progress counts ``labeled`` against the images
-    minus them.
+    minus them. ``multi_label`` is True when an image of the classification type can have several classes.
     """
 
     id: str
@@ -38,6 +38,7 @@ class TypeOut(BaseModel):
     labeled: int
     changeable: bool
     references: int
+    multi_label: bool = False
 
 
 class TypeKindListOut(BaseModel):
@@ -58,6 +59,12 @@ class TypeCreate(Strict):
     type: str
 
 
+class TypePatch(Strict):
+    """Body of ``PATCH /api/projects/{id}/types/{type}``: one class per image (False) or several (True)."""
+
+    multi_label: bool
+
+
 def type_out(info: TypeInfo) -> TypeOut:
     """Turn an annotation type of the domain into its JSON shape.
 
@@ -74,6 +81,7 @@ def type_out(info: TypeInfo) -> TypeOut:
         labeled=info.labeled,
         changeable=info.changeable,
         references=info.references,
+        multi_label=info.multi_label,
     )
 
 
@@ -173,3 +181,20 @@ def change_project_type(
         ``type_not_found``; 422 ``type_not_available``.
     """
     return type_out(types.change(project_id, annotation_type, body.type, defect_name_for(request)))
+
+
+@router.patch("/projects/{project_id}/types/{annotation_type}")
+def patch_project_type(project_id: str, annotation_type: str, body: TypePatch, types: TypesDep) -> TypeOut:
+    """Choose one class or several classes per image for the classification type, while it holds no work.
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        body: the choice.
+        types: the annotation type store.
+
+    Returns:
+        The annotation type; 409 ``type_not_empty`` or ``project_busy``; 404 ``type_not_found``; 422
+        ``type_not_available`` for a type other than classification.
+    """
+    return type_out(types.set_multi_label(project_id, annotation_type, body.multi_label))

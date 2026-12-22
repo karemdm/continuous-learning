@@ -134,6 +134,32 @@ def test_remove_type_refuses_an_unknown_the_last_and_a_busy_one(projects):
         require_type(projects.get(project.id), "detection")
 
 
+def test_several_classes_per_image_belong_to_the_classification_type(projects):
+    single = projects.create("Single")
+    path = projects.path_of(single.id) / "project.json"
+    assert "multi_label" not in json.loads(path.read_text(encoding="utf-8"))
+    project = projects.create("Scenes", types=["classification", "detection"], multi_label=True)
+    path = projects.path_of(project.id) / "project.json"
+    assert json.loads(path.read_text(encoding="utf-8"))["multi_label"] is True
+    assert projects.get(project.id).multi_label is True
+    assert projects.remove_type(project.id, "classification").multi_label is False
+    assert (
+        changed_type(
+            "classification", "anomaly", replace(typed(["classification"]), multi_label=True)
+        ).multi_label
+        is False
+    )
+    alone = projects.create("Alone", multi_label=True)
+    assert (
+        json.loads((projects.path_of(alone.id) / "project.json").read_text(encoding="utf-8"))[
+            "format_version"
+        ]
+        == 2
+    )
+    with pytest.raises(TypeNotFound):
+        projects.create("Boxes", types=["detection"], multi_label=True)
+
+
 def typed(types, *classes, next_class=10):
     """A project with some types and classes, as ``project.json`` holds them."""
     return Project("p0001", "A", "", tuple(types), "t", "t", tuple(classes), next_class)
