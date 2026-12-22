@@ -366,6 +366,21 @@ function trashBlock(count, hasContent, busy, reload, paths) {
 }
 
 /**
+ * Build the line that says a read failed, with Try again.
+ * @param {ApiError} failure - what the API said.
+ * @param {Function} retry - read everything again.
+ * @returns {HTMLElement} the block.
+ */
+function failureBlock(failure, retry) {
+  return el(
+    "div",
+    { class: "storage-failure" },
+    el("p", { class: "field-error", role: "alert", text: errorText(failure) }),
+    el("button", { type: "button", class: "btn btn-secondary btn-sm", "data-storage": "retry", text: t("ui.retry"), onclick: retry }),
+  );
+}
+
+/**
  * Read everything and draw it again.
  * @param {Object} state - the card: `body`, `componentsBody`, `aborter` and `reload` (this function, for the blocks).
  * @returns {Promise<void>} resolves when drawn.
@@ -384,7 +399,8 @@ async function loadStorage(state) {
       throw failure;
     }
     clear(body);
-    body.append(el("p", { class: "field-error", role: "alert", text: errorText(failure) }));
+    body.append(failureBlock(failure, reload));
+    componentsBody?.replaceChildren(failureBlock(failure, reload));  // its tab shares the reads, so it says so too
     return;
   }
   const busy = Boolean(storage.busy);
