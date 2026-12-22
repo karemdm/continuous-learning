@@ -1,0 +1,1 @@
+- The threshold routes of an anomaly version have response models.
