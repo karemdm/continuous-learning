@@ -221,31 +221,63 @@ function fillPending(s) {
 }
 
 /**
+ * Read the pages of the list the filter and the scope match, one after the other, from the first.
+ * @param {Object} s - the state of the grid.
+ * @param {Function} visit - called with the images of each page; it returns true to stop reading.
+ * @returns {Promise<boolean>} false when the list changed or a request failed (what was read is not to be used).
+ */
+async function readMatching(s, visit) {
+  const mine = s.generation;
+  const extra = new URLSearchParams(Object.entries(s.scope).flatMap(([key, value]) => [value].flat().map((one) => [key, one]))).toString();
+  try {
+    for (let offset = 0; offset === 0 || offset < s.total; offset += IDS_PAGE) {
+      const path = `/api/projects/${s.projectId}/images?offset=${offset}&limit=${IDS_PAGE}&${filterQuery(s.filter)}${extra ? `&${extra}` : ""}`;
+      const data = await api(path, { quiet: true });
+      if (mine !== s.generation || s.signal.aborted) {
+        return false;
+      }
+      if (data.items.length === 0 || visit(data.items)) {
+        break;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/**
  * Read the ids of every image the filter and the scope match, not only the pages on screen.
  * @param {Object} s - the state of the grid.
  * @returns {Promise<string[]|null>} the ids in list order, or null when the list changed or a request failed
  *   (nothing is selected then).
  */
 export async function readMatchingIds(s) {
-  const mine = s.generation;
-  const extra = new URLSearchParams(Object.entries(s.scope).flatMap(([key, value]) => [value].flat().map((one) => [key, one]))).toString();
   const ids = [];
-  try {
-    for (let offset = 0; offset === 0 || offset < s.total; offset += IDS_PAGE) {
-      const path = `/api/projects/${s.projectId}/images?offset=${offset}&limit=${IDS_PAGE}&${filterQuery(s.filter)}${extra ? `&${extra}` : ""}`;
-      const data = await api(path, { quiet: true });
-      if (mine !== s.generation || s.signal.aborted) {
-        return null;
-      }
-      ids.push(...data.items.map((image) => image.id));
-      if (data.items.length === 0) {
-        break;
-      }
-    }
-  } catch {
-    return null;
+  const read = await readMatching(s, (items) => {
+    ids.push(...items.map((image) => image.id));
+    return false;
+  });
+  return read ? ids : null;
+}
+
+/**
+ * Give the selected images as the server describes them (class, flag, tags, reference), also the ones whose page
+ * is not read yet: the pages on screen are used as they are and the others are read from the server.
+ * @param {Object} s - the state of the grid.
+ * @returns {Promise<Array<Object>|null>} the images, or null when the list changed or a request failed.
+ */
+export async function readSelectedImages(s) {
+  const images = s.images.filter((image) => image && s.selected.has(image.id));
+  if (images.length >= s.selected.size) {
+    return images;
   }
-  return ids;
+  const have = new Set(images.map((image) => image.id));
+  const read = await readMatching(s, (items) => {
+    images.push(...items.filter((image) => s.selected.has(image.id) && !have.has(image.id)));
+    return images.length >= s.selected.size;
+  });
+  return read ? images : null;
 }
 
 /**

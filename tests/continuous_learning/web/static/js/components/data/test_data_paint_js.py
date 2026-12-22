@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
@@ -81,6 +82,31 @@ def test_select_all_shown_turns_into_clear_selection_when_every_shown_image_is_s
         [True, False, False, "clear", "ui.data.selection.clear"],  # it stays and clears
         [False, False, False, "shown", "ui.data.selection.select_all"],
         [False, False, True, "shown", "ui.data.selection.select_all"],
+    ]
+
+
+@needs_node
+def test_the_buttons_of_the_references_name_no_number_while_part_of_the_selection_is_not_read():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const labeled = { id: "i1", label: { class_id: "c1" }, boxes: 0, reference: null };
+        s.grid.selectedImages = () => [labeled];
+        s.info = { ...s.info, selected: 1 };
+        mod.paint(s);
+        const read = [text("selection-reserve-text"), hidden("selection-promote")];
+        s.info = { ...s.info, selected: 2000 };  // after "Select all": one image read, the rest not
+        mod.paint(s);
+        return [read, text("selection-reserve-text"), text("selection-promote-text"), hidden("selection-reserve"), hidden("selection-promote")];
+        """,
+    )
+    assert shown[0] == ["ui.reference.reserve.selection", True]
+    assert shown[1:] == [
+        "ui.reference.reserve.selection_any",
+        "ui.reference.promote.button_any",
+        False,
+        False,
     ]
 
 

@@ -147,13 +147,14 @@ def test_using_references_as_examples_reads_the_chips_and_the_review_counts_agai
         MODULE,
         PAGE
         + """
-        s.grid.selectedImages = () => [{ id: "i1", label: null, boxes: 0, reference: { seen: false } }];
+        s.grid.readSelected = async () => [{ id: "i1", label: null, boxes: 0, reference: { seen: false } }];
         globalThis.fetch = async (url, init = {}) => {
           requests.push({ url: String(url), method: init.method ?? "GET" });
           const data = String(url).endsWith("/labels/promote") ? { updated: ["i1"], boxes: 0 } : {};
           return { ok: true, status: 200, json: async () => data, headers: new Headers() };
         };
         click("selection-promote");
+        await settle();
         dialog().querySelector(".btn-primary").click();
         await settle();
         return { marks: asked("/marks"), summary: asked("/labels/summary"), names: calls.map((c) => c[0]) };

@@ -9,6 +9,7 @@ import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { sendInPieces } from "./selected-images.js";
 
 /** The most characters of a tag (the server says the same). */
 export const TAG_MAX = 40;
@@ -39,7 +40,7 @@ export async function listTags(projectId) {
  * @returns {Promise<string[]>} the ids that got it now.
  */
 export async function addTag(projectId, ids, tag) {
-  return (await api(`${tagsPath(projectId)}/add`, { method: "POST", body: { ids, tag }, quiet: true })).ids;
+  return sendInPieces(ids, async (piece) => (await api(`${tagsPath(projectId)}/add`, { method: "POST", body: { ids: piece, tag }, quiet: true })).ids);
 }
 
 /**
@@ -50,7 +51,7 @@ export async function addTag(projectId, ids, tag) {
  * @returns {Promise<string[]>} the ids that had it.
  */
 export async function removeTag(projectId, ids, tag) {
-  return (await api(`${tagsPath(projectId)}/remove`, { method: "POST", body: { ids, tag }, quiet: true })).ids;
+  return sendInPieces(ids, async (piece) => (await api(`${tagsPath(projectId)}/remove`, { method: "POST", body: { ids: piece, tag }, quiet: true })).ids);
 }
 
 /**

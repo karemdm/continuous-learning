@@ -169,12 +169,24 @@ function paintSelection(s) {
   q("#selection-remove").hidden = selected === 0;
   q("#selection-export").hidden = selected === 0;
   q("#selection-label").hidden = selected === 0 || SHAPE_TYPES.has(s.project.type);  // regions are labelled in Label, with no class for the whole image
-  const promotable = s.grid.selectedImages().filter(canPromote).length;
-  const reservable = s.grid.selectedImages().filter(canReserve).length;
-  q("#selection-reserve").hidden = reservable === 0;
-  q("#selection-reserve-text").textContent = t("ui.reference.reserve.selection", { count: reservable, images: formatNumber(reservable) });
-  q("#selection-promote").hidden = promotable === 0;
-  q("#selection-promote-text").textContent = t("ui.reference.promote.button", { count: promotable, images: formatNumber(promotable) });
+  paintReferenceButtons(s);
+}
+
+/**
+ * Write the two buttons of the reference images: how many of the selected images each one reaches. Pages not read
+ * yet (after "Select all") are not known, so the button then names no number and always shows.
+ * @param {Object} s - the state of the page.
+ */
+function paintReferenceButtons(s) {
+  const read = s.grid.selectedImages();
+  const unread = s.info.selected > read.length;
+  const promotable = read.filter(canPromote).length;
+  const reservable = read.filter(canReserve).length;
+  const { q } = s;
+  q("#selection-reserve").hidden = !unread && reservable === 0;
+  q("#selection-reserve-text").textContent = unread ? t("ui.reference.reserve.selection_any") : t("ui.reference.reserve.selection", { count: reservable, images: formatNumber(reservable) });
+  q("#selection-promote").hidden = !unread && promotable === 0;
+  q("#selection-promote-text").textContent = unread ? t("ui.reference.promote.button_any") : t("ui.reference.promote.button", { count: promotable, images: formatNumber(promotable) });
 }
 
 /**

@@ -11,6 +11,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
+import { sendInPieces } from "./selected-images.js";
 
 /** The most characters of a note (the server says the same). */
 export const FLAG_NOTE_MAX = 200;
@@ -26,7 +27,7 @@ export const NO_MARKS = Object.freeze({ flagged: false, checked: null, issues: f
  * @returns {Promise<string[]>} the ids flagged now or whose note changed.
  */
 export async function addFlag(projectId, ids, note) {
-  return (await api(`/api/projects/${projectId}/flags/add`, { method: "POST", body: { ids, note }, quiet: true })).ids;
+  return sendInPieces(ids, async (piece) => (await api(`/api/projects/${projectId}/flags/add`, { method: "POST", body: { ids: piece, note }, quiet: true })).ids);
 }
 
 /**
@@ -36,7 +37,7 @@ export async function addFlag(projectId, ids, note) {
  * @returns {Promise<string[]>} the ids that had a flag.
  */
 export async function removeFlag(projectId, ids) {
-  return (await api(`/api/projects/${projectId}/flags/remove`, { method: "POST", body: { ids }, quiet: true })).ids;
+  return sendInPieces(ids, async (piece) => (await api(`/api/projects/${projectId}/flags/remove`, { method: "POST", body: { ids: piece }, quiet: true })).ids);
 }
 
 /**

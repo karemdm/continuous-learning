@@ -22,7 +22,7 @@ def test_a_batch_label_clears_the_selection_so_the_next_batch_holds_only_what_is
         let selected = [{ id: "i1", name: "a.png", label: null }, { id: "i2", name: "b.png", label: null }];
         const steps = [];
         const grid = {
-          selectedImages: () => selected,
+          readSelected: async () => selected,
           setLabels: (ids, label) => steps.push(["labels", ids, label.class_id]),
           clearSelection: () => { steps.push(["clear"]); selected = []; },
         };
@@ -30,7 +30,7 @@ def test_a_batch_label_clears_the_selection_so_the_next_batch_holds_only_what_is
         await mod.startBatchLabel({ project: { id: "p1", type: "classification" }, classes, grid, onLabeled: (ids) => steps.push(["done", ids]) });
         document.querySelector("dialog .picker-option").click();
         await tick();
-        return { steps, posted: requests.at(-1), left: grid.selectedImages().length };
+        return { steps, posted: requests.at(-1), left: selected.length };
         """,
     )
     assert shown["steps"] == [["labels", ["i1", "i2"], "c1"], ["clear"], ["done", ["i1", "i2"]]]
