@@ -169,6 +169,7 @@ async function answer(s, image, action, classId) {
   s.suggestions.forget(image.id);
   s.openSuggestion = null;
   s.answered.set(image.id, { image, index: removed?.index ?? null, suggestion, action });
+  const writing = s.session.answer(image.id, action, classId, run);  // "Saving" belongs to this image, not the next
   if (removed?.wasCurrent) {
     openAt(s, removed.index);
   } else if (!removed && s.autoAdvance) {
@@ -176,7 +177,7 @@ async function answer(s, image, action, classId) {
   } else {
     paintCurrent(s);
   }
-  const outcome = await s.session.answer(image.id, action, classId, run);
+  const outcome = await writing;
   if (s.signal.aborted) {
     return;
   }
