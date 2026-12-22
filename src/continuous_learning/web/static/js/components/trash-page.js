@@ -13,6 +13,7 @@ import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { SHOWN_EVENT } from "./settings-sections.js";
+import { restoreFromTrash } from "./trash-restore.js";
 
 /**
  * Ask before deleting for good, then call the server; a refusal stays in the dialog.
@@ -54,25 +55,6 @@ async function sendDelete(send, error, done, reload) {
 }
 
 /**
- * Put a deleted project back in the list.
- * @param {{id: string, name: string}} item - the copy in the trash.
- * @param {Function} reload - read the list again.
- * @returns {Promise<void>} resolves when done.
- */
-async function restore(item, reload) {
-  try {
-    const project = await api(`/api/trash/${encodeURIComponent(item.id)}/restore`, { method: "POST", body: {}, quiet: true });
-    showToast(t("ui.trash.restored", { name: project.name }), { kind: "ok" });
-  } catch (failure) {
-    if (!(failure instanceof ApiError)) {
-      throw failure;
-    }
-    showToast(errorText(failure), { kind: "error" });
-  }
-  reload();
-}
-
-/**
  * Build the line of one deleted project.
  * @param {{id: string, name: string, deleted_at: string}} item - the copy in the trash.
  * @param {boolean} busy - whether a job runs (Delete for good stays off).
@@ -86,7 +68,7 @@ function trashRow(item, busy, reload) {
     "data-trash": "restore",
     "aria-label": t("ui.trash.restore_named", { name: item.name }),
     text: t("ui.trash.restore"),
-    onclick: () => restore(item, reload),
+    onclick: () => restoreFromTrash(item, reload),
   });
   const deleteButton = el("button", {
     type: "button",

@@ -432,33 +432,39 @@ class Projects:
                 self.forget(project_id)
             return target
 
-    def restore(self, source: Path, project_id: str) -> str:
+    def restore(self, source: Path, project_id: str, name: str | None = None) -> str:
         """Move a project folder from the trash back to the list, under its own id.
 
         Args:
             source: the folder in the trash.
             project_id: the id the folder had in the list.
+            name: the name to restore it under, or None for the name it had (a project whose file cannot be
+                read keeps its id as name).
 
         Returns:
             The name of the project (its id when its file cannot be read: it is listed as damaged then).
 
         Raises:
             ProjectInList: if a project with the id is in the list again.
-            NameTaken: if another project took its name meanwhile.
+            NameEmpty: if ``name`` is empty.
+            NameTooLong: if ``name`` is too long.
+            NameTaken: if another project has the name (its own, or ``name``).
             WriteFailed: if another program keeps the folder open.
         """
+        chosen = None if name is None else clean_name(name)
         with self._registry, self.lock(project_id):
             target = self.path_of(project_id)
             if target.exists():
                 raise ProjectInList(project_id)
             try:
-                name = from_json(read_json(source / PROJECT_FILE, FORMAT_VERSION, MIGRATIONS)).name
+                stored: str | None = from_json(
+                    read_json(source / PROJECT_FILE, FORMAT_VERSION, MIGRATIONS)
+                ).name
             except (DamagedFile, UnsupportedFormatVersion, KeyError, TypeError, ValueError, OSError):
-                name = None
-            if name is None:
-                name = project_id
-            else:
-                self._ensure_free(name, ignore=None)
+                stored = None
+            kept = project_id if stored is None else (chosen or stored)
+            if stored is not None:
+                self._ensure_free(kept, ignore=None)
             target.parent.mkdir(parents=True, exist_ok=True)
             try:
                 os.replace(source, target)
@@ -466,7 +472,9 @@ class Projects:
                 raise WriteFailed(source) from error
             finally:
                 self.forget(project_id)
-            return name
+            if stored is not None and kept != stored:
+                self.update(project_id, lambda project: replace(project, name=kept))
+            return kept
 
     def forget(self, project_id: str) -> None:
         """Drop the copy in memory of a project file, after its folder was written, moved or removed.

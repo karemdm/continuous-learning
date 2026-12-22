@@ -11,8 +11,15 @@ from fastapi import APIRouter, Request, Response, status
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core import project_trash
 from continuous_learning.web.api.deps import ImagesDep, SchedulerDep, workspace_root
+from continuous_learning.web.api.projects.projects_api import Strict
 
 router = APIRouter(prefix="/api/trash")
+
+
+class RestoreIn(Strict):
+    """The optional body of a restore."""
+
+    name: str | None = None
 
 
 @router.get("")
@@ -29,19 +36,21 @@ def list_trash(request: Request) -> JsonObject:
 
 
 @router.post("/{copy_id}/restore")
-def restore(copy_id: str, request: Request, images: ImagesDep) -> JsonObject:
-    """Put a deleted project back in the list, under its own id.
+def restore(copy_id: str, request: Request, images: ImagesDep, body: RestoreIn | None = None) -> JsonObject:
+    """Put a deleted project back in the list, under its own id and, by default, its own name.
 
     Args:
         copy_id: the copy in the trash.
         request: the request.
         images: the image store.
+        body: ``name``, the name to restore it under (for when another project took its name).
 
     Returns:
         ``{"id", "name"}`` of the project; 404 ``trash_copy_not_found``, 409 ``project_in_list`` or
-        ``name_taken``.
+        ``name_taken``; 422 ``name_empty`` or ``name_too_long``.
     """
-    return project_trash.restore(workspace_root(request), images, copy_id)
+    name = None if body is None else body.name
+    return project_trash.restore(workspace_root(request), images, copy_id, name)
 
 
 @router.delete("/{copy_id}", status_code=status.HTTP_204_NO_CONTENT)

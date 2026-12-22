@@ -55,6 +55,23 @@ export function freeNameRule(taken) {
 }
 
 /**
+ * Propose a name nobody uses: `<name> (2)`, `(3)`, ... (the name is cut to leave room for the number).
+ * @param {string} base - the name that is taken.
+ * @param {Set<string>} taken - the keys (`nameKey`) of the names in use.
+ * @returns {string} a name that fits `NAME_MAX` and is not in `taken`.
+ */
+export function suggestName(base, taken) {
+  const clean = base.normalize("NFC").trim();
+  for (let number = 2; ; number += 1) {
+    const suffix = ` (${number})`;
+    const name = [...clean].slice(0, NAME_MAX - suffix.length).join("").trimEnd() + suffix;
+    if (!taken.has(nameKey(name))) {
+      return name;
+    }
+  }
+}
+
+/**
  * Check a description as the server does: trimmed, at most `DESCRIPTION_MAX` characters.
  * @param {string} text - the description as typed.
  * @returns {{code: string, params: Object}|null} the problem, or null when the description is fine.
