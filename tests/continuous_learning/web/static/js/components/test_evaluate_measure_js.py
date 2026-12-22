@@ -188,3 +188,17 @@ def test_the_intervals_are_drawn_among_images_when_no_image_was_grouped_with_ano
         """,
     )
     assert shown == ["ui.evaluate.measure.how_images", "ui.evaluate.measure.how"]
+
+
+@needs_node
+def test_a_multi_label_measure_is_drawn_with_plain_scores_and_no_matrix():
+    shown = dom_run(
+        MODULE,
+        """
+        const item = { class: "c1", n: 3, enough: false, recall: 0.5, precision: 1, f1: 0.67, ap: 0.8 };
+        const measure = { multi_label: true, status: "not_enough_data", n: 8, floor: 10, classes: [item] };
+        const drawn = mod.drawMeasure({ measure }, [], { mode: "count" }, () => {});
+        return [drawn.textContent.includes("NaN"), drawn.querySelectorAll("table.matrix").length, drawn.querySelectorAll("tbody tr").length];
+        """,
+    )
+    assert shown == [False, 0, 1]

@@ -1,0 +1,1 @@
+- Evaluate shows the scores of a multi-label version: recall, precision, F1, AP and the threshold of each class, and micro-F1, macro-F1, mAP, exact match and Hamming loss once every class has enough images kept to measure.
