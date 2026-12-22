@@ -1,0 +1,1 @@
+- Intervals read "low–high" the same way on Evaluate, Runs and Compare, and the Likely counts of Evaluate and the suggestion counts are two sentences instead of one.

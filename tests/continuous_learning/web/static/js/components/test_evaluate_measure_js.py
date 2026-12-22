@@ -169,6 +169,23 @@ def test_the_table_per_class_shows_recall_precision_and_f1_and_a_dash_for_a_clas
 
 
 @needs_node
+def test_the_likely_counts_of_the_measure_and_the_suggestions_are_two_sentences():
+    shown = dom_run(
+        MODULE,
+        """
+        const range = { value: 0.8, low: 0.7, high: 0.9 };
+        const classes = [{ id: "a", name: "Cat", color: "#000000" }, { id: "b", name: "Dog", color: "#ffffff" }];
+        const measure = { status: "measured", n: 40, floor: 10, macro_f1: range, accuracy: range, balanced_accuracy: range,
+          likely: { n: 0 }, dont_know: { n: 40 }, classes: [], confusion: { classes: ["a", "b"], counts: [[18, 2], [4, 16]] } };
+        const suggested = { n: 3, likely: 0, uncertain: 0, dont_know: 3 };
+        const drawn = mod.drawMeasure({ measure, suggested }, classes, { mode: "counts" }, () => {});
+        return drawn.querySelectorAll("p.muted").map((p) => p.textContent);
+        """,
+    )
+    assert shown[1:3] == ["ui.evaluate.measure.no_likely", "ui.models.runs.levels"]
+
+
+@needs_node
 def test_a_version_measured_before_the_images_kept_now_asks_to_learn_again():
     expression = (
         "[evaluateNext({status: 'not_enough_data', shown: 1, current: 1, measured: 0, newer: true}),"

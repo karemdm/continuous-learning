@@ -68,7 +68,7 @@ def test_a_number_is_written_with_its_interval_and_a_missing_one_with_a_dash():
     names = "rangeText, signedRange, measureStatus, classesBelowFloor"
     ranged, dash, signed, status, none, below = node_json(("shell", "measure.js"), names, expression)
     assert ranged == "0.91 (0.86–0.94)" and dash == "–"
-    assert signed == "+0.04 (−0.01 / +0.07)"
+    assert signed == "+0.04 (−0.01–+0.07)"
     assert status == "measured" and none == "none" and below == ["a"]
 
 
