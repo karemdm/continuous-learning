@@ -147,6 +147,24 @@ return { answer, label: s.queue.items[0].label, summary: s.summary, open: s.open
 
 
 @needs_node
+def test_an_answer_is_sent_before_the_next_image_opens():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.autoAdvance = true;
+s.openSuggestion = suggest();
+mod.accept(s);
+await tick();
+await tick();
+return calls.map((c) => c[0]).filter((name) => name === "session.answer" || name === "queue.move");
+""",
+    )
+
+    assert shown == ["session.answer", "queue.move"]
+
+
+@needs_node
 def test_reject_sends_the_answer_without_a_class_and_names_the_rejected_one():
     shown = dom_run(
         MODULE,
