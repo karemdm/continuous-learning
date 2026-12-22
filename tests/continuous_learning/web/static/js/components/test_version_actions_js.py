@@ -144,7 +144,9 @@ def test_install_and_export_installs_the_onnx_component_then_exports_again():
     install = ["POST", "/api/ml/install-extra", {"extra": "onnx", "consent": True}]
     assert shown["sent"][1] == install and shown["sent"][2][1].endswith("/models/2/export")
     assert shown["offer"] is False
-    assert shown["status"].startswith(ENGLISH["ui.models.export.done"].replace("{model}", "2")[:20])
+    assert shown["status"].startswith(
+        ENGLISH["ui.models.export.done"].split("{folder}")[0].replace("{model}", "2")
+    )
 
 
 def test_the_export_messages_name_what_is_missing_and_the_folder():

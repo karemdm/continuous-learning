@@ -160,7 +160,7 @@ export function openArchiveExportDialog(project, onStarted) {
   weights.input.addEventListener("change", () => paintLicences(s));
   weights.element.append(list);
   const body = el("div", { class: "form" }, el("p", { text: t("ui.archive.export.intro", { name: project.name }) }), field.element, images.element, weights.element);
-  openDialog({ title: t("ui.archive.export.title"), body, initialFocus: "#archive-folder", actions: [{ label: t("ui.archive.export.start"), kind: "primary", onClick: () => startExport(s) }] });
+  openDialog({ title: t("ui.archive.export.title"), body, initialFocus: "#archive-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: () => startExport(s) }] });
   api(`/api/projects/${project.id}/archive/weights`, { quiet: true }).then((answer) => takeVersions(s, answer.versions), () => takeVersions(s, []));
 }
 
