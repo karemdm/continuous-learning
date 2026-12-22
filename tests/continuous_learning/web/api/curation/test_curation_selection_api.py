@@ -49,6 +49,15 @@ def test_the_selection_gives_a_page_and_what_it_holds_with_the_references_blind(
     assert ids[0] not in client.post(url, json={"ids": ids[:2]}).json()["ids"]
 
 
+def test_the_ids_of_a_selection_stop_at_what_the_action_routes_accept(client, pid, ids, monkeypatch):
+    url = f"/api/projects/{pid}/curation/selection"
+    whole = client.post(url, json={"ids": ids}).json()
+    assert len(whole["ids"]) == 5 and whole["complete"] is True
+    monkeypatch.setattr("continuous_learning.web.api.curation.curation_selection_api.REMOVE_MAX", 3)
+    cut = client.post(url, json={"ids": ids}).json()
+    assert (len(cut["ids"]), cut["total"], cut["complete"]) == (3, 5, False)
+
+
 def test_a_cluster_selection_follows_the_map_and_the_task_scope(client, pid, ids):
     vectors = np.eye(5, dtype=np.float32)
     EmbeddingStore(client.app.state.workspace.root, "fp1").add(ids, vectors)

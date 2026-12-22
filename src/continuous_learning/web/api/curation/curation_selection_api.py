@@ -42,10 +42,11 @@ class SelectionIn(Strict):
 
 
 class SelectionOut(ImageListOut):
-    """A page of the selection, what it holds and every id in it (to act on the whole selection)."""
+    """A page of the selection, what it holds and its ids (at most what the action routes accept)."""
 
     summary: JsonObject
     ids: list[str]
+    complete: bool = True
 
 
 class ReviewIn(Strict):
@@ -80,8 +81,9 @@ def read_selection(
     Returns:
         A page of images in the shape of ``GET .../images`` (``total`` is the size of the selection), its
         ``summary`` (``count``, ``taught``, ``measure``, ``unlabeled``, ``classes``, ``suggested``,
-        ``tasks``) and every ``ids`` in it; 422 ``invalid_request`` unless exactly one of ``ids``,
-        ``cluster`` and ``regions`` is given; 404 ``region_not_found``.
+        ``tasks``) and its ``ids`` (see below); 422 ``invalid_request`` unless exactly one of ``ids``,
+        ``cluster`` and ``regions`` is given; 404 ``region_not_found``. ``ids`` stops at the most the action
+        routes accept; ``complete`` is false when the selection holds more (the rest is read by ``offset``).
     """
     kind = body.annotation_type or default_type(images.projects.get(project_id))
     ids = selected_ids(images, tasks, project_id, kind, body.ids, body.cluster, body.task, body.regions)
@@ -93,7 +95,13 @@ def read_selection(
     page = everything[body.offset : body.offset + body.limit]
     items = listed_items(tasks, project_id, page, False, False, {}, annotation_type=kind)
     return SelectionOut(
-        total=len(everything), offset=body.offset, limit=body.limit, items=items, summary=summary, ids=ids
+        total=len(everything),
+        offset=body.offset,
+        limit=body.limit,
+        items=items,
+        summary=summary,
+        ids=ids[:REMOVE_MAX],
+        complete=len(ids) <= REMOVE_MAX,
     )
 
 
