@@ -82,6 +82,8 @@ export async function openPage(s) {
   if (wanted !== null) {
     s.scope = { task: wanted, job: null };
     s.tab = "images";
+  }
+  if (s.scope.task !== null) {  // asked by the Tasks panel, a link or a reload
     s.taskPanel.setViewing(s.scope);
     s.scopeBar.set(s.scope);
     s.grid.setScope(gridScope(s, s.scope));

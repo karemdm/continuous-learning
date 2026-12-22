@@ -101,6 +101,25 @@ def test_the_open_tab_is_written_in_the_address_and_images_leaves_it_out():
     assert hashes[1] == "#/p/p0001/data"
 
 
+@needs_node
+def test_the_task_and_job_shown_are_written_in_the_address_and_read_back():
+    shown = node_json(
+        ("components", "data", "data-state.js"),
+        "routeWithScope, scopeFromRoute, tabFromRoute",
+        '[routeWithScope("#/p/p0001/data?class=c001", { task: 2, job: 3 }),'
+        ' routeWithScope("#/p/p0001/data?task=2&job=3", { task: null, job: null }),'
+        ' scopeFromRoute("#/p/p0001/data?task=2&job=3"), scopeFromRoute("#/p/p0001/data?job=3"),'
+        ' scopeFromRoute("#/p/p0001/data?task=x"), scopeFromRoute("#/p/p0001/data?task=4"),'
+        ' tabFromRoute("#/p/p0001/data?task=4", "tasks", true),'
+        ' tabFromRoute("#/p/p0001/data?task=4&tab=tasks", "", true)]',
+    )
+    assert "class=c001" in shown[0] and "task=2" in shown[0] and "job=3" in shown[0]
+    assert shown[1] == "#/p/p0001/data"
+    nothing = {"task": None, "job": None}
+    assert shown[2:6] == [{"task": 2, "job": 3}, nothing, nothing, {"task": 4, "job": None}]
+    assert shown[6:] == ["images", "tasks"]
+
+
 def test_data_shows_tasks_then_images_then_curation():
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     assert (

@@ -18,7 +18,7 @@ import { paintActiveFilters } from "./data-chips.js";
 import { clearMarks } from "./data-flags.js";
 import { applyReview, openLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
-import { FILTER_SEGMENTS, PHONE, routeWithTab } from "./data-state.js";
+import { FILTER_SEGMENTS, PHONE, routeWithScope, routeWithTab } from "./data-state.js";
 import { clearTags } from "./data-tags.js";
 import { paintEmptyTrash } from "./data-trash.js";
 import { paintViews } from "./data-views.js";
@@ -34,7 +34,8 @@ export function onGridChange(s, next) {
 }
 
 /**
- * Keep the open tab in the address, so a link or a reload opens the same tab (replaced, not a step of the history).
+ * Keep the open tab and the task or job shown in the address, so a link or a reload opens the same view (replaced,
+ * not a step of the history).
  * Nothing is written once the person has left the page.
  * @param {Object} s - the state of the page.
  */
@@ -43,7 +44,7 @@ function placeTab(s) {
   if (s.signal.aborted || hash.split("?")[0] !== `#/p/${s.project.id}/data`) {
     return;
   }
-  const wanted = routeWithTab(hash, s.tab);
+  const wanted = routeWithScope(routeWithTab(hash, s.tab), s.scope);
   if (wanted !== hash) {
     window.history.replaceState(null, "", wanted);
   }
