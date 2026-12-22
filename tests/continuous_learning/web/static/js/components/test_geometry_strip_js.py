@@ -132,6 +132,7 @@ def test_a_very_small_object_reads_under_its_limit():
     assert shown == ["0.046%", "0.0499%", "0.03%", "0.05%"]
 
 
+@needs_node
 def test_an_ignored_issue_can_be_shown_again_from_the_strip():
     shown = dom_run(
         MODULE,
