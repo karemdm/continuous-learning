@@ -32,7 +32,8 @@ class ProgressOut(BaseModel):
 class JobOut(BaseModel):
     """A job. ``error_code`` and ``error_params`` are translated by the interface (``error.<code>``).
 
-    A value of ``error_params`` given per language (``{"pt": ..., "en": ...}``, the name of a component) is
+    A value of ``error_params`` is any JSON value (``core.errors.Params``): a text, an int, a decimal,
+    or one given per language (``{"pt": ..., "en": ...}``, the name of a component), which is
     shown in the language of the reader.
 
     ``device`` is the device a heavy job runs on (its lane), null for a light job. ``resumed`` counts the
@@ -57,7 +58,7 @@ class JobOut(BaseModel):
     params: dict[str, str | int]
     result: dict[str, Any] | None
     error_code: str | None
-    error_params: dict[str, str | int | dict[str, str]]
+    error_params: dict[str, Any]
     device: str | None
     resumed: int = 0
     cancel_requested: bool = False
