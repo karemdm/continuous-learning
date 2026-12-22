@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
@@ -89,6 +90,44 @@ def test_health_offers_to_run_when_it_has_not_run_and_lists_findings_after():
     assert shown["rows"] == ["a.png"]
     assert shown["detail"].endswith(("4.2", "4.3"))
     assert shown["sliders"] == 1
+
+
+@needs_node
+def test_a_health_tile_selects_every_image_under_its_limits_from_the_server_not_only_the_rows_read():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const asked = [];
+        let complete = true;
+        globalThis.fetch = async (url) => {
+          const query = new URL(String(url), "http://x").searchParams;
+          asked.push([query.get("tile"), query.get("ids"), query.get("limit")]);
+          const json = async () => ({ rows: [], rows_total: 367, ids: ["a", "b", "c"], ids_complete: complete });
+          return { ok: true, status: 200, json, headers: new Headers() };
+        };
+        const region = document.createElement("div");
+        region.id = "toasts";
+        document.body.append(region);
+        const health = { ready: true, counts: { blurry: 367 } };
+        const rows = [{ id: "a", name: "a.png", task: 1, issue: "blurry", measures: { sharpness: 4.25 } }];
+        const healthList = { tile: "blurry", health, rows, total: 367, failed: false };
+        const body = mod.drawHealth(state({ health }, { healthList, project: { id: "p1" }, task: null }), "blurry", act);
+        const all = body.querySelector(".cur-rows").previousSibling;
+        all.click();
+        await tick();
+        complete = false;
+        all.click();
+        await tick();
+        return { label: all.textContent, asked, calls, toast: region.textContent };
+        """,
+    )
+    assert shown["label"] == "ui.curation.select_all"
+    assert shown["asked"] == [["blurry", "true", "1"], ["blurry", "true", "1"]]
+    assert shown["calls"][-2:] == [["select", ["a", "b", "c"]], ["select", ["a", "b", "c"]]]
+    assert (
+        "ui.curation.select_all_capped" in shown["toast"]
+    )  # said only when the tile holds more than one action takes
 
 
 @needs_node
