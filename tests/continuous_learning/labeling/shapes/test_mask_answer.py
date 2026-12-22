@@ -76,10 +76,10 @@ def test_an_edited_mask_becomes_a_polygon_of_the_edit_and_keeps_the_original_in_
 
 
 def test_a_part_too_complex_for_a_polygon_stays_a_mask_with_its_own_file():
-    sieve = np.ones((150, 150), dtype=bool)
-    for top in range(2, 148, 4):
-        for left in range(2, 148, 4):
-            sieve[top : top + 2, left : left + 2] = False  # over 500 holes
+    sieve = np.ones((100, 100), dtype=bool)
+    for top in range(2, 98, 4):
+        for left in range(2, 98, 4):
+            sieve[top : top + 2, left : left + 2] = False  # 576 holes, over the 500 allowed
     assert polygons_of(sieve) is None
     result = answer(block(suggestion(1)), ReviewOp("s1", "correct", mask=sieve), load=lambda item: sieve)
     (made,) = result.block.objects
