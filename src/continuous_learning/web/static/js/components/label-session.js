@@ -423,7 +423,8 @@ async function redoLast(state) {
   }
   if (next.review) {
     const outcome = await answerSuggestion(state, next.imageId, next.action, next.classId ?? null, null);
-    return { ...outcome, imageId: next.imageId, classId: outcome.label?.classId ?? null, review: true };
+    const oneClass = next.action === "reject" && Boolean(next.classId);  // one class of a set: the suggestion stays
+    return { ...outcome, imageId: next.imageId, classId: outcome.label?.classId ?? null, review: true, oneClass };
   }
   return { ...(await writeLabel(state, next.imageId, next.after, true, next.source)), imageId: next.imageId, classId: next.after };
 }

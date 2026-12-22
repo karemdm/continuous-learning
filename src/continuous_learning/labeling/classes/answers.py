@@ -39,6 +39,7 @@ from continuous_learning.labeling.classes.review import (
     REJECT,
     UNDO,
     ReviewOp,
+    apply_rejections,
 )
 from continuous_learning.labeling.shapes.answers import ShapeAnswers
 from continuous_learning.labeling.shapes.mask_review import (
@@ -46,6 +47,9 @@ from continuous_learning.labeling.shapes.mask_review import (
 )
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
+
+SUGGESTED = "suggested"
+"""Key of a rejection of one class of a multi-label suggestion: the class the suggestion named then."""
 
 
 class ClassAnswers(BoxAnswers, ShapeAnswers):
@@ -134,17 +138,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
                 )
             stamp = utc_now()
             if op.action == REJECT:
-                if guess.get("level") == DONT_KNOW:
-                    raise NoSuggestion(image_id)  # nothing was offered, so there is nothing to reject
-                changed = replace(
-                    current,
-                    rev=current.rev + 1,
-                    suggestions=current.suggestions[1:],
-                    rejected_suggestions=(*current.rejected_suggestions, {**guess, "rejected_at": stamp})[
-                        -HISTORY_MAX:
-                    ],
-                    updated=stamp_of(HUMAN, stamp, REJECT),
-                )
+                changed = _rejected(project, annotation_type, current, guess, op, stamp)
             else:
                 changed = self._answered(project, annotation_type, current, guess, op, batch, stamp)
             self._store(project_id, stored.with_record(changed), annotation_type)
@@ -203,10 +197,13 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             elif via == REJECT and current.rejected_suggestions:
                 back = dict(current.rejected_suggestions[-1])
                 back.pop("rejected_at", None)
+                one = SUGGESTED in back  # one class of a set: the whole suggestion as it was comes back
+                if one:
+                    back["class"] = back.pop(SUGGESTED)
                 changed = replace(
                     current,
                     rev=current.rev + 1,
-                    suggestions=current.suggestions or (back,),
+                    suggestions=(back, *current.suggestions[1:]) if one else current.suggestions or (back,),
                     rejected_suggestions=current.rejected_suggestions[:-1],
                     updated=updated,
                 )
@@ -349,3 +346,54 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             updated=stamp_of(source, stamp, op.action),
             reference=self._after_label(current.reference, via, stamp),
         )
+
+
+def _rejected(
+    project: Project,
+    annotation_type: str,
+    current: LabelRecord,
+    guess: JsonObject,
+    op: ReviewOp,
+    stamp: str,
+) -> LabelRecord:
+    """Build the label of a rejected suggestion (the caller holds the lock and stores it).
+
+    Without ``class_id`` the whole suggestion goes to ``rejected_suggestions`` and the image is to label
+    again. With ``class_id`` (several classes per image) only that class of the suggested set is rejected:
+    the suggestion stays, without the class (``review.apply_rejections``), and the rejection keeps the
+    suggestion as it was (its class under ``SUGGESTED``), so Undo gives it back whole.
+
+    Args:
+        project: the project.
+        annotation_type: the annotation type.
+        current: the label before the answer (no class, a live suggestion).
+        guess: the live suggestion.
+        op: the answer (``reject``).
+        stamp: the time of the write.
+
+    Returns:
+        The label after the rejection.
+
+    Raises:
+        NoSuggestion: if the suggestion is "Don't know" (nothing was offered, so there is nothing to reject).
+        InvalidRequest: if ``class_id`` is given outside a multi-label classification type, or names a class
+            the suggested set does not hold.
+    """
+    if guess.get("level") == DONT_KNOW:
+        raise NoSuggestion(current.image_id)
+    entry: JsonObject = {**guess, "rejected_at": stamp}
+    suggestions = current.suggestions[1:]
+    if op.class_id is not None:
+        several = {item.get("class") for item in guess.get("classes", []) if isinstance(item, dict)}
+        if annotation_type != CLASSIFICATION or not project.multi_label or op.class_id not in several:
+            raise InvalidRequest("class_id")
+        entry = {**entry, "class": op.class_id, SUGGESTED: guess.get("class")}
+        shown = apply_rejections(guess, (*guess.get("rejected", ()), op.class_id))
+        suggestions = (shown, *suggestions)
+    return replace(
+        current,
+        rev=current.rev + 1,
+        suggestions=suggestions,
+        rejected_suggestions=(*current.rejected_suggestions, entry)[-HISTORY_MAX:],
+        updated=stamp_of(HUMAN, stamp, REJECT),
+    )

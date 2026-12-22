@@ -20,7 +20,7 @@ import { classSwatch } from "../class-chip.js";
 import { noneChip } from "../class-set.js";
 import { DONT_KNOW, personChip, rejectedNote, suggestionChip, suggestionText } from "../provenance-chip.js";
 import { emptyList } from "../review-empty.js";
-import { accept, otherSide, reject, sendToLabel } from "./label-answer.js";
+import { accept, otherSide, reject, rejectClass, sendToLabel } from "./label-answer.js";
 import { isChecking, paintCheck, showCheckEnd } from "../label-check.js";
 import { paintNone, setOf } from "./label-multi.js";
 import { goToJob, loadSuggestion, openSearch } from "./label-nav.js";
@@ -184,7 +184,7 @@ export function paintCurrent(s) {
     holder.replaceChildren(
       ...held,
       ...(guess
-        ? [strip(s, guess, guessed), answerButtons(s, guessed), rejectedLine(s, guess, guessed)].filter(Boolean)
+        ? [strip(s, guess, guessed), answerButtons(s, guessed), setDrops(s, guess), rejectedLine(s, guess, guessed)].filter(Boolean)
         : held.length > 0 ? [] : [el("span", { class: "current-state", text: t(s.project.type === ANOMALY ? "ui.label.current.none_anomaly" : "ui.label.current.none") })]),
     );
     return;
@@ -251,6 +251,31 @@ function showSet(chip, shown, level) {
   const said = suggestionText({ name: names }, level);
   chip.title = said;
   chip.setAttribute("aria-label", said);
+}
+
+/**
+ * Build the buttons that take one class out of a suggested set ("Not Tree"), when it suggests two classes or more.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} guess - the suggestion on screen.
+ * @returns {HTMLElement|null} the group, or null for one class per image, a set of one class or "None of these".
+ */
+function setDrops(s, guess) {
+  const items = s.multi && Array.isArray(guess.classes) && guess.level !== DONT_KNOW
+    ? guess.classes.map((row) => s.byId.get(row.class_id)).filter(Boolean)
+    : [];
+  if (items.length < 2) {
+    return null;
+  }
+  return el(
+    "span",
+    { class: "suggest-drops", role: "group", "aria-label": t("ui.review.not_classes") },
+    ...items.map((item) => el(
+      "button",
+      { type: "button", class: "btn btn-ghost btn-sm suggest-drop", title: t("ui.review.not_class_title", { name: item.name }), onclick: () => rejectClass(s, item.id) },
+      el("span", { class: "suggest-drop-icon", "aria-hidden": "true" }, icon("close")),
+      el("span", { text: t("ui.review.not_class", { name: item.name }) }),
+    )),
+  );
 }
 
 /**

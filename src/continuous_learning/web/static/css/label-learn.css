@@ -279,6 +279,12 @@
 .data-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .legend-fold .provenance-legend { position: absolute; inset-block-start: calc(100% + var(--space-1)); inset-inline-end: 0; z-index: 5; min-inline-size: 16rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--elev-2, none); }
 .answer-buttons { display: inline-flex; flex-wrap: wrap; gap: var(--space-1_5); margin-inline-start: var(--space-2); }
+/* "Not Tree" under a suggested set: one class leaves the suggestion, the others stay to accept */
+.suggest-drops { display: inline-flex; gap: var(--space-1); min-inline-size: 0; overflow-x: auto; scrollbar-width: none; }
+.label-current > .suggest-drops { flex: 0 1 auto; }
+.suggest-drop { flex: none; gap: var(--space-1); white-space: nowrap; }
+/* the class picker beside the image already adds a class to the set: the room goes to "Not Tree" */
+.label-current:has(.suggest-drops) .answer-pick { display: none; }
 /* Correct on a suggested mask or region: the brush, the eraser, the size and the way back; the hint of the
    keys moves to the tooltip of the group so the strip keeps its one line */
 .fix-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1_5); margin-inline-start: var(--space-2); min-inline-size: 0; }

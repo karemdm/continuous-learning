@@ -129,6 +129,40 @@ export function sendToLabel(s) {
 }
 
 /**
+ * Take one class out of the suggested set on screen (several classes per image): the suggestion stays without it,
+ * the next learning skips it on this image, and Undo gives the set back.
+ * @param {Object} s - the state of the editor.
+ * @param {string} classId - the class to take out.
+ * @returns {Promise<void>} resolves when the suggestion is drawn again.
+ */
+export async function rejectClass(s, classId) {
+  if (!s.multi || !canReject(s)) {
+    return;
+  }
+  const image = s.queue.current();
+  const outcome = await s.session.answer(image.id, "reject", classId, s.openSuggestion.run ?? null);
+  if (s.signal.aborted) {
+    return;
+  }
+  if (outcome.status === "changed") {
+    changedUnder(s, image, "reject", outcome.model);
+    return;
+  }
+  if (outcome.status !== "ok") {
+    const failed = outcome.status === "conflict" ? t("ui.label.undo.conflict") : t("ui.review.not_saved");
+    showToast(failed, { kind: "error", plain: true });
+    return;
+  }
+  s.suggestions.forget(image.id);
+  if (s.queue.current()?.id === image.id) {
+    await loadSuggestion(s, image);
+  }
+  const name = s.byId.get(classId)?.name ?? classId;
+  showToast(t("ui.review.rejected_one", { name }), { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s), timeout: 6000 });
+  scheduleSummary(s);
+}
+
+/**
  * Say what an answer did, with Undo (U or Ctrl+Z).
  * @param {Object} s - the state of the editor.
  * @param {"accept"|"correct"|"reject"} action - the answer.
@@ -477,7 +511,7 @@ export async function undo(s) {
       const reference = back.image.reference && back.action !== "reject" ? { ...back.image.reference, seen: true } : back.image.reference;
       s.queue.select(s.queue.restore({ ...back.image, label: null, suggestion: back.suggestion, reference }, back.index ?? 0));
     } else {
-      s.queue.update(outcome.imageId, { label: null, suggestion: back?.suggestion ?? null });
+      s.queue.update(outcome.imageId, { label: null, ...(back ? { suggestion: back.suggestion } : {}) });  // one class taken out: no answer kept
       goTo(s, outcome.imageId);
       if (s.queue.current()?.id === outcome.imageId) {
         showImage(s, s.queue.index(), s.queue.current());
@@ -541,11 +575,11 @@ export async function redo(s) {
  * Show a change made again: in "Suggestions to review" an image that left the list when it was answered leaves it
  * again, elsewhere its label and suggestion are drawn as the answer left them.
  * @param {Object} s - the state of the editor.
- * @param {Object} outcome - the outcome of the redo (`imageId`, `label`, `before` and `review`).
+ * @param {Object} outcome - the outcome of the redo (`imageId`, `label`, `before`, `review` and `oneClass`).
  */
 function redone(s, outcome) {
   const { imageId, label } = outcome;
-  const leaves = s.filter.kind === "review" && (outcome.review || outcome.before === null);
+  const leaves = s.filter.kind === "review" && !outcome.oneClass && (outcome.review || outcome.before === null);
   if (leaves && s.queue.indexOfId(imageId) !== -1) {
     const removed = s.queue.remove(imageId);
     s.answered.set(imageId, { image: removed.image, index: removed.index, suggestion: removed.image.suggestion ?? null });
@@ -557,6 +591,8 @@ function redone(s, outcome) {
   }
   if (outcome.review) {
     s.suggestions.forget(imageId);
+  }
+  if (outcome.review && !outcome.oneClass) {
     s.queue.update(imageId, { suggestion: null });
   }
   s.queue.setLabel(imageId, label.classId === null ? null : { class_id: label.classId, source: label.source ?? "human", rev: label.rev });

@@ -73,6 +73,40 @@ def test_an_answer_to_a_suggestion_a_newer_run_replaced_writes_nothing(labels, p
     )  # no run: no check
 
 
+def test_one_class_of_a_multi_label_suggestion_is_rejected_and_undo_gives_the_set_back(
+    projects, classes, labels
+):
+    pid = projects.create("Scenes", multi_label=True).id
+    for name in ("Sky", "Tree", "Car"):
+        classes.add(pid, name)
+    first = fake_images(projects, pid, 1)[0]
+    top = [{"class": "c001", "score": 0.9}, {"class": "c002", "score": 0.8}, {"class": "c003", "score": 0.1}]
+    sets = [{"class": "c001", "score": 0.9}, {"class": "c002", "score": 0.8}]
+    labels.suggest_many(pid, [(first, {**guess("c001"), "top": top, "classes": sets})])
+    with pytest.raises(InvalidRequest):
+        labels.review(pid, first, 0, [ReviewOp("s1", "reject", "c003")])  # not in the suggested set
+    rejected = labels.review(pid, first, 0, [ReviewOp("s1", "reject", "c002")])
+    shown = rejected.suggestions[0]
+    assert [item["class"] for item in shown["classes"]] == ["c001"]
+    assert (shown["class"], shown["level"], shown["rejected"]) == ("c001", "uncertain", ["c002"])
+    assert rejected.rejected_suggestions[0]["class"] == "c002" and rejected.class_label is None
+    assert labels._index(pid).entries[first].rejected == ("c002",)
+    undone = labels.undo_review(pid, first, rejected.rev)
+    back = undone.suggestions[0]
+    assert (back["class"], back["level"], len(back["classes"]), undone.rejected_suggestions) == (
+        "c001",
+        "likely",
+        2,
+        (),
+    )
+
+
+def test_a_class_is_rejected_alone_only_with_several_classes_per_image(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c002"))])
+    with pytest.raises(InvalidRequest):
+        labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject", "c002")])
+
+
 def test_the_index_keeps_the_rejected_classes_until_undo_or_the_label_takes_one(labels, pid, ids):
     labels.suggest_many(pid, [(ids[0], guess("c002"))])
     rejected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")])
