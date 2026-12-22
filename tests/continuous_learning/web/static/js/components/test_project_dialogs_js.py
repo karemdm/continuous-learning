@@ -134,7 +134,11 @@ def test_the_new_project_dialog_offers_several_classes_per_image_with_classifica
     )
     assert shown["hidden"] == [True, False]
     assert shown["sent"] == [
-        ["POST", "/api/projects", {"name": "Scenes", "description": "", "types": ["classification"], "multi_label": True}]
+        [
+            "POST",
+            "/api/projects",
+            {"name": "Scenes", "description": "", "types": ["classification"], "multi_label": True},
+        ]
     ]
 
 
