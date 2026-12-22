@@ -1,0 +1,1 @@
+- Fine-tuning a classification model has a second action next to Cancel, "Stop and keep the best epoch": once an epoch was checked it ends the training there and makes a version from the best epoch so far (measured like any version), instead of throwing the trained epochs away. Cancel still makes nothing.

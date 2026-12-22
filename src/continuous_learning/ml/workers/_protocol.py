@@ -41,6 +41,7 @@ MESSAGE_TYPES: tuple[str, ...] = (
 )
 
 CANCEL_FILE = "cancel"  # created in the run folder to ask the worker to stop
+STOP_FILE = "stop"  # created in the run folder to ask a training to stop and keep its best epoch
 
 PROGRESS_INTERVAL = 0.5  # seconds between two progress lines (the first and the last always go)
 
@@ -85,12 +86,16 @@ class Session:
         job: the job id written in every line.
         out: where the lines go (stdout).
         cancel_file: the file whose existence asks the worker to stop; None never asks.
+        stop_file: the file whose existence asks a training to stop and keep what it has; None never asks.
     """
 
-    def __init__(self, job: str, out: TextIO, cancel_file: str | None = None) -> None:
+    def __init__(
+        self, job: str, out: TextIO, cancel_file: str | None = None, stop_file: str | None = None
+    ) -> None:
         self.job = job
         self._out = out
         self._cancel_file = cancel_file
+        self._stop_file = stop_file
         self._lock = threading.Lock()
         self._cancel = threading.Event()
         self._last_progress = 0.0
@@ -207,17 +212,26 @@ class Session:
             self._cancel.set()
         return self._cancel.is_set()
 
+    def stopping(self) -> bool:
+        """Tell whether a training should end now: the server asked to cancel it or to stop and keep its best.
+
+        Returns:
+            True once the cancel file or the stop file exists.
+        """
+        return self.cancelled() or bool(self._stop_file and os.path.exists(self._stop_file))
+
     def request_cancel(self) -> None:
         """Mark the session as cancelled from inside the worker."""
         self._cancel.set()
 
 
-def stdout_session(job: str, cancel_file: str | None) -> Session:
+def stdout_session(job: str, cancel_file: str | None, stop_file: str | None = None) -> Session:
     """Open the session of a worker process on its stdout.
 
     Args:
         job: the job id.
         cancel_file: the file that asks the worker to stop, from the spec.
+        stop_file: the file that asks a training to stop and keep its best epoch, from the spec.
 
     Returns:
         The session.
@@ -225,7 +239,7 @@ def stdout_session(job: str, cancel_file: str | None) -> Session:
     stream = sys.stdout
     if isinstance(stream, io.TextIOWrapper):
         stream.reconfigure(encoding="utf-8", newline="\n")
-    return Session(job, stream, cancel_file)
+    return Session(job, stream, cancel_file, stop_file)
 
 
 def process_id() -> int:

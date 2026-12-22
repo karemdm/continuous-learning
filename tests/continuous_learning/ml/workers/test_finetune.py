@@ -188,6 +188,41 @@ def test_lora_trains_the_updates_and_saves_a_plain_network_that_predicts_the_sam
     assert code == 0 and lines[-1]["result"]["ok"] is True
 
 
+@pytest.mark.ml
+@pytest.mark.slow
+def test_a_stop_request_ends_the_training_and_keeps_the_best_epoch_so_far(tmp_path):
+    python = ml_python()
+    if not has(python, "torch, timm"):
+        pytest.skip("the ML Python has no torch or timm")
+    items = images(tmp_path)
+    inputs = {
+        "classes": ["blue", "red"],
+        "train": items[:8],
+        "validation": items[8:],
+        "predict": [{"id": item["id"], "path": item["path"]} for item in items],
+    }
+    data = spec(FINETUNE, "efficientnet_b0", "fit", inputs, 64)
+    data["params"].update(epochs=6, patience=0)
+    data["stop_file"] = str(tmp_path / "stop")
+    path = tmp_path / "fit.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    process = subprocess.Popen(
+        [python, "-u", str(RUN_SCRIPT), str(path)], cwd=tmp_path, stdout=subprocess.PIPE, text=True
+    )
+    lines = []
+    for raw in process.stdout:
+        line = json.loads(raw)
+        lines.append(line)
+        if line["type"] == "epoch":
+            (tmp_path / "stop").touch()  # asked while the first epoch is the only one checked
+    assert process.wait(timeout=900) == 0, lines[-1]
+    result = lines[-1]["result"]
+    assert result["trained"] is True and 1 <= result["best_epoch"] <= result["epochs_run"] < 6
+    assert (tmp_path / "out" / "weights" / "model.pt").is_file() and (
+        tmp_path / "out" / "scores.npy"
+    ).is_file()
+
+
 @pytest.mark.gpu
 def test_on_a_gpu_fine_tuning_trains_and_its_weights_answer_the_same_on_the_cpu(cuda_python, tmp_path):
     if not has(cuda_python, "torch, timm"):

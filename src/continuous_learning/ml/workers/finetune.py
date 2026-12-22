@@ -23,7 +23,8 @@ squashed to ``size x size``; the training views add, by ``augmentation``, a rand
 project says its images have no orientation (``params.rotations``), a random rotation by 90 degrees and a
 vertical mirror. Sampling is balanced by class when ``balanced_sampling`` is on (each class drawn equally
 often). Everything random comes from ``seed``: the same spec gives the same weights on the same machine.
-A cancel is checked before every batch.
+A cancel is checked before every batch, and so is a request to stop and keep the best epoch so far (the
+epoch in progress is dropped).
 
 **LoRA** (``method: lora``, a vision transformer only): every pretrained weight stays frozen; the ``qkv`` and
 ``proj`` layers of the attention of every block get a trained update of rank ``lora_rank`` (``_lora.py``),
@@ -338,10 +339,10 @@ class Family:
             data: the training pixels and their class numbers.
             epoch: the epoch (from 1) and the epochs of the training, for the progress.
             rng: the random generator of the draw and the augmentation.
-            session: the protocol session (cancel and progress).
+            session: the protocol session (cancel, stop and progress).
 
         Returns:
-            The loss of every batch; it stops early when the job is cancelled.
+            The loss of every batch; it stops early when the job is cancelled or asked to keep its best epoch.
         """
         pixels, labels = data
         level = str(self.params.get("augmentation", "light"))
@@ -350,7 +351,7 @@ class Family:
         order = self.draw(labels, rng)
         losses: list[float] = []
         for chosen in self.batches.of(order):
-            if session.cancelled():
+            if session.stopping():
                 break
             views = np.stack([augment(pixels[item], rng, level, rotations) for item in chosen])
             losses.extend(self.batches.run(self.learn_batch, session, model, step, views, labels[chosen]))
@@ -424,13 +425,13 @@ class Family:
         best: tuple[float, int, dict[str, Any]] | None = saved["best"]
         session.log(f"{self.model_name}: {len(trained)} trained tensors, {len(train)} + {len(valid)} images")
         for epoch in range(epochs + 1 if saved["over"] else saved["epoch"] + 1, epochs + 1):
-            if session.cancelled():
+            if session.stopping():
                 break
             epoch_start = time.perf_counter()
             losses = self.train_epoch(
                 model, (optimizer, loss_of), (train_pixels, train_y), (epoch, epochs), rng, session
             )
-            if session.cancelled():
+            if session.stopping():  # the epoch in progress has no checking score: it is dropped
                 break
             schedule.step()
             valid_scores = self.scores(model, valid_pixels, self.batch_size, session, "validate")

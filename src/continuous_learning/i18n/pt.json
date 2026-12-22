@@ -1930,6 +1930,7 @@
   "ui.models.run.left": "faltam até cerca de {time}",
   "ui.models.run.cancel": "Cancelar",
   "ui.models.run.stopping": "Parando",
+  "ui.models.run.keep_best": "Parar e manter o melhor epoch",
   "ui.models.run.remove_queue": "Remover da fila",
   "ui.models.run.epoch": "Epoch",
   "ui.models.run.epoch_of": "{done} de {total}",

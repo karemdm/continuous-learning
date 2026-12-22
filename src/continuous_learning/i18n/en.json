@@ -1930,6 +1930,7 @@
   "ui.models.run.left": "up to about {time} left",
   "ui.models.run.cancel": "Cancel",
   "ui.models.run.stopping": "Stopping",
+  "ui.models.run.keep_best": "Stop and keep the best epoch",
   "ui.models.run.remove_queue": "Remove from queue",
   "ui.models.run.epoch": "Epoch",
   "ui.models.run.epoch_of": "{done} of {total}",
