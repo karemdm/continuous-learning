@@ -472,6 +472,30 @@ def test_view_is_the_original_for_a_browser_picture(client, pid, folder):
     assert view.headers["content-type"] == "image/jpeg"
 
 
+def test_screen_is_the_view_for_a_picture_that_fits_a_screen(client, pid, folder):
+    import_done(client, pid, folder)
+    image_id = first_id(client, pid)
+    screen = client.get(f"/api/images/{image_id}/screen")
+    assert screen.content == client.get(f"/api/images/{image_id}/view").content
+
+
+def test_screen_of_a_very_large_picture_is_a_smaller_cached_jpeg(client, pid, tmp_path):
+    folder = tmp_path / "big"
+    folder.mkdir()
+    Image.new("RGB", (3200, 1600), (200, 30, 30)).save(folder / "wide.jpg")
+    import_done(client, pid, folder)
+    image_id = first_id(client, pid)
+    response = client.get(f"/api/images/{image_id}/screen")
+    assert response.headers["content-type"] == "image/jpeg"
+    with Image.open(io.BytesIO(response.content)) as shown:
+        assert shown.size == (2560, 1280)
+    assert len(response.content) < len(client.get(f"/api/images/{image_id}/file").content)
+    etag = response.headers["etag"]
+    again = client.get(f"/api/images/{image_id}/screen", headers={"If-None-Match": etag})
+    assert again.status_code == 304 and again.content == b""
+    assert client.get("/api/images/0000000000000000/screen").status_code == 404
+
+
 def test_view_of_a_sixteen_bit_picture_is_a_bright_png(client, pid, tmp_path):
     folder = tmp_path / "deep"
     folder.mkdir()

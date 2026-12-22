@@ -113,4 +113,4 @@ def test_the_original_replaces_the_thumbnail_only_once_it_is_decoded_and_only_fo
     )
     assert seen["before"] == ["/api/images/a/thumb", True]
     assert seen["stale"] == "/api/images/b/thumb"  # the first original came after the second image was shown
-    assert seen["after"] == "/api/images/b/view" and seen["loading"] is False
+    assert seen["after"] == "/api/images/b/screen" and seen["loading"] is False

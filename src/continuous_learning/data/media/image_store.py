@@ -16,7 +16,13 @@ from continuous_learning.data.media.image_notes import ImageNotes
 from continuous_learning.data.media.image_trash_file import TRASH_FILE, read_trash
 from continuous_learning.data.media.store_sweep import unlisted
 from continuous_learning.data.media.tags import Tags
-from continuous_learning.data.media.thumbnails import read_image, thumb_name
+from continuous_learning.data.media.thumbnails import (
+    SCREEN_QUALITY,
+    SCREEN_SIZE,
+    read_image,
+    screen_name,
+    thumb_name,
+)
 from continuous_learning.projects.image_records import (
     FORMAT_VERSION,
     ID_PATTERN,
@@ -122,6 +128,17 @@ class ImageStore:
             ``<workspace>/cache/thumbs/<id[:2]>/<id>.webp``.
         """
         return self.thumbs / image_id[:2] / thumb_name(image_id)
+
+    def screen_path(self, image_id: str) -> Path:
+        """Give where the screen-sized view of an image is (or would be) cached.
+
+        Args:
+            image_id: the image id.
+
+        Returns:
+            ``<workspace>/cache/thumbs/<id[:2]>/<id>.screen.jpg``.
+        """
+        return self.thumbs / image_id[:2] / screen_name(image_id)
 
     def load(self, project_id: str) -> Mapping[str, ImageRecord]:
         """Read the image index of a project (cached until the file changes).
@@ -286,6 +303,26 @@ class ImageStore:
         if not thumb.is_file():
             read_image(original, thumb)
         return thumb
+
+    def screen_of(self, image_id: str) -> Path:
+        """Give the screen-sized view of an image, making it when it is not cached yet.
+
+        Args:
+            image_id: the image id.
+
+        Returns:
+            The path of the JPEG file (``SCREEN_SIZE`` px on the long side, upright, 8 bits).
+
+        Raises:
+            ImageNotFound: if no project has the image.
+            DamagedFile: if the original is missing from the store.
+            ImageRefused: if the stored original can no longer be decoded.
+        """
+        record, original = self.original_of(image_id)
+        screen = self.screen_path(record.id)
+        if not screen.is_file():
+            read_image(original, screen, SCREEN_SIZE, SCREEN_QUALITY)
+        return screen
 
     def remove(
         self,
@@ -476,7 +513,11 @@ class ImageStore:
             for record in gone:
                 if record.id in images:
                     continue
-                paths = [self.original_path(record.id, record.extension), self.thumb_path(record.id)]
+                paths = [
+                    self.original_path(record.id, record.extension),
+                    self.thumb_path(record.id),
+                    self.screen_path(record.id),
+                ]
                 paths += [self.mask_path(mask.id, mask.ext) for mask in record.masks if mask.id not in masks]
                 for path in paths:
                     try:

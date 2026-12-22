@@ -3,7 +3,8 @@
  * previous and next buttons (and the arrow keys), a visible Close button, Esc, and the focus given back to the
  * grid when it closes.
  *
- * The thumbnail shows at once and is replaced by the original once it is decoded (a big image shows no blank stage), so moving between images
+ * The thumbnail shows at once and is replaced by the picture at the size of a screen (the original for a smaller one) once it
+ * is decoded (a big image shows no blank stage and is never sent whole), so moving between images
  * feels immediate. Going past the last loaded image asks the grid for the next page. The label of the image
  * (`marks`, from `label-overlay.js`: its class, boxes, or polygons and masks) is drawn over the picture, following
  * its size, with its **Show labels** check in the head. Nothing is edited here: **Open in Label** closes it and
@@ -86,7 +87,7 @@ function show(box) {
   picture.classList.add("is-loading");
   picture.src = `/api/images/${image.id}/thumb`;
   const original = new Image();
-  original.src = `/api/images/${image.id}/view`;
+  original.src = `/api/images/${image.id}/screen`;
   original.decode().then(
     () => swapPicture(box, mine, original),  // decoded: the swap paints at once, the thumbnail stays till then
     () => {},  // not an image the browser can show: the thumbnail stays

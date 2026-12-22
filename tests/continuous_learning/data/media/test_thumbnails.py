@@ -242,7 +242,7 @@ def test_other_write_failure_is_not_taken_for_a_bad_image(tmp_path, make_image, 
 def test_decoder_value_error_is_corrupted(tmp_path, make_image, monkeypatch):
     path = make_image(tmp_path / "a.png")
 
-    def broken(image, target):
+    def broken(image, target, size, quality):
         raise ValueError("bad")
 
     monkeypatch.setattr(thumbnails, "_write_thumbnail", broken)
@@ -255,3 +255,12 @@ def test_an_image_can_be_read_from_its_bytes_in_memory(tmp_path, make_image):
     assert (info.width, info.height, info.extension) == (80, 60, ".png")
     assert (tmp_path / "t.webp").is_file()
     assert refusal(io.BytesIO(b"not an image")).code == "not_an_image"
+
+
+def test_a_screen_sized_view_is_upright_and_bounded_by_the_size_asked(tmp_path, make_image):
+    path = make_image(tmp_path / "wide.png", size=(900, 300))
+    target = tmp_path / "screen.jpg"
+    thumbnails.read_image(path, target, 600, 80)
+    with Image.open(target) as view:
+        assert view.size == (600, 200)
+    assert thumbnails.screen_name("abc") == "abc.screen.jpg"

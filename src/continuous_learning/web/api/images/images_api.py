@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, Response
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.data.media.display import displayable_png, needs_conversion
 from continuous_learning.data.media.masks import region_overlay
-from continuous_learning.data.media.thumbnails import THUMB_SIZE, content_type_of
+from continuous_learning.data.media.thumbnails import SCREEN_SIZE, THUMB_SIZE, content_type_of
 from continuous_learning.projects.image_records import IMAGE_EXCLUDED
 from continuous_learning.projects.project_models import ANOMALY, DEFECT_COLOR
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
@@ -356,3 +356,27 @@ def get_view(image_id: str, request: Request, images: ImagesDep) -> Response:
     etag = f"{record.id}-view"
     body = None if is_fresh(request, etag) else displayable_png(path)
     return file_response(request, str(path), "image/png", etag, body)
+
+
+@router.get("/images/{image_id}/screen")
+@router.head("/images/{image_id}/screen", include_in_schema=False)
+def get_screen(image_id: str, request: Request, images: ImagesDep) -> Response:
+    """Send an image at the size of a screen, so the lightbox does not get a very large picture whole.
+
+    Args:
+        image_id: the image id.
+        request: the request.
+        images: the image store.
+
+    Returns:
+        What ``/view`` sends for a picture not bigger than ``SCREEN_SIZE`` px; for a bigger one a JPEG of that
+        size (upright, 8 bits, transparent pixels on ``display.BACKGROUND``), made once and kept in the cache;
+        cacheable forever; 404 for an id no project has.
+    """
+    record, _ = images.original_of(image_id)
+    if max(record.width, record.height) <= SCREEN_SIZE:
+        return get_view(image_id, request, images)
+    etag = f"{record.id}-{SCREEN_SIZE}"
+    if is_fresh(request, etag):
+        return file_response(request, "", "image/jpeg", etag)
+    return file_response(request, str(images.screen_of(image_id)), "image/jpeg", etag)

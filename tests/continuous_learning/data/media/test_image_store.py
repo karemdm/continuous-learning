@@ -344,6 +344,31 @@ def test_thumbnail_of_regenerates_a_lost_thumbnail(store, pid, src, make_image):
     assert store.thumbnail_of(image_id) == thumb
 
 
+def test_screen_of_makes_the_view_once_and_removing_the_image_deletes_it(store, pid, src, make_image):
+    make_image(src / "a.png", seed=1, size=(3000, 1500))
+    import_files(store, pid, src)
+    image_id = next(iter(store.load(pid)))
+    assert not store.screen_path(image_id).exists()
+    screen = store.screen_of(image_id)
+    with Image.open(screen) as picture:
+        assert picture.size == (2560, 1280)
+    assert screen == store.screen_path(image_id) and screen.parent == store.thumb_path(image_id).parent
+    modified = screen.stat().st_mtime_ns
+    assert store.screen_of(image_id) == screen and screen.stat().st_mtime_ns == modified
+    store.remove(pid, [image_id], free=True)
+    assert not screen.exists() and not store.thumb_path(image_id).exists()
+
+
+def test_free_orphans_deletes_the_screen_view_of_an_image_no_project_lists(store, pid, src, make_image):
+    make_image(src / "a.png", seed=1, size=(3000, 1500))
+    import_files(store, pid, src)
+    image_id = next(iter(store.load(pid)))
+    screen = store.screen_of(image_id)
+    store.remove(pid, [image_id])
+    store.free_orphans()
+    assert not screen.exists()
+
+
 def test_missing_original_is_a_damaged_file(store, pid, src, make_image):
     make_image(src / "a.png", seed=1)
     import_files(store, pid, src)
