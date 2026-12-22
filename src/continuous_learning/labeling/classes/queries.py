@@ -48,7 +48,7 @@ from continuous_learning.labeling.classes.summaries import (
     reference_summary,
     role_of,
 )
-from continuous_learning.projects.image_order import ImageOrder, sort_images
+from continuous_learning.projects.image_order import ImageOrder, order_images
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 
@@ -374,7 +374,9 @@ class LabelQueries(BoxLabels):
         if statuses and marks is None and not (role is not None and suggested is None and not levels):
             chosen = _with_status(chosen, entries, statuses, include_reference)
         if order is not None:
-            return _page(sort_images(chosen, order, known), entries, offset, limit, None)
+            return _page(
+                order_images(chosen, order, self.images.load(project_id)), entries, offset, limit, None
+            )
         return _page(chosen, entries, offset, limit, useful_order if suggested is not None else None)
 
     def _active_entries(self, project_id: str, annotation_type: str) -> dict[str, LabelEntry]:

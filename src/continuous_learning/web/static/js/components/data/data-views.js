@@ -18,7 +18,7 @@ import { showToast } from "../../shell/toast.js";
 import { createPopover } from "../popover.js";
 import { paint } from "./data-paint.js";
 import { showFilter } from "./data-review.js";
-import { FILTER_SEGMENTS, gridScope } from "./data-state.js";
+import { FILTER_SEGMENTS, gridScope, routeWithSearch } from "./data-state.js";
 
 /** The query key of the view applied. */
 export const VIEW_KEY = "view";
@@ -157,6 +157,7 @@ export function putView(s, view) {
   s.tagFilter.set(s.tags);
   s.nameText = filter.search.trim();
   s.imageSearch.set(s.nameText);
+  window.history.replaceState(null, "", routeWithSearch(window.location.hash, s.nameText));
   if (s.nameText !== "") {
     s.search.showName();  // the name of the view is in the file name box: the field shows that box
   }

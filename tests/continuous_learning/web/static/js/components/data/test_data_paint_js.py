@@ -162,6 +162,24 @@ def test_a_page_opened_with_a_filter_reads_the_project_from_its_tasks_and_counts
 
 
 @needs_node
+def test_the_tab_the_page_shows_is_the_one_a_reload_opens():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        localStorage.setItem("cl.data_tab_p1", "tasks");
+        s.tab = "images";  // a link or an ended import moved the page to Images
+        mod.paint(s);
+        const images = localStorage.getItem("cl.data_tab_p1");
+        s.tab = "curation";
+        mod.paint(s);
+        return [images, localStorage.getItem("cl.data_tab_p1"), location.hash];
+        """,
+    )
+    assert shown == ["images", "curation", "#/p/p1/data?tab=curation"]
+
+
+@needs_node
 def test_an_empty_list_says_why_and_offers_the_way_out_of_each_filter():
     shown = dom_run(
         MODULE,

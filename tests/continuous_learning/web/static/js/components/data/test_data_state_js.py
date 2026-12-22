@@ -177,3 +177,19 @@ def test_the_order_of_the_grid_is_read_from_and_kept_in_the_address():
         {},
         {"order_by": "added", "descending": "true"},
     ]
+
+
+@needs_node
+def test_the_file_name_search_is_read_from_and_kept_in_the_address():
+    shown = node_json(
+        ("components", "data", "data-state.js"),
+        "routeWithSearch, searchFromRoute",
+        """[
+          searchFromRoute("#/p/p0001/data"),
+          searchFromRoute("#/p/p0001/data?q=%20red%20&sort=name"),
+          searchFromRoute("#/p/p0001/data?q=" + "x".repeat(300)).length,
+          routeWithSearch("#/p/p0001/data?sort=name", " red "),
+          routeWithSearch("#/p/p0001/data?q=red", ""),
+        ]""",
+    )
+    assert shown == ["", "red", 200, "#/p/p0001/data?sort=name&q=red", "#/p/p0001/data"]
