@@ -8,6 +8,7 @@
  */
 
 import { ApiError } from "../../shell/api.js";
+import { Debounce } from "../../shell/debounce.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
@@ -472,8 +473,8 @@ async function runHealth(s) {
  */
 function setLimit(s, name, value) {
   s.limits[name] = value;
-  window.clearTimeout(s.limitTimer);
-  s.limitTimer = window.setTimeout(() => reload(s), LIMIT_DEBOUNCE_MS);
+  s.limitLater ??= new Debounce(() => reload(s), LIMIT_DEBOUNCE_MS);
+  s.limitLater.run();
 }
 
 /**
