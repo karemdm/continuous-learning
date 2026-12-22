@@ -290,17 +290,20 @@ function dismissFailure(s) {
 function paintPhase(s) {
   const { job } = s.phase;
   const total = job.progress?.total ?? 0;
-  const download = job.state === "running" && job.progress?.unit === "bytes" && !weightsLoaded(job.progress);
+  const running = job.state === "running" && total > 0;
+  const loading = weightsLoaded(job.progress);  // the weights are in: nothing to count, the title says "Loading the model"
   const text = stopping(s) ? t("ui.learn.phase.stopping") : phaseText(job);
   s.title.textContent = text;
-  s.bar.hidden = !(job.state === "running" && total > 0);
+  s.bar.hidden = !running || loading;
   if (!s.bar.hidden) {
     s.bar.value = Math.round((100 * job.progress.done) / total);
   }
-  if (download && total > 0) {
+  if (!running || loading) {
+    s.numbers.textContent = "";
+  } else if (job.progress.unit === "bytes") {
     s.numbers.textContent = t("ui.learn.download.progress", { percent: formatPercent(job.progress.done / total) });
   } else {
-    s.numbers.textContent = job.state === "running" && total > 0 ? progressText(s, job.progress) : "";
+    s.numbers.textContent = progressText(s, job.progress);
   }
   if (s.phase.spoken !== text) {
     s.live.textContent = text;

@@ -1,0 +1,1 @@
+- The learn panel shows no byte count or full bar while the model loads after its weights came, only 'Loading the model'.
