@@ -294,3 +294,17 @@ def test_every_phase_a_job_can_report_has_a_label_in_both_languages():
         texts = load(lang)
         missing = sorted(name for name in named if not texts.get(f"ui.activity.phase.{name}"))
         assert not missing, f"{lang}: no Activity label for the phases {missing}"
+
+
+def test_a_text_with_a_placeholder_is_never_shown_without_its_values():
+    # t("key") without values would show "{model}" as it is, in the middle of a sentence
+    english = load("en")
+    scripts = I18N.parent / "web" / "static" / "js"
+    bare = re.compile(r'\bt\("((?:ui|error)\.[\w.]+)"\)')
+    found = [
+        f"{path.name}: {key}"
+        for path in scripts.rglob("*.js")
+        for key in bare.findall(path.read_text(encoding="utf-8"))
+        if PLACEHOLDER.search(english.get(key, ""))
+    ]
+    assert found == []

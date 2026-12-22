@@ -79,7 +79,8 @@ def test_starting_with_an_empty_folder_keeps_the_dialog_open_and_sends_nothing()
         folder().value = "";
         start();
         await settle();
-        return [dialogOf() !== null, calls.length, dialogOf().querySelector(".field-error").textContent];
+        const error = dialogOf().querySelector("#version-data-folder-error").textContent;
+        return [dialogOf() !== null, calls.length, error];
         """
     )
     assert dom_run(MODULE, code) == [True, 0, "ui.export.folder.empty"]

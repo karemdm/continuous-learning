@@ -1,0 +1,1 @@
+- The export dialogs read the same: one Start exporting button, one destination folder label, and a folder help that points to Browse, then New folder; the note of the version data export names the version instead of showing m{model}, in plain words.

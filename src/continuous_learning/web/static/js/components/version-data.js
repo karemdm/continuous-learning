@@ -75,7 +75,7 @@ async function startVersionData(ctx, number, format, folder) {
 export function openVersionData(ctx, number) {
   const format = createFormatChoice(ctx.project.type);
   const folder = createFolderField("version-data-folder", ctx.project.id);
-  const facts = el("ul", { class: "learn-consent-facts" }, el("li", { text: t("ui.versiondata.train") }), el("li", { text: t("ui.versiondata.test") }), el("li", { text: t("ui.versiondata.labels") }));
+  const facts = el("ul", { class: "learn-consent-facts" }, el("li", { text: t("ui.versiondata.train") }), el("li", { text: t("ui.versiondata.test") }), el("li", { text: t("ui.versiondata.labels", { model: number }) }));
   const body = el("div", { class: "form" }, el("p", { text: t("ui.versiondata.intro", { model: number }) }), facts, format.element, folder.element);
   const start = () => startVersionData(ctx, number, format, folder);
   openDialog({ title: t("ui.versiondata.title", { model: number }), body, initialFocus: "#version-data-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: start }] });
