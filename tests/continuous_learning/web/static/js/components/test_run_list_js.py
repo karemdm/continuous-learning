@@ -124,6 +124,22 @@ def test_a_run_that_started_on_its_own_names_the_setting_and_a_manual_run_the_tr
 
 
 @needs_node
+def test_a_running_detection_by_example_says_how_many_images_are_done_and_the_time_left_in_its_card():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const going = { state: "running", type: "detection", step: "finding", progress: { done: 1, total: 13, phase: "predict" }, eta_seconds: 1800 };
+        const progress = async (extra) => (await tab([run("j1", { ...going, ...extra })])).querySelector(".run-history-detail .box-run-progress");
+        const counted = await progress({});
+        const idle = await progress({ progress: null });
+        return [counted?.textContent, counted?.getAttribute("role"), idle];
+        """,
+    )
+    assert shown == ["ui.models.boxrun.count · ui.models.run.left", "status", None]
+
+
+@needs_node
 def test_the_name_of_a_run_opens_its_card():
     """Clicking a run name selects it and brings its card into view with the focus on its title."""
     shown = dom_run(

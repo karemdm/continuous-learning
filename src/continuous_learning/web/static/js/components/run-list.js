@@ -21,7 +21,7 @@ import { icon } from "../shell/icons.js";
 import { suggestionsLine } from "../shell/measure.js";
 import { examplesCell, isMeasured, measureCell, measureNote, measureNoteKey, measureTd, primaryOf, runName, runReason } from "./run-cells.js";
 import { drawCurves, metricOf } from "./run-chart.js";
-import { boxSteps, isBoxRun, paramRows, restartedNote, splitNote, stateBadge, tile, warningNotes } from "./run-detail.js";
+import { boxProgress, boxSteps, isBoxRun, paramRows, restartedNote, splitNote, stateBadge, tile, warningNotes } from "./run-detail.js";
 import { examplesList } from "./example-chips.js";
 import { clearDeletedButton, versionGone } from "./run-clear.js";
 
@@ -262,6 +262,8 @@ function drawCard(s, run) {
   const meta = el("p", { class: "muted", text: `${familyText(ctx, run)} · ${run.origin === "rebuilt" ? formatDate(run.finished).split(",")[0] : formatDate(run.started)}` });
   const reason = runReason(run);
   const steps = run.state === "running" && isBoxRun(run, family) ? el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, el("span", { text: t(`ui.models.boxrun.step.${item.step}`) })))) : null;
+  const progress = steps ? boxProgress(run) : "";
+  const counted = progress ? el("p", { class: "muted box-run-progress", role: "status", text: progress }) : null;
   const primary = primaryOf(run.measure, family?.produces ?? []);
   const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureNote(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run)));
   const suggested = run.suggested;
@@ -271,7 +273,7 @@ function drawCard(s, run) {
   const chart = (run.history?.length ?? 0) > 0 ? drawCurves(run, bestEpoch(run.history, metricOf(run.history, run.type).key), s.view) : null;
   const params = paramRows(run, family);
   const used = run.kind === "finetune" && params.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...params.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
-  return el("section", { class: "run-card", "aria-label": runName(run) }, cardHead(s, run), meta, ...restartedNote(run), reason ? el("p", { class: run.state === "failed" ? "field-error" : "muted", text: reason }) : null, steps, tiles, levels, ...(run.kind === "finetune" && family?.approach === "finetune" ? splitNote(run.split) : []), ...warningNotes(run.warned), chart, perClass, facts, used);
+  return el("section", { class: "run-card", "aria-label": runName(run) }, cardHead(s, run), meta, ...restartedNote(run), reason ? el("p", { class: run.state === "failed" ? "field-error" : "muted", text: reason }) : null, steps, counted, tiles, levels, ...(run.kind === "finetune" && family?.approach === "finetune" ? splitNote(run.split) : []), ...warningNotes(run.warned), chart, perClass, facts, used);
 }
 
 /**

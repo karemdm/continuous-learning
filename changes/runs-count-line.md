@@ -1,0 +1,1 @@
+- A detection by example that is running shows, in its card in Runs, how many images are done and the time left, as the Train card does.
