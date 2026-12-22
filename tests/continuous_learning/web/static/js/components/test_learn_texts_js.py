@@ -48,7 +48,10 @@ def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_the_hint_
     )
     assert shown[:2] == ["Learn from examples", "Learn again"]
     assert shown[4] == "Learn again · 5 new"
-    assert shown[5:] == ["Learn from 1 example", "Learn from 30 examples"]  # the button names the count it learns from
+    assert shown[5:] == [
+        "Learn from 1 example",
+        "Learn from 30 examples",
+    ]  # the button names the count it learns from
     assert shown[2].startswith(
         "5 new examples since m2. Learning again creates m3 and replaces the suggestions"
     )
