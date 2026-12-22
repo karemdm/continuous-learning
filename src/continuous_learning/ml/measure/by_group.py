@@ -190,6 +190,7 @@ def group_rows[Part](
     metric: str,
     wrong: Callable[[Part], list[str]] | None = None,
     whole: Part | None = None,
+    withheld: bool = False,
 ) -> list[JsonObject]:
     """Measure every group and the rest of it.
 
@@ -199,15 +200,16 @@ def group_rows[Part](
         metric: the name of the metric in a row (``macro_f1``, ``map50``, ``mask_map50``, ``auroc``).
         wrong: gives the ids of the images of a group with an error (None: no ids).
         whole: everything the groups split; below its floor no group gives a number (None: not checked).
+        withheld: True when the measure of the version has no headline: no group gives a number either.
 
     Returns:
         One row per group: ``{group, n, images, status, much_worse}`` and the metric ``{value, low, high}``
         when measured (``value_of`` ``recall`` for a group of one class). The rest is measured only for a
         group with a number; a much worse group adds ``rest`` (the metric of the rest) and, with ``wrong``,
         ``errors`` and ``error_ids`` (``ERRORS_SHOWN`` at most). Below the floor of ``whole`` every row says
-        ``not_enough_data`` with ``reason`` ``whole``.
+        ``not_enough_data`` with ``reason`` ``whole``, as when the headline is withheld.
     """
-    blocked = whole is not None and score(whole).value is None
+    blocked = withheld or (whole is not None and score(whole).value is None)
     rows: list[JsonObject] = []
     for key, part, rest in parts:
         found = score(part)
@@ -259,7 +261,7 @@ def compare_rows[Part](
         for reading, with what ``paired`` gives: the ``change`` comes from the interval of the difference,
         never from the two intervals; else ``change`` is None. The status is the one of a side without a
         number (both sides count the same images and references). Below the floor of ``whole`` every row says
-        ``not_enough_data`` with ``reason`` ``whole``.
+        ``not_enough_data`` with ``reason`` ``whole``, as when the headline is withheld.
     """
     blocked = whole is not None and first(whole).value is None
     rows: list[JsonObject] = []

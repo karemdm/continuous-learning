@@ -240,6 +240,8 @@ def test_no_group_gives_a_number_when_the_whole_measure_is_below_its_floor():
     rows = bg.group_rows(parts, score, "macro_f1", whole=list(range(len(images))))
     assert all(row["status"] == NOT_ENOUGH_DATA and row["reason"] == bg.WHOLE for row in rows)
     assert all("macro_f1" not in row and row["much_worse"] is False for row in rows)
+    held = bg.group_rows(parts, score, "macro_f1", withheld=True)  # a headline withheld holds the groups too
+    assert all(row["status"] == NOT_ENOUGH_DATA and row["reason"] == bg.WHOLE for row in held)
     compared = bg.compare_rows(parts, score, score, lambda _: {}, list(range(len(images))))
     assert all(row["reason"] == bg.WHOLE and row["change"] is None and "a" not in row for row in compared)
 
