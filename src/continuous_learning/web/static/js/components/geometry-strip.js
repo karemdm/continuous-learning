@@ -14,7 +14,7 @@
  */
 
 import { ApiError, api, errorText } from "../shell/api.js";
-import { el } from "../shell/dom.js";
+import { el, svg } from "../shell/dom.js";
 import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -317,6 +317,33 @@ function togglePast(s) {
   paintGeometry(s);
 }
 
+/** The side of the box a polygon is drawn in, in units of its path (the box is stretched to the object). */
+const MARK_UNITS = 1000;
+
+/**
+ * Build the mark of one object of an issue: a box gets a frame; a polygon its own contour, so it does not read as a
+ * box; a mask, whose contour is a picture, four corners around it.
+ * @param {{bbox: number[], kind?: string, points?: number[][]}} shape - the box or the shape.
+ * @param {boolean} other - true for the other object of a pair (dashed).
+ * @returns {HTMLElement} the mark, placed on the object.
+ */
+export function markOf(shape, other) {
+  const [x, y, w, h] = shape.bbox;
+  const style = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`;
+  const extra = other ? " geo-box-other" : "";
+  if (shape.kind === "mask") {
+    return el("div", { class: `geo-box geo-corners${extra}`, style });
+  }
+  if (shape.kind !== "polygon" || !Array.isArray(shape.points)) {
+    return el("div", { class: `geo-box${extra}`, style });
+  }
+  const unit = (value, start, size) => Math.round(((value - start) / Math.max(size, 1e-9)) * MARK_UNITS * 10) / 10;
+  const d = `${shape.points.map(([px, py], at) => `${at === 0 ? "M" : "L"}${unit(px, x, w)} ${unit(py, y, h)}`).join("")}Z`;
+  const drawing = svg("svg", { class: "geo-contour", viewBox: `0 0 ${MARK_UNITS} ${MARK_UNITS}`, preserveAspectRatio: "none" });
+  drawing.append(svg("path", { class: "geo-halo", d }), svg("path", { class: "geo-line", d }));
+  return el("div", { class: `geo-shape${extra}`, style }, drawing);
+}
+
 /**
  * Outline the objects of an issue on the image (its object solid, the other one of a pair dashed).
  * @param {Object} s - the state of the screen.
@@ -324,10 +351,7 @@ function togglePast(s) {
  */
 function outline(s, issue) {
   const boxes = new Map(s.editor.boxes().map((box) => [box.id, box]));
-  s.geometry.surface.replaceChildren(...objectsOf(issue).filter((id) => boxes.has(id)).map((id, place) => {
-    const [x, y, w, h] = boxes.get(id).bbox;
-    return el("div", { class: `geo-box${place > 0 ? " geo-box-other" : ""}`, style: `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%` });
-  }));
+  s.geometry.surface.replaceChildren(...objectsOf(issue).filter((id) => boxes.has(id)).map((id, place) => markOf(boxes.get(id), place > 0)));
 }
 
 /**

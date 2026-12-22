@@ -38,6 +38,30 @@
   box-shadow: inset 0 0 0 calc(var(--k) * 1) rgb(0 0 0 / 0.7);
 }
 .geo-box-other { border-style: dashed; }
+/* a mask: four corners around it (a full frame would read as a box); a polygon: its own contour, 3 px on a dark halo */
+.geo-box.geo-corners {
+  --arm: calc(var(--k) * 12);
+  --bar: calc(var(--k) * 3);
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background:
+    linear-gradient(var(--warn-on-canvas) 0 0) left top / var(--arm) var(--bar),
+    linear-gradient(var(--warn-on-canvas) 0 0) left top / var(--bar) var(--arm),
+    linear-gradient(var(--warn-on-canvas) 0 0) right top / var(--arm) var(--bar),
+    linear-gradient(var(--warn-on-canvas) 0 0) right top / var(--bar) var(--arm),
+    linear-gradient(var(--warn-on-canvas) 0 0) left bottom / var(--arm) var(--bar),
+    linear-gradient(var(--warn-on-canvas) 0 0) left bottom / var(--bar) var(--arm),
+    linear-gradient(var(--warn-on-canvas) 0 0) right bottom / var(--arm) var(--bar),
+    linear-gradient(var(--warn-on-canvas) 0 0) right bottom / var(--bar) var(--arm);
+  background-repeat: no-repeat;
+}
+.geo-shape { position: absolute; }
+.geo-contour { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; }
+.geo-contour path { fill: none; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.geo-halo { stroke: rgb(0 0 0 / 0.7); stroke-width: calc(var(--k) * 5); }
+.geo-line { stroke: var(--warn-on-canvas); stroke-width: calc(var(--k) * 3); }
+.geo-box-other .geo-line { stroke-dasharray: calc(var(--k) * 8) calc(var(--k) * 5); }
 
 /* the chip "Issues" beside "Check labels", and the chip "Geometry issues" of Data */
 .label-issues-open .icon, .issues-chip .icon { color: var(--warn); }

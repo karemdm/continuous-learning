@@ -57,13 +57,8 @@ function drawShape(s, shape) {
     }
     return group;
   }
-  // the pixels are on the mask layer; the SVG has one frame around the box, a little stronger when selected
-  if (selected || hovered) {
-    const [x, y, w, h] = shape.bbox;
-    const box = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
-    const d = ringPath(box, s.size);
-    group.append(svg("path", { class: "poly-white", d }), svg("path", { class: "poly-black", d }), svg("path", { class: "poly-line poly-frame", d }));
-  }
+  // the pixels and their outline are on the mask layer (stronger when hovered or selected): no frame around the box,
+  // which would read as a box of a detection
   return group;
 }
 
@@ -114,6 +109,21 @@ export function drawMasks(s) {
   s.layer.render(items);
 }
 
+/** Vertices closer than this on screen, along the outline, get the small handles (the shape stays visible). */
+export const DENSE_VERTEX_PX = 14;
+
+/**
+ * Tell whether the vertices of a polygon are so close on screen that full handles would hide it: half of its edges
+ * are shorter than `DENSE_VERTEX_PX`.
+ * @param {number[][][]} rings - the rings of the polygon, in fractions of the image.
+ * @param {{width: number, height: number}} shown - the size of the image on screen.
+ * @returns {boolean} true to draw the small handles.
+ */
+export function crowdedVertices(rings, shown) {
+  const lengths = rings.flatMap((ring) => ring.map((point, at) => screenDistance(point, ring[(at + 1) % ring.length], shown)));
+  return lengths.filter((length) => length < DENSE_VERTEX_PX).length * 2 >= lengths.length && lengths.length > 0;
+}
+
 /**
  * Draw the handles: the vertices of the selected polygon (when nothing is being drawn), the handle of the edge under
  * the pointer, and the vertices of the polygon being drawn.
@@ -125,6 +135,7 @@ export function drawHandles(s) {
   if (s.draft === null && polygon !== null && s.tool !== "pan") {
     const rings = ringsOf(polygon);
     const total = rings.reduce((sum, ring) => sum + ring.length, 0);
+    s.handles.classList.toggle("is-dense", crowdedVertices(rings, scale(s)));
     let number = 0;
     rings.forEach((ring, ringIndex) => {
       ring.forEach((point, index) => {

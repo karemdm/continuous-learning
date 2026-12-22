@@ -189,3 +189,24 @@ def test_the_strip_keeps_its_room_while_the_next_image_is_read_and_never_shows_t
     assert shown["read"] == [False, False]
     # an image with no issue hides the strip once they are read
     assert shown["clean"] == [True, False]
+
+
+@needs_node
+def test_a_box_gets_a_frame_a_polygon_its_contour_and_a_mask_four_corners():
+    shown = dom_run(
+        MODULE,
+        """
+        const bbox = [0.2, 0.4, 0.5, 0.25];
+        const box = mod.markOf({ bbox }, false);
+        const polygon = mod.markOf({ bbox, kind: "polygon", points: [[0.2, 0.4], [0.7, 0.4], [0.45, 0.65]] }, true);
+        const mask = mod.markOf({ bbox, kind: "mask" }, false);
+        return { box: box.className, polygon: polygon.className, d: polygon.querySelector(".geo-line").getAttribute("d"),
+          mask: mask.className };
+        """,
+    )
+    assert shown["box"] == "geo-box"
+    assert shown["polygon"] == "geo-shape geo-box-other"
+    assert shown["d"] == "M0 0L1000 0L500 1000Z"
+    assert shown["mask"] == "geo-box geo-corners"
+    css = read_static("css", "checks.css")
+    assert ".geo-box.geo-corners {" in css and ".geo-box-other .geo-line { stroke-dasharray:" in css

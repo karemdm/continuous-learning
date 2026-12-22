@@ -154,7 +154,7 @@ def test_hover_and_class_isolation_dim_the_shapes_that_are_not_the_focus():
 
 
 @needs_node
-def test_a_selected_mask_shows_one_frame_around_its_box_and_an_idle_one_nothing():
+def test_a_mask_has_no_frame_around_its_box_idle_hovered_or_selected():
     shown = dom_run(
         MODULE,
         SETUP
@@ -166,18 +166,17 @@ def test_a_selected_mask_shows_one_frame_around_its_box_and_an_idle_one_nothing(
         s.selectedId = "m"; s.group = new Set(["m"]);
         mod.drawShapes(s);
         const selected = paths(groups(s).m);
-        const line = groups(s).m.querySelector(".poly-line").getAttribute("d");
         s.selectedId = null; s.group = new Set();
         s.hoverId = "m";
         mod.drawShapes(s);
         const group = groups(s).m.getAttribute("class");
-        return { idle, selected, line, hovered: paths(groups(s).m), group };
+        return { idle, selected, hovered: paths(groups(s).m), group };
         """,
     )
+    # the outline of a mask is on its layer: no frame around its box, which would read as a box
     assert shown["idle"] == []
-    assert shown["selected"] == ["poly-white", "poly-black", "poly-line poly-frame"]
-    assert shown["line"] == "M100 100L300 100L300 150L100 150Z"
-    assert shown["hovered"] == ["poly-white", "poly-black", "poly-line poly-frame"]
+    assert shown["selected"] == []
+    assert shown["hovered"] == []
     assert shown["group"] == "poly-shape is-hovered"
 
 
@@ -389,3 +388,18 @@ def test_render_paints_everything_and_the_shape_options_follow_the_selection():
     assert shown["traced"]["handles"] == 3
     assert shown["traced"]["hud"] is False
     assert shown["plain"] == {"convert": False, "simplify": True}
+
+
+@needs_node
+def test_a_polygon_with_vertices_close_on_screen_gets_the_small_handles():
+    shown = dom_run(
+        MODULE,
+        """
+        const ring = (r) => Array.from({ length: 40 }, (_, at) =>
+          [0.1 + r * Math.cos(at / 6.4), 0.1 + r * Math.sin(at / 6.4)]);
+        const shown = { width: 800, height: 600 };
+        const crowded = (rings) => mod.crowdedVertices(rings, shown);
+        return [crowded([ring(0.01)]), crowded([ring(0.2)]), crowded([[]]), mod.DENSE_VERTEX_PX];
+        """,
+    )
+    assert shown == [True, False, False, 14]
