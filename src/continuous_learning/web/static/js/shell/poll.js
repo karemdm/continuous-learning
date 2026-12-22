@@ -88,6 +88,20 @@ export async function cancelJob(jobId) {
 }
 
 /**
+ * Cancel the job a section follows: its Cancel button turns off and a failed request is ignored (the poll shows
+ * how the job ended).
+ * @param {{jobId: string|null, cancel: HTMLElement}} s - the section (`jobId` is the job followed, `cancel` its button).
+ * @returns {Promise<void>} resolves when the request was answered.
+ */
+export async function cancelFollowedJob(s) {
+  if (!s.jobId) {
+    return;
+  }
+  s.cancel.disabled = true;
+  await cancelJob(s.jobId).catch(() => null);
+}
+
+/**
  * Find a job of a project that has not ended yet (queued or running), the newest one that matches.
  * @param {string} projectId - the project.
  * @param {Function} matches - called with a job; true to take it.

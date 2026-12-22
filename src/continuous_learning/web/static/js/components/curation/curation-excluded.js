@@ -6,6 +6,7 @@
  * @module components/curation/curation-excluded
  */
 
+import { chosenCount, isChosen } from "../../shell/choice.js";
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { createPager } from "../../shell/pager.js";
@@ -58,16 +59,6 @@ export function turnExcluded(s, step, paint) {
 }
 
 /**
- * Count the ticked images.
- * @param {Object} view - the place and the ticks (`excludedView`).
- * @param {number} total - the images of the list.
- * @returns {number} the whole list while it is all chosen, else the ticked ids of every page.
- */
-function chosenCount(view, total) {
-  return view.every ? total : view.chosen.size;
-}
-
-/**
  * Give the images a restore acts on: the ticked ids, or null (the whole list of the scope) when every image of it
  * is ticked, so the images of the pages not shown come back too.
  * @param {Object} view - the place and the ticks (`excludedView`).
@@ -117,16 +108,6 @@ function excludedRow(parts, item) {
   parts.boxes.set(item.id, box);
   const thumb = el("img", { class: "cur-row-thumb", src: `/api/images/${item.id}/thumb`, alt: "", loading: "lazy", decoding: "async" });
   return el("li", { "data-image": item.id }, el("label", { class: "cur-row cur-row-pick" }, box, thumb, el("span", { class: "cur-row-name", text: item.name })));
-}
-
-/**
- * Say whether an image is ticked (every image is while the whole list is chosen).
- * @param {Object} view - the place and the ticks.
- * @param {string} id - the image.
- * @returns {boolean} true when it is ticked.
- */
-function isChosen(view, id) {
-  return view.every || view.chosen.has(id);
 }
 
 /**

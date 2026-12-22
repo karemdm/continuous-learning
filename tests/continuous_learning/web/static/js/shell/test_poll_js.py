@@ -188,6 +188,31 @@ return { posts, refused, asked, ended };
 
 
 @needs_node
+def test_cancelling_the_followed_job_turns_the_button_off_and_ignores_a_failed_request():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+const posts = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init = {}) => {
+  posts.push(String(url));
+  return realFetch(url, init);
+};
+const section = { jobId: null, cancel: { disabled: false } };
+await mod.cancelFollowedJob(section);
+const idle = [posts.length, section.cancel.disabled];
+section.jobId = "j1";
+answers = [{ status: 500 }];
+await mod.cancelFollowedJob(section);
+return { idle, posts, disabled: section.cancel.disabled };
+""",
+    )
+    assert seen["idle"] == [0, False]
+    assert seen["posts"] == ["/api/jobs/j1/cancel"] and seen["disabled"] is True
+
+
+@needs_node
 def test_the_signal_helper_of_the_js_tests_gives_a_real_signal_that_is_not_aborted():
     found = dom_run(
         MODULE,
