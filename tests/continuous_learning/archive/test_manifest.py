@@ -47,6 +47,7 @@ def test_labels_and_references_are_found_in_every_annotation_type():
     kept = {**empty, "types": {"detection": {"reference": {"objects": []}}}}
     assert len(label_blocks(boxes)) == 2
     assert not has_label(empty) and has_label(boxes) and has_label({"image_classes": [{"class": "c001"}]})
+    assert has_label({**empty, "complete": True})  # "None of these"
     assert not has_reference(boxes) and has_reference(kept)
     assert has_reference({"reference": {"class": "c001"}})
 
