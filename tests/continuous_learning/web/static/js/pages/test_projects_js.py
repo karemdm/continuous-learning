@@ -102,10 +102,16 @@ return { freshScroll, kept: entries[0].state, projectState, restored: scrolled }
     assert seen["kept"] == {"projectsScroll": 759} and seen["projectState"] is None
 
 
-def test_the_search_of_the_list_is_kept_for_the_tab():
+def test_the_search_and_the_sort_of_the_list_are_kept_for_the_tab():
     script = read_static("js", "pages", "projects.js")
     assert 'search.value = readSessionValue("projects_query")' in script
     assert 'writeSessionValue("projects_query", search.value)' in script
+    # a new visit starts with the newest first: a sort chosen once never stays marked on later visits
+    assert (
+        'readSessionValue("projects_sort", "updated")' in script
+        and 'readSessionValue("projects_dir")' in script
+    )
+    assert 'Setting("projects_sort"' not in script and 'Setting("projects_dir"' not in script
 
 
 def test_a_search_shows_how_many_projects_match_and_the_empty_result_can_be_cleared(client):

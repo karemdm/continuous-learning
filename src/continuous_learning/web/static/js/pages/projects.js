@@ -1,9 +1,10 @@
 /**
  * The Projects page: the list of projects as a table (or tiles, the choice is remembered) with a search (name,
- * description or id, kept for the tab), a sort (the column headers, or a compact control on a phone and in tiles)
- * and, when the projects use two types or more, chips that keep one type (with counts), the empty state with the three
- * first steps, the damaged folders in a small warning, the dialogs to create, rename, describe and delete, and the
- * export and import of a whole project (`archive-panel.js`). Back to the list finds it at the scroll it was left at.
+ * description or id, kept for the tab), a sort (the column headers, or a compact control on a phone and in tiles,
+ * also kept for the tab) and, when the projects use two types or more, chips that keep one type (with counts), the
+ * empty state with the three first steps, the damaged folders in a small warning, the dialogs to create, rename,
+ * describe and delete, and the export and import of a whole project (`archive-panel.js`). Back to the list finds it
+ * at the scroll it was left at.
  *
  * The page markup is `<template id="view-projects">` in `index.html` (texts translated by `data-i18n`); this
  * module fills the parts that depend on the data.
@@ -143,13 +144,14 @@ export function visibleProjects(projects, query, sort, type = "", descending = F
 }
 
 /**
- * Read the order of the list: the column and its direction, remembered between visits.
+ * Read the order of the list: the column and its direction, kept for the tab like the search (a new visit starts
+ * with the newest first).
  * @returns {{sort: string, descending: boolean}} the column (a key of `SORT_VALUES`) and whether the largest comes first.
  */
 function readOrder() {
-  const stored = readSetting("projects_sort", "updated");
+  const stored = readSessionValue("projects_sort", "updated");
   const sort = stored in SORT_VALUES ? stored : "updated";
-  const direction = readSetting("projects_dir", "");
+  const direction = readSessionValue("projects_dir");
   return { sort, descending: direction ? direction === "desc" : FIRST_DESCENDING.has(sort) };
 }
 
@@ -159,8 +161,8 @@ function readOrder() {
  */
 function chooseSort(sort) {
   const order = readOrder();
-  writeSetting("projects_sort", sort);
-  writeSetting("projects_dir", sort === order.sort ? (order.descending ? "asc" : "desc") : FIRST_DESCENDING.has(sort) ? "desc" : "asc");
+  writeSessionValue("projects_sort", sort);
+  writeSessionValue("projects_dir", sort === order.sort ? (order.descending ? "asc" : "desc") : FIRST_DESCENDING.has(sort) ? "desc" : "asc");
 }
 
 /**
@@ -412,13 +414,13 @@ export async function showProjects(root) {
     search.focus();
   });
   root.querySelector("#projects-sort").addEventListener("change", (event) => {
-    writeSetting("projects_sort", event.target.value);
-    writeSetting("projects_dir", FIRST_DESCENDING.has(event.target.value) ? "desc" : "asc");
+    writeSessionValue("projects_sort", event.target.value);
+    writeSessionValue("projects_dir", FIRST_DESCENDING.has(event.target.value) ? "desc" : "asc");
     redraw();
   });
   root.querySelector("#projects-sort-dir").addEventListener("click", () => {
     const order = readOrder();
-    writeSetting("projects_dir", order.descending ? "asc" : "desc");
+    writeSessionValue("projects_dir", order.descending ? "asc" : "desc");
     redraw();
   });
   for (const head of root.querySelectorAll("th[data-sort] button")) {
