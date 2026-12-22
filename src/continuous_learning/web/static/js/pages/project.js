@@ -92,12 +92,14 @@ function addClasses(s) {
 }
 
 /**
- * Draw the page again after a type was added.
+ * Draw the page again after the types of the project changed (one added or changed), and tell the top bar, whose
+ * type switcher lists them.
  * @param {Object} s - the state of the page.
  * @returns {Promise<void>} resolves when the page is drawn.
  */
 async function typeAdded(s) {
   s.project = await withTypes(s.project);
+  document.dispatchEvent(new CustomEvent("cl:types", { detail: { projectId: s.project.id } }));
   draw(s);
 }
 

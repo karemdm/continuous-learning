@@ -1,0 +1,1 @@
+- The type switcher of the top bar lists the types of the project right after Add this type or Change type, with the type the page shows marked as current.

@@ -372,6 +372,7 @@ async function boot() {
   initHotkeys();
   document.addEventListener("cl:theme", syncControls);
   document.addEventListener("cl:project", drawChrome);
+  document.addEventListener("cl:types", (event) => drawTypeSwitcher(event.detail.projectId, () => renderRoute(false)));
   document.addEventListener("cl:language", () => {
     syncControls();
     drawChrome();
