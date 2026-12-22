@@ -1517,7 +1517,8 @@ projects already deleted to the trash.
   does, the same app (`create_app`) starts inside the command through ASGI, with no socket, and stops at the end;
   its lifespan opens the workspace, so only one instance holds it, as with `serve` (a command that finds the
   workspace in use says so and exits with 1). The routes, the errors, the language (`Accept-Language`) and the
-  jobs are the ones of the interface.
+  jobs are the ones of the interface. The web app is read only when a command has to run it (`build_app`, through
+  `importlib`), so `--help`, `--version` and the commands that ask a running server start without it.
 - **Runner** (`cli_api/runner.py`): the options every command takes (`--json`, `--port`), the output and the exit
   code. `--json` prints the answer of the API as it is; without it the command prints short lines.
 - **Exit codes**: 0 it worked; 1 the API or the settings refused (the text goes to stderr; with `--json` stderr holds

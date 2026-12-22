@@ -1,5 +1,6 @@
 import io
 import runpy
+import subprocess
 import sys
 
 import pytest
@@ -51,6 +52,13 @@ def test_python_dash_m_runs_the_command_line(monkeypatch, capsys):
         runpy.run_module("continuous_learning", run_name="__main__")
     assert exit_info.value.code == 0
     assert __version__ in capsys.readouterr().out
+
+
+def test_the_command_line_starts_without_reading_the_web_app():
+    # --help, --version and the commands that ask a running server do not wait for the web app and its modules
+    script = "import sys, continuous_learning.cli; print('continuous_learning.web.app' in sys.modules)"
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True)
+    assert done.stdout.strip() == "False"
 
 
 class FakeTimer:

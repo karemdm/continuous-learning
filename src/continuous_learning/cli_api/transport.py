@@ -7,14 +7,13 @@ end. Either way the routes, the errors and the jobs are the ones of the interfac
 """
 
 import asyncio
+import importlib
 import json
 import urllib.error
 import urllib.request
 from collections.abc import Iterator, MutableMapping
 from contextlib import contextmanager
-from typing import Any, Protocol
-
-from fastapi import FastAPI
+from typing import TYPE_CHECKING, Any, Protocol
 
 from continuous_learning.core.config import Settings
 from continuous_learning.core.errors import Params
@@ -22,7 +21,9 @@ from continuous_learning.core.errors_projects import ServerOtherWorkspace
 from continuous_learning.core.logs import silent_logging
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import workspace_key
-from continuous_learning.web.app import create_app
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
 
 PROBE_SECONDS = 1.0  # how long to wait for a server that may not run
 CALL_SECONDS = 600.0  # a route that works (an import) may take a while
@@ -179,7 +180,7 @@ class HttpTransport:
 class InProcessTransport:
     """Calls the app run inside this process, through ASGI, with no socket."""
 
-    def __init__(self, app: FastAPI, settings: Settings, loop: asyncio.AbstractEventLoop) -> None:
+    def __init__(self, app: "FastAPI", settings: Settings, loop: asyncio.AbstractEventLoop) -> None:
         """Keep the app, which the caller started with its lifespan.
 
         Args:
@@ -276,6 +277,25 @@ def server_runs(settings: Settings) -> bool:
     return health_of(settings) is not None
 
 
+def build_app(settings: Settings, *, warm_probe: bool = False) -> "FastAPI":
+    """Build the web application, reading its modules only now.
+
+    The web application and the modules it loads are the slowest part of the start-up, so the command line
+    reads them only for a command that runs the app itself (``serve``, or a command with no server on the
+    port): ``--help``, ``--version`` and the commands that ask a running server do not wait for them.
+
+    Args:
+        settings: the process settings.
+        warm_probe: run the probe of the ML Python as soon as the server starts (``serve`` does).
+
+    Returns:
+        The FastAPI application, not started yet.
+    """
+    module = importlib.import_module("continuous_learning.web.app")
+    app: FastAPI = module.create_app(settings, warm_probe=warm_probe)
+    return app
+
+
 @contextmanager
 def connect(settings: Settings) -> Iterator[Transport]:
     """Give a transport to the API: the running server, or the app started for the length of the block.
@@ -299,7 +319,7 @@ def connect(settings: Settings) -> Iterator[Transport]:
         yield HttpTransport(settings)
         return
     with silent_logging():
-        app = create_app(settings)
+        app = build_app(settings)
         loop = asyncio.new_event_loop()
         context = app.router.lifespan_context(app)
         try:
