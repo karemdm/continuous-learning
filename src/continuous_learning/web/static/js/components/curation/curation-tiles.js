@@ -10,7 +10,7 @@ import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { checkFind, checkLabel } from "./curation-text.js";
 import { groupsTotal } from "./curation-groups.js";
-import { CHECKS, ICONS, TONES, countChecks, groupsInScope } from "./curation-state.js";
+import { CHECKS, HEALTH_ISSUES, ICONS, TONES, countChecks, groupsInScope } from "./curation-state.js";
 
 /** The checks that count groups of images, not images: their tooltip also says how many images. */
 const GROUP_CHECKS = new Set(["leaks", "duplicates", "similar"]);
@@ -41,11 +41,13 @@ function tile(s, check, count, onPick) {
   const total = Math.max(1, s.getTotal());
   const share = count === null ? 0 : Math.min(100, Math.round((100 * count) / total));
   const bar = el("span", { class: "cur-tile-bar", "aria-hidden": "true" }, el("span", { style: `inline-size:${share}%` }));
-  const figure = count === null ? t("ui.curation.not_run") : formatNumber(count);
+  const running = count === null && Boolean(s.healthJob) && check in HEALTH_ISSUES;
+  const figure = count === null ? t(running ? "ui.curation.running" : "ui.curation.not_run") : formatNumber(count);
   const attributes = {
     type: "button",
     class: `cur-tile${count === 0 ? " is-empty" : ""}`,
     "data-tone": TONES[check],
+    "aria-busy": running ? "true" : null,
     "data-check": check,
     title: tileTitle(s, check, count),
     "aria-pressed": String(s.check === check),

@@ -12,7 +12,6 @@ import { Debounce } from "../../shell/debounce.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { pollJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
 import { createImageGrid } from "../image-grid.js";
 import { createActionBar, excludeNow, restoreNow } from "./curation-actions.js";
@@ -20,8 +19,9 @@ import { createMapSection } from "./curation-map.js";
 import { createRegionsPanel } from "./curation-regions.js";
 import { readRegions } from "./map-api.js";
 import { moveHandle } from "./regions-edit.js";
-import { readCuration, readPicks, refreshPicks, savePickCount, startHealth } from "./curation-api.js";
+import { readCuration, readPicks, refreshPicks, savePickCount } from "./curation-api.js";
 import { joinEmbed } from "./curation-embed.js";
+import { attachHealth, runHealth } from "./curation-health.js";
 import { decorateFinding, emptySelection, gridLineText, redecorateFindings } from "./curation-findings-view.js";
 import { drawGroups } from "./curation-groups.js";
 import { drawExcluded, readExcluded, reloadExcluded, turnExcluded } from "./curation-excluded.js";
@@ -252,6 +252,7 @@ function show(s, on) {
       Object.assign(s, { check: place.check, task: place.task, limits: { ...place.limits } });
     }
     reload(s).then(() => place !== null && restorePlace(s, place));
+    attachHealth(s, healthHooks(s));
   }
 }
 
@@ -406,7 +407,7 @@ function paintPanel(s) {
     excludeRest: (ids) => excludeNow(s, ids, "duplicate", () => reload(s)),
     restore: (ids) => restoreNow(s, ids, () => Promise.all([reloadExcluded(s, () => paintChecks(s)), reload(s)])),
     excludedPage: (step) => turnExcluded(s, step, () => paintChecks(s)),
-    runHealth: () => runHealth(s),
+    runHealth: () => runHealth(s, healthHooks(s)),
     setLimit: (name, value) => setLimit(s, name, value),
     moreHealth: (check) => moreHealth(s, check, () => s.check === check && paintPanel(s)),
     pick: (count) => pick(s, count),
@@ -483,25 +484,12 @@ function paintBar(s) {
 }
 
 /**
- * Queue the health job and read the findings when it ends.
+ * Give what the health run needs from the tab: to draw the tiles and the panel, and to read the findings again.
  * @param {Object} s - the state of the tab.
- * @returns {Promise<void>} resolves when queued.
+ * @returns {{paint: Function, reload: Function}} the hooks.
  */
-async function runHealth(s) {
-  try {
-    const job = await startHealth(s.project.id);
-    showToast(t("ui.curation.health_started"), { kind: "ok" });
-    await pollJob(job.id, () => {}, s.signal);
-  } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    showToast(t("ui.error.network"), { kind: "error" });
-    return;
-  }
-  if (!s.signal.aborted) {
-    reload(s);
-  }
+function healthHooks(s) {
+  return { paint: () => paintChecks(s), reload: () => reload(s) };
 }
 
 /**

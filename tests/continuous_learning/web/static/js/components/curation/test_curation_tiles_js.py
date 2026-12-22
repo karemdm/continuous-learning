@@ -153,3 +153,18 @@ def test_a_tile_of_groups_tells_in_its_tooltip_how_many_groups_and_images_it_cou
     assert shown["duplicates"] == "ui.curation.find.duplicates: ui.curation.groups_total"
     assert shown["similar"] == "ui.curation.find.similar"
     assert shown["blurry"] == "ui.curation.find.blurry"
+
+
+@needs_node
+def test_a_health_tile_says_running_while_the_check_runs_and_the_others_keep_not_run():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const row = draw(makeState({ healthJob: { id: "j1", state: "running" } }));
+        const figure = (check) => tileOf(row, check).querySelector(".cur-tile-count").textContent;
+        const busy = tileOf(row, "blurry").getAttribute("aria-busy");
+        return { blurry: figure("blurry"), busy, leaks: figure("leaks") };
+        """,
+    )
+    assert shown == {"blurry": "ui.curation.running", "busy": "true", "leaks": "ui.curation.not_run"}
