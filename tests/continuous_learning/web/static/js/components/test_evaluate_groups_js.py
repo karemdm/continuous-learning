@@ -113,3 +113,14 @@ def test_the_group_by_buttons_are_hidden_while_the_version_cannot_be_split_by_gr
         """,
     )
     assert shown == [True, True, "ui.evaluate.groups.unavailable.output"]
+
+
+@needs_node
+def test_a_group_with_one_side_only_says_so_instead_of_the_floor_per_side():
+    found = node_json(
+        MODULE,
+        "noteKey",
+        "[noteKey({status: 'not_enough_data', one_side: true}, 'auroc'),"
+        " noteKey({status: 'not_enough_data', one_side: false}, 'auroc')]",
+    )
+    assert found == ["ui.evaluate.groups.one_side", "ui.evaluate.groups.short_side"]

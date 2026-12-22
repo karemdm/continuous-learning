@@ -472,3 +472,17 @@ def test_the_examples_of_a_type_of_images_are_the_images_not_the_classes_they_ca
         """,
     )
     assert disabled == [False, True]
+
+
+@needs_node
+def test_only_a_type_of_objects_has_the_boxes_learn_again_row_in_the_side_card():
+    rows = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const classification = await panelOf();
+        const detection = await panelOf({ type: "detection" });
+        return [classification.side.querySelectorAll(".auto-row").length, detection.side.querySelectorAll(".auto-row").length];
+        """,
+    )
+    assert rows[0] == 0 and rows[1] >= 1  # the classification card has no row of the boxes

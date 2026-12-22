@@ -22,7 +22,7 @@ import { cancelJob, keepBestEpoch, pollJob } from "../shell/poll.js";
 import { estimateSeconds, pastRate } from "../shell/train-estimate.js";
 import { readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
-import { SHAPE_TYPES, typePath } from "../shell/types.js";
+import { SHAPE_TYPES, isObjectType, typePath } from "../shell/types.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { examplesList } from "./example-chips.js";
 import { createGoalLine } from "./goal-status.js";
@@ -161,9 +161,9 @@ function buildElements(s) {
   s.problem = el("div", { class: "notice notice-warn", hidden: true }, el("p", { role: "alert" }));
   s.examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
   // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
-  s.boxAuto = createAutoLearnRow({ base: typePath(project.id, project.type), signal: s.signal, onSaved: () => ctx.reload(), onOpenVersions: (number) => ctx.openVersion(number), onLearnOnce: () => train(s, false), images: true });
+  s.boxAuto = isObjectType(project.type) ? createAutoLearnRow({ base: typePath(project.id, project.type), signal: s.signal, onSaved: () => ctx.reload(), onOpenVersions: (number) => ctx.openVersion(number), onLearnOnce: () => train(s, false), images: true }) : null;  // the other types have the row of their own card
   s.pace = el("p", { class: "muted field-help", id: "train-pace", hidden: true });
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.likely.element, s.goal.element, s.pace, s.consent, s.memoryHost, s.boxAuto.element, el("div", { class: "side-actions" }, s.working, s.start, s.learn.button, s.error));
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.likely.element, s.goal.element, s.pace, s.consent, s.memoryHost, s.boxAuto?.element, el("div", { class: "side-actions" }, s.working, s.start, s.learn.button, s.error));
   s.run = el("section", { class: "train-run", "aria-live": "polite" });
   s.layout = el("div", { class: "train-layout" }, s.picker.element, side);
   s.element = el("div", { class: "train" }, s.layout, s.run);
@@ -355,8 +355,8 @@ function paint(s) {
   start.title = total === 0 ? noExamples(s, words) : "";
   start.querySelector("span").textContent = startText(s, family, words, total);
   drawPace(s, boxes ? state.support : total);
-  s.boxAuto.update(boxes && fine(s) ? state.auto ?? null : null);
-  s.boxAuto.refreshTexts();
+  s.boxAuto?.update(boxes && fine(s) ? state.auto ?? null : null);
+  s.boxAuto?.refreshTexts();
   learn.refreshTexts();
   s.error.textContent = s.failure;
   paintRun(s);

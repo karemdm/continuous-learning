@@ -45,9 +45,10 @@ def test_evaluate_and_compare_use_one_metric_face_and_see_errors_opens_the_error
         const measure = {
           status: "measured", floor: 5, n: { images: 20, instances: 40 }, map50: estimate, map50_95: estimate, recall: estimate,
           precision: estimate, complete: { images: 20, of: 20 },
-          classes: [{ class: "c1", images: 20, instances: 40, enough: true, ap50: estimate, recall: estimate }],
+          classes: [{ class: "c1", images: 20, instances: 40, enough: true, ap50: estimate, recall: estimate },
+            { class: "c2", images: 0, instances: 0, enough: true }],  // no boxes kept to measure: no errors to see
         };
-        const classes = [{ id: "c1", name: "Cat", color: "#ff0000" }];
+        const classes = [{ id: "c1", name: "Cat", color: "#ff0000" }, { id: "c2", name: "Car", color: "#0000ff" }];
         const opened = [];
         const drawn = mod.drawBoxMeasure({ measure }, classes, { reference: 20, dataHref: "#/data", onErrors: (id) => opened.push(id) });
         const plain = mod.drawBoxMeasure({ measure }, classes, { reference: 20, dataHref: "#/data" });

@@ -81,7 +81,8 @@ def anomaly_measured(
         seed: the seed of the resampling.
 
     Returns:
-        The image AUROC with its interval; ``not_enough_data`` when a side has fewer than ``FLOOR_PER_SIDE``.
+        The image AUROC with its interval; ``not_enough_data`` when a side has fewer than ``FLOOR_PER_SIDE``
+        (``one_side`` when the group holds one side only).
     """
     picked = [images[position] for position in chosen]
     found = measure_auroc(
@@ -93,7 +94,8 @@ def anomaly_measured(
     )
     status = str(found["status"])
     value = found.get("auroc") if status == MEASURED else None
-    return Measured(len(picked), len(picked), status, value)
+    one_side = status != MEASURED and len({image.abnormal for image in picked}) == 1
+    return Measured(len(picked), len(picked), status, value, one_side=one_side)
 
 
 def anomaly_threshold(card: JsonObject) -> float | None:
