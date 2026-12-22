@@ -113,7 +113,7 @@ def test_a_health_tile_selects_every_image_under_its_limits_from_the_server_not_
         const rows = [{ id: "a", name: "a.png", task: 1, issue: "blurry", measures: { sharpness: 4.25 } }];
         const healthList = { tile: "blurry", health, rows, total: 367, failed: false };
         const body = mod.drawHealth(state({ health }, { healthList, project: { id: "p1" }, task: null }), "blurry", act);
-        const all = body.querySelector(".cur-rows").previousSibling;
+        const all = body.querySelector(".cur-rows").parentNode.children[0];
         all.click();
         await tick();
         complete = false;
