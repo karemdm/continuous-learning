@@ -89,7 +89,7 @@ export function createImageGrid({ projectId, scope = {}, classes = [], signal, o
 function createState(projectId, scope, classes, signal, onChange, onOpen) {
   const s = { projectId, scope, signal, onChange, onOpen, classes: new Map(classes.map((item) => [item.id, item])), selected: new Set() };
   Object.assign(s, { images: [], pages: new Map(), loaded: 0, total: 0, drawn: { from: 0, to: 0 }, frame: 0, scroller: null });
-  Object.assign(s, { filter: ALL, generation: 0, activeIndex: 0, anchor: 0, newFrom: Infinity, changed: () => changed(s) });
+  Object.assign(s, { filter: ALL, generation: 0, activeIndex: 0, anchor: 0, newFrom: Infinity, unreachable: false, changed: () => changed(s) });
   s.list = el("ul", { class: "grid", role: "listbox", "aria-multiselectable": "true", "aria-label": t("ui.data.grid.label") });
   s.status = el("p", { class: "muted grid-status", role: "status" });
   s.retry = el("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => retry(s) });
@@ -175,7 +175,8 @@ function paintFoot(s) {
   s.list.setAttribute("aria-label", t("ui.data.grid.label"));
   s.retry.textContent = t("ui.retry");
   s.retry.hidden = !failed;
-  s.status.textContent = failed ? t("ui.data.grid.failed") : loading && s.loaded === 0 ? t("ui.loading") : "";
+  const failure = s.unreachable ? t("ui.error.network") : t("ui.data.grid.failed");
+  s.status.textContent = failed ? failure : loading && s.loaded === 0 ? t("ui.loading") : "";
   s.jump.element.hidden = s.total <= PAGE_SIZE;  // a short list needs no jump
   s.jump.label.textContent = t("ui.data.grid.jump");
   s.jump.input.max = String(Math.max(1, s.total));
@@ -187,7 +188,7 @@ function paintFoot(s) {
 }
 
 /**
- * Ask again for the pages that failed.
+ * Ask again for the pages that failed and for the thumbnails on screen that did not come.
  * @param {Object} s - the state of the grid.
  */
 function retry(s) {
@@ -195,6 +196,11 @@ function retry(s) {
     if (state === "failed") {
       loadPage(s, page);
     }
+  }
+  for (const cell of s.list.querySelectorAll(".thumb.is-broken")) {
+    cell.classList.remove("is-broken");
+    const picture = cell.querySelector(".thumb-img");
+    picture.src = picture.getAttribute("src");  // setting the address again loads the picture again
   }
 }
 

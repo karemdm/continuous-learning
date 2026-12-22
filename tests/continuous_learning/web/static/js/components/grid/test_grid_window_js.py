@@ -134,3 +134,28 @@ def test_the_selected_images_are_given_in_full_also_the_pages_not_read_yet():
     assert shown["tags"] == ["on screen", "t"]  # the image on screen is used as it is
     assert shown["asked"] == [0, 500]  # it stops when every selected image is found
     assert shown["same"] is True
+
+
+@needs_node
+def test_a_page_that_failed_waits_for_try_again_instead_of_being_asked_at_every_scroll():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const answer = globalThis.fetch;
+        globalThis.fetch = async (url) => { asked.push(url); throw new TypeError("Failed to fetch"); };
+        await mod.loadPage(s, 0);
+        const failed = [s.pages.get(0), s.unreachable];
+        s.total = 1000;
+        for (let at = 0; at < 3; at += 1) {
+          mod.draw(s);
+        }
+        const afterScroll = asked.length;
+        globalThis.fetch = answer;
+        await mod.loadPage(s, 0);
+        return { failed, afterScroll, again: s.pages.get(0), images: s.images.length };
+        """,
+    )
+    assert shown["failed"] == ["failed", True]  # the server could not be reached
+    assert shown["afterScroll"] == 1  # drawing again (a scroll, a resize) does not ask the failed page again
+    assert shown["again"] == "done" and shown["images"] == 120  # Try again asks it
