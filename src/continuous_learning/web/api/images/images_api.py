@@ -19,7 +19,7 @@ from continuous_learning.data.media.thumbnails import THUMB_SIZE, content_type_o
 from continuous_learning.projects.image_records import IMAGE_EXCLUDED
 from continuous_learning.projects.project_models import ANOMALY, DEFECT_COLOR
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
-from continuous_learning.web.api.images.images_mark_filter import MarkFilterDep
+from continuous_learning.web.api.images.images_mark_filter import MarkFilterDep, fill_marks
 from continuous_learning.web.api.images.images_paging import PageQueryDep, start_of
 from continuous_learning.web.api.images.images_schemas import (
     CACHE_FOREVER,
@@ -274,7 +274,7 @@ def list_images(
     total, page = read(offset, paging.limit)
     shown = (review.show_reference, review.include_reference)
     items = listed_items(tasks, project_id, page, *shown, reasons, image_state, annotation_type)
-    marked.fill(project_id, annotation_type, items)
+    fill_marks(marked, project_id, annotation_type, items)
     order = OrderOut(ready=kept is not None, model=number) if useful else None
     return ImageListOut(total=total, offset=offset, limit=paging.limit, items=items, order=order)
 

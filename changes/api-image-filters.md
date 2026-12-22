@@ -1,0 +1,1 @@
+- Internal: the tag, flag, check, geometry and note filters of the image list moved out of the web layer.
