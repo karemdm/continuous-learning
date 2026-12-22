@@ -34,7 +34,9 @@ start); otherwise a ``warm_start_skipped`` warning says why and the pretrained w
 **predict** loads ``inputs.weights`` (either file of the artefact) and predicts ``inputs.predict``.
 
 **export** loads ``inputs.weights`` and writes ``model.onnx`` (input ``image``, outputs ``scores`` and
-``boxes``), then runs it in ONNX Runtime, when installed, on a random batch and compares both outputs.
+``boxes``), then runs it in ONNX Runtime, when installed, on a random batch and compares both outputs; a DETR
+whose file took near-equal encoder proposals in another order is compared taking the same ones
+(``_rfdetr.file_order``).
 
 Each line of a prediction file is ``{image_id, boxes: [{bbox, class, score}]}`` (relative ``x, y, w, h``); the
 core applies ``score_threshold`` and ``nms_iou``. An unreadable image gives a ``bad_image`` warning and no
@@ -74,6 +76,21 @@ EFFECTIVE_BATCH = 16  # images per optimiser step on a large set, accumulating t
 STEPS_PER_EPOCH = 4  # a small set still gets at least about this many optimiser steps an epoch
 MIN_STEPS = 300  # optimiser steps a training makes at least: a new class head needs hundreds
 ROW_EXAMPLES = 8  # training images the network reads to pick the pretrained class rows of each class
+
+
+def largest_difference(exported: list[Any], expected: tuple[np.ndarray, ...]) -> float:
+    """Give the largest absolute difference between the outputs of the file and those of the network.
+
+    Args:
+        exported: the outputs of ONNX Runtime.
+        expected: the outputs of PyTorch, in the same order.
+
+    Returns:
+        The difference.
+    """
+    return max(
+        float(np.max(np.abs(np.asarray(got) - want))) for got, want in zip(exported, expected, strict=True)
+    )
 
 
 def accumulation(images: int, batch_size: int) -> int:
@@ -514,15 +531,18 @@ class Family:
         onnxruntime = importlib.import_module("onnxruntime")
         runtime = onnxruntime.InferenceSession(str(target), providers=["CPUExecutionProvider"])
         exported = runtime.run(["scores", "boxes"], {"image": example})
-        difference = max(
-            float(np.max(np.abs(np.asarray(got) - want)))
-            for got, want in zip(exported, expected, strict=True)
-        )
+        difference = largest_difference(exported, expected)
+        reason = ""
+        if difference > ONNX_TOLERANCE and hasattr(self.engine, "selected_outputs"):
+            again = _rfdetr.file_order(self.engine, target, example)
+            if again is not None:  # near-equal proposals taken in another order: compare with the same ones
+                difference = largest_difference(exported, again[0])
+                reason = _rfdetr.reorder_reason(again[1])
         session.progress("export", 2, 2)
         return {
             **result,
             "check": "passed" if difference <= ONNX_TOLERANCE else "failed",
-            "check_reason": "",
+            "check_reason": reason,
             "max_difference": difference,
         }
 

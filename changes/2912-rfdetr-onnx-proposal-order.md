@@ -1,0 +1,1 @@
+- Exporting an RF-DETR version (detection or instance) to ONNX no longer fails its check when the file takes two encoder proposals of near-equal scores in the other order: the check then runs the network on the same proposals, and still fails when they are not ones the network could take.
