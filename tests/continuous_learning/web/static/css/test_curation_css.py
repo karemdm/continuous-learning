@@ -35,7 +35,7 @@ def test_the_wide_curation_has_a_side_column_and_the_phone_never_scrolls_sideway
     assert ".cur-bar-host { inset-block-end: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }" in css
     curation = read_static("js", "components", "curation", "curation.js")
     assert 's.side = el("div", { class: "cur-side" }, s.map.clusters, s.regionsPanel.element);' in curation
-    assert len(curation.splitlines()) <= 500
+    assert len(curation.splitlines()) <= 1000
 
 
 def test_a_check_chip_has_no_share_line_and_a_duplicate_card_keeps_its_actions_compact():

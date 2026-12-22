@@ -214,6 +214,9 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .activity-page-list .activity-row { grid-template-columns: minmax(0, 1fr) minmax(8rem, 16rem) minmax(6rem, 9rem) 6.5rem; padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--border); }
 .activity-page-list .activity-row:last-child { border-block-end: 0; }
 .activity-page-list .activity-project { max-inline-size: none; }
+.activity-page-list .activity-kind { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
+.activity-page-list .activity-kind > :first-child, .activity-page-list .activity-bar { flex: 0 0 100%; }  /* the name on its own line, then the result, time and date side by side */
+.activity-page-list .activity-phase { display: inline; }
 .activity-page-list .activity-cancel { grid-column: 4; justify-self: end; align-self: center; }
 .activity-page-list .menu-empty { padding: var(--space-5) var(--space-4); }
 .activity-page-card > .pager { padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border); }

@@ -229,6 +229,16 @@ function exportResult(job) {
 }
 
 /**
+ * Name the folder a dataset export that waits or runs writes to, so the rows of one kind can be told apart.
+ * @param {Object} job - the job of the API.
+ * @returns {string} for example "To flowers-coco", or "" for a job of another kind or one that ended.
+ */
+function exportTarget(job) {
+  const folder = String(job.params?.folder ?? "").split(/[\\/]/).filter(Boolean).at(-1) ?? "";
+  return job.kind === "export_dataset" && ACTIVE.includes(job.state) && folder !== "" ? t("ui.activity.export_to", { folder }) : "";
+}
+
+/**
  * Say which version a finished learning or training made.
  * @param {Object} job - the job of the API.
  * @returns {string} for example "Version m3", or "" for a job of another kind, one that is not done or one that
@@ -269,6 +279,7 @@ export function jobRow(job) {
     rowPhase(job) ? el("span", { class: "activity-phase muted", text: rowPhase(job) }) : null,
     importResult(job) ? el("span", { class: "activity-phase", text: importResult(job) }) : null,
     exportResult(job) ? el("span", { class: "activity-phase", text: exportResult(job), title: job.result?.folder ?? null }) : null,
+    exportTarget(job) ? el("span", { class: "activity-phase", text: exportTarget(job) }) : null,
     versionMade(job) ? el("span", { class: "activity-phase", text: versionMade(job) }) : null,
     rowDuration(job) ? el("span", { class: "activity-phase muted", text: rowDuration(job) }) : null,
     job.resumed > 0 ? el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") }) : null,
@@ -384,7 +395,10 @@ function drawActivity() {
   button.dataset.state = active.length > 0 ? "busy" : "idle";
   count.hidden = active.length === 0;
   count.textContent = String(active.length);
-  button.setAttribute("title", t("ui.activity.running", { count: active.length }));
+  button.removeAttribute("title");
+  if (!popover?.isOpen()) {  // the tooltip would hang over the open panel
+    button.setAttribute("title", t("ui.activity.running", { count: active.length }));
+  }
   const list = document.getElementById("activity-list");
   const focused = list.contains(document.activeElement) ? document.activeElement : null;
   const place = focused ? [focused.closest("[data-job-id]")?.dataset.jobId, focused.tagName] : null;
@@ -420,6 +434,7 @@ async function refreshActivity(withEnded = Boolean(popover?.isOpen())) {
  */
 function openActivity() {
   drawActivity();
+  document.getElementById("activity-button").removeAttribute("title");
   refreshActivity(true);  // the panel is not shown yet when it calls this
 }
 
@@ -444,6 +459,7 @@ export function initActivity() {
     button: document.getElementById("activity-button"),
     panel,
     onOpen: openActivity,
+    onClose: drawActivity,
   });
   window.addEventListener("hashchange", () => popover.close(false));  // a link of the panel was followed
   document.addEventListener("cl:language", drawActivity);  // the texts of the button and the rows follow the language

@@ -192,7 +192,7 @@ async function drawTrash(body) {
       throw failure;
     }
     clear(body);
-    body.append(el("p", { class: "field-error", role: "alert", text: errorText(failure) }));
+    body.append(el("p", { class: "field-error", role: "alert", text: errorText(failure) }), el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.retry"), onclick: reload }));
     return;
   }
   const busy = Boolean(storage.busy);
