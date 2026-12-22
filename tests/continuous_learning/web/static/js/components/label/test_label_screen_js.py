@@ -135,9 +135,9 @@ def test_the_answers_are_buttons_of_the_normal_size_and_the_everything_link_is_a
     assert "btn btn-ghost btn-sm review-everything" in review_filter
 
 
-def test_the_label_screen_keeps_its_toasts_above_its_toolbar_and_the_queue_total_is_written_again():
+def test_the_label_screen_puts_its_toasts_over_the_side_panel_and_the_queue_total_is_written_again():
     """The Undo message is anchored here too and a restored row quotes the total."""
-    assert 'anchorToasts(q(s, ".label-toolbar"), s.signal)' in read_label_screen()
+    assert 'anchorToasts(q(s, ".label-toolbar"), s.signal, q(s, ".label-classes"))' in read_label_screen()
     queue = read_static("js", "components", "label-queue.js")
     assert queue.index("s.total += 1;") < queue.index("s.list.insertBefore(buildBox(s, image, at)")
 

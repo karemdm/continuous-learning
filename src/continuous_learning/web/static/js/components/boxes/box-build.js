@@ -371,7 +371,7 @@ export function buildBar(s) {
     el("span", { class: "label-short" }),
   );
   s.q("#label-clear").after(s.completeButton);  // deleting every box is in the head of the Shapes tab
-  anchorToasts(s.q(".label-toolbar"), s.signal);
+  anchorToasts(s.q(".label-toolbar"), s.signal, s.q(".label-classes"));
   s.q(".label-toolbar").after(s.threshold.element);
   s.wide.addEventListener("change", () => placeActions(s));
 }

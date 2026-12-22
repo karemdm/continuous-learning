@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
 const WITH_ACTION = "toast-has-action";
 
 const DEFAULT_MS = 5000;
-const MAX_VISIBLE = 4;
+const MAX_VISIBLE = 2;
 const ANCHOR_GAP = 8;
 /** The row of answers (Accept, Correct, Reject) of a review: on a phone it sticks above the bottom bar, where a toast would cover it. */
 const ANSWER_ROW = ".label-current:has(.answer-buttons)";
@@ -47,11 +47,24 @@ function pauseToast(s) {
 
 /**
  * Place the toasts above `target`, left aligned with it, and above the answers of a review when they are in view.
- * @param {{target: HTMLElement, region: HTMLElement}} s - the part of the page and the region of the toasts.
+ * A side panel that stands beside the target takes them instead: in the bottom corner of the window, as wide as the
+ * panel, so they never cover the image.
+ * @param {{target: HTMLElement, region: HTMLElement, side: HTMLElement|null}} s - the part of the page, the region
+ *   of the toasts and the panel beside it (if any).
  */
 function placeToasts(s) {
-  const { target, region } = s;
+  const { target, region, side } = s;
   const box = target.getBoundingClientRect();
+  const panel = side?.getBoundingClientRect();
+  const beside = Boolean(panel && panel.width > 0 && panel.left >= box.right - 1);
+  region.classList.toggle("toasts-beside", beside);
+  if (beside) {
+    region.style.setProperty("--toast-right", `${Math.round(Math.max(window.innerWidth - panel.right, ANCHOR_GAP))}px`);
+    region.style.setProperty("--toast-width", `${Math.round(panel.width)}px`);
+  } else {
+    region.style.removeProperty("--toast-right");
+    region.style.removeProperty("--toast-width");
+  }
   region.style.setProperty("--toast-bottom", `${Math.round(window.innerHeight - box.top + ANCHOR_GAP)}px`);
   region.style.setProperty("--toast-left", `${Math.round(Math.max(box.left, ANCHOR_GAP))}px`);
   // the answers of a review in view (a phone keeps them above the bottom bar): the toasts stay above them
@@ -155,13 +168,14 @@ export function dismissToastGroups(groups) {
 
 /**
  * Keep the toasts above a part of the page (the bottom bar of a workspace) instead of in the corner, left aligned
- * with it, so they never hide its controls.
+ * with it, so they never hide its controls; with a side panel beside it they go to the bottom corner over the panel.
  * @param {HTMLElement} target - the element the toasts stay above.
  * @param {AbortSignal} signal - aborted when the page goes away; the corner position comes back.
+ * @param {HTMLElement|null} [side] - the panel beside the target, where the toasts go when there is room for it.
  */
-export function anchorToasts(target, signal) {
+export function anchorToasts(target, signal, side = null) {
   const region = document.getElementById("toasts");
-  const place = placeToasts.bind(null, { target, region });
+  const place = placeToasts.bind(null, { target, region, side });
   region.classList.add("toasts-anchored");
   place();
   window.addEventListener("resize", place);
@@ -178,7 +192,9 @@ export function anchorToasts(target, signal) {
       document.removeEventListener("scroll", place, { capture: true });
       observer.disconnect();
       arrivals.disconnect();
-      region.classList.remove("toasts-anchored");
+      region.classList.remove("toasts-anchored", "toasts-beside");
+      region.style.removeProperty("--toast-right");
+      region.style.removeProperty("--toast-width");
       region.style.removeProperty("--toast-bottom");
       region.style.removeProperty("--toast-lift");
       region.style.removeProperty("--toast-left");

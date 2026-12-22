@@ -1360,7 +1360,7 @@
   "ui.label.empty.show_labeled": "Show Labeled",
   "ui.label.empty.labeled": "No image has a label yet. Images left to label: {count}.",
   "ui.label.queue.failed": "The images could not be loaded.",
-  "ui.label.position": "Image {index} of {total}",
+  "ui.label.position": "{index} of {total} · {list}",
   "ui.label.tools": "Image tools",
   "ui.label.resize": "Resize the side panel",
   "ui.label.previous": "Previous image (left arrow)",

@@ -13,7 +13,7 @@ import { paintIssuesFilter } from "../geometry-filter.js";
 import { paintGeometry } from "../geometry-strip.js";
 import { paintCheck } from "../label-check.js";
 import { paintGoto } from "../label-goto.js";
-import { queueTitle } from "../label-queue.js";
+import { positionText, queueTitle } from "../label-queue.js";
 import { canFinishJob, createScopeStrip, finishJob } from "../label-scope.js";
 import { saved } from "./box-marks.js";
 import { paintStrip } from "./box-strip.js";
@@ -136,7 +136,7 @@ export function paintQueue(s) {
   const index = s.queue.index();
   // while the list is being read it is not empty yet: "Loading…" instead of "No image in this list"
   s.q("#label-work").dataset.loading = String(s.firstLoad && index < 0);
-  s.q("#label-position").textContent = index < 0 ? t(loading ? "ui.loading" : "ui.label.queue.empty") : t("ui.label.position", { index: formatNumber(index + 1), total: formatNumber(total) });
+  s.q("#label-position").textContent = index < 0 ? t(loading ? "ui.loading" : "ui.label.queue.empty") : positionText(s.filter, index, total);
   s.draw?.setPosition(s.q("#label-position").textContent);
   s.q("#label-prev").disabled = index <= 0;
   s.q("#label-next").disabled = index < 0 || index >= total - 1;

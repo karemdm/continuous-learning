@@ -52,7 +52,7 @@ def test_a_toast_says_its_kind_unless_plain_keeps_one_sentence_and_the_oldest_le
         ["toast toast-error", None],
         ["toast toast-info", None],
     ]
-    assert shown["left"] == ["extra 1", "extra 2", "extra 3", "extra 4"]
+    assert shown["left"] == ["extra 3", "extra 4"]
 
 
 @needs_node
@@ -64,16 +64,16 @@ def test_a_toast_goes_away_on_its_own_waits_while_the_pointer_is_on_it_and_can_b
         mod.showToast("quick", { timeout: 20 });
         const held = mod.showToast("held", { timeout: 20 });
         held.dispatchEvent(new Event("pointerenter"));
-        const sticky = mod.showToast("sticky", { timeout: 0 });
-        const closed = mod.showToast("closed", { timeout: 0 });
-        closed.querySelector("button").click();
         await new Promise((done) => setTimeout(done, 60));
         const whileHeld = texts();
         held.dispatchEvent(new Event("pointerleave"));
-        return { whileHeld, sticky: region.contains(sticky) };
+        const sticky = mod.showToast("sticky", { timeout: 0 });
+        const closed = mod.showToast("closed", { timeout: 0 });
+        closed.querySelector("button").click();
+        return { whileHeld, sticky: region.contains(sticky), closed: region.contains(closed) };
         """,
     )
-    assert shown["whileHeld"] == ["held", "sticky"] and shown["sticky"] is True
+    assert shown["whileHeld"] == ["held"] and shown["sticky"] is True and shown["closed"] is False
 
 
 @needs_node
@@ -99,16 +99,15 @@ def test_an_undo_toast_goes_away_with_its_screen_and_the_toasts_of_an_image_with
         SETUP
         + """
         mod.showToast("undo me", { actionLabel: "Undo", onAction() {}, timeout: 0 });
-        mod.showToast("answer", { group: "review-answer", timeout: 0 });
-        mod.showToast("notice", { group: "review-notice", timeout: 0 });
         mod.showToast("plain", { timeout: 0 });
         mod.dismissActionToasts();
         const afterScreen = texts();
+        mod.showToast("answer", { group: "review-answer", timeout: 0 });
         mod.dismissToastGroups(["review-answer", "review-notice"]);
         return { afterScreen, afterImage: texts() };
         """,
     )
-    assert shown["afterScreen"] == ["answer", "notice", "plain"]
+    assert shown["afterScreen"] == ["plain"]
     assert shown["afterImage"] == ["plain"]
 
 
@@ -138,6 +137,34 @@ def test_on_a_phone_the_toasts_stay_above_the_answers_of_a_review():
     )
     assert shown["placed"] == {"bottom": "108px", "left": "40px", "lift": "158px", "anchored": True}
     assert shown["scrolledAway"] == "" and shown["after"] == ["", ""] and shown["anchored"] is False
+
+
+@needs_node
+def test_a_side_panel_beside_the_target_takes_the_toasts_over_it():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const target = document.createElement("div");
+        target.rect = { left: 40, top: 700, right: 900, bottom: 760, width: 860, height: 60 };
+        document.body.append(target);
+        globalThis.innerWidth = 1440;
+        const side = document.createElement("aside");
+        side.rect = { left: 920, top: 100, right: 1340, bottom: 780, width: 420, height: 680 };
+        document.body.append(side);
+        const controller = new AbortController();
+        mod.anchorToasts(target, controller.signal, side);
+        const style = (name) => region.style.getPropertyValue(name);
+        const placed = { right: style("--toast-right"), width: style("--toast-width"), beside: region.classList.contains("toasts-beside") };
+        side.rect = { left: 0, top: 800, right: 900, bottom: 1200, width: 900, height: 400 };
+        windowListeners.resize.forEach((fn) => fn());
+        const stacked = region.classList.contains("toasts-beside");
+        controller.abort();
+        return { placed, stacked, after: [style("--toast-right"), style("--toast-width")] };
+        """,
+    )
+    assert shown["placed"] == {"right": "100px", "width": "420px", "beside": True}
+    assert shown["stacked"] is False and shown["after"] == ["", ""]
 
 
 def test_the_lift_of_the_toasts_is_a_variable_of_the_style_sheet():
