@@ -154,15 +154,19 @@ def label_blocks(label: Mapping[str, object]) -> list[Mapping[str, object]]:
 
 
 def has_label(label: Mapping[str, object]) -> bool:
-    """Tell whether a label file holds a label (a class or an object) in any annotation type.
+    """Tell whether a label file holds a label in any annotation type, as the app counts one labelled.
 
     Args:
         label: the content of the label file.
 
     Returns:
-        True when one block has a class of the image or an object.
+        True when one block has a class of the image, an object, the ``complete`` mark ("None of these" in a
+        project with several classes per image, or no object) or a class marked absent.
     """
-    return any(block.get("image_classes") or block.get("objects") for block in label_blocks(label))
+    return any(
+        block.get("image_classes") or block.get("objects") or block.get("complete") or block.get("absent")
+        for block in label_blocks(label)
+    )
 
 
 def has_reference(label: Mapping[str, object]) -> bool:

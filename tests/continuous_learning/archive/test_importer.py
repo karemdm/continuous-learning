@@ -19,6 +19,7 @@ from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveNewer
 from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects import projects as projects_module
+from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
 
@@ -73,6 +74,23 @@ def test_round_trip_gives_the_same_labels_classes_check_set_and_measure(kit, tmp
     assert report.restored["versions"] == 1 and report.restored["runs"] == 1 and report.restored["tags"] == 1
     assert "weights_missing" not in report.skipped and "images_missing" not in report.skipped
     assert kit.projects.busy_reason(report.project) is None
+
+
+def test_round_trip_keeps_several_classes_per_image_and_none_of_these(auto_kit, colour_image, tmp_path):
+    kit = auto_kit
+    pid = kit.projects.create("Scenes", multi_label=True).id
+    sky, tree = (kit.classes.add(pid, name).id for name in ("Sky", "Tree"))
+    paths = [colour_image(tmp_path / f"{n}.png", n, n) for n in range(2)]
+    kit.images.ingest(pid, [Candidate(path, path.name, "src") for path in paths], no_progress, never)
+    both, none = sorted(kit.images.load(pid))
+    kit.labels.set_classes(pid, both, [sky, tree], 0)
+    kit.labels.set_classes(pid, none, [], 0)
+    write_archive(kit.projects, pid, tmp_path / "a.zip", ArchiveOptions())
+    report = import_archive(kit.projects, tmp_path / "a.zip", no_progress, never)
+    assert kit.projects.get(report.project).multi_label is True and report.restored["labels"] == 2
+    assert [item.class_id for item in kit.labels.get(report.project, both).image_classes] == [sky, tree]
+    back = kit.labels.get(report.project, none)
+    assert (back.image_classes, back.complete) == ((), True)
 
 
 def test_the_imported_project_file_is_read_even_with_the_stamp_create_left(kit, tmp_path, monkeypatch):
