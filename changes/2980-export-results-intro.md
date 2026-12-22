@@ -1,0 +1,1 @@
+- The Results export dialog now says what it writes for every kind of model: one row per image in results.csv and the details in results.json.
