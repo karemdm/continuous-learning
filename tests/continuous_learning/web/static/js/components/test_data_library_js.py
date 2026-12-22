@@ -57,7 +57,10 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
 
 def test_the_data_page_remembers_its_tab_and_size_and_draws_its_menus_again_on_a_language_change():
     library = read_data_page()
-    assert 'tabFromRoute(window.location.hash, readSetting(tabKey(project.id), ""))' in library
+    assert (
+        'tabFromRoute(window.location.hash, readSetting(tabKey(project.id), ""), scope.task !== null)'
+        in library
+    )
     assert "writeSetting(tabKey(s.project.id), next)" in library
     assert "SIZES = [6, 8, 12]" in library and 'showTab(s, "images")' in library
     # one function builds the Import, Add images and Export menus; it also runs on a language change
