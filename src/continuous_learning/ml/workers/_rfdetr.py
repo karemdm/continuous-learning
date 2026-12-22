@@ -29,6 +29,15 @@ and the suppression.
 
 **Export**: ``model.onnx`` takes the normalised image and gives ``scores`` (the sigmoid of the logits, one per
 query and class) and ``boxes`` (relative ``cx, cy, w, h`` per query), the outputs before the threshold.
+
+**The check of the export** compares the file with the network query by query. The network takes its
+``num_queries`` best encoder proposals with a top-k, and each query of the decoder starts from the proposal of
+its rank; two proposals whose scores differ by less than the rounding between PyTorch and ONNX Runtime (a few
+millionths) can be taken in the other order, and the two queries then answer for each other's place, so the
+boxes differ by tenths although both programs are right. When the plain comparison fails, ``file_order``
+reads the proposals the file took (the indices of its ``TopK``) and runs the network taking the same ones:
+the check passes only if those are a top-k of the network's own scores (each within ``ONNX_TOLERANCE`` of the
+score the network has at that rank) and every output then agrees within ``ONNX_TOLERANCE``.
 """
 
 import functools
@@ -39,7 +48,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from _common import ONNX_OPSET
+from _common import ONNX_OPSET, ONNX_TOLERANCE
 from _rfdetr_heads import head_rows, keep_class_rows, pick_rows
 
 BACKBONE_PREFIX = "model.backbone"
@@ -50,6 +59,7 @@ WEIGHT_DECAY = 1e-4
 CLIP_NORM = 0.1
 MAX_BOXES = 100  # the best queries kept per image
 WEIGHTS_NAME = "model.safetensors"
+SELECTION_OP = "TopK"  # the ONNX operator of the choice of the encoder proposals
 
 
 def block_of(config: dict[str, Any]) -> int:
@@ -440,9 +450,7 @@ class RfDetrEngine:
             to compare with the exported file.
         """
         torch, _ = self.modules()
-        module = type("DetrExport", (torch.nn.Module,), {"forward": self.export_function()})()
-        module.inner = self.model
-        module.eval()  # the export puts back the mode of the wrapper, and of the network under it
+        module = self.export_module(torch)
         self.prepare_export(torch)
         tensor = torch.from_numpy(example).to(self.device)
         torch.onnx.export(
@@ -466,6 +474,74 @@ class RfDetrEngine:
             A function ``(module, image) -> (scores, boxes)``.
         """
         return export_forward
+
+    def export_module(self, torch: Any) -> Any:
+        """Wrap the network in the module the export traces, in eval mode.
+
+        Args:
+            torch: the ``torch`` module.
+
+        Returns:
+            The module (``inner`` is the network, ``forward`` is ``export_function``).
+        """
+        module = type("DetrExport", (torch.nn.Module,), {"forward": self.export_function()})()
+        module.inner = self.model
+        module.eval()  # the export puts back the mode of the wrapper, and of the network under it
+        return module
+
+    def queries(self) -> int:
+        """Give the number of queries of the decoder: the encoder proposals the network takes.
+
+        Returns:
+            ``num_queries`` of the loaded network.
+        """
+        return int(self.model.config.num_queries)
+
+    def selected_outputs(
+        self, example: np.ndarray, selections: list[np.ndarray]
+    ) -> tuple[tuple[np.ndarray, ...], float, int] | None:
+        """Run the exported module taking the given encoder proposals instead of its own best ones.
+
+        Every ``torch.topk`` of ``queries`` items (the choice of the proposals) takes, in turn, the indices of
+        ``selections`` and the scores the network has for them.
+
+        Args:
+            example: the normalised batch of the export.
+            selections: per choice of the network, the indices ``(N, queries)`` to take, in their order.
+
+        Returns:
+            The outputs, in the order of ``OUTPUTS``, the largest difference between the score of a proposal
+            taken and the score the network has at the same rank, and the number of ranks where the proposal
+            taken is not the network's own; None when the network makes another number of choices.
+        """
+        torch, _ = self.modules()
+        module = self.export_module(torch)
+        queries = self.queries()
+        original = torch.topk
+        gaps: list[float] = []
+        moved: list[int] = []
+
+        def taken(values: Any, k: int, *args: Any, **kwargs: Any) -> Any:
+            own = original(values, k, *args, **kwargs)
+            if k != queries or len(gaps) >= len(selections):
+                return own
+            dim = int(kwargs.get("dim", args[0] if args else -1))
+            indices = torch.from_numpy(selections[len(gaps)].astype(np.int64)).to(values.device)
+            scores = values.gather(dim, indices)
+            gaps.append(float((own.values - scores).nan_to_num(nan=0.0).abs().max()))  # nan: both -inf
+            moved.append(int((own.indices != indices).sum()))
+            return torch.return_types.topk((scores, indices))
+
+        tensor = torch.from_numpy(example).to(self.device)
+        torch.topk = taken
+        try:
+            with torch.inference_mode():
+                outputs = module(tensor)
+        finally:
+            torch.topk = original
+        if len(gaps) != len(selections):
+            return None
+        return tuple(item.float().cpu().numpy() for item in outputs), max(gaps, default=0.0), sum(moved)
 
     def prepare_export(self, torch: Any) -> None:
         """Make the network traceable at the input size (the position table of the backbone).
@@ -542,6 +618,66 @@ def fixed_positions(table: Any, embeddings: Any, height: int, width: int) -> Any
         The table.
     """
     return table
+
+
+def file_selections(target: Path, example: np.ndarray, queries: int) -> list[np.ndarray]:
+    """Give the encoder proposals an exported file takes: the indices of its ``TopK`` of ``queries`` items.
+
+    The file is run once more in ONNX Runtime with the indices of every ``TopK`` as extra outputs (on a copy
+    in memory; the file is not changed).
+
+    Args:
+        target: the ``model.onnx`` file.
+        example: the input it was checked on.
+        queries: the number of queries of the network.
+
+    Returns:
+        Per choice of proposals, in the order of the graph, the indices ``(N, queries)``.
+    """
+    onnx = importlib.import_module("onnx")
+    onnxruntime = importlib.import_module("onnxruntime")
+    model = onnx.load(str(target))
+    names = [node.output[1] for node in model.graph.node if node.op_type == SELECTION_OP]
+    if not names:
+        return []
+    model.graph.output.extend(onnx.helper.make_empty_tensor_value_info(name) for name in names)
+    runtime = onnxruntime.InferenceSession(model.SerializeToString(), providers=["CPUExecutionProvider"])
+    found = [np.asarray(item) for item in runtime.run(names, {"image": example})]
+    return [item for item in found if item.ndim == 2 and item.shape[1] == queries]
+
+
+def file_order(engine: Any, target: Path, example: np.ndarray) -> tuple[tuple[np.ndarray, ...], int] | None:
+    """Give the outputs of the network when it takes the encoder proposals the exported file took.
+
+    Args:
+        engine: the engine of the exported version (``selected_outputs``).
+        target: the ``model.onnx`` file.
+        example: the input it was checked on.
+
+    Returns:
+        The outputs, in the order of the outputs of the file, and the number of ranks where the file took
+        another proposal than the network; None when the file takes no proposals the network could take: none
+        are found, or one of them scores more than ``ONNX_TOLERANCE`` below the one at its rank.
+    """
+    selections = file_selections(target, example, engine.queries())
+    if not selections:
+        return None
+    again = engine.selected_outputs(example, selections)
+    if again is None or not again[1] <= ONNX_TOLERANCE:
+        return None
+    return again[0], again[2]
+
+
+def reorder_reason(moved: int) -> str:
+    """Give the ``check_reason`` of a file compared taking the proposals it took (``file_order``).
+
+    Args:
+        moved: the ranks where the file took another proposal than the network.
+
+    Returns:
+        The reason.
+    """
+    return f"{moved} near-equal proposals taken in another order; compared taking the same ones"
 
 
 def export_forward(self: Any, image: Any) -> tuple[Any, Any]:

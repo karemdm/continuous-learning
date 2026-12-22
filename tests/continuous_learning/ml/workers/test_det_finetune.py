@@ -270,6 +270,73 @@ def test_the_real_network_exports_scores_and_boxes_that_onnx_runtime_reproduces(
     assert result["check"] == "passed", result
 
 
+def tamper_scores(target: Path, proposals: int, lift: float | None) -> None:
+    """Change the proposal scores the file's ``TopK`` sees: ``lift`` added to proposal 1, or all negated."""
+    onnx = pytest.importorskip("onnx")
+    model = onnx.load(str(target))
+    node = next(item for item in model.graph.node if item.op_type == "TopK")
+    scores, changed = node.input[0], node.input[0] + "_tampered"
+    if lift is None:
+        model.graph.node.append(onnx.helper.make_node("Neg", [scores], [changed]))
+    else:
+        delta = np.zeros(proposals, np.float32)
+        delta[1] = lift
+        model.graph.initializer.append(onnx.numpy_helper.from_array(delta, "tamper_delta"))
+        model.graph.node.append(onnx.helper.make_node("Add", [scores, "tamper_delta"], [changed]))
+    node.input[0] = changed
+    onnx.save(model, str(target))
+
+
+@pytest.mark.ml
+@pytest.mark.parametrize(("equal", "lift", "check"), [(True, 1e-6, "passed"), (False, None, "failed")])
+def test_a_file_taking_equal_proposals_in_another_order_passes_its_check_and_worse_ones_fail(
+    tmp_path, equal, lift, check
+):
+    for name in ("transformers", "scipy", "onnx", "onnxruntime"):
+        pytest.importorskip(name)
+    torch = pytest.importorskip("torch")
+    component = Components().get("rfdetr")
+    config = component.variant_config(component.variant("nano"))
+    config.pop("resolution")
+    detector = {"config": config, "size": worker._rfdetr.smallest_resolution(config)}
+    made = worker.Family(
+        {
+            "test": {"random_weights": True},
+            "out_dir": str(tmp_path / "v"),
+            "inputs": {"classes": ["a", "b"]},
+            "component": {"detector": detector},
+        }
+    )
+    made.engine.build(made.classes, pretrained=False)
+    if equal:  # every proposal scores the same: any order of them is a top-k of the network
+        head = made.engine.model.model.enc_out_class_embed[0]
+        with torch.no_grad():
+            head.weight.zero_()
+            head.bias.zero_()
+    made.write_model()
+    family = worker.Family(
+        {
+            "out_dir": str(tmp_path / "x"),
+            "inputs": {"weights": str(tmp_path / "v" / "weights" / "model.safetensors")},
+            "component": {"detector": detector},
+        }
+    )
+    export = family.engine.export
+
+    proposals = (detector["size"] // config["backbone_config"]["patch_size"]) ** 2
+
+    def export_tampered(target: Path, example: np.ndarray) -> tuple[np.ndarray, ...]:
+        expected = export(target, example)
+        tamper_scores(target, proposals, lift)  # lifted by a millionth: proposal 1 before proposal 0
+        return expected
+
+    family.engine.export = export_tampered
+    result = family.export(session()[0])
+    assert result["check"] == check, result
+    if equal:  # two ranks moved in each of the two images
+        assert result["max_difference"] <= worker.ONNX_TOLERANCE and result["check_reason"].startswith("4 ")
+
+
 def test_dfine_passes_the_detection_contract(detection_contract, tmp_path, monkeypatch):
     detection_contract.check_family("det-finetune-dfine", tmp_path, monkeypatch, extra=FAKE, params=FAST)
 

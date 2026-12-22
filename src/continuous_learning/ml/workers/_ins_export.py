@@ -4,7 +4,9 @@ Both workers take their ``export`` from here: it loads the version of ``inputs.w
 ``model.onnx`` with the engine, then runs it once in ONNX Runtime, when installed, on the same input and
 compares every output with PyTorch (``check``: ``passed`` up to ``ONNX_TOLERANCE``, the masks up to
 ``MASK_TOLERANCE``, ``failed`` above it or
-when the file finds another number of objects, ``skipped`` without ONNX Runtime). An engine with no
+when the file finds another number of objects, ``skipped`` without ONNX Runtime). When RF-DETR's file took
+near-equal encoder proposals in another order, it is compared with the network taking the same ones
+(``_rfdetr.file_order``). An engine with no
 ``export`` (the NumPy stand-in of the tests) writes a stand-in file and skips the check.
 
 - RF-DETR: input ``image`` float32 ``(N, 3, size, size)``, normalised; outputs ``scores`` ``(N, queries,
@@ -22,6 +24,7 @@ from typing import Any
 
 import numpy as np
 from _common import ONNX_OPSET, ONNX_TOLERANCE
+from _rfdetr import file_order, reorder_reason
 
 MODEL_FILE = "model.onnx"
 EXPORT_BATCH = 2  # images in the example batch of a file with a batch axis
@@ -49,13 +52,38 @@ def relative_difference(got: Any, want: np.ndarray) -> float:
     return float(np.max(np.abs(np.asarray(got, np.float64) - want))) / scale
 
 
-def runtime_check(target: Path, feed: np.ndarray, expected: tuple[np.ndarray, ...]) -> dict[str, Any]:
+def differences(
+    names: list[str], exported: list[Any], expected: tuple[np.ndarray, ...]
+) -> tuple[float, float]:
+    """Give the largest relative difference of the outputs but the masks, and that of the masks.
+
+    Args:
+        names: the names of the outputs of the file.
+        exported: the outputs of ONNX Runtime.
+        expected: the outputs of PyTorch, in the same order.
+
+    Returns:
+        ``(difference, masks)``.
+    """
+    found = {
+        name: relative_difference(got, want)
+        for name, got, want in zip(names, exported, expected, strict=True)
+        if want.size
+    }
+    return max((value for name, value in found.items() if name != MASKS), default=0.0), found.get(MASKS, 0.0)
+
+
+def runtime_check(
+    target: Path, feed: np.ndarray, expected: tuple[np.ndarray, ...], engine: Any = None
+) -> dict[str, Any]:
     """Run the file once in ONNX Runtime and compare every output with what PyTorch gave.
 
     Args:
         target: the ``model.onnx`` file.
         feed: the input the network was given.
         expected: the outputs of the network, in the order of the outputs of the file.
+        engine: the engine, when it can run the network on the proposals the file took
+            (``selected_outputs``), to compare again with those when the first comparison fails.
 
     Returns:
         ``{check, check_reason, max_difference, mask_difference}``; ``check`` is ``passed`` when every
@@ -71,12 +99,16 @@ def runtime_check(target: Path, feed: np.ndarray, expected: tuple[np.ndarray, ..
     pairs = list(zip(names, exported, expected, strict=True))
     if any(np.asarray(got).shape != want.shape for _, got, want in pairs):
         return {"check": "failed", "check_reason": "the file finds another number of objects"}
-    found = {name: relative_difference(got, want) for name, got, want in pairs if want.size}
-    difference = max((value for name, value in found.items() if name != MASKS), default=0.0)
-    masks = found.get(MASKS, 0.0)
+    difference, masks = differences(names, exported, expected)
+    reason = ""
+    if not (difference <= ONNX_TOLERANCE and masks <= MASK_TOLERANCE) and hasattr(engine, "selected_outputs"):
+        again = file_order(engine, target, feed)
+        if again is not None:  # near-equal proposals taken in another order: compare with the same ones
+            difference, masks = differences(names, exported, again[0])
+            reason = reorder_reason(again[1])
     return {
         "check": "passed" if difference <= ONNX_TOLERANCE and masks <= MASK_TOLERANCE else "failed",
-        "check_reason": "",
+        "check_reason": reason,
         "max_difference": difference,
         "mask_difference": masks,
     }
@@ -109,7 +141,7 @@ def write_and_check(engine: Any, out_dir: Path, feed: np.ndarray, session: Any) 
         }
     expected = tuple(np.asarray(item) for item in engine.export(target, feed))
     session.progress("export", 1, 2)
-    check = runtime_check(target, feed, expected)
+    check = runtime_check(target, feed, expected, engine)
     session.progress("export", 2, 2)
     return {"file": target.name, "bytes": target.stat().st_size, "opset": ONNX_OPSET, **check}
 

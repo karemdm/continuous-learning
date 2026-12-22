@@ -58,6 +58,62 @@ def test_the_best_queries_become_clipped_corner_boxes():
     assert boxes[1].tolist() == pytest.approx([0.0, 0.4, 0.15, 0.2])
 
 
+class Chooser:
+    """An engine that runs its network on the proposals it is given, with a gap fixed by the test."""
+
+    def __init__(self, gap: float, runs: bool = True) -> None:
+        self.gap, self.runs, self.taken = gap, runs, None
+
+    def queries(self) -> int:
+        return 3
+
+    def selected_outputs(self, example, selections):
+        self.taken = selections
+        return ((np.ones((1, 3, 2), np.float32),), self.gap, 2) if self.runs else None
+
+
+def test_the_file_order_is_compared_only_when_its_proposals_are_a_top_k_of_the_network(monkeypatch, tmp_path):
+    taken = [np.array([[0, 2, 1]])]
+    monkeypatch.setattr(_rfdetr, "file_selections", lambda target, example, queries: taken)
+    example = np.zeros((1, 3, 8, 8), np.float32)
+    near = Chooser(1e-6)
+    outputs, moved = _rfdetr.file_order(near, tmp_path / "model.onnx", example)
+    assert near.taken is taken and moved == 2 and outputs[0].shape == (1, 3, 2)
+    assert _rfdetr.file_order(Chooser(0.5), tmp_path / "model.onnx", example) is None  # a worse proposal
+    assert _rfdetr.file_order(Chooser(float("nan")), tmp_path / "model.onnx", example) is None
+    assert _rfdetr.file_order(Chooser(0.0, runs=False), tmp_path / "model.onnx", example) is None
+    monkeypatch.setattr(_rfdetr, "file_selections", lambda target, example, queries: [])
+    assert _rfdetr.file_order(Chooser(0.0), tmp_path / "model.onnx", example) is None
+
+
+@pytest.mark.ml
+def test_each_query_starts_from_the_proposal_of_its_rank_so_equal_proposals_in_another_order_move_boxes():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("transformers")
+    component = Components().get("rfdetr")
+    config = component.variant_config(component.variant("nano"))
+    config.pop("resolution")
+    size = _rfdetr.smallest_resolution(config)
+    spec = {"component": {"detector": {"config": config, "size": size}}, "test": {"random_weights": True}}
+    engine = _rfdetr.RfDetrEngine(spec)
+    engine.build(["a", "b"], pretrained=False)
+    example = np.random.default_rng(0).standard_normal((1, 3, size, size)).astype(np.float32)
+    queries = engine.queries()
+    in_order = np.arange(queries)[None]
+    assert engine.selected_outputs(example, [in_order])[1] > _rfdetr.ONNX_TOLERANCE  # not its best proposals
+    head = engine.model.model.enc_out_class_embed[0]
+    with torch.no_grad():  # every proposal scores the same: any order is a top-k of the network
+        head.weight.zero_()
+        head.bias.zero_()
+    (_, boxes), gap, _ = engine.selected_outputs(example, [in_order])
+    swapped = in_order.copy()
+    swapped[0, [0, 1]] = swapped[0, [1, 0]]
+    (_, boxes_again), gap_again, _ = engine.selected_outputs(example, [swapped])
+    assert gap == gap_again == 0.0
+    assert np.abs(boxes_again[0, :2] - boxes[0, :2]).max() > _rfdetr.ONNX_TOLERANCE
+    assert engine.selected_outputs(example, [in_order, in_order]) is None  # the network chooses once
+
+
 def test_without_its_weights_file_the_network_is_not_built(tmp_path):
     pytest.importorskip("transformers")
     engine = _rfdetr.RfDetrEngine({"component": {"detector": {"weights": str(tmp_path / "missing")}}})
