@@ -1,7 +1,7 @@
 /**
  * The full-screen gallery of Curation: the images of a cluster, a region or the selection shown large, over the
  * map. The head names the group and its size, has the role split as filter chips (Taught, Kept to measure,
- * Unlabeled), the sizes S M L and **Back to map**; the body is the image grid (a click or Enter opens the
+ * Unlabeled), the sizes S M L and **Back**; the body is the image grid (a click or Enter opens the
  * lightbox, every image starts ticked and Space takes one out or puts it back, the arrows, Home, End, PgUp and PgDn
  * move); the bottom is the same action bar as the map, acting on the ticked images. `[` and `]` go to the previous and next group; Esc closes and gives the focus back to the chip or region
  * of the group shown.
@@ -60,7 +60,7 @@ function groupIds(s, kind) {
 }
 
 /**
- * Build the head: the title, the previous and next group, the role chips, the sizes and Back to map.
+ * Build the head: the title, the previous and next group, the role chips, the sizes and Back.
  * @param {Object} s - the state of the tab.
  * @param {Object} g - the state of the gallery.
  */

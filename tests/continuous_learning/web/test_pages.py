@@ -44,6 +44,15 @@ def test_the_page_is_written_in_the_language_of_the_request(client):
     assert "Ir para o conteúdo" in page.text and "Navegação principal" in page.text
 
 
+def test_the_language_the_user_chose_wins_over_the_header_for_the_first_paint(client):
+    client.cookies.set("cl_lang", "en")
+    page = client.get("/", headers={"Accept-Language": "pt-BR"})
+    assert 'lang="en"' in page.text
+    client.cookies.set("cl_lang", "fr")
+    page = client.get("/", headers={"Accept-Language": "pt-BR"})
+    assert 'lang="pt"' in page.text  # a value that is not a language is ignored
+
+
 def test_every_module_imported_by_the_scripts_is_served(client):
     for script in sorted((STATIC_DIR / "js").rglob("*.js")):
         folder = script.parent.relative_to(STATIC_DIR).as_posix()

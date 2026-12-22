@@ -54,13 +54,13 @@ def test_the_viewer_keeps_the_arrow_keys_for_its_text_boxes():
 
 
 @needs_node
-def test_the_picture_takes_its_final_size_before_the_original_loads_and_never_grows_past_its_own():
+def test_the_picture_takes_its_final_size_before_the_original_loads_and_a_small_one_is_enlarged_only_so_far():
     seen = dom_run(
         MODULE,
         """
         globalThis.Image = class { decode() { return new Promise(() => {}); } };
         const images = [{ id: "a", name: "big.jpg", width: 5000, height: 2500 },
-          { id: "b", name: "small.jpg", width: 80, height: 40 }, { id: "c", name: "none.jpg" }];
+          { id: "b", name: "small.jpg", width: 20, height: 10 }, { id: "c", name: "none.jpg" }];
         mod.openLightbox({ index: 0, imageAt: (n) => images[n] ?? null, total: () => images.length,
           loadMore: async () => {}, onClose() {} });
         const dialog = document.querySelector("dialog");

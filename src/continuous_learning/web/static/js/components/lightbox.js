@@ -17,6 +17,9 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 
+/** How many times a small picture is enlarged at most (a 64 px image reads at 256 px, not blurred over the stage). */
+const MAX_ENLARGE = 4;
+
 /**
  * Give the marks the size of the picture on screen (the thumbnail first, then the original).
  * @param {{element: HTMLElement}} marks - the overlay of the label.
@@ -28,9 +31,9 @@ function fitMarks(marks, picture) {
 }
 
 /**
- * Give the picture the size the original will fill (its own size, scaled down to fit the area), so the thumbnail
- * takes its final place at once and the original only makes it sharper. Without a known size the picture is left to
- * its own.
+ * Give the picture the size the original will fill (its own size, scaled to fit the area; a small one is enlarged
+ * up to `MAX_ENLARGE` times), so the thumbnail takes its final place at once and the original only makes it
+ * sharper. Without a known size the picture is left to its own.
  * @param {Object} box - the options, the position and the elements of the lightbox.
  */
 function fitPicture(box) {
@@ -41,7 +44,7 @@ function fitPicture(box) {
     picture.style.removeProperty("block-size");
     return;
   }
-  const scale = Math.min(1, room / size.width, height / size.height);
+  const scale = Math.min(MAX_ENLARGE, room / size.width, height / size.height);
   picture.style.inlineSize = `${Math.max(1, Math.round(size.width * scale))}px`;
   picture.style.blockSize = `${Math.max(1, Math.round(size.height * scale))}px`;
 }

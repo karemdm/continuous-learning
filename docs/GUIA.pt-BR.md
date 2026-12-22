@@ -80,7 +80,7 @@ Depois você volta ao passo 1 com imagens novas, e o modelo cresce a cada volta.
   porquê; um que muda só parte diz quantas ("3 de 10 mudam").
 - **Galeria**: **Ver imagens**, um clique duplo num cluster, Enter no botão de um cluster ou de uma região ou
   **Mostrar imagens** no menu de uma região abrem as imagens do grupo em tela cheia, com os papéis como filtros
-  (Ensinadas, Para medir, Sem rótulo), os tamanhos P M G e **Voltar ao mapa**; embaixo, a mesma barra de ações.
+  (Ensinadas, Para medir, Sem rótulo), os tamanhos P M G e **Voltar**; embaixo, a mesma barra de ações.
 - **Larguras**: a partir de 1440 px o mapa ocupa a largura e a altura da janela; no celular só há **Selecionar**, as
   checagens quebram em linhas (a página nunca rola para o lado) e a barra mostra `[×] Rotular N · Ver · ⋯`, com o
   resto em **Mais ações**.

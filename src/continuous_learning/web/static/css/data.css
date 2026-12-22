@@ -554,6 +554,10 @@
 .job-note { padding-inline-start: var(--space-8) !important; }
 .tasks-table .cell-progress .mini-bar { inline-size: 7rem; }
 .tasks-table .progress-text { min-inline-size: 7rem; margin-inline-start: var(--space-2); text-align: start; }
+@media (max-width: 1099px) and (min-width: 768px) {  /* the table fits its frame: no sideways scroll hides the actions */
+  .tasks-table .cell-progress .mini-bar { inline-size: 4rem; }
+  .tasks-table .progress-text { min-inline-size: 5rem; }
+}
 /* the state of a job, set by the person: a small menu in the column of the date, which a job does not have */
 .tasks-table .job-state { inline-size: auto; min-block-size: var(--control-row); font-size: var(--text-base); }
 
