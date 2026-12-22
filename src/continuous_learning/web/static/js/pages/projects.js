@@ -19,6 +19,7 @@ import { TYPE_ICONS } from "../components/type-card.js";
 import { deleteProjectDialog, editProjectDialog, newProjectDialog } from "../components/project-dialogs.js";
 import { saveTemplateDialog } from "../components/template-dialogs.js";
 import { api, errorText, quietly } from "../shell/api.js";
+import { Debounce } from "../shell/debounce.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
@@ -46,14 +47,14 @@ const SCROLL_SAVE_DELAY = 150;
 /** Where the list remembers its scroll: the history entry of the list, so Back finds it and a new visit starts on top. */
 const SCROLL_KEY = "projectsScroll";
 
-/** The Projects page on screen (its scroll is remembered only while it is shown) and the timer of the next save. */
-const place = { root: null, timer: 0 };
+/** The Projects page on screen (its scroll is remembered only while it is shown) and the delayed save. */
+const place = { root: null, later: new Debounce(keepScroll, SCROLL_SAVE_DELAY) };
 
 /**
  * Remember the scroll of the list in its history entry; once the list has left the screen, stop listening.
  */
 export function keepScroll() {
-  window.clearTimeout(place.timer);
+  place.later.cancel();
   if (!place.root?.isConnected) {
     window.removeEventListener("scroll", keepScrollSoon);
     return;
@@ -65,8 +66,7 @@ export function keepScroll() {
  * Remember the scroll once the person stops scrolling (a save on every scroll event would slow the browser down).
  */
 function keepScrollSoon() {
-  window.clearTimeout(place.timer);
-  place.timer = window.setTimeout(keepScroll, SCROLL_SAVE_DELAY);
+  place.later.run();
 }
 
 /**
