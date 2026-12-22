@@ -149,17 +149,17 @@ def test_a_job_that_started_again_after_a_restart_says_so():
 
 
 @needs_node
-def test_a_finished_job_that_started_again_does_not_say_how_long_it_took():
+def test_a_finished_job_that_started_again_adds_the_time_of_its_earlier_attempts():
     shown = dom_run(
         MODULE,
         SETUP
         + """
         const times = { state: "done", started: "2026-12-18T10:00:00+00:00", finished: "2026-12-18T10:00:02+00:00" };
-        return [job({ kind: "import_images", ...times, resumed: 1 }), job({ kind: "import_images", ...times })]
+        return [job({ kind: "import_images", ...times, resumed: 1, earlier_seconds: 10 }), job({ kind: "import_images", ...times })]
           .map((item) => mod.jobRow(item).querySelector(".activity-kind").textContent);
         """,
     )
-    assert "2 sec" not in shown[0] and "2 sec" in shown[1]
+    assert "12 sec" in shown[0] and "2 sec" in shown[1] and "12 sec" not in shown[1]
 
 
 @needs_node

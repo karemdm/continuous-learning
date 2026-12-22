@@ -1311,11 +1311,12 @@ an export (`ml_export_model`), an install or change of the ML environment, `ml_a
 When the function cannot queue the job again (an `AppError`: its version or its examples are gone) the job fails
 with that code.
 
-- **Loop guard.** A job found `running` at start goes back at most once (`MAX_RESUMES = 1`; `resumed` in
-  `queue.json` and in the job of the API counts it): a job that itself brings the app down ends `interrupted` the
+- **Loop guard.** A job found `running` at start goes back at most once (`MAX_RESUMES = 1`; `crashes` in
+  `queue.json` counts it): a job that itself brings the app down ends `interrupted` the
   second time. A job found `queued` never ran in the last session: it keeps waiting and does not count.
 - **Clean shutdown.** The running job is asked to cancel and joined (10 s). A job that can resume keeps its run
-  folder (`JobContext.resumes_later`, `ml/core/resume.py`) and goes back to the queue without counting a resume;
+  folder (`JobContext.resumes_later`, `ml/core/resume.py`) and goes back to the queue: `resumed` counts it (the screens say the run was resumed), `crashes` does not, so it keeps its
+  crash restart, and `earlier_seconds` adds up the time its attempts ran (Activity shows the sum);
   any other running job ends `cancelled`. At the next start the queued jobs that can resume keep waiting and the
   others are marked `interrupted`.
 - **`finished` of an interrupted job** is the time `queue.json` was last written, never the restart: the file is

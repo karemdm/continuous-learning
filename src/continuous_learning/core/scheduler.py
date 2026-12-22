@@ -60,7 +60,7 @@ from continuous_learning.core.job_entry import (
 )
 from continuous_learning.core.logs import CURRENT_JOB
 from continuous_learning.core.queue_file import QUEUE_FILE, prune, read_queue, write_queue
-from continuous_learning.core.restart import Remakes, Resume
+from continuous_learning.core.restart import Remakes, Resume, ran_seconds
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.core.workspace import Workspace
 
@@ -619,6 +619,7 @@ class Scheduler:
         with self._cond:
             job = entry.job
             if back:  # stopped by the app closing: it goes on at the next start
+                job.earlier_seconds += ran_seconds(job.started, utc_now())
                 job.state, job.started, entry.run, entry.cleanup = QUEUED, None, None, None
                 job.resumed += 1  # the Runs and Activity screens tell it started again
                 job.done, job.total, job.phase, job.eta_seconds = 0, 0, None, None  # it starts again

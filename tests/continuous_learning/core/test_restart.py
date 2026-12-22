@@ -3,7 +3,15 @@ import threading
 from functools import partial
 
 from continuous_learning.core.errors_projects import DiskFull
-from continuous_learning.core.restart import MAX_RESUMES, Remakes, Resume, goes_back, stored, written_at
+from continuous_learning.core.restart import (
+    MAX_RESUMES,
+    Remakes,
+    Resume,
+    goes_back,
+    ran_seconds,
+    stored,
+    written_at,
+)
 
 JOB = {"id": "j0001", "state": "running", "finished": None}
 
@@ -76,3 +84,9 @@ def test_the_first_submit_of_the_thread_claims_the_job_once():
 
 def claim_twice(claims, remakes):
     claims.extend([remakes.claim(), remakes.claim()])
+
+
+def test_an_attempt_ran_the_seconds_between_its_start_and_its_stop():
+    assert ran_seconds("2026-01-01T00:00:00+00:00", "2026-01-01T00:00:15+00:00") == 15
+    assert ran_seconds(None, "2026-01-01T00:00:15+00:00") == 0  # never started
+    assert ran_seconds("2026-01-01T00:01:00+00:00", "2026-01-01T00:00:15+00:00") == 0  # never negative

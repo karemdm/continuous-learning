@@ -40,6 +40,8 @@ class JobOut(BaseModel):
     where it stopped). ``ahead`` (only in ``GET /api/jobs/{id}``) counts the jobs a queued job waits for in
     its lane: the running one and those queued before it. ``cancel_requested`` is true once a person asked to
     cancel a running job: it is still ``running`` until its next check; screens show it as cancelling.
+    ``earlier_seconds`` is how long the attempts before the last one ran: a run took this plus
+    ``finished - started``.
     """
 
     id: str
@@ -59,6 +61,7 @@ class JobOut(BaseModel):
     device: str | None
     resumed: int = 0
     cancel_requested: bool = False
+    earlier_seconds: int = 0
     ahead: int = 0
 
 
@@ -103,6 +106,7 @@ def job_out(job: Job, ahead: int = 0) -> JobOut:
         device=job.device,
         resumed=job.resumed,
         cancel_requested=job.cancel_requested,
+        earlier_seconds=job.earlier_seconds,
         ahead=ahead,
     )
 

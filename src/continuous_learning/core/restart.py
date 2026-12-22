@@ -8,7 +8,7 @@ with ``Scheduler.remakes.add``) with the same arguments, on the thread of its la
 call to ``submit`` fills the waiting job instead of adding one, so the job keeps its id, and with it its run
 folder ``runs/<job id>``.
 
-- A job found running goes back at most ``MAX_RESUMES`` times (``resumed`` counts them), so a job that itself
+- A job found running goes back at most ``MAX_RESUMES`` times (``crashes`` counts them), so a job that itself
   brings the app down does not loop; a job found queued never ran in the last session and keeps waiting.
 - Every other job that was queued or running is marked ``failed`` with the code ``interrupted``, ``finished``
   being the last time it was written, never the restart: ``queue.json`` is written whole on every change and,
@@ -17,7 +17,10 @@ folder ``runs/<job id>``.
 - A job that the function cannot queue again (an ``AppError``: its version was deleted, its examples are
   gone...) fails with that code; any other failure, or a function nobody registered, gives ``interrupted``.
 - On a clean shutdown a running job that can be made again is asked to stop and goes back to the queue
-  (``JobContext.resumes_later`` tells it to keep its files); it does not count as a resume.
+  (``JobContext.resumes_later`` tells it to keep its files); it counts in ``resumed`` (the screens say the run
+  was resumed) but not in ``crashes``, so it does not use up the crash restart.
+- ``earlier_seconds`` adds up the time the attempts before the last one ran, so a run's duration is not only
+  the last attempt.
 """
 
 import logging
@@ -89,19 +92,37 @@ def stored(job: JsonObject, resume: Resume | None) -> JsonObject:
     return {**job, "resume": resume.to_json() if kept and resume is not None else None}
 
 
-def goes_back(queued: bool, resumed: int, resume: Resume | None) -> bool:
+def goes_back(queued: bool, crashes: int, resume: Resume | None) -> bool:
     """Tell whether a job found waiting or running at start goes back to the queue.
 
     Args:
         queued: the job was waiting (it never ran in the last session).
-        resumed: how many times it already went back.
+        crashes: how many times it was already found running after a crash.
         resume: how to make it again, or None.
 
     Returns:
         True for a job that can be made again, when it was waiting or went back fewer than ``MAX_RESUMES``
         times.
     """
-    return resume is not None and (queued or resumed < MAX_RESUMES)
+    return resume is not None and (queued or crashes < MAX_RESUMES)
+
+
+def ran_seconds(started: str | None, ended: str) -> int:
+    """Give how long an attempt of a job ran.
+
+    Args:
+        started: the time it began, or None.
+        ended: the time it stopped.
+
+    Returns:
+        Whole seconds, 0 when a time is missing or unreadable.
+    """
+    try:
+        return max(
+            int((datetime.fromisoformat(ended) - datetime.fromisoformat(started or "")).total_seconds()), 0
+        )
+    except ValueError:
+        return 0
 
 
 def written_at(path: Path) -> str:
