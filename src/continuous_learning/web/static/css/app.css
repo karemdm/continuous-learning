@@ -384,6 +384,11 @@ span.chip, .badge {
   inset-block-end: var(--toast-bottom, var(--space-4));
   inset-inline: var(--toast-left, var(--space-4)) auto;
 }
+.toasts.toasts-anchored.toasts-beside {  /* over the side panel, never over the image */
+  inset-block-end: var(--space-4);
+  inset-inline: auto var(--toast-right, var(--space-4));
+  inline-size: var(--toast-width, min(22.5rem, calc(100vw - 2 * var(--space-4))));
+}
 .toast {
   pointer-events: auto;
   display: flex;

@@ -11,6 +11,7 @@ import { readSetting } from "../../shell/store.js";
 import { classSwatch } from "../class-chip.js";
 import { SIZE_MAX, SIZE_MIN, sizeOfSlider, SLIDER_STEPS, sliderOfSize } from "../shapes/mask-pixels.js";
 import { KIND_WORDS } from "../shapes/mask-review.js";
+import { positionText } from "../label-queue.js";
 import { suggestionChip } from "../provenance-chip.js";
 import { answerSuggestion } from "./box-answers.js";
 import { copiedText, paintCopy } from "./box-copy.js";
@@ -116,7 +117,7 @@ export function paintStrip(s) {
     image,
     name: image.name,
     size: t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
-    position: t("ui.label.position", { index: formatNumber(s.queue.index() + 1), total: formatNumber(s.queue.state().total) }),
+    position: positionText(s.filter, s.queue.index(), s.queue.state().total),
     item: null,
     boxes: s.say("ui.boxes.count", { count }),
     term: s.shaped ? "ui.shapes.info.boxes" : "ui.boxes.info.boxes",

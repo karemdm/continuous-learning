@@ -260,10 +260,11 @@ function askConflict(s, image, wanted, current) {
 async function commit(s, image, classId, moveOn = false, source = "human", how = null) {
   const before = image.label?.class_id ?? null;
   apply(s, image, classId, source);
+  const writing = s.session.write(image.id, classId, source, how);  // it starts now, so the next image does not show it
   if (moveOn) {
     advance(s);
   }
-  const outcome = await s.session.write(image.id, classId, source, how);
+  const outcome = await writing;
   if (s.signal.aborted) {
     return;
   }

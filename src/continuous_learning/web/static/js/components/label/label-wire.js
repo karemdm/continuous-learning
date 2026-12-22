@@ -186,7 +186,7 @@ export function showScreen(s) {
   document.body.dataset.workspace = "label";  // the stylesheet makes the page as tall as the window while it is set
   setFullKey(q(s, "#label-full"), false);  // a letter starts the search of a class here, not F
   s.signal.addEventListener("abort", () => delete document.body.dataset.workspace, { once: true });
-  anchorToasts(q(s, ".label-toolbar"), s.signal);  // the messages (and their Undo) sit above the toolbar, left, off the class panel
+  anchorToasts(q(s, ".label-toolbar"), s.signal, q(s, ".label-classes"));  // the messages (and their Undo) sit over the side panel, off the image
   setQueueOpen(s, s.queueOpen);
   paintScope(s);
   paintZoom(s, 1);

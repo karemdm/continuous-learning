@@ -1,0 +1,1 @@
+- Label saved note shows only after a change on this image; the position names its list; the messages sit over the side panel, two at most.

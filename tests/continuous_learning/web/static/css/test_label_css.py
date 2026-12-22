@@ -160,8 +160,9 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1920_px_and_keeps_the_text_of_m
     assert 'class: "btn btn-secondary label-complete"' in box
     # the fill step stays visible next to the Layers icon
     assert "`${formatNumber(s.fill)}%`" in box
-    # the toasts of the screen stay above the bar, and they are one sentence with no "Done" word in front
-    assert 'anchorToasts(s.q(".label-toolbar"), s.signal)' in box and "plain: true" in box
+    # the toasts of the screen go over the side panel, and they are one sentence with no "Done" word in front
+    assert 'anchorToasts(s.q(".label-toolbar"), s.signal, s.q(".label-classes"))' in box
+    assert "plain: true" in box
     assert "inset-block-end: var(--toast-bottom" in read_static("css", "app.css")
     # "Delete all boxes (N)" is in the head of the Shapes tab; it asks first and a toast undoes it
     assert (

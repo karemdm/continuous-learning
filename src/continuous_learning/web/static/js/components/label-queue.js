@@ -20,6 +20,7 @@
 
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { ALL, CHECKING, filterQuery, ISSUES } from "../shell/image-filter.js";
 import { boxAt, buildBox, indexOfId, itemAt, paintAll, patchImage, putBack, renumber, rowOffset, setBoxes, setClasses } from "./queue-box.js";
@@ -141,6 +142,29 @@ const QUEUE_TITLES = {
  */
 export function queueTitle(filter) {
   return QUEUE_TITLES[filter?.kind] ?? "ui.label.queue.title";
+}
+
+/** The name of the list the position counts, for each kind of filter; the others are the images to label. */
+const POSITION_LISTS = {
+  all: "ui.status.all",
+  class: "ui.review.segment.labeled",
+  review: "ui.review.segment_short.review",
+  labeled: "ui.review.segment.labeled",
+  status: "ui.review.segment.labeled",
+  [CHECKING]: "ui.check.open",
+  [ISSUES]: "ui.label.queue.title_issues",
+};
+
+/**
+ * Say where the image is in the list on screen and name that list ("2 of 5 · To label").
+ * @param {{kind?: string}|null} filter - the filter of the queue.
+ * @param {number} index - the position of the image, from 0.
+ * @param {number} total - the images of the list.
+ * @returns {string} the text.
+ */
+export function positionText(filter, index, total) {
+  const list = t(POSITION_LISTS[filter?.kind] ?? "ui.review.segment.to_label");
+  return t("ui.label.position", { index: formatNumber(index + 1), total: formatNumber(total), list });
 }
 
 /**
