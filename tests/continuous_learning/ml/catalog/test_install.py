@@ -418,10 +418,53 @@ def test_the_managed_environment_gets_the_torch_index_and_records_the_extra(queu
     devices.python = managed_env(queue.workspace.root)
     done = queue.wait(submit_install(queue, devices, matching, True).id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)
-    ((command, _),) = pip.commands
-    assert command[0] == str(devices.python)
-    assert command[command.index("--extra-index-url") + 1] == "https://download.pytorch.org/whl/cpu"
+    (command, _), (rest, _) = pip.commands
+    assert command[0] == str(devices.python) and rest[0] == str(devices.python)
+    assert command[command.index("--index-url") + 1] == "https://download.pytorch.org/whl/cpu"
+    assert "--extra-index-url" not in command + rest and "--index-url" not in rest
     assert read_state(env_dir(queue.workspace.root)).extras == ("ml", "sam")
+
+
+CUDA = "https://download.pytorch.org/whl/cu126"
+PYTHON = Path("ml-python")
+
+
+def test_torch_comes_from_the_torch_index_alone_and_the_rest_from_the_default_index():
+    commands = install.pip_commands(PYTHON, ["--cache-dir", "c"], CUDA, ["torch>=2.8,<2.16", "timm>=1.0.20"])
+    first, second = commands
+    assert first[first.index("--index-url") + 1] == CUDA
+    assert "torch>=2.8,<2.16" in first and "torchvision>=0.23,<0.30" in first and "timm>=1.0.20" not in first
+    assert second[-1:] == ["timm>=1.0.20"] and "--index-url" not in second
+    assert all("--extra-index-url" not in command for command in commands)
+    assert all("--cache-dir" in command for command in commands)
+
+
+def test_a_torchvision_pin_of_the_extra_is_kept_and_not_doubled():
+    reqs = ["torch>=2.8,<2.16", "torchvision>=0.23,<0.30", "scipy>=1.11"]
+    first, second = install.pip_commands(PYTHON, [], CUDA, reqs)
+    assert first[-2:] == reqs[:2] and second[-1:] == ["scipy>=1.11"]
+
+
+def test_an_extra_that_is_only_torch_is_one_command():
+    (only,) = install.pip_commands(PYTHON, [], CUDA, ["torch>=2.8,<2.16"])
+    assert "--index-url" in only
+
+
+def test_no_torch_index_or_no_torch_is_one_plain_command():
+    assert install.pip_commands(PYTHON, [], None, ["torch>=2.8", "timm"])[0][-2:] == ["torch>=2.8", "timm"]
+    (plain,) = install.pip_commands(PYTHON, [], CUDA, ["transformers>=5.9"])
+    assert "--index-url" not in plain and plain[-1] == "transformers>=5.9"
+
+
+def test_the_commands_stop_at_the_first_that_fails():
+    ran = []
+
+    def run(command, context, steps):
+        ran.append(command)
+        return install.PipRun(1, False, False, "", steps)
+
+    result = install.run_pip_commands([["a"], ["b"]], None, 2, run)
+    assert ran == [["a"]] and result.code == 1
 
 
 def test_another_python_gets_no_torch_index_and_no_state(queue, pip, matching):

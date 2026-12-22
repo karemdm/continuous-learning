@@ -29,7 +29,7 @@ from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.extras import extra_requirements
-from continuous_learning.ml.catalog.install import CACHE_FOLDER, PIP_ARGS, follow_pip
+from continuous_learning.ml.catalog.install import CACHE_FOLDER, follow_pip, pip_commands, run_pip_commands
 from continuous_learning.ml.core.runner import mask_secrets
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
 from continuous_learning.ml.envs.envs import (
@@ -69,12 +69,11 @@ def reinstall(python: Path, root: Path, state: EnvState, context: JobContext) ->
     if not requirements:
         return False
     url = index_url(state.torch_index)
-    index = ["--extra-index-url", url] if url else []
     cache = ["--cache-dir", str(root.joinpath(*CACHE_FOLDER))]
-    command = [str(python), *PIP_ARGS, *cache, *index, *requirements]
+    commands = pip_commands(python, cache, url, requirements)
     extras = ", ".join(state.extras)
     try:
-        ran = follow_pip(command, context, len(requirements) + 1)
+        ran = run_pip_commands(commands, context, len(requirements) + 1, follow_pip)
     except OSError as error:
         LOGGER.error("could not start pip to install the extras again: %s", error)
         raise ExtraInstallFailed(extras, "pip did not start") from error

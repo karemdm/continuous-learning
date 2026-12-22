@@ -148,13 +148,12 @@ def test_the_rebuild_makes_the_venv_again_and_installs_the_recorded_extras(tmp_p
     folder = env_dir(tmp_path)
     assert not (folder / "old-package.txt").exists()
     assert read_state(folder) == EnvState(("ml", "sam"), "cu126")
-    command = follow.commands[0]
-    assert (
-        command.count("torch>=2.8,<2.16") == 1
-        and "timm>=1.0.20" in command
-        and "hydra-core>=1.3.2" in command
-    )
-    assert command[command.index("--extra-index-url") + 1].endswith("/cu126")
+    torch, rest = follow.commands
+    assert torch[torch.index("--index-url") + 1].endswith("/cu126")
+    assert "--extra-index-url" not in torch and "torch>=2.8,<2.16" in torch and "timm>=1.0.20" not in torch
+    assert "--index-url" not in rest and "--extra-index-url" not in rest
+    assert "timm>=1.0.20" in rest and "hydra-core>=1.3.2" in rest and "torch>=2.8,<2.16" not in rest
+    command = rest
     assert command[command.index("--cache-dir") + 1] == str(tmp_path / "cache" / "pip")
     assert devices.used == [venv_python(folder)] and devices.refreshed == 1
 

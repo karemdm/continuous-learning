@@ -8,9 +8,10 @@ restarting the application. It never reads or writes anything of the workspace e
 application and, when the ML Python is the environment the application manages (``ml/envs/envs.py``), its
 ``state.json``.
 
-In the managed environment pip also gets the torch index chosen for the device when it was made
-(``--extra-index-url``), and the extra is recorded in its state once installed. Any other ML Python must be a
-venv with pip; otherwise the request is refused with ``ml_env_external`` and nothing runs.
+In the managed environment torch and torchvision come from the torch index chosen for the device when it was
+made (``--index-url``, in a command before the rest, so PyPI cannot win with a CPU build), and the extra is
+recorded in its state once installed. Any other ML Python must be a venv with pip; otherwise the request is
+refused with ``ml_env_external`` and nothing runs.
 
 Pip runs with its own cache folder (under the home of the application), without the ``PIP_*`` variables of the
 person's environment and without asking anything. A cancel stops pip and every process it started (a ``git``
@@ -25,10 +26,11 @@ installation is ``extra_install_failed``, or ``extra_install_offline``, ``extra_
 
 import logging
 import os
+import re
 import subprocess
 import threading
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -250,6 +252,84 @@ def follow_pip(
     return PipRun(process.returncode, cancelled, timed_out, "\n".join(tail), total)
 
 
+TORCH_PINS = {"torch": "torch>=2.8,<2.16", "torchvision": "torchvision>=0.23,<0.30"}  # built together
+
+
+def requirement_name(line: str) -> str:
+    """Give the package name of a requirement.
+
+    Args:
+        line: a requirement (``torch>=2.8``).
+
+    Returns:
+        The name in lower case with ``-`` (``torch``), or an empty text when there is none.
+    """
+    found = re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", line)
+    return found.group(0).lower().replace("_", "-") if found else ""
+
+
+def pip_commands(
+    python: Path, cache: Sequence[str], index_url: str | None, requirements: Sequence[str]
+) -> list[list[str]]:
+    """Build the pip commands that install ``requirements`` with the torch index of the environment.
+
+    Pip takes the highest version any index offers, so with the torch index as an extra index the PyPI
+    build of torch (CPU only on Windows, and newer than the CUDA index) wins. With a torch index, torch and
+    torchvision are therefore installed first from that index alone (``--index-url``, which also serves
+    their dependencies), and the rest from the default index: pip then finds both satisfied and never
+    replaces them (``timm`` and the like ask for an unpinned ``torchvision``).
+
+    Args:
+        python: the Python that runs pip.
+        cache: the ``--cache-dir`` arguments, or none.
+        index_url: the torch index, or None for the default index only (one command).
+        requirements: what to install.
+
+    Returns:
+        The commands to run in order.
+    """
+    base = [str(python), *PIP_ARGS, *cache]
+    names = {requirement_name(line) for line in requirements}
+    if not index_url or "torch" not in names:
+        return [[*base, *requirements]]
+    pins = [line for line in requirements if requirement_name(line) in TORCH_PINS]
+    if "torchvision" not in names:
+        pins.append(TORCH_PINS["torchvision"])
+    rest = [line for line in requirements if requirement_name(line) not in TORCH_PINS]
+    commands = [[*base, "--index-url", index_url, *pins]]
+    if rest:
+        commands.append([*base, *rest])
+    return commands
+
+
+def run_pip_commands(
+    commands: Sequence[Sequence[str]], context: JobContext, steps: int, run: Callable[..., PipRun]
+) -> PipRun:
+    """Run the commands in order and stop at the first that is cancelled, times out or fails.
+
+    Args:
+        commands: what ``pip_commands`` gives.
+        context: the job context.
+        steps: the steps the progress counts first.
+        run: ``follow_pip`` (given by the caller so its tests can stand in for it).
+
+    Returns:
+        How the last command that ran ended.
+
+    Raises:
+        OSError: if pip does not start.
+    """
+    ran: PipRun | None = None
+    for command in commands:
+        ran = run(command, context, steps)
+        if ran.cancelled or ran.timed_out or ran.code != 0:
+            break
+        steps = ran.total
+    if ran is None:
+        raise ValueError("no pip command")
+    return ran
+
+
 def run_install(
     python: Path,
     devices: DeviceProbe,
@@ -269,7 +349,7 @@ def run_install(
         requirements: what to install.
         context: the job context (progress and cancel).
         cache_dir: the pip cache folder of the application; None leaves pip its default.
-        index_url: the torch index pip also reads (``--extra-index-url``); None reads the default index only.
+        index_url: the torch index (``pip_commands``); None reads the default index only.
         state_dir: the folder of the managed environment, whose state records the extra once installed; None
             for any other ML Python.
 
@@ -282,10 +362,9 @@ def run_install(
             afterwards. The reason is fixed text; the detail goes to the log.
     """
     cache = ["--cache-dir", str(cache_dir)] if cache_dir is not None else []
-    index = ["--extra-index-url", index_url] if index_url else []
-    command = [str(python), *PIP_ARGS, *cache, *index, *requirements]
+    commands = pip_commands(python, cache, index_url, requirements)
     try:
-        ran = follow_pip(command, context, len(requirements) + 1)
+        ran = run_pip_commands(commands, context, len(requirements) + 1, follow_pip)
     except OSError as error:
         LOGGER.error("could not start pip for the extra %s: %s", family.extra, error)
         raise ExtraInstallFailed(family.extra, "pip did not start") from error
