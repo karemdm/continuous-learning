@@ -31,6 +31,7 @@ import { actionIds, refreshSelection } from "./curation-selection.js";
 import { checkHelp, checkLabel } from "./curation-text.js";
 import { drawTiles } from "./curation-tiles.js";
 import { openGallery } from "./curation-gallery.js";
+import { takeCurationPlace } from "./curation-return.js";
 import { viewImage } from "./curation-viewer.js";
 import { saveSelection } from "./regions-actions.js";
 import { createCurationSearch, leaveSearch } from "./curation-search.js";
@@ -246,7 +247,45 @@ function show(s, on) {
   s.element.hidden = !on;
   if (on && !s.loaded) {
     s.loaded = true;
-    reload(s);
+    const place = takeCurationPlace(s.project.id);  // coming back from Label: the same check, scope and limits
+    if (place !== null) {
+      Object.assign(s, { check: place.check, task: place.task, limits: { ...place.limits } });
+    }
+    reload(s).then(() => place !== null && restorePlace(s, place));
+  }
+}
+
+/**
+ * Bring back the selection, the gallery and the image a kept place was left at.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} place - the place (`takeCurationPlace`).
+ * @returns {Promise<void>} resolves when they are shown.
+ */
+async function restorePlace(s, place) {
+  if (place.group === null) {
+    await select(s, place.ids, place.source);
+  }
+  if (!place.gallery) {
+    if (place.group !== null) {
+      await selectGroup(s, place.group);
+    }
+    await focusImage(s.grid, place.index);
+    return;
+  }
+  await openGroup(s, place.group);
+  await s.gallery?.filled;
+  await focusImage(s.gallery?.grid, place.index);
+}
+
+/**
+ * Put the focus on an image of a grid, reading its page first.
+ * @param {Object|undefined} grid - the grid, when there is one.
+ * @param {number} index - the position of the image (nothing happens when it left the list: below 0).
+ * @returns {Promise<void>} resolves when it has the focus.
+ */
+async function focusImage(grid, index) {
+  if (grid && index >= 0 && (await grid.loadAt(index))) {
+    grid.focusIndex(index);
   }
 }
 

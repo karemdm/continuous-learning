@@ -1,5 +1,6 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 
 from continuous_learning.core.errors import texts
 
@@ -104,3 +105,21 @@ def test_the_tab_has_the_checks_the_map_the_summary_the_bar_and_the_grid_in_orde
 def test_the_gallery_texts_are_translated():
     assert texts("pt")["ui.curation.gallery.back"] == "Voltar ao mapa"
     assert texts("en")["ui.curation.gallery.title.other"] == "{source} · {count} images"
+
+
+@needs_node
+def test_coming_back_from_label_opens_the_tab_on_the_check_and_the_scope_it_was_left_at():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + f"""
+        const back = await import("{STATIC_DIR.joinpath("js", "components", "curation").as_uri()}/curation-return.js");
+        const pressed = (tab, key) => [...tab.element.querySelectorAll("[aria-pressed=true]")].some((node) => node.textContent.includes(key));
+        const fresh = pressed(await make(), "ui.curation.check.blurry");
+        back.keepCurationPlace({{ project: {{ id: "p" }}, check: "blurry", task: null, limits: {{ min_sharpness: 40 }}, ids: [], source: "", gallery: null }}, {{ indexOf: () => -1 }}, {{ id: "x" }});
+        const tab = await make();
+        return {{ fresh, restored: pressed(tab, "ui.curation.check.blurry"), kept: back.takeCurationPlace("p") }};
+        """,
+    )
+    assert shown["fresh"] is False and shown["restored"] is True
+    assert shown["kept"] is None  # the tab took it

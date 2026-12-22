@@ -255,7 +255,7 @@ export function openGallery(s, hooks, group) {
   document.body.append(g.dialog);
   g.dialog.showModal();
   paintHead(s, g);
-  fillGrid(s, g).then(() => g.grid.focusIndex(0));  // the keys of the gallery start on its first image
+  g.filled = fillGrid(s, g).then(() => g.grid.focusIndex(0));  // the keys of the gallery start on its first image
   s.gallery = g;
   return g;
 }
