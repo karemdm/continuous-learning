@@ -370,7 +370,7 @@ def list_families(
 
 @router.post("/ml/install-extra", status_code=ACCEPTED)
 def install_standalone_extra(body: InstallExtraIn, scheduler: SchedulerDep, devices: DevicesDep) -> JobOut:
-    """Queue the installation of an extra no family names (today ``umap``, the better map layout).
+    """Queue the installation of an extra no family names: ``umap`` (the map layout) or ``onnx`` (the export).
 
     It is the same job as ``POST /api/ml/install`` (``ml_install_extra``), with the same consent, the same
     refusal while an ML job runs and the same probe afterwards; only the list of extras is another one

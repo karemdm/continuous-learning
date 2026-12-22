@@ -195,6 +195,7 @@ export async function predictCurrent(ctx, number, onUpdate) {
  */
 async function startExport(state) {
   const { ctx, number, folder, error, warning, status } = state;
+  state.install?.remove();
   error.textContent = "";
   folder.removeAttribute("aria-invalid");
   const typed = folder.value.trim();
@@ -217,6 +218,9 @@ async function startExport(state) {
     }
     error.textContent = errorText(failure);
     warning.note(failure, typed);
+    if (failure.code === "export_not_installed") {
+      offerInstall(state);
+    }
     folder.setAttribute("aria-invalid", "true");
     folder.focus();
     return false;
@@ -236,6 +240,53 @@ async function startExport(state) {
     error.textContent = ended.state === "failed" ? codeText(ended.error_code ?? "unknown", ended.error_params ?? {}) : t("ui.models.export.cancelled");
   }
   return false;
+}
+
+/**
+ * Offer, under the refusal, to install what the export needs (the `onnx` component) and then to export: the text
+ * says what is installed, from where, and under which licences, so pressing the button is the consent.
+ * @param {Object} state - the dialog (see `startExport`); `install` keeps the offer so a new try removes it.
+ */
+function offerInstall(state) {
+  const button = el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.models.export.install_go") });
+  state.install = el("div", { class: "form", id: "model-export-install" }, el("p", { text: t("ui.models.export.install_body") }), el("p", { class: "muted", text: t("ui.models.export.install_licence") }), el("div", {}, button));
+  button.addEventListener("click", () => installAndExport(state, button));
+  state.error.after(state.install);
+}
+
+/**
+ * Install the `onnx` component as a job in the ML environment, then export; a refusal or a failure is written
+ * under the field and the offer stays.
+ * @param {Object} state - the dialog (see `startExport`).
+ * @param {HTMLButtonElement} button - the button of the offer, off while the installation runs.
+ * @returns {Promise<void>} resolves when the export was started again, or the installation did not end well.
+ */
+async function installAndExport(state, button) {
+  const { ctx, error, status } = state;
+  button.disabled = true;
+  error.textContent = "";
+  status.textContent = t("ui.models.export.installing");
+  let ended;
+  try {
+    const job = await api("/api/ml/install-extra", { method: "POST", body: { extra: "onnx", consent: true }, quiet: true });
+    ended = await pollJob(job.id, () => {}, ctx.signal);
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    ended = { state: "refused", failure };
+  }
+  if (ended === null) {
+    return;
+  }
+  if (ended.state !== "done") {
+    status.textContent = "";
+    button.disabled = false;
+    const failed = ended.state === "failed" ? codeText(ended.error_code ?? "unknown", ended.error_params ?? {}) : t("ui.models.export.install_cancelled");
+    error.textContent = ended.failure ? errorText(ended.failure) : failed;
+    return;
+  }
+  await startExport(state);
 }
 
 /**
