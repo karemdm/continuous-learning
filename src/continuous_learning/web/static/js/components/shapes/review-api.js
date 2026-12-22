@@ -6,7 +6,7 @@
 import { t } from "../../shell/i18n.js";
 import { cycleIndex } from "../boxes/box-geometry.js";
 import { clickTarget } from "../box-pick.js";
-import { keepChipsInside } from "../chip-fit.js";
+import { fitChips } from "../chip-fit.js";
 import { acceptable, acceptAll, answer, following, open, refresh, select, settled, undo } from "../review/review-answers.js";
 import {
   canRedoEdit, canUndoEdit, forgetEdits, recordEdit, redoEdit, undoEdit,
@@ -59,7 +59,7 @@ export function reviewViewApi(s) {
     },
     setZoom(zoom) {
       s.host.style.setProperty("--zoom", String(zoom));
-      keepChipsInside(s.surface, ".sg-tag");
+      fitChips(s.surface, ".sg-tag");
     },
     setPeek(on) {
       s.host.classList.toggle("is-peek", on);

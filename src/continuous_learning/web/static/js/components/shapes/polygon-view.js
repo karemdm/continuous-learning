@@ -6,17 +6,15 @@
 import { el, svg } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { keepChipsInside } from "../chip-fit.js";
+import { fitChips } from "../chip-fit.js";
 import { shapeChip } from "../shape-chip.js";
 import {
-  CHIP_MIN_HEIGHT,
   CHIP_MIN_WIDTH,
   CHIP_ROOM,
   DIM,
   EDGE_ALPHA,
   EDGE_DIM,
   HOVER_BOOST,
-  RING_ROOM,
   SELECT_BOOST,
 } from "./polygon-config.js";
 import { TOLERANCE_DEFAULT } from "./polygon-convert.js";
@@ -272,36 +270,30 @@ function paintShapeOptions(s) {
 }
 
 /**
- * Draw the chips of the shapes, above their boxes (the selected or hovered one always shows it).
+ * Draw the chips of the shapes, above their boxes; a chip that would cover another one folds into a tick, unless its
+ * shape is selected or hovered.
  * @param {Object} s - the state of the editor.
  */
 export function drawChips(s) {
   const shown = scale(s);
-  const anchors = shapeDrawOrder(visible(s)).map((shape) => chipAnchor(s, shape, shown));
-  s.chips.replaceChildren(...anchors.filter(Boolean));
-  keepChipsInside(s.surface, ".box-chip");
+  s.chips.replaceChildren(...shapeDrawOrder(visible(s)).map((shape) => chipAnchor(s, shape, shown)));
+  fitChips(s.surface, ".box-chip");
 }
 
 /**
- * Build the anchor of the chip of one shape: its box with the chip inside, or null when the box is too small and the
- * shape is neither selected nor hovered.
+ * Build the anchor of the chip of one shape: its box with the chip inside (every shape has one, the smallest too).
  * @param {Object} s - the state of the editor.
  * @param {Object} shape - the polygon or mask.
  * @param {{width: number, height: number}} shown - the size of the image on screen.
- * @returns {HTMLElement|null} the anchor, or null.
+ * @returns {HTMLElement} the anchor.
  */
 function chipAnchor(s, shape, shown) {
   const item = s.classOf(shape.class_id);
   const selected = s.group.has(shape.id);
   const hovered = shape.id === s.hoverId;
-  const screenW = shape.bbox[2] * shown.width;
-  const screenH = shape.bbox[3] * shown.height;
-  const small = screenW < CHIP_MIN_WIDTH || screenH < CHIP_MIN_HEIGHT;
-  if (small && !selected && !hovered) {
-    return null;
-  }
   const anchor = el("div", { class: "poly-anchor" });
   anchor.classList.toggle("is-selected", selected);
+  anchor.classList.toggle("is-hovered", hovered);
   const apart = s.isolatedClass !== null && shape.class_id !== s.isolatedClass;
   anchor.classList.toggle("is-dimmed", (s.hoverId !== null && !hovered && !selected) || (apart && !selected && !hovered));
   const [x, y, w, h] = shape.bbox;
@@ -310,7 +302,10 @@ function chipAnchor(s, shape, shown) {
   anchor.style.width = `${w * 100}%`;
   anchor.style.height = `${h * 100}%`;
   const label = shapeChip(item, shape, s.shapes.indexOf(shape) + 1);
-  label.classList.toggle("is-inside", y * shown.height < CHIP_ROOM + (selected ? RING_ROOM : 0));
+  label.classList.toggle("is-inside", y * shown.height < CHIP_ROOM);
+  if (!selected && !hovered) {
+    label.style.maxWidth = `${Math.max(w * shown.width, CHIP_MIN_WIDTH)}px`;
+  }
   anchor.append(label);
   return anchor;
 }

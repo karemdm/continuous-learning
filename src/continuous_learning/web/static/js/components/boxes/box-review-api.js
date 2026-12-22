@@ -5,7 +5,7 @@
 
 import { clampBox, cycleIndex, resizeBox } from "./box-geometry.js";
 import { boxesUnder, clickTarget } from "../box-pick.js";
-import { keepChipsInside } from "../chip-fit.js";
+import { fitChips } from "../chip-fit.js";
 import { acceptAll, acceptable, answer, following, open, refresh, select, settled, undo } from "../review/review-answers.js";
 import { setBox } from "./box-review-drag.js";
 import {
@@ -111,7 +111,7 @@ function setImage(s, width, height) {
  */
 function setZoom(s, zoom) {
   s.host.style.setProperty("--zoom", String(zoom));
-  keepChipsInside(s.surface, ".sg-tag");
+  fitChips(s.surface, ".sg-tag");
 }
 
 /**

@@ -57,24 +57,20 @@
     0 0 0 calc(var(--k) * (var(--box-outline-px) + var(--box-halo-px))) var(--halo-outer);
   cursor: move;
 }
-.box-shape.is-hovered,
+.box-shape.is-hovered {
+  box-shadow:
+    0 0 0 calc(var(--k) * var(--box-outline-strong-px)) var(--c),
+    0 0 0 calc(var(--k) * (var(--box-outline-strong-px) + var(--box-halo-px))) var(--halo-outer);
+}
 .box-shape.is-selected {
   box-shadow:
     0 0 0 calc(var(--k) * var(--box-outline-strong-px)) var(--c),
-    0 0 0 calc(var(--k) * (var(--box-outline-strong-px) + var(--box-halo-strong-px))) var(--halo-outer);
-}
-.box-shape.is-hovered {
-  background: color-mix(in srgb, var(--c) calc(var(--box-fill, 0) * 1% + 10%), transparent);
-}
-.box-surface.is-dense .box-shape:not(.is-hovered):not(.is-selected) {
-  box-shadow:
-    0 0 0 calc(var(--k) * var(--overlay-outline-width-thin-px)) var(--c),
-    0 0 0 calc(var(--k) * (var(--overlay-outline-width-thin-px) + var(--overlay-halo-width-thin-px))) var(--halo-outer);
+    0 0 0 calc(var(--k) * (var(--box-outline-strong-px) + var(--box-halo-strong-px))) var(--handle-fill);
 }
 .box-shape.is-dimmed { opacity: var(--overlay-dim); }
 .box-shape.is-dimmed .box-chip { display: none; }
 .box-shape.is-selected { z-index: 2; background: color-mix(in srgb, var(--c) calc(var(--box-fill, 0) * 1% + 10%), transparent); }
-/* the selected box keeps the thin outline, a little stronger, with a light tint and its handles: no extra ring */
+/* the selected box: a 3 px outline with a 1.5 px white halo, a light tint and its handles, so a group reads as selected */
 
 .box-handle {
   position: absolute;
@@ -105,34 +101,43 @@
 .box-handle[data-handle="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
 .box-handle[data-handle="w"]  { left: 0; top: 50%; cursor: ew-resize; }
 
-/* the chip of a box: outside on its top edge (inside when there is no room), class colour, black or white text */
-.box-chip {
+/* the tag of a box, a shape or a suggestion: flush on the top-left corner of the outline (inside when there is no room
+   above), square, class colour, black or white text; 12 px semibold, 16 px high at any zoom. --edge is the width of
+   the outline it sits on. The place in the list and the source only show on the selected or hovered shape. */
+.box-shape, .poly-anchor, .sg-box { --edge: 2; }
+.box-shape:is(.is-selected, .is-hovered), .sg-box:is(.is-selected, .is-hovered, :hover) { --edge: 3; }
+.poly-anchor { --edge: 0; }
+.box-chip, .sg-tag {
   position: absolute;
-  left: calc(var(--k) * -3);
+  left: calc(var(--k) * var(--edge) * -1);
   bottom: 100%;
+  margin-block-end: calc(var(--k) * var(--edge));
+  transform: scale(calc(1 / var(--zoom, 1)));
+  transform-origin: 0 100%;
+  pointer-events: none;
+}
+.box-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  block-size: var(--chip-h);
+  block-size: var(--tag-h);
   max-inline-size: 16rem;
-  padding: 0 6px;
-  border-radius: var(--radius-xs);
+  padding: 0 4px;
   background: var(--c);
   color: var(--on-c);
-  box-shadow: 0 0 0 1px var(--handle-ring), 0 0 0 2px var(--handle-fill);
-  font: var(--weight-medium) var(--text-sm) / 1 var(--font);
+  font: var(--weight-strong) var(--tag-size) / 1 var(--font);
   white-space: nowrap;
-  transform: scale(calc(1 / var(--zoom, 1)));
-  transform-origin: 0 100%;
-  margin-block-end: calc(var(--k) * 5);
-  pointer-events: none;
 }
-.box-shape.is-selected > .box-chip:not(.is-inside) { margin-block-end: calc(var(--k) * 13); }  /* above the ring */
-.box-chip.is-inside { bottom: auto; top: 0; left: 0; margin: calc(var(--k) * 2); transform-origin: 0 0; }
-.box-chip.is-short .box-chip-source { display: none; }
+:is(.box-shape, .poly-anchor):not(.is-selected):not(.is-hovered) > .box-chip :is(.box-chip-number, .box-chip-source) {
+  display: none;
+}
+.box-chip.is-inside, .sg-tag.is-inside { bottom: auto; top: 0; left: 0; margin: 0; transform-origin: 0 0; }
 /* a chip that would end past the right edge of the image is anchored to the right edge of its box (components/chip-fit.js) */
-.box-chip.is-flip, .sg-tag.is-flip { left: auto; right: calc(var(--k) * -3); transform-origin: 100% 100%; }
+.box-chip.is-flip, .sg-tag.is-flip { left: auto; right: calc(var(--k) * var(--edge) * -1); transform-origin: 100% 100%; }
 .box-chip.is-inside.is-flip { right: 0; left: auto; transform-origin: 100% 0; }
+/* a chip that would cover another chip folds into a tick of its colour; the hovered or selected shape shows it whole */
+.box-chip.is-tick { inline-size: 6px; block-size: 6px; padding: 0; outline: 1px solid var(--handle-fill); }
+.box-chip.is-tick > * { display: none; }
 .box-chip-number { font-variant-numeric: tabular-nums; }
 .box-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .box-chip-source { display: inline-flex; }
@@ -225,17 +230,12 @@
 .sg-box.is-selected { z-index: 2; background: color-mix(in srgb, var(--suggest-on-canvas) 10%, transparent); }
 .sg-box > .box-handle { pointer-events: auto; }
 .sg-box:not(.is-selected) > .box-handle { display: none; }
-.sg-tag {
-  position: absolute;
-  left: calc(var(--k) * -3);
-  bottom: 100%;
-  display: flex;
-  max-inline-size: 11.25rem;
-  margin-block-end: calc(var(--k) * 5);
-  transform: scale(calc(1 / var(--zoom, 1)));
-  transform-origin: 0 100%;
-  pointer-events: none;
-}
+.sg-tag { display: flex; max-inline-size: 11.25rem; }
+.sg-tag > .suggest-chip { block-size: var(--tag-h); min-block-size: 0; padding: 0 4px; border-radius: 0; font: var(--weight-strong) var(--tag-size) / 1 var(--font); }
+.sg-tag.is-tick { display: none; }
+.sg-tag.is-tick + .sg-tick { display: block; }
+.sg-box:is(:hover, .is-hovered) > .sg-tag.is-tick { display: flex; }
+.sg-box:is(:hover, .is-hovered) > .sg-tag.is-tick + .sg-tick { display: none; }
 .sg-box:not(.is-selected) > .sg-tag { z-index: 3; }  /* the tag of a box inside the selected one stays above the selected box (z-index 2) */
 .sg-tick { display: none; position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--c); outline: 1px solid var(--handle-fill); transform: scale(calc(1 / var(--zoom, 1))); transform-origin: 0 0; }
 .sg-surface.is-dense .sg-box:not(.is-selected):not(:hover) > .sg-tag { display: none; }
@@ -266,13 +266,14 @@
 .poly-svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; pointer-events: none; }
 .poly-svg path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .poly-svg path.poly-fill { fill: var(--c); fill-opacity: calc(var(--box-fill, 20) / 100); stroke: none; }
-.poly-white { stroke: var(--handle-fill); stroke-width: calc(var(--u) * 7); }
-.poly-black { stroke: var(--handle-ring); stroke-width: calc(var(--u) * 5); }
-.poly-line { stroke: var(--c); stroke-width: calc(var(--u) * 3); }
-/* a selected polygon or mask: one thicker frame, no separate ring */
-.poly-shape.is-selected .poly-white { stroke-width: calc(var(--u) * 9); }
-.poly-shape.is-selected .poly-black { stroke-width: calc(var(--u) * 7); }
-.poly-shape.is-selected .poly-line { stroke-width: calc(var(--u) * 5); }
+.poly-white { stroke: var(--handle-fill); stroke-width: calc(var(--u) * 5); }
+.poly-black { stroke: var(--handle-ring); stroke-width: calc(var(--u) * 4); }
+.poly-line { stroke: var(--c); stroke-width: calc(var(--u) * 2); }
+/* hovered: a 3 px line; selected: a 3 px line with a 1.5 px white halo, as a box */
+.poly-shape:is(.is-hovered, .is-selected) .poly-white { stroke-width: calc(var(--u) * 6); }
+.poly-shape:is(.is-hovered, .is-selected) .poly-black { stroke-width: calc(var(--u) * 5); }
+.poly-shape:is(.is-hovered, .is-selected) .poly-line { stroke-width: calc(var(--u) * 3); }
+.poly-shape.is-selected .poly-white { stroke-width: calc(var(--u) * 8); }
 .poly-shape.is-hovered path.poly-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-hover-boost)); }
 .poly-shape.is-selected path.poly-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-select-boost)); }
 .poly-shape.is-dimmed { opacity: var(--overlay-dim); }
@@ -288,7 +289,6 @@
 .poly-chips, .poly-handles { position: absolute; inset: 0; pointer-events: none; }
 .poly-anchor { position: absolute; pointer-events: none; }
 .poly-anchor.is-dimmed { opacity: var(--overlay-dim); }
-.poly-anchor.is-selected > .box-chip:not(.is-inside) { margin-block-end: calc(var(--k) * 13); }  /* above the ring */
 /* a vertex: 12 px white circle with a 1.5 px black ring and a 1 px white halo; hit area 24 px (44 on touch) */
 .poly-vertex {
   position: absolute;

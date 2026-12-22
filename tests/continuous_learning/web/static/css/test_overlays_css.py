@@ -20,3 +20,34 @@ def test_the_sam_pill_shows_its_whole_sentence_and_keeps_cancel_on_one_line():
     assert "inline-size: max-content;" in pill and "max-inline-size: calc(100% - 2 * var(--space-3));" in pill
     assert ".sam-pill-text { min-inline-size: 0; }" in css and "text-overflow: ellipsis" not in pill
     assert ".sam-pill > .btn { flex: none; white-space: nowrap; }" in css
+
+
+def test_boxes_shapes_and_suggestions_share_one_flush_square_tag_of_12_px_on_16_px():
+    css = read_static("css", "overlays.css")
+    tag = css[css.index("\n.box-chip {") :].split("}")[0]
+    assert "block-size: var(--tag-h);" in tag and "padding: 0 4px;" in tag and "border-radius" not in tag
+    assert "font: var(--weight-strong) var(--tag-size) / 1 var(--font);" in tag
+    assert ".box-chip, .sg-tag {" in css and "margin-block-end: calc(var(--k) * var(--edge));" in css
+    assert ".sg-tag > .suggest-chip { block-size: var(--tag-h);" in css
+    hidden = ":is(.box-shape, .poly-anchor):not(.is-selected):not(.is-hovered) > .box-chip"
+    assert hidden + " :is(.box-chip-number, .box-chip-source)" in css
+    tokens = read_static("css", "tokens.css")
+    assert "--tag-h: 16px;" in tokens and "--tag-size: 12px;" in tokens
+
+
+def test_outlines_are_2_px_3_px_when_hovered_and_a_selected_one_has_a_white_halo():
+    tokens = read_static("css", "tokens.css")
+    for token in ("--box-outline-px: 2;", "--box-outline-strong-px: 3;", "--box-halo-strong-px: 1.5;"):
+        assert token in tokens, token
+    css = read_static("css", "overlays.css")
+    selected = css[css.index(".box-shape.is-selected {") :].split("}")[0]
+    assert "var(--box-halo-strong-px))) var(--handle-fill);" in selected
+    assert ".poly-line { stroke: var(--c); stroke-width: calc(var(--u) * 2); }" in css
+    assert ".poly-shape:is(.is-hovered, .is-selected) .poly-line { stroke-width: calc(var(--u) * 3); }" in css
+
+
+def test_a_crowded_tag_folds_into_a_tick_and_comes_back_on_hover():
+    css = read_static("css", "overlays.css")
+    assert ".box-chip.is-tick > * { display: none; }" in css
+    assert ".sg-tag.is-tick + .sg-tick { display: block; }" in css
+    assert ".sg-box:is(:hover, .is-hovered) > .sg-tag.is-tick { display: flex; }" in css

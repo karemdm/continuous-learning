@@ -41,10 +41,9 @@ def test_the_double_click_window_and_the_message_time_are_positive_and_the_messa
 
 
 @needs_node
-def test_the_chip_room_fits_a_chip_and_the_ring_room_is_smaller_than_the_chip_room():
+def test_the_chip_room_fits_a_16_px_tag_on_its_outline():
     config = read_config()
-    assert config["CHIP_MIN_WIDTH"] > config["CHIP_MIN_HEIGHT"] > 0
-    assert 0 < config["RING_ROOM"] < config["CHIP_ROOM"] <= config["CHIP_MIN_HEIGHT"]
+    assert config["CHIP_MIN_WIDTH"] > config["CHIP_ROOM"] > 16
 
 
 @needs_node
