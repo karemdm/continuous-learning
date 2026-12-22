@@ -462,3 +462,7 @@ span.chip, .badge {
   .settings-tab { flex: none; inline-size: auto; min-block-size: var(--hit-min); border-radius: 0; }
   .settings-tab[aria-selected="true"] { background: none; box-shadow: inset 0 -2px 0 var(--brand); }
 }
+
+/* the first screen says it is loading, but only when the start takes more than a moment */
+.boot-loading { margin: var(--space-4) 0; opacity: 0; animation: boot-loading-in 0s 0.4s forwards; }
+@keyframes boot-loading-in { to { opacity: 1; } }

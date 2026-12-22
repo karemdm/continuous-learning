@@ -120,7 +120,9 @@ on Windows, `.venv/bin/continuous-learning serve --open` on Linux and macOS.
 `serve` listens on `127.0.0.1` only; `--host 0.0.0.0` is refused outside the Docker image (port 8095 by default;
 `--port` or `CONTINUOUS_LEARNING_PORT` changes it) and keeps its data in `~/.continuous-learning` (or the folder in
 `CONTINUOUS_LEARNING_HOME`). Only one instance can open a workspace at a time. The exit code is 0 after a normal stop and 1 when the
-settings are invalid, the port is taken by another program or the workspace is in use (nothing is created then).
+settings are invalid, the port is taken (by another program, or by this app already running there: the message
+gives its address) or the workspace is in use (nothing is created then). `continuous-learning stop --port N` asks the
+app on that port to exit cleanly, as Ctrl+C in its terminal would, and waits until it is gone.
 `--open` opens the browser on
 **Projects**. The interface is in Portuguese or English (`CONTINUOUS_LEARNING_LANGUAGE`, or the language button in
 the top bar).
@@ -175,7 +177,7 @@ fine-tuning family of classification trains).
 If a server answers on the port the command talks to it; if none does, the command runs the app itself and
 stops it at the end (only one instance can open a workspace). `--json` prints the answer of the API, `--port`
 says where to look, and the exit code is 0 when it worked, 1 when it was refused and 2 for a wrong option. The
-address of the API is in **Settings**. A command never deletes data.
+address of the API is in **Settings**. Only `trash purge` deletes data for good (`jobs clear` only forgets the finished jobs of the list).
 
 ## Quick start
 

@@ -8,6 +8,7 @@ The texts come from the route, not from a copy under ``static/``, so ``i18n/*.js
 
 import hashlib
 import mimetypes
+from functools import lru_cache
 from pathlib import PurePath
 from typing import Literal
 
@@ -60,6 +61,19 @@ def static_build() -> str:
                 f"{path.relative_to(STATIC_DIR).as_posix()}:{info.st_size}:{info.st_mtime_ns};".encode()
             )
     return digest.hexdigest()[:BUILD_DIGITS]
+
+
+@lru_cache(maxsize=1)
+def current_build() -> str:
+    """Give the build of this run: the files are read once, since they do not change while the app runs.
+
+    Walking the static folder on every request of the page made the first paint wait for hundreds of file
+    checks (seconds on a slow disk).
+
+    Returns:
+        The same name as ``static_build`` gave when the app started.
+    """
+    return static_build()
 
 
 class RevalidatedStaticFiles(StaticFiles):
@@ -140,7 +154,7 @@ def index(request: Request) -> HTMLResponse:
         "t": texts(lang),
         "sections": PROJECT_SECTIONS,
         "version": __version__,
-        "build": static_build(),
+        "build": current_build(),
         "versioned": VERSIONED_PREFIX,
     }
     response = TEMPLATES.TemplateResponse(request, "index.html", context)

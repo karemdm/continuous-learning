@@ -439,6 +439,18 @@ def test_the_build_changes_when_a_static_file_changes(monkeypatch, tmp_path):
     assert pages.static_build() != first
 
 
+def test_the_page_reads_the_static_files_once_per_run(monkeypatch, tmp_path):
+    (tmp_path / "a.js").write_text("one", encoding="utf-8")
+    monkeypatch.setattr(pages, "STATIC_DIR", tmp_path)
+    pages.current_build.cache_clear()
+    try:
+        first = pages.current_build()
+        (tmp_path / "a.js").write_text("three", encoding="utf-8")
+        assert pages.current_build() == first
+    finally:
+        pages.current_build.cache_clear()
+
+
 def test_every_link_of_the_side_menu_and_the_phone_bar_is_named_by_its_text_and_not_by_a_value(client):
     page = client.get("/").text
     bottom = page[
@@ -447,3 +459,10 @@ def test_every_link_of_the_side_menu_and_the_phone_bar_is_named_by_its_text_and_
     links = re.findall(r"<a [^>]*>", bottom)
     assert links and all("aria-label=" in link and "data-i18n-aria-label=" in link for link in links)
     assert 'id="label-advance" aria-label=' in page
+
+
+def test_the_first_screen_says_loading_in_the_language_of_the_request_until_the_script_draws_the_page(client):
+    for language, word in (("en", "Loading…"), ("pt-BR", "Carregando…")):
+        page = client.get("/", headers={"Accept-Language": language}).text
+        view = page[page.index('<div id="view">') : page.index('<template id="view-projects">')]
+        assert 'class="muted boot-loading"' in view and word in view
