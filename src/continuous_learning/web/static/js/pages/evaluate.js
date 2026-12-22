@@ -19,8 +19,9 @@ import { drawBoxMeasure } from "../components/evaluate-boxes.js";
 import { createGroups, showGroups } from "../components/evaluate-groups.js";
 import { createLikely, showLikely } from "../components/evaluate-likely.js";
 import { drawMaskMeasure } from "../components/evaluate-masks.js";
-import { ANOMALY_CURVE, BOX_CURVE, drawLearningCurve, shapeCurve } from "../components/learning-curve.js";
+import { ANOMALY_CURVE, BOX_CURVE, MULTI_CURVE, drawLearningCurve, shapeCurve } from "../components/learning-curve.js";
 import { drawMeasure, drawReferenceSet, evaluateNext } from "../components/evaluate-measure.js";
+import { drawMultiNote } from "../components/evaluate-multi.js";
 import { drawFlaggedReference } from "../components/mark-links.js";
 import { reserveHref } from "../components/reserve-link.js";
 import { drawTypeSoon, isTypeSoon } from "../components/type-soon.js";
@@ -230,7 +231,9 @@ function paintMeasure(s) {
     s.measure.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));
     return;
   }
-  showGroups(groups, card);
+  if (!project.multi_label) {
+    showGroups(groups, card);
+  }
   if (s.shapes) {
     const kept = { model: card.number, images: formatNumber(card.measure?.n?.images ?? 0) };
     s.subtitle.textContent = isUnscored(card.measure) ? t("ui.evaluate.mask.model_unscored", kept) : subtitle(card, "ui.evaluate.mask.model_on", kept);
@@ -247,7 +250,9 @@ function paintMeasure(s) {
     return;
   }
   s.subtitle.textContent = subtitle(card, "ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 });
-  showLikely(likely, card);
+  if (!project.multi_label) {
+    showLikely(likely, card);
+  }
   if (threshold) {
     showThreshold(threshold, card);
   }
@@ -303,9 +308,12 @@ function mountEvaluate(root, project, data, signal) {
   const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null, boxes ? errorsButton : null), ...(options ? [options.element] : []), flagLine, measure);
   const shape = shapes ? shapeCurve(cards, data.current) : null;
   const points = curvePoints(shape ? shape.cards : cards, data.current, data.families);
-  const texts = shape ? shape.texts : boxes ? BOX_CURVE : project.type === ANOMALY ? ANOMALY_CURVE : undefined;
+  const texts = shape ? shape.texts : boxes ? BOX_CURVE : project.type === ANOMALY ? ANOMALY_CURVE : project.multi_label ? MULTI_CURVE : undefined;
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, texts) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
-  body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, ...(threshold ? [threshold.element] : []), errorsHost, groups.element, ...(likely ? [likely.element] : []), curveSection, nextHost);
+  // several classes per image: the groups and the Likely level do not apply, each says so
+  const groupsCard = project.multi_label ? drawMultiNote("evaluate-groups-title", "ui.evaluate.groups.title", "ui.evaluate.multi.groups_none") : groups.element;
+  const likelyCard = project.multi_label ? drawMultiNote("evaluate-likely-title", "ui.likely.title", "ui.evaluate.multi.likely_none") : likely?.element;
+  body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, ...(threshold ? [threshold.element] : []), errorsHost, groupsCard, ...(likely ? [likelyCard] : []), curveSection, nextHost);
   paintMeasure(s);
 }
 

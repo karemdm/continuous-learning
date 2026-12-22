@@ -2,7 +2,8 @@
  * The measure of a multi-label version on Evaluate: each image kept to measure has a set of classes, so every class is
  * measured on its own (recall, precision, F1, the average precision of its scores and the threshold from which the
  * model gives it) and, once every class reaches the floor, the whole set (micro-F1, macro-F1, mAP, exact match and
- * Hamming loss). These are plain numbers: the multi-label measure has no intervals.
+ * Hamming loss). These are plain numbers: the multi-label measure has no intervals. The Likely level and the groups
+ * of Evaluate do not apply to it and say so (`drawMultiNote`).
  * @module components/evaluate-multi
  */
 
@@ -88,4 +89,15 @@ export function drawMultiMeasure(card, classes, extra = null) {
   const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
   const tile = ([label, key]) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: t(label) }), el("span", { class: "metric-value", text: plainScore(measure[key]) }), el("span", { class: "metric-note muted", text: n }));
   return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, ...TILES.map(tile)), el("p", { class: "muted", text: t("ui.evaluate.multi.gloss") }), extra, ...table);
+}
+
+/**
+ * Draw a card of Evaluate that does not apply to several classes per image: its title and the sentence that says why.
+ * @param {string} id - the id of the title.
+ * @param {string} title - the text key of the title.
+ * @param {string} text - the text key of the sentence.
+ * @returns {HTMLElement} the section.
+ */
+export function drawMultiNote(id, title, text) {
+  return el("section", { class: "models-section", "aria-labelledby": id }, el("h2", { id, text: t(title) }), el("p", { class: "muted", text: t(text) }));
 }

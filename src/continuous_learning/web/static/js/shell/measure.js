@@ -148,6 +148,15 @@ export function measureN(measure) {
 }
 
 /**
+ * Give a score with no interval (the multi-label measure has none) the shape of a point of the curve.
+ * @param {number} score - the score.
+ * @returns {{value: number, low: number, high: number}} the score as value, low and high.
+ */
+function plainValue(score) {
+  return { value: score, low: score, high: score };
+}
+
+/**
  * Pick the points of the learning curve: the versions that were measured, with their examples per class and their
  * model family (one line per family). The value is the main metric the measure names in `primary` (one type per
  * curve). Each point says what it was measured on: `n` reference images with `left` of them left out as nearly the
@@ -165,7 +174,7 @@ export function curvePoints(cards, current, families = []) {
     .filter((card) => measureStatus(card.measure) === "measured")
     .map((card) => {
       const family = families.find((item) => item.id === card.family);
-      const value = card.measure[card.measure.primary];
+      const value = card.measure.multi_label ? plainValue(card.measure.micro_f1) : card.measure[card.measure.primary];
       const n = measureN(card.measure);
       const left = card.measure.similar_to_example ?? 0;
       const stale = (card.measure_not_comparable ?? []).length > 0;
