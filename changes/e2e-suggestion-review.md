@@ -1,0 +1,1 @@
+- Browser tests walk the review of suggested boxes and shapes: the arrows and their ends, accept, reject and Undo, and a reload.

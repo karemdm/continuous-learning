@@ -12,10 +12,12 @@ import sys
 import time
 import urllib.request
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from tests.e2e.helpers import ServerInfo
+from tests.e2e.seed import seed_projects
 
 HEALTH_SECONDS = 120
 VIEWPORT = {"width": 1280, "height": 800}
@@ -50,21 +52,16 @@ def wait_for_health(base: str, process: subprocess.Popen[bytes]) -> None:
     pytest.fail("the server did not answer in time")
 
 
-@pytest.fixture(scope="session")
-def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ServerInfo]:
-    """Run the application on a free port with an empty temporary data folder.
+@contextmanager
+def running_server(home: Path) -> Iterator[ServerInfo]:
+    """Run the application on a free port over a data folder, and stop it afterwards.
 
     Args:
-        tmp_path_factory: the pytest factory of temporary folders.
+        home: the data folder of the server.
 
     Yields:
-        Where the server listens (the one of ``CL_E2E_BASE`` when that variable names a running server).
+        Where the server listens.
     """
-    running = os.environ.get("CL_E2E_BASE")  # a server the developer started: skips the slow start
-    if running:
-        yield ServerInfo(base=running.rstrip("/"), home=tmp_path_factory.mktemp("e2e-home"))
-        return
-    home = tmp_path_factory.mktemp("e2e-home")
     port = free_port()
     env = {key: value for key, value in os.environ.items() if not key.startswith("CONTINUOUS_LEARNING_")}
     log = (home / "server.log").open("wb")
@@ -81,6 +78,44 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ServerInfo]:
         except subprocess.TimeoutExpired:
             process.kill()
         log.close()
+
+
+@pytest.fixture(scope="session")
+def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ServerInfo]:
+    """Run the application on a free port with an empty temporary data folder.
+
+    Args:
+        tmp_path_factory: the pytest factory of temporary folders.
+
+    Yields:
+        Where the server listens (the one of ``CL_E2E_BASE`` when that variable names a running server).
+    """
+    running = os.environ.get("CL_E2E_BASE")  # a server the developer started: skips the slow start
+    home = tmp_path_factory.mktemp("e2e-home")
+    if running:
+        yield ServerInfo(base=running.rstrip("/"), home=home)
+        return
+    with running_server(home) as info:
+        yield info
+
+
+@pytest.fixture(scope="module")
+def review_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[ServerInfo, dict[str, str]]]:
+    """Run the application over a data folder whose projects already hold suggestions to review.
+
+    The suggestions are written before the server starts (a model would need downloads); they are the
+    stored form a learned version leaves.
+
+    Args:
+        tmp_path_factory: the pytest factory of temporary folders.
+
+    Yields:
+        Where the server listens and the project ids by name (see ``tests.e2e.seed.seed_projects``).
+    """
+    home = tmp_path_factory.mktemp("e2e-review-home")
+    projects = seed_projects(home, tmp_path_factory.mktemp("e2e-review-images"))
+    with running_server(home) as info:
+        yield info, projects
 
 
 @pytest.fixture(scope="session")
