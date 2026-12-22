@@ -5,7 +5,7 @@ The query parameters are ``flagged`` (``true``: only the flagged images; ``false
 changed since; ``false``: only the others, which with ``state=labeled`` are the labels still to check). Both
 compose (AND) with every other filter of the list and keep its order. See ``data/media/image_marks.py``.
 ``geometry_issues`` (``true``: only the images with a geometry issue not ignored, with the thresholds of the
-project Settings; ``false``: only the others) composes the same way (``web/api/labels/geometry_view.py``).
+project Settings; ``false``: only the others) composes the same way (``data/media/geometry_shown.py``).
 ``open_notes`` (``true``: only the images with an open annotator note in the annotation type of the list;
 ``false``: only the others) composes the same way (``data/media/image_notes.py``).
 The filter also carries the tag filter (``images_tag_filter.py``), so a list reads both from one dependency.
@@ -18,6 +18,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from continuous_learning.data.media.geometry_ignores import GeometryIgnores
+from continuous_learning.data.media.geometry_shown import shown_issues
 from continuous_learning.data.media.image_marks import ImageMarks
 from continuous_learning.data.media.image_notes import ImageNotes
 from continuous_learning.data.media.images import Images
@@ -25,7 +26,6 @@ from continuous_learning.labeling.checks.settings import CheckSettings
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.web.api.images.images_schemas import FlagOut, ImageOut
 from continuous_learning.web.api.images.images_tag_filter import TagFilter, TagFilterDep
-from continuous_learning.web.api.labels.geometry_view import shown_issues
 
 
 @dataclass(frozen=True)
