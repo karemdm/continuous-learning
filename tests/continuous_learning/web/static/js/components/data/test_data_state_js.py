@@ -111,3 +111,24 @@ def test_data_shows_tasks_then_images_then_curation():
     assert (
         'id="data-tab-images" aria-controls="data-library" aria-selected="true"' in page
     )  # Images opens first
+
+
+@needs_node
+def test_a_filter_asked_by_a_link_opens_the_images_tab_over_the_remembered_one():
+    shown = dom_run(
+        ("components", "data", "data-state.js"),
+        "const filters = await import("
+        + FILTER_URL
+        + """);
+        globalThis.location = { hash: "#/p/p0001/data" };
+        globalThis.history = { replaceState() {} };
+        localStorage.setItem("cl." + mod.tabKey("p0001"), "curation");
+        const open = () => mod.createState({ root: document.createElement("div"),
+          project: { id: "p0001", name: "P", type: "detection", classes: [] },
+            signal: new AbortController().signal });
+        filters.requestFilter("p0001", { kind: "all", classIds: [], marks: { checked: false } });
+        const asked = open();
+        return [asked.tab, asked.marks.checked, open().tab];
+        """,
+    )
+    assert shown == ["images", False, "curation"]

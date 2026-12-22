@@ -1,0 +1,1 @@
+- Data: Show not checked, Show labeled and the other links of Overview that ask for a filter open Data on the Images tab, not on the tab used last.
