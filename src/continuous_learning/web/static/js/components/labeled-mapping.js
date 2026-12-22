@@ -45,37 +45,65 @@ function choiceFromSuggestion(suggestion, name) {
 }
 
 /**
+ * Say what the choices do to an image that shows several names.
+ * @param {string[]} names - the names the image shows.
+ * @param {Map<string, {action: string, classId: string|null, newName: string}>} choices - the choice of each name.
+ * @param {Set<string>} ids - the ids of the classes the project has now.
+ * @returns {"labelled"|"unassigned"|"unlabeled"|"ignored"} what happens to the image: it gets a class when any name
+ *   gives it one, else it waits for a class to be picked, else it is imported without a label, else it is ignored.
+ */
+function fateOf(names, choices, ids) {
+  const actions = names.map((name) => choices.get(name));
+  if (actions.some((choice) => choice?.action === "new" || (choice?.action === "existing" && ids.has(choice.classId)))) {
+    return "labelled";
+  }
+  if (actions.some((choice) => choice?.action === "existing")) {
+    return "unassigned";
+  }
+  return actions.some((choice) => choice?.action === "unlabeled") ? "unlabeled" : "ignored";
+}
+
+/**
  * Count what the choices will do.
  * @param {Array<{name: string, images: number}>} groups - the names found.
  * @param {Map<string, {action: string, classId: string|null, newName: string}>} choices - the choice of each name.
  * @param {Array<{id: string, name: string}>} classes - the classes the project has now.
  * @param {string} [unit="images"] - what to count for each name: `images`, or `boxes` for an import with boxes.
+ * @param {Array<{names: string[], images: number}>|null} [sets=null] - the images that show exactly each set of names:
+ *   with them an image that shows several names counts once, not once per name (only for `images`).
  * @returns {{images: number, labelled: number, unlabeled: number, ignored: number, unassigned: number, created: string[]}}
  *   the images (or boxes) that get a class, the ones imported without a label, the ones ignored, the ones of a name
  *   that says "existing class" with no class picked yet (they are none of the others), and the names of the classes
  *   that will be created (once each, ignoring case; a name an existing class has is not created).
  */
-export function summarize(groups, choices, classes, unit = "images") {
+export function summarize(groups, choices, classes, unit = "images", sets = null) {
   const known = new Set(classes.map((item) => item.name.toLowerCase()));
   const created = new Map();
   const ids = new Set(classes.map((item) => item.id));
   const sum = { images: 0, labelled: 0, unlabeled: 0, ignored: 0, unassigned: 0 };
+  const counted = unit === "images" && sets !== null && sets.length > 0;  // an image is counted once, from its set
+  for (const item of counted ? sets : []) {
+    sum.images += item.images;
+    sum[fateOf(item.names, choices, ids)] += item.images;
+  }
   for (const group of groups) {
     const choice = choices.get(group.name);
     const amount = group[unit];
-    sum.images += amount;
-    if (!choice || choice.action === "ignore") {
-      sum.ignored += amount;
-    } else if (choice.action === "unlabeled") {
-      sum.unlabeled += amount;
-    } else if (choice.action === "existing" && !ids.has(choice.classId)) {
-      sum.unassigned += amount;
-    } else {
-      sum.labelled += amount;
-      const name = choice.newName.trim();
-      if (choice.action === "new" && name !== "" && !known.has(name.toLowerCase()) && !created.has(name.toLowerCase())) {
-        created.set(name.toLowerCase(), name);
+    if (!counted) {
+      sum.images += amount;
+      if (!choice || choice.action === "ignore") {
+        sum.ignored += amount;
+      } else if (choice.action === "unlabeled") {
+        sum.unlabeled += amount;
+      } else if (choice.action === "existing" && !ids.has(choice.classId)) {
+        sum.unassigned += amount;
+      } else {
+        sum.labelled += amount;
       }
+    }
+    const name = choice?.newName?.trim() ?? "";
+    if (choice?.action === "new" && name !== "" && !known.has(name.toLowerCase()) && !created.has(name.toLowerCase())) {
+      created.set(name.toLowerCase(), name);
     }
   }
   return { ...sum, created: [...created.values()] };
@@ -494,7 +522,7 @@ export function createMappingTable(options) {
     setGroups: (next) => setGroups(s, next),
     choices: () => choicesBody(s.groups, s.choices),
     groups: () => s.groups,
-    summary: () => summarize(s.groups, s.choices, s.classes, s.boxes ? s.counted : "images"),
+    summary: (sets = null) => summarize(s.groups, s.choices, s.classes, s.boxes ? s.counted : "images", sets),
     classTotals: () => classTotals(s.groups, s.choices, s.classes),
     classSets: (sets) => classSets(s.groups, s.choices, s.classes, sets),
     refresh: () => refresh(s),

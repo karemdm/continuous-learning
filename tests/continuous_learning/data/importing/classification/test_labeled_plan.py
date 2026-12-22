@@ -269,6 +269,12 @@ def test_a_row_with_several_names_counts_in_each_and_none_of_these_is_counted_ap
     counts = [(group.name, group.images) for group in preview.groups]
     assert counts == [("Sky", 1), ("Tree", 2), ("Car", 1), ("Boat", 1)]
     assert (preview.none_of_these, preview.unclassified) == (1, 0)
+    assert preview.total_images == 3  # an image with two names is one image, in the group of each
+    assert [(item.names, item.images) for item in preview.sets] == [
+        (("Sky", "Tree"), 1),
+        (("Tree",), 1),
+        (("Car", "Boat"), 1),
+    ]
     choices = [ClassChoice("Sky", NEW), ClassChoice("Tree", NEW), ClassChoice("Car", IGNORE)]
     plan = build_plan(scan, resolve_choices(stack[3], pid, choices), False, False)
     assert [item.name for item in plan.candidates] == ["a.jpg", "b.jpg", "c.jpg"] and plan.skipped == 1

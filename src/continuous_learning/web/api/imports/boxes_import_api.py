@@ -7,7 +7,7 @@ the import with classes (``labeled_import_api``): a name maps to a class, a new 
 labels are either examples, kept to measure or both (``purpose``).
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
@@ -28,7 +28,6 @@ from continuous_learning.data.importing.detection.box_plan import (
     detect_format,
     scan_boxes,
 )
-from continuous_learning.data.importing.reference_split import NameSet
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_box_type
@@ -47,9 +46,11 @@ from continuous_learning.web.api.deps import (
 from continuous_learning.web.api.imports.labeled_import_api import (
     CHOICES_MAX,
     ChoiceIn,
+    NameSetOut,
     Purpose,
     SuggestionOut,
     choices_of,
+    sets_out,
 )
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
@@ -67,29 +68,6 @@ class BoxGroupOut(BaseModel):
     images: int
     example: str
     suggestion: SuggestionOut
-
-
-class NameSetOut(BaseModel):
-    """A kind of image of a preview: the names it shows and how many images show exactly those.
-
-    The client counts from these, with the choices of the person, how many images teach and how many are kept
-    to measure, by the rule of the apply (``reference_split.plan_sets``).
-    """
-
-    names: list[str]
-    images: int
-
-
-def sets_out(sets: Sequence[NameSet]) -> list[NameSetOut]:
-    """Turn the sets of names of a preview into their JSON shape.
-
-    Args:
-        sets: the sets.
-
-    Returns:
-        The response models.
-    """
-    return [NameSetOut(names=list(item.names), images=item.images) for item in sets]
 
 
 class BoxPreviewOut(BaseModel):

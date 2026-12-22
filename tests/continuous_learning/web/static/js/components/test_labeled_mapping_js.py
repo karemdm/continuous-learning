@@ -29,6 +29,20 @@ def test_a_name_with_no_class_picked_is_not_counted_as_labelled():
     assert (total["labelled"], total["unassigned"], total["ignored"]) == (2, 3, 0)
 
 
+@needs_node
+def test_an_image_with_several_names_counts_once_in_the_summary():
+    expression = (
+        "summarize([{name: 'a', images: 3}, {name: 'b', images: 1}, {name: 'c', images: 2}], new Map(["
+        "['a', {action: 'new', classId: null, newName: 'a'}], "
+        "['b', {action: 'new', classId: null, newName: 'b'}], "
+        "['c', {action: 'ignore', classId: null, newName: 'c'}]]), [], 'images', "
+        "[{names: ['a', 'b'], images: 1}, {names: ['a'], images: 2}, {names: ['c'], images: 2}])"
+    )
+    total = node_json(("components", "labeled-mapping.js"), "summarize", expression)
+    assert (total["images"], total["labelled"], total["ignored"]) == (5, 3, 2)
+    assert total["created"] == ["a", "b"]
+
+
 def test_a_name_with_no_class_picked_blocks_the_import():
     # the refusal belongs to the preview dialog, which needs a whole preview of a folder to draw
     dialog = read_labeled_dialog()

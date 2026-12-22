@@ -34,13 +34,13 @@ from continuous_learning.web.api.deps import (
 from continuous_learning.web.api.imports.boxes_import_api import (
     BoxApply,
     BoxTarget,
-    NameSetOut,
     images_folder_of,
-    sets_out,
     submit_annotated,
 )
 from continuous_learning.web.api.imports.labeled_import_api import (
+    NameSetOut,
     SuggestionOut,
+    sets_out,
 )
 from continuous_learning.web.api.system.jobs_api import JobOut
 
