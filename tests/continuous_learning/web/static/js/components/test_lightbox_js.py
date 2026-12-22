@@ -5,7 +5,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, read_data_pag
 MODULE = ("components", "lightbox.js")
 
 VIEWER = """
-globalThis.Image = class { addEventListener() {} };
+globalThis.Image = class { decode() { return new Promise(() => {}); } };
 const images = [0, 1, 2].map((n) => ({ id: `i${n}`, name: `img${n}.jpg`, width: 640, height: 480 }));
 const shown = [];
 const extra = { element: document.createElement("div"), show: (image) => shown.push(image.id) };
@@ -58,7 +58,7 @@ def test_the_picture_takes_its_final_size_before_the_original_loads_and_never_gr
     seen = dom_run(
         MODULE,
         """
-        globalThis.Image = class { addEventListener() {} };
+        globalThis.Image = class { decode() { return new Promise(() => {}); } };
         const images = [{ id: "a", name: "big.jpg", width: 5000, height: 2500 },
           { id: "b", name: "small.jpg", width: 80, height: 40 }, { id: "c", name: "none.jpg" }];
         mod.openLightbox({ index: 0, imageAt: (n) => images[n] ?? null, total: () => images.length,
@@ -81,3 +81,36 @@ def test_the_picture_takes_its_final_size_before_the_original_loads_and_never_gr
     assert seen["src"].endswith(
         "/thumb"
     )  # the original has not loaded: the thumbnail already has its final size
+
+
+@needs_node
+def test_the_original_replaces_the_thumbnail_only_once_it_is_decoded_and_only_for_its_own_image():
+    seen = dom_run(
+        MODULE,
+        """
+        const created = [];
+        globalThis.Image = class {
+          constructor() {
+            this.ready = new Promise((done) => { this.done = done; });
+            created.push(this);
+          }
+          decode() { return this.ready; }
+        };
+        const images = [{ id: "a", name: "a.jpg", width: 9000, height: 6000 }, { id: "b", name: "b.jpg", width: 9000, height: 6000 }];
+        mod.openLightbox({ index: 0, imageAt: (n) => images[n] ?? null, total: () => images.length, loadMore: async () => {}, onClose() {} });
+        const dialog = document.querySelector("dialog");
+        const picture = dialog.querySelector(".lightbox-img");
+        const before = [picture.getAttribute("src"), picture.classList.contains("is-loading")];
+        dialog.dispatchEvent(Object.assign(new Event("keydown", { bubbles: true, cancelable: true }), { key: "ArrowRight" }));
+        await tick();
+        created[0].done();
+        await tick();
+        const stale = picture.getAttribute("src");
+        created[1].done();
+        await tick();
+        return { before, stale, after: picture.getAttribute("src"), loading: picture.classList.contains("is-loading") };
+        """,
+    )
+    assert seen["before"] == ["/api/images/a/thumb", True]
+    assert seen["stale"] == "/api/images/b/thumb"  # the first original came after the second image was shown
+    assert seen["after"] == "/api/images/b/view" and seen["loading"] is False

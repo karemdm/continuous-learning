@@ -1,0 +1,1 @@
+- The Data viewer keeps the thumbnail on screen until the original is decoded, so a very large image no longer shows a blank stage.

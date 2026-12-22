@@ -208,7 +208,11 @@ def test_view_shows_the_selected_image_in_the_viewer():
         MODULE,
         PAGE
         + """
-        globalThis.Image = class { constructor() { return document.createElement("img"); } };
+        globalThis.Image = class {
+          constructor() {
+            return Object.assign(document.createElement("img"), { decode: () => new Promise(() => {}) });
+          }
+        };
         globalThis.fetch = async (url) => ({ ok: true, status: 200, headers: new Headers(),
           json: async () => ({ tags: [], annotations: [], flags: [] }) });
         const image = { id: "i2", name: "rose.jpg", task: 3, url: "/i2.jpg" };
