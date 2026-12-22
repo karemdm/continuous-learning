@@ -4,7 +4,7 @@
  */
 
 import { TAP_TOUCH_PX } from "../boxes/box-editor.js";
-import { clickTarget, pressTarget } from "../box-pick.js";
+import { clickTarget, pressTarget } from "../boxes/box-pick.js";
 import { place as placeBox } from "../boxes/box-geometry.js";
 import { spanned } from "../boxes/box-editor-state.js";
 import { CLICK_PX } from "../label/label-config.js";

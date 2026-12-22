@@ -5,7 +5,7 @@
  */
 
 import { toImage } from "../../shell/dom.js";
-import { boxesUnder, boxToolClick, clickTarget, pressTarget } from "../box-pick.js";
+import { boxesUnder, boxToolClick, clickTarget, pressTarget } from "./box-pick.js";
 import { CLICK_PX } from "../label/label-config.js";
 import { TAP_TOUCH_PX, groupShift, minH, minW, pickHandle, place, resizeBox, shiftBox } from "./box-geometry.js";
 import { add, commit, select, selectWithin, toggle } from "./box-editor-api.js";

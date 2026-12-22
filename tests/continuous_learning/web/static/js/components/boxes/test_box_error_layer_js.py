@@ -16,7 +16,7 @@ WORDS = json.dumps(
 def test_the_errors_toggle_has_a_warning_icon_and_a_name():
     # an unlabeled eye icon
     shown = dom_run(
-        ("components", "box-error-layer.js"),
+        ("components", "boxes", "box-error-layer.js"),
         """
         const host = document.createElement("div");
         const layer = mod.createErrorLayer({ host, base: "/api/projects/p1", imageId: () => null, onChange() {},
@@ -36,7 +36,7 @@ def test_the_errors_toggle_has_a_warning_icon_and_a_name():
 def test_the_count_of_the_threshold_bar_takes_the_plural_of_its_total():
     # "1 of 1 boxes"
     shown = dom_run(
-        ("components", "box-threshold.js"),
+        ("components", "boxes", "box-threshold.js"),
         "globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ("
         + WORDS
         + ") });\nawait (await import("
@@ -63,7 +63,7 @@ def test_the_count_of_the_threshold_bar_takes_the_plural_of_its_total():
 def test_the_toggle_stays_hidden_where_the_server_does_not_compare():
     # segmentation: the comparison is of boxes only
     shown = dom_run(
-        ("components", "box-error-layer.js"),
+        ("components", "boxes", "box-error-layer.js"),
         """
         const layer = mod.createErrorLayer({ host: document.createElement("div"), base: "/api/projects/p1",
           imageId: () => "a", onChange() {}, comparable: false });
@@ -77,7 +77,7 @@ def test_the_toggle_stays_hidden_where_the_server_does_not_compare():
 @needs_node
 def test_a_failed_answer_says_so_instead_of_a_blank_layer():
     shown = dom_run(
-        ("components", "box-error-layer.js"),
+        ("components", "boxes", "box-error-layer.js"),
         """
         globalThis.fetch = async () => ({ ok: false, status: 500, headers: new Headers(), json: async () => ({}) });
         const layer = mod.createErrorLayer({ host: document.createElement("div"), base: "/api/projects/p1",

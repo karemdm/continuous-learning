@@ -6,7 +6,7 @@
 import { toImage } from "../../shell/dom.js";
 import { CLICK_PX } from "../label/label-config.js";
 import { clampBox, minH, minW, resizeBox } from "./box-geometry.js";
-import { boxesUnder, clickTarget, pressTarget } from "../box-pick.js";
+import { boxesUnder, clickTarget, pressTarget } from "./box-pick.js";
 import { boxOf, classIdOf, onScreen } from "./box-review-state.js";
 import { select } from "../review/review-answers.js";
 import { recordEdit } from "../review/review-edits.js";

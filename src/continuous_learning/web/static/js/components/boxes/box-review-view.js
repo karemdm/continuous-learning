@@ -8,7 +8,7 @@ import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { DENSE_FROM } from "../label/label-config.js";
 import { HANDLES, place } from "./box-geometry.js";
-import { drawOrder } from "../box-pick.js";
+import { drawOrder } from "./box-pick.js";
 import { fitChips } from "../chip-fit.js";
 import { levelText } from "../provenance-chip.js";
 import { suggestionNode } from "../review/review-view.js";

@@ -7,7 +7,7 @@
 import { api, errorText } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
-import { batchDoneText, openBoxBatch, undoneText } from "../box-batch.js";
+import { batchDoneText, openBoxBatch, undoneText } from "../boxes/box-batch.js";
 import { readCheckCounts } from "./label-check.js";
 import { readProjectSummary, readScopeSummary, syncJobFinish } from "./label-scope.js";
 import { readLabelSummary, showSegment } from "../review-scope.js";

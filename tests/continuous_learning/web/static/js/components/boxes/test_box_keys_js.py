@@ -15,7 +15,7 @@ def test_enter_accepts_the_selected_suggestion_whatever_the_tool_and_adds_a_box_
         " enterAction({suggestion: true, boxSelected: true, tool: 'box'}),"
         " enterAction({suggestion: false, boxSelected: false, tool: 'select'})]"
     )
-    shown = node_json(("components", "box-keys.js"), "enterAction", expression)
+    shown = node_json(("components", "boxes", "box-keys.js"), "enterAction", expression)
     assert shown == ["accept", "accept", "add", "add", None]
     screen = read_box_screen()
     # the Correct state keeps the suggestion active, so Enter accepts the moved box as corrected
@@ -35,7 +35,7 @@ def test_mark_complete_waits_while_a_suggestion_of_the_image_has_no_answer():
         " completeBlocker(true, {shown: 2, total: 2, acceptable: 2}),"
         " completeBlocker(true, {shown: 2, total: 2, acceptable: 1})]"
     )
-    shown = node_json(("components", "box-keys.js"), "completeBlocker", expression)
+    shown = node_json(("components", "boxes", "box-keys.js"), "completeBlocker", expression)
     assert shown == ["shown", "hidden", None, None, "likely", "shown"]
     screen = read_box_screen()
     assert "completeBlocker(complete, tally)" in screen

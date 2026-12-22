@@ -16,7 +16,7 @@ def test_a_box_inside_another_can_be_selected_and_a_repeated_click_walks_the_box
         f" drawOrder({items}).map((item) => item.id)]"
     )
     shown = node_json(
-        ("components", "box-pick.js"), "boxesUnder, pressTarget, clickTarget, drawOrder", expression
+        ("components", "boxes", "box-pick.js"), "boxesUnder, pressTarget, clickTarget, drawOrder", expression
     )
     assert shown == [
         ["inner", "outer"],  # the smallest first
@@ -42,7 +42,7 @@ def test_with_the_box_tool_a_click_on_a_suggestion_or_a_box_selects_it_and_a_dra
         " boxToolClick({corner: false, suggestion: false, box: false}),"
         " boxToolClick({corner: true, suggestion: true, box: true})]"
     )
-    shown = node_json(("components", "box-pick.js"), "boxToolClick", expression)
+    shown = node_json(("components", "boxes", "box-pick.js"), "boxToolClick", expression)
     # suggestions first (on top), then the boxes of the person, else the first corner; a placed corner closes
     assert shown == ["suggestion", "suggestion", "box", "corner", "close"]
     editor = read_component("box-editor.js")

@@ -16,13 +16,13 @@
  * @module components/box-batch
  */
 
-import { api, codeText, errorText } from "../shell/api.js";
-import { openDialog } from "../shell/dialog.js";
-import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
-import { FINISHED_STATES, cancelJob, pollJob } from "../shell/poll.js";
-import { scopeQuery } from "./scope-bar.js";
+import { api, codeText, errorText } from "../../shell/api.js";
+import { openDialog } from "../../shell/dialog.js";
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { FINISHED_STATES, cancelJob, pollJob } from "../../shell/poll.js";
+import { scopeQuery } from "../scope-bar.js";
 
 const SAMPLE = 30;  // the most a sample shows
 const SAMPLE_MIN = 10;  // the fewest, when the batch has that many

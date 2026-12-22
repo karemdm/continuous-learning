@@ -16,11 +16,11 @@
  * @module components/box-threshold
  */
 
-import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
-import { readSetting, writeSetting } from "../shell/store.js";
-import { buildEnds, dock, paintEnds, returnFocus } from "./review/review-levels.js";
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
+import { buildEnds, dock, paintEnds, returnFocus } from "../review/review-levels.js";
 
 /** The levels a suggested box can have. */
 const BOX_LEVELS = ["likely", "uncertain"];

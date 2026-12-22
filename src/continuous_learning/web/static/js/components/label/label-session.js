@@ -13,7 +13,7 @@
 
 import { ApiError, api } from "../../shell/api.js";
 import { CLASSIFICATION, typePath } from "../../shell/types.js";
-import { undoBatch } from "../box-batch.js";
+import { undoBatch } from "../boxes/box-batch.js";
 
 const UNDO_MAX = 50;
 

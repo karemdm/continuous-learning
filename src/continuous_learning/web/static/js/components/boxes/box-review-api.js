@@ -4,7 +4,7 @@
  */
 
 import { clampBox, minH, minW, resizeBox } from "./box-geometry.js";
-import { boxesUnder, clickTarget } from "../box-pick.js";
+import { boxesUnder, clickTarget } from "./box-pick.js";
 import { acceptAll, acceptable, answer, open, refresh, select, settled, undo } from "../review/review-answers.js";
 import { atEdge, clear, describeOne, look, rejectOne, setHidden, setImage, setZoom, walk } from "../review/review-core.js";
 import { setBox } from "./box-review-drag.js";

@@ -1,7 +1,7 @@
 # ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, node_run
 
-MODULE = ("components", "box-session.js")
+MODULE = ("components", "boxes", "box-session.js")
 
 SERVER = """
 const requests = [];

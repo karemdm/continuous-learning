@@ -12,10 +12,10 @@
  * @module components/box-session
  */
 
-import { ApiError, api } from "../shell/api.js";
-import { typePath } from "../shell/types.js";
-import { flagBody, flagsRead } from "./object-flags.js";
-import { ringBounds } from "./shapes/polygon-geometry.js";
+import { ApiError, api } from "../../shell/api.js";
+import { typePath } from "../../shell/types.js";
+import { flagBody, flagsRead } from "../object-flags.js";
+import { ringBounds } from "../shapes/polygon-geometry.js";
 
 const SAVE_DELAY_MS = 300;
 const HISTORY_MAX = 100;

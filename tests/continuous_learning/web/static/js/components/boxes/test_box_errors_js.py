@@ -2,7 +2,7 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
-MODULE = ("components", "box-errors.js")
+MODULE = ("components", "boxes", "box-errors.js")
 
 
 @needs_node

@@ -6,7 +6,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, read_box_scre
 
 from continuous_learning.web.pages import STATIC_DIR
 
-MODULE = ("components", "box-threshold.js")
+MODULE = ("components", "boxes", "box-threshold.js")
 
 BAR = """
 const bar = mod.createBoxThreshold({ projectId: "p1", onChange() {}, onAcceptAll() {}, onBatch() {} });
