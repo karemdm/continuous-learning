@@ -59,3 +59,15 @@ def test_images_added_after_a_version_of_examples_get_its_suggestions_without_a_
         assert (suggestion["model"], suggestion["class"]) == (1, kit.class_ids[int(kind)])
         assert suggestion["near"] and all(near["image"] for near in suggestion["near"])
     assert predict(kit).result["predicted"] == 0  # answered already: nothing to do again
+
+
+def test_the_reading_of_new_images_for_a_suggestion_is_a_step_of_the_suggestion(kit):
+    kit.populate(per_class=12, teach=4, references=2)
+    assert kit.learn().result["model"] == 1
+    write_current(kit.images.projects.path_of(kit.pid), "classification", 1)
+    kit.add_images(3)
+    job = submit_predict(
+        kit.scheduler, kit.images, kit.labels, None, kit.components, kit.devices, kit.pid, limits=FAST
+    )
+    kit.scheduler.wait(job.id, WAIT)
+    assert (job.kind, job.params["step_of"]) == ("ml_embed", "ml_predict")

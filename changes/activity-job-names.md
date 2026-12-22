@@ -1,1 +1,1 @@
-- Activity names the job that reads the images "Reading the images" instead of "Learning and suggesting", and a learning by examples (a family that trains nothing) is no longer listed as "Training the model".
+- Activity names every job as one action in the same style ("Importing images", "Exporting the dataset", "Installing SAM 2.1"), and a step of a bigger action, such as the reading of the images a learning or a suggestion waits for, is named as that action instead of "Reading the images".

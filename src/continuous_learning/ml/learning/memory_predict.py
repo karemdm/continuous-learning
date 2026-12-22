@@ -209,4 +209,5 @@ def submit_memory_predict(
         size=extractor.get("size"),
         after=partial(chain_predict, scheduler, project_id, params, run),
         views=int(extractor.get("views", 1)),
+        extra={"step_of": PREDICT},
     )
