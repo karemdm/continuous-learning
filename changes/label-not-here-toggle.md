@@ -1,0 +1,1 @@
+- Label: each class row has an eye-off button that marks the class as not here on the image (same as N), and a marked class shows muted with "not here" in the Classes tab.

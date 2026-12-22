@@ -331,6 +331,7 @@ export function buildPanels(s) {
     onPick: (item) => chooseClass(s, item),
     onEscape: () => s.canvas.element.focus({ preventScroll: true }),  // the keys go back to the image
     onCreate: (name) => createClass(s, name),
+    onAbsent: (item) => toggleAbsent(s, item.id),
   });
   s.q("#label-picker-host").append(s.picker.element);
   s.draw.setPicker(s.picker.element, s.q("#label-picker-host"));

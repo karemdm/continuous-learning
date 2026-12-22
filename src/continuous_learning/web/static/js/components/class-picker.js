@@ -54,8 +54,10 @@ let counter = 0;
  *   worded by `words`).
  * @param {Function} [options.describe] - gives the accessible name of a class, `(class, count, place) => string`
  *   (`place` is its position in the project order, 0 for the first).
+ * @param {Function} [options.onAbsent] - called with a class whose "not here on this image" button was pressed; with
+ *   it, each row has that button (the image editors), and `setAbsent` shows which classes are marked.
  * @returns {Object} the picker: `element`, `focusSearch(seed)`, `clearSearch()`, `hasQuery()`, `setClasses`,
- *   `setCounts`, `setRecent`, `setCurrent`, `refresh()` (texts again) and `visibleIds()`.
+ *   `setCounts`, `setRecent`, `setCurrent`, `setAbsent(absent, boxed)`, `refresh()` (texts again) and `visibleIds()`.
  */
 export function createClassPicker({
   classes,
@@ -70,10 +72,11 @@ export function createClassPicker({
   hint = "ui.picker.count_hint_image",
   createHint = "ui.picker.create_hint",
   describe = (item, count) => `${item.name}, ${t("ui.picker.images", { count })}`,
+  onAbsent = null,
 }) {
   counter += 1;
   const options = { classes, counts, recent, currentId, numbered, onPick, onEscape, onCreate, words, hint };
-  Object.assign(options, { createHint, describe });
+  Object.assign(options, { createHint, describe, onAbsent, absent: [], boxed: [] });
   const s = createState(`picker-${counter}`, options);
   s.input.addEventListener("input", () => onInput(s));
   s.input.addEventListener("keydown", (event) => onKey(s, event));
@@ -91,6 +94,7 @@ export function createClassPicker({
     setCounts: (next) => update(s, { counts: next }),
     setRecent: (next) => update(s, { recent: next }),
     setCurrent: (id) => update(s, { currentId: id }),
+    setAbsent: (absent, boxed) => setAbsent(s, absent, boxed),
     refresh: () => render(s, false),
     visibleIds: () => s.shown.map((item) => item.id),
   };
@@ -178,13 +182,55 @@ function buildOption(s, item) {
     s.numbered ? el("span", { class: place < KEYED ? "picker-key" : "picker-key picker-key-slot", "aria-hidden": "true", text: place < KEYED ? String(place + 1) : "" }) : null,
     classSwatch(item),
     el("span", { class: "picker-name", text: item.name }),
-    el("span", { class: "picker-count", "aria-hidden": "true", title: s.words(s.hint), text: t("ui.picker.count_short", { count: formatNumber(count) }) }),
+    s.onAbsent ? absentButton(s, item) : null,
+    s.absent.includes(item.id)
+      ? el("span", { class: "picker-count", "aria-hidden": "true", text: t("ui.picker.not_here_count") })
+      : el("span", { class: "picker-count", "aria-hidden": "true", title: s.words(s.hint), text: t("ui.picker.count_short", { count: formatNumber(count) }) }),
     item.id === s.currentId ? el("span", { class: "picker-current", "aria-hidden": "true" }, icon("check")) : null,
   );
   if (item.id === s.active) {
     option.classList.add("is-active");
   }
+  option.classList.toggle("is-absent", s.absent.includes(item.id));
   return option;
+}
+
+/**
+ * Build the "not here on this image" button of a class row: pressed while the class is marked; a class with boxes on
+ * the image cannot be marked, and the button says why (a press still tells it, as N does).
+ * @param {Object} s - the state of the picker.
+ * @param {{id: string, name: string}} item - the class.
+ * @returns {HTMLElement} the button.
+ */
+function absentButton(s, item) {
+  const on = s.absent.includes(item.id);
+  const boxed = !on && s.boxed.includes(item.id);
+  const label = boxed ? s.words("ui.boxes.absent.has_boxes", { name: item.name }) : t("ui.picker.not_here", { name: item.name });
+  return el(
+    "button",
+    {
+      type: "button",
+      class: "btn btn-ghost btn-icon picker-absent",
+      "data-id": item.id,
+      "aria-pressed": String(on),
+      "aria-disabled": boxed ? "true" : null,
+      "aria-label": label,
+      title: label,
+    },
+    icon("eye_off"),
+  );
+}
+
+/**
+ * Show which classes are marked "not here" on the image on screen and which have boxes on it.
+ * @param {Object} s - the state of the picker.
+ * @param {string[]} absent - the classes marked not here.
+ * @param {string[]} boxed - the classes with boxes on the image.
+ */
+function setAbsent(s, absent, boxed) {
+  s.absent = absent;
+  s.boxed = boxed;
+  render(s, false);
 }
 
 /**
@@ -268,7 +314,12 @@ function render(s, resetActive = true) {
     s.active = query === "" ? null : (s.shown[0]?.id ?? null);
   }
   renderRecent(s);
+  const focused = document.activeElement;
+  const held = focused && s.list.contains(focused) ? focused.closest(".picker-absent") : null;
   s.list.replaceChildren(...s.shown.map((item) => buildOption(s, item)));
+  if (held) {  // the rows are drawn again: the focus stays on the same "not here" button
+    s.list.querySelector(`.picker-absent[data-id="${CSS.escape(held.dataset.id)}"]`)?.focus({ preventScroll: true });
+  }
   s.empty.hidden = s.shown.length > 0;
   s.list.hidden = s.shown.length === 0;
   // with no match the sentence of the empty state says it, so the heading does not repeat it
@@ -416,7 +467,9 @@ function onKey(s, event) {
 function onListClick(s, event) {
   const option = event.target.closest(".picker-option");
   const item = option && s.classes.find((candidate) => candidate.id === option.dataset.id);
-  if (item) {
+  if (item && event.target.closest(".picker-absent")) {
+    s.onAbsent(item);
+  } else if (item) {
     pick(s, item, "click");
   }
 }
