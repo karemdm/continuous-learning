@@ -13,7 +13,7 @@ import { createFlagRow } from "../flag-row.js";
 import { describeImage } from "../grid/grid-cells.js";
 import { applyFlagChange, paintTileFlag, sendFlag } from "../image-flags.js";
 import { applyTagChange, paintTileTags } from "../image-tags.js";
-import { createLabelOverlay } from "../label-overlay.js";
+import { createLabelOverlay } from "../label/label-overlay.js";
 import { openLightbox } from "../lightbox.js";
 import { createTagEditor } from "../tag-editor.js";
 import { keepCurationPlace } from "./curation-return.js";

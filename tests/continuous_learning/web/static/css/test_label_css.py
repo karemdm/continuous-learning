@@ -118,7 +118,7 @@ def test_a_drawing_tool_never_shows_the_zoom_cursor_and_only_pan_shows_the_hand(
 
 def test_the_suggestion_chip_is_shown_once_in_the_answer_bar_never_over_the_image():
     css = read_label_css()
-    suggestion = read_static("js", "components", "label-suggestion.js")
+    suggestion = read_static("js", "components", "label", "label-suggestion.js")
     assert "suggest-overlay" not in css and "suggest-overlay" not in suggestion
     assert "suggestionChip" not in suggestion and "createSuggestionOutline" in suggestion
     screen = read_label_screen()
@@ -200,7 +200,7 @@ def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_qu
     screen = read_box_screen()
     assert "count: () => s.shapes.total()" in screen  # "Shapes 45" in the tab: boxes and suggestions
     assert "s.shapes.resetView()" in screen  # the next image shows every box
-    tabs = read_static("js", "components", "label-tabs.js")
+    tabs = read_static("js", "components", "label", "label-tabs.js")
     assert 'class: "count"' in tabs  # the same count badge as the tabs of Data
     css = read_label_css()
     assert ".label-tabs .tabs { flex: none; gap: 0; overflow-x: auto;" in css

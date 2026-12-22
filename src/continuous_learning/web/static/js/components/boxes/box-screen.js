@@ -34,7 +34,7 @@ import { setScreenVariant } from "../../shell/help-dialog.js";
 import { t } from "../../shell/i18n.js";
 import { buildIssuesFilter, countLater } from "../geometry-filter.js";
 import { buildGeometryStrip } from "../geometry-strip.js";
-import { buildCheck } from "../label-check.js";
+import { buildCheck } from "../label/label-check.js";
 import { chooseReview, refreshSummary } from "./box-data.js";
 import { setTool, showEmptyState, showImage } from "./box-nav.js";
 import { initReview, openScope } from "./box-open.js";
@@ -55,10 +55,10 @@ function labeledNow(s, image) {
 }
 
 /**
- * What "Check labels" does on this screen (`components/label-check.js`): the label of an image is its set of shapes
+ * What "Check labels" does on this screen (`components/label/label-check.js`): the label of an image is its set of shapes
  * (with the complete and "not here" marks); the person fixes them in the editor and C checks what is there, saved
  * first. A check is said with the name of the image.
- * @type {import("../label-check.js").CheckScreen}
+ * @type {import("../label/label-check.js").CheckScreen}
  */
 const CHECK_SCREEN = {
   showImage,

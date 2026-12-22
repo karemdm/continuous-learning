@@ -1,0 +1,45 @@
+// The empty state that takes the place of the Label screen (no classes yet, no images yet, all kept).
+// It is written again when the language changes, from the keys it was shown with, until the person leaves the page.
+
+import { t } from "../../shell/i18n.js";
+
+/** The title of each empty state of the screen, by the key of its sentence. */
+const EMPTY_TITLES = {
+  "ui.label.no_classes": "ui.label.no_classes_title",
+  "ui.label.nothing_yet": "ui.label.nothing_yet_title",
+  "ui.label.no_images": "ui.label.no_images_title",
+  "ui.label.all_kept": "ui.label.all_kept_title",
+};
+
+/**
+ * Write the texts of the empty state from the keys it carries.
+ * @param {Element} root - the root of the screen.
+ */
+export function paintLabelEmpty(root) {
+  const box = root.querySelector("#label-empty");
+  const { textKey, linkKey } = box?.dataset ?? {};
+  if (!textKey) {
+    return;
+  }
+  root.querySelector("#label-empty-title").textContent = t(EMPTY_TITLES[textKey]);
+  root.querySelector("#label-empty-text").textContent = t(textKey);
+  root.querySelector("#label-empty-link").textContent = t(linkKey);
+}
+
+/**
+ * Show a sentence and a link instead of the screen.
+ * @param {Element} root - the root of the screen.
+ * @param {AbortSignal} signal - aborted when the person leaves the page.
+ * @param {string} textKey - the text.
+ * @param {string} linkKey - the text of the link.
+ * @param {string} href - where the link goes.
+ */
+export function showLabelEmpty(root, signal, textKey, linkKey, href) {
+  const box = root.querySelector("#label-empty");
+  box.dataset.textKey = textKey;
+  box.dataset.linkKey = linkKey;
+  paintLabelEmpty(root);
+  root.querySelector("#label-empty-link").setAttribute("href", href);
+  box.hidden = false;
+  document.addEventListener("cl:language", () => paintLabelEmpty(root), { signal });
+}

@@ -60,7 +60,7 @@ def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data(
 
 
 def test_the_label_calls_use_the_routes_of_the_classification_type():
-    for name in ("label-screen.js", "label-session.js"):
+    for name in ("label-screen.js", "label/label-session.js"):
         script = read_component(name)
         assert "/labels/" in script
         assert not re.search(r"/api/projects/\$\{[a-zA-Z.]+\}/(labels|classes)", script), name
@@ -114,7 +114,7 @@ def test_the_image_navigation_is_one_cluster_with_first_last_and_a_position_fiel
         assert 'pageKey("label.first")' in screen and "s.queue.goTo(0)" in screen
         assert 'pageKey("label.last")' in screen and "s.queue.goTo(Infinity)" in screen
         assert "wireGoto(" in screen and "paintGoto(" in screen
-    queue = read_static("js", "components", "label-queue.js")
+    queue = read_static("js", "components", "label", "label-queue.js")
     assert "goTo: (index) => goTo(s, index)," in queue
     assert "const target = Math.max(0, Math.min(index, s.total - 1));" in queue
     assert "if (s.loading && s.reading) {" in queue  # First and Last wait for the page being read
@@ -140,7 +140,7 @@ def test_the_answers_are_buttons_of_the_normal_size_and_the_everything_link_is_a
 def test_the_label_screen_puts_its_toasts_over_the_side_panel_and_the_queue_total_is_written_again():
     """The Undo message is anchored here too and a restored row quotes the total."""
     assert 'anchorToasts(q(s, ".label-toolbar"), s.signal, q(s, ".label-classes"))' in read_label_screen()
-    queue = read_static("js", "components", "label-queue.js")
+    queue = read_static("js", "components", "label", "label-queue.js")
     assert queue.index("s.total += 1;") < queue.index("s.list.insertBefore(buildBox(s, image, at)")
 
 

@@ -34,7 +34,7 @@ import {
   loadTasks,
   restoreScope,
 } from "./label-init.js";
-import { buildCheck } from "../label-check.js";
+import { buildCheck } from "./label-check.js";
 import { showImage } from "./label-nav.js";
 import { showEmptyState } from "./label-paint.js";
 import { chooseReview, refreshSummary } from "./label-review.js";
@@ -42,9 +42,9 @@ import { createState } from "./label-state.js";
 import { registerKeys, showScreen, wireButtons, wireEvents } from "./label-wire.js";
 
 /**
- * What "Check labels" does on this screen (`components/label-check.js`): the label of an image is its class, and a
+ * What "Check labels" does on this screen (`components/label/label-check.js`): the label of an image is its class, and a
  * check is said with the name of the class.
- * @type {import("../label-check.js").CheckScreen}
+ * @type {import("./label-check.js").CheckScreen}
  */
 const CHECK_SCREEN = {
   showImage,

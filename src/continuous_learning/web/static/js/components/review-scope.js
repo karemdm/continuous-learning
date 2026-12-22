@@ -7,7 +7,7 @@
 import { api } from "../shell/api.js";
 import { ALL, CHECKING, withClassIds, statusSegment } from "../shell/image-filter.js";
 import { writeSetting } from "../shell/store.js";
-import { checkFilter } from "./label-check.js";
+import { checkFilter } from "./label/label-check.js";
 import { scopeQuery } from "./scope-bar.js";
 
 /**

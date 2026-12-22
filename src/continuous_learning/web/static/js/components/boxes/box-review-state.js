@@ -5,7 +5,7 @@
 
 import { el } from "../../shell/dom.js";
 import { typePath } from "../../shell/types.js";
-import { createSuggestions } from "../label-suggestion.js";
+import { createSuggestions } from "../label/label-suggestion.js";
 import { deriveReach } from "../review/review-core.js";
 
 const SAME = 1e-6;

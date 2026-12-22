@@ -5,7 +5,7 @@
 
 import { el } from "../../shell/dom.js";
 import { typePath } from "../../shell/types.js";
-import { createSuggestions } from "../label-suggestion.js";
+import { createSuggestions } from "../label/label-suggestion.js";
 import { createMaskFix } from "./mask-fix.js";
 import { classIdOf } from "./review-derived.js";
 import { fillOf, render } from "./review-draw.js";

@@ -88,7 +88,7 @@ def test_the_copy_is_the_persons_never_a_models_and_its_shortcut_is_listed():
     assert "s.shaped ? [] : [copyKey(s)]" not in keys
     assert keys.index("copyKey(s)") < keys.index("flagKey(s),")
     assert '"KeyD"' not in keys  # a plain D belongs to no screen of boxes
-    info = read_static("js", "components", "label-info.js")
+    info = read_static("js", "components", "label", "label-info.js")
     assert 'row(s, "ui.boxes.copy.info_term", facts.copied);' in info
     strip = read_static("js", "components", "boxes", "box-strip.js")
     assert "copied: copiedText(s, image)," in strip and "paintCopy(s);" in strip

@@ -11,10 +11,10 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { paintIssuesFilter } from "../geometry-filter.js";
 import { paintGeometry } from "../geometry-strip.js";
-import { paintCheck } from "../label-check.js";
-import { paintGoto } from "../label-goto.js";
-import { positionText, queueTitle } from "../label-queue.js";
-import { canFinishJob, createScopeStrip, finishJob } from "../label-scope.js";
+import { paintCheck } from "../label/label-check.js";
+import { paintGoto } from "../label/label-goto.js";
+import { positionText, queueTitle } from "../label/label-queue.js";
+import { canFinishJob, createScopeStrip, finishJob } from "../label/label-scope.js";
 import { saved } from "./box-marks.js";
 import { paintStrip } from "./box-strip.js";
 

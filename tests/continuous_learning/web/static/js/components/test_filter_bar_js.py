@@ -128,9 +128,9 @@ def test_both_label_screens_draw_the_tag_filter_and_the_tags_in_info():
         assert "tags: labelTagSection(s), flag: s.flag, notes: s.notes });" in code
     for paint in (("label", "label-paint.js"), ("boxes", "box-strip.js")):
         assert "    image,\n" in read_static("js", "components", *paint).replace("\r\n", "\n")
-    info = read_static("js", "components", "label-info.js")
+    info = read_static("js", "components", "label", "label-info.js")
     assert "s.list, flag?.element ?? null, tags?.element ?? null, s.rejectedBlock" in info
     assert "if (s.tags && image?.id !== s.tagged) {" in info
-    queue = read_static("js", "components", "label-queue.js")
+    queue = read_static("js", "components", "label", "label-queue.js")
     assert "[value].flat().map((one) => [key, one])" in queue
     assert ".label-tags[hidden] { display: none; }" in read_static("css", "tags.css")
