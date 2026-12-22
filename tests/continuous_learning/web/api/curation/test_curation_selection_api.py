@@ -84,6 +84,7 @@ def test_a_role_switch_asks_first_then_changes_and_flags_the_older_measure(clien
     role = f"/api/projects/{pid}/curation/role"
     preview = client.post(role, json={"ids": ids[:2], "role": "measure"}).json()
     assert preview["applied"] is False and preview["changes"] == 2 and preview["versions"] == [1]
+    assert "failed" not in preview  # only an applied change says what failed
     assert read_card(folder, 1).get("measure_not_comparable") is None
     done = client.post(role, json={"ids": ids[:2], "role": "measure", "confirm": True}).json()
     assert done["applied"] is True and done["changes"] == 2 and done["failed"] == []
@@ -103,3 +104,10 @@ def test_a_role_switch_counts_only_the_images_that_can_change(client, pid, ids):
     assert (
         client.post(role, json={"ids": ids, "role": "teach"}).json()["changes"] == 0
     )  # none is kept to measure
+
+
+def test_the_review_and_role_routes_publish_their_answer_in_the_schema(client):
+    paths = client.get("/api/openapi.json").json()["paths"]
+    for path, method in (("review", "post"), ("review", "get"), ("review", "delete"), ("role", "post")):
+        answer = paths[f"/api/projects/{{project_id}}/curation/{path}"][method]["responses"]["200"]
+        assert "$ref" in answer["content"]["application/json"]["schema"]
