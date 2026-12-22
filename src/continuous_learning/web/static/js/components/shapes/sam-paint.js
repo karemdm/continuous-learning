@@ -11,7 +11,7 @@ import { writeSetting } from "../../shell/store.js";
 import { channels } from "./mask-layer.js";
 import { unpack } from "./mask-pixels.js";
 import { ENGINE_KEY, PREVIEW_ALPHA, THUMB_PX } from "./sam-config.js";
-import { candidateHint, candidateKey, isWide, preparingText } from "./sam-helpers.js";
+import { candidateHint, candidateKey, isWide, placeBeside, preparingText } from "./sam-helpers.js";
 import { prepare } from "./sam-job.js";
 
 /**
@@ -25,8 +25,8 @@ export function active(s) {
 
 /**
  * Write one button of the picker: the name of the network, a chip only when its weights are for research alone (the
- * licence of the others stays in the tooltip and in the settings of the models), and "Not installed" when the ML
- * environment lacks its component (choosing it then offers the install).
+ * licence of the others is in the settings of the models), and "Not installed" when the ML environment lacks its
+ * component (choosing it then offers the install).
  * @param {Object} s - the state of the editor.
  * @param {Object} item - a network of `GET /api/ml/sam/engines`.
  * @returns {HTMLElement} the button.
@@ -35,8 +35,7 @@ function engineButton(s, item) {
   const missing = item.installed === false;
   const chip = item.research_only ? el("span", { class: "sam-engine-licence is-restricted", text: item.licence }) : null;
   const note = missing ? el("span", { class: "sam-engine-missing", text: t("ui.sam.engine.not_installed") }) : null;
-  const title = [`${t("ui.sam.engine.licence")} ${item.licence}`, ...(missing ? [t("ui.sam.engine.not_installed")] : [])].join(" · ");
-  return el("button", { type: "button", class: `segmented-btn sam-engine${missing ? " is-missing" : ""}`, "data-engine": item.component, "aria-pressed": String(item.component === s.engine), title }, el("span", { text: t(`ui.sam.engine.${item.component}`) }), chip, note);
+  return el("button", { type: "button", class: `segmented-btn sam-engine${missing ? " is-missing" : ""}`, "data-engine": item.component, "aria-pressed": String(item.component === s.engine) }, el("span", { text: t(`ui.sam.engine.${item.component}`) }), chip, note);
 }
 
 /**
@@ -112,7 +111,7 @@ export function paintOptions(s) {
 function paintPill(s) {
   s.pill.hidden = !active(s) || s.status !== "preparing";
   const ahead = s.job?.ahead ?? 0;
-  const text = preparingText(s.seconds, ahead);
+  const text = s.downloading && ahead === 0 ? { key: "ui.sam.preparing.download", params: {} } : preparingText(s.seconds, ahead);
   s.pillText.textContent = t(text.key, text.params);
   s.pillRuns.hidden = ahead === 0;
   s.pillRuns.textContent = t("ui.sam.preparing.activity");
@@ -121,18 +120,29 @@ function paintPill(s) {
 }
 
 /**
- * Draw the points as markers: a circle with a plus or a diamond with a minus, hollow while the image is prepared.
+ * Tell whether the list of candidates is open: two candidates or more, each with its picture.
+ * @param {Object} s - the state of the editor.
+ * @returns {boolean} true while it is on screen.
+ */
+function popoverOpen(s) {
+  return active(s) && s.candidates.length >= 2 && s.candidates.every((item) => item.bits);
+}
+
+/**
+ * Draw the points as markers: a circle with a plus or a diamond with a minus, hollow while the image is prepared. The
+ * hint "click to remove" stays off while the list of candidates is open and on the point just placed.
  * @param {Object} s - the state of the editor.
  */
 export function paintMarkers(s) {
   const waiting = s.status !== "ready" || s.slow;
+  const quiet = popoverOpen(s);
   s.markers.replaceChildren(...s.points.map((item, index) => {
     const marker = el("button", {
       type: "button",
       class: `sam-marker ${item.positive ? "is-positive" : "is-negative"}${waiting ? " is-waiting" : ""}`,
       "data-index": String(index),
       "aria-label": t(item.positive ? "ui.sam.marker.positive" : "ui.sam.marker.negative", { index: formatNumber(index + 1), total: formatNumber(s.points.length) }),
-      title: t("ui.sam.marker.remove"),
+      title: quiet || (s.fresh && index === s.points.length - 1) ? null : t("ui.sam.marker.remove"),
     }, el("span", { class: "sam-glyph", "aria-hidden": "true", text: item.positive ? "+" : "−" }));
     marker.style.left = `${item.point[0] * 100}%`;
     marker.style.top = `${item.point[1] * 100}%`;
@@ -243,7 +253,7 @@ function candidateButton(s, item, index, around) {
  * @param {Object} s - the state of the editor.
  */
 function paintPopover(s) {
-  s.popover.hidden = !active(s) || s.candidates.length < 2 || s.candidates.some((item) => !item.bits);
+  s.popover.hidden = !popoverOpen(s);
   if (s.popover.hidden) {
     return;
   }
@@ -255,16 +265,25 @@ function paintPopover(s) {
   s.popoverList.setAttribute("aria-label", t("ui.sam.candidates"));
   s.popoverList.replaceChildren(...s.candidates.map((item, index) => candidateButton(s, item, index, around)));
   s.popoverHint.textContent = t("ui.sam.candidates_hint");
-  placePopover(s);
+  placePopover(s, around);
 }
 
 /**
- * Put the popover beside the prompts (every point and the box), inside the canvas: right, else left, else below or above.
+ * Put the popover beside the object (the box of the candidates) and the prompts, inside the frame (`placeBeside`).
  * @param {Object} s - the state of the editor.
+ * @param {{x: number, y: number, w: number, h: number}} around - the box that holds every candidate, on the grid.
  */
-function placePopover(s) {
+function placePopover(s, around) {
   const frame = s.host.frame;
   const rects = [...s.markers.children, ...(s.boxMark.hidden ? [] : [s.boxMark])].map((item) => item.getBoundingClientRect());
+  const canvas = s.preview.getBoundingClientRect();
+  if (canvas.width > 0 && s.preview.width > 0) {
+    const sx = canvas.width / s.preview.width;
+    const sy = canvas.height / s.preview.height;
+    const left = canvas.left + around.x * sx;
+    const top = canvas.top + around.y * sy;
+    rects.push({ left, top, right: left + around.w * sx, bottom: top + around.h * sy });
+  }
   if (!frame || rects.length === 0) {
     return;
   }
@@ -275,20 +294,10 @@ function placePopover(s) {
     top: Math.min(...rects.map((item) => item.top)) - outer.top,
     bottom: Math.max(...rects.map((item) => item.bottom)) - outer.top,
   };
-  const width = s.popover.offsetWidth || 3 * (THUMB_PX + 16);
-  const height = s.popover.offsetHeight || THUMB_PX + 48;
-  const middle = Math.min(Math.max(8, (mark.top + mark.bottom) / 2 - height / 2), Math.max(8, outer.height - height - 8));
-  let left = mark.right + 12;
-  let top = middle;
-  if (left + width > outer.width - 8) {
-    left = mark.left - width - 12;
-  }
-  if (left < 8) {
-    left = Math.min(Math.max(8, (mark.left + mark.right) / 2 - width / 2), Math.max(8, outer.width - width - 8));
-    top = mark.bottom + 12 + height <= outer.height - 8 ? mark.bottom + 12 : Math.max(8, mark.top - height - 12);
-  }
-  s.popover.style.left = `${left}px`;
-  s.popover.style.top = `${top}px`;
+  const size = { width: s.popover.offsetWidth || 3 * (THUMB_PX + 16), height: s.popover.offsetHeight || THUMB_PX + 48 };
+  const place = placeBeside(mark, size, outer);
+  s.popover.style.left = `${place.left}px`;
+  s.popover.style.top = `${place.top}px`;
 }
 
 /**

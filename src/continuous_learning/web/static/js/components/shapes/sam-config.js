@@ -18,6 +18,9 @@ export const POLL_MS = 700;
 /** The side of a candidate thumbnail, screen pixels. */
 export const THUMB_PX = 64;
 
+/** The room, in screen pixels, between the list of candidates and the object, and between it and the frame edges. */
+export const POPOVER_GAP = 8;
+
 /** The text keys of the names of three candidates, by area. */
 export const NAMES = ["ui.sam.candidate.part", "ui.sam.candidate.piece", "ui.sam.candidate.whole"];
 

@@ -134,11 +134,11 @@ def test_the_engine_picker_shows_a_button_per_network_a_chip_only_for_research_w
         "hidden": False,
         "label": "ui.sam.engine.label",
         "buttons": [
-            ["sam21", "true", "ui.sam.engine.licence Apache", "ui.sam.engine.sam21", None, None],
+            ["sam21", "true", "", "ui.sam.engine.sam21", None, None],
             [
                 "mobilesam",
                 "false",
-                "ui.sam.engine.licence Research",
+                "",
                 "ui.sam.engine.mobilesam",
                 "Research",
                 True,
@@ -155,9 +155,9 @@ def test_a_network_whose_component_is_not_installed_is_marked_in_the_picker():
       { component: "samhq", licence: "Apache", installed: false }];
     mod.paintEngines(s);
     return s.enginePicker.children.map((button) => [button.classList.contains("is-missing"),
-      button.children.length, button.title.endsWith("ui.sam.engine.not_installed")]);
+      button.children.length, button.children.at(-1).textContent]);
     """)
-    assert found == [[False, 1, False], [True, 2, True]]
+    assert found == [[False, 1, "ui.sam.engine.sam21"], [True, 2, "ui.sam.engine.not_installed"]]
 
 
 @needs_node
@@ -479,11 +479,12 @@ def test_the_candidate_list_sits_right_of_the_box_inside_the_frame():
     const s = await build({ frame });
     s.box = [0.1, 0.4, 0.2, 0.6];
     s.boxMark.rect = { left: 100, top: 280, right: 120, bottom: 300, width: 20, height: 20 };
+    s.preview.rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
     s.candidates = [1, 2].map((n) => ({ area: n / 10, bits: bitsOf(n, n, 4, 4) }));
     mod.paint(s);
     return [frame.contains(s.popover), frame.contains(s.pill), s.popover.style.left];
     """)
-    assert found == [True, True, "132px"]
+    assert found == [True, True, "128px"]
 
 
 @needs_node
@@ -494,12 +495,13 @@ def test_the_candidate_list_moves_to_the_left_of_the_box_when_the_right_has_no_r
     const s = await build({ frame });
     s.box = [0.8, 0.4, 0.9, 0.6];
     s.boxMark.rect = { left: 340, top: 280, right: 360, bottom: 300, width: 20, height: 20 };
+    s.preview.rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
     s.popover.rect = { left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 };
     s.candidates = [1, 2].map((n) => ({ area: n / 10, bits: bitsOf(n, n, 4, 4) }));
     mod.paint(s);
     return [s.popover.style.left, s.popover.style.top];
     """)
-    assert found == ["228px", "240px"]
+    assert found == ["232px", "240px"]
 
 
 @needs_node
@@ -514,3 +516,58 @@ def test_choose_picks_a_candidate_and_says_its_name_but_ignores_a_place_out_of_r
     return [picked, s.chosen, log.say.length];
     """)
     assert found == [[1, ["ui.sam.candidate.piece"]], 1, 1]
+
+
+@needs_node
+def test_the_candidate_list_stands_beside_the_whole_object_not_only_beside_the_click():
+    found = run("""
+    const frame = document.createElement("div");
+    frame.rect = { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 };
+    const s = await build({ frame });
+    s.box = [0.28, 0.48, 0.31, 0.52];
+    s.boxMark.rect = { left: 230, top: 290, right: 250, bottom: 310, width: 20, height: 20 };
+    s.preview.rect = { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 };
+    s.popover.rect = { left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 };
+    s.candidates = [1, 2].map(() => ({ area: 0.2, bits: bitsOf(20, 40, 40, 20) }));
+    s.status = "ready";
+    mod.paint(s);
+    return [s.popover.style.left, s.popover.style.top];
+    """)
+    assert found == ["488px", "250px"]
+
+
+@needs_node
+def test_a_point_has_no_remove_hint_while_the_list_is_open_or_right_after_it_was_placed():
+    found = run("""
+    const s = ready(await build());
+    s.points = [{ point: [0.2, 0.2], positive: true }, { point: [0.5, 0.5], positive: true }];
+    s.fresh = true;
+    mod.paintMarkers(s);
+    const fresh = s.markers.children.map((marker) => marker.title);
+    s.fresh = false;
+    s.candidates = [1, 2].map(() => ({ area: 0.2, bits: bitsOf(1, 1, 4, 4) }));
+    mod.paintMarkers(s);
+    const open = s.markers.children.map((marker) => marker.title);
+    s.candidates = [];
+    mod.paintMarkers(s);
+    return [fresh, open, s.markers.children.map((marker) => marker.title)];
+    """)
+    assert found == [
+        ["ui.sam.marker.remove", ""],
+        ["", ""],
+        ["ui.sam.marker.remove", "ui.sam.marker.remove"],
+    ]
+
+
+@needs_node
+def test_the_pill_says_the_weights_download_while_they_come_in():
+    found = run("""
+    const s = await build();
+    s.imageId = "i1"; s.status = "preparing"; s.downloading = true; s.job = jobOut({ id: "j1", ahead: 0 });
+    mod.paint(s);
+    const first = s.pillText.textContent;
+    s.job = jobOut({ id: "j1", ahead: 2 });
+    mod.paint(s);
+    return [first, s.pillText.textContent];
+    """)
+    assert found == ["ui.sam.preparing.download", "ui.sam.preparing.waiting"]

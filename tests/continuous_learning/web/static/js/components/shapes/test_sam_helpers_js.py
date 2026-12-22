@@ -77,3 +77,25 @@ def test_click_to_segment_keeps_a_candidate_as_polygons_with_their_own_ids_and_o
         ["o3", "polygon", "c001", "human", 4, 5, 1.5],
         ["o4", "polygon", "c001", "human", 4, 5, 1.5],
     ]
+
+
+@needs_node
+def test_the_candidate_list_goes_right_then_left_then_below_then_above_the_object_and_else_to_the_corner():
+    expression = (
+        "[[{left: 100, top: 100, right: 200, bottom: 200}, {width: 800, height: 600}],"
+        " [{left: 600, top: 100, right: 750, bottom: 200}, {width: 800, height: 600}],"
+        " [{left: 50, top: 50, right: 750, bottom: 300}, {width: 800, height: 600}],"
+        " [{left: 50, top: 300, right: 750, bottom: 590}, {width: 800, height: 600}],"
+        " [{left: 0, top: 0, right: 800, bottom: 600}, {width: 800, height: 600}],"
+        " [{left: 100, top: 0, right: 200, bottom: 30}, {width: 800, height: 600}]]"
+        ".map(([mark, outer]) => placeBeside(mark, {width: 120, height: 100}, outer))"
+    )
+    shown = node_json(("components", "shapes", "sam-helpers.js"), SAM_NAMES, expression)
+    assert shown == [
+        {"left": 208, "top": 100},
+        {"left": 472, "top": 100},
+        {"left": 340, "top": 308},
+        {"left": 340, "top": 192},
+        {"left": 672, "top": 492},
+        {"left": 208, "top": 8},
+    ]
