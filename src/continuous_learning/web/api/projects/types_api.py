@@ -11,6 +11,7 @@ from fastapi import APIRouter, Query, Request, Response, status
 from pydantic import BaseModel
 
 from continuous_learning.projects.annotation_types import TypeInfo, catalogue
+from continuous_learning.projects.type_specs import LabelKind, TrainKind, type_spec
 from continuous_learning.web.api.deps import TypesDep
 from continuous_learning.web.api.projects.projects_api import ClassOut, Strict, class_out, defect_name_for
 
@@ -18,13 +19,33 @@ router = APIRouter(prefix="/api")
 
 
 class TypeKindOut(BaseModel):
-    """A kind of annotation type that can be added to a project."""
+    """A kind of annotation type that can be added to a project, with the traits the interface branches on.
+
+    ``label`` is the shape of its label (``class``, ``boxes`` or ``shapes``), ``masks`` is True when it works
+    with segmentation masks, and ``trains`` says how a model of it is made (``learn`` or ``train``).
+    """
 
     id: str
+    label: LabelKind
+    masks: bool
+    trains: TrainKind
 
 
-class TypeOut(BaseModel):
-    """An annotation type of a project, with its classes in display order and its labelled images.
+def kind_out(annotation_type: str) -> TypeKindOut:
+    """Give a kind of annotation type with its traits.
+
+    Args:
+        annotation_type: the annotation type id.
+
+    Returns:
+        The response model.
+    """
+    spec = type_spec(annotation_type)
+    return TypeKindOut(id=annotation_type, label=spec.label, masks=spec.masks, trains=spec.trains)
+
+
+class TypeOut(TypeKindOut):
+    """An annotation type of a project, with its traits, its classes in display order and its labelled images.
 
     ``changeable`` is True while the type holds no label, reference, suggestion or model version, so another
     type can take its place (``POST .../types/{type}/change``). ``references`` counts the images kept to
@@ -32,7 +53,6 @@ class TypeOut(BaseModel):
     minus them. ``multi_label`` is True when an image of the classification type can have several classes.
     """
 
-    id: str
     available: bool
     classes: list[ClassOut]
     labeled: int
@@ -75,7 +95,7 @@ def type_out(info: TypeInfo) -> TypeOut:
         The response model.
     """
     return TypeOut(
-        id=info.id,
+        **kind_out(info.id).model_dump(),
         available=info.available,
         classes=[class_out(item) for item in info.classes],
         labeled=info.labeled,
@@ -90,9 +110,9 @@ def list_type_kinds() -> TypeKindListOut:
     """List every kind of annotation type in display order.
 
     Returns:
-        The kinds of annotation type.
+        The kinds of annotation type with their traits.
     """
-    return TypeKindListOut(types=[TypeKindOut(id=kind) for kind in catalogue()])
+    return TypeKindListOut(types=[kind_out(kind) for kind in catalogue()])
 
 
 @router.get("/projects/{project_id}/types")
