@@ -1,0 +1,1 @@
+- The ONNX proposal check of RF-DETR uses a module-level stand-in for the choice of proposals.

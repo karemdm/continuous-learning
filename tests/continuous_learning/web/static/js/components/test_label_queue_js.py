@@ -53,7 +53,7 @@ def test_changing_image_keeps_a_polygon_being_drawn():
 
 @needs_node
 def test_a_reload_reads_the_list_only_once_the_labels_sent_are_saved():
-    """#2846: Labeled opened right after labelling read the list before the last saves landed."""
+    """Labeled opened right after labelling waits for the last saves before reading the list."""
     shown = dom_run(
         MODULE,
         """
