@@ -89,6 +89,7 @@ class ImageOut(BaseModel):
     while no model guessed for it, a person already labelled it, or it has a reference nobody has seen. Of an
     image whose reference nobody has seen a list never gives the class or the level of the suggestion: with
     ``include_reference`` it gives an empty ``suggestion`` (no class, no level) to say that there is one.
+    ``folder`` is the folder the file came from (empty for a loose upload), to tell apart equal names.
     ``tags`` are the image tags (``data/media/tags.py``), sorted without regard to case.
     ``flag`` is null while the image is not flagged and ``checked_at`` while its label in the annotation type
     of the list is not checked (``data/media/image_marks.py``).
@@ -105,6 +106,7 @@ class ImageOut(BaseModel):
     bytes: int
     added: str
     group: str
+    folder: str = ""
     task: int | None = None
     boxes: int = 0
     masks: int = 0

@@ -111,6 +111,7 @@ def test_list_is_paginated_in_import_order(client, pid, folder):
         "bytes",
         "added",
         "group",
+        "folder",
         "task",
         "boxes",
         "masks",

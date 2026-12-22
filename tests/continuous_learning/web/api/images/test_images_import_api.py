@@ -160,6 +160,18 @@ def test_upload_does_not_pair_masks_of_different_folders(client, pid, tmp_path, 
     assert (job["result"]["counts"]["masks"], job["result"]["counts"]["added"]) == (0, 2)
 
 
+def test_files_of_the_same_name_from_two_folders_say_their_folder(client, pid, tmp_path, make_image):
+    first = make_image(tmp_path / "a.jpg", seed=1, size=(120, 80)).read_bytes()
+    second = make_image(tmp_path / "b.jpg", seed=2, size=(120, 80)).read_bytes()
+    files = [("files", ("a.jpg", first, "image/jpeg")), ("files", ("a.jpg", second, "image/jpeg"))]
+    paths = ["day1\\a.jpg", "day2/a.jpg"]
+    response = client.post(f"/api/projects/{pid}/images/upload", files=files, data={"paths": paths})
+    wait_for_job(client, response.json()["id"])
+    listed = client.get(f"/api/projects/{pid}/images").json()["items"]
+    assert sorted(item["folder"] for item in listed) == ["day1", "day2"]
+    assert {item["name"] for item in listed} == {"a.jpg"}
+
+
 def test_a_second_upload_is_refused_while_an_import_is_queued_and_its_files_are_not_kept(
     client, pid, folder, tmp_path, make_image
 ):

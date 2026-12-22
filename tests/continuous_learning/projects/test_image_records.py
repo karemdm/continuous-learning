@@ -15,6 +15,15 @@ def test_record_round_trip():
 
 
 @pytest.mark.parametrize(
+    ("source", "folder"),
+    [("/x/y/n.jpg", "/x/y"), ("C:\\data\\set\\n.jpg", "C:/data/set"), ("sub/n.jpg", "sub"), ("n.jpg", "")],
+)
+def test_the_folder_of_a_record_is_the_folder_of_its_source(source, folder):
+    record = ImageRecord("a" * 16, "n.jpg", (), ".jpg", source, 10, 4, 3, "t", "")
+    assert record.folder == folder
+
+
+@pytest.mark.parametrize(
     ("image_id", "changes"),
     [
         ("a" * 16, {"ext": "/../../../secret.txt"}),

@@ -182,6 +182,16 @@ class ImageRecord:
     group: str
     masks: tuple[MaskRef, ...] = ()
 
+    @property
+    def folder(self) -> str:
+        """Give the folder of the first import, to tell apart files that came with the same name.
+
+        Returns:
+            The folder of ``source`` written with ``/`` (the subfolder of a browser upload, or the folder of a
+            path), empty for a loose upload.
+        """
+        return self.source.replace("\\", "/").rpartition("/")[0]
+
     def to_json(self) -> JsonObject:
         """Turn the record into its entry of ``images.json`` (the id is the key, not a field).
 
