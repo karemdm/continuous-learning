@@ -5,6 +5,7 @@
  * @module components/image-search
  */
 
+import { debounce } from "../shell/debounce.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 
@@ -26,10 +27,10 @@ export function searchQuery(text) {
 
 /**
  * Apply the text now, when it differs from the one the grid shows.
- * @param {{input: HTMLInputElement, applied: string, timer: number, onChange: Function}} box - the state of the box.
+ * @param {{input: HTMLInputElement, applied: string, onChange: Function, later?: Function}} box - the state of the box.
  */
 function applySearch(box) {
-  window.clearTimeout(box.timer);
+  box.later?.cancel();
   const next = box.input.value.trim();
   if (next !== box.applied) {
     box.applied = next;
@@ -67,12 +68,10 @@ export function createImageSearch({ onChange }) {
     enterkeyhint: "search",
   });
   const element = el("div", { class: "field image-search" }, input);
-  const box = { input, applied: "", timer: 0, onChange };
+  const box = { input, applied: "", onChange };
   const apply = () => applySearch(box);
-  input.addEventListener("input", () => {
-    window.clearTimeout(box.timer);
-    box.timer = window.setTimeout(apply, SEARCH_DELAY_MS);
-  });
+  box.later = debounce(apply, SEARCH_DELAY_MS);
+  input.addEventListener("input", box.later);
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -95,7 +94,7 @@ export function createImageSearch({ onChange }) {
       apply();
     },
     set(text) {
-      window.clearTimeout(box.timer);
+      box.later.cancel();
       input.value = text;
       box.applied = text.trim();
     },
