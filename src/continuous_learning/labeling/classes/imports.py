@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_labels import NoReference
+from continuous_learning.core.errors_labels import InvalidRequest, NoReference
 from continuous_learning.core.storage import utc_now
 from continuous_learning.labeling.boxes.labels import BoxLabels
 from continuous_learning.labeling.classes.constants import (
@@ -38,6 +38,7 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
         replace_existing: bool,
         *,
         annotation_type: str = CLASSIFICATION,
+        classes: Sequence[str] | None = None,
     ) -> ImportedLabel:
         """Set the class that came with an imported dataset: ``human``, ``via: import``.
 
@@ -52,6 +53,9 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
             class_id: the class; it must be a class of the annotation type.
             replace_existing: True to replace a different class, False to keep it.
             annotation_type: the annotation type; its label must be the class of the whole image.
+            classes: in a project with several classes per image, every class of the image (empty for "none of
+                these"; ``class_id`` is then not read), set as a whole (see ``_import_set``); None for one
+                class.
 
         Returns:
             What was done and the class the image had before.
@@ -66,6 +70,8 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
             WriteFailed: if the file stays locked by another program.
             DiskFull: if the disk has no space left.
         """
+        if classes is not None:
+            return self._import_set(project_id, image_id, classes, replace_existing)
         with self.projects.lock(project_id):
             find(self.projects.get(project_id), class_id, annotation_type)
             ensure_image_class_type(annotation_type)
@@ -96,6 +102,7 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
         via: str,
         *,
         annotation_type: str = CLASSIFICATION,
+        classes: Sequence[str] | None = None,
     ) -> ImportedLabel:
         """Keep the class that came with an imported dataset to measure, not to teach.
 
@@ -109,6 +116,8 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
             class_id: the class; it must be a class of the annotation type.
             via: the choice of the import, ``measure_some`` or ``measure_all``.
             annotation_type: the annotation type; its label must be the class of the whole image.
+            classes: in a project with several classes per image, every class of the image (empty for "none of
+                these"; ``class_id`` is then not read); None for one class.
 
         Returns:
             ``set`` (a reference was written), ``replaced`` (it replaced another one, ``previous`` says which)
@@ -124,6 +133,8 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
             WriteFailed: if the file stays locked by another program.
             DiskFull: if the disk has no space left.
         """
+        if classes is not None:
+            return self._keep_set(project_id, image_id, classes, via)
         with self.projects.lock(project_id):
             find(self.projects.get(project_id), class_id, annotation_type)
             ensure_image_class_type(annotation_type)
@@ -145,6 +156,94 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
             return ImportedLabel(
                 SET if before is None else REPLACED, None if before is None else before.class_id
             )
+
+    def _import_set(
+        self, project_id: str, image_id: str, classes: Sequence[str], replace_existing: bool
+    ) -> ImportedLabel:
+        """Set every class that came with an imported dataset in a project with several classes per image.
+
+        An image a person already labelled (or kept to measure) with another set keeps it unless
+        ``replace_existing`` is True; the same set writes nothing. Each class is ``human`` with ``via:
+        import``.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            classes: the classes; empty for "none of these".
+            replace_existing: True to replace another set, False to keep it.
+
+        Returns:
+            What was done and the first class the image had before (None when it had none).
+
+        Raises:
+            InvalidRequest: if the project has one class per image.
+            ClassNotFound: if a class is not a class of the classification type.
+            ImageNotFound: if the project does not list the image.
+        """
+        chosen = tuple(dict.fromkeys(classes))
+        with self.projects.lock(project_id):
+            project = self.projects.get(project_id)
+            if not project.multi_label:
+                raise InvalidRequest("classes")
+            for class_id in chosen:
+                find(project, class_id, CLASSIFICATION)
+            self._ensure_image(project_id, image_id)
+            stored = self._read(project_id, image_id)
+            current = stored.record(CLASSIFICATION)
+            had = tuple(item.class_id for item in current.image_classes)
+            labelled = bool(had) or current.complete
+            first = had[0] if had else None
+            if labelled and had == chosen and current.complete == (not chosen):
+                return ImportedLabel(SAME, first)
+            if labelled and not replace_existing:
+                return ImportedLabel(KEPT, first)
+            stamp = utc_now()
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                image_classes=tuple(ClassLabel(class_id, HUMAN, stamp, IMPORT) for class_id in chosen),
+                complete=not chosen,
+                updated=stamp_of(HUMAN, stamp, IMPORT),
+            )
+            self._store(project_id, stored.with_record(changed), CLASSIFICATION)
+            return ImportedLabel(REPLACED if labelled else SET, first)
+
+    def _keep_set(self, project_id: str, image_id: str, classes: Sequence[str], via: str) -> ImportedLabel:
+        """Keep every class that came with an imported dataset to measure, in a project with several classes.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            classes: the classes; empty for "none of these".
+            via: the choice of the import, ``measure_some`` or ``measure_all``.
+
+        Returns:
+            ``set``, ``replaced`` (another reference was there) or ``same`` (the same set: nothing written).
+
+        Raises:
+            InvalidRequest: if the project has one class per image.
+            ClassNotFound: if a class is not a class of the classification type.
+            ImageNotFound: if the project does not list the image.
+        """
+        chosen = tuple(dict.fromkeys(classes))
+        with self.projects.lock(project_id):
+            project = self.projects.get(project_id)
+            if not project.multi_label:
+                raise InvalidRequest("classes")
+            for class_id in chosen:
+                find(project, class_id, CLASSIFICATION)
+            self._ensure_image(project_id, image_id)
+            stored = self._read(project_id, image_id)
+            current = stored.record(CLASSIFICATION)
+            before = current.reference
+            if before is not None and before.image_classes == chosen:
+                return ImportedLabel(SAME, chosen[0] if chosen else None)
+            labelled = bool(current.image_classes) or current.complete
+            seen = before.seen_at if before is not None else (utc_now() if labelled else None)
+            reference = ReferenceLabel("", utc_now(), via, seen, image_classes=chosen)
+            self._store(project_id, stored.with_record(replace(current, reference=reference)), CLASSIFICATION)
+            previous = None if before is None else before.class_id
+            return ImportedLabel(SET if before is None else REPLACED, previous)
 
     def promote_reference(
         self, project_id: str, image_ids: Sequence[str], *, annotation_type: str = CLASSIFICATION

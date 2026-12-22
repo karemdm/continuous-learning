@@ -5,6 +5,7 @@ import json
 import pytest
 
 from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import SuggestionChanged
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotFound
 from continuous_learning.core.storage import write_json
@@ -128,3 +129,50 @@ def test_a_changed_suggestion_of_an_image_kept_to_measure_is_not_given_back(labe
     with pytest.raises(SuggestionChanged) as raised:
         labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")], run="j0001")
     assert raised.value.params["suggestion"] is None and labels.get(pid, ids[0]).rev == 0
+
+
+@pytest.fixture
+def several(projects, classes):
+    """A project whose images can have several classes: Sky, Tree and Car."""
+    created = projects.create("Scenes", multi_label=True)
+    for name in ("Sky", "Tree", "Car"):
+        classes.add(created.id, name)
+    fake_images(projects, created.id, 3)
+    return created.id
+
+
+def test_an_imported_set_teaches_every_class_and_an_empty_one_is_none_of_these(labels, several):
+    first, second = image_id(1), image_id(2)
+    assert labels.import_class(several, first, "", False, classes=["c001", "c002", "c001"]).outcome == "set"
+    record = labels.get(several, first)
+    got = [(item.class_id, item.via) for item in record.image_classes]
+    assert got == [("c001", "import"), ("c002", "import")]
+    assert labels.import_class(several, first, "", False, classes=["c001", "c002"]).outcome == "same"
+    kept = labels.import_class(several, first, "", False, classes=["c003"])
+    assert (kept.outcome, kept.previous) == ("kept", "c001")
+    assert labels.import_class(several, first, "", True, classes=["c003"]).outcome == "replaced"
+    assert [item.class_id for item in labels.get(several, first).image_classes] == ["c003"]
+    labels.import_class(several, second, "", False, classes=[])
+    none = labels.get(several, second)
+    assert none.image_classes == () and none.complete is True
+    with pytest.raises(ClassNotFound):
+        labels.import_class(several, second, "", True, classes=["c099"])
+
+
+def test_an_imported_set_kept_to_measure_leaves_the_image_unlabeled(labels, several):
+    first = image_id(1)
+    kept = labels.import_reference(several, first, "", "measure_all", classes=["c002", "c003"])
+    assert kept.outcome == "set"
+    record = labels.get(several, first)
+    assert record.image_classes == () and record.reference.image_classes == ("c002", "c003")
+    again = labels.import_reference(several, first, "", "measure_all", classes=["c002", "c003"])
+    assert again.outcome == "same"
+    assert labels.import_reference(several, first, "", "measure_all", classes=[]).outcome == "replaced"
+    assert labels.get(several, first).reference.image_classes == ()
+
+
+def test_a_set_is_refused_in_a_project_with_one_class_per_image(labels, pid, ids):
+    with pytest.raises(InvalidRequest):
+        labels.import_class(pid, ids[0], "", False, classes=["c001"])
+    with pytest.raises(InvalidRequest):
+        labels.import_reference(pid, ids[0], "", "measure_all", classes=["c001"])

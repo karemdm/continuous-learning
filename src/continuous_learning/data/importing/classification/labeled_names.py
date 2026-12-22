@@ -13,6 +13,9 @@ UNLABELED = "unlabeled"
 ACTIONS: tuple[str, ...] = (EXISTING, NEW, IGNORE, UNLABELED)
 UNLABELED_NAME = "_unlabeled"  # the folder (and the class name) an export gives to images with no class
 NO_CLASS = ""  # in a plan: import the file with no label
+# The class cell of a CSV (and the class of a plan) for an image labelled with none of the classes, in a
+# project with several classes per image
+NONE_NAME = "_none"
 SEPARATORS = "_- ."  # a prefix of names ends at one of these (``MT_``, ``class-``, ``img.``)
 
 

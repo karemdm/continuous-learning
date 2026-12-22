@@ -214,6 +214,16 @@ def test_the_tags_column_of_an_export_gives_the_tags_of_each_row(photos):
     assert export_tags(photos / "gone.csv") == {}
 
 
+def test_with_several_classes_a_cell_holds_several_names_or_none_of_these(photos):
+    text = "file,class_name\npics/0.jpg,Sky; Tree ;Sky\npics/1.jpg,_None\npics/2.jpg,Tree\n"
+    path = write_csv(photos / "labels.csv", text)
+    found = scan_csv(path, None, None, several=True)
+    assert found.scan.keys == ["Sky", None, "Tree"]
+    assert found.scan.sets == {0: ("Sky", "Tree"), 1: ()}
+    single = scan_csv(path, None, None)
+    assert single.scan.keys == ["Sky; Tree ;Sky", "_None", "Tree"] and single.scan.sets == {}
+
+
 def test_a_relative_csv_is_refused():
     with pytest.raises(FolderNotAbsolute):
         labeled_csv.check_csv("labels.csv")

@@ -367,6 +367,9 @@ function paint(s, keepSettings = false) {
   if (data.kept_to_measure > 0) {
     s.facts.textContent += ` ${t("ui.labeled.kept_to_measure", { count: data.kept_to_measure })}`;
   }
+  if (data.none_of_these > 0) {
+    s.facts.textContent += ` ${t("ui.labeled.none_of_these", { count: data.none_of_these })}`;
+  }
   s.unclassifiedRow.hidden = data.unclassified === 0;
   s.unclassifiedRow.lastElementChild.textContent = t(UNCLASSIFIED_TEXT[state.kind], { count: data.unclassified });
   paintPrefix(s, reload);

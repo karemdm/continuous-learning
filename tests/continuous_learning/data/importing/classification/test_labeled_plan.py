@@ -16,6 +16,7 @@ from continuous_learning.data.importing.classification.labeled_names import (
     EXISTING,
     IGNORE,
     NEW,
+    NONE_NAME,
     UNLABELED,
     suggest_class,
 )
@@ -255,6 +256,23 @@ def test_build_plan_skips_files_without_a_class_or_with_an_ignored_name(stack, p
     plan = build_plan(scan, resolved, True, False)
     assert [item.name for item in plan.candidates] == ["a.jpg"] and len(plan.class_ids) == 1
     assert (plan.skipped, plan.ignored, plan.missing, plan.replace_existing) == (3, 2, ["gone.jpg"], True)
+
+
+def test_a_row_with_several_names_counts_in_each_and_none_of_these_is_counted_apart(stack, pid, tmp_path):
+    names = ("a.jpg", "b.jpg", "c.jpg", "d.jpg")
+    scan = Scan(
+        [Candidate(tmp_path / n, n, "g") for n in names],
+        ["Sky", None, "Tree", "Car"],
+        sets={0: ("Sky", "Tree"), 1: (), 3: ("Car", "Boat")},
+    )
+    preview = build_preview(scan, [], detect_masks=False)
+    counts = [(group.name, group.images) for group in preview.groups]
+    assert counts == [("Sky", 1), ("Tree", 2), ("Car", 1), ("Boat", 1)]
+    assert (preview.none_of_these, preview.unclassified) == (1, 0)
+    choices = [ClassChoice("Sky", NEW), ClassChoice("Tree", NEW), ClassChoice("Car", IGNORE)]
+    plan = build_plan(scan, resolve_choices(stack[3], pid, choices), False, False)
+    assert [item.name for item in plan.candidates] == ["a.jpg", "b.jpg", "c.jpg"] and plan.skipped == 1
+    assert plan.class_ids == ["c001", NONE_NAME, "c002"] and plan.sets == {0: ("c001", "c002"), 1: ()}
 
 
 def test_the_import_creates_classes_and_labels_every_image_as_human_via_import(stack, pid, tmp_path, dataset):

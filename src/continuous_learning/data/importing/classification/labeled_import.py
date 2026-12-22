@@ -16,7 +16,8 @@ in a column of a CSV. Both readers (``labeled_folder.py``, ``labeled_csv.py``) t
    An image that already has a different class keeps it unless the person chose to replace it; every such
    conflict is listed in the report, and so is an image that the import itself puts in two classes (the first
    wins, the same bytes found in two class folders). The tags an export of this app wrote come back on the
-   images (``LabeledPlan.tags``).
+   images (``LabeledPlan.tags``). In a project with several classes per image a CSV row may give several
+   classes (or "none of these"): the image gets the whole set (``LabeledPlan.sets``).
 
 **What the labels are for.** The apply also says what the labels of the dataset are for (``purpose``):
 ``teach_some`` (the default: ``per_class`` images of each class, drawn at random and spread over the groups
@@ -122,7 +123,7 @@ def _conflict(image: str, before: str, after: str, kept: bool) -> JsonObject:
 
 def _first_classes(
     images: Images, plan: LabeledPlan, project_id: str, resolved: dict[int, str], tally: Counter[str]
-) -> tuple[dict[str, Labelled], list[JsonObject], set[str]]:
+) -> tuple[dict[str, Labelled], list[JsonObject], set[str], dict[str, tuple[str, ...]]]:
     """Find the class of each image of the import (the first class wins when the same bytes came twice).
 
     Args:
@@ -133,8 +134,9 @@ def _first_classes(
         tally: the counts by outcome; ``unlabeled`` and ``in_import`` are counted here.
 
     Returns:
-        The labelled images by id, in the order of the files, the conflicts between two classes and the ids of
-        the images the export kept to measure.
+        The labelled images by id, in the order of the files, the conflicts between two classes, the ids of
+        the images the export kept to measure and every class of the images the CSV gave several or none
+        (``LabeledPlan.sets``), by id.
     """
     names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
     records = images.load(project_id)
@@ -143,6 +145,7 @@ def _first_classes(
     chosen: dict[str, Labelled] = {}
     conflicts: list[JsonObject] = []
     measured: set[str] = set()
+    sets: dict[str, tuple[str, ...]] = {}
     for position in sorted(resolved):
         image_id, class_id = resolved[position], plan.class_ids[position]
         if class_id == NO_CLASS:
@@ -152,13 +155,15 @@ def _first_classes(
             chosen[image_id] = Labelled(image_id, class_id, group)
             if position in plan.measure:
                 measured.add(image_id)
+            if position in plan.sets:
+                sets[image_id] = plan.sets[position]
         elif chosen[image_id].class_id != class_id:
             tally["in_import"] += 1
             record = records.get(image_id)
             label = record.name if record is not None else image_id
             before, after = names.get(chosen[image_id].class_id, ""), names.get(class_id, "")
             conflicts.append(_conflict(label, before, after, True))
-    return chosen, conflicts, measured
+    return chosen, conflicts, measured, sets
 
 
 def _label_all(
@@ -188,7 +193,7 @@ def _label_all(
         image.
     """
     tally: Counter[str] = Counter()
-    chosen, conflicts, measured = _first_classes(images, plan, project_id, resolved, tally)
+    chosen, conflicts, measured, sets = _first_classes(images, plan, project_id, resolved, tally)
     tally["to_label"] = len(chosen)
     classes = images.projects.get(project_id).classes_of(plan.annotation_type)
     teachable = [item for item in chosen.values() if item.image_id not in measured]
@@ -206,21 +211,28 @@ def _label_all(
             tally["pending"] = len(chosen) - done
             return tally, conflicts, True, used
         context.progress(done, len(chosen), "labels", LABELS)
+        several = sets.get(image_id)
+        given = {} if several is None else {"classes": several}  # every class of a CSV row with several
         if image_id not in taught:
             tally["reference"] += 1
             tally["kept_by_export"] += image_id in measured
             labels.import_reference(
-                project_id, image_id, item.class_id, via, annotation_type=plan.annotation_type
+                project_id, image_id, item.class_id, via, annotation_type=plan.annotation_type, **given
             )
-            used.add(item.class_id)
+            used.update((item.class_id,) if several is None else several)
             continue
         result = labels.import_class(
-            project_id, image_id, item.class_id, plan.replace_existing, annotation_type=plan.annotation_type
+            project_id,
+            image_id,
+            item.class_id,
+            plan.replace_existing,
+            annotation_type=plan.annotation_type,
+            **given,
         )
         tally[result.outcome] += 1
         tally["taught"] += result.outcome != KEPT  # an image that kept its own label teaches nothing new
         if result.outcome != KEPT:
-            used.add(item.class_id)
+            used.update((item.class_id,) if several is None else several)
         if result.outcome in (KEPT, REPLACED) and result.previous is not None:
             record = records.get(image_id)
             label = record.name if record is not None else image_id
@@ -397,6 +409,7 @@ def submit_import_labeled(
     check_purpose(purpose, per_class)
     ensure_no_import(scheduler, images, project_id)
     names = {normalize_name(key) for key in scan.keys if key is not None}
+    names.update(normalize_name(name) for found in scan.sets.values() for name in found)
     resolved = resolve_choices(classes, project_id, choices, names, annotation_type)
     drawn = default_seed(project_id) if seed is None else seed
     plan = build_plan(
