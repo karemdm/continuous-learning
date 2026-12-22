@@ -14,7 +14,7 @@ const REASON_KEYS = {
   need_normal: "ui.learn.reason.need_normal",
   need_normal_for_suggestions: "ui.learn.reason.need_normal_for_suggestions",
 };
-const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune", bank: "ui.learn.head.bank", "ano-padim": "ui.learn.head.padim", "ano-efficientad": "ui.learn.head.efficientad", "ano-winclip": "ui.learn.head.winclip", "ano-musc": "ui.learn.head.musc", "ano-dinomaly": "ui.learn.head.dinomaly", "ano-embedding": "ui.learn.head.embedding" };
+const NAMES = { prototype: "ui.learn.head.prototype", ridge: "ui.learn.head.ridge", knn: "ui.learn.head.knn", finetune: "ui.learn.head.finetune", bank: "ui.learn.head.bank", sigmoid: "ui.learn.head.sigmoid", "ano-padim": "ui.learn.head.padim", "ano-efficientad": "ui.learn.head.efficientad", "ano-winclip": "ui.learn.head.winclip", "ano-musc": "ui.learn.head.musc", "ano-dinomaly": "ui.learn.head.dinomaly", "ano-embedding": "ui.learn.head.embedding" };
 
 /**
  * Name the way a version learned: its head, fine-tuning, or the bank of Normal patches of the anomaly type (a card
@@ -26,7 +26,7 @@ function headKind(card) {
   if (card.approach === "finetune") {
     return "finetune";
   }
-  return card.head?.head ?? (card.family in NAMES ? card.family : "bank");
+  return card.head?.head ?? card.head?.kind ?? (card.family in NAMES ? card.family : "bank");
 }
 
 /**

@@ -1,0 +1,1 @@
+- Multi-label projects: the Models card names the way a version learned (one yes or no per class) instead of the anomaly bank, and the Learn help speaks of the classes of an image.
