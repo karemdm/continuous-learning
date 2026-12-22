@@ -202,3 +202,35 @@ def test_one_escape_clears_the_search_and_leaves_it_when_the_screen_asks():
         """,
     )
     assert shown == {"once": [False, 1], "cleared": False, "kept": True}
+
+
+@needs_node
+def test_a_class_row_toggles_not_here_and_shows_the_mark_without_picking_the_class():
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const picked = [];
+        const absent = [];
+        const picker = mod.createClassPicker({ classes: classes(3), onPick: (item) => picked.push(item.id), onAbsent: (item) => absent.push(item.id) });
+        const button = (id) => picker.element.querySelector(`.picker-absent[data-id="${id}"]`);
+        const idle = [button("c0").getAttribute("aria-pressed"), button("c0").getAttribute("aria-label")];
+        button("c1").click();
+        picker.setAbsent(["c1"], ["c2"]);
+        const row = (id) => picker.element.querySelector(`.picker-option[data-id="${id}"]`);
+        return {
+          idle, picked, absent,
+          on: [button("c1").getAttribute("aria-pressed"), row("c1").classList.contains("is-absent"), row("c1").querySelector(".picker-count").textContent],
+          boxed: [button("c2").getAttribute("aria-disabled"), button("c2").title],
+          plain: mod.createClassPicker({ classes: classes(1), onPick() {} }).element.querySelectorAll(".picker-absent").length,
+        };
+        """,
+    )
+    assert shown["idle"] == ["false", "ui.picker.not_here"]
+    assert shown["picked"] == [] and shown["absent"] == ["c1"]
+    assert shown["on"] == ["true", True, "ui.picker.not_here_count"]
+    assert shown["boxed"] == ["true", "ui.boxes.absent.has_boxes"]
+    assert shown["plain"] == 0
+    css = read_label_css()
+    assert ".picker-option.is-absent > :not(.picker-absent) { opacity: 0.6; }" in css
+    assert '.picker-absent:focus-visible, .picker-absent[aria-pressed="true"] { opacity: 1; }' in css

@@ -186,12 +186,13 @@ export function placeActions(s) {
 }
 
 /**
- * Draw the Shapes tab from the boxes of the editor.
+ * Draw the Shapes tab from the boxes of the editor, and the classes marked not here in the Classes tab.
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function paintShapes(s) {
   const state = currentState(s);
   s.shapes.update(s.editor.boxes(), s.selectedIds.length > 1 ? s.selectedIds : s.selectedId, state ? { complete: state.complete, absent: state.absent } : null, s.review.list(), s.review.selected()?.id ?? null);
+  s.picker.setAbsent(state ? state.absent : [], [...new Set(s.editor.boxes().map((box) => box.class_id))]);  // the rows of the Classes tab
   s.tabs.refresh();
   s.notes?.refresh();  // what a note is about, and the shape a new one would name
   paintButtons(s);

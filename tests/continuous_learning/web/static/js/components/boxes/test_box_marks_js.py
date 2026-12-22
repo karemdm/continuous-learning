@@ -177,7 +177,7 @@ def test_deleting_the_last_shape_of_a_complete_image_takes_the_mark_off_and_offe
             counts: { to_label: 7, labeled: 5 },
             session: soft({ state: () => done, change: (id, next) => { done = next; saved.push(next.complete); }, seen: () => new Set() }),
             editor: soft({ boxes: () => [], selected: () => null }),
-            picker: { setCounts() {} },
+            picker: { setCounts() {}, setAbsent() {} },
             progress: { update() {} },
             reviewFilter: { setCounts() {} },
           });
@@ -209,7 +209,7 @@ def test_only_the_complete_mark_moves_the_labeled_count_and_never_while_suggesti
             summary: { labeled: 5, unlabeled: 7, per_class: { c1: 2 } },
             counts: { to_label: 7, labeled: 5 },
             review: soft({ tally: () => ({ total: waiting ? 1 : 0 }) }),
-            picker: { setCounts: (counts) => seen.push(counts) },
+            picker: { setCounts: (counts) => seen.push(counts), setAbsent() {} },
             progress: { update() {} },
             reviewFilter: { setCounts() {} },
           });

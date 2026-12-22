@@ -161,6 +161,14 @@
 .picker-name { flex: 1; min-inline-size: 0; overflow-wrap: break-word; }
 .picker-count { margin-inline-start: auto; color: var(--muted); font: var(--weight-regular) var(--text-sm) / 1.25 var(--mono); font-variant-numeric: tabular-nums; }
 .picker-current { display: grid; }
+/* "not here on this image" on a class row of an image editor: shown on hover and focus, and while it is on; a class
+   marked not here is muted and says so instead of its count */
+.picker-absent { flex: none; inline-size: var(--control-sm); block-size: var(--control-sm); min-block-size: 0; opacity: 0; }
+.picker-option:is(:hover, :focus-within) .picker-absent, .picker-absent:focus-visible, .picker-absent[aria-pressed="true"] { opacity: 1; }
+.picker-absent[aria-pressed="true"] { background: var(--surface-2); color: var(--text); }
+.picker-absent[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }
+.picker-option.is-absent > :not(.picker-absent) { opacity: 0.6; }
+@media (pointer: coarse) { .picker-absent { opacity: 1; } }
 .picker-current .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .picker-key {
   flex: none;
