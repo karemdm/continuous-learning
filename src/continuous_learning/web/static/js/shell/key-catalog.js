@@ -115,6 +115,9 @@ export const LABEL_PAGE_KEYS = [
   fixed("box.flag_difficult", "Shift + 3", "ui.boxes.keys.flag_difficult", { codes: ["Digit3"], shift: true }),
 ];
 
+/** The caps of the keys that confirm, leave a field or move the focus: no page remaps them. */
+export const KEY_CAPS = Object.freeze({ enter: "Enter", tab: "Tab", escape: "Esc", complete: "Ctrl / ⌘ + Enter" });
+
 /**
  * Find a fixed key of a Label screen.
  * @param {string} id - the name of the key, for example "box.sam".

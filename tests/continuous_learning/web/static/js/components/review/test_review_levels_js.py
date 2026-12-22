@@ -37,3 +37,22 @@ def test_return_focus_goes_back_to_the_element_that_had_it_once_and_skips_a_remo
         """,
     )
     assert shown == [True, None, True]
+
+
+@needs_node
+def test_dock_brings_the_buttons_of_acceptance_back_to_the_foot_only_when_they_left_it():
+    shown = dom_run(
+        MODULE,
+        """
+        const foot = document.createElement("div");
+        const actions = document.createElement("div");
+        const strip = document.createElement("div");
+        const s = { foot, actions };
+        mod.dock(s);
+        const first = actions.parentElement === foot;
+        strip.append(actions);
+        mod.dock(s);
+        return [first, actions.parentElement === foot, foot.children.length];
+        """,
+    )
+    assert shown == [True, True, 1]

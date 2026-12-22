@@ -147,3 +147,9 @@ return { single: single?.ids ?? null, shifted: shifted?.ids ?? null, sequence };
 """,
     )
     assert seen == {"single": ["label.type"], "shifted": ["label.type"], "sequence": None}
+
+
+@needs_node
+def test_the_caps_of_the_keys_no_page_remaps_are_written_once():
+    caps = node_run(MODULE, "return mod.KEY_CAPS;")
+    assert caps == {"enter": "Enter", "tab": "Tab", "escape": "Esc", "complete": "Ctrl / ⌘ + Enter"}

@@ -17,7 +17,7 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
-import { buildEnds, paintEnds, returnFocus } from "../review/review-levels.js";
+import { buildEnds, dock, paintEnds, returnFocus } from "../review/review-levels.js";
 
 /** The levels a suggested mask can have. */
 const LEVELS = ["likely", "uncertain"];
@@ -160,16 +160,6 @@ function onAskKey(s, event) {
   if (event.key === "Escape") {
     event.stopPropagation();
     answer(s, false);
-  }
-}
-
-/**
- * Put the accept buttons back in the foot of the bar.
- * @param {Object} s - the state of the bar.
- */
-function dock(s) {
-  if (s.actions.parentElement !== s.foot) {
-    s.foot.append(s.actions);
   }
 }
 

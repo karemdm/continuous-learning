@@ -1303,7 +1303,7 @@
   "ui.data.report.refused.zero": "Files refused",
   "ui.data.report.ignored.zero": "Files ignored",
   "ui.data.report.title.cancelled.zero": "Import canceled before any image was imported",
-  "ui.picker.search": "Find a class: type part of its name",
+  "ui.picker.search": "Find a class by name",
   "ui.picker.search_label.one": "Search the class by name",
   "ui.picker.search_label.other": "Search {count} classes by name",
   "ui.picker.recent": "Used last (Shift + 1 to 9)",

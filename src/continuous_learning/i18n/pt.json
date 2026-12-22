@@ -1303,7 +1303,7 @@
   "ui.data.report.refused.zero": "Arquivos recusados",
   "ui.data.report.ignored.zero": "Arquivos ignorados",
   "ui.data.report.title.cancelled.zero": "Importação cancelada antes de importar qualquer imagem",
-  "ui.picker.search": "Buscar classe: digite parte do nome",
+  "ui.picker.search": "Buscar classe pelo nome",
   "ui.picker.search_label.one": "Buscar a classe pelo nome",
   "ui.picker.search_label.other": "Buscar entre {count} classes pelo nome",
   "ui.picker.recent": "Usadas por último (Shift + 1 a 9)",
