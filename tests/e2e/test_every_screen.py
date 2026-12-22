@@ -7,6 +7,7 @@ import pytest
 from tests.e2e.helpers import TYPE_LABELS, TYPES, api_project, create_project, go, make_images
 
 from continuous_learning.paths import PACKAGE_DIR
+from continuous_learning.projects.project_models import DEFECT_NAME, NORMAL_NAME
 
 pytestmark = pytest.mark.e2e
 
@@ -52,7 +53,10 @@ def english_only_texts():
     """Give the English texts that the Portuguese file writes differently (a bug when seen in Portuguese)."""
     english = json.loads((PACKAGE_DIR / "i18n" / "en.json").read_text(encoding="utf-8"))
     portuguese = json.loads((PACKAGE_DIR / "i18n" / "pt.json").read_text(encoding="utf-8"))
-    return {text for key, text in english.items() if len(text) > 3 and portuguese.get(key, text) != text}
+    class_names = {NORMAL_NAME, DEFECT_NAME}  # class names are data and show as typed in any language
+    return {
+        text for key, text in english.items() if len(text) > 3 and portuguese.get(key, text) != text
+    } - class_names
 
 
 @pytest.mark.parametrize("annotation_type", TYPES)
