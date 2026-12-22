@@ -87,6 +87,7 @@ class ProjectOut(BaseModel):
     created: str
     updated: str
     instructions: str = ""
+    multi_label: bool = False
 
 
 class DamagedOut(BaseModel):
@@ -108,12 +109,14 @@ class ProjectCreate(Strict):
     """Body of ``POST /api/projects``: ``types`` lists the annotation types (none: classification).
 
     ``template`` (a saved template id) or ``classes_from`` (a project id) start the project with their types
-    and classes instead; ``template`` also brings the type settings.
+    and classes instead; ``template`` also brings the type settings. ``multi_label`` lets an image of the
+    classification type have several classes (with ``types`` only).
     """
 
     name: str
     description: str = ""
     types: list[str] | None = None
+    multi_label: bool = False
     template: str | None = None
     classes_from: str | None = None
 
@@ -125,10 +128,13 @@ class ProjectCreate(Strict):
             The body.
 
         Raises:
-            ValueError: if more than one way to choose the types and the classes is given.
+            ValueError: if more than one way to choose the types and the classes is given, or ``multi_label``
+                comes with a template or a project.
         """
         if sum(item is not None for item in (self.template, self.classes_from, self.types)) > 1:
             raise ValueError("types, template and classes_from exclude one another")
+        if self.multi_label and (self.template is not None or self.classes_from is not None):
+            raise ValueError("multi_label goes with types: a template or a project brings its own")
         return self
 
     def chosen_types(self) -> list[str]:
@@ -205,6 +211,7 @@ def project_out(project: Project) -> ProjectOut:
         created=project.created,
         updated=project.updated,
         instructions=project.instructions,
+        multi_label=project.multi_label,
     )
 
 
@@ -270,13 +277,18 @@ def create_project(
         request: the request (its language names the first defect class of an anomaly type).
 
     Returns:
-        The new project; 404 ``template_not_found`` or ``project_not_found`` for a source that is gone.
+        The new project; 404 ``template_not_found`` or ``project_not_found`` for a source that is gone,
+        ``type_not_found`` for ``multi_label`` without the classification type.
     """
     source = source_of(templates, projects, body.template, body.classes_from)
     if source is not None:
         return project_out(create_from(projects, source, body.name, body.description))
     created = projects.create(
-        body.name, body.description, types=body.chosen_types(), defect_name=defect_name_for(request)
+        body.name,
+        body.description,
+        types=body.chosen_types(),
+        defect_name=defect_name_for(request),
+        multi_label=body.multi_label,
     )
     return project_out(created)
 

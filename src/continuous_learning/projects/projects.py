@@ -41,6 +41,7 @@ from continuous_learning.core.errors_projects import (
     ProjectBusy,
     ProjectInList,
     ProjectNotFound,
+    TypeNotFound,
     UnsupportedFormatVersion,
     WriteFailed,
 )
@@ -133,6 +134,7 @@ class Projects:
         defect_name: str = DEFECT_NAME,
         classes: tuple[ProjectClass, ...] | None = None,
         next_class: int = 1,
+        multi_label: bool = False,
     ) -> Project:
         """Create a project.
 
@@ -143,6 +145,7 @@ class Projects:
             defect_name: the name of the first defect class of an anomaly type.
             classes: the classes it starts with, from a template (none: only what the types start with).
             next_class: the number of the next class id when ``classes`` is given.
+            multi_label: True to let an image of the classification type have several classes.
 
         Returns:
             The new project.
@@ -153,15 +156,18 @@ class Projects:
             NameEmpty: if the name is empty.
             NameTooLong: if the name or the description is too long.
             NameTaken: if another project has the name.
+            TypeNotFound: if ``multi_label`` is asked without the classification type.
         """
         chosen = clean_types(types)
+        if multi_label and CLASSIFICATION not in chosen:
+            raise TypeNotFound(CLASSIFICATION)
         clean = clean_name(name)
         text = clean_text(description, DESCRIPTION_MAX)
         with self._registry:
             self._ensure_free(clean, ignore=None)
             project_id = f"p{self.workspace.next_id(PROJECT_COUNTER):04d}"
             stamp = utc_now()
-            project = Project(project_id, clean, text, chosen, stamp, stamp)
+            project = Project(project_id, clean, text, chosen, stamp, stamp, multi_label=multi_label)
             if classes is None:
                 for each in chosen:
                     project = seeded(project, each, defect_name)
@@ -566,7 +572,7 @@ class Projects:
             project: the current project.
 
         Returns:
-            The project without the annotation type.
+            The project without the annotation type (``multi_label`` off without the classification type).
 
         Raises:
             TypeNotFound: if the project does not have the annotation type.
@@ -578,6 +584,7 @@ class Projects:
             project,
             types=tuple(item for item in project.types if item != annotation_type),
             classes=tuple(item for item in project.classes if item.annotation_type != annotation_type),
+            multi_label=project.multi_label and annotation_type != CLASSIFICATION,
         )
 
     def _ensure_free(self, name: str, ignore: str | None) -> None:

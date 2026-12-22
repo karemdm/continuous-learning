@@ -43,6 +43,7 @@ def test_a_new_project_has_the_classification_type(client, pid):
             "labeled": 0,
             "changeable": True,
             "references": 0,
+            "multi_label": False,
         }
     ]
     assert client.get(f"/api/projects/{pid}/types/classification").json()["labeled"] == 0
@@ -166,3 +167,25 @@ def test_each_type_counts_its_own_images_kept_to_measure(client, pid, ids):
     assert client.post(base, json={"type": "detection"}).status_code == 201
     types = {item["id"]: item["references"] for item in client.get(base).json()["types"]}
     assert types == {"classification": 2, "detection": 0}  # kept to measure only in their own type
+
+
+def test_several_classes_per_image_are_chosen_while_the_type_holds_no_work(client, pid, ids):
+    path = f"/api/projects/{pid}/types/classification"
+    turned = client.patch(path, json={"multi_label": True})
+    assert (turned.status_code, turned.json()["multi_label"]) == (200, True)
+    assert client.get(f"/api/projects/{pid}").json()["multi_label"] is True
+    crack = client.post(f"{path}/classes", json={"name": "Crack"}).json()
+    client.post(f"{path}/labels/bulk", json={"image_ids": ids[:1], "class_id": crack["id"]})
+    refused = client.patch(path, json={"multi_label": False})
+    assert (refused.status_code, refused.json()["code"]) == (409, "type_not_empty")
+    assert (
+        client.patch(path, json={"multi_label": True}).status_code == 200
+    )  # the same choice changes nothing
+
+
+def test_only_the_classification_type_has_several_classes_per_image(client):
+    other = client.post("/api/projects", json={"name": "Parts", "types": ["classification", "detection"]})
+    path = f"/api/projects/{other.json()['id']}/types/detection"
+    answer = client.patch(path, json={"multi_label": True})
+    assert (answer.status_code, answer.json()["code"]) == (422, "type_not_available")
+    assert client.get(path).json()["multi_label"] is False

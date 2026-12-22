@@ -1,6 +1,6 @@
 /**
- * Settings: the annotation types of the project with their classes and labeled images, Change type for each, and
- * the types that can still be added. The head row of the small tables of the project pages is here too.
+ * Settings: the annotation types of the project with their classes and labeled images, Change type for each (and
+ * one class or several per image for classification), and the types that can still be added. The head row of the small tables of the project pages is here too.
  * @module components/project-types
  */
 
@@ -11,6 +11,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelableImages, labeledSummary } from "../shell/progress.js";
 import { showToast } from "../shell/toast.js";
+import { CLASSIFICATION } from "../shell/types.js";
 import { progressBar } from "./task-list.js";
 
 /**
@@ -49,21 +50,43 @@ async function addOnce(button, action) {
 }
 
 /**
+ * Build the choice of the classification type between one class per image and several. Like Change type, it can
+ * change only while the type holds no work.
+ * @param {Object} item - the classification type of the project, with `multi_label` and `changeable`.
+ * @param {Function} onMultiLabel - called with the new choice.
+ * @returns {HTMLElement} the check box with its text.
+ */
+function multiLabelCheck(item, onMultiLabel) {
+  const locked = item.changeable === false;
+  const input = el("input", {
+    type: "checkbox",
+    class: "type-multi-input",
+    checked: item.multi_label === true,
+    disabled: locked,
+    onchange: (event) => onMultiLabel(event.currentTarget.checked),
+  });
+  const title = locked ? codeText("type_not_empty", { type: t(`ui.type.${item.id}.chip`) }) : null;
+  return el("label", { class: "check type-multi", title }, input, el("span", { text: t("ui.project.multi_label.label") }));
+}
+
+/**
  * Build the row of one annotation type: its classes, the images labeled in it and Change type (only for a type
- * that holds no work: another one cannot take the place of a type with labels, suggestions or versions).
+ * that holds no work: another one cannot take the place of a type with labels, suggestions or versions). The
+ * classification type also shows whether an image can have several classes.
  * @param {Object} item - the type of the project, with its `classes`, `labeled` and `references` (its images kept to
  *   measure: they belong to this type only and are not work to label).
  * @param {number} images - every image of the project.
- * @param {Function} onChange - called with a type id to open Change type for it.
+ * @param {Object} hooks - `onChange` (called with a type id to open Change type for it) and `onMultiLabel` (called
+ *   with the new choice of the classification type).
  * @returns {HTMLElement} the `<tr>`.
  */
-function typeRow(item, images, onChange) {
+function typeRow(item, images, { onChange, onMultiLabel }) {
   const name = t(`ui.type.${item.id}.chip`);
   const kept = item.references ?? 0;
   return el(
     "tr",
     {},
-    el("th", { scope: "row", text: name }),
+    el("th", { scope: "row" }, el("span", { text: name }), item.id === CLASSIFICATION ? multiLabelCheck(item, onMultiLabel) : null),
     el("td", { class: "num", text: formatNumber(item.classes.length) }),
     el("td", { class: "num", text: labeledSummary(images, item.labeled, kept) }),
     el("td", {}, progressBar(item.labeled, labelableImages(images, kept), name)),
@@ -86,10 +109,12 @@ function typeRow(item, images, onChange) {
  * @param {Array<{id: string}>} data.catalogue - every type the application knows; each can be added.
  * @param {Function} data.onAdd - called with a type id to add it to the project.
  * @param {Function} data.onChange - called with a type id to open Change type for it.
+ * @param {Function} data.onMultiLabel - called with the new choice of the classification type (several classes per
+ *   image or one).
  */
-export function drawTypes(host, { project, images, catalogue, onAdd, onChange }) {
+export function drawTypes(host, { project, images, catalogue, onAdd, onChange, onMultiLabel }) {
   const own = new Set(project.typeList.map((item) => item.id));
-  const rows = project.typeList.map((item) => typeRow(item, images, onChange));
+  const rows = project.typeList.map((item) => typeRow(item, images, { onChange, onMultiLabel }));
   const addable = catalogue.filter((item) => !own.has(item.id));
   const offers = addable.map((item) =>
     el(
@@ -150,4 +175,24 @@ export async function addType(projectId, type, onTypeAdded) {
     }
     showToast(errorText(error), { kind: "error" });
   }
+}
+
+/**
+ * Choose one class or several classes per image for the classification type and tell the page; a refusal (the
+ * type got work in another tab) is shown and the page draws the type again as it is.
+ * @param {string} projectId - the project.
+ * @param {boolean} multiLabel - true for several classes per image.
+ * @param {Function} onSaved - called after the answer (the page reads the project again).
+ */
+export async function saveMultiLabel(projectId, multiLabel, onSaved) {
+  try {
+    await api(`/api/projects/${projectId}/types/${CLASSIFICATION}`, { method: "PATCH", body: { multi_label: multiLabel }, quiet: true });
+    showToast(t(multiLabel ? "ui.project.multi_label.on" : "ui.project.multi_label.off"));
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    showToast(errorText(error), { kind: "error" });
+  }
+  onSaved();
 }

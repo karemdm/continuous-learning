@@ -197,8 +197,37 @@ function typeCards(catalogue) {
 }
 
 /**
+ * Build the choice of several classes per image for a new project: it shows while the classification type is
+ * ticked.
+ * @returns {HTMLElement} the block with the check box and its help line (hidden at first).
+ */
+function multiLabelField() {
+  const input = el("input", { type: "checkbox", id: "np-multi-label", "aria-describedby": "np-multi-label-help" });
+  return el(
+    "div",
+    { class: "np-multi-label", hidden: true },
+    el("label", { class: "check", for: "np-multi-label" }, input, el("span", { text: t("ui.project.multi_label.label") })),
+    el("p", { class: "muted", id: "np-multi-label-help", text: t("ui.project.multi_label.help") }),
+  );
+}
+
+/**
+ * Show the choice of several classes per image only while the classification type is ticked and the types are the
+ * person's choice (a template or another project brings its own).
+ * @param {Object} form - the form of `createProject`.
+ */
+function syncMultiLabel(form) {
+  if (!form.multi) {
+    return;
+  }
+  const ticked = form.body.querySelector(`input[name="np-type"][value="${CLASSIFICATION}"]`)?.checked === true;
+  form.multi.hidden = form.cards.hidden || !ticked;
+}
+
+/**
  * Send the New project form.
- * @param {Object} form - `name`, `description`, `general`, `body`, `cards`, `start`, `taken`, `onCreated` and `check`.
+ * @param {Object} form - `name`, `description`, `general`, `body`, `cards`, `multi`, `start`, `taken`, `onCreated` and
+ *   `check`.
  * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the form or the API refused it.
  */
 async function createProject(form) {
@@ -213,11 +242,13 @@ async function createProject(form) {
     return false;
   }
   const types = cards.hidden ? undefined : [...body.querySelectorAll('input[name="np-type"]:checked')].map((input) => input.value);
+  const multiLabel = Boolean(types?.includes(CLASSIFICATION) && body.querySelector("#np-multi-label")?.checked);
+  const chosen = types ? { types, ...(multiLabel ? { multi_label: true } : {}) } : form.start?.source();
   try {
     const project = await api("/api/projects", {
       method: "POST",
       quiet: true,
-      body: { name: name.input.value, description: description.input.value, ...(types ? { types } : form.start?.source()) },
+      body: { name: name.input.value, description: description.input.value, ...chosen },
     });
     window.setTimeout(() => form.onCreated(project), 0);
     return undefined;
@@ -248,21 +279,23 @@ function checkWhenComplete(form, valid, button) {
 /**
  * Add what the New project dialog needs the server for (where to start from, the types) once it is read; until then
  * the dialog is open with its name and description, and the main button is off.
- * @param {Object} form - the form of `createProject`; `cards`, `start` and `taken` are filled here.
+ * @param {Object} form - the form of `createProject`; `cards`, `multi`, `start` and `taken` are filled here.
  */
 async function fillNewProject(form) {
   const catalogue = await readCatalogue();
   const cards = typeCards(catalogue);
+  const multi = multiLabelField();
   const start = await startFromField((chosen) => {
     cards.hidden = chosen;  // a template or another project brings its own types
     form.general.textContent = "";
+    syncMultiLabel(form);
     form.check();
   });
   for (const name of start?.names ?? []) {
     form.taken.add(nameKey(name));
   }
-  Object.assign(form, { cards, start });
-  form.general.before(...(start ? [start.row] : []), cards);
+  Object.assign(form, { cards, multi, start });
+  form.general.before(...(start ? [start.row] : []), cards, multi);
   form.check();
 }
 
@@ -276,13 +309,14 @@ export async function newProjectDialog(onCreated) {
   const description = makeField({ id: "np-description", label: t("ui.project.field.description"), value: "", multiline: true });
   const general = el("p", { class: "field-error", role: "alert" });
   const body = el("div", { class: "form" }, name.row, description.row, general);
-  const form = { name, description, general, body, cards: null, start: null, taken: new Set(), onCreated, check: () => true };
+  const form = { name, description, general, body, cards: null, multi: null, start: null, taken: new Set(), onCreated, check: () => true };
   // Enter with no type goes to the types, it creates nothing
   submitOnEnter(body, () => form.cards !== null && (form.cards.hidden || typeChosen(body, general)));
   // choosing a type answers the "choose at least one type" error
   body.addEventListener("change", (event) => {
     if (event.target.name === "np-type") {
       general.textContent = "";
+      syncMultiLabel(form);
     }
   });
 

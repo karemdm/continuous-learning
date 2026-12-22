@@ -29,7 +29,7 @@ import { measureStatus } from "../shell/measure.js";
 import { primaryOf } from "./run-cells.js";
 import { labelJob, progressBar } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
-import { addType, drawTypes, tableHead } from "./project-types.js";
+import { addType, drawTypes, saveMultiLabel, tableHead } from "./project-types.js";
 import { sectionHref } from "../shell/current-project.js";
 import { modelsHref } from "../shell/routes.js";
 import { labelableImages, labeledSummary, progressFraction } from "../shell/progress.js";
@@ -423,6 +423,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
     catalogue,
     onAdd: (type) => addType(project.id, type, onTypeAdded),
     onChange: (type) => changeTypeDialog(project, type, onTypeAdded),
+    onMultiLabel: (multiLabel) => saveMultiLabel(project.id, multiLabel, onTypeAdded),
   });
   drawTasks(tasks, { tasks: list, projectId: project.id });
   if (progress && project.classes.length > 0) {

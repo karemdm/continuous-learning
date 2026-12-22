@@ -113,6 +113,32 @@ def test_the_new_project_dialog_ticks_no_type_and_enter_without_one_goes_to_the_
 
 
 @needs_node
+def test_the_new_project_dialog_offers_several_classes_per_image_with_classification_only():
+    shown = dom_run(
+        MODULE,
+        DIALOGS
+        + """
+        const { dialog, name, boxes } = await openNew();
+        const block = dialog.querySelector(".np-multi-label");
+        const hidden = [block.hidden];
+        boxes[0].checked = true;
+        boxes[0].dispatchEvent(new Event("change", { bubbles: true }));
+        hidden.push(block.hidden);
+        dialog.querySelector("#np-multi-label").checked = true;
+        type(name, "Scenes");
+        enter(name);
+        await tick();
+        await tick();
+        return { hidden, sent: requests.filter(([method]) => method === "POST") };
+        """,
+    )
+    assert shown["hidden"] == [True, False]
+    assert shown["sent"] == [
+        ["POST", "/api/projects", {"name": "Scenes", "description": "", "types": ["classification"], "multi_label": True}]
+    ]
+
+
+@needs_node
 def test_deleting_a_project_asks_for_the_name_only_to_delete_it_for_good():
     shown = dom_run(
         MODULE,

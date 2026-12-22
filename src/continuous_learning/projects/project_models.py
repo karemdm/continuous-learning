@@ -137,6 +137,8 @@ class Project:
             order.
         next_class: the number of the next class id; only grows and is shared by the annotation types.
         instructions: the labeling instructions (optional), shown from Label.
+        multi_label: True when an image of the classification type can have several classes (or none of them);
+            False keeps one class per image.
     """
 
     id: str
@@ -148,6 +150,7 @@ class Project:
     classes: tuple[ProjectClass, ...] = ()
     next_class: int = 1
     instructions: str = ""
+    multi_label: bool = False
 
     def classes_of(self, annotation_type: str) -> tuple[ProjectClass, ...]:
         """Give the classes of one annotation type.
@@ -405,7 +408,8 @@ def changed_type(old: str, new: str, project: Project, defect_name: str = DEFECT
 
     Returns:
         The project with the new annotation type. The anomaly type gets its reserved Normal first when no
-        class is called Normal, and Normal and a defect class when there was no class at all.
+        class is called Normal, and Normal and a defect class when there was no class at all. Leaving the
+        classification type turns ``multi_label`` off.
 
     Raises:
         TypeNotFound: if the project does not have ``old``.
@@ -414,6 +418,8 @@ def changed_type(old: str, new: str, project: Project, defect_name: str = DEFECT
     require_type(project, old)
     if new in project.types:
         raise TypeExists(new)
+    if old == CLASSIFICATION:
+        project = replace(project, multi_label=False)  # the setting belongs to the classification type
     moved = moved_classes(project.classes_of(old), new)
     others = tuple(item for item in project.classes if item.annotation_type != old)
     types = tuple(new if item == old else item for item in project.types)
@@ -451,10 +457,12 @@ def written_version(project: Project) -> int:
         project: the project.
 
     Returns:
-        ``LEGACY_VERSION`` while the project has only the classification type (the released versions read
-        it as they always did), else ``FORMAT_VERSION``, which older versions refuse instead of misreading.
+        ``LEGACY_VERSION`` while the project has only the classification type with one class per image (the
+        released versions read it as they always did), else ``FORMAT_VERSION``, which older versions refuse
+        instead of misreading.
     """
-    return LEGACY_VERSION if project.types == (CLASSIFICATION,) else FORMAT_VERSION
+    legacy = project.types == (CLASSIFICATION,) and not project.multi_label
+    return LEGACY_VERSION if legacy else FORMAT_VERSION
 
 
 MIGRATIONS: dict[int, Migration] = {LEGACY_VERSION: identity_migration}
@@ -468,7 +476,7 @@ def to_json(project: Project) -> JsonObject:
 
     Returns:
         The JSON object, with ``format_version`` (see ``written_version``); ``instructions`` only when the
-        project has some.
+        project has some, ``multi_label`` only when it is on.
     """
     data: JsonObject = {
         "format_version": written_version(project),
@@ -483,6 +491,8 @@ def to_json(project: Project) -> JsonObject:
     }
     if project.instructions:
         data["instructions"] = project.instructions
+    if project.multi_label:
+        data["multi_label"] = True
     return data
 
 
@@ -526,4 +536,5 @@ def from_json(data: JsonObject) -> Project:
         classes=classes,
         next_class=int(data.get("next_class", len(classes) + 1)),
         instructions=str(data.get("instructions", "")),
+        multi_label=data.get("multi_label") is True,
     )
