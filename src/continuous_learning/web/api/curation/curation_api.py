@@ -19,7 +19,7 @@ excluding or moving one is a person's action (``images_exclusions_api.py``).
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.curation.clustering import K_HIGH, K_LOW, make_choice, write_choice
@@ -48,6 +48,64 @@ from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 router = APIRouter(prefix="/api")
 
 
+class ClassRefOut(BaseModel):
+    """A class by id and name."""
+
+    id: str
+    name: str
+
+
+class NeighbourOut(BaseModel):
+    """A taught image close to a suspect, its class name and how similar it is."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    class_name: str = Field(alias="class")
+    similarity: float
+
+
+class SuspectOut(BaseModel):
+    """A labelled image whose class disagrees with a confident prediction from the embeddings."""
+
+    id: str
+    name: str
+    task: int | None
+    label: ClassRefOut
+    suggested: ClassRefOut
+    score: float
+    neighbours: list[NeighbourOut]
+
+
+class LabelCheckOut(BaseModel):
+    """Answer of ``GET .../curation/label-check``."""
+
+    supported: bool
+    ready: bool
+    reason: str | None
+    checked: int
+    count: int
+    suspects: list[SuspectOut]
+
+
+class PickOut(BaseModel):
+    """An image to label next and its distance to what is already taught."""
+
+    id: str
+    name: str
+    task: int | None
+    distance: float
+
+
+class PicksOut(BaseModel):
+    """Answer of ``GET .../curation/picks``."""
+
+    ready: bool
+    reason: str | None
+    taught: int
+    picks: list[PickOut]
+
+
 @router.get("/projects/{project_id}/curation/label-check")
 def curation_label_check(
     project_id: str,
@@ -55,7 +113,7 @@ def curation_label_check(
     labels: LabelsDep,
     tasks: TasksDep,
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
-) -> JsonObject:
+) -> LabelCheckOut:
     """Give the possible mislabels of a project (classification and anomaly).
 
     Args:
@@ -70,7 +128,8 @@ def curation_label_check(
         ``ml/curation/label_report.py``); 404 ``project_not_found`` or ``type_not_found``.
     """
     project = images.projects.get(project_id)
-    return build_label_check(images, labels, tasks, project_id, annotation_type or default_type(project))
+    kind = annotation_type or default_type(project)
+    return LabelCheckOut.model_validate(build_label_check(images, labels, tasks, project_id, kind))
 
 
 @router.post("/projects/{project_id}/curation/map", status_code=ACCEPTED)
@@ -220,7 +279,7 @@ def curation_picks(
     count: Annotated[int, Query(ge=1, le=500)] = 20,
     task: Annotated[int | None, Query(ge=1)] = None,
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
-) -> JsonObject:
+) -> PicksOut:
     """Pick diverse images to label next, before any model exists.
 
     Args:
@@ -238,7 +297,7 @@ def curation_picks(
     """
     project = images.projects.get(project_id)
     kind = annotation_type or default_type(project)
-    return build_picks(images, labels, tasks, project_id, kind, count, task)
+    return PicksOut.model_validate(build_picks(images, labels, tasks, project_id, kind, count, task))
 
 
 @router.get("/projects/{project_id}/curation/findings")
