@@ -30,6 +30,9 @@ THUMB_METHOD = (
     2  # WebP encoder effort (0 fastest to 6 slowest): about 4x faster than 4 for 4% bigger files at this size
 )
 THUMB_EXTENSION = ".webp"
+SCREEN_SIZE = 2560  # pixels, long side of the screen-sized view of a bigger picture
+SCREEN_QUALITY = 85
+SCREEN_SUFFIX = ".screen.jpg"  # JPEG: about 30 times faster to encode than WebP for the same size
 # Pillow format name -> (file extension kept in the store, content type)
 FORMATS: dict[str, tuple[str, str]] = {
     "JPEG": (".jpg", "image/jpeg"),
@@ -86,6 +89,18 @@ def thumb_name(image_id: str) -> str:
     return f"{image_id}{THUMB_EXTENSION}"
 
 
+def screen_name(image_id: str) -> str:
+    """Give the file name of the screen-sized view of an image.
+
+    Args:
+        image_id: the image id.
+
+    Returns:
+        ``<id>.screen.jpg``.
+    """
+    return f"{image_id}{SCREEN_SUFFIX}"
+
+
 def content_type_of(extension: str) -> str:
     """Give the media type of a stored original from its extension.
 
@@ -101,7 +116,9 @@ def content_type_of(extension: str) -> str:
     return "application/octet-stream"
 
 
-def read_image(path: Path | BinaryIO, thumb: Path | None = None) -> ImageInfo:
+def read_image(
+    path: Path | BinaryIO, thumb: Path | None = None, size: int = THUMB_SIZE, quality: int = THUMB_QUALITY
+) -> ImageInfo:
     """Check that a file is an image the program supports, measure it and optionally make its thumbnail.
 
     Without ``thumb`` only the header is read (fast, used for a file already validated before). With
@@ -109,8 +126,10 @@ def read_image(path: Path | BinaryIO, thumb: Path | None = None) -> ImageInfo:
 
     Args:
         path: the image file, or its bytes in an open binary stream.
-        thumb: where to write the WebP thumbnail (atomically; the folder is created; no fsync, because the
-            cache is disposable); None to skip it.
+        thumb: where to write the thumbnail, or the view (a JPEG for a ``.jpg`` name, else a WebP); written
+            atomically, the folder is created, no fsync because the cache is disposable; None to skip it.
+        size: the long side of that file in pixels (the thumbnail by default; ``SCREEN_SIZE`` for a view).
+        quality: its quality.
 
     Returns:
         The size as displayed and the real format.
@@ -127,7 +146,7 @@ def read_image(path: Path | BinaryIO, thumb: Path | None = None) -> ImageInfo:
             with Image.open(path) as image:
                 info = _inspect(image)
                 if thumb is not None:
-                    _write_thumbnail(image, thumb)
+                    _write_thumbnail(image, thumb, size, quality)
                 return info
     except ImageRefused:
         raise
@@ -232,12 +251,14 @@ def _displayable(image: Image.Image) -> Image.Image:
     return flatten(to_eight_bits(image)).convert("RGB")
 
 
-def _write_thumbnail(image: Image.Image, target: Path) -> None:
-    """Decode an opened image and write its thumbnail atomically.
+def _write_thumbnail(image: Image.Image, target: Path, size: int, quality: int) -> None:
+    """Decode an opened image and write its thumbnail (or screen-sized view) atomically.
 
     Args:
         image: the opened image (decoding happens here).
-        target: the WebP file to write.
+        target: the file to write: a JPEG for a ``.jpg`` name, else a WebP.
+        size: the long side in pixels.
+        quality: the quality of the file.
 
     Raises:
         DiskFull: if the disk has no space left.
@@ -245,16 +266,20 @@ def _write_thumbnail(image: Image.Image, target: Path) -> None:
     """
     orientation = _orientation(image)
     if image.format == "JPEG":
-        image.draft(None, (THUMB_SIZE, THUMB_SIZE))  # the decoder skips pixels it would throw away
+        image.draft(None, (size, size))  # the decoder skips pixels it would throw away
     image.load()
     small = _displayable(image)
-    factor = max(1, max(small.size) // (THUMB_SIZE * 2))
+    factor = max(1, max(small.size) // (size * 2))
     if factor > 1:
         small = small.reduce(factor)
     if orientation in UPRIGHT:
         small = small.transpose(UPRIGHT[orientation])
-    small.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.Resampling.LANCZOS)
+    small.thumbnail((size, size), Image.Resampling.LANCZOS)
     try:
-        write_bytes(target, partial(small.save, format="WEBP", quality=THUMB_QUALITY, method=THUMB_METHOD))
+        if target.suffix == ".jpg":
+            save = partial(small.save, format="JPEG", quality=quality)
+        else:
+            save = partial(small.save, format="WEBP", quality=quality, method=THUMB_METHOD)
+        write_bytes(target, save)
     except OSError as error:
         raise WriteFailed(target) from error
