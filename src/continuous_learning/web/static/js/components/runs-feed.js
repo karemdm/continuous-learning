@@ -1,6 +1,6 @@
 /**
  * The learnings of a type (the first page of `GET .../runs`), kept fresh while one runs: the log of a run is
- * rewritten at every step and epoch, so reading the list once a second gives the live chart. The feed polls only while something runs or
+ * rewritten at every step and epoch, so reading the list every two seconds gives the live chart. The feed polls only while something runs or
  * waits in the queue, or while a screen asked to watch (a training was just queued); with nothing to wait for it stops.
  * @module components/runs-feed
  */
@@ -8,7 +8,7 @@
 import { api } from "../shell/api.js";
 import { pause } from "../shell/poll.js";
 
-const EVERY_MS = 1000;
+const EVERY_MS = 2000;
 
 /**
  * Tell whether a run is still going: running, or waiting in the queue.

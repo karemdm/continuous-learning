@@ -1,5 +1,5 @@
 /**
- * Follow a job of the queue: ask `GET /api/jobs/{id}` every half second until it ends.
+ * Follow a job of the queue: ask `GET /api/jobs/{id}` until it ends, every half second at first and then more slowly.
  *
  * The loop is one timer at a time (a slow answer never piles requests up) and stops as soon as the signal is
  * aborted, which the pages do when the person leaves them. A failed request (the server is busy, or the
@@ -15,7 +15,13 @@ import { ApiError, api } from "./api.js";
 export const FINISHED_STATES = ["done", "failed", "cancelled"];
 
 const FAST_MS = 500;
+const MEDIUM_MS = 1000;
 const SLOW_MS = 2000;
+const FAST_ANSWERS = 6;  // answers read at the fast pace: the first three seconds
+const MEDIUM_ANSWERS = 30;  // then answers read every second: the first half minute
+
+/** The poller of each job followed now, by job id: a page asks the server once per answer, however many listen. */
+const followed = new Map();
 
 /**
  * Wait, unless the signal is aborted first.
@@ -38,35 +44,116 @@ export function pause(ms, signal) {
 }
 
 /**
- * Poll a job until it finishes.
+ * Give how long to wait after the n-th answer: half a second while a job is new (a short one ends quickly), a second
+ * for the first half minute and two seconds after that (a long learning needs no finer reading).
+ * @param {number} answers - the answers received so far.
+ * @returns {number} the wait in milliseconds.
+ */
+function paceAfter(answers) {
+  if (answers <= FAST_ANSWERS) {
+    return FAST_MS;
+  }
+  return answers <= FAST_ANSWERS + MEDIUM_ANSWERS ? MEDIUM_MS : SLOW_MS;
+}
+
+/**
+ * Tell every listener of a followed job about an answer.
+ * @param {{listeners: Set<Function>, last: Object|null}} shared - the poller of the job.
+ * @param {Object} job - the job as the API gave it.
+ */
+function broadcast(shared, job) {
+  shared.last = job;
+  for (const listener of [...shared.listeners]) {
+    listener(job);
+  }
+}
+
+/**
+ * Ask the job until it ends or the poller is aborted.
+ * @param {string} jobId - the job id.
+ * @param {{listeners: Set<Function>, last: Object|null, controller: AbortController}} shared - the poller of the job.
+ * @returns {Promise<Object|null>} the finished job, or null when the poller was stopped first.
+ * @throws {ApiError} when the job does not exist (any more).
+ */
+async function loopJob(jobId, shared) {
+  const { signal } = shared.controller;
+  let delay = FAST_MS;
+  let answers = 0;
+  try {
+    while (!signal.aborted) {
+      try {
+        const job = await api(`/api/jobs/${jobId}`, { quiet: true });
+        if (signal.aborted) {
+          return null;
+        }
+        answers += 1;
+        delay = paceAfter(answers);
+        broadcast(shared, job);
+        if (FINISHED_STATES.includes(job.state)) {
+          return job;
+        }
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          throw error;
+        }
+        delay = SLOW_MS;
+      }
+      await pause(delay, signal);
+    }
+    return null;
+  } finally {
+    if (followed.get(jobId) === shared) {
+      followed.delete(jobId);
+    }
+  }
+}
+
+/**
+ * Stop listening to a followed job; the poller stops when nobody is left.
+ * @param {{listeners: Set<Function>, controller: AbortController}} shared - the poller of the job.
+ * @param {string} jobId - the job id.
+ * @param {Function} listener - the listener to remove.
+ */
+function leave(shared, jobId, listener) {
+  shared.listeners.delete(listener);
+  if (shared.listeners.size === 0) {
+    if (followed.get(jobId) === shared) {
+      followed.delete(jobId);
+    }
+    shared.controller.abort();
+  }
+}
+
+/**
+ * Follow a job until it finishes. A page has one poller per job: a second call for a job already followed listens
+ * to the same answers (it is told the last one at once) instead of asking again.
  * @param {string} jobId - the job id.
  * @param {Function} onUpdate - called with the job (as the API gives it) after every answer.
- * @param {AbortSignal} signal - aborting it stops the loop.
+ * @param {AbortSignal} signal - aborting it stops this listener, and the polling when it was the last one.
  * @returns {Promise<Object|null>} the finished job, or null when the signal stopped the loop first.
  * @throws {ApiError} when the job does not exist (any more).
  */
-export async function pollJob(jobId, onUpdate, signal) {
-  let delay = FAST_MS;
-  while (!signal.aborted) {
-    try {
-      const job = await api(`/api/jobs/${jobId}`, { quiet: true });
-      if (signal.aborted) {
-        return null;
-      }
-      delay = FAST_MS;
-      onUpdate(job);
-      if (FINISHED_STATES.includes(job.state)) {
-        return job;
-      }
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) {
-        throw error;
-      }
-      delay = SLOW_MS;
-    }
-    await pause(delay, signal);
+export function pollJob(jobId, onUpdate, signal) {
+  if (signal.aborted) {
+    return Promise.resolve(null);
   }
-  return null;
+  let shared = followed.get(jobId);
+  if (!shared) {
+    shared = { listeners: new Set(), last: null, controller: new AbortController(), done: null };
+    followed.set(jobId, shared);
+    shared.done = loopJob(jobId, shared);
+  }
+  shared.listeners.add(onUpdate);
+  if (shared.last !== null) {
+    onUpdate(shared.last);
+  }
+  const stopped = new Promise((resolve) => {
+    signal.addEventListener("abort", () => {
+      leave(shared, jobId, onUpdate);
+      resolve(null);
+    }, { once: true });
+  });
+  return Promise.race([shared.done, stopped]);
 }
 
 /**

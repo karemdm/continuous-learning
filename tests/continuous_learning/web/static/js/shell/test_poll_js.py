@@ -37,6 +37,43 @@ return { result: result.state, updates, urls, delays };
 
 
 @needs_node
+def test_two_listeners_of_a_job_share_one_poller_and_a_late_one_is_told_the_last_answer():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+answers = [job("queued"), job("running"), job("done")];
+const early = [];
+const late = [];
+const first = mod.pollJob("j1", (item) => early.push(item.state), new AbortController().signal);
+await Promise.resolve();
+const second = mod.pollJob("j1", (item) => late.push(item.state), new AbortController().signal);
+const [one, two] = await Promise.all([first, second]);
+return { one: one.state, two: two.state, early, late, calls: urls.length };
+""",
+    )
+    assert seen["one"] == seen["two"] == "done" and seen["calls"] == 3
+    assert seen["early"] == ["queued", "running", "done"] and seen["late"][-2:] == ["running", "done"]
+
+
+@needs_node
+def test_the_poller_stops_when_the_last_listener_leaves_and_slows_down_on_a_long_job():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+answers = Array.from({ length: 40 }, () => job("running")).concat([job("done")]);
+await mod.pollJob("j1", () => {}, new AbortController().signal);
+const gone = new AbortController();
+const left = mod.pollJob("j2", () => {}, gone.signal);
+gone.abort();
+return { pace: [...new Set(delays)], left: await left, steady: delays.slice(-1)[0] };
+""",
+    )
+    assert seen["pace"] == [500, 1000, 2000] and seen["steady"] == 2000 and seen["left"] is None
+
+
+@needs_node
 def test_every_finished_state_ends_the_loop():
     seen = dom_run(
         MODULE,
