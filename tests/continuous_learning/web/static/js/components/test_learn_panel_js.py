@@ -416,3 +416,20 @@ def test_the_learn_button_sends_nothing_while_a_value_of_the_choice_is_wrong():
         """,
     )
     assert posts == [1, 0]
+
+
+def test_while_the_model_loads_after_its_weights_came_the_panel_counts_nothing():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        await english();
+        const running = (done) => ({ id: "l1", kind: "learn_and_suggest", state: "running", params: { type: "classification" }, progress: { unit: "bytes", done, total: 100 } });
+        routes["/api/jobs?project"] = [200, { jobs: [running(100)] }];
+        routes["/api/jobs/l1"] = [200, running(100)];
+        const { panel } = await panelOf();
+        const shell = panel.card;
+        return [shell.querySelector(".learn-title").textContent, shell.querySelector(".learn-numbers").textContent, shell.querySelector(".learn-bar").hidden];
+        """,
+    )
+    assert shown == ["Loading the model", "", True]
