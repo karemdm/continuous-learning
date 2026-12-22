@@ -152,6 +152,21 @@ def test_reset_puts_the_defaults_of_another_device_back_but_keeps_what_the_perso
 
 
 @needs_node
+def test_restore_puts_the_values_of_an_earlier_run_back_as_chosen_on_purpose():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const { form, get } = build({ epochs: 20, mode: "a", augment: true });
+        form.restore({ epochs: 4, augment: false, other: 1 });
+        form.reset({ epochs: 40, augment: true });
+        return { epochs: get("epochs").value, augment: get("augment").checked, values: form.values() };
+        """,
+    )
+    assert shown["epochs"] == "4" and shown["augment"] is False and shown["values"]["epochs"] == 4
+
+
+@needs_node
 def test_a_parameter_used_only_with_another_value_is_disabled_until_that_value_is_chosen():
     shown = dom_run(
         MODULE,

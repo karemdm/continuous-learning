@@ -1,0 +1,1 @@
+- Models > Train opens on the network, size and parameters of the last run, not on a network that was only browsed in the picker.

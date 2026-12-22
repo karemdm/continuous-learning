@@ -55,6 +55,7 @@ function modelsQuery(type, options) {
  * @param {AbortSignal} options.signal - aborted when the person leaves the page (stops the polling).
  * @param {Function} options.onLearned - called with the result of the learning job when it is done (the screen
  *   reads the suggestions again).
+ * @param {Function} [options.onStarted] - called when the job of a learning was queued.
  * @param {Function} [options.onState] - called with `{models, state}` whenever it is read (the screen shows the
  *   level filters from the first model on).
  * @param {Function} [options.getOptions] - gives more fields for the body of `POST .../learn` (variant, device,
@@ -83,8 +84,8 @@ function modelsQuery(type, options) {
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false }) {
-  const s = createState({ projectId, type, signal, onLearned, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine });
+export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false }) {
+  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine });
   buildElements(s, primary, autoLearn);
   registerLearnCommand(s.button, s.reason, () => act(s), signal);
   paint(s);
@@ -495,6 +496,7 @@ async function start(s, consent, again = false) {
   let ended = null;
   try {
     const job = await api(`${s.base}/learn`, { method: "POST", body: { ...panelOptions(s), consent, again }, quiet: true });
+    s.onStarted();
     ended = await follow(s, job);
   } catch (error) {
     s.running = null;

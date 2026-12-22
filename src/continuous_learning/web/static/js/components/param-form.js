@@ -157,15 +157,38 @@ function reset(s, next) {
 }
 
 /**
+ * Put values the person chose before into the form, each one kept as chosen on purpose.
+ * @param {Object} s - the state of the form.
+ * @param {Object} values - the values by name (a name the family does not have is left out).
+ */
+function restore(s, values) {
+  for (const [name, value] of Object.entries(values)) {
+    const found = s.fields.get(name);
+    if (!found) {
+      continue;
+    }
+    if (found.input.type === "checkbox") {
+      found.input.checked = Boolean(value);
+    } else {
+      found.input.value = String(value);
+    }
+    s.touched.add(name);
+    show(s, name);
+  }
+  follow(s);
+}
+
+/**
  * Create the form.
  * @param {Object} options - how it works.
  * @param {Object} options.schema - the `params` of the family.
  * @param {Object} options.defaults - the defaults on the chosen device, by name.
  * @param {string} options.idPrefix - a prefix that keeps the ids of the controls unique.
  * @param {Function} options.onChange - called after any change.
- * @returns {{element: HTMLElement, values: Function, valid: Function, reset: Function}} the form, `values()` (the
- *   typed values by name), `valid()` (false and the problems shown when a value is wrong) and `reset(defaults)`
- *   (put the defaults of another device back, keeping what the person changed on purpose).
+ * @returns {{element: HTMLElement, values: Function, valid: Function, reset: Function, restore: Function}} the form,
+ *   `values()` (the typed values by name), `valid()` (false and the problems shown when a value is wrong),
+ *   `reset(defaults)` (put the defaults of another device back, keeping what the person changed on purpose) and
+ *   `restore(values)` (put the values of an earlier run back as chosen on purpose).
  */
 export function createParamForm({ schema, defaults, idPrefix, onChange }) {
   const { basic, advanced } = splitParams(schema);
@@ -178,5 +201,6 @@ export function createParamForm({ schema, defaults, idPrefix, onChange }) {
     values: () => currentValues(s),
     valid: () => valid(s),
     reset: (next) => reset(s, next),
+    restore: (values) => restore(s, values),
   };
 }

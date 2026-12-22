@@ -482,6 +482,8 @@ function setDevice(s, next) {
  * @param {Function} options.onChange - called with no argument after the choice changed.
  * @param {Object<string, string>} [options.query] - the query of the address (`family`, `network`, `size`): the
  *   choice to start from when it can be used.
+ * @param {Object} [options.params] - the parameters the person chose in the earlier run of the network the query
+ *   names, put back in its form.
  * @param {Function} [options.onPlace] - called with `{group, network, size}` after every change, to keep the choice in
  *   the address.
  * @param {Function} [options.onInstalled] - called when the installation of a family that was not installed ended.
@@ -490,12 +492,15 @@ function setDevice(s, next) {
  *   picker; `choice()` gives `{family, variant, params, defaults}`; `valid()` checks the parameters; `setDevice(kind)`
  *   moves the defaults to another kind of device; `family()` is the family chosen (or null when none can be used).
  */
-export function createModelPicker({ type, families, state, kind, onChange, query = {}, onPlace = () => undefined, onInstalled = () => undefined, signal }) {
+export function createModelPicker({ type, families, state, kind, onChange, query = {}, params = {}, onPlace = () => undefined, onInstalled = () => undefined, signal }) {
   const s = createState({ type, families, state, kind, onChange, query, onPlace, onInstalled, signal });
   choose(s, s.family?.id ?? null, true, false, false);
   if (s.family && s.asked.size && s.family.id === s.asked.network) {
     s.variant = s.asked.size;
     choose(s, s.family.id, false, false, false);
+  }
+  if (s.form && s.family && s.family.id === s.asked.network) {
+    s.form.restore(params);  // the parameters of the earlier run of this network, never from the address
   }
   s.placing = true;  // the address follows the choice once the person changes it, not at the first drawing
   return {
