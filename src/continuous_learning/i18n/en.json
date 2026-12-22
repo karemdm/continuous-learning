@@ -2564,7 +2564,7 @@
   "ui.activity.running.other": "{count} running or waiting",
   "ui.activity.none": "Nothing is running.",
   "ui.activity.filter.all": "All",
-  "ui.activity.filter.active": "Running",
+  "ui.activity.filter.active": "Running and waiting",
   "ui.activity.filter.done": "Done",
   "ui.activity.filter.failed": "Failed or canceled",
   "ui.activity.filter.versions": "Versions",

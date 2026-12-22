@@ -291,12 +291,13 @@ function timeLeft(job) {
 }
 
 /**
- * Build the row of a job that is running or waiting in the panel: the row of the page, the share done as a bar, the
- * time left and Cancel.
+ * Build the row of a job that is running or waiting, in the panel and on the Activity page: the row of the page,
+ * the share done as a bar, the time left and Cancel.
  * @param {Object} job - the job of the API.
+ * @param {Function} [afterCancel] - called once the queue was read again after Cancel (the page draws its list again).
  * @returns {HTMLElement} the list item.
  */
-export function liveRow(job) {
+export function liveRow(job, afterCancel = () => undefined) {
   const row = jobRow(job);
   const { done, total } = job.progress ?? {};
   const left = timeLeft(job);
@@ -308,18 +309,20 @@ export function liveRow(job) {
   }
   const asked = Boolean(job.cancel_requested);
   const text = t(asked ? "ui.activity.cancelling" : "ui.activity.cancel");
-  row.append(el("button", { type: "button", class: "btn btn-ghost btn-sm activity-cancel", text, disabled: asked, onclick: () => cancelAndRefresh(job) }));
+  row.append(el("button", { type: "button", class: "btn btn-ghost btn-sm activity-cancel", text, disabled: asked, onclick: () => cancelAndRefresh(job, afterCancel) }));
   return row;
 }
 
 /**
  * Ask the queue to cancel a job and read it again.
  * @param {{id: string}} job - the job of the API.
+ * @param {Function} afterCancel - called when the queue was read again.
  * @returns {Promise<void>} resolves when the queue was read again.
  */
-async function cancelAndRefresh(job) {
+async function cancelAndRefresh(job, afterCancel) {
   await quietly(cancelJob(job.id));
   await refreshActivity();
+  afterCancel();
 }
 
 /**

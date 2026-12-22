@@ -143,3 +143,40 @@ def test_versions_ask_for_a_project_then_list_its_history():
     assert shown["without"] == ["Pick a project"]
     assert len(shown["rows"]) == 1 and shown["rows"][0].startswith("m1 made")
     assert shown["href"] == "#/activity?show=versions&project=p0002"
+
+
+@needs_node
+def test_running_and_waiting_jobs_have_a_bar_and_cancel_on_the_page_and_ended_ones_do_not():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const live = [
+          { id: "j1", kind: "ml_train", project: "p0002", state: "running", params: {}, progress: { done: 3, total: 10 } },
+          { id: "j2", kind: "ml_train", project: "p0002", state: "queued", params: {} },
+        ];
+        const ended = { id: "j3", kind: "ml_train", project: "p0002", state: "done", params: {} };
+        const posted = [];
+        const answer = globalThis.fetch;
+        globalThis.fetch = async (path, init = {}) => {
+          if (init.method === "POST") posted.push(String(path));
+          return String(path).startsWith("/api/jobs?")
+            ? { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ jobs: [...live, ended], total: 3 }) }
+            : answer(path, init);
+        };
+        for (const id of ["activity-button", "activity-count", "activity-list", "activity-panel"]) {
+          const node = document.createElement("div");
+          node.setAttribute("id", id);
+          document.body.append(node);
+        }
+        mod.showActivityPage(root);
+        await settle();
+        const items = $("activity-page-list").children;
+        const parts = items.map((row) => [row.querySelectorAll("progress").length, row.querySelectorAll(".activity-cancel").length]);
+        items[0].querySelector(".activity-cancel").click();
+        await settle();
+        return { parts, posted };
+        """,
+    )
+    assert shown["parts"] == [[1, 1], [0, 1], [0, 0]]  # a bar only for a running job with a total
+    assert shown["posted"] == ["/api/jobs/j1/cancel"]

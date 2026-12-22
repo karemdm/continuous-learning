@@ -1,7 +1,8 @@
 /**
  * The Activity page (`#/activity`): every job of the queue and its history, a page at a time, with the chips of the
  * top-bar panel (All, Running, Done, Failed or canceled, Versions) and a project filter. The rows are the ones of the
- * panel (`shell/activity.js`): what and which step, the project, the state and time, and a link to where each job shows.
+ * panel (`shell/activity.js`): what and which step, the project, the state and time, and a link to where each job shows;
+ * a job that runs or waits also has its progress bar, the time left and Cancel, as in the panel.
  *
  * The jobs come from `GET /api/jobs` with `limit`, `offset`, `state` and `project`, so a long history is read one page
  * at a time; the page is read again every few seconds while it is visible. The chip Versions lists the history of the
@@ -11,7 +12,7 @@
  */
 
 import { eventRow } from "../shell/activity-versions.js";
-import { FILTERS, FILTER_TEXTS, jobRow, rememberNames } from "../shell/activity.js";
+import { ACTIVE, FILTERS, FILTER_TEXTS, jobRow, liveRow, rememberNames } from "../shell/activity.js";
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
@@ -131,7 +132,7 @@ async function drawJobs(s, quiet) {
   if (asked !== choiceHref(s.choice) || !s.list.isConnected) {
     return;  // the person chose something else meanwhile
   }
-  s.list.replaceChildren(...answer.jobs.map(jobRow));
+  s.list.replaceChildren(...answer.jobs.map((job) => (ACTIVE.includes(job.state) ? liveRow(job, () => drawJobs(s, true)) : jobRow(job))));
   if (answer.jobs.length === 0) showMessage(s, s.choice.show === "all" && !s.choice.project ? "ui.activity.none" : "ui.activity.none_here");
   drawPager(s, answer.jobs.length, answer.total ?? answer.jobs.length);
 }

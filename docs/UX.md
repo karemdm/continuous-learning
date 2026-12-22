@@ -118,7 +118,8 @@ beats and shows a count while the queue has running or waiting work and lists th
 ("Training the model · Predicting the images"), the project in its own column and the percentage of that step
 (none while the step has no size, as when the server measures or writes a version). The label may wrap; a job that
 names no step, or one the app has no word for, shows only what it does. It reads the queue every few seconds while the
-page is visible.
+page is visible. A job that runs or waits has its progress bar, the time left and **Cancel** on the Activity page too, and
+the chip that lists them is named "Running and waiting" like the panel.
 
 **Phones** (under 768 px): a **bottom bar** with Overview, Data, Label, Models and **More** (Evaluate, Settings, Projects
 and App settings); outside a project it shows Projects and App settings. Targets are 44 px and the page has no

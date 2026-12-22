@@ -2564,7 +2564,7 @@
   "ui.activity.running.other": "{count} em andamento ou na fila",
   "ui.activity.none": "Nada em andamento.",
   "ui.activity.filter.all": "Todos",
-  "ui.activity.filter.active": "Em execução",
+  "ui.activity.filter.active": "Em andamento e na fila",
   "ui.activity.filter.done": "Concluídos",
   "ui.activity.filter.failed": "Com falha ou cancelados",
   "ui.activity.filter.versions": "Versões",

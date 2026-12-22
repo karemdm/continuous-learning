@@ -211,9 +211,10 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .activity-project-pick { display: grid; gap: var(--space-1); min-inline-size: min(18rem, 100%); }
 .activity-page-card { padding: 0; overflow: hidden; }
 .activity-page-list { max-block-size: none; overflow: visible; }
-.activity-page-list .activity-row { grid-template-columns: minmax(0, 1fr) minmax(8rem, 16rem) minmax(6rem, 9rem); padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--border); }
+.activity-page-list .activity-row { grid-template-columns: minmax(0, 1fr) minmax(8rem, 16rem) minmax(6rem, 9rem) 6.5rem; padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--border); }
 .activity-page-list .activity-row:last-child { border-block-end: 0; }
 .activity-page-list .activity-project { max-inline-size: none; }
+.activity-page-list .activity-cancel { grid-column: 4; justify-self: end; align-self: center; }
 .activity-page-list .menu-empty { padding: var(--space-5) var(--space-4); }
 .activity-page-card > .pager { padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border); }
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
@@ -280,6 +281,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   .app-menu-panel { position: fixed; inset-block-start: 52px; inset-inline: var(--space-2); inline-size: auto; max-inline-size: none; }
   .activity-page-list .activity-row { grid-template-columns: minmax(0, 1fr) auto; }
   .activity-page-list .activity-project { grid-column: 1; grid-row: 2; }
+  .activity-page-list .activity-cancel { grid-column: 2; grid-row: 2; }
   .activity-project-pick { inline-size: 100%; }
   .activity-panel { position: fixed; inset-block-start: 52px; inset-inline: var(--space-2); inline-size: auto; max-inline-size: none; }
   .toasts { inset-block-end: 4.5rem; }
