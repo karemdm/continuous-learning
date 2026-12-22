@@ -1,0 +1,1 @@
+- Install on a CUDA machine no longer leaves a CPU-only torch in the ML environment: torch and torchvision are installed first from the torch index alone, then the rest from the default index.
