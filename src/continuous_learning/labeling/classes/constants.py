@@ -2,7 +2,8 @@
 
 from typing import Literal
 
-from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION, DETECTION, SEGMENTATION
+from continuous_learning.projects.project_models import CLASSIFICATION
+from continuous_learning.projects.type_specs import types_with_label
 
 FORMAT_VERSION = 2
 LEGACY_VERSION = 1  # a file with only the classification block (what the released versions write)
@@ -11,13 +12,13 @@ LABELS_FOLDER = "labels"
 TYPES_KEY = "types"  # the blocks of the annotation types other than classification
 # Annotation types whose label is the class of the whole image: only they take a class (set, bulk, import,
 # suggestion).
-IMAGE_CLASS_TYPES: frozenset[str] = frozenset({CLASSIFICATION, ANOMALY})
+IMAGE_CLASS_TYPES: frozenset[str] = types_with_label("class")
 # Annotation types a classifier learns (the class of the whole image, trained with the class examples).
 CLASSIFIER_TYPES: frozenset[str] = frozenset({CLASSIFICATION})
 # Annotation types whose label is a set of boxes: only they take boxes, ``complete`` and ``absent``.
-BOX_TYPES: frozenset[str] = frozenset({DETECTION})
+BOX_TYPES: frozenset[str] = types_with_label("boxes")
 # Annotation types whose label is a set of polygons and masks, with ``complete`` and ``absent``.
-SHAPE_TYPES: frozenset[str] = frozenset({SEGMENTATION})
+SHAPE_TYPES: frozenset[str] = types_with_label("shapes")
 # Annotation types whose label is a set of objects: they have the states of boxes (``box_status``).
 OBJECT_TYPES: frozenset[str] = BOX_TYPES | SHAPE_TYPES
 HUMAN = "human"
