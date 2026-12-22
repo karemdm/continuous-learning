@@ -132,13 +132,14 @@ def find_copy(root: Path, copy_id: str) -> TrashedProject:
     raise TrashCopyNotFound(copy_id)
 
 
-def restore(root: Path, images: Images, copy_id: str) -> JsonObject:
+def restore(root: Path, images: Images, copy_id: str, name: str | None = None) -> JsonObject:
     """Put a deleted project back in the list, under its own id.
 
     Args:
         root: the workspace.
         images: the image store.
         copy_id: the copy.
+        name: the name to restore it under, or None for the name it had.
 
     Returns:
         ``{"id": project id, "name": name}``.
@@ -146,11 +147,13 @@ def restore(root: Path, images: Images, copy_id: str) -> JsonObject:
     Raises:
         TrashCopyNotFound: if the trash holds no such copy.
         ProjectInList: if a project with the id is in the list again.
-        NameTaken: if another project took its name meanwhile.
+        NameEmpty: if ``name`` is empty.
+        NameTooLong: if ``name`` is too long.
+        NameTaken: if another project has the name (its own, or ``name``).
     """
     item = find_copy(root, copy_id)
-    name = images.projects.restore(root / TRASH_FOLDER / item.id, item.project_id)
-    return {"id": item.project_id, "name": name}
+    kept = images.projects.restore(root / TRASH_FOLDER / item.id, item.project_id, name)
+    return {"id": item.project_id, "name": kept}
 
 
 def delete_copy(scheduler: Scheduler, root: Path, images: Images, copy_id: str) -> None:

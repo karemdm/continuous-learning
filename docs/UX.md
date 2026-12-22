@@ -280,7 +280,7 @@ job moves its images to the project trash like the selection bar does (they can 
 and suggestions; the dialog and its button say how many go to the trash). A
 **job** delete adds that the later jobs move up by one number. A **project** delete (Projects row menu and Settings
 danger zone) keeps its button off until the person types the name of the project, and says the project goes to the trash
-of App settings (the `trash` folder of the workspace), where it can be restored (its files stay in the store). An option, off by default, deletes the trash copy
+of App settings (the `trash` folder of the workspace), where it can be restored (its files stay in the store; when another project has its name by then, Restore asks for a new name, proposing "Name (2)", and restores it under that one). An option, off by default, deletes the trash copy
 instead, together with the project's embeddings and thumbnails and the downloaded weights that no remaining version uses; it is refused while a job of the queue runs. While a job of the
 queue (an import, learning, a training, a prediction) uses the project, the dialog opens with the reason
 in words ("a training is running", never a job id) and the button off, before anything is asked or sent, and nothing

@@ -57,3 +57,15 @@ def test_a_restore_into_a_taken_name_is_a_conflict(client):
     copy = client.get("/api/trash").json()["projects"][0]["id"]
     answer = client.post(f"/api/trash/{copy}/restore")
     assert answer.status_code == 409 and answer.json()["code"] == "name_taken"
+
+
+def test_a_restore_can_name_the_project_when_its_name_is_taken(client):
+    first = client.post("/api/projects", json={"name": "Same"}).json()["id"]
+    client.delete(f"/api/projects/{first}")
+    client.post("/api/projects", json={"name": "Same"})
+    copy = client.get("/api/trash").json()["projects"][0]["id"]
+    assert client.post(f"/api/trash/{copy}/restore", json={"name": "same"}).json()["code"] == "name_taken"
+    assert client.post(f"/api/trash/{copy}/restore", json={"name": " "}).json()["code"] == "name_empty"
+    restored = client.post(f"/api/trash/{copy}/restore", json={"name": "Same (2)"})
+    assert restored.status_code == 200 and restored.json() == {"id": first, "name": "Same (2)"}
+    assert client.get(f"/api/projects/{first}").json()["name"] == "Same (2)"

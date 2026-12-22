@@ -18,7 +18,7 @@ class FakeTransport:
         self.calls = []
 
     def call(self, method, path, body=None):
-        self.calls.append((method, path))
+        self.calls.append((method, path, body))
         return self.answer
 
 
@@ -31,11 +31,13 @@ def test_each_action_asks_its_route():
     restore_copy(transport, build_parser().parse_args(["trash", "restore", COPY]))
     purge_copy(transport, build_parser().parse_args(["trash", "purge", COPY]))
     purge_copy(transport, build_parser().parse_args(["trash", "purge", "--all"]))
+    restore_copy(transport, build_parser().parse_args(["trash", "restore", COPY, "--name", "Flowers (2)"]))
     assert transport.calls == [
-        ("GET", "/api/trash"),
-        ("POST", f"/api/trash/{COPY}/restore"),
-        ("DELETE", f"/api/trash/{COPY}"),
-        ("POST", "/api/storage/trash/clear"),
+        ("GET", "/api/trash", None),
+        ("POST", f"/api/trash/{COPY}/restore", {}),
+        ("DELETE", f"/api/trash/{COPY}", None),
+        ("POST", "/api/storage/trash/clear", {}),
+        ("POST", f"/api/trash/{COPY}/restore", {"name": "Flowers (2)"}),
     ]
 
 

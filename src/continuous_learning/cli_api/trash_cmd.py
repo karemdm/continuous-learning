@@ -27,9 +27,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "restore",
         parents=[common_options()],
         help="put a deleted project back in the list",
-        description="Put a deleted project back in the list, under its own id.",
+        description="Put a deleted project back in the list, under its own id and name. When another project"
+        " has the name now, restore it under another one with --name.",
     )
     restore.add_argument("copy", metavar="ID", help="the id given by 'trash list'")
+    restore.add_argument("--name", help="restore the project under this name instead of its own")
     purge = actions.add_parser(
         "purge",
         parents=[common_options()],
@@ -60,12 +62,13 @@ def restore_copy(transport: Transport, args: argparse.Namespace) -> object:
 
     Args:
         transport: the connection to the API.
-        args: the parsed options (``copy``).
+        args: the parsed options (``copy``, ``name``).
 
     Returns:
         The answer of ``POST /api/trash/{copy}/restore``.
     """
-    return transport.call("POST", f"/api/trash/{quote(args.copy, safe='')}/restore", {})
+    body = {} if args.name is None else {"name": args.name}
+    return transport.call("POST", f"/api/trash/{quote(args.copy, safe='')}/restore", body)
 
 
 def purge_copy(transport: Transport, args: argparse.Namespace) -> object:

@@ -30,3 +30,16 @@ def test_a_new_name_is_refused_when_another_project_has_it_ignoring_case():
     assert taken == {"code": "name_taken", "params": {"name": "AÇÃO"}}
     assert free is None
     assert empty["code"] == "name_empty"
+
+
+@needs_node
+def test_a_proposed_name_is_the_next_free_number_and_fits_the_limit():
+    expression = (
+        '(() => { const taken = new Set([nameKey("Parts"), nameKey("parts (2)")]);'
+        ' return [suggestName("Parts", taken), suggestName("Other", taken),'
+        ' suggestName("x".repeat(80), new Set())]; })()'
+    )
+    numbered, other, long = node_json(("shell", "field-rules.js"), "suggestName, nameKey", expression)
+    assert numbered == "Parts (3)"
+    assert other == "Other (2)"
+    assert len(long) == 80 and long.endswith(" (2)")

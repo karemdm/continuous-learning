@@ -131,6 +131,19 @@ def test_a_project_restored_from_the_trash_is_read_again_with_the_same_stamp(pro
     assert projects.get(project.id).name == "New"
 
 
+def test_a_project_can_be_restored_under_a_new_name_only_when_the_name_is_free(projects):
+    first = projects.create("Same")
+    target = projects.delete(first.id)
+    projects.create("Same")
+    with pytest.raises(NameTaken):
+        projects.restore(target, first.id)
+    with pytest.raises(NameTaken):
+        projects.restore(target, first.id, "same")
+    assert projects.restore(target, first.id, "  Same (2) ") == "Same (2)"
+    assert projects.get(first.id).name == "Same (2)"
+    assert target.exists() is False
+
+
 def test_get_and_update_of_a_missing_project(projects):
     with pytest.raises(ProjectNotFound) as caught:
         projects.get("p0042")
