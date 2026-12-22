@@ -35,6 +35,12 @@
 - The core never imports torch; ML code lives in workers that do not import the server package.
 - No network and no model download in tests; real-model tests are marked and opt-in.
 - No secrets in code, logs or cards.
+- **Browser tests** (`tests/e2e`, marker `e2e`) drive the interface in Chromium against a real server on a free
+  port with a temporary data folder; they download and train no model. They skip when Playwright or its browser is
+  missing. To run them: `pip install -e ".[dev,e2e]" -c constraints.txt`, `playwright install chromium`, then
+  `pytest tests/e2e -p no:xdist`. `CL_REQUIRE_E2E=1` makes a missing browser fail instead of skip (CI does),
+  `CL_E2E_BASE=http://127.0.0.1:<port>` reuses a server you started, and a failed test leaves a screenshot in
+  `e2e-artifacts/`. CI runs them in their own job (`browser tests`), next to the tests job.
 
 ## Code layout
 
