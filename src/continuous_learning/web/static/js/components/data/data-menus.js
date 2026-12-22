@@ -66,7 +66,7 @@ export function dismissExport(s, jobId) {
  * @returns {Object} the menu item.
  */
 function exportItem(s, label, layout) {
-  return { label: t(label), icon: "download", onSelect: () => openExport(s, layout) };
+  return { label: t(label), icon: "download", onSelect: () => openExport(s, layout, s.grid?.selectedIds() ?? []) };
 }
 
 /**
