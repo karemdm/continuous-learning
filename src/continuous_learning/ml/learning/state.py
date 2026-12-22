@@ -8,7 +8,7 @@ from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.embeddings.heads import MIN_CLASSES, MIN_PER_CLASS
 from continuous_learning.ml.versions.models import list_cards
-from continuous_learning.projects.project_models import require_type
+from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 
 IMAGES_UNIT = "images"  # an example of classification is an image
 BOXES_UNIT = "boxes"  # an example of detection is a box
@@ -69,18 +69,24 @@ def learn_state(images: Images, labels: Labels, project_id: str, annotation_type
     project = images.projects.get(project_id)
     require_type(project, annotation_type)
     ensure_classifier_type(annotation_type)
-    support = labels.support(project_id, annotation_type=annotation_type)
-    counts = Counter(support.values())
+    if project.multi_label and annotation_type == CLASSIFICATION:  # an image counts for each class of its set
+        sets = labels.support_sets(project_id, annotation_type=annotation_type)
+        support = len(sets)
+        counts = Counter(class_id for classes in sets.values() for class_id in classes)
+    else:
+        single = labels.support(project_id, annotation_type=annotation_type)
+        support = len(single)
+        counts = Counter(single.values())
     per_class = {item.id: counts.get(item.id, 0) for item in project.classes_of(annotation_type)}
     ready = sum(1 for count in per_class.values() if count >= MIN_PER_CLASS)
     cards = list_cards(images.projects.path_of(project_id), annotation_type)
     last = cards[-1] if cards else None
     learned = 0 if last is None else int(last["support"]["n"])
     return LearnState(
-        support=len(support),
+        support=support,
         per_class=per_class,
         classes_ready=ready,
         can_learn=ready >= MIN_CLASSES,
         latest=None if last is None else int(last["number"]),
-        new_since_last=0 if last is None else max(0, len(support) - learned),
+        new_since_last=0 if last is None else max(0, support - learned),
     )
