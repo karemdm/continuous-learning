@@ -20,7 +20,7 @@ from continuous_learning.ml.catalog.extras import (
 )
 
 PYPROJECT = Path(__file__).parents[4] / "pyproject.toml"
-NOT_INSTALLABLE = {"dev"}  # for contributors, never installed from the interface
+NOT_INSTALLABLE = {"dev", "e2e"}  # for contributors, never installed from the interface
 
 
 def pyproject():
