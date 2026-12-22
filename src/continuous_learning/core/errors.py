@@ -328,6 +328,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "invalid_workspace",
         "workspace_in_use",
         "port_in_use",
+        "app_already_running",
         "server_not_listening",
         "server_other_workspace",
         "server_not_running",

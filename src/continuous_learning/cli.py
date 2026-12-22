@@ -25,10 +25,10 @@ from continuous_learning.cli_api import (
     versions_cmd,
 )
 from continuous_learning.cli_api.runner import home_option, port_option
-from continuous_learning.cli_api.transport import build_app
+from continuous_learning.cli_api.transport import build_app, health_of
 from continuous_learning.core.config import DEFAULT_HOST, ENV_CONTAINER, ENV_HOME, TRUE_TEXTS, load_settings
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_projects import PortInUse
+from continuous_learning.core.errors_projects import AppAlreadyRunning, PortInUse
 from continuous_learning.core.logs import LEVELS, setup_logging
 from continuous_learning.core.ports import port_in_use
 from continuous_learning.core.storage import JsonObject
@@ -174,7 +174,10 @@ def serve(
     if log_level is not None:
         settings = replace(settings, log_level=log_level)
     if port_in_use(bind, settings.port):  # before the workspace: a refused start creates nothing
-        print(PortInUse(settings.port).translate(settings.language), file=sys.stderr)
+        taken: AppError = PortInUse(settings.port)
+        if health_of(settings) is not None:  # not another program: this app, already open there
+            taken = AppAlreadyRunning(settings.port, f"http://{settings.host}:{settings.port}")
+        print(taken.translate(settings.language), file=sys.stderr)
         return 1
     try:
         Workspace.open(settings.workspace).close()  # fail early with a friendly text if it is in use

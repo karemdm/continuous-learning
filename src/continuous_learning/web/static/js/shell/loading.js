@@ -72,7 +72,7 @@ function shapeBody(shape) {
  * @returns {HTMLElement} the placeholder; its status is read once as "Loading".
  */
 function loadingSkeleton(shape) {
-  return el("div", { class: "models-skeleton", role: "status" }, el("span", { class: "sr-only", text: t("ui.loading") }), ...shapeBody(shape));
+  return el("div", { class: "models-skeleton", role: "status" }, el("p", { class: "muted skeleton-label", text: t("ui.loading") }), ...shapeBody(shape));
 }
 
 /**

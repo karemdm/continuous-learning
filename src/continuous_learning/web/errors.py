@@ -121,6 +121,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "mask_too_large": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
     "workspace_in_use": HTTPStatus.CONFLICT,
     "port_in_use": HTTPStatus.CONFLICT,
+    "app_already_running": HTTPStatus.CONFLICT,
     "invalid_request": HTTPStatus.UNPROCESSABLE_ENTITY,
     "name_empty": HTTPStatus.UNPROCESSABLE_ENTITY,
     "name_too_long": HTTPStatus.UNPROCESSABLE_ENTITY,

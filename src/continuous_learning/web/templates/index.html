@@ -3,7 +3,10 @@
 {#- The views of the shell. main.js copies the one that matches the address (#/projects, #/p/<id>/data, ...) into
     #view. Texts are written in the language of the request and re-translated by i18n.js. -#}
 {% block content %}
-<div id="view"></div>
+<div id="view">
+  {#- shown until main.js draws the page (after a moment, so a quick start does not flash it) -#}
+  <p class="muted boot-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
+</div>
 
 <template id="view-projects">
   <header class="page-head page-head-actions">

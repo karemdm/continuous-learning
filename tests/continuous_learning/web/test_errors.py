@@ -77,6 +77,7 @@ def test_every_mapped_code_is_a_registered_code():
         ("invalid_provenance", 422),
         ("workspace_in_use", 409),
         ("port_in_use", 409),
+        ("app_already_running", 409),
         ("name_empty", 422),
         ("name_too_long", 422),
         ("invalid_color", 422),
