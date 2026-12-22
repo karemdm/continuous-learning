@@ -145,7 +145,7 @@ def test_the_label_screen_wires_show_where_and_the_defect_region_to_its_layers_r
     assert 'pageKey("label.region")' in screen and "hasVersion: () => s.loadedModel !== null," in screen
     assert ".canvas-layer .anomaly-region" in read_label_css()
     assert (
-        'setScreenVariant(s.project.id, "label", s.project.type === ANOMALY ? "label_anomaly" : null)'
+        'setScreenVariant(s.project.id, "label", s.project.type === ANOMALY ? "label_anomaly" : s.multi'
         in screen
     )
     assert '{ id: "region", icon: "eye", label: "ui.anomaly.region.label"' in screen
