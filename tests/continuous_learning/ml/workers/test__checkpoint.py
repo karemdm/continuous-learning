@@ -19,6 +19,14 @@ def test_a_training_without_pytorch_parts_writes_nothing_and_starts_at_the_first
     assert resumable.restore(Session("j1", io.StringIO()))["epoch"] == 0
 
 
+def test_the_seconds_of_a_training_that_goes_on_add_those_before_the_stop(tmp_path, monkeypatch):
+    clock = iter([100.0, 107.5])
+    monkeypatch.setattr("continuous_learning.ml.workers._checkpoint.time.monotonic", lambda: next(clock))
+    resumable = Resumable(tmp_path)
+    resumable.carried = 12.5  # what the checkpoint of the stopped run held
+    assert resumable.seconds() == 20.0  # the whole training, as an uninterrupted run reports it
+
+
 def network():
     torch = pytest.importorskip("torch")
     torch.manual_seed(0)
