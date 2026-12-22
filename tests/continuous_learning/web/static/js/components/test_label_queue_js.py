@@ -51,6 +51,38 @@ def test_changing_image_keeps_a_polygon_being_drawn():
     assert shown == {"kept": [False, False, 0], "clicked": 0, "moved": [True, 1]}
 
 
+@needs_node
+def test_a_reload_reads_the_list_only_once_the_labels_sent_are_saved():
+    """#2846: Labeled opened right after labelling read the list before the last saves landed."""
+    shown = dom_run(
+        MODULE,
+        """
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          asked.push(String(url));
+          return { ok: true, status: 200, json: async () => ({ items: [], total: 0 }), headers: new Headers() };
+        };
+        let saved;
+        const saving = new Promise((done) => { saved = done; });
+        const queue = mod.createLabelQueue({ projectId: "p1", signal: new AbortController().signal, classes: [], onSelect() {}, onChange() {}, settle: () => saving });
+        document.body.append(queue.element);
+        const reading = queue.reload({ kind: "labeled", classIds: [] });
+        await new Promise((done) => setTimeout(done, 20));
+        const early = asked.length;
+        saved();
+        await reading;
+        return { early, after: asked.length };
+        """,
+    )
+    assert shown == {"early": 0, "after": 1}
+
+
+def test_the_label_screen_reloads_its_list_after_its_writes():
+    # the wiring inside the whole Label screen, which does not run in Node
+    init = read_static("js", "components", "label", "label-init.js")
+    assert "settle: () => s.session.settled()," in init
+
+
 def test_the_screen_of_shapes_asks_before_it_leaves_a_polygon_being_drawn():
     # the wiring inside the whole screen of boxes and shapes, which does not run in Node
     nav = read_static("js", "components", "boxes", "box-nav.js")

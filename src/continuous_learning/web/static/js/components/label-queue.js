@@ -46,14 +46,17 @@ const NEAR_START_PX = 400;
  *   in a segmentation type).
  * @param {Function|null} [options.adapt] - called with each image read, before it is drawn (the Label screen of a
  *   project with several classes per image gives an image marked "none of these" its label there).
+ * @param {Function} [options.settle] - resolves when the labels already sent are saved; a reload waits for it, so a
+ *   list opened right after labelling (Labeled) has every image just labelled.
  * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `goTo`, `current`, `index`, `itemAt`, `indexOfId`,
  *   `setLabel`, `update`, `remove`, `restore`, `setBoxes`, `setClasses`, `setScope`, `reveal`, `focus`, `refresh`,
  *   `state`, `filter` and `loadMore`.
  */
-export function createLabelQueue({ projectId, signal, classes, onSelect, onChange, scope = {}, canLeave = () => true, words = t, adapt = null }) {
+export function createLabelQueue({ projectId, signal, classes, onSelect, onChange, scope = {}, canLeave = () => true, words = t, adapt = null, settle = () => Promise.resolve() }) {
   const s = createState(projectId, signal, classes, onSelect, onChange, scope);
   s.canLeave = canLeave;
   s.adapt = adapt;
+  s.settle = settle;
   s.words = words;
   const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && loadMore(s), { root: s.list, rootMargin: "400px" });
   observer.observe(s.sentinel);
@@ -507,12 +510,13 @@ async function findAgain(s, keep) {
  *   old rows and the selection stay as they were).
  */
 async function reload(s, next, keep) {
+  s.list.setAttribute("aria-busy", "true");
+  await s.settle();  // the labels sent before are saved first: the list read has them
   const offset = keep ? rowOffset(s) : null;
   const old = keep ? [...s.list.children].filter((child) => child !== s.sentinel) : [];
   const before = { items: s.items, start: s.start, total: s.total, current: s.current, filter: s.filter };
   s.generation += 1;
   Object.assign(s, { filter: next, items: [], start: 0, around: keep?.id || null, total: 0, current: -1, loading: false, failed: false, swapping: old.length > 0 });
-  s.list.setAttribute("aria-busy", "true");
   if (!s.swapping) {
     s.list.replaceChildren(s.sentinel);
   }

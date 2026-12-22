@@ -95,16 +95,25 @@ def wait_for_job(client: httpx.Client, job_id: str) -> None:
     raise AssertionError("the job did not end")
 
 
+LEFT = "data-e2e-left"  # marks the page on screen before ``go``, so the wait is for the page drawn after it
+
+
 def go(page, server: ServerInfo, route: str) -> None:
-    """Open an address of the interface and wait for the shell.
+    """Open an address of the interface and wait for the page it draws.
+
+    An address that differs only after ``#`` from the one on screen is a navigation in the same document:
+    ``goto`` returns before the router has drawn the new page, and the elements of the page before it (the
+    image of Label) could still be found, so a key pressed then reaches a screen that is already closed. The
+    page on screen is marked first and the wait is for a page without the mark.
 
     Args:
         page: the browser page.
         server: where the application listens.
         route: the part after ``#`` (for example ``/p/p0001/label``).
     """
+    page.evaluate(f"() => document.querySelector('#view .view-page')?.setAttribute('{LEFT}', '')")
     page.goto(f"{server.base}/#{route}")
-    page.locator("#view").wait_for()
+    page.locator(f"#view .view-page:not([{LEFT}])").first.wait_for(state="attached")
 
 
 def choose_type(page, annotation_type: str) -> None:

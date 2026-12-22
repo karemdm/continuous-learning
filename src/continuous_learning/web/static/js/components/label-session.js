@@ -495,6 +495,17 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
      */
     changes: () => state.changes,
     /**
+     * Wait for the writes queued so far, and those queued while waiting.
+     * @returns {Promise<void>} resolves when none is left.
+     */
+    async settled() {
+      let tail;
+      do {
+        tail = state.tail;
+        await tail;
+      } while (tail !== state.tail);
+    },
+    /**
      * Forget the rejections of a class on an image (Info > Rejected), or give them back.
      * @param {string} imageId - the image id.
      * @param {string} classId - the class.

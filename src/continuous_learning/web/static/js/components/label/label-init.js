@@ -358,6 +358,7 @@ export function buildQueue(s) {
     onSelect: (...args) => showImageAndPlace(s, ...args),
     onChange: () => paintQueue(s),
     adapt: queueAdapter(s),
+    settle: () => s.session.settled(),
   });
   q(s, "#label-queue").append(s.queue.element);
   s.legend = createProvenanceLegend();
