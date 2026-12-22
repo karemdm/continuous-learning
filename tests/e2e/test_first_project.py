@@ -6,8 +6,8 @@ import uuid
 import pytest
 from tests.e2e.helpers import (
     TYPE_LABELS,
-    TYPES,
     choose_type,
+    create_project,
     eventually,
     go,
     image_name,
@@ -17,18 +17,6 @@ from tests.e2e.helpers import (
 )
 
 pytestmark = pytest.mark.e2e
-
-
-def create_project(page, server, name):
-    go(page, server, "/projects")
-    page.get_by_role("button", name="Create my first project").or_(
-        page.get_by_role("button", name="New project")
-    ).first.click()
-    page.fill("#np-name", name)
-    for annotation_type in TYPES:
-        page.locator(f"input[name=np-type][value={annotation_type}]").check()
-    page.get_by_role("button", name="Create project").click()
-    wait_for_hash(page, "/overview")
 
 
 def add_class(page, annotation_type, name):
