@@ -126,7 +126,7 @@ export function createFolderField(id, projectId) {
   const key = exportFolderKey(projectId);
   const input = el("input", { class: "input", id, type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(key, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": `${id}-help ${id}-error` });
   const error = el("p", { class: "field-error", id: `${id}-error`, role: "alert" });
-  const picker = createPathPicker({ input, id: `${id}-picker` });  // Browse, as the import dialogs have
+  const picker = createPathPicker({ input, id: `${id}-picker`, create: true, needsEmpty: true });
   const element = el("div", { class: "field trainset-folder-field" }, el("label", { class: "field-label", for: id, text: t("ui.export.folder.label") }), picker.row, picker.panel, error, el("p", { class: "muted", id: `${id}-help`, text: t("ui.export.folder.help") }));
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {

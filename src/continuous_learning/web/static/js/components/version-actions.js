@@ -296,7 +296,7 @@ async function installAndExport(state, button) {
  */
 export function openModelExport(ctx, number) {
   const folder = el("input", { class: "input", id: "model-export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(FOLDER_KEY, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "model-export-help model-export-error" });
-  const picker = createPathPicker({ input: folder, id: "model-export-picker" });  // Browse, as the other folder fields
+  const picker = createPathPicker({ input: folder, id: "model-export-picker", create: true, needsEmpty: true });
   const error = el("p", { class: "field-error", id: "model-export-error", role: "alert" });
   const warning = createFolderWarning();
   const status = el("p", { class: "muted", id: "model-export-status", role: "status", "aria-live": "polite" });

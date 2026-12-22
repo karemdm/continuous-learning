@@ -194,7 +194,7 @@ function createState(options) {
   s.chosen.output = shapes ? startOutput(s.chosen.layout, readSetting(OUTPUT_KEY, "instance")) : null;
   s.layoutHelpText = boxes ? FORMAT_HELP[kind] : LAYOUT_HELP;
   s.folder = el("input", { class: "input", id: "export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(exportFolderKey(project.id), ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "export-folder-help export-folder-error" });
-  s.picker = createPathPicker({ input: s.folder, id: "export-folder-picker" });  // Browse, as the import dialogs have
+  s.picker = createPathPicker({ input: s.folder, id: "export-folder-picker", create: true, needsEmpty: true });
   s.error = el("p", { class: "field-error", id: "export-folder-error", role: "alert" });
   s.masks = el("input", { type: "checkbox", id: "export-masks" });
   s.masks.checked = readSetting(MASKS_KEY, "off") === "on";

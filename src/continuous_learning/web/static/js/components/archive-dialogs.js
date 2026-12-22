@@ -102,7 +102,7 @@ function showFieldError(field, text) {
  */
 function pathField({ id, mode, texts, value }) {
   const input = el("input", { class: "input", id, type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value, placeholder: t(texts.placeholder), "aria-describedby": `${id}-help ${id}-error` });
-  const picker = createPathPicker({ input, id: `${id}-picker`, mode });
+  const picker = createPathPicker({ input, id: `${id}-picker`, mode, create: mode === "folder" });
   const error = el("p", { class: "field-error", id: `${id}-error`, role: "alert" });
   input.addEventListener("keydown", confirmOnEnter);
   input.addEventListener("input", () => showFieldError({ input, error }, ""));

@@ -78,6 +78,97 @@ def test_in_a_file_mode_the_picker_starts_at_the_folder_of_the_typed_file_and_a_
     assert shown["typed"] == ["/data//a.json"] and shown["hidden"] is True and shown["closed"] is True
 
 
+MAKER = """
+const requests = [];
+const made = new Set();
+globalThis.fetch = async (url, options = {}) => {
+  requests.push([options.method ?? "GET", String(url), options.body ?? null]);
+  if (options.method === "POST") {
+    const name = JSON.parse(options.body).name;
+    if (name === "taken") {
+      return { ok: false, status: 409, json: async () => ({ code: "folder_exists", params: {} }), headers: new Headers() };
+    }
+    made.add(`/data/${name}`);
+    return { ok: true, status: 201, json: async () => ({ path: `/data/${name}` }), headers: new Headers() };
+  }
+  const path = new URL(String(url), "http://x").searchParams.get("path");
+  const listing = { path, parent: "/", home: "/home/me", drives: [], truncated: false, entries: [], empty: made.has(path) };
+  return { ok: true, status: 200, json: async () => listing, headers: new Headers() };
+};
+const input = document.createElement("input");
+input.value = "/data";
+const picker = mod.createPathPicker({ input, id: "p", create: true, needsEmpty: true });
+document.body.append(picker.row, picker.panel);
+picker.row.querySelector("#p-browse").click();
+await tick();
+const note = () => picker.panel.querySelector("[role=status]").textContent;
+const name = picker.panel.querySelector("#p-new-name");
+const form = picker.panel.querySelector("#p-new-form");
+const press = (key) => name.dispatchEvent(Object.assign(new Event("keydown", { bubbles: true, cancelable: true }), { key }));
+"""
+
+
+@needs_node
+def test_new_folder_makes_the_folder_in_the_folder_browsed_opens_it_and_fills_the_field():
+    shown = dom_run(
+        MODULE,
+        MAKER
+        + """
+        const before = [note(), form.hidden];
+        picker.panel.querySelector("#p-new").click();
+        const opened = [form.hidden, document.activeElement === name];
+        name.value = "taken";
+        press("Enter");
+        await tick();
+        const refused = [form.hidden, picker.panel.querySelector("#p-new-error").textContent, name.getAttribute("aria-invalid")];
+        name.value = " run 1 ";
+        picker.panel.querySelector("#p-new-form .btn:not(.btn-secondary)").click();
+        await tick();
+        return { before, opened, refused, after: [form.hidden, input.value, note()], posts: requests.filter((r) => r[0] === "POST").map((r) => JSON.parse(r[2])) };
+        """,
+    )
+    assert shown["before"] == ["ui.browse.not_empty", True]
+    assert shown["opened"] == [False, True]
+    assert (
+        shown["refused"][0] is False
+        and "folder_exists" in shown["refused"][1]
+        and shown["refused"][2] == "true"
+    )
+    assert shown["after"] == [True, "/data/run 1", "ui.browse.created"]
+    assert shown["posts"] == [{"parent": "/data", "name": "taken"}, {"parent": "/data", "name": "run 1"}]
+
+
+@needs_node
+def test_escape_closes_only_the_new_folder_form_and_an_empty_name_is_not_sent():
+    shown = dom_run(
+        MODULE,
+        MAKER
+        + """
+        picker.panel.querySelector("#p-new").click();
+        press("Enter");
+        const empty = picker.panel.querySelector("#p-new-error").textContent;
+        let reached = false;
+        document.body.addEventListener("keydown", () => (reached = true));
+        press("Escape");
+        return { empty, reached, hidden: form.hidden, panel: picker.panel.hidden, posts: requests.filter((r) => r[0] === "POST").length };
+        """,
+    )
+    assert shown == {
+        "empty": "ui.browse.new_name_empty",
+        "reached": False,
+        "hidden": True,
+        "panel": False,
+        "posts": 0,
+    }
+
+
+def test_every_export_folder_field_offers_new_folder():
+    for name in ("export-dialog.js", "training-set-form.js", "version-actions.js"):
+        source = read_static("js", "components", name)
+        assert "create: true, needsEmpty: true" in source, name
+    assert 'create: mode === "folder"' in read_static("js", "components", "archive-dialogs.js")
+
+
 def test_every_path_field_of_the_import_dialogs_has_the_browse_picker():
     for name in ("folder-dialog.js", "labeled-dialog.js", "boxes/boxes-dialog-source.js"):
         source = read_static("js", "components", *name.split("/"))

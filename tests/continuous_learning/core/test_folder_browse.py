@@ -92,3 +92,11 @@ def test_without_drives_the_request_for_them_lists_the_home_folder(tree, monkeyp
 def test_list_drives_is_empty_off_windows(monkeypatch):
     monkeypatch.setattr(folder_browse.os, "name", "posix")
     assert folder_browse.list_drives() == []
+
+
+def test_a_listing_says_whether_the_folder_has_anything_in_it(tmp_path):
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "files").mkdir()
+    (tmp_path / "files" / ".hidden").write_text("x", encoding="utf-8")
+    assert browse(str(tmp_path / "empty"), home=tmp_path).empty is True
+    assert browse(str(tmp_path / "files"), home=tmp_path).empty is False

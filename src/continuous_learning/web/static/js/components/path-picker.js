@@ -4,8 +4,10 @@
  * A web page cannot read a real path, so the picker asks the server (`GET /api/browse`) to list one folder at a
  * time: it starts at the folder typed in the field (else the home folder), has an up button, a home button and,
  * on Windows, a list of drives. In folder mode the field follows the folder being browsed, so it always shows what
- * will be imported, and "Use this folder" closes the list; in a file mode (CSV, JSON, XML) a click on a file fills it. Typing a path still works: the field is the same input as before and the picker
- * only writes into it.
+ * will be used, and "Use this folder" closes the list; in a file mode (CSV, JSON, XML) a click on a file fills it.
+ * The export fields add "New folder" (`POST /api/browse/folder` makes it in the folder being browsed and the list
+ * opens it) and, when the export needs a new or empty folder, a note on a folder that already has something in
+ * it. Typing a path still works: the field is the same input as before and the picker only writes into it.
  * @module components/path-picker
  */
 
@@ -20,12 +22,14 @@ import { t } from "../shell/i18n.js";
  * @param {HTMLInputElement} options.input - the path field; the picker writes the choice into it.
  * @param {string} options.id - a unique prefix for the ids of the picker.
  * @param {string} [options.mode="folder"] - "folder" to choose a folder, or "csv", "json" or "xml" to choose a file.
+ * @param {boolean} [options.create=false] - offer "New folder" (folder mode only), for the export fields.
+ * @param {boolean} [options.needsEmpty=false] - say when the folder browsed already has something in it.
  * @returns {{row: HTMLElement, panel: HTMLElement, setMode: Function}} `row` holds the field and the Browse
  *   button (put it where the field was), `panel` is the hidden list (put it below the field), `setMode(mode)`
  *   changes what is chosen and closes the list.
  */
-export function createPathPicker({ input, id, mode = "folder" }) {
-  const s = { input, id, mode, data: null, token: 0 };
+export function createPathPicker({ input, id, mode = "folder", create = false, needsEmpty = false }) {
+  const s = { input, id, mode, create, needsEmpty, data: null, token: 0 };
   s.button = el("button", { type: "button", class: "btn btn-secondary", id: `${id}-browse`, "aria-expanded": "false", "aria-controls": `${id}-panel` }, icon("folder"), el("span", { text: t("ui.browse.button") }));
   s.where = el("p", { class: "picker-where", id: `${id}-where` });
   s.up = barButton(s, "up", "ui.browse.up", () => load(s, s.data?.parent ?? "", s.data?.parent == null && s.data?.drives.length > 0));
@@ -34,7 +38,9 @@ export function createPathPicker({ input, id, mode = "folder" }) {
   s.list = el("ul", { class: "picker-entries", role: "list", "aria-labelledby": `${id}-where` });
   s.note = el("p", { class: "muted", role: "status" });
   s.use = el("button", { type: "button", class: "btn btn-sm", text: t("ui.browse.use_folder"), onclick: () => choose(s, s.data.path) });
-  s.panel = el("div", { class: "picker-panel", id: `${id}-panel`, hidden: true }, el("div", { class: "picker-bar" }, s.up, s.home, s.drives, s.use), s.where, s.note, s.list);
+  s.make = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: `${id}-new`, "aria-expanded": "false", "aria-controls": `${id}-new-form`, hidden: !create, onclick: () => openNewFolder(s) }, icon("plus"), el("span", { text: t("ui.browse.new_folder") }));
+  s.form = newFolderForm(s);
+  s.panel = el("div", { class: "picker-panel", id: `${id}-panel`, hidden: true }, el("div", { class: "picker-bar" }, s.up, s.home, s.drives, s.make, s.use), s.form, s.where, s.note, s.list);
   s.row = el("div", { class: "input-row" }, input, s.button);
   s.button.addEventListener("click", () => toggle(s));
   return { row: s.row, panel: s.panel, setMode: (next) => setMode(s, next) };
@@ -53,6 +59,89 @@ function barButton(s, name, key, onClick) {
 }
 
 /**
+ * Build the hidden form of a new folder: its name, Create and Cancel; Enter creates, Escape closes it only.
+ * @param {Object} s - the state of the picker.
+ * @returns {HTMLElement} the form (a `div`: it sits inside the form of the dialog).
+ */
+function newFolderForm(s) {
+  s.name = el("input", { class: "input", id: `${s.id}-new-name`, type: "text", autocomplete: "off", spellcheck: "false", maxlength: "255", "aria-describedby": `${s.id}-new-error` });
+  s.nameError = el("p", { class: "field-error", id: `${s.id}-new-error`, role: "alert" });
+  s.name.addEventListener("keydown", (event) => newFolderKey(s, event));
+  const create = el("button", { type: "button", class: "btn btn-sm", text: t("ui.browse.create"), onclick: () => makeFolder(s) });
+  const cancel = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.browse.cancel"), onclick: () => closeNewFolder(s, true) });
+  return el("div", { class: "picker-new", id: `${s.id}-new-form`, hidden: true }, el("label", { class: "field-label", for: s.name.id, text: t("ui.browse.new_name") }), el("div", { class: "input-row" }, s.name, create, cancel), s.nameError);
+}
+
+/**
+ * Enter makes the folder and Escape closes the form, without reaching the dialog around the picker.
+ * @param {Object} s - the state of the picker.
+ * @param {KeyboardEvent} event - the key.
+ */
+function newFolderKey(s, event) {
+  if (event.key !== "Enter" && event.key !== "Escape") {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.key === "Enter") {
+    makeFolder(s);
+  } else {
+    closeNewFolder(s, true);
+  }
+}
+
+/**
+ * Show the form of a new folder, empty, with the focus in the name.
+ * @param {Object} s - the state of the picker.
+ */
+function openNewFolder(s) {
+  s.form.hidden = false;
+  s.make.setAttribute("aria-expanded", "true");
+  s.name.value = "";
+  s.nameError.textContent = "";
+  s.name.removeAttribute("aria-invalid");
+  s.name.focus();
+}
+
+/**
+ * Hide the form of a new folder.
+ * @param {Object} s - the state of the picker.
+ * @param {boolean} refocus - put the focus back on "New folder".
+ */
+function closeNewFolder(s, refocus) {
+  s.form.hidden = true;
+  s.make.setAttribute("aria-expanded", "false");
+  if (refocus) {
+    s.make.focus();
+  }
+}
+
+/**
+ * Make the folder in the folder being browsed and open it; a refusal is written under the name.
+ * @param {Object} s - the state of the picker.
+ */
+async function makeFolder(s) {
+  const name = s.name.value.trim();
+  if (name === "") {
+    s.nameError.textContent = t("ui.browse.new_name_empty");
+    s.name.setAttribute("aria-invalid", "true");
+    s.name.focus();
+    return;
+  }
+  try {
+    const made = await api("/api/browse/folder", { method: "POST", body: { parent: s.data.path, name }, quiet: true });
+    closeNewFolder(s, false);
+    await load(s, made.path, false);
+    s.note.textContent = t("ui.browse.created", { name });
+    s.use.focus();
+  } catch (failure) {
+    s.nameError.textContent = errorText(failure);
+    s.name.setAttribute("aria-invalid", "true");
+    s.name.focus();
+  }
+}
+
+/**
  * Change what the picker chooses.
  * @param {Object} s - the state of the picker.
  * @param {string} mode - "folder", "csv", "json" or "xml".
@@ -67,6 +156,7 @@ function setMode(s, mode) {
  * @param {Object} s - the state of the picker.
  */
 function close(s) {
+  closeNewFolder(s, false);
   s.panel.hidden = true;
   s.button.setAttribute("aria-expanded", "false");
   s.token += 1;
@@ -142,9 +232,32 @@ function render(s) {
   s.up.disabled = data.path === "" || (data.parent === null && data.drives.length === 0);
   s.drives.hidden = data.drives.length === 0;
   s.use.hidden = s.mode !== "folder" || data.path === "";
-  s.note.textContent = data.truncated ? t("ui.browse.truncated") : (data.entries.length === 0 ? t(s.mode === "folder" ? "ui.browse.empty_folders" : "ui.browse.empty_files") : "");
+  s.make.hidden = !s.create || s.mode !== "folder" || data.path === "";
+  s.note.textContent = noteText(s, data);
   s.list.replaceChildren(...data.entries.map((entry) => entryRow(s, entry)));
   follow(s, data.path);
+}
+
+/**
+ * Choose the note under the folder: too many entries, a folder that is not empty when the export needs it, or none.
+ * @param {Object} s - the state of the picker.
+ * @param {Object} data - the listing.
+ * @returns {string} the note, or "".
+ */
+function noteText(s, data) {
+  if (data.truncated) {
+    return t("ui.browse.truncated");
+  }
+  if (s.needsEmpty && data.path !== "" && data.empty === false) {
+    return t("ui.browse.not_empty");
+  }
+  if (data.entries.length === 0 && s.mode !== "folder") {
+    return t("ui.browse.empty_files");
+  }
+  if (data.entries.length === 0) {
+    return t(s.needsEmpty && data.empty ? "ui.browse.empty" : "ui.browse.empty_folders");
+  }
+  return "";
 }
 
 /**
