@@ -6,6 +6,7 @@
  */
 
 import { currentLanguage, hasText, t } from "./i18n.js";
+import { ANOMALY } from "./types.js";
 
 /** The families that fine-tune a network (the others learn from the examples at once). */
 export const FINETUNE = "finetune";
@@ -24,8 +25,6 @@ export function runsAsTraining(family) {
   }
   return family?.approach === FINETUNE || family?.operations?.fit?.where === "worker";
 }
-/** The functionality of the anomaly type: its learning is the "Learn" job, not a training. */
-const ANOMALY = "anomaly";
 /** Families whose id starts with this are for tests only: offered only when the server runs in test mode. */
 const TEST_PREFIX = "fake-";
 /** What one example of the learn state is for a type of boxes (`state.unit`). */

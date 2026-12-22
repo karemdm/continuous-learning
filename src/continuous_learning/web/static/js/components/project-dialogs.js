@@ -15,14 +15,10 @@ import { el } from "../shell/dom.js";
 import { descriptionProblem, freeNameRule, nameKey, nameProblem } from "../shell/field-rules.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
-import { CLASSIFICATION, loadCatalogue } from "../shell/types.js";
+import { CLASSIFICATION, KNOWN_TYPES, loadCatalogue } from "../shell/types.js";
 import { busyText, impactList, readImpact } from "./delete-impact.js";
 import { startFromField } from "./template-start.js";
 import { typeCard } from "./type-card.js";
-
-/** The annotation types the dialog knows how to describe, in the order to show them (used when the catalogue
- *  cannot be read). */
-const KNOWN_TYPES = [CLASSIFICATION, "detection", "segmentation", "anomaly"];
 
 /** How long the toast with Undo stays after a project goes to the trash (milliseconds). */
 const UNDO_MS = 10000;

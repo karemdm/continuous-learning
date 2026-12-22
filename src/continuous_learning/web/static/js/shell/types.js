@@ -16,10 +16,20 @@ import { readSetting, writeSetting } from "./store.js";
 export const CLASSIFICATION = "classification";
 /** The anomaly type: Normal images and defect images; the model suggests a side and a score map. */
 export const ANOMALY = "anomaly";
-/** The annotation types whose label is a set of boxes: they get the box editor and the filters of boxes. */
+/*
+ * The traits of each annotation type, as `GET /api/types` gives them (`label`, `masks`, `trains`); a test keeps
+ * these sets equal to the table of the server. Every module asks them here rather than naming a type.
+ */
+/** Every annotation type the application knows, in display order. */
+export const KNOWN_TYPES = [CLASSIFICATION, "detection", "segmentation", ANOMALY];
+/** The annotation types whose label is a set of boxes (`label: "boxes"`): the box editor and the filters of boxes. */
 export const BOX_TYPES = new Set(["detection"]);
-/** The annotation types whose label is a set of polygons and masks, one object each. */
+/** The annotation types whose label is a set of polygons and masks, one object each (`label: "shapes"`). */
 export const SHAPE_TYPES = new Set(["segmentation"]);
+/** The annotation types that work with segmentation masks (`masks: true`). */
+export const MASK_TYPES = new Set(["segmentation", ANOMALY]);
+/** The annotation types whose model learns from the labelled examples (`trains: "learn"`); the others train. */
+export const LEARN_TYPES = new Set([CLASSIFICATION, ANOMALY]);
 
 /**
  * Tell whether the label of an annotation type is a set of objects (boxes, or polygons and masks).
@@ -38,7 +48,7 @@ export function isObjectType(type) {
  */
 export function offersMasks(project) {
   const ids = project.typeList?.length ? project.typeList.map((item) => item.id) : [project.type];
-  return ids.some((id) => SHAPE_TYPES.has(id) || id === ANOMALY);
+  return ids.some((id) => MASK_TYPES.has(id));
 }
 
 const STORAGE_PREFIX = "type_";
