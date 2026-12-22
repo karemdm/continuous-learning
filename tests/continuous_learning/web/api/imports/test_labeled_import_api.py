@@ -235,6 +235,33 @@ def test_csv_apply_imports_labels_and_reports_the_missing_rows(client, pid, tabl
     assert done["result"]["counts"]["added"] == 3
 
 
+def test_a_csv_with_several_classes_per_image_imports_every_class_and_none(client, dataset, tmp_path):
+    response = client.post("/api/projects", json={"name": "Scenes", "multi_label": True})
+    pid = response.json()["id"]
+    root = dataset.build(tmp_path / "scenes", {"photos": 3})
+    path = root / "labels.csv"
+    rows = "file,class_name\nphotos/0.jpg,Sky;Tree\nphotos/1.jpg,_none\nphotos/2.jpg,Tree\n"
+    path.write_text(rows, encoding="utf-8")
+    shown = csv_preview(client, pid, path).json()
+    assert [(group["name"], group["images"]) for group in shown["groups"]] == [("Sky", 1), ("Tree", 2)]
+    assert shown["none_of_these"] == 1
+    choices = [{"name": "Sky", "action": "new"}, {"name": "Tree", "action": "new"}]
+    response = client.post(
+        f"/api/projects/{pid}/labeled-import/csv",
+        json={"path": str(path), "choices": choices, "purpose": "teach_all"},
+    )
+    done = wait_for_job(client, response.json()["id"])
+    assert done["state"] == "done" and done["result"]["labels"]["set"] == 3
+    names = {item["name"]: item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]}
+    found = {name: client.get(labels_url(pid, image)).json() for name, image in names.items()}
+    assert {name: [item["class_id"] for item in label["image_classes"]] for name, label in found.items()} == {
+        "0.jpg": ["c001", "c002"],
+        "1.jpg": [],
+        "2.jpg": ["c002"],
+    }
+    assert found["1.jpg"]["complete"] is True and found["1.jpg"]["state"] == "labeled"
+
+
 def test_apply_can_import_images_without_a_label(client, pid, tmp_path, dataset, make_image):
     root = dataset.build(tmp_path / "plain", {"_unlabeled": 1, "cats": 1})
     make_image(root / "loose.jpg", seed=5)

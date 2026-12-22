@@ -7,6 +7,7 @@ from continuous_learning.data.importing.classification.labeled_names import (
     EXISTING,
     NEW,
     NO_CLASS,
+    NONE_NAME,
     UNLABELED,
     Suggestion,
     normalize_name,
@@ -60,6 +61,9 @@ class Scan:
             or ``reference_class`` in its ``labels.csv``): they are imported as kept to measure, whatever the
             labels of the rest are for.
         tags: the tags of the candidates, by position, that an export of this app wrote in its ``labels.csv``.
+        sets: in a project with several classes per image, the class names of the candidates whose cell
+            holds several (joined by ``;``; ``keys`` has the first) or ``NONE_NAME`` (an empty set: "none of
+            these"; ``keys`` has None), by position.
     """
 
     candidates: list[Candidate]
@@ -68,6 +72,7 @@ class Scan:
     missing: list[str] = field(default_factory=list)
     measure: frozenset[int] = frozenset()
     tags: dict[int, tuple[str, ...]] = field(default_factory=dict)
+    sets: dict[int, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -110,6 +115,8 @@ class Preview:
         masks_unsure: files named like the mask of a photo that the import will not keep as masks (not a mask
             by content, another size, several possible photos): they count as images, as in the result.
         kept_to_measure: the images with a class an export of this app kept to measure (``Scan.measure``).
+        none_of_these: the images labelled with none of the classes (``NONE_NAME``), in a project with
+            several classes per image; an image with several classes counts in the group of each.
     """
 
     groups: list[PreviewGroup]
@@ -123,6 +130,7 @@ class Preview:
     missing_count: int
     masks_unsure: int = 0
     kept_to_measure: int = 0
+    none_of_these: int = 0
 
 
 @dataclass(frozen=True)
@@ -180,6 +188,9 @@ class LabeledPlan:
         created_ids: the ids of those classes, in the same order (the import drops the ones no image got).
         measure: the positions of the candidates kept to measure by the export they come from.
         tags: the tags of the candidates, by position, from the export they come from.
+        sets: in a project with several classes per image, every class of the candidates the CSV gave
+            several or none ("none of these": an empty set, ``class_ids`` then has ``NONE_NAME``), by
+            position.
     """
 
     candidates: list[Candidate]
@@ -197,6 +208,7 @@ class LabeledPlan:
     created_ids: tuple[str, ...] = ()
     measure: frozenset[int] = frozenset()
     tags: dict[int, tuple[str, ...]] = field(default_factory=dict)
+    sets: dict[int, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass
@@ -218,7 +230,7 @@ class _Tally:
     kept: int = 0
 
 
-def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int]:
+def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int, int]:
     """Count the images and masks of each name.
 
     Args:
@@ -226,27 +238,31 @@ def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int]:
         pairs: the masks paired with photos.
 
     Returns:
-        The tallies by normalized name (in order of first appearance) and the files with no name that are not
-        masks of a photo.
+        The tallies by normalized name (in order of first appearance; an image with several names counts in
+        each), the files with no name that are not masks of a photo and the images with "none of these".
     """
     tallies: dict[str, _Tally] = {}
-    unclassified = 0
+    unclassified = none_of_these = 0
     for position, key in enumerate(scan.keys):
         is_mask = position in pairs.masks
         if is_mask:
             # a mask counts with its image, whatever folder it is in (the ground_truth tree of MVTec AD)
             key = scan.keys[pairs.masks[position]] or key
+        if position in scan.sets and not scan.sets[position]:
+            none_of_these += 1
+            continue
         if key is None:
             unclassified += 0 if is_mask else 1
             continue
-        entry = tallies.setdefault(normalize_name(key), _Tally(key))
-        if is_mask:
-            entry.masks += 1
-            continue
-        entry.images += 1
-        entry.kept += position in scan.measure
-        entry.example = entry.example or scan.candidates[position].name
-    return tallies, unclassified
+        for name in scan.sets.get(position, (key,)):
+            entry = tallies.setdefault(normalize_name(name), _Tally(name))
+            if is_mask:
+                entry.masks += 1
+                continue
+            entry.images += 1
+            entry.kept += position in scan.measure
+            entry.example = entry.example or scan.candidates[position].name
+    return tallies, unclassified, none_of_these
 
 
 def build_preview(
@@ -271,7 +287,7 @@ def build_preview(
         found = find_pairs([(item.group, item.name) for item in scan.candidates])
         pairs, unsure = confirm_pairs(found, [item.path for item in scan.candidates])
         unsure += len(found.ambiguous)
-    tallies, unclassified = _tally(scan, pairs)
+    tallies, unclassified, none_of_these = _tally(scan, pairs)
     prefix = shared_prefix([entry.name for entry in tallies.values()])
     groups = []
     for entry in tallies.values():
@@ -299,6 +315,7 @@ def build_preview(
         missing_count=len(scan.missing),
         masks_unsure=unsure,
         kept_to_measure=sum(item.kept_to_measure for item in groups),
+        none_of_these=none_of_these,
     )
 
 
@@ -410,6 +427,7 @@ def build_plan(
     class_ids: list[str] = []
     measure: set[int] = set()
     tags: dict[int, tuple[str, ...]] = {}
+    sets: dict[int, tuple[str, ...]] = {}
     skipped = 0
     keys = list(scan.keys)
     if detect_masks:
@@ -421,6 +439,11 @@ def build_plan(
         class_id = NO_CLASS if key is None and import_unclassified else None
         if key is not None:
             class_id = resolved.by_name.get(normalize_name(key))
+        if position in scan.sets:
+            chosen = _set_of(scan.sets[position], resolved)
+            class_id = None if chosen is None else (chosen[0] if chosen else NONE_NAME)
+            if chosen is not None:
+                sets[len(candidates)] = chosen
         if class_id is None:
             skipped += 1
             continue
@@ -446,4 +469,21 @@ def build_plan(
         resolved.created_ids,
         frozenset(measure),
         tags,
+        sets,
     )
+
+
+def _set_of(names: Sequence[str], resolved: Resolved) -> tuple[str, ...] | None:
+    """Give the classes of the names of one image with several (or none) in a CSV.
+
+    Args:
+        names: the names of its cell; empty for "none of these".
+        resolved: the classes of the names.
+
+    Returns:
+        The classes, each once (names ignored or imported with no label are left out); empty for "none of
+        these"; None when the image had names and every one of them is left out (it is skipped).
+    """
+    chosen = [resolved.by_name.get(normalize_name(name)) for name in names]
+    found = tuple(dict.fromkeys(class_id for class_id in chosen if class_id))
+    return None if names and not found else found

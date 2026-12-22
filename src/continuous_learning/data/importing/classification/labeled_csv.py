@@ -20,6 +20,9 @@ export of this app gives an image kept to measure no class and its class in ``re
 takes that class and is listed in ``Scan.measure``, so it is imported as kept to measure, whatever the labels
 of the rest are for. Its ``tags`` column (the tags of an image joined by ``;``) gives the tags the import puts
 back on the images (``Scan.tags``); ``export_tags`` reads the same column for an export with class folders.
+In a project with several classes per image a class cell may hold several names joined by ``;`` (the image
+gets every one of them) or ``_none`` (``NONE_NAME``: the image is labelled with none of the classes), as the
+``labels.csv`` of such a project is written (``Scan.sets``).
 """
 
 import csv
@@ -41,7 +44,9 @@ from continuous_learning.core.errors_data import (
 )
 from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.data.export.plan import REFERENCE_COLUMN, TAGS_COLUMN, TAGS_SEPARATOR
+from continuous_learning.data.importing.classification.labeled_names import NONE_NAME, normalize_name
 from continuous_learning.data.importing.classification.labeled_plan import Scan
+from continuous_learning.labeling.classes.label_index import LIST_SEPARATOR
 from continuous_learning.projects.image_records import Candidate
 
 ENCODING = "utf-8-sig"  # reads UTF-8 with or without the byte order mark
@@ -299,7 +304,11 @@ def _position(header: Header, column: str) -> int:
 
 
 def scan_csv(
-    path: Path, file_column: str | None, class_column: str | None, delimiter: str | None = None
+    path: Path,
+    file_column: str | None,
+    class_column: str | None,
+    delimiter: str | None = None,
+    several: bool = False,
 ) -> CsvScan:
     """Read the rows of a CSV: which files to import and the class name of each.
 
@@ -308,6 +317,8 @@ def scan_csv(
         file_column: the column with the file; None takes the one ``guess_columns`` proposes.
         class_column: the column with the class; None takes the one ``guess_columns`` proposes.
         delimiter: the delimiter, or None to detect it.
+        several: True in a project with several classes per image: a class cell may hold several names or
+            ``NONE_NAME``.
 
     Returns:
         The scan, with the header and the columns used.
@@ -336,6 +347,7 @@ def scan_csv(
     keys: list[str | None] = []
     measure: set[int] = set()
     tags: dict[int, tuple[str, ...]] = {}
+    sets: dict[int, tuple[str, ...]] = {}
     missing: list[str] = []
     rows = 0
     try:
@@ -359,10 +371,14 @@ def scan_csv(
                     measure.add(len(keys))
                 if found_tags := split_tags(_cell(row, tags_at)):
                     tags[len(keys)] = found_tags
+                names = split_classes(name) if several else None
+                if names is not None:
+                    sets[len(keys)] = names
+                    name = names[0] if names else ""
                 keys.append(name or None)
     except csv.Error as error:
         raise TableNotReadable(str(path)) from error
-    scan = Scan(candidates, keys, 0, missing, frozenset(measure), tags)
+    scan = Scan(candidates, keys, 0, missing, frozenset(measure), tags, sets)
     return CsvScan(scan, header, file_name, class_name, rows, found)
 
 
@@ -377,6 +393,22 @@ def _cell(row: list[str], position: int | None) -> str:
         The text, or an empty text when the column is missing or the row is shorter.
     """
     return row[position].strip() if position is not None and position < len(row) else ""
+
+
+def split_classes(cell: str) -> tuple[str, ...] | None:
+    """Read the class cell of a row in a project with several classes per image.
+
+    Args:
+        cell: the cell, trimmed.
+
+    Returns:
+        The names, trimmed, without empty ones or repeats, in their order, when the cell holds several; an
+        empty tuple for ``NONE_NAME`` ("none of these"); None for one name or an empty cell (read as usual).
+    """
+    if normalize_name(cell) == normalize_name(NONE_NAME):
+        return ()
+    names = tuple(dict.fromkeys(name.strip() for name in cell.split(LIST_SEPARATOR) if name.strip()))
+    return names if len(names) > 1 else None
 
 
 def split_tags(cell: str) -> tuple[str, ...]:

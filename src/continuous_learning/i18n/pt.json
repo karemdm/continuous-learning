@@ -837,6 +837,8 @@
   "ui.labeled.csv.unnamed": "(coluna sem nome)",
   "ui.labeled.kept_to_measure.one": "{count} imagem foi reservada para medir nesta exportação: ela continua reservada para medir, seja qual for o uso dos rótulos.",
   "ui.labeled.kept_to_measure.other": "{count} imagens foram reservadas para medir nesta exportação: elas continuam reservadas para medir, seja qual for o uso dos rótulos.",
+  "ui.labeled.none_of_these.one": "{count} linha diz Nenhuma destas (_none): essa imagem é rotulada sem nenhuma das classes.",
+  "ui.labeled.none_of_these.other": "{count} linhas dizem Nenhuma destas (_none): essas imagens são rotuladas sem nenhuma das classes.",
   "ui.labeled.facts.folder.one": "{images} {images:imagem|imagens} e {masks} máscaras em {count} nome de pasta. Arquivos sem classe neste nível: {unclassified}. Outros arquivos que não são imagens: {ignored}.",
   "ui.labeled.facts.folder.other": "{images} {images:imagem|imagens} e {masks} máscaras em {count} nomes de pasta. Arquivos sem classe neste nível: {unclassified}. Outros arquivos que não são imagens: {ignored}.",
   "ui.labeled.facts.plain.one": "{images} {images:imagem|imagens} em {count} nome de pasta. Arquivos sem classe neste nível: {unclassified}. Outros arquivos que não são imagens: {ignored}.",

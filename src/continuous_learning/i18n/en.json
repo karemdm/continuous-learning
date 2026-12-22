@@ -837,6 +837,8 @@
   "ui.labeled.csv.unnamed": "(unnamed column)",
   "ui.labeled.kept_to_measure.one": "{count} image was kept to measure in this export: it stays kept to measure, whatever the labels are for.",
   "ui.labeled.kept_to_measure.other": "{count} images were kept to measure in this export: they stay kept to measure, whatever the labels are for.",
+  "ui.labeled.none_of_these.one": "{count} row says None of these (_none): that image is labeled with none of the classes.",
+  "ui.labeled.none_of_these.other": "{count} rows say None of these (_none): those images are labeled with none of the classes.",
   "ui.labeled.facts.folder.one": "{images} images and {masks} masks in {count} folder name. Files with no class at this level: {unclassified}. Other files that are not images: {ignored}.",
   "ui.labeled.facts.folder.other": "{images} images and {masks} masks in {count} folder names. Files with no class at this level: {unclassified}. Other files that are not images: {ignored}.",
   "ui.labeled.facts.plain.one": "{images} images in {count} folder name. Files with no class at this level: {unclassified}. Other files that are not images: {ignored}.",
