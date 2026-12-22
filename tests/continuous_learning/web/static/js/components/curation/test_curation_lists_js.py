@@ -93,6 +93,25 @@ def test_health_offers_to_run_when_it_has_not_run_and_lists_findings_after():
 
 
 @needs_node
+def test_a_running_health_check_shows_its_progress_and_the_button_is_off():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const job = { id: "j1", state: "running", progress: { done: 3, total: 9 } };
+        const body = mod.drawHealth(state({ health: { ready: false } }, { healthJob: job }), "blurry", act);
+        const button = body.querySelector("button");
+        return { line: body.querySelector("p").textContent, label: button.textContent, off: button.disabled };
+        """,
+    )
+    assert shown == {
+        "line": "ui.curation.health_progress",
+        "label": "ui.curation.health_checking",
+        "off": True,
+    }
+
+
+@needs_node
 def test_a_health_tile_selects_every_image_under_its_limits_from_the_server_not_only_the_rows_read():
     shown = dom_run(
         MODULE,

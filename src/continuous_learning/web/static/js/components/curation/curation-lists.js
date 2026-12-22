@@ -10,6 +10,7 @@ import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { readHealth } from "./curation-api.js";
 import { embedNote } from "./curation-embed.js";
+import { healthProgressText } from "./curation-health.js";
 import { measureLabel } from "./curation-text.js";
 import { LIMIT_ISSUES, inScope } from "./curation-state.js";
 
@@ -182,7 +183,7 @@ export function drawHealth(s, check, act) {
     return el("p", { class: "muted", text: t("ui.curation.unavailable") });
   }
   if (!health.ready) {
-    return el("div", { class: "cur-run" }, el("p", { class: "muted", text: t("ui.curation.health_not_run") }), el("button", { type: "button", class: "btn btn-primary", text: t("ui.curation.health_run"), onclick: act.runHealth }));
+    return runPanel(s, act);
   }
   const limits = el("div", { class: "cur-limits" }, ...sliders(check, s, act.setLimit));
   const listed = listedRows(s, check);
@@ -191,6 +192,20 @@ export function drawHealth(s, check, act) {
     return el("div", {}, limits, el("p", { class: "muted", text: t("ui.loading") }));
   }
   return el("div", {}, limits, healthList(s, listed, check, act));
+}
+
+/**
+ * Draw the panel of a health check that has not run: the button, or while the job runs how far it is.
+ * @param {Object} s - the state of the tab (`healthJob` is the job that runs, if any).
+ * @param {Object} act - the actions of the tab (`runHealth`).
+ * @returns {HTMLElement} the panel body.
+ */
+function runPanel(s, act) {
+  const running = Boolean(s.healthJob);
+  const line = running ? healthProgressText(s.healthJob) : t("ui.curation.health_not_run");
+  const label = running ? t("ui.curation.health_checking") : t("ui.curation.health_run");
+  const attributes = { type: "button", class: "btn btn-primary", text: label, onclick: act.runHealth, disabled: running };
+  return el("div", { class: "cur-run" }, el("p", { class: "muted", role: "status", text: line }), el("button", attributes));
 }
 
 /**
