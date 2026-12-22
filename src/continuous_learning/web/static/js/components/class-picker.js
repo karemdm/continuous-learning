@@ -38,7 +38,8 @@ let counter = 0;
  * @param {Array<{id: string, name: string, color: string}>} options.classes - the classes in project order.
  * @param {Object<string, number>} [options.counts] - images per class id, shown on each class.
  * @param {string[]} [options.recent] - class ids used last, newest first (shown when there are many classes).
- * @param {string|null} [options.currentId] - the class that is "current" (marked with a check).
+ * @param {string|string[]|null} [options.currentId] - the class that is "current" (marked with a check); a list marks
+ *   every class of an image in a project with several classes per image (the list is then multi-select).
  * @param {boolean} [options.numbered=true] - show the number key (1 to 9) on the first nine classes.
  * @param {Function} options.onPick - called with the class that was chosen and how (`click` or `key`).
  * @param {Function} [options.onEscape] - called when Esc leaves the search: Esc then clears the text and leaves in one
@@ -173,7 +174,7 @@ function buildOption(s, item) {
       role: "option",
       id: `${s.uid}-${item.id}`,
       "data-id": item.id,
-      "aria-selected": String(item.id === s.currentId),
+      "aria-selected": String(isCurrent(s, item.id)),
       "aria-label": s.describe(item, count, place),
       "aria-description": item.description || null,
       title: classTitle(item),
@@ -186,13 +187,23 @@ function buildOption(s, item) {
     s.absent.includes(item.id)
       ? el("span", { class: "picker-count", "aria-hidden": "true", text: t("ui.picker.not_here_count") })
       : el("span", { class: "picker-count", "aria-hidden": "true", title: s.words(s.hint), text: t("ui.picker.count_short", { count: formatNumber(count) }) }),
-    item.id === s.currentId ? el("span", { class: "picker-current", "aria-hidden": "true" }, icon("check")) : null,
+    isCurrent(s, item.id) ? el("span", { class: "picker-current", "aria-hidden": "true" }, icon("check")) : null,
   );
   if (item.id === s.active) {
     option.classList.add("is-active");
   }
   option.classList.toggle("is-absent", s.absent.includes(item.id));
   return option;
+}
+
+/**
+ * Tell whether a class is the current one (or one of the current ones).
+ * @param {Object} s - the state of the picker.
+ * @param {string} id - the class id.
+ * @returns {boolean} true when it is marked with a check.
+ */
+function isCurrent(s, id) {
+  return Array.isArray(s.currentId) ? s.currentId.includes(id) : id === s.currentId;
 }
 
 /**
@@ -329,6 +340,7 @@ function render(s, resetActive = true) {
   input.setAttribute("placeholder", t("ui.picker.search"));
   input.setAttribute("aria-label", t("ui.picker.search_label", { count: classes.length }));
   s.list.setAttribute("aria-label", t("ui.picker.list"));
+  s.list.setAttribute("aria-multiselectable", String(Array.isArray(s.currentId)));
   if (s.shown.length === 0) {
     renderEmpty(s);
   }

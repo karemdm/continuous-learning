@@ -49,6 +49,7 @@ import { assign, createClass } from "./label-answer.js";
 import { checkScopeChanged, isChecking } from "../label-check.js";
 import { AUTO_KEY, ORDER_KEY, QUEUE_KEY, QUEUE_OPEN_FROM, TAB_KEY } from "./label-config.js";
 import { readScope } from "./label-helpers.js";
+import { isMultiLabel, markNone, queueAdapter } from "./label-multi.js";
 import { changeScope, setQueueOpen, showImage } from "./label-nav.js";
 import { describeClass, paintCurrent, paintLegend, paintQueue, paintSave, paintZoom, showEmpty, showListEmpty, showNewer } from "./label-paint.js";
 import {
@@ -67,6 +68,7 @@ import { q } from "./label-state.js";
  */
 export function initScope(s) {
   s.classes = s.project.classes;
+  s.multi = isMultiLabel(s.project);  // several classes per image: a class is added or taken out
   s.byId = new Map(s.classes.map((item) => [item.id, item]));
   s.base = typePath(s.project.id, s.project.type);
   s.queueScope = { type: s.project.type, ...(s.scope ? scopeQuery(s.scope) : {}) };
@@ -266,8 +268,9 @@ export function buildStage(s) {
     ],
   });
   q(s, "#label-rail").append(s.rail.element);
-  // the Help of the top bar explains Normal and the M and D overlays on an anomaly project
-  setScreenVariant(s.project.id, "label", s.project.type === ANOMALY ? "label_anomaly" : null);
+  // the Help of the top bar explains Normal and the M and D overlays on an anomaly project, and the classes that are
+  // added or taken out when an image can have several
+  setScreenVariant(s.project.id, "label", s.project.type === ANOMALY ? "label_anomaly" : s.multi ? "label_multi" : null);
   // "Show where" (anomaly only): the score map in the heatmap layer; off by default, remembered per project
   s.where = s.project.type === ANOMALY
     ? createAnomalyMap({
@@ -354,6 +357,7 @@ export function buildQueue(s) {
     scope: s.queueScope,
     onSelect: (...args) => showImageAndPlace(s, ...args),
     onChange: () => paintQueue(s),
+    adapt: queueAdapter(s),
   });
   q(s, "#label-queue").append(s.queue.element);
   s.legend = createProvenanceLegend();
@@ -403,12 +407,14 @@ export function buildPanels(s) {
     classes: s.classes,
     counts: s.summary.per_class,
     recent: s.recent,
+    currentId: s.multi ? [] : null,
     describe: (...args) => describeClass(s, ...args),
     onPick: (item, how) => assign(s, item, how),
     onEscape: () => s.canvas.element.focus({ preventScroll: true }),  // the keys go back to the image
     onCreate: (...args) => createClass(s, ...args),
   });
   q(s, "#label-picker-host").append(s.picker.element);
+  q(s, "#label-none").addEventListener("click", () => markNone(s, "click"), { signal: s.signal });
   s.progress.update(s.summary);
 }
 

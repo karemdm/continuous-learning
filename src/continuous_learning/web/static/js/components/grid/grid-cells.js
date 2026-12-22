@@ -9,7 +9,8 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { wordsFor } from "../shape-words.js";
 import { stateHint, stateIcon, stateOf, stateText } from "../status-mark.js";
-import { personChip, personText, suggestionChip, suggestionText } from "../provenance-chip.js";
+import { isNoneOfThese, miniSetChips, setText } from "../class-set.js";
+import { personText, suggestionChip, suggestionText } from "../provenance-chip.js";
 
 /**
  * Draw (or remove) the class chip of a box: the class colour and name of a labelled image.
@@ -19,21 +20,23 @@ import { personChip, personText, suggestionChip, suggestionText } from "../prove
  * @param {boolean} shaped - the annotation type shown is made of polygons and masks (segmentation).
  */
 export function paintClass(cell, image, classes, shaped) {
+  const none = isNoneOfThese(image);
   const item = image.label ? classes.get(image.label.class_id) : undefined;
   cell.querySelector(".thumb-class")?.remove();
   cell.querySelector(".thumb-reference")?.remove();
   cell.querySelector(".thumb-suggest")?.remove();
   cell.querySelector(".thumb-marks")?.remove();
-  const reference = item === undefined && image.reference && !image.reference.seen ? image.reference : null;
+  const reference = item === undefined && !none && image.reference && !image.reference.seen ? image.reference : null;
   // an image kept to measure only has the Reference tag and the dashed frame: its class and level stay hidden
-  const guess = item === undefined && reference === null && image.suggestion?.level ? image.suggestion : null;
+  const guess = item === undefined && !none && reference === null && image.suggestion?.level ? image.suggestion : null;
   cell.classList.toggle("has-suggestion", guess !== null || (reference !== null && Boolean(image.suggestion)));
   cell.classList.toggle("is-reference", reference !== null);
-  cell.classList.toggle("is-labeled", item !== undefined);
+  cell.classList.toggle("is-labeled", item !== undefined || none);
   cell.style.setProperty("--c", item ? item.color : "transparent");
-  cell.querySelector(".thumb-img").alt = item ? `${image.name}, ${personText(item, image.label.source)}` : image.name;
-  if (item) {
-    cell.append(el("span", { class: "thumb-class" }, personChip(item, { source: image.label.source, extra: "is-mini" })));
+  const said = setText(image, classes) || (item ? personText(item, image.label.source) : "");
+  cell.querySelector(".thumb-img").alt = said ? `${image.name}, ${said}` : image.name;
+  if (item || none) {
+    cell.append(el("span", { class: "thumb-class" }, ...miniSetChips(image, classes)));
   }
   const state = stateOf(image);  // a type of boxes: the same mark as the Label queue
   const marked = state !== "to_label";
@@ -77,7 +80,9 @@ export function describeImage(image, classes, shaped) {
   const reference = item === undefined && image.reference && !image.reference.seen ? image.reference : null;
   const guess = item === undefined && reference === null && image.suggestion?.level ? image.suggestion : null;
   const parts = [];
-  if (item) {
+  if (setText(image, classes)) {
+    parts.push(setText(image, classes));
+  } else if (item) {
     parts.push(personText(item, image.label.source));
   } else if (reference) {
     const shown = reference.class_id ? classes.get(reference.class_id) : undefined;

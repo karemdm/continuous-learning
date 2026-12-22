@@ -14,6 +14,7 @@ import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { BOX_TYPES, SHAPE_TYPES, typePath } from "../shell/types.js";
 import { classChip, classSwatch } from "./class-chip.js";
+import { isNoneOfThese, labelClasses, noneChip } from "./class-set.js";
 import { drawBox, drawPolygon, overlaySize, tintedMask } from "./shape-overlay.js";
 
 /** The browser setting that keeps the **Show labels** check (`on` or `off`). */
@@ -99,14 +100,17 @@ async function drawObjects(s, image, mine) {
 }
 
 /**
- * Show the class of an image of a type of classes as a chip (none when the image has no label of a person).
+ * Show the classes of an image of a type of classes as chips (none when the image has no label of a person): every
+ * class in a project with several classes per image, or "none of these".
  * @param {Object} s - the state of the overlay.
- * @param {{label?: {class_id: string}}} image - the image as the grid has it.
+ * @param {{label?: {class_id: string, classes?: string[]}}} image - the image as the grid has it.
  */
 function showClass(s, image) {
-  const item = image.label && !heldBack(image) ? s.classOf(image.label.class_id) : null;
-  s.chip.replaceChildren(...(item ? [classChip(item)] : []));
-  s.chip.hidden = !item;
+  const shown = !heldBack(image);
+  const items = shown ? labelClasses(image).map((id) => s.classOf(id)).filter(Boolean) : [];
+  const none = shown && isNoneOfThese(image);
+  s.chip.replaceChildren(...items.map((item) => classChip(item)), ...(none ? [noneChip()] : []));
+  s.chip.hidden = items.length === 0 && !none;
 }
 
 /**

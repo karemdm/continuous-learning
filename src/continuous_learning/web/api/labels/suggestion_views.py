@@ -126,6 +126,9 @@ def suggestion_out(
         rev=record.rev,
         run=guess.get("run"),
         rejected=[str(name) for name in guess.get("rejected", []) if name in standing],
+        classes=None
+        if "classes" not in guess
+        else [TopOut(class_id=item["class"], score=item["score"]) for item in guess["classes"]],
     )
 
 

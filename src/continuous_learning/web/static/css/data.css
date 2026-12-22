@@ -409,6 +409,7 @@
 .lightbox-marks[hidden] { display: none; }
 .lightbox-shapes { pointer-events: none; display: block; inline-size: 100%; block-size: 100%; }
 .lightbox-class { position: absolute; inset-block-start: var(--space-2); inset-inline-start: var(--space-2); max-inline-size: calc(100% - 2 * var(--space-2)); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); }
+.lightbox-class:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .lightbox-class[hidden] { display: none; }
 .lightbox-plates { position: absolute; inset: 0; }
 .lightbox-plate { position: absolute; transform: translateY(-100%); display: inline-flex; align-items: center; gap: var(--space-1); max-inline-size: 50%; padding: 0 var(--space-1); background: var(--halo-inner); color: var(--on-class-light); font-size: var(--text-sm); font-weight: 600; line-height: 1.5; white-space: nowrap; }

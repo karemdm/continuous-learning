@@ -37,7 +37,8 @@ class SuggestionOut(BaseModel):
     ``likely``, ``uncertain`` or ``dont_know`` (for ``dont_know`` ``class_id`` is the closest class, which the
     screen does not offer to accept). ``run`` is the run that made it: the screen sends it back with its
     answer, so an answer to a suggestion that a newer version replaced meanwhile is refused (409
-    ``suggestion_changed``).
+    ``suggestion_changed``). ``classes``, in a project with several classes per image, lists every class whose
+    score reaches its threshold (empty: "none of these"); null otherwise.
     """
 
     image_id: str
@@ -55,6 +56,7 @@ class SuggestionOut(BaseModel):
     masks: list[MaskSuggestionOut] = []
     rejected_masks: int = 0
     provides_scores: bool | None = None
+    classes: list[TopOut] | None = None
 
 
 class AcceptSet(Strict):

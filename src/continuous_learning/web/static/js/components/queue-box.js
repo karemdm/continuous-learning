@@ -9,7 +9,8 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { matchesStatus } from "../shell/image-filter.js";
-import { personChip, personText, suggestionChip, suggestionText } from "./provenance-chip.js";
+import { isNoneOfThese, miniSetChips, setText } from "./class-set.js";
+import { personText, suggestionChip, suggestionText } from "./provenance-chip.js";
 import { stateIcon, stateOf, stateText } from "./status-mark.js";
 
 /** The icon of each reason of the most useful order (the level icons, and layers for coverage). */
@@ -57,7 +58,9 @@ function describe(s, image, index) {
   const item = image.label ? s.classes.get(image.label.class_id) : null;
   const guess = item ? null : image.suggestion;
   let state = t("ui.label.queue.unlabeled");
-  if (item) {
+  if (setText(image, s.classes)) {
+    state = setText(image, s.classes);
+  } else if (item) {
     state = personText(item, image.label.source);
   } else if (stateOf(image) !== "to_label") {
     state = stateText(image, s.words);
@@ -84,15 +87,16 @@ function paintBox(s, box, image, index) {
   const guessed = guess && guess.level !== "dont_know" && !blind ? (s.classes.get(guess.class_id) ?? null) : null;
   const marked = stateOf(image);
   const boxes = !item && marked !== "to_label" ? image.boxes ?? 0 : null;
-  box.classList.toggle("is-labeled", (item !== undefined && item !== null) || boxes !== null);
+  const none = isNoneOfThese(image);
+  box.classList.toggle("is-labeled", Boolean(item) || none || boxes !== null);
   box.classList.toggle("is-suggested", guess !== null);
   box.classList.toggle("is-stale", !matchesStatus(s.filter, stateOf(image)));  // no longer in this list: faded, not moved
   box.style.setProperty("--c", item ? item.color : guessed ? guessed.color : "transparent");
   box.setAttribute("aria-label", describe(s, image, index));
   const mark = box.querySelector(".queue-mark");
   mark.replaceChildren();
-  if (item) {
-    mark.append(personChip(item, { source: image.label.source, extra: "is-mini" }));
+  if (item || none) {
+    mark.append(...miniSetChips(image, s.classes));
   } else if (boxes !== null) {
     mark.append(
       stateIcon(marked),

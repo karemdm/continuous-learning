@@ -27,6 +27,8 @@ const UNDO_MAX = 50;
  * @property {Object|null} [origin] - for a label made from a suggestion, the suggestion seen (`{model, level, class}`).
  * @property {Object|null} [updated] - who, when and how (`via`) of the last change, or null.
  * @property {Object[]} [history] - the classes the image had before, oldest first (`replaced_at`, `replaced_by`, ...).
+ * @property {string[]} [classes] - every class of the image (several in a project with several classes per image).
+ * @property {boolean} [complete] - marked complete: with no class, "none of these".
  */
 
 /**
@@ -46,6 +48,8 @@ function fromApi(out) {
     updated: out.updated ?? null,
     history: out.history ?? [],
     rejected: out.rejected ?? [],
+    classes: (out.image_classes ?? []).map((item) => item.class_id),
+    complete: out.complete === true,
   };
 }
 
@@ -65,6 +69,8 @@ function fromStored(raw) {
     origin: first?.from ?? null,
     updated: raw.updated ?? null,
     history: raw.history ?? [],
+    classes: (raw.image_classes ?? []).map((item) => item.class),
+    complete: raw.complete === true,
   };
 }
 
@@ -73,6 +79,8 @@ function fromStored(raw) {
  * @property {string} imageId - the image.
  * @property {string|null} before - the class it had before.
  * @property {string|null} [after] - the class it was given (a label).
+ * @property {string[]|null} [setBefore] - the classes it had before a change of its set (null: no label).
+ * @property {string[]|null} [setAfter] - the classes the change of its set gave (null: no label).
  * @property {"human"|"corrected"|"confirmed"} [source] - how the person decided (a label).
  * @property {boolean} [review] - an answer to the suggestion.
  * @property {"accept"|"correct"|"reject"} [action] - the answer.
@@ -214,6 +222,59 @@ async function writeLabel(state, imageId, classId, record, source = "human", how
 }
 
 /**
+ * Give the classes of a label as a set to compare: null when the image has no label, empty for "none of these".
+ * @param {LabelInfo} info - the label.
+ * @returns {string[]|null} the classes.
+ */
+export function setOfLabel(info) {
+  return info.classes?.length || info.complete ? [...(info.classes ?? [])] : null;
+}
+
+/**
+ * Tell whether two sets of classes are the same (null is no label).
+ * @param {string[]|null} a - one set.
+ * @param {string[]|null} b - the other.
+ * @returns {boolean} true when they hold the same classes.
+ */
+export function sameSet(a, b) {
+  if (a === null || b === null) {
+    return a === b;
+  }
+  return a.length === b.length && a.every((id) => b.includes(id));
+}
+
+/**
+ * Set every class of an image in a project with several classes per image (empty: "none of these"; null clears the
+ * label) with the `rev` known for it.
+ * @param {SessionState} state - the session.
+ * @param {string} imageId - the image id.
+ * @param {string[]|null} classes - the classes.
+ * @param {boolean} record - remember it so it can be undone.
+ * @param {"click"|"key"|null} [how] - how the person picked them.
+ * @returns {Promise<Object>} `{status: "ok", label, before}` (`before` is the set it had), `{status: "conflict",
+ *   current}` or `{status: "error", error}`.
+ */
+async function writeSet(state, imageId, classes, record, how = null) {
+  const { base, known } = state;
+  try {
+    const before = known.get(imageId) ?? (await loadLabel(state, imageId));
+    const via = how ? { via: how } : {};
+    const answer = classes === null
+      ? await api(`${base}/labels/${imageId}?rev=${before.rev}${how ? `&via=${how}` : ""}`, { method: "DELETE", quiet: true })
+      : await api(`${base}/labels/${imageId}/classes`, { method: "PUT", body: { classes, rev: before.rev, ...via }, quiet: true });
+    const label = fromApi(answer);
+    known.set(imageId, label);
+    const was = setOfLabel(before);
+    if (record && !sameSet(was, classes)) {
+      keepChange(state, { imageId, setBefore: was, setAfter: classes });
+    }
+    return { status: "ok", label, before: was };
+  } catch (error) {
+    return refusedWrite(state, imageId, error);
+  }
+}
+
+/**
  * Turn a refused write into an outcome.
  * @param {SessionState} state - the session.
  * @param {string} imageId - the image id.
@@ -332,6 +393,13 @@ async function undoLast(state) {
   if (last.check) {
     return { status: "ok", check: last.check };  // the page takes the check back; a check is never redone
   }
+  if (last.setAfter !== undefined) {
+    const back = await writeSet(state, last.imageId, last.setBefore, false);
+    if (back.status === "ok") {
+      state.redoStack.push(last);
+    }
+    return { ...back, imageId: last.imageId, classes: last.setBefore };
+  }
   const outcome = last.review ? await undoAnswer(state, last.imageId) : await writeLabel(state, last.imageId, last.before, false);
   if (outcome.status === "ok") {
     state.redoStack.push(last);
@@ -350,11 +418,59 @@ async function redoLast(state) {
   if (!next) {
     return { status: "nothing" };
   }
+  if (next.setAfter !== undefined) {
+    return { ...(await writeSet(state, next.imageId, next.setAfter, true)), imageId: next.imageId, classes: next.setAfter };
+  }
   if (next.review) {
     const outcome = await answerSuggestion(state, next.imageId, next.action, next.classId ?? null, null);
     return { ...outcome, imageId: next.imageId, classId: outcome.label?.classId ?? null, review: true };
   }
   return { ...(await writeLabel(state, next.imageId, next.after, true, next.source)), imageId: next.imageId, classId: next.after };
+}
+
+/**
+ * Build the methods of a session that write a label: each one forgets what can be redone.
+ * @param {Object} state - the state of the session.
+ * @returns {Object} `answer`, `write` and `writeSet`.
+ */
+function labelWrites(state) {
+  return {
+    /**
+     * Answer the suggestion of an image (accept, correct with another class, or reject).
+     * @param {string} imageId - the image id.
+     * @param {"accept"|"correct"|"reject"} action - the answer.
+     * @param {string|null} [classId] - the class chosen instead, for `correct`.
+     * @param {string|null} [run] - the run of the suggestion shown (see `answerSuggestion`).
+     * @returns {Promise<Object>} the outcome (see `answerSuggestion`); a new answer forgets what can be redone.
+     */
+    answer(imageId, action, classId = null, run = null) {
+      state.redoStack.length = 0;
+      return enqueueJob(state, () => answerSuggestion(state, imageId, action, classId, run));
+    },
+    /**
+     * Set the class of an image, or clear it with `null`.
+     * @param {string} imageId - the image id.
+     * @param {string|null} classId - the class id, or null to clear the label.
+     * @param {"human"|"corrected"|"confirmed"} [source] - the provenance (see `writeLabel`).
+     * @param {"click"|"key"|null} [how] - how the person picked it (see `writeLabel`).
+     * @returns {Promise<Object>} the outcome (see `writeLabel`); a new label forgets what can be redone.
+     */
+    write(imageId, classId, source = "human", how = null) {
+      state.redoStack.length = 0;
+      return enqueueJob(state, () => writeLabel(state, imageId, classId, true, source, how));
+    },
+    /**
+     * Set every class of an image in a project with several classes per image.
+     * @param {string} imageId - the image id.
+     * @param {string[]|null} classes - the classes (empty: "none of these"; null clears the label).
+     * @param {"click"|"key"|null} [how] - how the person picked them.
+     * @returns {Promise<Object>} the outcome (see `writeSet`); a new label forgets what can be redone.
+     */
+    writeSet(imageId, classes, how = null) {
+      state.redoStack.length = 0;
+      return enqueueJob(state, () => writeSet(state, imageId, classes, true, how));
+    },
+  };
 }
 
 /**
@@ -364,7 +480,7 @@ async function redoLast(state) {
  * @param {string} [options.type] - the annotation type whose labels are written.
  * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error) as writes run.
  * @param {Function} options.onSettled - called when the queue is empty again (the page refreshes its counts).
- * @returns {Object} the session: `load`, `cached`, `changes`, `remember`, `write`, `keepBatch`, `keepCheck`,
+ * @returns {Object} the session: `load`, `cached`, `changes`, `remember`, `write`, `writeSet`, `keepBatch`, `keepCheck`,
  *   `takeCheck`, `drop`, `undoBatch`, `undo`, `canUndo`, `redo` and `canRedo`.
  */
 export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, onSettled }) {
@@ -386,18 +502,7 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
      * @returns {Promise<Object>} the outcome (see `forgetRejections`).
      */
     forget: (imageId, classId, restore = false) => enqueueJob(state, () => forgetRejections(state, imageId, classId, restore)),
-    /**
-     * Answer the suggestion of an image (accept, correct with another class, or reject).
-     * @param {string} imageId - the image id.
-     * @param {"accept"|"correct"|"reject"} action - the answer.
-     * @param {string|null} [classId] - the class chosen instead, for `correct`.
-     * @param {string|null} [run] - the run of the suggestion shown (see `answerSuggestion`).
-     * @returns {Promise<Object>} the outcome (see `answerSuggestion`); a new answer forgets what can be redone.
-     */
-    answer(imageId, action, classId = null, run = null) {
-      redoStack.length = 0;
-      return enqueueJob(state, () => answerSuggestion(state, imageId, action, classId, run));
-    },
+    ...labelWrites(state),
     /**
      * Keep a label the page learned another way (the list of images, a resolved conflict).
      * @param {string} imageId - the image id.
@@ -405,18 +510,6 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
      */
     remember(imageId, info) {
       known.set(imageId, info);
-    },
-    /**
-     * Set the class of an image, or clear it with `null`.
-     * @param {string} imageId - the image id.
-     * @param {string|null} classId - the class id, or null to clear the label.
-     * @param {"human"|"corrected"|"confirmed"} [source] - the provenance (see `writeLabel`).
-     * @param {"click"|"key"|null} [how] - how the person picked it (see `writeLabel`).
-     * @returns {Promise<Object>} the outcome (see `writeLabel`); a new label forgets what can be redone.
-     */
-    write(imageId, classId, source = "human", how = null) {
-      redoStack.length = 0;
-      return enqueueJob(state, () => writeLabel(state, imageId, classId, true, source, how));
     },
     /**
      * Undo the last change made here (waits for the writes before it).

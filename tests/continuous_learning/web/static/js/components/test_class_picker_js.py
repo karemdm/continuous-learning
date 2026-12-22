@@ -234,3 +234,24 @@ def test_a_class_row_toggles_not_here_and_shows_the_mark_without_picking_the_cla
     css = read_label_css()
     assert ".picker-option.is-absent > :not(.picker-absent) { opacity: 0.6; }" in css
     assert '.picker-absent:focus-visible, .picker-absent[aria-pressed="true"] { opacity: 1; }' in css
+
+
+@needs_node
+def test_a_list_of_current_classes_marks_each_of_them_and_makes_the_list_multi_select():
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const picker = mod.createClassPicker({ classes: classes(3), currentId: "c1", onPick() {} });
+        const marked = () => [...picker.element.querySelectorAll(".picker-option")].map((row) => row.getAttribute("aria-selected"));
+        const list = () => picker.element.querySelector(".picker-list").getAttribute("aria-multiselectable");
+        const one = [marked(), list()];
+        picker.setCurrent(["c0", "c2"]);
+        const several = [marked(), list()];
+        picker.setCurrent([]);
+        return { one, several, none: marked() };
+        """,
+    )
+    assert shown["one"] == [["false", "true", "false"], "false"]
+    assert shown["several"] == [["true", "false", "true"], "true"]
+    assert shown["none"] == ["false", "false", "false"]

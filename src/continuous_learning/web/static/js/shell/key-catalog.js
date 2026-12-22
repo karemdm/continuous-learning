@@ -48,6 +48,7 @@ const ARROWS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 export const LABEL_PAGE_KEYS = [
   fixed("label.pick", "1–9", "ui.label.keys.pick", { codes: DIGITS }),
   fixed("label.recent", "Shift + 1–9", "ui.label.keys.recent", { codes: DIGITS, shift: true }),
+  fixed("label.none", "Shift + 0", "ui.label.keys.none", { codes: ["Digit0", "Numpad0"], shift: true }),
   fixed("label.previous", "←", "ui.label.keys.previous", { codes: ["ArrowLeft"] }),
   fixed("label.next", "→", "ui.label.keys.next", { codes: ["ArrowRight"] }),
   fixed("label.first", "Home", "ui.label.keys.first", { codes: ["Home"] }),

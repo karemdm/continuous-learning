@@ -18,6 +18,8 @@ def test_the_label_page_registers_every_shortcut_it_documents():
     described = set(re.findall(r't\("(ui\.label\.keys\.[a-z_]+)"\)', script))
     expected = {
         "pick",
+        "toggle",
+        "none",
         "recent",
         "previous",
         "next",

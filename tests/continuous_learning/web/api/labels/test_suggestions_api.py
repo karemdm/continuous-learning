@@ -65,6 +65,19 @@ def learn(client, project, **body):
     return job
 
 
+def test_a_multi_label_suggestion_lists_every_class_over_its_threshold(client, project, ids):
+    client.patch(f"/api/projects/{project}/{TYPE}", json={"multi_label": True})
+    for number, classes in enumerate((["c001"], ["c001", "c002"], ["c002", "c003"], ["c003"], [])):
+        for image in ids[number * 2 : number * 2 + 2]:
+            url = f"/api/projects/{project}/{TYPE}/labels/{image}/classes"
+            assert client.put(url, json={"classes": classes, "rev": 0}).status_code == 200
+    learn(client, project)
+    body = client.get(f"/api/projects/{project}/{TYPE}/suggestions/{ids[-1]}").json()
+    assert body["has_suggestion"] is True and isinstance(body["classes"], list)
+    assert all(item["class_id"] in ("c001", "c002", "c003") for item in body["classes"])
+    assert all(0 <= item["score"] <= 1 for item in body["classes"])
+
+
 def test_the_suggestion_of_an_image_has_the_best_classes_and_the_examples_it_looks_like(client, project, ids):
     teach(client, project, ids)
     learn(client, project)
@@ -75,6 +88,7 @@ def test_the_suggestion_of_an_image_has_the_best_classes_and_the_examples_it_loo
         and body["class_id"] == body["top"][0]["class_id"]
     )
     assert len(body["top"]) == 3 and {item["class_id"] for item in body["top"]} == {"c001", "c002", "c003"}
+    assert body["classes"] is None  # one class per image: no set
     assert len(body["near"]) == 3 and {item["image_id"] for item in body["near"]} <= set(ids[:6])
     assert all(item["class_id"] in ("c001", "c002", "c003") for item in body["near"])
     taught = client.get(f"/api/projects/{project}/{TYPE}/suggestions/{ids[0]}").json()
