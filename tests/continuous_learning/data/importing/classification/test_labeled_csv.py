@@ -14,6 +14,7 @@ from continuous_learning.data.importing.classification.labeled_csv import (
     check_csv,
     column_key,
     detect_delimiter,
+    export_sets,
     export_tags,
     guess_columns,
     read_header,
@@ -222,6 +223,21 @@ def test_with_several_classes_a_cell_holds_several_names_or_none_of_these(photos
     assert found.scan.sets == {0: ("Sky", "Tree"), 1: ()}
     single = scan_csv(path, None, None)
     assert single.scan.keys == ["Sky; Tree ;Sky", "_None", "Tree"] and single.scan.sets == {}
+
+
+def test_an_export_lists_the_images_with_several_classes_or_none_and_leaves_the_rest_to_its_folders(photos):
+    text = (
+        "file,class_name,reference_class\npics/0.jpg,Sky;Tree,\npics/1.jpg,_none,\npics/2.jpg,Tree,\n"
+        "pics/3.jpg,,Sky;Tree\n"
+    )
+    path = write_csv(photos / "labels.csv", text)
+    assert export_sets(path) == {
+        "pics/0.jpg": ("Sky", "Tree"),
+        "pics/1.jpg": (),
+        "pics/3.jpg": ("Sky", "Tree"),
+    }
+    assert export_sets(write_csv(photos / "plain.csv", "file\npics/0.jpg\n")) == {}
+    assert export_sets(photos / "gone.csv") == {}
 
 
 def test_a_relative_csv_is_refused():

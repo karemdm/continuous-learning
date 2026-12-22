@@ -262,6 +262,40 @@ def test_a_csv_with_several_classes_per_image_imports_every_class_and_none(clien
     assert found["1.jpg"]["complete"] is True and found["1.jpg"]["state"] == "labeled"
 
 
+def test_a_folders_export_of_several_classes_per_image_comes_back_with_every_class_and_none(
+    client, dataset, tmp_path
+):
+    pid = client.post("/api/projects", json={"name": "Scenes", "multi_label": True}).json()["id"]
+    root = dataset.build(tmp_path / "scenes", {"photos": 3})
+    path = root / "labels.csv"
+    path.write_text(
+        "file,class_name\nphotos/0.jpg,Sky;Tree\nphotos/1.jpg,_none\nphotos/2.jpg,Tree\n", encoding="utf-8"
+    )
+    choices = [{"name": "Sky", "action": "new"}, {"name": "Tree", "action": "new"}]
+    body = {"path": str(path), "choices": choices, "purpose": "teach_all"}
+    wait_for_job(client, client.post(f"/api/projects/{pid}/labeled-import/csv", json=body).json()["id"])
+    out = tmp_path / "out"
+    queued = client.post(f"/api/projects/{pid}/export", json={"folder": str(out), "scope": "labeled"})
+    wait_for_job(client, queued.json()["id"])
+    other = client.post("/api/projects", json={"name": "Back", "multi_label": True}).json()["id"]
+    shown = preview(client, other, out).json()
+    assert [(g["name"], g["images"]) for g in shown["groups"]] == [("Sky", 1), ("Tree", 2)]
+    assert shown["none_of_these"] == 1
+    again = [{"name": "Sky", "action": "new"}, {"name": "Tree", "action": "new"}]
+    done = wait_for_job(client, apply(client, other, out, again, purpose="teach_all").json()["id"])
+    assert done["state"] == "done" and done["result"]["labels"]["set"] == 3
+    names = {item["name"]: item["id"] for item in client.get(f"/api/projects/{other}/images").json()["items"]}
+    found = {name: client.get(labels_url(other, image)).json() for name, image in names.items()}
+    assert {name: [item["class_id"] for item in label["image_classes"]] for name, label in found.items()} == {
+        "0.jpg": ["c001", "c002"],
+        "1.jpg": [],
+        "2.jpg": ["c002"],
+    }
+    assert found["1.jpg"]["complete"] is True
+    single = client.post("/api/projects", json={"name": "Plain"}).json()["id"]
+    assert preview(client, single, out).json()["none_of_these"] == 0
+
+
 def test_apply_can_import_images_without_a_label(client, pid, tmp_path, dataset, make_image):
     root = dataset.build(tmp_path / "plain", {"_unlabeled": 1, "cats": 1})
     make_image(root / "loose.jpg", seed=5)

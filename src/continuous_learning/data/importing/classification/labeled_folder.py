@@ -32,7 +32,7 @@ from pathlib import Path
 
 from continuous_learning.data.export.held_back import REFERENCE_FOLDER, REFERENCE_MASKS
 from continuous_learning.data.export.plan import CSV, CSV_FILE, FOLDERS, IMAGES_FOLDER, MANIFEST_FILE
-from continuous_learning.data.importing.classification.labeled_csv import export_tags
+from continuous_learning.data.importing.classification.labeled_csv import export_sets, export_tags
 from continuous_learning.data.importing.classification.labeled_plan import Scan
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.projects.image_records import Candidate
@@ -197,13 +197,18 @@ def detect_export(folder: Path) -> ExportInfo | None:
     return ExportInfo(FOLDERS if has_subfolders else CSV, root, root / CSV_FILE, is_root)
 
 
-def scan_folder(folder: Path, anchor: str | None = None, level: int | None = None) -> FolderScan:
+def scan_folder(
+    folder: Path, anchor: str | None = None, level: int | None = None, several: bool = False
+) -> FolderScan:
     """Walk a folder and read the class of each file from the level chosen.
 
     Args:
         folder: the folder, as returned by ``check_folder``.
         anchor: ``root`` or ``file``; None takes the suggested level (and ``level`` is then ignored).
         level: 1 or more.
+        several: True in a project with several classes per image: a folder this app exported then gives
+            back the images with several classes or with none of them from its ``labels.csv``, which the
+            class folders cannot hold.
 
     Returns:
         The files with their class names and the levels the folder offers.
@@ -229,7 +234,8 @@ def scan_folder(folder: Path, anchor: str | None = None, level: int | None = Non
     keys = [class_name(relative[item.group], anchor, level or 1) for item in found.candidates]
     measure = _kept_to_measure([relative[item.group] for item in found.candidates], export)
     tags = _tags_of(found.candidates, export)
-    scan = Scan(found.candidates, keys, found.ignored, measure=measure, tags=tags)
+    sets = _sets_of(found.candidates, export) if several else {}
+    scan = Scan(found.candidates, keys, found.ignored, measure=measure, tags=tags, sets=sets)
     return FolderScan(scan, anchor, level or 1, levels, suggested, export)
 
 
@@ -257,6 +263,31 @@ def _tags_of(candidates: Sequence[Candidate], export: ExportInfo | None) -> dict
         if name in written:
             tags[position] = written[name]
     return tags
+
+
+def _sets_of(candidates: Sequence[Candidate], export: ExportInfo | None) -> dict[int, tuple[str, ...]]:
+    """Find the images an export of this app labelled with several classes or with none of them.
+
+    Args:
+        candidates: the files found.
+        export: what ``detect_export`` found, or None.
+
+    Returns:
+        The class names by position of the file (empty for "none of these"); none when the folder is not an
+        export of this app.
+    """
+    if export is None:
+        return {}
+    written = export_sets(export.csv)
+    sets: dict[int, tuple[str, ...]] = {}
+    for position, item in enumerate(candidates):
+        try:
+            name = Path(item.path).relative_to(export.root).as_posix()
+        except ValueError:
+            continue
+        if name in written:
+            sets[position] = written[name]
+    return sets
 
 
 def _kept_to_measure(folders: Sequence[tuple[str, ...]], export: ExportInfo | None) -> frozenset[int]:

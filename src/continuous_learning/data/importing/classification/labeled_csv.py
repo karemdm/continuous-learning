@@ -449,3 +449,38 @@ def export_tags(path: Path, file_column: str = "file") -> dict[str, tuple[str, .
     except (AppError, csv.Error, OSError):
         return {}
     return found
+
+
+def export_sets(
+    path: Path, file_column: str = "file", class_column: str = "class_name"
+) -> dict[str, tuple[str, ...]]:
+    """Read the images an export of this app labelled with several classes or with none of them.
+
+    Args:
+        path: the ``labels.csv``.
+        file_column: the column with the path of the image from the export folder.
+        class_column: the column with the class names (the class kept to measure stands in for an image
+            that has none of its own).
+
+    Returns:
+        The class names by the path of the file (as written, with ``/``) for an image with several
+        classes (in their order) or with none (an empty tuple); an image with one class is not listed
+        (its folder says it). Empty when the file cannot be read.
+    """
+    try:
+        header = read_header(path)
+        if file_column not in header.columns or class_column not in header.columns:
+            return {}
+        file_at, class_at = header.columns.index(file_column), header.columns.index(class_column)
+        reference_at = header.columns.index(REFERENCE_COLUMN) if REFERENCE_COLUMN in header.columns else None
+        found: dict[str, tuple[str, ...]] = {}
+        with read_text(path) as handle:
+            reader = csv.reader(handle, delimiter=header.delimiter)
+            next(reader, None)
+            for row in reader:
+                names = split_classes(_cell(row, class_at) or _cell(row, reference_at))
+                if (name := _cell(row, file_at)) and names is not None:
+                    found[name.replace("\\", "/")] = names
+    except (AppError, csv.Error, OSError):
+        return {}
+    return found

@@ -247,7 +247,7 @@ def preview_folder(project_id: str, body: FolderTarget, projects: ProjectsDep) -
     project = projects.get(project_id)
     folder = check_folder(body.path)
     ensure_confirmed(str(folder), body.confirmed)
-    found = scan_folder(folder, body.anchor, body.level)
+    found = scan_folder(folder, body.anchor, body.level, project.multi_label and body.type == CLASSIFICATION)
     require_type(project, body.type)
     preview = build_preview(found.scan, project.classes_of(body.type), body.detect_masks, body.strip_prefix)
     suggested = found.suggested
@@ -305,7 +305,8 @@ def import_folder_labeled(
     """
     folder = check_folder(body.path)
     ensure_confirmed(str(folder), body.confirmed)
-    found = scan_folder(folder, body.anchor, body.level)
+    several = images.projects.get(project_id).multi_label and body.type == CLASSIFICATION
+    found = scan_folder(folder, body.anchor, body.level, several)
     params: dict[str, str | int] = {
         "source": "folder",
         "path": str(folder),
