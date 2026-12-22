@@ -25,6 +25,7 @@ from continuous_learning.cli_api import (
     versions_cmd,
 )
 from continuous_learning.cli_api.runner import home_option, port_option
+from continuous_learning.cli_api.transport import build_app
 from continuous_learning.core.config import DEFAULT_HOST, ENV_CONTAINER, ENV_HOME, TRUE_TEXTS, load_settings
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import PortInUse
@@ -43,7 +44,6 @@ from continuous_learning.ml.core.bench import (
 )
 from continuous_learning.ml.core.bench_interactive import INTERACTIVE_FAMILIES, run_interactive_bench
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
-from continuous_learning.web.app import create_app
 
 OPEN_DELAY = 1.0  # seconds to let the server start before the browser is opened
 GRACEFUL_SECONDS = 10  # on stop, the most time the open connections of a browser hold the exit
@@ -189,7 +189,7 @@ def serve(
         opener = threading.Timer(OPEN_DELAY, webbrowser.open, args=(url,))
         opener.daemon = True
         opener.start()
-    app = create_app(settings, warm_probe=True)
+    app = build_app(settings, warm_probe=True)
     config = uvicorn.Config(
         app,
         host=bind,
