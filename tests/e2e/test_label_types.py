@@ -52,9 +52,7 @@ def test_a_box_is_drawn_completed_and_deleted(page, server, tmp_path):
     draw_box(page)
     page.get_by_role("button", name="Complete").click()
     page.get_by_text("1 of 3 labeled").wait_for()
-    done = summary(server, project, "detection")
-    assert sum(done["boxes_per_class"].values()) == 1
-    assert done["complete"] == 1
+    eventually(lambda: boxes(server, project) == 1 and summary(server, project, "detection")["complete"] == 1)
     draw_box(page)  # on the next image
     eventually(lambda: boxes(server, project) == 2)
     page.keyboard.press("Delete")  # the new box is the selected one
@@ -71,9 +69,12 @@ def test_a_polygon_is_closed_and_completed(page, server, tmp_path):
     page.keyboard.press("Enter")
     page.get_by_role("button", name="Complete").click()
     page.get_by_text("1 of 3 labeled").wait_for()
-    done = summary(server, project, "segmentation")
-    assert sum(done["boxes_per_class"].values()) == 1
-    assert done["complete"] == 1
+    eventually(
+        lambda: (
+            sum(summary(server, project, "segmentation")["boxes_per_class"].values()) == 1
+            and summary(server, project, "segmentation")["complete"] == 1
+        )
+    )
 
 
 def test_anomaly_images_are_normal_or_defect(page, server, tmp_path):

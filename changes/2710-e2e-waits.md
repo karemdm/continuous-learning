@@ -1,0 +1,1 @@
+- The browser tests wait for a label to be saved before reading the counts, and the `e2e` extra is not offered as an installable extra.
