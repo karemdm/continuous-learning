@@ -151,7 +151,7 @@ export function createState({ root, project, signal }) {
     issuesChip: null,  // the chip "Geometry issues (n)", on a type of boxes or of polygons and masks
     issueCount: undefined,  // how many images have a geometry issue, as last read
     nameText: "",  // what the file name search applies ("" is no search)
-    tab: tabFromRoute(window.location.hash, readSetting(tabKey(project.id), "")),
+    tab: asked === null ? tabFromRoute(window.location.hash, readSetting(tabKey(project.id), "")) : "images",  // a filter asked by a link shows the images it keeps
     tabRouted: DATA_TABS.includes(readQuery(window.location.hash).tab),  // a link named the tab: an ended import does not move to Images
     projectImages: 0,  // images of the project (kept while no filter or scope narrows the list)
     showReference: readSetting(SHOW_REFERENCE_KEY, "off") === "on",
