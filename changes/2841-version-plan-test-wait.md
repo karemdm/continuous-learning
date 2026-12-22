@@ -1,0 +1,1 @@
+- A test that reads a version's plan waits for its import job as long as a busy machine needs.
