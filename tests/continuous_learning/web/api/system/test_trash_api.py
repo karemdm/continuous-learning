@@ -69,3 +69,10 @@ def test_a_restore_can_name_the_project_when_its_name_is_taken(client):
     restored = client.post(f"/api/trash/{copy}/restore", json={"name": "Same (2)"})
     assert restored.status_code == 200 and restored.json() == {"id": first, "name": "Same (2)"}
     assert client.get(f"/api/projects/{first}").json()["name"] == "Same (2)"
+
+
+def test_the_trash_routes_have_a_response_model(client):
+    paths = client.get("/api/openapi.json").json()["paths"]
+    for path, method in [("/api/trash", "get"), ("/api/trash/{copy_id}/restore", "post")]:
+        answer = paths[path][method]["responses"]["200"]["content"]["application/json"]
+        assert "$ref" in answer["schema"]

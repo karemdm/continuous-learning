@@ -69,3 +69,9 @@ def test_a_file_that_is_not_an_archive_is_refused_with_its_reason(client, out):
         answer = client.post("/api/archives/import", json={"path": str(path)})
         assert answer.status_code == 422 and answer.json()["code"] == code
     assert client.post("/api/archives/import", json={"path": ""}).status_code == 422
+
+
+def test_the_weights_preview_has_a_response_model(client):
+    paths = client.get("/api/openapi.json").json()["paths"]
+    answer = paths["/api/projects/{project_id}/archive/weights"]["get"]["responses"]["200"]["content"]
+    assert "$ref" in answer["application/json"]["schema"]
