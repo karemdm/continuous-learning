@@ -248,14 +248,16 @@ export function allLeftOut(measure) {
 }
 
 /**
- * Tell whether images were kept to measure after a classification version was measured: the images kept now outnumber
- * the ones it measured on, the ones it left out as nearly the same as an example and the ones with no embedding.
+ * Tell whether images were kept to measure after a classification or anomaly version was measured: the images kept now
+ * outnumber the ones it measured on, the ones it left out as nearly the same as an example and the ones with no
+ * embedding (an anomaly measure counts all those it did not score as `without_score`).
  * @param {Object|null|undefined} measure - the `measure` of a version card.
  * @param {number|null} reference - the images kept to measure now, or null when unknown.
  * @returns {boolean} true when a new version would be measured on more images.
  */
 export function keptSince(measure, reference) {
-  const counted = measureN(measure) + (measure?.similar_to_example ?? 0) + (measure?.without_embedding ?? 0);
+  const apart = measure?.without_score ?? (measure?.similar_to_example ?? 0) + (measure?.without_embedding ?? 0);
+  const counted = measureN(measure) + apart;
   return (reference ?? 0) > counted;
 }
 

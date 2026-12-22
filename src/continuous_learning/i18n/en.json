@@ -2338,7 +2338,7 @@
   "ui.evaluate.next.current": "m{model} is not the current version. If it is the one you want, make it current in Models, Versions: the suggestions then come from it.",
   "ui.evaluate.next.label": "Label more images and learn again: a second version shows on the curve whether more examples still help.",
   "ui.evaluate.next.compare": "To know whether one version is really better than another, compare them in Models, Versions: overlapping bands here do not tell.",
-  "ui.evaluate.next.learn_again": "Version m{model} was measured on {n} {n:image|images}, before the {kept} kept to measure now. A classification version is measured when it learns: learn again to measure a new version on them.",
+  "ui.evaluate.next.learn_again": "Version m{model} was measured on {n} {n:image|images}, before the {kept} kept to measure now. A classification or anomaly version is measured when it learns: learn again to measure a new version on them.",
   "ui.evaluate.next.open_train": "Open Train",
   "ui.evaluate.next.open_data": "Open Data",
   "ui.evaluate.next.open_versions": "Open Versions",
