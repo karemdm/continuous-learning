@@ -1,4 +1,4 @@
-"""What the template routes and the creation of a project share: type settings and the source of a project.
+"""Making a project from a template or another project: its types, classes, instructions and type settings.
 
 The type settings of a template are the ones a project keeps in its own folder (today: learning again on its
 own, ``ml/learning/auto_learn.py``) and whether an image of the classification type can have several classes
@@ -25,7 +25,7 @@ MULTI_LABEL = "multi_label"
 
 
 def ensure_learning_type(annotation_type: str) -> None:
-    """Check that an annotation type can learn again on its own (the rule of ``auto_learn_api``).
+    """Check that an annotation type can learn again on its own.
 
     Args:
         annotation_type: the annotation type id.

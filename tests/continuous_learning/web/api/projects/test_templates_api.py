@@ -1,6 +1,6 @@
 import json
 
-from continuous_learning.web.api.projects.template_support import AUTO_LEARN
+from continuous_learning.ml.learning.project_templates import AUTO_LEARN
 
 
 def make_project(client, name="Welds", **extra):

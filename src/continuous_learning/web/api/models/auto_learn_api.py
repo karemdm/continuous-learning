@@ -18,12 +18,12 @@ from continuous_learning.ml.learning.auto_learn_setting import (
     read_auto_learn,
     write_auto_learn,
 )
+from continuous_learning.ml.learning.project_templates import ensure_learning_type
 from continuous_learning.ml.versions.history import AUTO_LEARN_OFF, AUTO_LEARN_ON, record_event
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep
 from continuous_learning.web.api.models.auto_learn_state import auto_learn_of
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
-from continuous_learning.web.api.projects.template_support import ensure_learning_type
 
 router = APIRouter(prefix="/api")
 
