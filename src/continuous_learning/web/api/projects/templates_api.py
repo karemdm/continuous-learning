@@ -12,10 +12,10 @@ from fastapi import APIRouter, Response, status
 from pydantic import BaseModel
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.ml.learning.project_templates import settings_of
 from continuous_learning.projects.templates import Template, TemplateClass, draft_of
 from continuous_learning.web.api.deps import ProjectsDep, TemplatesDep
 from continuous_learning.web.api.projects.projects_api import Strict
-from continuous_learning.web.api.projects.template_support import settings_of
 
 router = APIRouter(prefix="/api")
 

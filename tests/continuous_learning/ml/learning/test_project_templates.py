@@ -2,15 +2,15 @@ import pytest
 
 from continuous_learning.core.errors_projects import ProjectNotFound, TemplateNotFound, TypeNotAvailable
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.projects.projects import Projects
-from continuous_learning.projects.templates import Template, TemplateClass, Templates
-from continuous_learning.web.api.projects.template_support import (
+from continuous_learning.ml.learning.project_templates import (
     apply_settings,
     create_from,
     ensure_learning_type,
     settings_of,
     source_of,
 )
+from continuous_learning.projects.projects import Projects
+from continuous_learning.projects.templates import Template, TemplateClass, Templates
 
 
 @pytest.fixture

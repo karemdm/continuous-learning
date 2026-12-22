@@ -16,6 +16,7 @@ from continuous_learning.core.errors import texts
 from continuous_learning.core.logs import log_file
 from continuous_learning.core.workspace import workspace_key
 from continuous_learning.ml.core import purge
+from continuous_learning.ml.learning.project_templates import create_from, source_of
 from continuous_learning.projects.project_models import (
     CLASS_DESCRIPTION_MAX,
     CLASSIFICATION,
@@ -33,7 +34,6 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     TemplatesDep,
 )
-from continuous_learning.web.api.projects.template_support import create_from, source_of
 from continuous_learning.web.errors import request_language
 
 router = APIRouter(prefix="/api")
