@@ -5,7 +5,7 @@
  * @module components/image-search
  */
 
-import { debounce } from "../shell/debounce.js";
+import { Debounce } from "../shell/debounce.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 
@@ -70,8 +70,8 @@ export function createImageSearch({ onChange }) {
   const element = el("div", { class: "field image-search" }, input);
   const box = { input, applied: "", onChange };
   const apply = () => applySearch(box);
-  box.later = debounce(apply, SEARCH_DELAY_MS);
-  input.addEventListener("input", box.later);
+  box.later = new Debounce(apply, SEARCH_DELAY_MS);
+  input.addEventListener("input", () => box.later.run());
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();

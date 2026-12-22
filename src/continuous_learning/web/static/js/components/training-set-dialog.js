@@ -11,7 +11,7 @@
  */
 
 import { ApiError, api, errorText } from "../shell/api.js";
-import { debounce } from "../shell/debounce.js";
+import { Debounce } from "../shell/debounce.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
@@ -243,15 +243,15 @@ async function start(s) {
 export function openTrainingSetDialog({ project, onStarted }) {
   const s = { project, onStarted, asked: 0 };
   // the preview is read again a moment after the last change
-  s.schedule = debounce(() => refresh(s), PREVIEW_DELAY_MS);
+  s.schedule = new Debounce(() => refresh(s), PREVIEW_DELAY_MS);
   const split = splitSection(s);
   s.preview = el("div", { class: "trainset-preview", role: "status", "aria-live": "polite" }, el("p", { class: "muted", text: t("ui.trainset.preview.reading") }));
   s.format = createFormatChoice(project.type);
   s.folder = createFolderField("trainset-folder", s.project.id);
   const previewSection = el("section", { class: "trainset-section", "aria-labelledby": "trainset-preview-title" }, el("h3", { class: "field-label", id: "trainset-preview-title", text: t("ui.trainset.preview.title") }), s.preview);
   const body = el("div", { class: "form trainset" }, el("p", { text: t("ui.trainset.intro", { name: project.name }) }), split, previewSection, s.format.element, s.folder.element, el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t("ui.trainset.written") })));
-  split.addEventListener("input", s.schedule);
-  split.addEventListener("change", s.schedule);
+  split.addEventListener("input", () => s.schedule.run());
+  split.addEventListener("change", () => s.schedule.run());
   openDialog({ title: t("ui.trainset.title"), body, initialFocus: "#trainset-share-train", onClose: () => s.schedule.cancel(), actions: [{ label: t("ui.export.start"), kind: "primary", onClick: () => start(s) }] });
   refresh(s);
 }
