@@ -1,0 +1,1 @@
+- The test of a mask too complex for a polygon uses a 100 x 100 sieve with 576 holes instead of 150 x 150 with 1,369, tracing it several times faster.
