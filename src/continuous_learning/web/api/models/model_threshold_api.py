@@ -43,6 +43,74 @@ class ThresholdIn(BaseModel):
     target: float = Field(ge=0, le=1, description="the share of the defect images or of the Normal images")
 
 
+class ShareOut(BaseModel):
+    """A share of images with its 95% interval; the three numbers are null when nothing was measured."""
+
+    hits: int
+    n: int
+    value: float | None
+    low: float | None
+    high: float | None
+
+
+class CatchOut(BaseModel):
+    """What a threshold catches: the defect images found and the Normal images flagged."""
+
+    defects_found: ShareOut
+    normal_flagged: ShareOut
+
+
+class CurrentThresholdOut(CatchOut):
+    """The threshold of a version and what it catches."""
+
+    threshold: float
+
+
+class PreviewOut(BaseModel):
+    """A goal previewed: its threshold, and what it catches once there is a threshold."""
+
+    goal: Goal
+    target: float
+    threshold: float | None
+    defects_found: ShareOut | None = None
+    normal_flagged: ShareOut | None = None
+
+
+class ThresholdOut(BaseModel):
+    """Answer of ``GET .../models/{n}/threshold``; ``current`` and ``preview`` only when measured."""
+
+    model: int
+    status: Literal["measured", "not_enough_data"]
+    n: int
+    normal: int
+    abnormal: int
+    floor: int
+    similar_to_example: int
+    current: CurrentThresholdOut | None = None
+    preview: PreviewOut | None = None
+
+
+class ChoiceOut(PreviewOut):
+    """A goal kept with a version, with what it was measured on."""
+
+    measured: int
+    chosen_at: str
+
+
+class ChosenOut(BaseModel):
+    """Answer of ``PUT .../models/{n}/threshold``."""
+
+    model: int
+    threshold_choice: ChoiceOut
+
+
+class ClearedOut(BaseModel):
+    """Answer of ``DELETE .../models/{n}/threshold``."""
+
+    model: int
+    cleared: bool
+
+
 def threshold_of(
     images: Images,
     labels: Labels,
@@ -100,7 +168,7 @@ def threshold_of(
     return answer
 
 
-@router.get(TYPE_PATH + "/models/{number}/threshold")
+@router.get(TYPE_PATH + "/models/{number}/threshold", response_model_exclude_unset=True)
 def model_threshold(
     project_id: str,
     annotation_type: str,
@@ -109,7 +177,7 @@ def model_threshold(
     labels: LabelsDep,
     goal: Goal | None = None,
     target: Annotated[float | None, Query(ge=0, le=1)] = None,
-) -> dict[str, Any]:
+) -> ThresholdOut:
     """Say what the threshold of an anomaly version catches and preview a goal (nothing runs or is written).
 
     Args:
@@ -125,7 +193,9 @@ def model_threshold(
     Returns:
         ``threshold_of``; 404 ``model_not_found``; 409 ``coverage_not_available``.
     """
-    return threshold_of(images, labels, (project_id, annotation_type, number), goal, target)
+    return ThresholdOut.model_validate(
+        threshold_of(images, labels, (project_id, annotation_type, number), goal, target)
+    )
 
 
 @router.put(TYPE_PATH + "/models/{number}/threshold")
@@ -136,7 +206,7 @@ def choose_threshold_goal(
     body: ThresholdIn,
     images: ImagesDep,
     labels: LabelsDep,
-) -> dict[str, Any]:
+) -> ChosenOut:
     """Keep a goal with the version: the next anomaly version turns it into its own threshold.
 
     It creates nothing by itself: no job, no version, no suggestion, and no version becomes current.
@@ -158,13 +228,13 @@ def choose_threshold_goal(
         raise CoverageNotAvailable(number, "not_enough_data")
     choice = make_choice(found["preview"], found["n"])
     write_choice(images.projects.path_of(project_id), number, choice)
-    return {"model": number, "threshold_choice": choice}
+    return ChosenOut(model=number, threshold_choice=ChoiceOut.model_validate(choice))
 
 
 @router.delete(TYPE_PATH + "/models/{number}/threshold")
 def forget_threshold_goal(
     project_id: str, annotation_type: str, number: VersionNumber, images: ImagesDep
-) -> dict[str, Any]:
+) -> ClearedOut:
     """Forget the goal kept with a version.
 
     Args:
@@ -179,4 +249,4 @@ def forget_threshold_goal(
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
     version_card(project_dir, annotation_type, number)
-    return {"model": number, "cleared": clear_choice(project_dir, number)}
+    return ClearedOut(model=number, cleared=clear_choice(project_dir, number))
