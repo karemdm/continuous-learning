@@ -11,6 +11,7 @@ def test_the_result_of_a_learning_names_the_version_the_head_and_the_levels():
         annotation_type="classification",
         family=SimpleNamespace(id="cls-memory-dinov2"),
         model=SimpleNamespace(head="knn"),
+        multi=None,
         support_ids=["a", "b", "c"],
         levels={"likely": 2},
         measured={"status": "ok"},

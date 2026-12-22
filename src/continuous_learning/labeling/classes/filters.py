@@ -306,6 +306,30 @@ def derive_support(entries: Iterable[LabelEntry], include_batch_accepted: bool =
     }
 
 
+def derive_set_support(
+    entries: Iterable[LabelEntry], include_batch_accepted: bool = False
+) -> dict[str, tuple[str, ...]]:
+    """Derive the training support of a project with several classes per image.
+
+    As ``derive_support``, with every class of an image; an image a person completed with no class
+    ("none of these") is an example of none of them.
+
+    Args:
+        entries: the labels.
+        include_batch_accepted: True when the project accepted bulk-accepted labels as support.
+
+    Returns:
+        Image id to its classes (empty for "none of these"), in the order of ``entries``.
+    """
+    allowed = REVIEWED_SOURCES | ({ACCEPTED_BATCH} if include_batch_accepted else frozenset())
+    return {
+        entry.image_id: entry.class_ids
+        for entry in entries
+        if (entry.class_id is not None and entry.source in allowed)
+        or (entry.class_id is None and entry.complete)
+    }
+
+
 def stratum(entry: LabelEntry, totals: Mapping[str, int]) -> str:
     """Give the class an image is drawn for when keeping images to measure.
 

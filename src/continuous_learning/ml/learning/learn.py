@@ -80,9 +80,19 @@ from continuous_learning.ml.learning.learn_answers import (
     support_fingerprint,
     useful_order,
 )
+from continuous_learning.ml.learning.learn_multi import multi_steps
 from continuous_learning.ml.learning.memory_family import MemoryFamily
 from continuous_learning.ml.learning.nothing_new import refuse_copy
-from continuous_learning.ml.learning.run import LearnRun, learn_card, learn_result
+from continuous_learning.ml.learning.run import (
+    EVERYTHING,
+    LEARNING,
+    MEASURING,
+    READING,
+    WRITING,
+    LearnRun,
+    learn_card,
+    learn_result,
+)
 from continuous_learning.ml.learning.state import learn_state
 from continuous_learning.ml.measure.likely_target import classification_level
 from continuous_learning.ml.versions.lineage import version_lineage
@@ -109,11 +119,6 @@ from continuous_learning.projects.project_models import CLASSIFICATION
 LEARN = "learn_and_suggest"
 FAMILY_ID = "cls-memory-dinov2"  # the family of a learning that names none (Label, Data and older clients)
 FAMILY_VERSION = 1
-EVERYTHING = 10**9
-READING = "reading"  # the steps of a learning from examples, written in its run log as ``step``
-LEARNING = "learning"
-MEASURING = "measuring"
-WRITING = "writing"
 
 
 def memory_run(
@@ -373,6 +378,8 @@ def learn_steps(
         NotEnoughExamples: if fewer than two classes have two examples that are embedded.
     """
     run = LearnRun(images, labels, project_id, annotation_type, extractor, head, family, context, log)
+    if images.projects.get(project_id).multi_label:
+        return multi_steps(run)
     read_examples(run)
     predict_unlabelled(run)
     if not measure_head(run):
