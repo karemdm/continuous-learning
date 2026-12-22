@@ -4,18 +4,30 @@
  * @module shell/debounce
  */
 
-/**
- * Make a function that waits `delay` ms after its last call before it runs `callback`.
- * @param {Function} callback - what to run, with the arguments of the last call.
- * @param {number} delay - milliseconds to wait after the last call.
- * @returns {Function} the delayed function; its `cancel()` drops the call that is waiting, if any.
- */
-export function debounce(callback, delay) {
-  let timer = 0;
-  const delayed = (...args) => {
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => callback(...args), delay);
-  };
-  delayed.cancel = () => window.clearTimeout(timer);
-  return delayed;
+/** A function that runs `delay` ms after its last call, with the arguments of that call. */
+export class Debounce {
+  /**
+   * Set up the delayed function.
+   * @param {Function} callback - what to run.
+   * @param {number} delay - milliseconds to wait after the last call.
+   */
+  constructor(callback, delay) {
+    this.callback = callback;
+    this.delay = delay;
+    this.timer = 0;
+  }
+
+  /**
+   * Ask for a run `delay` ms from now; a run that was waiting is dropped.
+   * @param {...*} args - the arguments of the run.
+   */
+  run(...args) {
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => this.callback(...args), this.delay);
+  }
+
+  /** Drop the run that is waiting, if any. */
+  cancel() {
+    window.clearTimeout(this.timer);
+  }
 }

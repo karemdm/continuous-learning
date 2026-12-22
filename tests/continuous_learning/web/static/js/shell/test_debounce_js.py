@@ -13,13 +13,13 @@ def test_only_the_last_call_runs_after_the_delay_with_its_arguments_and_cancel_d
         window.setTimeout = setTimeout;
         window.clearTimeout = clearTimeout;
         const seen = [];
-        const later = mod.debounce((value) => seen.push(value), 20);
-        later("a");
-        later("b");
+        const later = new mod.Debounce((value) => seen.push(value), 20);
+        later.run("a");
+        later.run("b");
         const before = [...seen];
         await new Promise((done) => setTimeout(done, 60));
         const once = [...seen];
-        later("c");
+        later.run("c");
         later.cancel();
         await new Promise((done) => setTimeout(done, 60));
         return { before, once, after: [...seen] };
