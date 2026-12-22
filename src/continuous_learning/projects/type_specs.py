@@ -23,17 +23,20 @@ class TypeSpec:
         label: ``class`` (a class per image), ``boxes`` (a set of boxes) or ``shapes`` (polygons and masks).
         masks: True when the type works with segmentation masks.
         trains: ``learn`` when a model learns from the labelled examples, ``train`` when it is trained.
+        trainer: the family a training of the type uses when the request names none; empty for the
+            classifier every other type trains.
     """
 
     label: LabelKind
     masks: bool
     trains: TrainKind
+    trainer: str = ""
 
 
 TYPE_SPECS: dict[str, TypeSpec] = {
     CLASSIFICATION: TypeSpec(label="class", masks=False, trains="learn"),
-    DETECTION: TypeSpec(label="boxes", masks=False, trains="train"),
-    SEGMENTATION: TypeSpec(label="shapes", masks=True, trains="train"),
+    DETECTION: TypeSpec(label="boxes", masks=False, trains="train", trainer="det-matching-ntt"),
+    SEGMENTATION: TypeSpec(label="shapes", masks=True, trains="train", trainer="ins-matching-ntt"),
     ANOMALY: TypeSpec(label="class", masks=True, trains="learn"),
 }
 
