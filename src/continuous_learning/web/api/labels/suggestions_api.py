@@ -24,11 +24,18 @@ from continuous_learning.labeling.classes.constants import (
     SUGGESTION_ID,
 )
 from continuous_learning.labeling.classes.drop import every_model
-from continuous_learning.labeling.classes.review import ACCEPT, ReviewOp
+from continuous_learning.labeling.classes.review import ACCEPT, CORRECT, ReviewOp
 from continuous_learning.ml.versions.models import has_version
 from continuous_learning.ml.versions.versions import suggesting_version
 from continuous_learning.projects.project_models import require_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep, ProjectsDep, SchedulerDep, TasksDep
+from continuous_learning.web.api.deps import (
+    ImagesDep,
+    LabelsDep,
+    MarksDep,
+    ProjectsDep,
+    SchedulerDep,
+    TasksDep,
+)
 from continuous_learning.web.api.labels.labels_schemas import LabelOut
 from continuous_learning.web.api.labels.labels_views import label_out
 from continuous_learning.web.api.labels.mask_suggestions import (
@@ -36,6 +43,7 @@ from continuous_learning.web.api.labels.mask_suggestions import (
     suggestion_png,
     version_gives_scores,
 )
+from continuous_learning.web.api.labels.own_checks import check_own_label
 from continuous_learning.web.api.labels.suggestion_schemas import (
     AcceptIn,
     AcceptLikelyIn,
@@ -338,13 +346,14 @@ def get_suggestion_mask(
 
 @router.post(TYPE_PATH + "/suggestions/{image_id}/review", dependencies=[AfterLabelWrite])
 def review_suggestion(
-    project_id: str, annotation_type: str, image_id: str, body: ReviewSet, labels: LabelsDep
+    project_id: str, annotation_type: str, image_id: str, body: ReviewSet, labels: LabelsDep, marks: MarksDep
 ) -> LabelOut:
     """Answer the suggestion of an image: accept it, correct it with another class, or reject it.
 
     The server copies the class, model, run and level of the stored suggestion into the label (``from``), so a
     client cannot forge a ``confirmed`` label: accept is ``confirmed`` (``accepted_batch`` with ``batch``),
     correct is ``corrected``, reject moves the guess to ``rejected_suggestions`` (never a negative example).
+    The class of an image corrected by the person is their own label, so it counts as checked by them.
 
     Args:
         project_id: the project.
@@ -353,6 +362,7 @@ def review_suggestion(
         body: the revision the client saw, the answers (one for the class of an image), ``batch`` and the
             ``run`` of the suggestion shown.
         labels: the label store.
+        marks: the mark store (a correction counts as checked).
 
     Returns:
         The label with its new ``rev``; 409 ``no_suggestion`` when there is no such suggestion, or it is a
@@ -373,18 +383,19 @@ def review_suggestion(
         )
         for item in body.ops
     ]
-    return label_out(
-        labels.review(
-            project_id,
-            image_id,
-            body.rev,
-            ops,
-            batch=body.batch,
-            annotation_type=annotation_type,
-            run=body.run,
-            use_as_example=body.use_as_example,
-        )
+    record = labels.review(
+        project_id,
+        image_id,
+        body.rev,
+        ops,
+        batch=body.batch,
+        annotation_type=annotation_type,
+        run=body.run,
+        use_as_example=body.use_as_example,
     )
+    if annotation_type not in SHAPE_TYPES and all(op.action == CORRECT for op in ops):
+        check_own_label(marks, labels, project_id, annotation_type, image_id)
+    return label_out(record)
 
 
 @router.post(TYPE_PATH + "/suggestions/{image_id}/undo", dependencies=[AfterLabelWrite])

@@ -191,6 +191,21 @@ def test_review_accepts_corrects_rejects_and_undo_brings_the_image_back(client, 
     assert again.status_code == 409 and again.json()["code"] == "nothing_to_undo"
 
 
+def test_a_corrected_class_counts_as_checked_but_an_accepted_one_waits(client, project, ids):
+    teach(client, project, ids)
+    learn(client, project)
+    labels = client.app.state.labels
+    for image in ids[6:8]:
+        record = labels.get(project, image)
+        labels.suggest_many(project, [(image, {**record.suggestions[0], "class": "c001", "level": "likely"})])
+    marks = f"/api/projects/{project}/{TYPE}/marks"
+    before = client.get(marks).json()["not_checked"]
+    assert review(client, project, ids[6], 0, "accept").status_code == 200
+    assert client.get(marks).json()["not_checked"] == before + 1
+    assert review(client, project, ids[7], 0, "correct", "c002").status_code == 200
+    assert client.get(marks).json()["not_checked"] == before + 1
+
+
 def test_an_answer_to_a_suggestion_a_new_version_replaced_is_refused_and_writes_nothing(client, project, ids):
     teach(client, project, ids)
     first = learn(client, project)
