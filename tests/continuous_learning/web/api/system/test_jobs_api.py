@@ -79,6 +79,7 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
         "device": None,
         "resumed": 0,
         "cancel_requested": False,
+        "earlier_seconds": 0,
         "ahead": 0,
     }
     assert body["created"] and body["started"]
@@ -200,6 +201,7 @@ def test_closing_the_app_interrupts_the_running_job_and_a_queued_one_at_the_next
 def test_a_job_that_went_back_to_the_queue_says_how_many_times():
     job = Job("j0001", "ml_train", "cpu", "p0001", "running", "2026-01-01T00:00:00+00:00", resumed=1)
     assert job_out(job).resumed == 1
+    assert job_out(dataclasses.replace(job, earlier_seconds=15)).earlier_seconds == 15
 
 
 def test_openapi_lists_the_job_routes(client):

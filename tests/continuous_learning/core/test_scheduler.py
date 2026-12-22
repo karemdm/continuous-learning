@@ -677,7 +677,7 @@ def test_a_running_job_that_can_be_made_again_goes_back_to_the_queue_and_keeps_i
 
 
 def test_a_job_found_running_after_its_resume_ends_interrupted_so_a_crash_never_loops(workspace):
-    stored = stored_job(1, "running", resumed=1, resume={"name": "demo", "args": {}})
+    stored = stored_job(1, "running", resumed=1, crashes=1, resume={"name": "demo", "args": {}})
     job = restarted(workspace, stored).get("j0001")
     assert (job.state, job.error_code, job.resumed) == ("failed", "interrupted", 1)
     assert MAX_RESUMES == 1
@@ -781,7 +781,8 @@ def test_a_clean_shutdown_sends_a_running_job_that_can_be_made_again_back_to_the
     assert seen == [True]  # it knew to keep its files
     back = scheduler.get(job.id)
     assert (back.state, back.started, back.done, back.total, back.phase) == ("queued", None, 0, 0, None)
-    assert back.resumed == 1  # the screens say it started again
+    assert (back.resumed, back.crashes) == (1, 0)  # the screens say it started again; no crash used up
+    assert back.earlier_seconds >= 0
     stored = {item["id"]: item for item in queue_file(workspace)["jobs"]}
     assert stored[job.id]["resume"] == {"name": "demo", "args": {"value": 5}}
     again = Scheduler(workspace)

@@ -22,7 +22,7 @@ from continuous_learning.core.job import (
     Job,
 )
 from continuous_learning.core.job_entry import Entry
-from continuous_learning.core.restart import Resume, goes_back, stored, written_at
+from continuous_learning.core.restart import Resume, goes_back, ran_seconds, stored, written_at
 from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
 
 LOGGER = logging.getLogger(__name__)
@@ -83,9 +83,11 @@ def _recover(job: Job, resume: Resume | None, finished: str) -> bool:
     if job.cancel_requested:
         job.state, job.finished = CANCELLED, finished
         return True
-    if goes_back(job.state == QUEUED, job.resumed, resume):
+    if goes_back(job.state == QUEUED, job.crashes, resume):
         if job.state == RUNNING:  # it starts again from the beginning: the old progress is not true any more
             job.resumed += 1
+            job.crashes += 1
+            job.earlier_seconds += ran_seconds(job.started, finished)
             job.done, job.total, job.phase = 0, 0, None
         job.state, job.started = QUEUED, None
     else:

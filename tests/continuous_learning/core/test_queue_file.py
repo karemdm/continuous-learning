@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 
 import pytest
 
@@ -66,6 +67,35 @@ def test_a_running_job_that_can_be_made_again_goes_back_to_the_queue_from_the_st
     job = entries["j0001"].job
     assert changed and (job.state, job.resumed, job.done, job.total) == ("queued", 1, 0, 0)
     assert entries["j0001"].resume == Resume("demo", {})
+
+
+def test_a_job_that_stopped_cleanly_keeps_its_crash_restart(path):
+    resume = {"name": "demo", "args": {}}
+    stopped = stored_job(
+        1, "queued", resumed=1, resume=resume, earlier_seconds=15
+    )  # a clean stop: resumed, no crash
+    write_json(path, {"format_version": 1, "jobs": [stopped]})
+    job = read_queue(path)[0]["j0001"].job
+    assert (job.state, job.resumed, job.crashes, job.earlier_seconds) == ("queued", 1, 0, 15)
+    job.state, job.started = "running", "2026-01-01T00:00:00+00:00"
+    assert queue_file._recover(job, Resume("demo", {}), "2026-01-01T00:00:20+00:00")  # then one crash
+    assert (job.state, job.resumed, job.crashes, job.earlier_seconds) == ("queued", 2, 1, 35)
+
+
+def test_a_second_crash_ends_the_job_interrupted(path):
+    resume = {"name": "demo", "args": {}}
+    stored = stored_job(1, "running", resumed=1, crashes=1, resume=resume)
+    write_json(path, {"format_version": 1, "jobs": [stored]})
+    assert read_queue(path)[0]["j0001"].job.error_code == "interrupted"
+
+
+def test_a_crash_adds_the_time_the_attempt_ran_up_to_the_last_write(path):
+    resume = {"name": "demo", "args": {}}
+    stored = stored_job(1, "running", resume=resume, started="2026-01-01T00:00:00+00:00")
+    write_json(path, {"format_version": 1, "jobs": [stored]})
+    os.utime(path, (1_767_240_030, 1_767_240_030))  # 2026-01-01T04:00:30Z
+    job = read_queue(path)[0]["j0001"].job
+    assert (job.started, job.earlier_seconds) == (None, 4 * 3600 + 30)
 
 
 def test_a_running_job_a_person_asked_to_cancel_ends_cancelled(path):

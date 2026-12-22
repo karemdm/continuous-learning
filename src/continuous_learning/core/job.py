@@ -46,6 +46,10 @@ class Job:
         device: the device a heavy job runs on (``cpu``, ``mps``, ``cuda:N``), None for a light job.
         resumed: how many times the app ended while the job ran and it went back to the queue (restart.py).
         cancel_requested: a person asked to cancel the running job; it is still ``running`` until it stops.
+        crashes: how many times the job was found running after the app ended abruptly (a clean stop does not
+            count); only these use up the one crash restart (restart.py).
+        earlier_seconds: seconds the earlier attempts ran before the job went back to the queue; the whole run
+            took this and ``finished - started``.
     """
 
     id: str
@@ -68,6 +72,8 @@ class Job:
     device: str | None = None
     resumed: int = 0
     cancel_requested: bool = False
+    crashes: int = 0
+    earlier_seconds: int = 0
 
     def to_json(self) -> JsonObject:
         """Give the shape written to ``queue.json`` (without the ETA).
@@ -92,6 +98,8 @@ class Job:
             "device": self.device,
             "resumed": self.resumed,
             "cancel_requested": self.cancel_requested,
+            "crashes": self.crashes,
+            "earlier_seconds": self.earlier_seconds,
         }
 
     @classmethod
@@ -132,4 +140,6 @@ class Job:
             device=None if device is None else str(device),
             resumed=int(data.get("resumed", 0)),
             cancel_requested=data.get("cancel_requested") is True,
+            crashes=int(data.get("crashes", 0)),
+            earlier_seconds=int(data.get("earlier_seconds", 0)),
         )
