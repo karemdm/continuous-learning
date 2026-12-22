@@ -781,10 +781,11 @@ def test_a_clean_shutdown_sends_a_running_job_that_can_be_made_again_back_to_the
     assert seen == [True]  # it knew to keep its files
     back = scheduler.get(job.id)
     assert (back.state, back.started, back.done, back.total, back.phase) == ("queued", None, 0, 0, None)
+    assert back.resumed == 1  # the screens say it started again
     stored = {item["id"]: item for item in queue_file(workspace)["jobs"]}
     assert stored[job.id]["resume"] == {"name": "demo", "args": {"value": 5}}
     again = Scheduler(workspace)
-    assert (again.get(job.id).state, again.get(job.id).resumed) == ("queued", 0)  # not a crash
+    assert (again.get(job.id).state, again.get(job.id).resumed) == ("queued", 1)  # kept across the restart
     assert again.get(plain.id).error_code == "interrupted"
 
 
