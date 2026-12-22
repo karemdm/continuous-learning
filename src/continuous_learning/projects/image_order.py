@@ -1,7 +1,9 @@
 """The orders a list of images can be sorted by: date added, file name, image size and file size."""
 
 import re
-from collections.abc import Collection, Iterable
+import threading
+from collections import OrderedDict
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from functools import lru_cache, partial
 from typing import Literal
@@ -30,6 +32,13 @@ class ImageOrder:
     descending: bool = False
 
 
+_KEPT_ORDERS = 4
+"""How many orders are kept at a time (each holds the image list it was built from)."""
+
+_orders: OrderedDict[tuple[int, ImageOrder], tuple[Mapping[str, ImageRecord], list[str]]] = OrderedDict()
+_orders_lock = threading.Lock()
+
+
 def _padded(match: re.Match[str]) -> str:
     """Pad a run of digits with zeros, so numbers compare as numbers in a text.
 
@@ -42,7 +51,7 @@ def _padded(match: re.Match[str]) -> str:
     return match.group().zfill(_NUMBER_WIDTH)
 
 
-@lru_cache(maxsize=1 << 18)  # a long list is sorted again for every page it shows
+@lru_cache(maxsize=1 << 18)  # the names of a long list are read again when its order is built
 def name_key(name: str) -> str:
     """Give the sort key of a file name: ignoring case, with the numbers in it compared as numbers.
 
@@ -97,3 +106,50 @@ def sort_images(
     place = {image_id: index for index, image_id in enumerate(imported)}
     sign = -1 if order.descending and order.key != "added" else 1
     return sorted(records, key=partial(sort_key, order.key, place, sign), reverse=order.descending)
+
+
+def ranked_ids(loaded: Mapping[str, ImageRecord], order: ImageOrder) -> list[str]:
+    """Give the image ids of a whole project in an order, kept until the image list changes.
+
+    A page of a long list asks for the same order again and again, so it is sorted once for the list the image
+    store keeps (the store gives a new list when ``images.json`` changes, and the order is built again).
+
+    Args:
+        loaded: the images of the project by id, in import order, as the image store gives them (not a copy).
+        order: the order chosen.
+
+    Returns:
+        The ids, sorted (see ``sort_images``). Do not change it.
+    """
+    slot = (id(loaded), order)
+    with _orders_lock:
+        found = _orders.get(slot)
+        if found is not None and found[0] is loaded:
+            _orders.move_to_end(slot)
+            return found[1]
+    ids = [record.id for record in sort_images(loaded.values(), order, loaded)]
+    with _orders_lock:
+        _orders[slot] = (loaded, ids)
+        while len(_orders) > _KEPT_ORDERS:
+            _orders.popitem(last=False)
+    return ids
+
+
+def order_images(
+    chosen: Collection[ImageRecord], order: ImageOrder, loaded: Mapping[str, ImageRecord]
+) -> list[ImageRecord]:
+    """Sort some images of a project by an order, from the order kept for the whole project.
+
+    Args:
+        chosen: the images, some of the ones in ``loaded``, without repeats.
+        order: the order chosen.
+        loaded: the images of the project by id, in import order, as the image store gives them (not a copy).
+
+    Returns:
+        The images of ``chosen``, sorted as ``sort_images`` does.
+    """
+    ids = ranked_ids(loaded, order)
+    if len(chosen) == len(loaded):
+        return [loaded[image_id] for image_id in ids]
+    wanted = {record.id for record in chosen}
+    return [loaded[image_id] for image_id in ids if image_id in wanted]

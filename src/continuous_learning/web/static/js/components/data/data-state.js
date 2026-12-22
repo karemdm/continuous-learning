@@ -9,7 +9,7 @@ import { ALL, classIdsFromRoute, keepClassesInRoute, keepSegmentInRoute, segment
 import { readQuery, withQueryKey } from "../../shell/routes.js";
 import { readSetting } from "../../shell/store.js";
 import { idsFromRoute, idsQuery, textFromRoute } from "../ids-chip.js";
-import { searchQuery } from "../image-search.js";
+import { SEARCH_MAX, searchQuery } from "../image-search.js";
 import { NO_MARKS, markQuery } from "../image-flags.js";
 import { NO_TAGS, tagQuery } from "../tag-filter.js";
 import { WHOLE, scopeQuery } from "../scope-bar.js";
@@ -123,6 +123,25 @@ export function orderQuery(order) {
   return plain ? {} : { order_by: order.key, descending: String(order.descending) };
 }
 
+/**
+ * Read the file name search from the address (`?q=red`).
+ * @param {string} hash - `window.location.hash`.
+ * @returns {string} the text, trimmed and cut to the longest the server takes; "" when the address keeps none.
+ */
+export function searchFromRoute(hash) {
+  return (readQuery(hash).q ?? "").trim().slice(0, SEARCH_MAX);
+}
+
+/**
+ * Give the address that keeps the file name search.
+ * @param {string} hash - `window.location.hash`.
+ * @param {string} text - what the grid is searched for ("" is no search).
+ * @returns {string} the same address with `q` set, or without it for no search.
+ */
+export function routeWithSearch(hash, text) {
+  return withQueryKey(hash, "q", text.trim());
+}
+
 export const DISMISSED_KEY = "dismissed_import";
 export const LANDED_KEY = "landed_import";  // the last import whose images the page already opened on
 export const DISMISSED_EXPORT_KEY = "dismissed_export";
@@ -214,7 +233,7 @@ export function createState({ root, project, signal }) {
     markChips: null,
     issuesChip: null,  // the chip "Geometry issues (n)", on a type of boxes or of polygons and masks
     issueCount: undefined,  // how many images have a geometry issue, as last read
-    nameText: "",  // what the file name search applies ("" is no search)
+    nameText: searchFromRoute(window.location.hash),  // `?q=red`: what the file name search applies ("" is no search), kept by Back and a reload
     tab: asked === null ? tabFromRoute(window.location.hash, readSetting(tabKey(project.id), ""), scope.task !== null) : "images",  // a filter asked by a link shows the images it keeps
     tabRouted: DATA_TABS.includes(readQuery(window.location.hash).tab),  // a link named the tab: an ended import does not move to Images
     projectImages: 0,  // images of the project (kept while no filter or scope narrows the list)

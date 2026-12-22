@@ -7,6 +7,7 @@
 import { formatList, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { labelableImages, progressSentence } from "../../shell/progress.js";
+import { writeSetting } from "../../shell/store.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
 import { idsEmptyText } from "../ids-chip.js";
 import { marksChosen } from "../image-flags.js";
@@ -19,7 +20,7 @@ import { clearMarks } from "./data-flags.js";
 import { applyReview, openLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
 import { paintSort } from "./data-sort.js";
-import { FILTER_SEGMENTS, PHONE, routeWithScope, routeWithTab } from "./data-state.js";
+import { FILTER_SEGMENTS, PHONE, routeWithScope, routeWithTab, tabKey } from "./data-state.js";
 import { clearTags } from "./data-tags.js";
 import { paintEmptyTrash } from "./data-trash.js";
 import { paintViews } from "./data-views.js";
@@ -45,6 +46,7 @@ function placeTab(s) {
   if (s.signal.aborted || hash.split("?")[0] !== `#/p/${s.project.id}/data`) {
     return;
   }
+  writeSetting(tabKey(s.project.id), s.tab);  // a reload without `?tab=` opens the tab in use, not an older one
   const wanted = routeWithScope(routeWithTab(hash, s.tab), s.scope);
   if (wanted !== hash) {
     window.history.replaceState(null, "", wanted);

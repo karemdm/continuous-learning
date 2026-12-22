@@ -89,6 +89,10 @@ export function buildTop(s) {
   });
   s.search = createDataSearch({ projectId: project.id, imageSearch: s.imageSearch, textSearch: s.textSearch });
   q("#data-search").append(s.search.element);
+  if (s.nameText !== "") {  // the address kept a search: its box shows it
+    s.imageSearch.set(s.nameText);
+    s.search.showName();
+  }
   q("#data-text-status").append(s.textSearch.status);
   s.idsChip = createIdsChip({ onClear: () => setIds(s, []) });
   s.idsChip.set(s.ids, s.idsText);

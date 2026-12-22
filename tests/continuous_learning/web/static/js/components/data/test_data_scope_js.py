@@ -95,13 +95,13 @@ def test_the_file_name_search_goes_to_the_grid_and_a_blank_one_is_no_search():
         PAGE
         + """
         mod.onSearch(s, "  rose ");
-        const searched = { name: s.nameText, q: lastScope().q };
+        const searched = { name: s.nameText, q: lastScope().q, hash: location.hash };
         mod.onSearch(s, "");
-        return { searched, cleared: { name: s.nameText, q: lastScope().q ?? null } };
+        return { searched, cleared: { name: s.nameText, q: lastScope().q ?? null, hash: location.hash } };
         """,
     )
-    assert shown["searched"] == {"name": "  rose ", "q": "rose"}
-    assert shown["cleared"] == {"name": "", "q": None}
+    assert shown["searched"] == {"name": "  rose ", "q": "rose", "hash": "#/p/p1/data?q=rose"}
+    assert shown["cleared"] == {"name": "", "q": None, "hash": "#/p/p1/data"}
 
 
 @needs_node

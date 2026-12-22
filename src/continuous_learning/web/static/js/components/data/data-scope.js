@@ -9,7 +9,7 @@ import { routeWithIds } from "../ids-chip.js";
 import { WHOLE } from "../scope-bar.js";
 import { paint } from "./data-paint.js";
 import { readReview } from "./data-review.js";
-import { SHOW_REFERENCE_KEY, gridScope, tabKey } from "./data-state.js";
+import { SHOW_REFERENCE_KEY, gridScope, routeWithSearch, tabKey } from "./data-state.js";
 
 /**
  * Cut the list to some image ids (or to all the images again with none), keep them in the address and ask the grid.
@@ -36,6 +36,10 @@ export function setIds(s, next, text = "") {
  */
 export function onSearch(s, text) {
   s.nameText = text;
+  const next = routeWithSearch(window.location.hash, text);
+  if (next !== window.location.hash) {
+    window.history.pushState(null, "", next);  // a new step, as the order: Back goes to the search before
+  }
   paint(s);
   s.grid.setScope(gridScope(s, s.scope));
 }

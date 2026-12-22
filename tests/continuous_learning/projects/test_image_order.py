@@ -1,6 +1,12 @@
 import pytest
 
-from continuous_learning.projects.image_order import ImageOrder, name_key, sort_images
+from continuous_learning.projects.image_order import (
+    ImageOrder,
+    name_key,
+    order_images,
+    ranked_ids,
+    sort_images,
+)
 from continuous_learning.projects.image_records import ImageRecord
 
 
@@ -38,3 +44,19 @@ def test_equal_values_keep_the_import_order_in_both_directions(descending):
     records = [record("b", "x.jpg"), record("c", "x.jpg"), record("a", "x.jpg")]  # a task in another order
     ordered = sort_images(records, ImageOrder("name", descending), ["a", "b", "c"])
     assert [item.id for item in ordered] == ["a", "b", "c"]
+
+
+def test_the_order_of_a_project_is_built_once_and_again_for_a_new_image_list():
+    loaded = {"a": record("a", "z.jpg"), "b": record("b", "a.jpg")}
+    order = ImageOrder("name")
+    assert ranked_ids(loaded, order) == ["b", "a"]
+    assert ranked_ids(loaded, order) is ranked_ids(loaded, order)
+    changed = {**loaded, "c": record("c", "0.jpg")}
+    assert ranked_ids(changed, order) == ["c", "b", "a"]
+
+
+def test_some_images_follow_the_order_of_the_whole_project():
+    loaded = {key: record(key, name) for key, name in (("a", "c.jpg"), ("b", "a.jpg"), ("c", "b.jpg"))}
+    order = ImageOrder("name", True)
+    assert [item.id for item in order_images([loaded["b"], loaded["a"]], order, loaded)] == ["a", "b"]
+    assert [item.id for item in order_images(list(loaded.values()), order, loaded)] == ["a", "c", "b"]
