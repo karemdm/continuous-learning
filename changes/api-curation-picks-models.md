@@ -1,0 +1,1 @@
+- Internal: the label check and picks routes of Curation publish their answer in the API schema.

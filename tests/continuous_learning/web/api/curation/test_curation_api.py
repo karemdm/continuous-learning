@@ -9,6 +9,7 @@ from continuous_learning.data.groups import near_duplicate_groups, save_groups
 from continuous_learning.ml.curation.clustering import Choice, read_choice
 from continuous_learning.ml.curation.findings import write_findings
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.web.api.curation import curation_api
 
 WAIT = 10
 
@@ -119,6 +120,7 @@ def test_picks_are_diverse_skip_labelled_images_and_follow_the_task_scope(client
     assert data["ready"] and data["taught"] == 1 and len(data["picks"]) == 3
     assert ids[0] not in {pick["id"] for pick in data["picks"]}
     assert {pick["id"] for pick in data["picks"]} <= set(ids[1:])
+    assert set(data["picks"][0]) == {"id", "name", "task", "distance"}
     assert client.get(url, params={"count": 0}).status_code == 422
     assert client.get(url, params={"task": 99}).status_code == 404
 
@@ -211,3 +213,40 @@ def test_the_clustering_method_is_kept_and_queues_the_map_job(client, pid):
     assert client.put(url, json={"method": "spectral"}).status_code == 422
     assert client.put(url, json={"method": "ward", "k": 1}).status_code == 422
     assert client.put("/api/projects/p9/curation/clustering", json={"method": "auto"}).status_code == 404
+
+
+SUSPECT_ANSWER = {
+    "supported": True,
+    "ready": True,
+    "reason": None,
+    "checked": 5,
+    "count": 1,
+    "suspects": [
+        {
+            "id": "a",
+            "name": "a.jpg",
+            "task": None,
+            "label": {"id": "c001", "name": "Cat"},
+            "suggested": {"id": "c002", "name": "Dog"},
+            "score": 0.5,
+            "neighbours": [{"id": "b", "class": "Dog", "similarity": 0.98}],
+        }
+    ],
+}
+
+
+def fake_label_check(images, labels, tasks, project_id, annotation_type):
+    """Stand in for the label check: one suspect with a neighbour."""
+    return SUSPECT_ANSWER
+
+
+def test_the_label_check_answers_its_suspects_as_the_report_gives_them(client, pid, monkeypatch):
+    monkeypatch.setattr(curation_api, "build_label_check", fake_label_check)
+    assert client.get(f"/api/projects/{pid}/curation/label-check").json() == SUSPECT_ANSWER
+
+
+def test_the_label_check_and_picks_publish_their_answer_in_the_schema(client):
+    paths = client.get("/api/openapi.json").json()["paths"]
+    for name in ("label-check", "picks"):
+        answer = paths[f"/api/projects/{{project_id}}/curation/{name}"]["get"]["responses"]["200"]
+        assert "$ref" in answer["content"]["application/json"]["schema"]
