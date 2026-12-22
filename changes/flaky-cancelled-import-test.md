@@ -1,0 +1,1 @@
+- The test of a cancelled import no longer depends on the order the threads read the files, so it passes on a busy machine.

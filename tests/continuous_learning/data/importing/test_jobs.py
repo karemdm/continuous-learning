@@ -1,5 +1,6 @@
 import io
 import threading
+import time
 from functools import partial
 
 import pytest
@@ -82,6 +83,14 @@ class StopAt:
             self.reached.set()
             assert self.gate.wait(WAIT)
         return self.real(path, thumb)
+
+
+def wait_until_done(queue, job_id, done):
+    """Wait until the job has taken ``done`` files (they are taken in order, so a cancel comes after)."""
+    deadline = time.monotonic() + WAIT
+    while queue.get(job_id).done < done:
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
 
 
 def test_report_result_has_the_counts_and_the_refused_files():
@@ -178,17 +187,19 @@ def test_cancelling_a_running_import_leaves_the_project_consistent(
     root = tmp_path / "many"
     for number in range(30):
         make_image(root / f"{number:02d}.jpg", seed=number)
+    monkeypatch.setattr(images_module, "worker_count", lambda: 1)  # the files are read in order
     spy = StopAt(5, images_module.read_image)
     monkeypatch.setattr(images_module, "read_image", spy)
     job = jobs.submit_import_folder(queue, store, pid, check_folder(str(root)))
-    assert spy.reached.wait(WAIT)  # in the middle of the fifth image
+    assert spy.reached.wait(WAIT)  # in the middle of the fifth image, after the four before it were taken
+    wait_until_done(queue, job.id, 4)
     assert queue.get(job.id).state == "running" and projects.busy_reason(pid)
     queue.cancel(job.id)
     spy.gate.set()
     ended = queue.wait(job.id, WAIT)
     assert ended.state == "cancelled" and ended.result is not None and ended.result["cancelled"] is True
     added = ended.result["counts"]["added"]
-    assert added < 30  # the threads work ahead: the job thread may have taken fewer than the five started
+    assert 4 <= added < 30  # the job thread took the four before the held file
     records = store.load(pid)
     assert len(records) == added  # the index lists exactly what was imported
     for image_id in records:
@@ -311,10 +322,12 @@ def test_a_cancelled_import_keeps_the_images_it_added_in_the_task(
     root = tmp_path / "many"
     for number in range(30):
         make_image(root / f"{number:02d}.jpg", seed=number)
+    monkeypatch.setattr(images_module, "worker_count", lambda: 1)  # the files are read in order
     spy = StopAt(5, images_module.read_image)
     monkeypatch.setattr(images_module, "read_image", spy)
     job = jobs.submit_import_folder(queue, store, pid, check_folder(str(root)), target=tasks.target(pid))
     assert spy.reached.wait(WAIT)
+    wait_until_done(queue, job.id, 4)
     assert tasks.load(pid) == []  # the images of a running import are not adopted into a task meanwhile
     queue.cancel(job.id)
     spy.gate.set()
