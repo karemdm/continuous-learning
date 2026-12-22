@@ -53,6 +53,8 @@ def import_folders(stack, root, per_class):
 
 def test_the_classes_of_a_label_and_of_a_reference():
     assert classes_of(LabelEntry("i", 1, "c1", "human")) == ("c1",)
+    assert classes_of(LabelEntry("i", 1, "c3", "human", other_classes=("c1",))) == ("c1", "c3")
+    assert classes_of(LabelEntry("i", 1, None, None, complete=True)) == ()  # "None of these"
     assert classes_of(LabelEntry("i", 1, None, None, 2, boxes=(("c2", 1), ("c1", 1)))) == ("c1", "c2")
     held = LabelEntry("i", 1, None, None, reference="c3")
     assert classes_of(held) == ("c3",)

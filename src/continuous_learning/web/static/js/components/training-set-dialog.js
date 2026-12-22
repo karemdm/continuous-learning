@@ -17,6 +17,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { CLASSIFICATION } from "../shell/types.js";
 import { createFolderField, createFormatChoice, formatBody, rememberFormat, sendToFolder } from "./training-set-form.js";
 
 /** The parts, in the order of the table and of the request. */
@@ -88,9 +89,10 @@ function splitBody(s) {
 /**
  * Draw the table of the preview: one row per class, one column per part, the images of each part at the bottom.
  * @param {Object} preview - the answer of the preview.
+ * @param {string} [type] - the annotation type: in classification an image with no class is "None of these".
  * @returns {HTMLElement} the table.
  */
-export function previewTable(preview) {
+export function previewTable(preview, type = "") {
   const few = new Set(preview.few.map((item) => `${item.class}/${item.part}`));
   const head = el("tr", {}, el("th", { scope: "col", text: t("ui.trainset.preview.class") }), ...PARTS.map((part) => el("th", { scope: "col", class: "num", text: `${t(PART_TEXT[part])} · ${preview.shares[part]}%` })));
   const rows = preview.classes.map((item) => el("tr", {}, el("th", { scope: "row", text: item.name }), ...PARTS.map((part) => {
@@ -99,7 +101,7 @@ export function previewTable(preview) {
     return low ? el("td", { class: "num trainset-few" }, el("span", { "aria-hidden": "true" }, icon("warning")), formatNumber(count)) : el("td", { class: "num", text: formatNumber(count) });
   })));
   if (PARTS.some((part) => preview.parts[part].no_object > 0)) {
-    rows.push(el("tr", {}, el("th", { scope: "row", text: t("ui.trainset.preview.no_object") }), ...PARTS.map((part) => el("td", { class: "num", text: formatNumber(preview.parts[part].no_object) }))));
+    rows.push(el("tr", {}, el("th", { scope: "row", text: t(type === CLASSIFICATION ? "ui.label.none_of_these" : "ui.trainset.preview.no_object") }), ...PARTS.map((part) => el("td", { class: "num", text: formatNumber(preview.parts[part].no_object) }))));
   }
   const total = el("tr", { class: "trainset-total" }, el("th", { scope: "row", text: t("ui.trainset.preview.images") }), ...PARTS.map((part) => el("td", { class: "num", text: formatNumber(preview.parts[part].images) })));
   return el("div", { class: "table-frame trainset-table" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.trainset.preview.title") }), el("thead", {}, head), el("tbody", {}, ...rows, total)));
@@ -141,7 +143,7 @@ function showPreview(s, preview) {
     s.preview.replaceChildren(el("p", { class: "muted", text: t("ui.trainset.preview.empty") }));
     return;
   }
-  s.preview.replaceChildren(el("p", { class: "muted", text: t("ui.trainset.preview.total", { count: images, shown: formatNumber(images) }) }), previewTable(preview), fewWarning(preview));
+  s.preview.replaceChildren(el("p", { class: "muted", text: t("ui.trainset.preview.total", { count: images, shown: formatNumber(images) }) }), previewTable(preview, s.project.type), fewWarning(preview));
 }
 
 /**
