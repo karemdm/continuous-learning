@@ -13,6 +13,10 @@ new one), ``complete`` and ``absent`` with the ``rev``; coordinates are relative
 clamped to the image, and a degenerate or outside box answers 422 (``box_degenerate``, ``box_outside``,
 ``box_invalid``).
 
+In a project with several classes per image, ``PUT .../labels/{image_id}/classes`` sends every class of the
+image with the ``rev`` (an empty list marks it "none of these"); a single class sent to ``PUT
+.../labels/{image_id}`` or to the bulk route is added to the ones the image has.
+
 A reference label (what an imported dataset says, kept to measure) is never part of the label of an image
 here: ``has_reference`` only says that there is one, so the screen where a person labels stays blind. The
 count of references is in the summary and the class of each one in the list of images (see ``images_api``).
@@ -38,6 +42,7 @@ from continuous_learning.web.api.labels.labels_schemas import (
     BoxesSet,
     BulkOut,
     BulkSet,
+    ClassesSet,
     LabelOut,
     LabelSet,
     MoveOut,
@@ -336,6 +341,31 @@ def put_type_label(
     if body.via is not None and source != CONFIRMED:  # picked on the Label screen, not accepted from a guess
         check_own_label(marks, labels, project_id, annotation_type, image_id)
     return label_out(record)
+
+
+@router.put(TYPE_PATH + "/labels/{image_id}/classes", dependencies=[AfterLabelWrite])
+def put_type_classes(
+    project_id: str, annotation_type: str, image_id: str, body: ClassesSet, labels: LabelsDep
+) -> LabelOut:
+    """Set every class of an image in a project with several classes per image (none: "none of these").
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id (classification).
+        image_id: the image id.
+        body: the classes, the ``rev`` the client saw and how the person picked them.
+        labels: the label store.
+
+    Returns:
+        The label with its new ``rev`` (the same when nothing changed); 409 ``label_conflict`` carries the
+        current label when ``rev`` is old; 422 ``invalid_request`` for a type with one class per image; 404
+        ``class_not_found``.
+    """
+    return label_out(
+        labels.set_classes(
+            project_id, image_id, body.classes, body.rev, annotation_type=annotation_type, how=body.via
+        )
+    )
 
 
 @router.put(TYPE_PATH + "/labels/{image_id}/boxes", dependencies=[AfterLabelWrite])

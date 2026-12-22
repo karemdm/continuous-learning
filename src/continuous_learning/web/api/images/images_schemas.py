@@ -42,11 +42,16 @@ NOT_MODIFIED = 304
 
 
 class ImageLabelOut(BaseModel):
-    """The class of an image in an annotation type, in a list (the whole label: ``GET .../labels/{id}``)."""
+    """The class of an image in an annotation type, in a list (the whole label: ``GET .../labels/{id}``).
+
+    ``classes`` lists every class of the image, ``class_id`` first (several in a project with several classes
+    per image; there an image marked "none of these" has no ``label`` and ``complete`` true).
+    """
 
     class_id: str
     source: str
     rev: int
+    classes: list[str] = []
 
 
 class ImageReferenceOut(BaseModel):

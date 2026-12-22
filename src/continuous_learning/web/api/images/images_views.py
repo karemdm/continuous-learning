@@ -52,7 +52,9 @@ def image_out(
     """
     label = None
     if entry is not None and entry.class_id is not None and entry.source is not None:
-        label = ImageLabelOut(class_id=entry.class_id, source=entry.source, rev=entry.rev)
+        label = ImageLabelOut(
+            class_id=entry.class_id, source=entry.source, rev=entry.rev, classes=list(entry.class_ids)
+        )
     reference = None
     if entry is not None and entry.reference is not None:
         reference = ImageReferenceOut(class_id=entry.reference if show_reference else None, seen=entry.seen)

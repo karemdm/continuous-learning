@@ -53,6 +53,27 @@ def test_an_unlabelled_image_reads_as_revision_zero(client, pid, ids):
     assert body["image_classes"] == [] and body["suggestions"] == [] and body["updated"] is None
 
 
+def test_an_image_of_a_project_with_several_classes_per_image_takes_a_set(client, ids, pid):
+    client.patch(f"/api/projects/{pid}/types/classification", json={"multi_label": True})
+    url = label_url(pid, ids[0]) + "/classes"
+    saved = client.put(url, json={"classes": ["c002", "c001"], "rev": 0, "via": "key"})
+    assert saved.status_code == 200
+    assert [item["class_id"] for item in saved.json()["image_classes"]] == ["c002", "c001"]
+    listed = client.get(f"/api/projects/{pid}/images").json()["items"][0]
+    assert listed["label"]["classes"] == ["c002", "c001"]
+    none = client.put(url, json={"classes": [], "rev": 1}).json()
+    assert (none["state"], none["complete"], none["image_classes"]) == ("labeled", True, [])
+    stale = client.put(url, json={"classes": ["c001"], "rev": 1})
+    assert (stale.status_code, stale.json()["code"]) == (409, "label_conflict")
+    unknown = client.put(url, json={"classes": ["c099"], "rev": 2})
+    assert (unknown.status_code, unknown.json()["code"]) == (404, "class_not_found")
+
+
+def test_a_set_of_classes_is_refused_with_one_class_per_image(client, pid, ids):
+    answer = client.put(label_url(pid, ids[0]) + "/classes", json={"classes": ["c001"], "rev": 0})
+    assert (answer.status_code, answer.json()["code"]) == (422, "invalid_request")
+
+
 def test_put_get_and_delete_walk_the_revisions(client, pid, ids):
     saved = put(client, pid, ids[0], "c001", 0)
     assert saved.status_code == 200
@@ -192,7 +213,12 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
     }
     labeled = client.get(f"/api/projects/{pid}/images", params={"state": "labeled"}).json()
     assert labeled["total"] == 3 and [item["id"] for item in labeled["items"]] == ids[:3]
-    assert labeled["items"][1]["label"] == {"class_id": "c002", "source": "human", "rev": 1}
+    assert labeled["items"][1]["label"] == {
+        "class_id": "c002",
+        "source": "human",
+        "rev": 1,
+        "classes": ["c002"],
+    }
     unlabeled = client.get(f"/api/projects/{pid}/images", params={"state": "unlabeled"}).json()
     assert unlabeled["total"] == 1 and unlabeled["items"][0]["id"] == ids[3]
     assert unlabeled["items"][0]["label"] is None

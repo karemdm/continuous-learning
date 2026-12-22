@@ -1,0 +1,1 @@
+- In a classification project with several classes per image, an image keeps every class it is given, completing it with no class records "none of these", and counts and class filters count each class.

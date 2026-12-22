@@ -128,16 +128,16 @@ def file_masks(stored: LabelFile) -> set[str]:
 
 
 def has_class(entry: LabelEntry | None, class_id: str) -> bool:
-    """Tell whether an image is labelled with a class: as its class, or with a box of that class.
+    """Tell whether an image is labelled with a class: as one of its classes, or with a box of that class.
 
     Args:
         entry: the entry of the index, or None for an image without a label file.
         class_id: the class id.
 
     Returns:
-        True when the class of the image is ``class_id`` or the image has a box of it.
+        True when ``class_id`` is a class of the image or the image has a box of it.
     """
-    return entry is not None and (entry.class_id == class_id or entry.boxes_of(class_id) > 0)
+    return entry is not None and (class_id in entry.class_ids or entry.boxes_of(class_id) > 0)
 
 
 def class_filter(class_id: str | Collection[str] | None) -> tuple[str, ...]:

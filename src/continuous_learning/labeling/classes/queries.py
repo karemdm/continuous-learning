@@ -214,7 +214,7 @@ class LabelQueries(BoxLabels):
             index = self._index(project_id, annotation_type)
             found = [entry for image_id, entry in index.entries.items() if image_id in known]
             damaged = tuple(sorted(image_id for image_id in index.damaged if image_id in known))
-        counts = Counter(entry.class_id for entry in found if entry.class_id is not None)
+        counts = Counter(class_id for entry in found for class_id in entry.class_ids)
         boxes: Counter[str] = Counter()
         for entry in found:
             counts.update(class_id for class_id, _ in entry.boxes)

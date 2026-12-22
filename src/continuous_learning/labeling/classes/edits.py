@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_labels import LabelProtected, NotReservable
+from continuous_learning.core.errors_labels import InvalidRequest, LabelProtected, NotReservable
 from continuous_learning.core.storage import utc_now
 from continuous_learning.labeling.boxes.boxes import (
     BOX,
@@ -36,6 +36,7 @@ from continuous_learning.labeling.classes.records import (
     ReferenceLabel,
     stamp_of,
     with_history,
+    with_removed,
 )
 from continuous_learning.labeling.classes.reserve import choose_reserved, default_seed
 from continuous_learning.labeling.classes.store import LabelStore
@@ -56,11 +57,42 @@ def holds_label(record: LabelRecord, kinds: frozenset[str]) -> bool:
         kinds: the object kinds of the annotation type (empty for a class of the whole image).
 
     Returns:
-        True when it has a class, an object of those kinds, or (with kinds) ``complete`` or ``absent``.
+        True when it has a class, an object of those kinds, ``complete`` (boxes, or "none of these" of an
+        image with several classes) or (with kinds) ``absent``.
     """
-    if record.image_classes or any(item.get("kind") in kinds for item in record.objects):
+    if record.image_classes or record.complete or any(item.get("kind") in kinds for item in record.objects):
         return True
-    return bool(kinds) and (record.complete or bool(record.absent))
+    return bool(kinds) and bool(record.absent)
+
+
+def with_class(current: LabelRecord, label: ClassLabel) -> tuple[ClassLabel, ...]:
+    """Add a class to the classes of an image that can have several (a class it has takes its new provenance).
+
+    Args:
+        current: the label before the change.
+        label: the class to add.
+
+    Returns:
+        The classes of the image with ``label`` in the place of the same class, or last.
+    """
+    if any(item.class_id == label.class_id for item in current.image_classes):
+        return tuple(label if item.class_id == label.class_id else item for item in current.image_classes)
+    return (*current.image_classes, label)
+
+
+def chosen_classes(current: LabelRecord, class_ids: Sequence[str], stamp: str) -> tuple[ClassLabel, ...]:
+    """Give the classes of an image with several classes after a person chose the whole set.
+
+    Args:
+        current: the label before the change.
+        class_ids: the classes the person chose, each once, in the order to keep.
+        stamp: the time of the change.
+
+    Returns:
+        A class the image already had keeps its provenance; a new one is a person's (``human``).
+    """
+    had = {item.class_id: item for item in current.image_classes}
+    return tuple(had.get(class_id) or ClassLabel(class_id, HUMAN, stamp) for class_id in class_ids)
 
 
 class ClassEdits(LabelStore):
@@ -111,6 +143,68 @@ class ClassEdits(LabelStore):
             project_id, annotation_type, image_id, class_id, rev, clean_source(source), None, how
         )
 
+    def set_classes(
+        self,
+        project_id: str,
+        image_id: str,
+        class_ids: Sequence[str],
+        rev: int,
+        *,
+        annotation_type: str = CLASSIFICATION,
+        how: str | None = None,
+    ) -> LabelRecord:
+        """Set every class of an image in a project with several classes per image.
+
+        No class means "none of these": the image is labelled (``complete``) with none of the classes.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+            class_ids: the classes of the image; repeated ids count once.
+            rev: the revision of the label that the client saw (0 when it had none).
+            annotation_type: the annotation type; only the classification type has several classes.
+            how: how the person picked them (``click`` or ``key``), kept in ``updated.via``.
+
+        Returns:
+            The label as written with the next revision, or as it is when nothing changed.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            InvalidRequest: if the annotation type has one class per image.
+            ImageNotFound: if the project does not list the image.
+            ClassNotFound: if a class is not a class of the annotation type.
+            LabelConflict: if ``rev`` is not the current revision; the error carries the current label.
+            DamagedFile: if the label file cannot be read.
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        chosen = tuple(dict.fromkeys(class_ids))
+        with self.projects.lock(project_id):
+            project = self.projects.get(project_id)
+            require_type(project, annotation_type)
+            if annotation_type != CLASSIFICATION or not project.multi_label:
+                raise InvalidRequest("classes")
+            for class_id in chosen:
+                find(project, class_id, annotation_type)
+            self._ensure_image(project_id, image_id)
+            stored, current = self._checked(project_id, image_id, annotation_type, rev)
+            before = tuple(item.class_id for item in current.image_classes)
+            if before == chosen and current.complete == (not chosen):
+                return current  # the same set: no change, no write
+            stamp = utc_now()
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                image_classes=chosen_classes(current, chosen, stamp),
+                complete=not chosen,
+                updated=stamp_of(HUMAN, stamp, how),
+                reference=self._after_label(current.reference, None, stamp),
+                history=with_removed(current, chosen, HUMAN, how, stamp),
+            )
+            self._store(project_id, stored.with_record(changed), annotation_type)
+            return changed
+
     def clear(
         self,
         project_id: str,
@@ -159,10 +253,10 @@ class ClassEdits(LabelStore):
                 rev=current.rev + 1,
                 image_classes=(),
                 objects=tuple(item for item in current.objects if item.get("kind") not in kinds),
-                complete=False if kinds else current.complete,
+                complete=False,
                 absent=() if kinds else current.absent,
                 updated=stamp_of(HUMAN, stamp, how),
-                history=with_history(current, HUMAN, how, stamp),
+                history=with_removed(current, (), HUMAN, how, stamp),
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
@@ -368,7 +462,8 @@ class ClassEdits(LabelStore):
                 ``via``.
 
         Returns:
-            The label as written.
+            The label as written. In a project with several classes per image the class is added to the ones
+            the image has (and "none of these" goes); otherwise it replaces the class of the image.
 
         Raises:
             TypeNotFound: if the project does not have the annotation type.
@@ -378,23 +473,29 @@ class ClassEdits(LabelStore):
             LabelProtected: if ``accepted_batch`` would replace a reviewed label.
         """
         with self.projects.lock(project_id):
-            find(self.projects.get(project_id), class_id, annotation_type)
+            project = self.projects.get(project_id)
+            find(project, class_id, annotation_type)
             ensure_image_class_type(annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
-            before = current.class_label
+            several = project.multi_label and annotation_type == CLASSIFICATION
+            before = next((item for item in current.image_classes if item.class_id == class_id), None)
+            if not several:
+                before = current.class_label
             if source == ACCEPTED_BATCH and before is not None and before.source in REVIEWED_SOURCES:
                 raise LabelProtected(image_id, before.source)
             if before is not None and before.class_id == class_id and before.source == source:
                 return current  # same class and source: no change, no write
             stamp = utc_now()
+            label = ClassLabel(class_id, source, stamp, via)
             changed = replace(
                 current,
                 rev=current.rev + 1,
-                image_classes=(ClassLabel(class_id, source, stamp, via),),
+                image_classes=with_class(current, label) if several else (label,),
+                complete=False,
                 updated=stamp_of(source, stamp, how or via),
                 reference=self._after_label(current.reference, via, stamp),
-                history=with_history(current, source, how or via, stamp),
+                history=current.history if several else with_history(current, source, how or via, stamp),
             )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed

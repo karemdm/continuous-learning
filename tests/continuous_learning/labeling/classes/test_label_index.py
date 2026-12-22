@@ -45,6 +45,16 @@ def test_rows_round_trip_for_a_label_an_empty_label_and_a_damaged_file():
     assert decode_row(A, encode_row(None, (5, 6))) == (None, (5, 6))
 
 
+def test_several_classes_and_none_of_these_round_trip_in_the_class_cell():
+    several = LabelEntry(A, 4, "c001", "human", other_classes=("c003", "c002"))
+    none = LabelEntry(A, 5, None, None, complete=True)
+    assert encode_row(several, (1, 2)) == "1|2|4|c001;c003;c002|human|"
+    assert several.class_ids == ("c001", "c003", "c002") and none.class_ids == ()
+    for entry in (several, none):
+        assert decode_row(A, encode_row(entry, (1, 2))) == (entry, (1, 2))
+    assert none.labeled
+
+
 def test_the_rejected_classes_round_trip_after_every_other_cell():
     only = LabelEntry(A, 2, None, None, rejected=("c002", "c005"))
     full = LabelEntry(
