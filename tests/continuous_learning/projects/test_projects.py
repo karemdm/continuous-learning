@@ -451,3 +451,12 @@ def test_the_listing_shows_the_later_of_the_edit_and_the_last_write_of_the_data(
     assert listed.updated > project.updated and listed.updated.startswith("2096")
     assert projects.get(project.id).updated == project.updated  # nothing is written
     assert projects.with_data_changes(projects.get(project.id)).updated == listed.updated
+
+
+def test_a_job_that_only_reads_the_images_is_left_out_when_the_files_stay(projects):
+    project = projects.create("Flowers")
+    projects.add_busy_source(
+        lambda project_id: ["curation_health", "ml_embed"] if project_id == project.id else []
+    )
+    assert projects.busy_reason(project.id) == "curation_health, ml_embed"
+    assert projects.busy_reason(project.id, reading_ok=True) == "ml_embed"

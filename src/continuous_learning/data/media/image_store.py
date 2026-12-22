@@ -288,7 +288,13 @@ class ImageStore:
         return thumb
 
     def remove(
-        self, project_id: str, image_ids: Iterable[str], *, free: bool = False, notify: bool = True
+        self,
+        project_id: str,
+        image_ids: Iterable[str],
+        *,
+        free: bool = False,
+        notify: bool = True,
+        reading_ok: bool = False,
     ) -> list[str]:
         """Remove images from a project.
 
@@ -304,6 +310,7 @@ class ImageStore:
             free: also delete the files of the removed images that nothing else uses.
             notify: tell the removal listeners (the labels and the tasks forget the images); the trash passes
                 False to keep the labels, and takes the images out of their tasks itself.
+            reading_ok: do not wait for a job that only reads the images (for when the files stay).
 
         Returns:
             The ids that were removed, in index order.
@@ -315,7 +322,7 @@ class ImageStore:
         project = self.projects.get(project_id)
         wanted = set(image_ids)
         with self.projects.lock(project_id):
-            reason = self.projects.busy_reason(project_id)
+            reason = self.projects.busy_reason(project_id, reading_ok)
             if reason is not None:
                 raise ProjectBusy(project.name, reason, project_id)
             records = dict(self.load(project_id))
