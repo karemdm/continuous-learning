@@ -31,13 +31,21 @@ def ids(client, pid, tmp_path, make_image):
 
 def test_the_catalogue_lists_the_types_that_can_be_added(client):
     kinds = client.get("/api/types").json()["types"]
-    assert kinds == [{"id": "classification"}, {"id": "detection"}, {"id": "segmentation"}, {"id": "anomaly"}]
+    assert kinds == [
+        {"id": "classification", "label": "class", "masks": False, "trains": "learn"},
+        {"id": "detection", "label": "boxes", "masks": False, "trains": "train"},
+        {"id": "segmentation", "label": "shapes", "masks": True, "trains": "train"},
+        {"id": "anomaly", "label": "class", "masks": True, "trains": "learn"},
+    ]
 
 
 def test_a_new_project_has_the_classification_type(client, pid):
     assert client.get(f"/api/projects/{pid}/types").json()["types"] == [
         {
             "id": "classification",
+            "label": "class",
+            "masks": False,
+            "trains": "learn",
             "available": True,
             "classes": [],
             "labeled": 0,
