@@ -38,6 +38,24 @@ def test_the_info_of_an_anomaly_suggestion_says_what_it_looks_like_and_why():
 
 
 @needs_node
+def test_the_info_names_the_folder_of_the_file_only_when_it_has_one():
+    shown = dom_run(
+        MODULE,
+        FACTS
+        + """
+        const info = mod.createLabelInfo();
+        const terms = (image) => {
+          info.update(facts({ image }));
+          return [...info.element.querySelectorAll("dt")].map((term) => term.textContent).slice(0, 3);
+        };
+        return [terms({ id: "a", folder: "day1" }), terms({ id: "b", folder: "" })];
+        """,
+    )
+    assert shown[0] == ["ui.label.info.file", "ui.label.info.folder", "ui.label.info.size"]
+    assert shown[1] == ["ui.label.info.file", "ui.label.info.size", "ui.label.info.position"]
+
+
+@needs_node
 def test_the_info_of_a_defect_label_says_it_only_measures_the_model():
     shown = dom_run(
         MODULE,

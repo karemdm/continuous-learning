@@ -133,7 +133,9 @@ class ImageIngest(ImageStore):
                 target = folder / f"{number:05d}{suffix if SUFFIX.match(suffix) else ''}"
                 self._spool(stream, target)
                 inside = upload_folder(paths[number - 1]) if number <= len(paths) else ""
-                candidates.append(Candidate(target, clean, group, clean, inside))
+                candidates.append(
+                    Candidate(target, clean, group, f"{inside}/{clean}" if inside else clean, inside)
+                )
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise

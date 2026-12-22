@@ -83,6 +83,9 @@ function paint(s) {
     return;
   }
   row(s, "ui.label.info.file", facts.name);
+  if (facts.image?.folder) {
+    row(s, "ui.label.info.folder", facts.image.folder);
+  }
   row(s, "ui.label.info.size", facts.size);
   row(s, "ui.label.info.position", facts.position);
   if (facts.boxes !== undefined) {

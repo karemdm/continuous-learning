@@ -1501,6 +1501,7 @@
   "ui.label.panel": "Painel da imagem",
   "ui.label.tab.info": "Info",
   "ui.label.info.file": "Arquivo",
+  "ui.label.info.folder": "Pasta",
   "ui.label.info.size": "Tamanho",
   "ui.label.info.position": "Posição",
   "ui.label.info.class": "Classe",
