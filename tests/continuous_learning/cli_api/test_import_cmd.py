@@ -44,7 +44,7 @@ def test_import_images_then_export_the_labeled_dataset(capsys, dataset, tmp_path
     assert job["result"]
     out = tmp_path / "out"
     assert main(["export", "--project", project, str(out), "--layout", "csv"]) == 0
-    assert "Dataset export: done" in capsys.readouterr().out
+    assert "Exporting the dataset: done" in capsys.readouterr().out
     assert (out / "labels.csv").is_file()
     assert main(["projects", "list", "--json"]) == 0
     assert len(json.loads(capsys.readouterr().out)["projects"]) == 1
@@ -53,7 +53,7 @@ def test_import_images_then_export_the_labeled_dataset(capsys, dataset, tmp_path
 def test_import_images_without_labels(capsys, dataset):
     project = make_project(capsys)
     assert main(["import", "images", "--project", project, str(dataset), "--task-name", "First"]) == 0
-    assert "Image import: done" in capsys.readouterr().out
+    assert "Importing images: done" in capsys.readouterr().out
 
 
 def test_an_export_never_overwrites_a_folder(capsys, dataset, tmp_path):

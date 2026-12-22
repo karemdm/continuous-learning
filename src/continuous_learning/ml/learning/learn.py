@@ -505,7 +505,7 @@ def _embed_then_learn(
     Returns:
         The embedding job, or the one already under way for the same embedding and learning.
     """
-    chained = {"learn_type": str(params["type"]), "learn_head": str(params["head"])}
+    chained = {"learn_type": str(params["type"]), "learn_head": str(params["head"]), "step_of": LEARN}
     twin = scheduler.find_active(
         EMBED, project_id, {"extractor_fp": extractor.fingerprint, "views": extractor.views, **chained}
     )

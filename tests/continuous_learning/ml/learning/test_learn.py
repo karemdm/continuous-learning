@@ -323,6 +323,7 @@ def test_the_same_learning_is_not_queued_twice_while_it_waits_or_runs(stack):
     twin = submit_learn(*args, component_id="fakenet", limits=FAST)
     assert (first.kind, twin.id) == ("ml_embed", first.id)  # the embedding that queues the learning
     assert first.params["learn_type"] == "classification"
+    assert first.params["step_of"] == "learn_and_suggest"  # the reading is named as the learning
     other = submit_learn(*args, component_id="fakenet", limits=FAST, head="knn")
     assert other.id != first.id  # another head is another job
     embedded = stack.scheduler.wait(first.id, WAIT)

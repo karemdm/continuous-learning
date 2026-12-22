@@ -555,6 +555,15 @@ def test_busy_reasons_name_the_queued_and_running_jobs_of_one_project(queue):
     assert queue.busy_reasons("p0001") == []
 
 
+def test_a_step_of_a_bigger_action_is_busy_as_that_action(queue):
+    gate, started = threading.Event(), threading.Event()
+    step = queue.submit("reading", partial(hold, started, gate), "p0001", {"step_of": "learning"})
+    assert started.wait(WAIT)
+    assert queue.busy_reasons("p0001") == ["learning"]
+    gate.set()
+    queue.wait(step.id, WAIT)
+
+
 def test_a_job_keeps_the_phase_it_reports_and_writes_it_to_queue_json(workspace):
     scheduler = Scheduler(workspace)
     scheduler.start()

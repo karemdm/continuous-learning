@@ -23,16 +23,16 @@ class Script:
 
 def test_progress_line_shows_state_phase_and_counts():
     assert progress_line(job("j1", "running", done=2, total=5, phase="embed")) == (
-        "Reading the images: Computing the embeddings, 2 of 5"
+        "Embedding the images: Computing the embeddings, 2 of 5"
     )
     assert (
         progress_line(job("j1", "running", kind="import_images", done=12, total=16))
-        == "Image import: 12 of 16"
+        == "Importing images: 12 of 16"
     )
     assert progress_line(job("j1", "running", kind="ml_train", done=3, total=40, unit="batches")).endswith(
         ": 3 of 40 batches"
     )
-    assert progress_line(job("j1", "queued")) == "Reading the images: waiting"
+    assert progress_line(job("j1", "queued")) == "Embedding the images: waiting"
     assert progress_line(job("j1", "running", kind="new_kind")) == "New kind"
 
 
@@ -48,7 +48,7 @@ def test_a_job_is_followed_until_it_ends_and_its_chain_too(monkeypatch, capsys):
     last = wait_for_job(api, {"id": "j1"})
     assert last["id"] == "j2"
     err = capsys.readouterr().err.splitlines()
-    assert err == ["Reading the images: 1 of 2", "Reading the images: done"]  # the last end is the final line
+    assert err == ["Embedding the images: 1 of 2", "Embedding the images: done"]  # the last end is the final line
 
 
 def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypatch, capsys):
@@ -64,14 +64,14 @@ def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypat
         ]
     )
     last = wait_for_job(api, {"id": "j1"})
-    assert capsys.readouterr().err.splitlines() == ["Image import: 1 of 2"]  # "done" is not written twice
+    assert capsys.readouterr().err.splitlines() == ["Importing images: 1 of 2"]  # "done" is not written twice
     assert (
         job_text(last)
-        == "Image import: done (job j1): 0 added, 15 duplicates, 15 masks, 1 label, 1 class made"
+        == "Importing images: done (job j1): 0 added, 15 duplicates, 15 masks, 1 label, 1 class made"
     )
     written = {"folder": "/out", "counts": {"images": 126, "boxes": 894, "masks": 0}}
     assert job_text(job("j2", "done", written, kind="export_dataset")) == (
-        "Dataset export: done (job j2): 126 images, 894 boxes written to /out"
+        "Exporting the dataset: done (job j2): 126 images, 894 boxes written to /out"
     )
     shapes = {"counts": {"added": 8}, "labels": {"objects": 1, "boxes": 0}}
     assert job_text(job("j3", "done", shapes, kind="import_images")).endswith(": 8 added, 1 shape")
@@ -90,7 +90,7 @@ def test_a_failed_job_stops_the_chain_and_counts_as_failed(monkeypatch):
     api = Script([job("j1", "failed", {"next_job": "j2"}, error="device_unavailable")])
     last = wait_for_job(api, {"id": "j1"})
     assert job_failed(last)
-    assert job_text(last).splitlines()[0] == "Reading the images: failed (job j1)"
+    assert job_text(last).splitlines()[0] == "Embedding the images: failed (job j1)"
     assert "device_unavailable" not in job_text(last)
     assert not job_failed({"state": "done"})
     assert not job_failed(None)
@@ -101,6 +101,8 @@ def test_a_component_job_is_named_after_its_component_whatever_its_state():
         **job("j1", "running", kind="ml_install_extra", phase="pip_download"),
         "params": {"extra": "sam"},
     }
-    assert progress_line(running) == "Install of SAM 2.1: Downloading"
+    assert progress_line(running) == "Installing SAM 2.1: Downloading"
     removed = {**job("j2", "done", kind="ml_uninstall_extra"), "params": {"extra": "custom"}}
-    assert progress_line(removed) == "Removal of custom: done"
+    assert progress_line(removed) == "Removing custom: done"
+    reading = {**job("j3", "running", kind="ml_embed"), "params": {"step_of": "learn_and_suggest"}}
+    assert progress_line(reading).startswith("Learning and suggesting")  # a step is named as its action

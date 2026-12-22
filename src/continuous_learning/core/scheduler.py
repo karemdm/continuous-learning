@@ -313,12 +313,13 @@ class Scheduler:
 
         Returns:
             The kind of each active job, once (for example ``ml_train``; the interface puts it in words, see
-            ``ui.reason.<kind>``); empty when none.
+            ``ui.reason.<kind>``); a job that is a step of a bigger action (``step_of`` in its params) gives
+            the kind of that action. Empty when none.
         """
         with self._cond:
             return sorted(
                 {
-                    entry.job.kind
+                    str(entry.job.params.get("step_of", entry.job.kind))
                     for entry in self._entries.values()
                     if entry.job.project == project and entry.job.state in ACTIVE_STATES
                 }

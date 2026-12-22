@@ -85,13 +85,13 @@ const job = (extra) => ({ id: "j1", kind: "ml_train", project: "p0001", state: "
 
 
 @needs_node
-def test_reading_the_images_has_its_own_name_and_still_opens_the_learning_and_the_step_is_a_detail():
+def test_a_step_of_a_learning_is_named_as_the_learning_opens_its_runs_and_shows_the_step_as_a_detail():
     shown = dom_run(
         MODULE,
         SETUP
         + """
         await start([
-          job({ id: "j1", kind: "ml_embed", state: "running", params: { learn_type: "detection" },
+          job({ id: "j1", kind: "ml_embed", state: "running", params: { learn_type: "detection", step_of: "learn_and_suggest" },
             progress: { phase: "download", done: 1, total: 4 } }),
           job({ id: "j2", kind: "import_images", state: "queued", project: null }),
         ]);
@@ -99,7 +99,8 @@ def test_reading_the_images_has_its_own_name_and_still_opens_the_learning_and_th
         """,
     )
     first, second = shown["rows"]
-    assert first["text"] == "ReadingDownloading the weights" and first["project"] == "Cracks"
+    assert first["text"] == "LearningDownloading the weights" and first["project"] == "Cracks"
+    assert first["link"].endswith("/runs")
     assert first["tail"] == "25%" and shown["phase"] == "Downloading the weights"
     assert second["text"] == "Import" and second["tail"] == "Waiting"
 

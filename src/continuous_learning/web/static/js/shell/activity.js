@@ -82,23 +82,24 @@ function activeJobs(all) {
 const BY_EXAMPLE = /-(matching|derived)-/;
 
 /**
- * Give the kind of a job whose row opens a page. Learning first reads the images in a job of its own that carries the
- * learning it is for (`learn_type`): the row opens the Runs of that learning.
+ * Give the kind of a job as the person started it. A job that is a step of a bigger action (learning first reads the
+ * images in a job of its own, a suggestion may too) carries that action in `step_of`: its row is named and opens the
+ * page as the action.
  * @param {{kind: string, params?: Object}} job - the job of the API.
  * @returns {string} the kind.
  */
 function kindOf(job) {
-  return job.kind === "ml_embed" && job.params?.learn_type ? "learn_and_suggest" : job.kind;
+  return job.params?.step_of ?? job.kind;
 }
 
 /**
- * Give the kind of a job as its name is worded: reading the images has a name of its own, and learning by examples
- * (a family that trains nothing) is not called training.
+ * Give the kind of a job as its name is worded: a step is named as its action, and learning by examples (a family that
+ * trains nothing) is not called training.
  * @param {{kind: string, params?: Object}} job - the job of the API.
  * @returns {string} the kind.
  */
 function nameKindOf(job) {
-  return job.kind === "ml_train" && BY_EXAMPLE.test(String(job.params?.family ?? "")) ? "learn_by_example" : job.kind;
+  return job.kind === "ml_train" && BY_EXAMPLE.test(String(job.params?.family ?? "")) ? "learn_by_example" : kindOf(job);
 }
 
 /**
@@ -115,7 +116,7 @@ function componentParams(job) {
 /**
  * Give the name of the job as the person knows it.
  * @param {{kind: string, params?: Object}} job - the job of the API.
- * @returns {string} the translated kind ("Install of SAM 2.1" names the component), or the kind itself when it has no
+ * @returns {string} the translated kind ("Installing SAM 2.1" names the component), or the kind itself when it has no
  *   text.
  */
 function jobName(job) {
@@ -127,16 +128,17 @@ function jobName(job) {
 /**
  * Say the step the job is in, as a secondary detail of its row.
  * @param {{kind: string, params?: Object, progress?: {phase?: string|null}}} job - the job of the API.
- * @returns {string} the step ("Downloading the model weights"), or "" when the job names none, the text is unknown
- *   or it only repeats the name.
+ * @returns {string} the step ("Downloading the model weights"; a job that is a step of a bigger action says what it
+ *   does, "Embedding the images", before it names a phase), or "" when the job names none, the text is unknown or it
+ *   only repeats the name.
  */
 function rowPhase(job) {
   const phase = job.progress?.phase;
-  if (!phase || !ACTIVE.includes(job.state)) {
+  if (!ACTIVE.includes(job.state)) {
     return "";
   }
-  const phaseKey = `ui.activity.phase.${phase}`;
-  const phaseText = t(phaseKey);
+  const phaseKey = phase ? `ui.activity.phase.${phase}` : `ui.activity.kind.${job.kind}`;
+  const phaseText = phase || job.params?.step_of ? t(phaseKey) : phaseKey;
   return phaseText === phaseKey || phaseText === jobName(job) ? "" : phaseText;
 }
 
