@@ -293,6 +293,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         workspace.close()
 
 
+def warm_routes(app: FastAPI) -> None:
+    """Match one address against every route, so FastAPI builds what the routes need now.
+
+    FastAPI prepares the parameters and bodies of its routes the first time a request is matched, which cost
+    seconds on the first page of a slow machine; matching here moves that to the start of the app.
+
+    Args:
+        app: the application with all its routes included.
+    """
+    scope = {"type": "http", "method": "GET", "path": "/", "root_path": "", "headers": [], "app": app}
+    for route in app.router.routes:
+        route.matches(dict(scope))
+
+
 def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     """Build the application.
 
@@ -376,10 +390,11 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(trash_api.router)
     app.include_router(server_api.router)
     app.include_router(pages.router)
-    pages.current_build()  # read the static files now, so the first page does not wait for it
+    pages.warm()  # the build, the template and the texts are ready before the first page is asked for
     # the versioned address goes first: ``/static`` would take it as a file named ``v/...``
     app.mount(
         pages.VERSIONED_PREFIX, pages.VersionedStaticFiles(directory=pages.STATIC_DIR), name="versioned"
     )
     app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")
+    warm_routes(app)
     return app
