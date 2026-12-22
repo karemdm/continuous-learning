@@ -246,7 +246,7 @@ async function selectAllHealth(s, check, act) {
     return;
   }
   if (!answer.ids_complete) {
-    showToast(t("ui.curation.select_all_capped", { number: formatNumber(answer.ids.length) }), { kind: "warn" });
+    showToast(t("ui.curation.select_all_capped", { count: answer.ids.length, number: formatNumber(answer.ids.length) }), { kind: "warn" });
   }
   act.select(answer.ids);
 }
