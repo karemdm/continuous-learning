@@ -1,8 +1,8 @@
-# Tested versions of the core and `dev` dependencies (and of their dependencies), used by CI:
-#   pip install -e ".[dev]" -c constraints.txt
+# Tested versions of the core, `dev` and `e2e` dependencies (and of their dependencies), used by CI:
+#   pip install -e ".[dev,e2e]" -c constraints.txt
 # It only pins versions that pyproject.toml allows; an install without it (pip install .) still takes the newest
 # release of each package. The weekly `latest` CI job tests that newest resolution, so a breaking release shows
-# there first. To refresh it: in a new virtual environment run `pip install -e ".[dev]"`, then
+# there first. To refresh it: in a new virtual environment run `pip install -e ".[dev,e2e]"`, then
 # `pip freeze --exclude-editable`, and keep the lines of the packages below (plus any new one). A package that a
 # platform does not need is ignored by pip there.
 annotated-doc==0.0.7
@@ -18,6 +18,7 @@ distlib==0.4.4
 execnet==2.1.2
 fastapi==0.165.0
 filelock==4.6.1
+greenlet==3.5.6
 h11==0.16.0
 httpcore==1.0.9
 httpx==0.29.0
@@ -36,6 +37,7 @@ packaging==26.4
 pathspec==1.1.1
 pillow==13.0.0
 platformdirs==4.14.9
+playwright==1.66.1
 pluggy==1.7.0
 pre-commit==4.7.0
 psutil==7.2.2

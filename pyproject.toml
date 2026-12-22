@@ -90,6 +90,8 @@ dev = [
     "ruff>=0.6",
     "pre-commit>=3.7",
 ]
+# browser end-to-end tests (tests/e2e): Playwright drives Chromium, which `playwright install chromium` downloads
+e2e = ["playwright>=1.49,<2"]
 
 [project.urls]
 Homepage = "https://github.com/karemdm/continuous-learning"
@@ -179,5 +181,6 @@ markers = [
     "slow: takes more than a few seconds",
     "ml: runs a real worker in the ML Python (torch and timm, random weights); skipped without them",
     "network: downloads real weights from the network (CL_TEST_WEIGHTS_HOME keeps them between runs)",
+    "e2e: drives the interface in a real browser (Playwright and Chromium); skipped when they are not installed",
 ]
 addopts = "-p no:cacheprovider --import-mode=importlib"

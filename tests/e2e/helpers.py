@@ -1,0 +1,184 @@
+"""What the browser tests share: the server address, the images they generate and the steps of the screens."""
+
+import re
+import time
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+
+import httpx
+from PIL import Image
+
+TYPES = ("classification", "detection", "segmentation", "anomaly")
+TYPE_LABELS = {
+    "classification": "Classification",
+    "detection": "Detection",
+    "segmentation": "Segmentation",
+    "anomaly": "Anomaly",
+}
+
+
+@dataclass(frozen=True)
+class ServerInfo:
+    """Where the application under test listens and keeps its data.
+
+    Attributes:
+        base: the address, for example ``http://127.0.0.1:8123``.
+        home: the data folder of the run.
+    """
+
+    base: str
+    home: Path
+
+
+def make_images(folder: Path, count: int) -> list[Path]:
+    """Write small distinct pictures, so no two are taken for copies.
+
+    Args:
+        folder: where to write them.
+        count: how many pictures.
+
+    Returns:
+        The paths of the files.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for number in range(count):
+        path = folder / f"img{number}.png"
+        Image.new("RGB", (160, 120), (35 * number % 256, 90, 210 - 25 * number % 256)).save(path)
+        paths.append(path)
+    return paths
+
+
+def api_project(server: ServerInfo, name: str, classes: dict[str, list[str]], images: list[Path]) -> str:
+    """Create a project through the API, with classes and images, and wait for the import.
+
+    Args:
+        server: where the application listens.
+        name: the name of the project (a short random suffix keeps it unique on a server that is reused).
+        classes: the names of the classes to add, by annotation type; the types are those of the keys.
+        images: the pictures to upload as one task.
+
+    Returns:
+        The id of the project.
+    """
+    with httpx.Client(base_url=server.base, timeout=30) as client:
+        created = client.post(
+            "/api/projects", json={"name": f"{name} {uuid.uuid4().hex[:6]}", "types": list(classes)}
+        )
+        created.raise_for_status()
+        project = created.json()["id"]
+        for annotation_type, names in classes.items():
+            for class_name in names:
+                client.post(
+                    f"/api/projects/{project}/types/{annotation_type}/classes", json={"name": class_name}
+                )
+        files = [("files", (path.name, path.read_bytes(), "image/png")) for path in images]
+        job = client.post(f"/api/projects/{project}/images/upload", files=files).json()
+        wait_for_job(client, job["id"])
+    return str(project)
+
+
+def wait_for_job(client: httpx.Client, job_id: str) -> None:
+    """Poll a job until it ends.
+
+    Args:
+        client: the HTTP client of the application.
+        job_id: the id of the job.
+    """
+    for _ in range(240):
+        state = client.get(f"/api/jobs/{job_id}").json()["state"]
+        if state in ("done", "failed", "cancelled", "interrupted"):
+            assert state == "done", state
+            return
+        time.sleep(0.25)
+    raise AssertionError("the job did not end")
+
+
+def go(page, server: ServerInfo, route: str) -> None:
+    """Open an address of the interface and wait for the shell.
+
+    Args:
+        page: the browser page.
+        server: where the application listens.
+        route: the part after ``#`` (for example ``/p/p0001/label``).
+    """
+    page.goto(f"{server.base}/#{route}")
+    page.locator("#view").wait_for()
+
+
+def choose_type(page, annotation_type: str) -> None:
+    """Press the chip of an annotation type in the top bar.
+
+    Args:
+        page: the browser page.
+        annotation_type: one of ``TYPES``.
+    """
+    chip = page.locator("button.chip", has_text=TYPE_LABELS[annotation_type])
+    chip.click()
+    page.locator("button.chip[aria-pressed=true]", has_text=TYPE_LABELS[annotation_type]).wait_for()
+
+
+def image_name(page) -> str:
+    """Read the name of the image on screen in Label.
+
+    Args:
+        page: the browser page.
+
+    Returns:
+        The file name.
+    """
+    page.wait_for_function("() => document.querySelector('#label-name')?.textContent")
+    return page.locator("#label-name").inner_text()
+
+
+def position(page) -> int:
+    """Read the number of the image on screen in Label ("2 of 6" gives 2).
+
+    Args:
+        page: the browser page.
+
+    Returns:
+        The 1-based position.
+    """
+    page.wait_for_function("() => /\\d/.test(document.querySelector('#label-position')?.textContent ?? '')")
+    text = page.locator("#label-position").inner_text()
+    return int(re.match(r"\D*(\d+)", text).group(1))
+
+
+def wait_for_hash(page, text: str) -> None:
+    """Wait until the address of the interface (the part after ``#``) contains a text.
+
+    Args:
+        page: the browser page.
+        text: what the address must contain.
+    """
+    page.wait_for_function("text => location.hash.includes(text)", arg=text)
+
+
+def summary(server: ServerInfo, project: str, annotation_type: str) -> dict:
+    """Read the label counts the server holds for an annotation type of a project.
+
+    Args:
+        server: where the application listens.
+        project: the project id.
+        annotation_type: one of ``TYPES``.
+
+    Returns:
+        The summary the labels route gives (``labeled``, ``per_class``, ``boxes_per_class``, ``complete``...).
+    """
+    reply = httpx.get(f"{server.base}/api/projects/{project}/types/{annotation_type}/labels/summary")
+    return reply.json()
+
+
+def eventually(check, seconds: float = 10) -> None:
+    """Wait until a condition is true (a label is saved a moment after the click that made it).
+
+    Args:
+        check: a function without arguments that returns whether the condition holds.
+        seconds: how long to wait before failing.
+    """
+    deadline = time.monotonic() + seconds
+    while not check():
+        assert time.monotonic() < deadline, "the condition did not come true"
+        time.sleep(0.2)

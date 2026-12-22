@@ -1,0 +1,1 @@
+- Browser end-to-end tests (Playwright, Chromium) of the main flows run in their own CI job: creating a project, importing images, labeling in each type, navigation memory, language switch, selection and counts.
