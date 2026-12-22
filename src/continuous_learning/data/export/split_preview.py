@@ -34,14 +34,16 @@ def classes_of(entry: LabelEntry) -> tuple[str, ...]:
         entry: the entry of the index.
 
     Returns:
-        The class ids, each once, sorted (empty for an image with no object).
+        The class ids, each once, sorted: every class of an image with several (iterative stratification
+        then counts it once per class); empty for an image with no object or labelled "None of these",
+        which then is a stratum of its own.
     """
     if entry.in_evaluation:
         if entry.reference is not None and entry.reference != BOX_REFERENCE:
             return (entry.reference,)
         return tuple(sorted(set(entry.reference_classes)))
     if entry.class_id is not None:
-        return (entry.class_id,)
+        return tuple(sorted(set(entry.class_ids)))
     return tuple(sorted({class_id for class_id, _ in entry.boxes}))
 
 

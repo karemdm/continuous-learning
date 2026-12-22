@@ -21,6 +21,24 @@ def test_the_training_set_dialog_warns_of_the_classes_a_part_holds_none_of():
     assert shown == [None, "trainset-warning", ["ui.trainset.few.title", "ui.trainset.few.empty"]]
 
 
+@needs_node
+def test_the_images_with_no_class_are_none_of_these_in_classification_and_no_object_elsewhere():
+    shown = dom_run(
+        ("components", "training-set-dialog.js"),
+        """
+        const part = (none) => ({ images: 2, classes: { c1: 1 }, no_object: none });
+        const preview = { few: [], shares: { train: 70, val: 15, test: 15 }, classes: [{ id: "c1", name: "cat" }],
+          parts: { train: part(1), val: part(0), test: part(0) } };
+        const rows = (type) => [...mod.previewTable(preview, type).querySelectorAll("tbody th")].map((th) => th.textContent);
+        return [rows("classification"), rows("detection")];
+        """,
+    )
+    assert shown == [
+        ["cat", "ui.label.none_of_these", "ui.trainset.preview.images"],
+        ["cat", "ui.trainset.preview.no_object", "ui.trainset.preview.images"],
+    ]
+
+
 def test_the_warning_of_an_empty_part_names_its_classes():
     # the text files: no runtime equivalent in Node
     for language in ("pt", "en"):
