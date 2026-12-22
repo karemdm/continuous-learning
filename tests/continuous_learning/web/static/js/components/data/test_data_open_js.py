@@ -128,3 +128,24 @@ def test_a_report_dismissed_in_another_project_does_not_hide_this_one_and_not_th
         """,
     )
     assert shown == {"shown": True}
+
+
+@needs_node
+def test_a_task_and_job_in_the_address_open_the_page_on_their_images_and_stay_in_it():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.scope = { task: 2, job: 3 };  // what the address named when the state was made
+        globalThis.location = { hash: "#/p/p1/data" };
+        globalThis.history = { replaceState: (_a, _b, hash) => { location.hash = hash; } };
+        await mod.openPage(s);
+        const setScope = calls.find((c) => c[0] === "grid.setScope");
+        return { scope: setScope[1], viewing: calls.find((c) => c[0] === "taskPanel.setViewing")[1],
+                 hash: location.hash, reloaded: calls.some((c) => c[0] === "grid.reload") };
+        """,
+    )
+    assert shown["scope"]["task"] == "2" and shown["scope"]["job"] == "3"
+    assert shown["viewing"] == {"task": 2, "job": 3}
+    assert "task=2" in shown["hash"] and "job=3" in shown["hash"]
+    assert shown["reloaded"] is False  # the scoped list is read once, not the whole project first

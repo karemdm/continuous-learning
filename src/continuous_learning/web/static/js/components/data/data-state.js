@@ -35,11 +35,12 @@ export function tabKey(projectId) {
  * the person left last in this project, else Images.
  * @param {string} hash - `window.location.hash`.
  * @param {string} saved - the tab remembered for the project ("" when none).
+ * @param {boolean} [scoped] - the address names a task or job: the images are its tab unless the address names another.
  * @returns {string} one of `DATA_TABS`.
  */
-export function tabFromRoute(hash, saved) {
+export function tabFromRoute(hash, saved, scoped = false) {
   const asked = readQuery(hash).tab;
-  return [asked, saved].find((tab) => DATA_TABS.includes(tab)) ?? "images";
+  return [asked, scoped ? "images" : saved].find((tab) => DATA_TABS.includes(tab)) ?? "images";
 }
 
 /**
@@ -50,6 +51,30 @@ export function tabFromRoute(hash, saved) {
  */
 export function routeWithTab(hash, tab) {
   return withQueryKey(hash, "tab", tab === "images" ? "" : tab);
+}
+
+/**
+ * Give the address of Data with the task or job shown in it (`?task=2&job=3`); the whole project leaves both out.
+ * @param {string} hash - `window.location.hash`.
+ * @param {{task: number|null, job: number|null}} scope - the scope shown.
+ * @returns {string} the address.
+ */
+export function routeWithScope(hash, scope) {
+  const query = scopeQuery(scope);
+  return withQueryKey(withQueryKey(hash, "task", query.task ?? ""), "job", query.job ?? "");
+}
+
+/**
+ * Read the task and the job of an address of Data (a job needs its task; anything that is not a whole number
+ * from 1 on is left out).
+ * @param {string} hash - `window.location.hash`.
+ * @returns {{task: number|null, job: number|null}} the scope, the whole project when the address names none.
+ */
+export function scopeFromRoute(hash) {
+  const { task, job } = readQuery(hash);
+  const number = (text) => (/^[1-9]\d*$/.test(text ?? "") ? Number(text) : null);
+  const found = number(task);
+  return found === null ? WHOLE : { task: found, job: number(job) };
 }
 
 /**
@@ -126,6 +151,7 @@ export function createState({ root, project, signal }) {
   const segment = segmentFromRoute(window.location.hash);  // `?segment=review`: Back to a segment, or a reload
   const fromClasses = routed.length > 0 ? { kind: "class", classIds: routed } : ALL;
   const fromRoute = segment === null ? fromClasses : { kind: segment, classIds: routed, level: null, includeReference: false };
+  const scope = scopeFromRoute(window.location.hash);
   const filter = asked !== null && (FILTER_SEGMENTS.has(asked.kind) || asked.classIds.some((id) => classes.some((item) => item.id === id))) ? asked : fromRoute;
   keepSegmentInRoute(filter, false);
   keepClassesInRoute(filter, classes);
@@ -141,7 +167,7 @@ export function createState({ root, project, signal }) {
     filter,
     review: null,
     currentModel: null,  // the number of the model the suggestions come from, null while there is none
-    scope: WHOLE,
+    scope,  // `?task=2&job=3`: the images of a task or job, kept by a link or a reload
     ids: idsFromRoute(window.location.hash),  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
     idsText: textFromRoute(window.location.hash),  // `&text=red flower`: the search by text that gave the ids, best first ("" for a link)
     tags: NO_TAGS,  // the tags the list is filtered by (`{names, mode}`)
@@ -151,7 +177,7 @@ export function createState({ root, project, signal }) {
     issuesChip: null,  // the chip "Geometry issues (n)", on a type of boxes or of polygons and masks
     issueCount: undefined,  // how many images have a geometry issue, as last read
     nameText: "",  // what the file name search applies ("" is no search)
-    tab: asked === null ? tabFromRoute(window.location.hash, readSetting(tabKey(project.id), "")) : "images",  // a filter asked by a link shows the images it keeps
+    tab: asked === null ? tabFromRoute(window.location.hash, readSetting(tabKey(project.id), ""), scope.task !== null) : "images",  // a filter asked by a link shows the images it keeps
     tabRouted: DATA_TABS.includes(readQuery(window.location.hash).tab),  // a link named the tab: an ended import does not move to Images
     projectImages: 0,  // images of the project (kept while no filter or scope narrows the list)
     showReference: readSetting(SHOW_REFERENCE_KEY, "off") === "on",
