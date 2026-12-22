@@ -12,7 +12,7 @@ import { el } from "../shell/dom.js";
 import { localized } from "../shell/families.js";
 import { formatList } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { cancelJob, pollJob } from "../shell/poll.js";
+import { cancelFollowedJob, pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
 import { availableBlock, componentFacts, componentName, licenceLine, runnable } from "./components-available.js";
 import { createRemover, needsEnv } from "./install-extra.js";
@@ -153,19 +153,6 @@ function lockRows(lock, busy) {
 }
 
 /**
- * Ask the server to cancel the change of the environment being followed.
- * @param {{jobId: string|null, cancel: HTMLElement}} s - the section.
- * @returns {Promise<void>} resolves when the request was answered.
- */
-async function cancelEnvJob(s) {
-  if (!s.jobId) {
-    return;
-  }
-  s.cancel.disabled = true;
-  await cancelJob(s.jobId).catch(() => null);
-}
-
-/**
  * Mark the change of the environment as running or ended: its buttons, the Cancel button and the component rows.
  * @param {Object} s - the section (see `followEnvJob`).
  * @param {string|null} id - the job that runs, or null when it ended.
@@ -249,7 +236,7 @@ function envBlock(env, { reload, signal, onBusy = () => undefined }) {
   const managed = env.kind === "managed";
   const buttons = [];
   const s = { status, buttons, signal, reload, onBusy, jobId: null };
-  s.cancel = el("button", { type: "button", class: "btn btn-ghost btn-sm", "data-cancel-job": "", hidden: true, text: t("ui.activity.cancel"), onclick: () => cancelEnvJob(s) });
+  s.cancel = el("button", { type: "button", class: "btn btn-ghost btn-sm", "data-cancel-job": "", hidden: true, text: t("ui.activity.cancel"), onclick: () => cancelFollowedJob(s) });
 
   const actions = el("div", { class: "env-actions" });
   if (managed) {

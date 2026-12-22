@@ -8,6 +8,7 @@
  */
 
 import { ApiError, api, errorText } from "../../shell/api.js";
+import { chosenCount, isChosen } from "../../shell/choice.js";
 import { openDialog } from "../../shell/dialog.js";
 import { clear, el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
@@ -87,7 +88,7 @@ function showTrash(view) {
 function paintButtons(view) {
   for (const button of view.dialog?.element.querySelectorAll(".dialog-foot .btn-danger, .dialog-foot .btn-primary") ?? []) {
     button.hidden = view.total === 0;
-    button.disabled = chosenCount(view) === 0;
+    button.disabled = chosenCount(view, view.total) === 0;
   }
 }
 
@@ -99,7 +100,7 @@ function paintButtons(view) {
  */
 function confirmDelete(view) {
   view.failure.textContent = "";
-  if (chosenCount(view) === 0) {
+  if (chosenCount(view, view.total) === 0) {
     view.failure.textContent = t("ui.data.trash.choose");
     return false;
   }
@@ -149,25 +150,6 @@ async function read(view) {
 function turn(view, step) {
   view.offset = Math.max(0, view.offset + step * TRASH_PAGE);
   return read(view);
-}
-
-/**
- * Say whether an image is ticked (every image is while the whole trash is chosen).
- * @param {Object} view - the state of the dialog.
- * @param {string} id - the image.
- * @returns {boolean} true when it is ticked.
- */
-function isChosen(view, id) {
-  return view.every || view.chosen.has(id);
-}
-
-/**
- * Count the ticked images.
- * @param {Object} view - the state of the dialog.
- * @returns {number} the whole trash while it is all chosen, else the ticked ids of every page.
- */
-function chosenCount(view) {
-  return view.every ? view.total : view.chosen.size;
 }
 
 /**
@@ -225,7 +207,7 @@ function choiceBody(view) {
  */
 function paintChoice(view) {
   const count = view.total === 0 ? t("ui.data.trash.none") : t("ui.data.trash.count", { count: view.total });
-  const chosen = chosenCount(view);
+  const chosen = chosenCount(view, view.total);
   const picked = chosen === 0 ? "" : ` ${t("ui.data.trash.selected", { count: chosen })}`;
   view.summary.textContent = count + picked;
   const ticked = view.items.filter((item) => isChosen(view, item.id)).length;
@@ -264,7 +246,7 @@ function draw(view) {
  */
 async function change(view, action, body, doneKey, needsChoice = false) {
   view.failure.textContent = "";
-  if (needsChoice && chosenCount(view) === 0) {
+  if (needsChoice && chosenCount(view, view.total) === 0) {
     view.failure.textContent = t("ui.data.trash.choose");
     return false;
   }
