@@ -211,7 +211,8 @@ def test_an_interrupted_prediction_resumes_from_the_images_it_had_written(kits, 
     monkeypatch.setattr(shutil, "rmtree", partial(keep_run_folders, shutil.rmtree))
     kit.scheduler = kit.start()
     done = kit.scheduler.wait(job.id, WAIT)
-    assert (done.state, done.resumed, done.result["predicted"]) == ("done", 0, len(unlabelled))
+    # a clean stop counts as started again
+    assert (done.state, done.resumed, done.result["predicted"]) == ("done", 1, len(unlabelled))
     assert all(path.stat().st_mtime == OLD for path in kept)
     assert done.done == done.total == len(unlabelled)  # the bar counted the images kept as done
 
