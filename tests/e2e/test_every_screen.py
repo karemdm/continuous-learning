@@ -49,7 +49,7 @@ def open_screen(page, server, route):
 
 
 def english_only_texts():
-    """Give the English texts that the Portuguese file writes differently (they must not show in Portuguese)."""
+    """Give the English texts that the Portuguese file writes differently (a bug when seen in Portuguese)."""
     english = json.loads((PACKAGE_DIR / "i18n" / "en.json").read_text(encoding="utf-8"))
     portuguese = json.loads((PACKAGE_DIR / "i18n" / "pt.json").read_text(encoding="utf-8"))
     return {text for key, text in english.items() if len(text) > 3 and portuguese.get(key, text) != text}
