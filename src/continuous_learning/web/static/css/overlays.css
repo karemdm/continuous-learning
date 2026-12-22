@@ -315,6 +315,13 @@
 }
 .poly-vertex.is-picked { background: var(--selected-on-canvas); box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-fill), 0 0 0 calc(var(--k) * 3) var(--handle-ring); }
 .poly-vertex.is-draft { pointer-events: none; }
+/* a polygon with vertices close together on screen: 6 px dots, so the handles do not hide the object; same hit area */
+.poly-handles.is-dense .poly-vertex:not(.is-draft) {
+  inline-size: calc(var(--k) * 6);
+  block-size: calc(var(--k) * 6);
+  border-width: calc(var(--k) * 1);
+  box-shadow: none;
+}
 /* the first vertex while drawing: 16 px, a ring of --selected-on-canvas when the pointer can close the polygon there */
 .poly-vertex.is-first { inline-size: calc(var(--k) * 16); block-size: calc(var(--k) * 16); }
 .poly-vertex.is-first.is-ready { box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-fill), 0 0 0 calc(var(--k) * 3) var(--selected-on-canvas), 0 0 0 calc(var(--k) * 4) var(--handle-ring); }
