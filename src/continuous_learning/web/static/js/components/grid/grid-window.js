@@ -184,7 +184,9 @@ export function draw(s) {
     syncTabStop(s);
   }
   for (let page = Math.floor(range.from / PAGE_SIZE); page * PAGE_SIZE < range.to; page += 1) {
-    loadPage(s, page);
+    if (s.pages.get(page) !== "failed") {
+      loadPage(s, page);  // a failed page waits for Try again: asking it at every scroll makes the message flash
+    }
   }
 }
 
@@ -281,7 +283,8 @@ export async function readSelectedImages(s) {
 }
 
 /**
- * Read one page of images from the server (once; a page that failed is asked again).
+ * Read one page of images from the server (once; a page that failed is asked again, and `s.unreachable` tells
+ * whether the server could not be reached).
  * @param {Object} s - the state of the grid.
  * @param {number} page - the page (positions `page * PAGE_SIZE` on).
  * @returns {Promise<boolean>} true when the page came now.
@@ -313,9 +316,10 @@ export async function loadPage(s, page) {
     draw(s);
     fillPending(s);
     return true;
-  } catch {
+  } catch (error) {
     if (mine === s.generation) {
       s.pages.set(page, "failed");
+      s.unreachable = error.status === 0;
     }
     return false;
   } finally {

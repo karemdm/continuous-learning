@@ -103,3 +103,32 @@ def test_the_grid_jumps_to_a_position_and_hears_the_scroll_of_the_page_or_of_a_d
     assert shown["offsets"][:2] == ["0", "960"] and shown["active"] == 999
     # the page or a dialog body scrolls: heard in the capture phase, passive, until the page is left
     assert shown["heard"][0] == ["scroll", True, True, True]
+
+
+@needs_node
+def test_a_server_that_cannot_be_reached_is_named_and_try_again_loads_the_broken_thumbnails_again():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        english = """
+        + ENGLISH
+        + """;
+        await (await import("""
+        + I18N_URL
+        + """)).setLanguage("en", false);
+        const grid = make("detection");
+        await grid.reload();
+        const answer = globalThis.fetch;
+        globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
+        await grid.reload();
+        const said = grid.element.querySelector(".grid-foot").textContent;
+        globalThis.fetch = answer;
+        await grid.reload();
+        grid.element.querySelector(".thumb").classList.add("is-broken");
+        grid.element.querySelector(".grid-foot button").click();
+        return { said, broken: grid.element.querySelectorAll(".thumb.is-broken").length };
+        """,
+    )
+    assert shown["said"].startswith("Could not reach the app.")
+    assert shown["broken"] == 0
