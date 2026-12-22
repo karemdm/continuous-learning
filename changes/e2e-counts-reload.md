@@ -1,0 +1,1 @@
+- Browser tests: the counts test reloads the Label page it already stands on instead of going to the same address again, which drew nothing and made the first key race with the page.

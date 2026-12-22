@@ -32,8 +32,9 @@ def test_the_three_screens_agree_after_labeling_and_removing_a_label(page, serve
     project = api_project(server, "E2E agree", {"classification": ["cat", "dog"]}, make_images(tmp_path, 4))
     assert read_counts(page, server, project) == [(0, 4)] * 3
 
-    go(page, server, f"/p/{project}/label")
+    page.reload()  # read_counts ended on this address: going to it again draws nothing
     page.locator(".canvas-img").wait_for()
+    assert position(page) == 1
     for done in (1, 2):
         page.keyboard.press("1")
         page.get_by_text(f"{done} of 4 labeled").wait_for()
