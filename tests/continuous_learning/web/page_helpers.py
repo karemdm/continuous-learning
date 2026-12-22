@@ -62,13 +62,32 @@ def read_label_css():
 REVIEW_SHARED = ("review-scope.js", "conflict-dialog.js")
 
 
+LABEL_SCREEN_MODULES = (
+    "label-answer.js",
+    "label-config.js",
+    "label-helpers.js",
+    "label-init.js",
+    "label-multi.js",
+    "label-nav.js",
+    "label-paint.js",
+    "label-review.js",
+    "label-screen.js",
+    "label-state.js",
+    "label-wire.js",
+)
+
+
 def read_label_screen():
     """The modules of the Label screen joined, with the review modules it shares.
 
-    The screen is split in `components/label/label-*.js`.
+    The screen is split in the modules of `LABEL_SCREEN_MODULES` (the other files of `components/label` are
+    parts it uses, read on their own).
     """
     folder = STATIC_DIR / "js" / "components" / "label"
-    paths = [*sorted(folder.glob("label-*.js")), *(folder.parent / name for name in REVIEW_SHARED)]
+    paths = [
+        *(folder / name for name in LABEL_SCREEN_MODULES),
+        *(folder.parent / name for name in REVIEW_SHARED),
+    ]
     return "\n".join(path.read_text(encoding="utf-8") for path in paths)
 
 

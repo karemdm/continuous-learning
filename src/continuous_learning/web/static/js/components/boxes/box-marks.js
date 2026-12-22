@@ -12,7 +12,7 @@ import { completeBlocker } from "../box-keys.js";
 import { openConflict } from "../conflict-dialog.js";
 import { countLater } from "../geometry-filter.js";
 import { readIssues } from "../geometry-strip.js";
-import { undoLastCheck } from "../label-check.js";
+import { undoLastCheck } from "../label/label-check.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { keepCopy, noteSource, undoCopy } from "./box-copy.js";
 import { refreshSummary } from "./box-data.js";

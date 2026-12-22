@@ -121,7 +121,7 @@ def test_every_progress_bar_of_overview_label_and_search_has_an_accessible_name(
         const { drawGoalCard } = await component("goal-card.js");
         const goal = document.createElement("section");
         drawGoalCard(goal, { project: { id: "p1", type: "detection" }, classes: [{ id: "c1", name: "crack", color: "#f00" }], counts: { c1: 2 }, goal: 10, pace: null, unlabeled: 5 });
-        const { createLabelProgress } = await component("label-progress.js");
+        const { createLabelProgress } = await component("label/label-progress.js");
         const { createTextSearch } = await component("text-search.js");
         const search = createTextSearch({ projectId: "p1", idPrefix: "ts", signal: new AbortController().signal, onResults() {}, onClear() {} });
         const { createImportCard } = await component("import-card.js");

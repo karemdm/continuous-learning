@@ -6,10 +6,10 @@
  */
 
 import { mountBoxes } from "../components/boxes/box-screen.js";
-import { mountFullscreen } from "../components/label-fullscreen.js";
-import { mountInstructions } from "../components/label-instructions.js";
+import { mountFullscreen } from "../components/label/label-fullscreen.js";
+import { mountInstructions } from "../components/label/label-instructions.js";
 import { mountLabel } from "../components/label/label-screen.js";
-import { mountSplitter } from "../components/label-splitter.js";
+import { mountSplitter } from "../components/label/label-splitter.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { startLoading } from "../shell/loading.js";

@@ -66,7 +66,7 @@ def test_the_progress_the_picker_and_the_empty_list_word_their_hints_with_the_wo
         english()
         + """
         const words = mod.wordsFor(true);
-        const { createLabelProgress } = await component("label-progress.js");
+        const { createLabelProgress } = await component("label/label-progress.js");
         const { createClassPicker } = await component("class-picker.js");
         const { emptyList } = await component("review-empty.js");
         const picker = createClassPicker({ classes: [{ id: "c1", name: "crack", color: "#f00" }], counts: { c1: 2 }, onPick() {}, words, hint: "ui.picker.count_hint" });

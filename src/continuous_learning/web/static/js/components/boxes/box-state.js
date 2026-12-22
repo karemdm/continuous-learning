@@ -150,6 +150,6 @@ export function createState({ root, project, signal, scope, restart }) {
     fillButton: null,
     completeButton: null,
     scopeBar: null,
-    check: null,  // "Check labels" (`components/label-check.js`)
+    check: null,  // "Check labels" (`components/label/label-check.js`)
   };
 }

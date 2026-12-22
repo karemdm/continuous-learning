@@ -10,7 +10,7 @@ import { showToast } from "../../shell/toast.js";
 import { ANOMALY } from "../../shell/types.js";
 import { openConflict } from "../conflict-dialog.js";
 import { DONT_KNOW } from "../provenance-chip.js";
-import { bringBack, checkChanged, confirmCheck, isChecking, undoConfirm } from "../label-check.js";
+import { bringBack, checkChanged, confirmCheck, isChecking, undoConfirm } from "./label-check.js";
 import { reviewSegment } from "../review-scope.js";
 import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js";
 import { acceptSet, commitSet, setRedrawn, takeSet, toggleClass } from "./label-multi.js";

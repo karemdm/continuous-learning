@@ -177,7 +177,7 @@ def test_check_labels_walks_the_labels_not_checked_yet_of_the_chosen_classes_and
 
 def test_the_check_is_written_before_the_image_leaves_the_walk_and_confirm_comes_before_the_class_letters():
     # the next page must never bring a checked image back; Confirm (C) and Flag must win over the class letters
-    check = read_static("js", "components", "label-check.js")
+    check = read_static("js", "components", "label", "label-check.js")
     assert check.index("/checked/add") < check.index("s.queue.remove(image.id)")
     wire = read_static("js", "components", "label", "label-wire.js")
     key = '...keyMatch("label.confirm", () => isChecking(s))'

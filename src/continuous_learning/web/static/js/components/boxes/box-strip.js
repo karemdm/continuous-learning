@@ -11,7 +11,7 @@ import { readSetting } from "../../shell/store.js";
 import { classSwatch } from "../class-chip.js";
 import { SIZE_MAX, SIZE_MIN, sizeOfSlider, SLIDER_STEPS, sliderOfSize } from "../shapes/mask-pixels.js";
 import { KIND_WORDS } from "../shapes/mask-review.js";
-import { positionText } from "../label-queue.js";
+import { positionText } from "../label/label-queue.js";
 import { suggestionChip } from "../provenance-chip.js";
 import { answerSuggestion } from "./box-answers.js";
 import { copiedText, paintCopy } from "./box-copy.js";

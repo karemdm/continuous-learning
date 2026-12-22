@@ -22,4 +22,4 @@ def test_the_label_screen_and_the_info_tab_pass_the_anomaly_type_to_the_chip():
     screen = read_label_screen()
     assert "rejectedItems(s, guess), s.project.type === ANOMALY)" in screen
     assert "anomaly: s.project.type === ANOMALY" in screen
-    assert "suggestion.anomaly === true" in read_static("js", "components", "label-info.js")
+    assert "suggestion.anomaly === true" in read_static("js", "components", "label", "label-info.js")

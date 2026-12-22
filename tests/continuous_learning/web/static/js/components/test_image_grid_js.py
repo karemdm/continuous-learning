@@ -72,7 +72,7 @@ def test_the_data_page_and_the_viewer_draw_the_shapes_of_a_segmentation_project(
         "marks?.show(image);" in lightbox
         and "new ResizeObserver(() => fitMarks(marks, picture)).observe(picture)" in lightbox
     )
-    overlay = read_static("js", "components", "label-overlay.js")
+    overlay = read_static("js", "components", "label", "label-overlay.js")
     assert "`${path}/masks/${encodeURIComponent(shape.id)}.png`" in overlay
     assert 'fill("evenodd")' in read_static("js", "components", "shape-overlay.js")
     assert ".lightbox-marks { position: relative; pointer-events: none; }" in read_static("css", "data.css")

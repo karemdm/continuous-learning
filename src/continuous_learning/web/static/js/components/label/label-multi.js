@@ -12,7 +12,7 @@ import { pushRecent } from "../../shell/recent-classes.js";
 import { showToast } from "../../shell/toast.js";
 import { CLASSIFICATION } from "../../shell/types.js";
 import { adaptNone, labelClasses } from "../class-set.js";
-import { sameSet, setOfLabel } from "../label-session.js";
+import { sameSet, setOfLabel } from "./label-session.js";
 import { advance, goTo, openAt, showImage } from "./label-nav.js";
 import { paintCurrent, showEnd } from "./label-paint.js";
 import { refreshSummary, shiftReview } from "./label-review.js";

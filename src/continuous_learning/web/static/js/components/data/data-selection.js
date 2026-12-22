@@ -13,7 +13,7 @@ import { showToast } from "../../shell/toast.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
 import { startBatchLabel } from "../batch-label.js";
 import { describeImage } from "../grid/grid-cells.js";
-import { createLabelOverlay } from "../label-overlay.js";
+import { createLabelOverlay } from "../label/label-overlay.js";
 import { openLightbox } from "../lightbox.js";
 import { startPromote } from "../reference-promote.js";
 import { startReserveSelected } from "../reserve-dialog.js";

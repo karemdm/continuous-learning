@@ -33,5 +33,5 @@ def test_a_renamed_tag_stays_chosen_in_the_tag_filter_under_its_new_name():
     tags = read_static("js", "components", "data", "data-tags.js").replace("\r\n", "\n")
     assert "const renamed = renameChosen(s.tags, change);" in tags
     assert "s.tags = renamed;\n    s.tagFilter?.set(renamed);" in tags
-    queue = read_static("js", "components", "label-queue.js")
+    queue = read_static("js", "components", "label", "label-queue.js")
     assert "return quiet ? Promise.resolve(!s.failed) : reload(s, s.filter, null);" in queue
