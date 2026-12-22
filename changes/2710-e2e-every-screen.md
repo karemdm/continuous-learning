@@ -1,0 +1,1 @@
+- Browser tests also open every screen without console errors, create a project of each type and check that no Portuguese screen shows an English text.

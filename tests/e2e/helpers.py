@@ -182,3 +182,23 @@ def eventually(check, seconds: float = 10) -> None:
     while not check():
         assert time.monotonic() < deadline, "the condition did not come true"
         time.sleep(0.2)
+
+
+def create_project(page, server: ServerInfo, name: str, types: tuple[str, ...] = TYPES) -> None:
+    """Create a project with the New project dialog and wait for its Overview.
+
+    Args:
+        page: the browser page.
+        server: where the application listens.
+        name: the name of the project.
+        types: the annotation types to tick.
+    """
+    go(page, server, "/projects")
+    page.get_by_role("button", name="Create my first project").or_(
+        page.get_by_role("button", name="New project")
+    ).first.click()
+    page.fill("#np-name", name)
+    for annotation_type in types:
+        page.locator(f"input[name=np-type][value={annotation_type}]").check()
+    page.get_by_role("button", name="Create project").click()
+    wait_for_hash(page, "/overview")
