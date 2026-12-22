@@ -44,7 +44,7 @@ const s = {
   tags: { names: [], mode: "any" },
   marks: { flagged: false, checked: null, issues: false, notes: false },
   scope: { task: null, job: null }, ids: [], nameText: "",
-  grid: { element: grid, setScope: (q) => scopes.push(q), selectedImages: () => selected,
+  grid: { element: grid, setScope: (q) => scopes.push(q), readSelected: async () => selected,
     loadedImages: () => images },
 };
 const dialog = () => document.querySelector("dialog");
@@ -105,6 +105,7 @@ def test_the_tags_button_explains_how_to_start_or_opens_the_editor_of_the_select
         mod.buildTags(s);
         const button = root.querySelector("#selection-tags");
         button.click();
+        await settle();
         const empty = dialog().querySelector(".tags-no-selection")?.textContent;
         document.querySelectorAll("dialog").forEach((d) => d.remove());
         selected = [images[0]];

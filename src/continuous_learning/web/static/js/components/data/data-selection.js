@@ -17,6 +17,7 @@ import { createLabelOverlay } from "../label-overlay.js";
 import { openLightbox } from "../lightbox.js";
 import { startPromote } from "../reference-promote.js";
 import { startReserveSelected } from "../reserve-dialog.js";
+import { readSelection } from "../selected-images.js";
 import { lightboxFlag, stackParts } from "./data-flags.js";
 import { openExport } from "./data-menus.js";
 import { keepPlace } from "./data-return.js";
@@ -181,14 +182,27 @@ function labelSelected(s) {
 }
 
 /**
+ * Give every selected image to an action, also the ones whose page is not read yet (after "Select all").
+ * @param {Object} s - the state of the page.
+ * @param {Function} start - called with the selected images in full.
+ * @returns {Promise<void>} resolves when the action has started (or the images could not be read).
+ */
+async function withSelection(s, start) {
+  const images = await readSelection(s.grid);
+  if (images) {
+    start(images);
+  }
+}
+
+/**
  * Wire the buttons of the selection bar.
  * @param {Object} s - the state of the page.
  */
 export function wireSelection(s) {
   const { q, grid, project } = s;
   q("#selection-label").addEventListener("click", () => labelSelected(s));
-  q("#selection-reserve").addEventListener("click", () => startReserveSelected({ project, images: grid.selectedImages(), onDone: () => refreshData(s) }));
-  q("#selection-promote").addEventListener("click", () => startPromote({ project, images: grid.selectedImages(), onDone: () => refreshData(s) }));
+  q("#selection-reserve").addEventListener("click", () => withSelection(s, (images) => startReserveSelected({ project, images, onDone: () => refreshData(s) })));
+  q("#selection-promote").addEventListener("click", () => withSelection(s, (images) => startPromote({ project, images, onDone: () => refreshData(s) })));
   q("#select-all").addEventListener("click", (event) => {
     const { mode } = event.currentTarget.dataset;
     return mode === "clear" ? grid.clearSelection() : mode === "matching" ? grid.selectMatching() : grid.selectAll();

@@ -19,6 +19,7 @@ import { formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
+import { sendInPieces } from "./selected-images.js";
 
 /** The shares offered, in percent of the labelled images of each class. */
 const SHARES = [10, 20, 30, 40, 50];
@@ -61,9 +62,9 @@ export function parseShare(text) {
  */
 async function undo(project, ids, onDone) {
   try {
-    const answer = await api(`${typePath(project.id, project.type)}/labels/promote`, { method: "POST", body: { image_ids: ids }, quiet: true });
-    showToast(t("ui.reference.reserve.undone", { count: answer.updated.length, images: formatNumber(answer.updated.length) }), { kind: "ok" });
-    onDone(answer.updated);
+    const updated = await sendInPieces(ids, async (piece) => (await api(`${typePath(project.id, project.type)}/labels/promote`, { method: "POST", body: { image_ids: piece }, quiet: true })).updated);
+    showToast(t("ui.reference.reserve.undone", { count: updated.length, images: formatNumber(updated.length) }), { kind: "ok" });
+    onDone(updated);
   } catch (error) {
     report(error);
   }
@@ -77,8 +78,10 @@ async function undo(project, ids, onDone) {
  * @returns {Promise<boolean>} false when the API refused (the dialog stays open) or nothing was kept.
  */
 async function send(project, body, onDone) {
-  const answer = await api(`${typePath(project.id, project.type)}/labels/reserve`, { method: "POST", body, quiet: true });
-  const ids = answer.updated;
+  const reserve = (piece) => api(`${typePath(project.id, project.type)}/labels/reserve`, { method: "POST", body: piece, quiet: true });
+  const ids = body.image_ids
+    ? await sendInPieces(body.image_ids, async (piece) => (await reserve({ image_ids: piece })).updated)
+    : (await reserve(body)).updated;
   if (ids.length === 0) {
     showToast(t(body.percent === undefined ? "ui.reference.reserve.none_selected" : "ui.reference.reserve.nothing"), { kind: "error" });
     return false;

@@ -10,6 +10,7 @@ import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { applyTagChange, paintTileTags } from "../image-tags.js";
+import { readSelection } from "../selected-images.js";
 import { createTagEditor } from "../tag-editor.js";
 import { NO_TAGS, createTagFilter, renameChosen } from "../tag-filter.js";
 import { gridScope } from "./data-state.js";
@@ -32,11 +33,15 @@ export function buildTags(s) {
 
 /**
  * Open the dialog with the tags of the selected images: what a tag is on top, then the editor, or with nothing
- * selected how to start.
+ * selected how to start. The images not read yet (after "Select all") are read first.
  * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the dialog is open.
  */
-function openSelectionTags(s) {
-  const images = s.grid.selectedImages();
+async function openSelectionTags(s) {
+  const images = await readSelection(s.grid);
+  if (!images) {
+    return;
+  }
   if (images.length === 0) {
     openDialog({ title: t("ui.tags.title"), body: el("div", { class: "form" }, el("p", { class: "muted", text: t("ui.tags.help") }), el("p", { class: "tags-no-selection", text: t("ui.tags.no_selection") })) });
     return;

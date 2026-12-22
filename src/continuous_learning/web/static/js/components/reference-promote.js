@@ -14,6 +14,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { BOX_TYPES, typePath } from "../shell/types.js";
+import { sendInPieces } from "./selected-images.js";
 
 /** The texts of the dialog and of the toast for the class of the image. */
 const LABEL_TEXTS = {
@@ -53,10 +54,14 @@ export function canPromote(image) {
 async function promote({ project, ids, texts, failure, onDone }) {
   failure.textContent = "";
   try {
-    const answer = await api(`${typePath(project.id, project.type)}/labels/promote`, { method: "POST", body: { image_ids: ids }, quiet: true });
-    const done = { count: answer.updated.length, images: formatNumber(answer.updated.length), boxes: formatNumber(answer.boxes) };
-    showToast(t(texts.done, done), { kind: "ok" });
-    onDone(answer.updated);
+    let boxes = 0;
+    const updated = await sendInPieces(ids, async (piece) => {
+      const answer = await api(`${typePath(project.id, project.type)}/labels/promote`, { method: "POST", body: { image_ids: piece }, quiet: true });
+      boxes += answer.boxes ?? 0;
+      return answer.updated;
+    });
+    showToast(t(texts.done, { count: updated.length, images: formatNumber(updated.length), boxes: formatNumber(boxes) }), { kind: "ok" });
+    onDone(updated);
     return undefined;
   } catch (error) {
     if (!(error instanceof ApiError)) {

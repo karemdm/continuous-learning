@@ -18,7 +18,7 @@ import { t } from "../shell/i18n.js";
 import { ALL } from "../shell/image-filter.js";
 import { SHAPE_TYPES } from "../shell/types.js";
 import { markCell, paintClass } from "./grid/grid-cells.js";
-import { clearSelection, loadedImages, moveTo, onGridClick, onGridDoubleClick, onGridFocus, onGridKey, selectEverything, selectMatching, setActive } from "./grid/grid-keys.js";
+import { clearSelection, loadedImages, moveTo, onGridClick, onGridDoubleClick, onGridFocus, onGridKey, readSelected, selectEverything, selectMatching, setActive } from "./grid/grid-keys.js";
 import { PAGE_SIZE, cellAt, draw, ensureImage, loadPage, schedule, scrollToIndex } from "./grid/grid-window.js";
 
 /** The size of a box (rem) up to which a thumbnail is small: it shows no marks of boxes. */
@@ -39,7 +39,7 @@ const SMALL_REM = 6;
  * @param {boolean} [options.clickOpens] - a plain click opens the image (as a double click does) instead of
  *   selecting it; its check box, Ctrl, Shift and Space still select.
  * @returns {Object} the grid: `element`, `reload`, `loadAt`, `setScope`, `markNew`, `selectedIds`, `selectedImages`,
- *   `loadedImages`, `indexOf`, `selectAll`, `selectMatching`, `clearSelection`, `removeIds`, `setLabels`, `setClasses`, `imageAt`,
+ *   `readSelected`, `loadedImages`, `indexOf`, `selectAll`, `selectMatching`, `clearSelection`, `removeIds`, `setLabels`, `setClasses`, `imageAt`,
  *   `activeIndex`, `focusIndex`, `setSize`, `refresh`, `state`.
  */
 export function createImageGrid({ projectId, scope = {}, classes = [], signal, onChange, onOpen, decorate = null, clickOpens = false }) {
@@ -56,6 +56,7 @@ export function createImageGrid({ projectId, scope = {}, classes = [], signal, o
     markNew: (index, scroll) => markNew(s, index, scroll),
     selectedIds: () => [...s.selected],
     selectedImages: () => loadedImages(s).filter((image) => s.selected.has(image.id)),
+    readSelected: () => readSelected(s),
     loadedImages: () => loadedImages(s),
     indexOf: (id) => s.images.findIndex((image) => image?.id === id),
     setLabels: (ids, label) => setLabels(s, ids, label),

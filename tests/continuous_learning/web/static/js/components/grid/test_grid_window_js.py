@@ -107,3 +107,30 @@ def test_the_ids_of_every_match_are_read_in_pages_of_five_hundred_with_the_filte
     ]
     assert "limit=500" in shown["asked"][0] and "tag=a&tag=b" in shown["asked"][0]
     assert shown["stale"] is None
+
+
+@needs_node
+def test_the_selected_images_are_given_in_full_also_the_pages_not_read_yet():
+    shown = dom_run(
+        MODULE,
+        """
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          const offset = Number(new URL(url, "http://x").searchParams.get("offset"));
+          asked.push(offset);
+          const items = Array.from({ length: Math.min(500, 1200 - offset) }, (_, at) => ({ id: `i${offset + at}`, tags: ["t"] }));
+          return { ok: true, status: 200, json: async () => ({ items, total: 1200 }), headers: new Headers() };
+        };
+        const onScreen = { id: "i3", tags: ["on screen"] };
+        const s = { signal: liveSignal(), generation: 0, filter: {}, projectId: "p1", total: 1200, scope: {},
+          images: [onScreen], selected: new Set(["i3", "i700"]) };
+        const images = await mod.readSelectedImages(s);
+        const first = { ...s, selected: new Set(["i3"]) };
+        const read = await mod.readSelectedImages(first);
+        return { ids: images.map((image) => image.id), tags: images.map((image) => image.tags[0]), asked, same: read[0] === onScreen };
+        """,
+    )
+    assert shown["ids"] == ["i3", "i700"]
+    assert shown["tags"] == ["on screen", "t"]  # the image on screen is used as it is
+    assert shown["asked"] == [0, 500]  # it stops when every selected image is found
+    assert shown["same"] is True

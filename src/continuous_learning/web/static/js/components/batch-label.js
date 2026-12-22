@@ -14,8 +14,7 @@ import { pushRecent } from "../shell/recent-classes.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
 import { openClassDialog } from "./class-dialog.js";
-
-const CHUNK = 10_000;  // the most images the API takes in one call
+import { idPieces, readSelection } from "./selected-images.js";
 
 /**
  * Show the images a batch could not label, each with its reason.
@@ -44,8 +43,8 @@ async function labelImages(s, item) {
   const updated = [];
   const failed = [];
   try {
-    for (let at = 0; at < ids.length; at += CHUNK) {
-      const answer = await api(`${typePath(project.id, project.type)}/labels/bulk`, { method: "POST", body: { image_ids: ids.slice(at, at + CHUNK), class_id: item.id } });
+    for (const piece of idPieces(ids)) {
+      const answer = await api(`${typePath(project.id, project.type)}/labels/bulk`, { method: "POST", body: { image_ids: piece, class_id: item.id } });
       updated.push(...answer.updated);
       failed.push(...answer.failed);
     }
@@ -75,8 +74,8 @@ async function labelImages(s, item) {
  * @returns {Promise<void>} resolves when the dialog is open.
  */
 export async function startBatchLabel({ project, classes, grid, onLabeled }) {
-  const chosen = grid.selectedImages();
-  if (chosen.length === 0) {
+  const chosen = await readSelection(grid);  // every selected image, also the pages not read yet
+  if (!chosen || chosen.length === 0) {
     return;
   }
   const ids = chosen.map((image) => image.id);

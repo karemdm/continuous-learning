@@ -17,6 +17,7 @@ import { isObjectType, typePath } from "../../shell/types.js";
 import { createFlagRow, noteInput } from "../flag-row.js";
 import { FLAG_NOTE_MAX, NO_MARKS, applyFlagChange, marksChosen, paintTileFlag, readMarks, sendFlag } from "../image-flags.js";
 import { paintTileTags } from "../image-tags.js";
+import { readSelection } from "../selected-images.js";
 import { gridScope } from "./data-state.js";
 
 /** The chips of the filter: what each asks for, the keys of its name and tooltip, and its count. */
@@ -241,11 +242,15 @@ export function saveFlag(s, change, failure = null) {
 
 /**
  * Open the dialog of the selected images: the note and Flag, with Unflag when some of them are flagged, or with
- * nothing selected how to start.
+ * nothing selected how to start. The images not read yet (after "Select all") are read first.
  * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the dialog is open.
  */
-function openSelectionFlag(s) {
-  const images = s.grid.selectedImages();
+async function openSelectionFlag(s) {
+  const images = await readSelection(s.grid);
+  if (!images) {
+    return;
+  }
   const help = el("p", { class: "muted", text: t("ui.flags.help") });
   if (images.length === 0) {
     openDialog({ title: t("ui.flags.title"), body: el("div", { class: "form" }, help, el("p", { text: t("ui.flags.no_selection") })) });

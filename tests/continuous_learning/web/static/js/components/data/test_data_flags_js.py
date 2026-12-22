@@ -41,7 +41,7 @@ const s = {
   scope: { task: null, job: null },
   ids: [],
   nameText: "",
-  grid: { element: grid, setScope: (q) => scopes.push(q), selectedImages: () => selected,
+  grid: { element: grid, setScope: (q) => scopes.push(q), readSelected: async () => selected,
     loadedImages: () => selected },
 };
 const chip = (id) => root.querySelector(`[data-marks="${id}"]`);
@@ -132,11 +132,13 @@ def test_the_flag_button_asks_for_a_selection_then_flags_or_unflags_the_images()
         mod.buildFlags(s);
         const button = root.querySelector("#selection-flag");
         button.click();
+        await settle();
         const empty = dialog().textContent.includes("ui.flags.no_selection");
         dialog().close();
         document.body.querySelectorAll("dialog").forEach((d) => d.remove());
         selected = [{ id: "i1", flag: null }, { id: "i2", flag: { note: "blur", at: "t" } }];
         button.click();
+        await settle();
         const labels = dialog().querySelectorAll("button").map((b) => b.textContent);
         dialog().querySelector(".flag-note").value = "dark";
         dialog().querySelectorAll("button").find((b) => b.textContent === "ui.flags.flag").click();

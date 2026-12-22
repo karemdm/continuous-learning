@@ -5,7 +5,7 @@
  * @module components/grid/grid-keys
  */
 
-import { cellAt, ensureImage, measure, readMatchingIds, scrollToIndex, syncTabStop } from "./grid-window.js";
+import { cellAt, ensureImage, measure, readMatchingIds, readSelectedImages, scrollToIndex, syncTabStop } from "./grid-window.js";
 
 /**
  * Give the images read so far, in order (the pages not read yet are left out).
@@ -100,6 +100,16 @@ export async function selectMatching(s) {
   if (ids !== null) {
     selectEverything(s, ids);
   }
+}
+
+/**
+ * Give the selected images in full: the ones on screen and the ones not read yet (read now), which is what an
+ * action on the whole selection needs after "Select all".
+ * @param {Object} s - the state of the grid.
+ * @returns {Promise<Array<Object>|null>} the images, or null when the list changed or a request failed.
+ */
+export function readSelected(s) {
+  return readSelectedImages(s);
 }
 
 /**
