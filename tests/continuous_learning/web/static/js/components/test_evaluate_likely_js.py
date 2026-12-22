@@ -1,6 +1,7 @@
 from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 
+@needs_node
 def test_the_likely_card_reads_the_target_draws_the_curve_inside_its_box_and_lists_the_level_now():
     found = node_json(
         ("components", "evaluate-likely.js"),
