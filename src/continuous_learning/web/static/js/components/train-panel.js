@@ -322,9 +322,10 @@ function paint(s) {
   const { learn, start, devices, memoryHost } = s;
   const { state } = s.ctx.info();
   const family = s.picker.family();
-  const total = Object.values(state.per_class).reduce((sum, count) => sum + count, 0);
   const shapes = state.unit === OBJECTS_UNIT;
   const boxes = state.unit === BOXES_UNIT || shapes;  // the examples are objects drawn on images
+  const perClass = Object.values(state.per_class).reduce((sum, count) => sum + count, 0);
+  const total = boxes ? perClass : state.support;  // an image of a multi-label set counts once, not once per class
   const words = shapes ? OBJECT_WORDS : boxes ? BOX_WORDS : EXAMPLE_WORDS;
   paintExamples(s, state, words, boxes, total);
   s.brief.text.textContent = briefText({ family, variant: s.picker.choice().variant, families: s.ctx.families, examples: t(words.count, { count: total, shown: formatNumber(total), images: formatNumber(state.support) }), recommended: (family?.recommended_for ?? []).includes(deviceKind(s.device, s.auto)) });

@@ -29,11 +29,11 @@ globalThis.fetch = async (url, init = {}) => {
 };
 const settle = async () => { for (let i = 0; i < 10; i += 1) await tick(); };
 const family = (id, approach, functionality = "classification") => ({ id, group: "dino", approach, functionality, name: { en: id }, variants: [{ id: "s", label: "S" }], defaults: { cpu: { variant: "s", params: { epochs: 10 } } }, params: { properties: {} }, licence: { weights: "apache-2.0", code: "apache-2.0" }, recommended_for: ["cpu"] });
-const panelOf = async ({ type = "classification", families = [family("cls-ft", "finetune")], per_class = { c1: 5, c2: 5 }, unit = "examples", runs = [], current = null, inProgress = 0, derived = null, reference = null, images = null } = {}) => {
+const panelOf = async ({ type = "classification", families = [family("cls-ft", "finetune")], per_class = { c1: 5, c2: 5 }, unit = "examples", runs = [], current = null, inProgress = 0, derived = null, reference = null, images = null, support = Object.values(per_class).reduce((a, b) => a + b, 0) } = {}) => {
   const feed = { runs: () => runs, subscribe() {}, watch: () => () => {}, refresh: async () => {} };
   const ctx = { project: { id: "p0001", type, classes: [{ id: "c1", name: "cat", color: "#f00" }, { id: "c2", name: "dog", color: "#00f" }] }, base: `/api/projects/p0001/types/${type}`,
     signal: new AbortController().signal, feed, devices: { auto: "cpu", ml_python: { ok: true } }, families,
-    info: () => ({ state: { per_class, unit, support: 4, latest: null, auto: null, new_since_last: 0, derived }, models: [], current }),
+    info: () => ({ state: { per_class, unit, support, latest: null, auto: null, new_since_last: 0, derived }, models: [], current }),
     reload: async () => {}, openVersion() {}, openRuns() {}, restart() {}, reference, inProgress, images };
   const panel = mod.createTrainPanel(ctx);
   document.body.append(panel.element);
@@ -426,3 +426,18 @@ def test_train_of_a_project_without_images_points_to_data_and_offers_no_reserve(
     assert "ui.models.train.no_images" in empty[0] and "ui.models.train.go_import" in empty[0]
     assert "ui.models.boxrun.reserve" not in empty[0] and empty[1].endswith("/data")
     assert "ui.models.train.no_images" not in some[0] and "ui.models.boxrun.reserve" in some[0]
+
+
+@needs_node
+def test_the_examples_of_a_type_of_images_are_the_images_not_the_classes_they_carry():
+    """A multi-label image with two classes is one example: the count follows the images (support)."""
+    disabled = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const { start } = await panelOf({ unit: "images", per_class: { c1: 0, c2: 0 }, support: 4 });
+        const boxes = await panelOf({ type: "detection", unit: "boxes", families: [family("det-ft", "finetune", "detection")], per_class: { c1: 0, c2: 0 } });
+        return [start.disabled, boxes.start.disabled];
+        """,
+    )
+    assert disabled == [False, True]
