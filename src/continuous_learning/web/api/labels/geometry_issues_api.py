@@ -13,9 +13,9 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict
 
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.data.media.geometry_shown import ShownIssue, shown_issues
 from continuous_learning.labeling.checks.issues import Limits
 from continuous_learning.web.api.deps import CheckSettingsDep, GeometryIgnoresDep, LabelsDep, TasksDep
-from continuous_learning.web.api.labels.geometry_view import ShownIssue, shown_issues
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")

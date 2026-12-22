@@ -1,7 +1,7 @@
 """The geometry issues a screen shows: the findings of the checks less the objects a person ignored.
 
-Shared by the routes of the checks (``geometry_issues_api.py``) and the image list filter ``geometry_issues``
-(``images_mark_filter.py``), so the Label strip, the Data chip and the filters count the same issues.
+Shared by the routes of the checks and the image list filter ``geometry_issues``, so the Label strip, the
+Data chip and the filters count the same issues.
 """
 
 from collections.abc import Collection
