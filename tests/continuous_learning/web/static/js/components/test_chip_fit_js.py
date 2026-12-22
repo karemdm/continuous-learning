@@ -87,3 +87,75 @@ def test_a_surface_with_no_width_is_left_as_it_is():
     """
     )
     assert dom_run(MODULE, script) is True
+
+
+@needs_node
+def test_a_chip_that_covers_one_already_shown_folds_into_a_tick_and_one_apart_does_not():
+    script = (
+        SETUP
+        + """
+    const first = chip(60);
+    const over = chip(80);
+    const apart = chip(150);
+    mod.tickCrowdedChips([first, over, apart]);
+    return [first, over, apart].map((node) => node.classList.contains("is-tick"));
+    """
+    )
+    assert dom_run(MODULE, script) == [False, True, False]
+
+
+@needs_node
+def test_the_chip_of_a_selected_or_hovered_shape_is_never_folded_and_wins_the_place():
+    script = (
+        SETUP
+        + """
+    const first = chip(60);
+    const shape = document.createElement("div");
+    shape.className = "box-shape is-hovered";
+    surface.append(shape);
+    const pinned = chip(80);
+    shape.append(pinned);
+    mod.tickCrowdedChips([first, pinned]);
+    return [first.classList.contains("is-tick"), pinned.classList.contains("is-tick")];
+    """
+    )
+    assert dom_run(MODULE, script) == [True, False]
+
+
+@needs_node
+def test_a_tick_unfolds_when_its_chip_has_room_again():
+    script = (
+        SETUP
+        + """
+    const first = chip(60);
+    const over = chip(80);
+    mod.tickCrowdedChips([first, over]);
+    const folded = over.classList.contains("is-tick");
+    over.rect = { left: 120, top: 0, right: 150, bottom: 10, width: 30, height: 10 };
+    mod.fitChips(surface, ".box-chip");
+    return [folded, over.classList.contains("is-tick")];
+    """
+    )
+    assert dom_run(MODULE, script) == [True, False]
+
+
+@needs_node
+def test_in_a_selected_group_a_chip_that_covers_another_selected_one_folds():
+    script = (
+        SETUP
+        + """
+    const inGroup = (right) => {
+      const shape = document.createElement("div");
+      shape.className = "box-shape is-selected";
+      surface.append(shape);
+      const node = chip(right);
+      shape.append(node);
+      return node;
+    };
+    const first = inGroup(60);
+    const over = inGroup(80);
+    mod.tickCrowdedChips([first, over]);
+    return [first.classList.contains("is-tick"), over.classList.contains("is-tick")];
+    """
+    )
+    assert dom_run(MODULE, script) == [False, True]

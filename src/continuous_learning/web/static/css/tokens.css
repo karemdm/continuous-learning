@@ -113,14 +113,14 @@
   --chip-h: 20px;
   --overlay-draw-fill: 0.1;
   /* the outline of a box in the editor, as numbers of screen pixels, all outside the box so the edge of the
-     object stays visible: 1.5 px of class colour with a 0.5 px white halo, 2 px on the selected or hovered box
-     and a thin step of 1 px for dense images (more than 40 shapes) */
-  --box-outline-px: 1.5;
+     object stays visible: 2 px of class colour with a 0.5 px white halo, 3 px on the hovered box, 3 px with a
+     1.5 px white halo on the selected one; the tag on it is 16 px high with 12 px text */
+  --box-outline-px: 2;
   --box-halo-px: 0.5;
-  --box-outline-strong-px: 2;
-  --box-halo-strong-px: 0.5;
-  --overlay-outline-width-thin-px: 1;
-  --overlay-halo-width-thin-px: 0.5;
+  --box-outline-strong-px: 3;
+  --box-halo-strong-px: 1.5;
+  --tag-h: 16px;
+  --tag-size: 12px;
   --overlay-dim: 0.4;
   /* segmentation: mask and region fills, the two-tone hatches (a coloured line
      next to its companion, so it reads on its own fill and on any photo), the brush, click markers, snapping */

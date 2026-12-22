@@ -15,10 +15,10 @@ def test_the_box_editor_follows_the_measures_of_the_design():
     assert click == 4
     chip = node_json(
         ("components", "boxes", "box-editor-state.js"),
-        "CHIP_MIN_WIDTH, CHIP_MIN_HEIGHT",
-        "[CHIP_MIN_WIDTH, CHIP_MIN_HEIGHT]",
+        "CHIP_MIN_WIDTH, CHIP_ROOM",
+        "[CHIP_MIN_WIDTH, CHIP_ROOM]",
     )
-    assert chip == [48, 24]
+    assert chip == [48, 19]
     # widths are screen pixels at any zoom: one screen pixel is --k
     assert "--k: calc(1px / var(--zoom, 1));" in read_static("css", "overlays.css")
     tokens = read_static("css", "tokens.css")

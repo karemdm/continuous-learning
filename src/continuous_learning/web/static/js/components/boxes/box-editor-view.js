@@ -7,11 +7,11 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { drawOrder } from "../box-pick.js";
-import { keepChipsInside } from "../chip-fit.js";
+import { fitChips, keepChipsInside, tickCrowdedChips } from "../chip-fit.js";
 import { shapeChip } from "../shape-chip.js";
 import { sourceOfShape } from "../shape-words.js";
 import { DENSE_BOXES_FROM, handlesFor } from "./box-geometry.js";
-import { CHIP_MIN_HEIGHT, CHIP_MIN_WIDTH, CHIP_ROOM, COARSE, RING_ROOM, place } from "./box-editor-state.js";
+import { CHIP_MIN_WIDTH, CHIP_ROOM, COARSE, place } from "./box-editor-state.js";
 
 /**
  * Say what a box is, for a screen reader, a tooltip and the Shapes list.
@@ -123,9 +123,9 @@ function isDimmed(s, box) {
 }
 
 /**
- * Build the element of one box: its outline, its chip (unless the box is small and neither selected nor hovered) and,
- * when it is the only box selected with the select tool, its handles (with several selected a handle would seem to
- * resize them all, so none is drawn: a drag moves the group).
+ * Build the element of one box: its outline, its chip (the class name; its place in the list and its source too when the
+ * box is selected or hovered) and, when it is the only box selected with the select tool, its handles (with several
+ * selected a handle would seem to resize them all, so none is drawn: a drag moves the group).
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @param {{id: string, class_id: string, bbox: number[], source: string}} box - the box.
  * @param {DOMRect} rect - the frame of the layer on screen.
@@ -148,16 +148,12 @@ function shapeNode(s, box, rect) {
   place(node, box.bbox);
   const screenW = box.bbox[2] * rect.width;
   const screenH = box.bbox[3] * rect.height;
-  const small = screenW < CHIP_MIN_WIDTH || screenH < CHIP_MIN_HEIGHT;
-  if (!small || selected || hovered) {
-    const label = shapeChip(item, box, s.boxes.indexOf(box) + 1);
-    label.classList.toggle("is-inside", box.bbox[1] * rect.height < CHIP_ROOM + (selected ? RING_ROOM : 0));
-    label.classList.toggle("is-short", !small && !selected && !hovered && screenW < 2 * CHIP_MIN_WIDTH);
-    if (!small && !selected && !hovered) {
-      label.style.maxWidth = `${Math.max(screenW, CHIP_MIN_WIDTH)}px`;
-    }
-    node.append(label);
+  const label = shapeChip(item, box, s.boxes.indexOf(box) + 1);
+  label.classList.toggle("is-inside", box.bbox[1] * rect.height < CHIP_ROOM);
+  if (!selected && !hovered) {
+    label.style.maxWidth = `${Math.max(screenW, CHIP_MIN_WIDTH)}px`;
   }
+  node.append(label);
   if (selected && s.group.size === 1 && s.tool === "select") {
     node.append(...handlesFor(screenW, screenH, window.matchMedia(COARSE).matches).map((handle) => el("span", { class: "box-handle", "data-handle": handle, "aria-hidden": "true" })));
   }
@@ -174,7 +170,7 @@ export function render(s) {
   s.shapes.replaceChildren(...nodes);
   s.surface.classList.toggle("is-dense", s.boxes.length >= DENSE_BOXES_FROM);
   moveCoveringChips(nodes);
-  keepChipsInside(s.surface, ".box-chip");
+  fitChips(s.surface, ".box-chip");
 }
 
 /**
@@ -225,4 +221,5 @@ export function paintHover(s, previous) {
   for (const node of redrawn) {
     keepChipsInside(s.surface, ".box-chip", node);
   }
+  tickCrowdedChips([...s.shapes.querySelectorAll(".box-chip")]);
 }

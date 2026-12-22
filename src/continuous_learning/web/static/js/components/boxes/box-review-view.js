@@ -9,7 +9,7 @@ import { t } from "../../shell/i18n.js";
 import { DENSE_FROM } from "../label/label-config.js";
 import { HANDLES } from "./box-geometry.js";
 import { drawOrder } from "../box-pick.js";
-import { keepChipsInside } from "../chip-fit.js";
+import { fitChips } from "../chip-fit.js";
 import { levelText } from "../provenance-chip.js";
 import { place, suggestionNode } from "../review/review-view.js";
 import { boxOf, classIdOf, visible, waiting } from "./box-review-state.js";
@@ -58,7 +58,7 @@ export function render(s) {
   const drawn = drawOrder(s.items.filter((item) => visible(s, item)).map((item) => ({ id: item.id, bbox: boxOf(s, item), item })));
   s.surface.classList.toggle("is-dense", drawn.length >= DENSE_FROM);
   s.surface.replaceChildren(...drawn.map((entry) => node(s, entry.item)));
-  keepChipsInside(s.surface, ".sg-tag");
+  fitChips(s.surface, ".sg-tag");
   s.onChange();
 }
 

@@ -327,7 +327,7 @@ def test_show_snap_places_the_mark_and_hides_it_when_nothing_snaps():
 
 
 @needs_node
-def test_chips_skip_tiny_shapes_unless_selected_and_name_the_class_and_place():
+def test_every_shape_has_a_chip_the_tiny_one_too_and_it_names_the_class_and_place():
     shown = dom_run(
         MODULE,
         SETUP
@@ -349,11 +349,12 @@ def test_chips_skip_tiny_shapes_unless_selected_and_name_the_class_and_place():
           numbers: s.chips.querySelectorAll(".box-chip-number").map((n) => n.textContent) };
         """,
     )
-    assert shown["first"] == 1
+    assert shown["first"] == 2
     number = "ui.boxes.shapes.number"
     assert shown["parts"] == {"name": "cat", "number": number, "title": f"cat {number}"}
     assert shown["place"] == ["10%", "10%", "50%", "50%"]
     assert shown["picked"] == ["poly-anchor", "poly-anchor is-selected"]
+    # the place shows on the selected shape only (the style sheet hides it on the others)
     assert len(shown["numbers"]) == 2
 
 

@@ -7,7 +7,7 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { drawOrder } from "../box-pick.js";
-import { keepChipsInside } from "../chip-fit.js";
+import { fitChips } from "../chip-fit.js";
 import { levelText } from "../provenance-chip.js";
 import { place, suggestionNode } from "../review/review-view.js";
 import { DENSE_FROM } from "../label/label-config.js";
@@ -134,7 +134,7 @@ export function render(s) {
   const fills = drawn.map((entry) => fillOf(s, entry.item)).filter(Boolean);
   const paintable = s.editing && s.items.some((item) => item.id === s.selectedId && !item.pending && item.set);
   s.surface.replaceChildren(...fills, ...drawn.map((entry) => node(s, entry.item)), ...(paintable ? [s.fix.element] : []));
-  keepChipsInside(s.surface, ".sg-tag");
+  fitChips(s.surface, ".sg-tag");
   s.onChange();
 }
 
