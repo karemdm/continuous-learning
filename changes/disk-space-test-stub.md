@@ -1,0 +1,1 @@
+- The disk space test asks a stubbed reading instead of comparing two reads of a drive that other processes write to.

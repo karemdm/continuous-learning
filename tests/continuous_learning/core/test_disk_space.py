@@ -15,8 +15,13 @@ def with_free(monkeypatch, free):
     monkeypatch.setattr(disk_space.shutil, "disk_usage", lambda _: SimpleNamespace(free=free))
 
 
-def test_the_nearest_existing_folder_is_asked(tmp_path):
-    assert free_bytes(tmp_path / "not" / "yet" / "here.bin") == free_bytes(tmp_path)
+def test_the_nearest_existing_folder_is_asked(tmp_path, monkeypatch):
+    asked = []
+
+    usage = lambda folder: asked.append(folder) or SimpleNamespace(free=42)  # noqa: E731
+    monkeypatch.setattr(disk_space.shutil, "disk_usage", usage)
+    assert free_bytes(tmp_path / "not" / "yet" / "here.bin") == 42
+    assert asked == [tmp_path]
 
 
 def test_a_drive_that_cannot_be_asked_refuses_nothing(tmp_path, monkeypatch):
