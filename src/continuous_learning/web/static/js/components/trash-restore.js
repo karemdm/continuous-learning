@@ -9,8 +9,21 @@ import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { freeNameRule, nameKey, suggestName } from "../shell/field-rules.js";
 import { t } from "../shell/i18n.js";
+import { projectHref } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
 import { makeField, placeError, submitOnEnter, watchFields } from "./project-dialogs.js";
+
+/**
+ * Say a project came back, with a link to open it.
+ * @param {{id: string, name: string}} project - the project restored.
+ */
+function toastRestored(project) {
+  showToast(t("ui.trash.restored", { name: project.name }), {
+    kind: "ok",
+    actionLabel: t("ui.project.menu.open"),
+    onAction: () => window.location.assign(projectHref(project.id)),
+  });
+}
 
 /**
  * Ask the server to put a copy back in the list.
@@ -36,7 +49,7 @@ async function restoreAs(form) {
   }
   try {
     const project = await send(item, name.input.value);
-    showToast(t("ui.trash.restored", { name: project.name }), { kind: "ok" });
+    toastRestored(project);
   } catch (failure) {
     if (!(failure instanceof ApiError)) {
       throw failure;
@@ -81,7 +94,7 @@ async function askNewName(item, reload) {
 export async function restoreFromTrash(item, reload) {
   try {
     const project = await send(item, null);
-    showToast(t("ui.trash.restored", { name: project.name }), { kind: "ok" });
+    toastRestored(project);
   } catch (failure) {
     if (!(failure instanceof ApiError)) {
       throw failure;

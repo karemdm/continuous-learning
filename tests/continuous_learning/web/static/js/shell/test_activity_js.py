@@ -216,12 +216,7 @@ def test_the_button_counts_the_running_and_waiting_jobs_and_the_panel_lists_them
     assert shown["states"] == ["running", "queued", "done", "failed", "done"]  # the canceled one is no result
     assert shown["groups"] == ["Running and waiting", "Recently ended"]
     assert shown["links"] == [f"#/p/p0001/models/runs?run={name}" for name in "cbaef"]
-    assert (shown["count"], shown["hidden"], shown["busy"], shown["title"]) == (
-        "2",
-        False,
-        "busy",
-        "2 running",
-    )
+    assert (shown["count"], shown["hidden"], shown["busy"]) == ("2", False, "busy")
 
 
 @needs_node
@@ -385,6 +380,19 @@ def test_a_finished_export_says_how_many_images_it_wrote_and_where():
     assert "ui.activity.result.version" in shown[2]
 
 
+@needs_node
+def test_a_waiting_export_names_its_folder_so_rows_of_one_kind_differ():
+    shown = dom_run(
+        MODULE,
+        """
+        const row = (state) => mod.jobRow({ id: "j1", kind: "export_dataset", project: "p0001", state, params: { folder: "/out/coco" } });
+        const lines = (node) => node.querySelectorAll(".activity-phase").map((span) => span.textContent);
+        return [lines(row("queued")), lines(row("running")), lines(row("failed"))];
+        """,
+    )
+    assert shown == [["ui.activity.export_to"], ["ui.activity.export_to"], []]
+
+
 def test_every_state_and_filter_of_the_activity_has_a_text_in_both_languages():
     for language in ("en", "pt"):
         words = texts(language)
@@ -413,6 +421,9 @@ def test_the_runs_the_picker_the_dialogs_and_the_comparison_show_names_and_not_i
 def test_the_step_of_a_job_is_a_second_line_in_the_style_sheet():
     css = read_static("css", "shell.css")
     assert ".activity-phase {" in css and ".activity-bar {" in css and ".activity-error {" in css
+    assert (
+        ".activity-page-list .activity-phase { display: inline; }" in css
+    )  # the result, time and date share a line
 
 
 @needs_node
@@ -441,7 +452,24 @@ def test_the_panel_and_its_button_are_written_again_when_the_language_changes():
         list.replaceChildren();
         button.setAttribute("title", "old language");
         document.dispatchEvent(new CustomEvent("cl:language"));
-        return { heading: list.querySelector(".menu-group")?.textContent, title: button.getAttribute("title") };
+        return { heading: list.querySelector(".menu-group")?.textContent };
         """,
     )
-    assert shown == {"heading": "Running and waiting", "title": "0 running"}
+    assert shown == {"heading": "Running and waiting"}
+
+
+@needs_node
+def test_the_tooltip_of_the_button_hides_while_the_panel_is_open():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await start([job({ id: "a", state: "running" }), job({ id: "b", state: "queued" })]);
+        const draw = () => { document.dispatchEvent(new CustomEvent("cl:language")); return button.getAttribute("title"); };
+        panel.hidden = true;
+        const closed = draw();
+        panel.hidden = false;
+        return { closed, open: draw() };
+        """,
+    )
+    assert shown == {"closed": "2 running", "open": None}

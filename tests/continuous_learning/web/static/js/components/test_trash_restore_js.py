@@ -68,3 +68,18 @@ def test_a_free_name_restores_at_once_and_a_name_in_use_keeps_the_dialog_open():
         """,
     )
     assert shown == [[1, True], True, 0]  # a name in use is not sent
+
+
+@needs_node
+def test_a_restored_project_comes_with_a_link_to_open_it():
+    shown = dom_run(
+        ("components", "trash-restore.js"),
+        SETUP
+        + """
+        refuse = false;
+        await mod.restoreFromTrash(item, reload);
+        const action = document.querySelector("#toasts .toast button.toast-action, #toasts .toast button");
+        return { label: action?.textContent };
+        """,
+    )
+    assert shown == {"label": "ui.project.menu.open"}

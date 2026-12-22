@@ -66,6 +66,12 @@ def test_a_class_of_the_panel_is_described_through_its_own_address():
 
 
 @needs_node
+def test_an_anomaly_project_has_its_own_intro_that_says_normal_is_built_in():
+    shown = dom_run(MODULE, PANEL + """return mount("anomaly").querySelector(".prose").textContent;""")
+    assert shown == "ui.project.classes.intro_anomaly"
+
+
+@needs_node
 def test_the_classes_of_boxes_have_their_own_intro():
     shown = dom_run(
         MODULE,

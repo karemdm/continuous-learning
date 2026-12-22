@@ -133,3 +133,33 @@ def test_the_not_found_page_links_to_the_trash_only_for_a_project_that_is_in_it(
         """,
     )
     assert shown == [False, True]
+
+
+@needs_node
+def test_a_trash_that_cannot_be_read_offers_try_again_that_reads_it_again():
+    shown = dom_run(
+        ("components", "trash-page.js"),
+        """
+        let down = true;
+        globalThis.fetch = async (url) => {
+          if (down) throw new TypeError("network");
+          const body = String(url) === "/api/trash" ? { projects: [] } : { busy: null };
+          return { ok: true, status: 200, headers: new Headers(), json: async () => body };
+        };
+        const region = document.createElement("div");
+        region.id = "toasts";
+        const page = document.createElement("div");
+        page.className = "view-page";
+        const body = document.createElement("div");
+        body.setAttribute("data-trash-body", "");
+        page.append(body);
+        document.body.append(region, page);
+        await mod.showTrash(page);
+        const failed = body.querySelectorAll("button").map((b) => b.textContent);
+        down = false;
+        body.querySelector("button").click();
+        for (let i = 0; i < 6; i += 1) await tick();
+        return { failed, after: body.querySelectorAll("[role=alert]").length };
+        """,
+    )
+    assert shown == {"failed": ["ui.retry"], "after": 0}

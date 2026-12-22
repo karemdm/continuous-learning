@@ -14,7 +14,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { sectionHref, setCurrentProject } from "../shell/current-project.js";
-import { BOX_TYPES, SHAPE_TYPES, typePath } from "../shell/types.js";
+import { ANOMALY, BOX_TYPES, SHAPE_TYPES, typePath } from "../shell/types.js";
 import { describeClass } from "./class-describe.js";
 import { listenToDrag } from "./class-drag.js";
 import { chooseClassToMoveTo, moveWords } from "./class-move.js";
@@ -33,6 +33,9 @@ const NAME_CODES = ["name_empty", "name_taken", "name_too_long"];
 function introKey(type) {
   if (SHAPE_TYPES.has(type)) {
     return "ui.project.classes.intro_shapes";
+  }
+  if (type === ANOMALY) {
+    return "ui.project.classes.intro_anomaly";
   }
   return BOX_TYPES.has(type) ? "ui.project.classes.intro_boxes" : "ui.project.classes.intro";
 }

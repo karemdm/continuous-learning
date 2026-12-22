@@ -129,6 +129,20 @@ function bindSettings(page) {
 }
 
 /**
+ * Give the title of a page of the app settings: the name of the tab and then "App settings", or only the second for
+ * General.
+ * @param {string|null} tab - the tab of the address.
+ * @returns {string} the title.
+ */
+function settingsTitle(tab) {
+  const app = t("ui.nav.app_settings");
+  if (tab === null || tab === "general") {
+    return app;
+  }
+  return `${t(tab === "trash" ? "ui.trash.title" : `ui.settings.section.${tab}`)} · ${app}`;
+}
+
+/**
  * Set the title of the browser tab: "<section> · <project>" inside a project, else the name of the page. While the
  * project of the address is still being read the title is the section alone, never the name of the project before it.
  */
@@ -137,7 +151,7 @@ function updateTitle() {
   if (route.kind === "activity") {
     name = t("ui.activity.label");
   } else if (route.kind === "settings") {
-    name = route.tab === "trash" ? t("ui.trash.title") : t("ui.nav.app_settings");
+    name = settingsTitle(route.tab);
   } else if (route.kind === "project") {
     const known = currentProject()?.id === route.projectId ? currentProject().name : "";
     name = known === "" ? t(`area.${route.section}`) : `${t(`area.${route.section}`)} · ${known}`;
