@@ -115,6 +115,7 @@ from continuous_learning.web.api.system import (
     trash_api,
 )
 from continuous_learning.web.body_limit import BodyLimit
+from continuous_learning.web.compress import JsonGzip
 from continuous_learning.web.guard import LocalOnly
 from continuous_learning.web.headers import SecurityHeaders
 
@@ -315,7 +316,8 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.state.warm_probe = warm_probe
     app.add_middleware(BodyLimit, language=settings.language)  # runs after the guard
     app.add_middleware(LocalOnly, port=settings.port, language=settings.language)
-    app.add_middleware(SecurityHeaders)  # added last, so it runs first and also marks the guard's refusals
+    app.add_middleware(SecurityHeaders)  # runs before the guard, so it also marks the guard's refusals
+    app.add_middleware(JsonGzip)  # added last: it compresses what every layer above answered
     errors.install(app)
     app.include_router(projects_api.router)
     app.include_router(types_api.router)

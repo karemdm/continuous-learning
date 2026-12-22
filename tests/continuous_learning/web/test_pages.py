@@ -75,6 +75,16 @@ def test_the_texts_route_gives_the_texts_of_the_language(client, lang):
     assert response.json()["ui.close"] == {"pt": "Fechar", "en": "Close"}[lang]
 
 
+def test_the_texts_are_kept_by_the_browser_and_asked_again_with_their_tag(client):
+    first = client.get("/api/i18n/en")
+    tag = first.headers["etag"]
+    assert first.headers["cache-control"] == "no-cache" and tag.startswith('"')
+    again = client.get("/api/i18n/en", headers={"If-None-Match": tag})
+    assert again.status_code == 304 and again.content == b"" and again.headers["etag"] == tag
+    assert client.get("/api/i18n/en", headers={"If-None-Match": '"old"'}).status_code == 200
+    assert client.get("/api/i18n/pt").headers["etag"] != tag  # one tag for each language
+
+
 def test_the_texts_route_refuses_another_language(client):
     response = client.get("/api/i18n/fr")
     assert response.status_code == 422

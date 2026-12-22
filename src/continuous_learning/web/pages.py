@@ -7,6 +7,7 @@ The texts come from the route, not from a copy under ``static/``, so ``i18n/*.js
 """
 
 import hashlib
+import json
 import mimetypes
 from functools import lru_cache
 from pathlib import PurePath
@@ -29,6 +30,7 @@ VERSIONED_PREFIX = "/static/v"
 CACHE_FOREVER = "public, max-age=31536000, immutable"
 BUILD_DIGITS = 12
 HTTP_OK = 200
+NOT_MODIFIED = 304
 TEMPLATES = Jinja2Templates(directory=WEB_DIR / "templates")
 LANGUAGE_COOKIE = "cl_lang"  # the language the user chose: the first paint is in it (set by shell/i18n.js)
 
@@ -174,14 +176,37 @@ def favicon() -> FileResponse:
     )
 
 
+@lru_cache(maxsize=len(LANGUAGES))
+def dictionary(lang: str) -> tuple[bytes, str]:
+    """Write the texts of one language once per run, with the tag that names this copy of them.
+
+    Args:
+        lang: a language in ``LANGUAGES``.
+
+    Returns:
+        The JSON body and its ``ETag`` (the texts only change when the app is updated and started again).
+    """
+    body = json.dumps(texts(lang), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return body, f'"{hashlib.sha1(body, usedforsecurity=False).hexdigest()}"'
+
+
 @router.get("/api/i18n/{lang}")
-def get_texts(lang: Literal["pt", "en"]) -> dict[str, str]:
+def get_texts(lang: Literal["pt", "en"], request: Request) -> Response:
     """Give the texts of the interface in one language.
+
+    The browser keeps its copy and asks again with ``If-None-Match``: an unchanged dictionary costs a 304 with
+    no body instead of the whole file on every load.
 
     Args:
         lang: ``pt`` or ``en`` (anything else is the error ``invalid_request``).
+        request: the request.
 
     Returns:
-        The map of text key to text, plural forms as ``key.one`` / ``key.other``.
+        The map of text key to text, plural forms as ``key.one`` / ``key.other``; 304 when the copy the
+        browser holds is the current one.
     """
-    return texts(lang)
+    body, tag = dictionary(lang)
+    headers = {"ETag": tag, "Cache-Control": "no-cache"}
+    if tag in request.headers.get("if-none-match", ""):
+        return Response(status_code=NOT_MODIFIED, headers=headers)
+    return Response(body, media_type="application/json", headers=headers)
