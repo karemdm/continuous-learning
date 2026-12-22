@@ -151,3 +151,29 @@ def test_a_filter_asked_by_a_link_opens_the_images_tab_over_the_remembered_one()
         """,
     )
     assert shown == ["images", False, "curation"]
+
+
+@needs_node
+def test_the_order_of_the_grid_is_read_from_and_kept_in_the_address():
+    shown = node_json(
+        ("components", "data", "data-state.js"),
+        "orderFromRoute, orderQuery, routeWithOrder",
+        """[
+          orderFromRoute("#/p/p0001/data"),
+          orderFromRoute("#/p/p0001/data?sort=name&dir=desc"),
+          orderFromRoute("#/p/p0001/data?sort=class"),
+          routeWithOrder("#/p/p0001/data?sort=name", { key: "added", descending: false }),
+          routeWithOrder("#/p/p0001/data", { key: "pixels", descending: true }),
+          orderQuery({ key: "added", descending: false }),
+          orderQuery({ key: "added", descending: true }),
+        ]""",
+    )
+    assert shown == [
+        {"key": "added", "descending": False},
+        {"key": "name", "descending": True},
+        {"key": "added", "descending": False},
+        "#/p/p0001/data",
+        "#/p/p0001/data?sort=pixels&dir=desc",
+        {},
+        {"order_by": "added", "descending": "true"},
+    ]

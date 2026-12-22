@@ -1,0 +1,1 @@
+- Data > Images has a sort next to Filters: date added, file name, image size or file size, with an arrow for the direction. The server sorts, so paging a large project keeps the order, and the address keeps it for a reload, a link and Back.

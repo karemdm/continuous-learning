@@ -43,7 +43,7 @@ const s = {
   legend: { element: legend },
   tags: { names: [], mode: "any" },
   marks: { flagged: false, checked: null, issues: false, notes: false },
-  scope: { task: null, job: null }, ids: [], nameText: "",
+  scope: { task: null, job: null }, ids: [], nameText: "", order: { key: "added", descending: false },
   grid: { element: grid, setScope: (q) => scopes.push(q), readSelected: async () => selected,
     loadedImages: () => images },
 };

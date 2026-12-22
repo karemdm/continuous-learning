@@ -23,6 +23,7 @@ import { rememberReport } from "./data/data-import.js";
 import { registerDataActions, wireImportButtons } from "./data/data-menus.js";
 import { openPage } from "./data/data-open.js";
 import { wireSelection } from "./data/data-selection.js";
+import { wireSort } from "./data/data-sort.js";
 import { putPlace, revealPlace, takePlace } from "./data/data-return.js";
 import { createState } from "./data/data-state.js";
 import { buildFlags } from "./data/data-flags.js";
@@ -52,6 +53,7 @@ export async function mountLibrary(root, project, signal) {
   buildLearn(s);
   wireSelection(s);
   wireControls(s);
+  wireSort(s);
   wireDrop(s);
   document.addEventListener("cl:language", () => paintLanguage(s), { signal });
   await restoreView(s);  // `?view=`: the filters of a saved view, before the first list is read
