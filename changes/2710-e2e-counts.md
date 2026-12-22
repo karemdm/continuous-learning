@@ -1,0 +1,1 @@
+- Browser tests check that the counts of Overview, Data and Label agree after labeling and removing a label, and that the arrow keys move between images.
