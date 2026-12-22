@@ -1,0 +1,1 @@
+- The routes that clear the deleted runs, tell the impact of deleting a version and delete a version describe their answers in the API schema.

@@ -59,7 +59,10 @@ from continuous_learning.web.api.deps import (
     VersionNumber,
 )
 from continuous_learning.web.api.models.model_schemas import (
+    ClearedRunsOut,
     CurrentOut,
+    DeletedModelOut,
+    ImpactOut,
     MeasureIn,
     ModelExportIn,
     PredictIn,
@@ -246,7 +249,7 @@ def runs(
 
 
 @router.delete(TYPE_PATH + "/runs/deleted")
-def clear_runs(project_id: str, annotation_type: CheckedTypeDep, images: ImagesDep) -> dict[str, int]:
+def clear_runs(project_id: str, annotation_type: CheckedTypeDep, images: ImagesDep) -> ClearedRunsOut:
     """Remove the runs whose version was deleted since (their measure and suggestions went with it).
 
     Args:
@@ -260,7 +263,7 @@ def clear_runs(project_id: str, annotation_type: CheckedTypeDep, images: ImagesD
     project_dir = images.projects.path_of(project_id)
     with images.projects.lock(project_id):
         numbers = {int(card["number"]) for card in list_cards(project_dir, annotation_type)}
-        return {"removed": clear_deleted_runs(project_dir, annotation_type, numbers)}
+        return ClearedRunsOut(removed=clear_deleted_runs(project_dir, annotation_type, numbers))
 
 
 @router.get(TYPE_PATH + "/runs/{job}")
@@ -359,7 +362,7 @@ def get_model(
 @router.get(TYPE_PATH + "/models/{number}/impact")
 def model_impact(
     project_id: str, annotation_type: str, number: VersionNumber, scheduler: SchedulerDep, labels: LabelsDep
-) -> dict[str, Any]:
+) -> ImpactOut:
     """Say what deleting a version takes, and whether it can be deleted now.
 
     Args:
@@ -374,13 +377,13 @@ def model_impact(
         the bytes of its weights and of its folder, whether it is the current version and ``busy`` (the kinds
         of the jobs that use it, or None); 404 ``model_not_found``.
     """
-    return version_impact(scheduler, labels, project_id, annotation_type, number)
+    return ImpactOut.model_validate(version_impact(scheduler, labels, project_id, annotation_type, number))
 
 
 @router.delete(TYPE_PATH + "/models/{number}")
 def remove_model(
     project_id: str, annotation_type: str, number: VersionNumber, scheduler: SchedulerDep, labels: LabelsDep
-) -> dict[str, Any]:
+) -> DeletedModelOut:
     """Delete a version: its card, answers, weights and pending suggestions; labels stay, the number retires.
 
     Args:
@@ -395,7 +398,8 @@ def remove_model(
         ``model_not_found``; 409 ``model_is_current`` (make another one current first) or ``model_in_use``
         (a job uses it; ``params.reason`` says which).
     """
-    return delete_version(scheduler, labels, project_id, annotation_type, number)
+    deleted = delete_version(scheduler, labels, project_id, annotation_type, number)
+    return DeletedModelOut.model_validate(deleted)
 
 
 @router.post(TYPE_PATH + "/models/{number}/current")
