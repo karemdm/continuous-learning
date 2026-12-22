@@ -155,9 +155,9 @@ function drawNext(project, card, suggesting, cards, kept) {
   // a measure with images but nothing to score would not get better with more images kept to measure
   const status = isUnscored(card.measure) ? "unscored" : measureStatus(card.measure ?? { status: "none" });
   const missed = status === "measured" && missesMost(card.measure);
-  // a classification version is measured only when it learns: images kept to measure since need a new version (the
-  // ones it left out as near-duplicates of its examples were there when it learned)
-  const newer = !isObjectType(project.type) && project.type !== ANOMALY && !allLeftOut(card.measure) && keptSince(card.measure, reference);
+  // a classification or anomaly version is measured only when it learns (an anomaly threshold is chosen on the images
+  // kept to measure): images kept since need a new version (the ones it left out as near-duplicates were there)
+  const newer = !isObjectType(project.type) && !allLeftOut(card.measure) && keptSince(card.measure, reference);
   const short = shortByNearCopies(card.measure, kept?.per_class ?? {});
   const step = evaluateNext({ status, shown: card.number, current: suggesting, measured, missed, newer });
   // the sentence, the address and the button of each step

@@ -177,3 +177,12 @@ def test_images_left_out_as_near_duplicates_are_not_counted_as_kept_since_the_ve
     )
     found = node_json(("shell", "measure.js"), "keptSince, shortByNearCopies", expression)
     assert found == [False, True, ["a"], [], []]
+
+
+@needs_node
+def test_an_anomaly_measure_counts_the_images_it_did_not_score_once_as_kept_when_it_learned():
+    # its `without_score` already holds the ones left out as nearly the same as an example
+    measure = "{status: 'measured', n: 6, similar_to_example: 2, without_score: 3}"
+    expression = f"[keptSince({measure}, 9), keptSince({measure}, 10)]"
+    found = node_json(("shell", "measure.js"), "keptSince", expression)
+    assert found == [False, True]

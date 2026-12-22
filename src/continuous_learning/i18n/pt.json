@@ -2333,7 +2333,7 @@
   "ui.evaluate.next.current": "m{model} não é a versão atual. Se é a que você quer, torne-a atual em Modelos, Versões: as sugestões passam a vir dela.",
   "ui.evaluate.next.label": "Rotule mais imagens e aprenda de novo: uma segunda versão mostra na curva se mais exemplos ainda ajudam.",
   "ui.evaluate.next.compare": "Para saber se uma versão é mesmo melhor que outra, compare as duas em Modelos, Versões: aqui, bandas que se sobrepõem não dizem isso.",
-  "ui.evaluate.next.learn_again": "A versão m{model} foi medida em {n} {n:imagem|imagens}, antes das {kept} reservadas para medir agora. Uma versão de classificação é medida quando aprende: aprenda de novo para medir uma nova versão nelas.",
+  "ui.evaluate.next.learn_again": "A versão m{model} foi medida em {n} {n:imagem|imagens}, antes das {kept} reservadas para medir agora. Uma versão de classificação ou de anomalia é medida quando aprende: aprenda de novo para medir uma nova versão nelas.",
   "ui.evaluate.next.open_train": "Abrir Treinar",
   "ui.evaluate.next.open_data": "Abrir Dados",
   "ui.evaluate.next.open_versions": "Abrir Versões",
