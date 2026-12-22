@@ -164,7 +164,7 @@ def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
         elif plan.options.format:
             write_boxes(plan, copied, written)
         else:
-            with_reference = any(item.reference is not None for item in copied)
+            with_reference = any(item.reference is not None or item.reference_classes for item in copied)
             with_tags = any(item.tags for item in copied)
             rows = [
                 [

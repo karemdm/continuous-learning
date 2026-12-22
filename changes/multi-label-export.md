@@ -1,0 +1,1 @@
+- In a project with several classes per image, labels.csv lists every class of an image, joined by `;`, and every class kept to measure.

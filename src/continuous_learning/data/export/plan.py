@@ -27,7 +27,7 @@ from continuous_learning.labeling.classes.filters import (
     ensure_image_class_type,
     ensure_shape_type,
 )
-from continuous_learning.labeling.classes.label_index import BOX_REFERENCE
+from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
@@ -219,6 +219,10 @@ class ExportItem:
         shapes: its polygons and masks (annotation types of segmentation only).
         tags: its tags, sorted without regard to case (only ``labels.csv`` writes them).
         box_flags: the flags that are on for each box of ``boxes``, in the same order.
+        classes: every class of the image in a project with several classes per image (``class_id`` is the
+            first one), else empty.
+        reference_classes: every class kept to measure for the image in a project with several classes per
+            image, else empty.
     """
 
     record: ImageRecord
@@ -234,6 +238,8 @@ class ExportItem:
     reference: str | None = None
     tags: tuple[str, ...] = ()
     box_flags: tuple[frozenset[str], ...] = ()
+    classes: tuple[str, ...] = ()
+    reference_classes: tuple[str, ...] = ()
 
     @property
     def class_numbers(self) -> list[int]:
@@ -355,7 +361,7 @@ def class_folder(class_id: str | None, project: Project, namer: Namer, cache: di
 
 def _select(
     images: Images, labels: Labels, project_id: str, options: ExportOptions, only: Sequence[str] | None = None
-) -> tuple[list[tuple[ImageRecord, str | None, str | None, str | None]], int]:
+) -> tuple[list[tuple[ImageRecord, LabelEntry | None]], int]:
     """Pick the images to export with their label.
 
     Args:
@@ -366,9 +372,9 @@ def _select(
         only: when given, the ids of the task to export (the images of nothing else are picked).
 
     Returns:
-        ``(image, class id, provenance, reference class id)`` in import order (the reference is None for an
-        image without one, and for the reference of boxes, which has no class), and the images kept to measure
-        an export of classes left out (``held_back.labeled_rows``, ``held_back.without_held_back``).
+        ``(image, label index entry)`` in import order (the entry is None for an image without a label file),
+        and the images kept to measure an export of classes left out (``held_back.labeled_rows``,
+        ``held_back.without_held_back``).
     """
     classes = options.annotation_type not in BOX_TYPES | SHAPE_TYPES
     state: LabelState = "labeled" if options.scope == LABELED and not classes else "all"
@@ -382,16 +388,7 @@ def _select(
     elif classes:
         page, left_out = without_held_back(page, options.include_reference)
     wanted = set(options.ids)
-    chosen = [
-        (
-            record,
-            None if entry is None else entry.class_id,
-            None if entry is None else entry.source,
-            None if entry is None or entry.reference in (None, BOX_REFERENCE) else entry.reference,
-        )
-        for record, entry in page
-        if options.scope != SELECTED or record.id in wanted
-    ]
+    chosen = [(record, entry) for record, entry in page if options.scope != SELECTED or record.id in wanted]
     return chosen, left_out
 
 
@@ -457,7 +454,11 @@ def plan_export(
     namer = Namer()
     folders: dict[str | None, str] = {}
     items: list[ExportItem] = []
-    for record, class_id, source, reference in chosen:
+    for record, entry in chosen:
+        class_id = None if entry is None else entry.class_id
+        source = None if entry is None else entry.source
+        reference = None if entry is None or entry.reference in (None, BOX_REFERENCE) else entry.reference
+        several = project.multi_label and entry is not None
         apart = options.layout == FOLDERS and goes_apart(class_id, reference, options.include_reference)
         shown = reference if apart else class_id
         sub = class_folder(shown, project, namer, folders) if options.layout == FOLDERS else ""
@@ -482,6 +483,8 @@ def plan_export(
                 member.get(record.id),
                 reference=reference,
                 tags=tuple(tagged.get(record.id, ())),
+                classes=entry.class_ids if several and entry is not None else (),
+                reference_classes=entry.reference_classes if several and entry is not None else (),
             )
         )
     used = {item.task for item in items}
@@ -517,7 +520,7 @@ def plan_objects(
     labels: Labels,
     project: Project,
     options: ExportOptions,
-    chosen: Sequence[tuple[ImageRecord, str | None, str | None, str | None]],
+    chosen: Sequence[tuple[ImageRecord, LabelEntry | None]],
     tasks: Tasks | None,
 ) -> ExportPlan:
     """Decide which files go where for an export of boxes or shapes, reading the objects of each image.
@@ -538,7 +541,7 @@ def plan_objects(
     member = {} if tasks is None else tasks.membership(project.id)
     namer = Namer()
     items: list[ExportItem] = []
-    for record, _, _, _ in chosen:
+    for record, _ in chosen:
         label = labels.get(project.id, record.id, annotation_type=options.annotation_type)
         found: tuple[box_formats.Box, ...] = ()
         found_flags: tuple[frozenset[str], ...] = ()

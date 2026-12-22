@@ -35,6 +35,7 @@ from continuous_learning.data.export.upright import upright_bytes
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import coco, cvat, labelme, masks, voc, yolo
 from continuous_learning.data.formats import shapes as shape_formats
+from continuous_learning.labeling.classes.label_index import LIST_SEPARATOR
 from continuous_learning.projects.image_records import CHUNK
 
 
@@ -515,18 +516,25 @@ def label_cells(
         with_tags: True when the file has the column of the tags.
 
     Returns:
-        ``class_id``, ``class_name`` and ``source`` (empty texts for an image without a class), then the name
-        of the reference class (empty for an image without one) when the file has that column, then the tags
-        joined by ``;`` (empty for an image without a tag) when the file has that column.
+        ``class_id``, ``class_name`` and ``source`` (empty texts for an image without a class; the classes
+        joined by ``;`` for an image with several), then the name of the reference class (or classes, joined
+        the same way; empty for an image without one) when the file has that column, then the tags joined by
+        ``;`` (empty for an image without a tag) when the file has that column.
     """
     names = {entry.id: entry.name for entry in plan.project.classes}
+    chosen = item.classes or (() if item.class_id is None else (item.class_id,))
     cells = (
         ["", "", ""]
-        if item.class_id is None
-        else [item.class_id, names.get(item.class_id, ""), item.source or ""]
+        if not chosen
+        else [
+            LIST_SEPARATOR.join(chosen),
+            LIST_SEPARATOR.join(names.get(class_id, "") for class_id in chosen),
+            item.source or "",
+        ]
     )
     if with_reference:
-        cells.append("" if item.reference is None else names.get(item.reference, ""))
+        kept = item.reference_classes or (() if item.reference is None else (item.reference,))
+        cells.append(LIST_SEPARATOR.join(names.get(class_id, "") for class_id in kept))
     if with_tags:
         cells.append(TAGS_SEPARATOR.join(item.tags))
     return cells

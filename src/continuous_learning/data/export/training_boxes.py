@@ -62,7 +62,7 @@ def object_items(
     records = images.load(project.id)
     items: list[ExportItem] = []
     for part in PARTS:
-        chosen = [(records[image_id], None, None, None) for image_id in split.parts[part]]
+        chosen = [(records[image_id], None) for image_id in split.parts[part]]
         if chosen:
             planned = plan_objects(images, labels, project, options, chosen, None)
             items.extend(under_part(item, part) for item in planned.items)
