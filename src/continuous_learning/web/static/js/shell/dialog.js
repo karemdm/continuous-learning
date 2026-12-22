@@ -88,6 +88,17 @@ export function closeOpenDialog() {
 }
 
 /**
+ * Press the primary button of the open dialog when Enter is pressed in a field.
+ * @param {KeyboardEvent} event - the key event of the field.
+ */
+export function confirmOnEnter(event) {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
+  }
+}
+
+/**
  * Open a modal dialog.
  * @param {Object} options - what to show.
  * @param {string} options.title - the (already translated) title.
