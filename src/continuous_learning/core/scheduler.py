@@ -620,6 +620,7 @@ class Scheduler:
             job = entry.job
             if back:  # stopped by the app closing: it goes on at the next start
                 job.state, job.started, entry.run, entry.cleanup = QUEUED, None, None, None
+                job.resumed += 1  # the Runs and Activity screens tell it started again
                 job.done, job.total, job.phase, job.eta_seconds = 0, 0, None, None  # it starts again
                 self._save()
                 return

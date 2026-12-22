@@ -231,11 +231,12 @@ function versionMade(job) {
 
 /**
  * Say how long a finished job took.
- * @param {{state: string, started?: string|null, finished?: string|null}} job - the job of the API.
- * @returns {string} for example "2 s", or "" when it did not finish or the times are unknown.
+ * @param {{state: string, started?: string|null, finished?: string|null, resumed?: number}} job - the job of the API.
+ * @returns {string} for example "2 s", or "" when it did not finish, the times are unknown or it started again
+ *   (`started` is then only the last attempt).
  */
 function rowDuration(job) {
-  if (job.state !== "done" || !job.started || !job.finished) {
+  if (job.state !== "done" || !job.started || !job.finished || job.resumed > 0) {
     return "";
   }
   const seconds = (Date.parse(job.finished) - Date.parse(job.started)) / 1000;

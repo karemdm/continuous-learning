@@ -1,0 +1,1 @@
+- The Activity list no longer shows a duration for a job that started again, and a job sent back to the queue when the app closes is now marked as started again.
