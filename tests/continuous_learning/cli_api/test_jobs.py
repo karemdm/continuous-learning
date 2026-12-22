@@ -23,7 +23,7 @@ class Script:
 
 def test_progress_line_shows_state_phase_and_counts():
     assert progress_line(job("j1", "running", done=2, total=5, phase="embed")) == (
-        "Preparing images: Computing the embeddings, 2 of 5"
+        "Reading the images: Computing the embeddings, 2 of 5"
     )
     assert (
         progress_line(job("j1", "running", kind="import_images", done=12, total=16))
@@ -32,7 +32,7 @@ def test_progress_line_shows_state_phase_and_counts():
     assert progress_line(job("j1", "running", kind="ml_train", done=3, total=40, unit="batches")).endswith(
         ": 3 of 40 batches"
     )
-    assert progress_line(job("j1", "queued")) == "Preparing images: waiting"
+    assert progress_line(job("j1", "queued")) == "Reading the images: waiting"
     assert progress_line(job("j1", "running", kind="new_kind")) == "New kind"
 
 
@@ -48,7 +48,7 @@ def test_a_job_is_followed_until_it_ends_and_its_chain_too(monkeypatch, capsys):
     last = wait_for_job(api, {"id": "j1"})
     assert last["id"] == "j2"
     err = capsys.readouterr().err.splitlines()
-    assert err == ["Preparing images: 1 of 2", "Preparing images: done"]  # the last end is the final line
+    assert err == ["Reading the images: 1 of 2", "Reading the images: done"]  # the last end is the final line
 
 
 def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypatch, capsys):
@@ -90,7 +90,7 @@ def test_a_failed_job_stops_the_chain_and_counts_as_failed(monkeypatch):
     api = Script([job("j1", "failed", {"next_job": "j2"}, error="device_unavailable")])
     last = wait_for_job(api, {"id": "j1"})
     assert job_failed(last)
-    assert job_text(last).splitlines()[0] == "Preparing images: failed (job j1)"
+    assert job_text(last).splitlines()[0] == "Reading the images: failed (job j1)"
     assert "device_unavailable" not in job_text(last)
     assert not job_failed({"state": "done"})
     assert not job_failed(None)

@@ -78,14 +78,27 @@ function activeJobs(all) {
   return all.filter((job) => ACTIVE.includes(job.state)).sort((a, b) => ACTIVE.indexOf(b.state) - ACTIVE.indexOf(a.state));
 }
 
+/** The families that learn by examples and train nothing (they match, or derive from another version). */
+const BY_EXAMPLE = /-(matching|derived)-/;
+
 /**
- * Give the kind of a job as the lists name it. Learning first prepares the images in a job of its own that carries
- * the learning it is for (`learn_type`): the row names that learning, not the preparation.
+ * Give the kind of a job whose row opens a page. Learning first reads the images in a job of its own that carries the
+ * learning it is for (`learn_type`): the row opens the Runs of that learning.
  * @param {{kind: string, params?: Object}} job - the job of the API.
  * @returns {string} the kind.
  */
 function kindOf(job) {
   return job.kind === "ml_embed" && job.params?.learn_type ? "learn_and_suggest" : job.kind;
+}
+
+/**
+ * Give the kind of a job as its name is worded: reading the images has a name of its own, and learning by examples
+ * (a family that trains nothing) is not called training.
+ * @param {{kind: string, params?: Object}} job - the job of the API.
+ * @returns {string} the kind.
+ */
+function nameKindOf(job) {
+  return job.kind === "ml_train" && BY_EXAMPLE.test(String(job.params?.family ?? "")) ? "learn_by_example" : job.kind;
 }
 
 /**
@@ -106,9 +119,9 @@ function componentParams(job) {
  *   text.
  */
 function jobName(job) {
-  const kindKey = `ui.activity.kind.${kindOf(job)}`;
+  const kindKey = `ui.activity.kind.${nameKindOf(job)}`;
   const kindText = t(kindKey, componentParams(job));
-  return kindText === kindKey ? kindOf(job) : kindText;
+  return kindText === kindKey ? nameKindOf(job) : kindText;
 }
 
 /**
