@@ -1,0 +1,1 @@
+- The Learn panel reads only the model families of its annotation type to know whether it can learn, instead of the whole catalogue.

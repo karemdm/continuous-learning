@@ -333,7 +333,7 @@ async function refresh(s) {
   const { base, type } = s;
   try {
     if (s.learnable === null) {
-      const answer = await api("/api/families", { quiet: true });
+      const answer = await api(`/api/families?functionality=${type}`, { quiet: true });  // only the families of this kind
       s.families = answer.families;
       s.learnable = learnsKind(answer.families, type);
     }
