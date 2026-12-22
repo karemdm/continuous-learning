@@ -1,0 +1,1 @@
+- Enter in the path fields of the import, export and archive dialogs and the dialogs of the box and shape import share one handler, and the box import dialogs build their texts with one helper.

@@ -8,7 +8,7 @@
  */
 
 import { ApiError, api, errorText } from "../shell/api.js";
-import { openDialog } from "../shell/dialog.js";
+import { confirmOnEnter, openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { isBlankPath } from "../shell/field-rules.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
@@ -92,17 +92,6 @@ function showFieldError(field, text) {
 }
 
 /**
- * Enter in a path field starts what the dialog does.
- * @param {KeyboardEvent} event - the key.
- */
-function onPathKey(event) {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
-  }
-}
-
-/**
  * Build a path field with the Browse button and the line of its error.
  * @param {Object} options - what to build.
  * @param {string} options.id - the id of the field.
@@ -115,7 +104,7 @@ function pathField({ id, mode, texts, value }) {
   const input = el("input", { class: "input", id, type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value, placeholder: t(texts.placeholder), "aria-describedby": `${id}-help ${id}-error` });
   const picker = createPathPicker({ input, id: `${id}-picker`, mode });
   const error = el("p", { class: "field-error", id: `${id}-error`, role: "alert" });
-  input.addEventListener("keydown", onPathKey);
+  input.addEventListener("keydown", confirmOnEnter);
   input.addEventListener("input", () => showFieldError({ input, error }, ""));
   const element = el(
     "div",

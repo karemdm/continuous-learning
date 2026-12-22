@@ -129,6 +129,15 @@ export function textKey(kind, key) {
 }
 
 /**
+ * Give the function that words a text of the dialog in the key set of its kind.
+ * @param {string} kind - "boxes" or "shapes".
+ * @returns {Function} `(key, params) => string`, the translated text of the short key.
+ */
+export function textOf(kind) {
+  return (key, params) => t(textKey(kind, key), params);
+}
+
+/**
  * Give the text of a reason a box or a region cannot be used.
  * @param {string} reason - the reason the server gives.
  * @param {number} count - how many.
@@ -285,7 +294,7 @@ export function nothingFound(data) {
  */
 export function notes(data, listed) {
   const kind = kindOf(data);
-  const text = (key, params) => t(textKey(kind, key), params);
+  const text = textOf(kind);
   const found = [];
   const refused = Object.entries(data.refused).filter(([, count]) => count > 0);
   if (refused.length > 0) {

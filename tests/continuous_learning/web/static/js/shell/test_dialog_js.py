@@ -55,6 +55,26 @@ def test_the_clean_up_runs_once_when_the_close_event_also_fires():
 
 
 @needs_node
+def test_enter_in_a_field_presses_the_primary_button_of_the_open_dialog_and_other_keys_do_not():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const clicks = [];
+        const { element } = mod.openDialog({ title: "T", body: "b", actions: [{ label: "Go", kind: "primary", onClick: () => clicks.push("go") }] });
+        element.setAttribute("open", "");
+        const keyed = (key) => ({ key, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } });
+        const other = keyed("a");
+        mod.confirmOnEnter(other);
+        const enter = keyed("Enter");
+        mod.confirmOnEnter(enter);
+        return { clicks, otherPrevented: other.defaultPrevented, enterPrevented: enter.defaultPrevented, open: document.body.contains(element) };
+        """,
+    )
+    assert shown["clicks"] == ["go"] and shown["enterPrevented"] is True and shown["otherPrevented"] is False
+
+
+@needs_node
 def test_a_dialog_has_a_close_button_the_actions_after_it_and_one_open_at_a_time():
     shown = dom_run(
         MODULE,

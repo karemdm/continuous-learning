@@ -4,12 +4,12 @@
  */
 
 import { ApiError, errorText } from "../../shell/api.js";
-import { openDialog } from "../../shell/dialog.js";
+import { confirmOnEnter, openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { createFolderWarning } from "../../shell/folder-warning.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
-import { FOLDER_FORMATS, KINDS, readFirstPreview, textKey } from "./boxes-dialog-parts.js";
+import { FOLDER_FORMATS, KINDS, readFirstPreview, textOf } from "./boxes-dialog-parts.js";
 import { createPathPicker } from "../path-picker.js";
 import { openPreview } from "./boxes-dialog-preview.js";
 
@@ -29,7 +29,7 @@ function createSourceState(kind, project, onStarted, previous, tasks) {
   const kindFormats = KINDS[kind].formats;
   const stored = readSetting(`${kind}_format`, "coco");
   const state = previous ?? { kind, type: project.type, format: kindFormats.includes(stored) ? stored : "coco", path: "", imagesFolder: "", stripPrefix: false, polygonsAsBoxes: false };
-  const text = (key, params) => t(textKey(kind, key), params);
+  const text = textOf(kind);
   const formats = kindFormats.map((format) => {
     const input = el("input", { type: "radio", name: "boxes-format", id: `boxes-format-${format}`, value: format, "aria-label": text(`format.${format}`) });
     input.checked = state.format === format;
@@ -82,17 +82,6 @@ function changeFormat(s, item) {
 }
 
 /**
- * Press the primary button of the open dialog when Enter is pressed in a field.
- * @param {KeyboardEvent} event - the event.
- */
-function pressEnter(event) {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
-  }
-}
-
-/**
  * Open the first dialog: the format and its path.
  * @param {string} kind - "boxes" or "shapes".
  * @param {{id: string, name: string, type: string, classes?: Array}} project - the project.
@@ -118,7 +107,7 @@ export function openSource(kind, project, onStarted, previous, tasks) {
   );
   paintFormat(s);
   for (const field of [s.path, s.images]) {
-    field.addEventListener("keydown", pressEnter);
+    field.addEventListener("keydown", confirmOnEnter);
   }
   const first = openDialog({ title: s.text("title"), body, initialFocus: "#boxes-path", actions: [{ label: t("ui.labeled.preview"), kind: "primary", onClick: () => preview(s) }] });
   first.element.classList.add("dialog-wide");  // as wide as the preview, so the dialog does not jump

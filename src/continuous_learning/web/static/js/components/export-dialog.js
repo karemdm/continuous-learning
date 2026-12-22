@@ -13,7 +13,7 @@
  */
 
 import { ApiError, api, errorText } from "../shell/api.js";
-import { openDialog } from "../shell/dialog.js";
+import { confirmOnEnter, openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { isBlankPath } from "../shell/field-rules.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
@@ -393,17 +393,6 @@ function touch(s) {
 }
 
 /**
- * Enter in the field starts the export.
- * @param {KeyboardEvent} event - the key.
- */
-function onFolderKey(event) {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
-  }
-}
-
-/**
  * Count the images kept to measure that an export of classes leaves out (an export of annotation files keeps them).
  * @param {{reference?: {total: number}}} summary - the label summary of the type.
  * @param {boolean} boxes - true for an export in a format of annotation files.
@@ -448,7 +437,7 @@ export function openExportDialog(options) {
   const s = createState(options);
   const body = bodyOf(s);
   paintLayout(s);
-  s.folder.addEventListener("keydown", onFolderKey);
+  s.folder.addEventListener("keydown", confirmOnEnter);
   const title = t(FORMAT_TITLE[s.chosen.layout]);
   const dialog = openDialog({ title, body, initialFocus: "#export-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: () => start(s) }] });
   if (!s.task) {

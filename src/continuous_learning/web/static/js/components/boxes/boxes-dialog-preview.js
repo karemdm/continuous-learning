@@ -12,7 +12,7 @@ import { newClassesText, paintPrefix, reloadPreview } from "../import-preview.js
 import { createMappingTable } from "../labeled-mapping.js";
 import { KEEP_TO_MEASURE, createPurposeChooser } from "../labeled-purpose.js";
 import { createTaskFields } from "../task-fields.js";
-import { CONFLICTS, KINDS, ambiguousList, boxesBody, missingList, nothingFound, notes, onlyShapes, requestPreview, shapeNotes, unreadableList, textKey } from "./boxes-dialog-parts.js";
+import { CONFLICTS, KINDS, ambiguousList, boxesBody, missingList, nothingFound, notes, onlyShapes, requestPreview, shapeNotes, unreadableList, textOf } from "./boxes-dialog-parts.js";
 import { openSource } from "./boxes-dialog-source.js";
 
 /** Do nothing (the purpose chooser needs a callback, and the summary reads its values when it paints). */
@@ -29,7 +29,7 @@ function ignore() {}
  */
 function createPreviewState(project, state, first, onStarted, tasks) {
   const kind = state.kind ?? "boxes";
-  const text = (key, params) => t(textKey(kind, key), params);
+  const text = textOf(kind);
   const s = { project, state, onStarted, tasks, kind, text, current: first, serial: 0, options: { conflicts: "keep", allListed: true }, handle: null };
   s.taskFields = createTaskFields({ projectId: project.id, tasks, idPrefix: "boxes-task" });
   s.failure = el("p", { class: "field-error", role: "alert" });
