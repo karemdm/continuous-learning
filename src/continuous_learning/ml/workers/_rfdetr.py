@@ -518,20 +518,7 @@ class RfDetrEngine:
         module = self.export_module(torch)
         queries = self.queries()
         original = torch.topk
-        gaps: list[float] = []
-        moved: list[int] = []
-
-        def taken(values: Any, k: int, *args: Any, **kwargs: Any) -> Any:
-            own = original(values, k, *args, **kwargs)
-            if k != queries or len(gaps) >= len(selections):
-                return own
-            dim = int(kwargs.get("dim", args[0] if args else -1))
-            indices = torch.from_numpy(selections[len(gaps)].astype(np.int64)).to(values.device)
-            scores = values.gather(dim, indices)
-            gaps.append(float((own.values - scores).nan_to_num(nan=0.0).abs().max()))  # nan: both -inf
-            moved.append(int((own.indices != indices).sum()))
-            return torch.return_types.topk((scores, indices))
-
+        taken = TakenTopk(torch, original, queries, selections)
         tensor = torch.from_numpy(example).to(self.device)
         torch.topk = taken
         try:
@@ -539,9 +526,10 @@ class RfDetrEngine:
                 outputs = module(tensor)
         finally:
             torch.topk = original
-        if len(gaps) != len(selections):
+        if len(taken.gaps) != len(selections):
             return None
-        return tuple(item.float().cpu().numpy() for item in outputs), max(gaps, default=0.0), sum(moved)
+        arrays = tuple(item.float().cpu().numpy() for item in outputs)
+        return arrays, max(taken.gaps, default=0.0), sum(taken.moved)
 
     def prepare_export(self, torch: Any) -> None:
         """Make the network traceable at the input size (the position table of the backbone).
@@ -559,6 +547,53 @@ class RfDetrEngine:
         """
         torch, transformers = self.modules()
         return {"torch": str(torch.__version__), "transformers": str(transformers.__version__)}
+
+
+class TakenTopk:
+    """Stand in for ``torch.topk``, taking given proposals at each choice of ``queries`` items.
+
+    Attributes:
+        gaps: per choice, the largest difference between the network's own score and the score taken.
+        moved: per choice, the number of ranks where the proposal taken is not the network's own.
+    """
+
+    def __init__(self, torch: Any, original: Any, queries: int, selections: list[np.ndarray]) -> None:
+        """Keep what each call needs.
+
+        Args:
+            torch: the ``torch`` module.
+            original: the real ``torch.topk``.
+            queries: the number of items of the choice of the proposals.
+            selections: per choice, the indices ``(N, queries)`` to take, in their order.
+        """
+        self.torch = torch
+        self.original = original
+        self.queries = queries
+        self.selections = selections
+        self.gaps: list[float] = []
+        self.moved: list[int] = []
+
+    def __call__(self, values: Any, k: int, *args: Any, **kwargs: Any) -> Any:
+        """Give the network's own top ``k``, or the given proposals when this is a choice of the proposals.
+
+        Args:
+            values: the scores.
+            k: the number of items.
+            *args: the other positional arguments of ``torch.topk``.
+            **kwargs: the other keyword arguments of ``torch.topk``.
+
+        Returns:
+            The ``topk`` result.
+        """
+        own = self.original(values, k, *args, **kwargs)
+        if k != self.queries or len(self.gaps) >= len(self.selections):
+            return own
+        dim = int(kwargs.get("dim", args[0] if args else -1))
+        indices = self.torch.from_numpy(self.selections[len(self.gaps)].astype(np.int64)).to(values.device)
+        scores = values.gather(dim, indices)
+        self.gaps.append(float((own.values - scores).nan_to_num(nan=0.0).abs().max()))  # nan: both -inf
+        self.moved.append(int((own.indices != indices).sum()))
+        return self.torch.return_types.topk((scores, indices))
 
 
 def layer_factor(name: str, layers: int, decay: float) -> float:
