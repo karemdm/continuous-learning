@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
 
@@ -58,7 +59,7 @@ def test_the_header_learn_sends_and_names_the_family_and_size_kept_from_train():
     panel = read_static("js", "components", "learn-panel.js")
     assert "getOptions = null" in panel and "s.getOptions()" not in panel and "modelNote(s)" in panel
     train_panel = read_static("js", "components", "train-panel.js")
-    assert "saveTrainChoice(s.project.id, s.project.type, s.picker.choice())" in train_panel
+    assert "saveTrainChoice(s.project.id, s.project.type, choice)" in train_panel
     assert "query: startQuery(s.project)" in train_panel
 
 
@@ -72,15 +73,34 @@ def test_the_picker_starts_from_the_address_else_from_the_choice_kept_and_writes
         globalThis.location = { hash: "#/p/p1/models/train" };
         const empty = mod.startQuery({ id: "p1", type: "classification" });
         mod.saveTrainChoice("p1", "classification", { family: "cls-memory", variant: "s" });
+        const browsed = mod.startQuery({ id: "p1", type: "classification" });  // a choice for Learn is not a run
+        mod.saveLastRun("p1", "classification", { family: "cls-memory", variant: "s", params: { epochs: 4 } });
         const kept = mod.startQuery({ id: "p1", type: "classification" });
         globalThis.location.hash = "#/p/p1/models/train?network=other";
         const address = mod.startQuery({ id: "p1", type: "classification" });
         mod.placeChoice("p1", { group: null, network: "cls-memory", size: null });
         globalThis.location.hash = "#/p/p1/models/runs";
         mod.placeChoice("p1", { group: null, network: "cls-memory", size: null });
-        return [empty, kept, address.network, written.length];
+        return [empty, kept, address.network, written.length, browsed];
         """,
     )
-    empty, kept, network, writes = shown
-    assert empty == {} and kept == {"network": "cls-memory", "size": "s"}
+    empty, kept, network, writes, browsed = shown
+    assert empty == browsed == {} and kept == {"network": "cls-memory", "size": "s"}
     assert network == "other" and writes == 1
+
+
+@needs_node
+def test_the_parameters_of_the_last_run_come_back_only_for_its_network():
+    shown = dom_run(
+        ("components", "train-choice.js"),
+        """
+        globalThis.location = { hash: "#/p/p1/models/train" };
+        const project = { id: "p1", type: "classification" };
+        const none = mod.startParams(project);
+        mod.saveLastRun("p1", "classification", { family: "cls-finetune", variant: "s", params: { epochs: 4 } });
+        const same = mod.startParams(project);
+        globalThis.location.hash = "#/p/p1/models/train?network=other";
+        return [none, same, mod.startParams(project)];
+        """,
+    )
+    assert shown == [{}, {"epochs": 4}, {}]

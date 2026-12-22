@@ -176,3 +176,17 @@ def test_a_family_with_one_way_and_no_network_has_a_size_step_of_one_line():
         """,
     )
     assert shown == [True, False, False, 0]
+
+
+@needs_node
+def test_the_parameters_of_an_earlier_run_are_put_back_in_the_form_of_the_network_the_query_names():
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+const families = [fam("one", "g"), fam("two", "g")];
+const make = (network) => mod.createModelPicker({ type: "classification", families, state: null, kind: "cpu", onChange: () => {}, query: { network }, params: { k: 7 } });
+return [make("two").choice().params, make("").choice().params];
+""",
+    )
+    assert shown == [{"k": 7}, {}]

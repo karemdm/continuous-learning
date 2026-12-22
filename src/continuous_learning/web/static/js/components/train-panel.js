@@ -34,7 +34,7 @@ import { reserveHref, reserveLink } from "./reserve-link.js";
 import { runReason } from "./run-cells.js";
 import { drawRunDetail, stepStatus } from "./run-detail.js";
 import { briefText, createTrainBrief, startsBrief } from "./train-brief.js";
-import { placeChoice, saveTrainChoice, startQuery } from "./train-choice.js";
+import { placeChoice, saveLastRun, saveTrainChoice, startParams, startQuery } from "./train-choice.js";
 
 
 const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
@@ -45,16 +45,25 @@ const BOX_WORDS = { title: "ui.models.train.boxes", none: "ui.models.train.no_bo
 const OBJECT_WORDS = { title: "ui.models.train.objects", none: "ui.models.train.no_objects", none_open: "ui.models.train.no_objects_complete", count: "ui.models.train.object_count", start: "ui.models.train.start_objects" };
 
 /**
- * Draw the panel again after the choice changed, keep it for the Learn button of Data and Label when the family
- * learns with that button and, for the anomaly type, read the learn state for the family chosen (the Normal images
- * it needs depend on it).
+ * Keep the choice of a run that starts: Train opens on it next time, and the Learn button of Data and Label uses it
+ * when the family learns with that button. Browsing the picker keeps nothing.
+ * @param {Object} s - the state of the panel.
+ */
+function rememberRun(s) {
+  const choice = s.picker.choice();
+  saveLastRun(s.project.id, s.project.type, choice);
+  if (!runsAsTraining(s.picker.family())) {
+    saveTrainChoice(s.project.id, s.project.type, choice);
+  }
+}
+
+/**
+ * Draw the panel again after the choice changed and, for the anomaly type, read the learn state for the family
+ * chosen (the Normal images it needs depend on it).
  * @param {Object} s - the state of the panel (`asked`: the family the learn state was last read for).
  */
 function followChoice(s) {
   paint(s);
-  if (!runsAsTraining(s.picker.family())) {
-    saveTrainChoice(s.project.id, s.project.type, s.picker.choice());
-  }
   const id = s.picker.family()?.id ?? null;
   if (s.project.type === "anomaly" && s.learn && id !== s.asked) {
     s.asked = id;
@@ -83,12 +92,13 @@ function followChoice(s) {
  */
 export function createTrainPanel(ctx) {
   const s = createState(ctx);
-  s.picker = createModelPicker({ type: s.project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(s.device, s.auto), onChange: () => followChoice(s), onInstalled: ctx.restart, signal: ctx.signal, query: startQuery(s.project), onPlace: (choice) => placeChoice(s.project.id, choice) });
+  s.picker = createModelPicker({ type: s.project.type, families: ctx.families, state: ctx.info().state, kind: deviceKind(s.device, s.auto), onChange: () => followChoice(s), onInstalled: ctx.restart, signal: ctx.signal, query: startQuery(s.project), params: startParams(s.project), onPlace: (choice) => placeChoice(s.project.id, choice) });
   s.learn = createLearnPanel({
     projectId: s.project.id,
     type: s.project.type,
     signal: s.signal,
     onLearned: () => ctx.reload(),
+    onStarted: () => rememberRun(s),
     onOpenVersion: (number) => ctx.openVersion(number),
     getBlock: () => (s.picker.family() === null ? t("ui.models.picker.none_usable") : ""),
     primary: true,
@@ -572,6 +582,7 @@ async function train(s, agreed) {
   paint(s);
   try {
     const job = await api(`${s.base}/train`, { method: "POST", body: { family: choice.family, variant: choice.variant, device: s.device, params: choice.params, consent: agreed }, quiet: true });
+    rememberRun(s);
     if (weights && agreed) {
       weights.cached = true;  // the download is queued with the job: the next run does not ask again
     }

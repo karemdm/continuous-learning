@@ -24,6 +24,43 @@ function choiceKey(projectId, type) {
 }
 
 /**
+ * Give the name of the setting that keeps the last run started in Train.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @returns {string} the key, without the prefix of the store.
+ */
+function lastRunKey(projectId, type) {
+  return `train_last_${projectId}_${type}`;
+}
+
+/**
+ * Keep the network, the size and the parameters of a run started in Train (browsing the picker keeps nothing).
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {{family: string|null, variant: string, params: Object}} choice - the choice of the picker.
+ */
+export function saveLastRun(projectId, type, choice) {
+  if (choice.family) {
+    writeSetting(lastRunKey(projectId, type), JSON.stringify({ family: choice.family, variant: choice.variant || undefined, params: choice.params ?? {} }));
+  }
+}
+
+/**
+ * Read the run last started in Train.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @returns {{family: string, variant?: string, params?: Object}|null} the run, or null when none was kept.
+ */
+function readLastRun(projectId, type) {
+  try {
+    const found = JSON.parse(readSetting(lastRunKey(projectId, type), "null"));
+    return typeof found?.family === "string" ? found : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+/**
  * Keep the family and the size chosen in Train.
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type.
@@ -189,13 +226,25 @@ export function placeChoice(projectId, choice) {
 }
 
 /**
- * Give the choice the picker starts with: the one of the address, else the family and the size last chosen here for
- * the type (the Learn button of Data and Label uses them).
+ * Give the choice the picker starts with: the one of the address, else the network and the size of the last run
+ * started here for the type.
  * @param {{id: string, type: string}} project - the project and the type worked on.
  * @returns {Object<string, string>} the query the picker reads.
  */
 export function startQuery(project) {
   const query = readQuery(window.location.hash);
-  const kept = query.network ? null : readTrainChoice(project.id, project.type);
+  const kept = query.network ? null : readLastRun(project.id, project.type);
   return kept ? { ...query, network: kept.family, size: kept.variant ?? "" } : query;
+}
+
+/**
+ * Give the parameters the picker puts back: those of the last run started here, when it is of the network the picker
+ * starts on.
+ * @param {{id: string, type: string}} project - the project and the type worked on.
+ * @returns {Object} the parameters by name (none when no run was kept or the address names another network).
+ */
+export function startParams(project) {
+  const query = readQuery(window.location.hash);
+  const kept = readLastRun(project.id, project.type);
+  return kept && (!query.network || query.network === kept.family) ? (kept.params ?? {}) : {};
 }
