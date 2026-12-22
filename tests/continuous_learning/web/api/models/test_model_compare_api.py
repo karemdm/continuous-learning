@@ -79,7 +79,7 @@ def test_train_follow_make_current_predict_compare_and_export(
     monkeypatch.setattr(devices, "get", lambda refresh=False: lacking)
     refused = client.post(f"{base}/models/1/export", json={"folder": str(tmp_path / "onnx")})
     assert refused.status_code == 409 and refused.json()["code"] == "export_not_installed"
-    assert "README" in refused.json()["detail"] and "pip" not in refused.json()["detail"]
+    assert "install" in refused.json()["detail"] and "pip" not in refused.json()["detail"]
 
 
 def test_refusals(client, tmp_path, fake_families, fake_components, colour_image):

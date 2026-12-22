@@ -260,3 +260,12 @@ def test_a_standalone_extra_installs_by_its_own_route_and_asks_for_consent(clien
     assert response.status_code == 202 and response.json()["params"] == {"extra": "umap"}
     assert poll(client, response.json()["id"], {"done", "failed"})["kind"] == "ml_install_extra"
     assert "umap-learn>=0.5" in pip.commands[0]
+
+
+def test_the_onnx_extra_of_the_export_installs_by_the_standalone_route(client, monkeypatch):
+    pip = without_sam(client, monkeypatch)
+    client.app.state.devices.modules = dict(MODULES, onnx=None, onnxruntime=None)
+    response = client.post("/api/ml/install-extra", json={"extra": "onnx", "consent": True})
+    assert response.status_code == 202 and response.json()["params"] == {"extra": "onnx"}
+    assert poll(client, response.json()["id"], {"done", "failed"})["kind"] == "ml_install_extra"
+    assert {"onnx>=1.17", "onnxruntime>=1.17"} <= set(pip.commands[0])

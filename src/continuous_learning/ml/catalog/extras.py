@@ -110,8 +110,11 @@ EXTRA_SOURCES: dict[str, str] = {
 class StandaloneExtra:
     """An extra no family names: a feature of its own that the interface installs on request.
 
+    ``umap`` is the better layout of the Curation map; ``onnx`` is what the ONNX export of a version needs
+    (the export window offers it when the export is refused for want of it).
+
     Attributes:
-        extra: the extra (``umap``).
+        extra: the extra (``umap``, ``onnx``).
         requires: the import names that tell it is installed in the ML Python.
         licence: the licence block shown before installing (``code``).
     """
@@ -123,6 +126,7 @@ class StandaloneExtra:
 
 STANDALONE_EXTRAS: dict[str, StandaloneExtra] = {
     "umap": StandaloneExtra("umap", ("umap", "sklearn"), {"code": "BSD-3-Clause"}),
+    "onnx": StandaloneExtra("onnx", ("onnx", "onnxruntime"), {"code": "Apache-2.0, MIT"}),
 }
 
 

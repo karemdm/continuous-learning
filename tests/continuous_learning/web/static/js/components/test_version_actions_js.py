@@ -105,10 +105,12 @@ def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_
         + """
         routes["/export"] = [422, { code: "export_not_installed", params: { missing: "onnx" } }];
         const { dialog, error, status } = await exportTo("C:/out");
-        return [error, status, dialog.open, toasts.children.length, sent()];
+        const offer = dialog.querySelector("#model-export-install button")?.textContent ?? null;
+        return [error, status, dialog.open, toasts.children.length, sent(), offer];
         """,
     )
-    error, status, still_open, toasts, sent = shown
+    error, status, still_open, toasts, sent, offer = shown
+    assert offer == ENGLISH["ui.models.export.install_go"]
     assert error == ENGLISH["error.export_not_installed"].replace("{missing}", "onnx") and status == ""
     assert still_open is True and toasts == 0  # quiet: the message is under the field, not in a toast
     assert sent == [
@@ -120,12 +122,37 @@ def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_
     ]
 
 
-def test_the_export_messages_point_to_the_guide_and_name_the_folder():
+@needs_node
+def test_install_and_export_installs_the_onnx_component_then_exports_again():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        routes["/export"] = [409, { code: "export_not_installed", params: { missing: "onnx" } }];
+        const { dialog } = await exportTo("C:/out");
+        routes["/api/ml/install-extra"] = [202, { id: "j9" }];
+        routes["/api/jobs/j9"] = [200, { id: "j9", state: "done" }];
+        routes["/export"] = [200, { id: "j1" }];
+        routes["/api/jobs/j1"] = [200, { id: "j1", state: "done", result: { folder: "C:/out/m2", check: "passed" } }];
+        dialog.querySelector("#model-export-install button").click();
+        await settle();
+        await settle();
+        return { sent: sent(), offer: Boolean(dialog.querySelector("#model-export-install")),
+          status: dialog.querySelector("#model-export-status").textContent };
+        """,
+    )
+    install = ["POST", "/api/ml/install-extra", {"extra": "onnx", "consent": True}]
+    assert shown["sent"][1] == install and shown["sent"][2][1].endswith("/models/2/export")
+    assert shown["offer"] is False
+    assert shown["status"].startswith(ENGLISH["ui.models.export.done"].replace("{model}", "2")[:20])
+
+
+def test_the_export_messages_name_what_is_missing_and_the_folder():
     # the text files: no runtime equivalent in Node
     for lang in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         text = texts["error.export_not_installed"]
-        assert "README" in text and "pip" not in text  # the guide, never a command to run
+        assert "pip" not in text  # the export window offers the install, never a command to run
         assert "{python}" not in text and "{missing}" in text
         assert "{folder}" in texts["ui.models.export.done"] and "model.onnx" in texts["ui.models.export.done"]
         assert "{model}" in texts["ui.models.export.working"]

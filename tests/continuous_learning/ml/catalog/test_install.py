@@ -246,11 +246,12 @@ def test_the_texts_point_to_the_guide_and_never_give_a_command():
         for code, params in (
             ("family_not_installed", {"family": "det", "extra": "sam", "missing": "sam2"}),
             ("component_not_installed", {"component": "sam21", "extra": "sam", "missing": "sam2"}),
-            ("export_not_installed", {"extra": "onnx", "missing": "onnx"}),
             ("extra_install_unavailable", {"extra": "sam"}),
         ):
             text = message(code, params, lang)
             assert "README" in text and "pip" not in text and "python" not in text.lower()
+        export = message("export_not_installed", {"extra": "onnx", "missing": "onnx"}, lang)
+        assert "onnx" in export and "pip" not in export and "python" not in export.lower()
 
 
 def test_a_failure_text_names_only_the_general_cause_and_no_command():
