@@ -1,0 +1,1 @@
+- The tests of the Learn panel and the training panel expect the families of the type.

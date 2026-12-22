@@ -16,7 +16,7 @@ const info = { models: [card(2), card(1)], current: 2, state: { can_learn: true,
 globalThis.fetch = async (url, init = {}) => {
   const path = String(url);
   requests.push(`${init.method ?? "GET"} ${path}`);
-  const body = path.endsWith("/current") ? { job: null } : path === "/api/families" ? { families: [{ id: "f1", functionality: "classification", variants: [] }] }
+  const body = path.endsWith("/current") ? { job: null } : path.startsWith("/api/families") ? { families: [{ id: "f1", functionality: "classification", variants: [] }] }
     : path.includes("/api/jobs?") ? { jobs: [] } : info;
   return { ok: true, status: 200, json: async () => body, headers: new Headers() };
 };

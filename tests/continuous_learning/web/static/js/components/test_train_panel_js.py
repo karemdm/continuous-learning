@@ -60,7 +60,7 @@ def test_a_training_calls_the_routes_of_the_type_asks_before_a_download_and_neve
     )
     paths, asked = shown
     assert "POST /api/projects/p0001/types/classification/train" in paths
-    assert "GET /api/families" in paths and any(path.startswith("GET /api/jobs") for path in paths)
+    assert "GET /api/families?functionality=classification" in paths and any(path.startswith("GET /api/jobs") for path in paths)
     assert not [path for path in paths if "/labels" in path.replace("/labels/summary", "")]
     assert asked is True  # the first download asks first
 
