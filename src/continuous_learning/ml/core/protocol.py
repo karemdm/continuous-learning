@@ -35,6 +35,7 @@ from continuous_learning.ml.workers._protocol import (
     PROTOCOL_VERSION,
     REPLY,
     SEGMENT,
+    STOP_FILE,
     WARNING,
 )
 
@@ -52,6 +53,7 @@ __all__ = [
     "PROTOCOL_VERSION",
     "REPLY",
     "SEGMENT",
+    "STOP_FILE",
     "WARNING",
     "Message",
     "ProtocolError",

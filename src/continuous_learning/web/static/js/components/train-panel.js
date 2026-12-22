@@ -18,7 +18,7 @@ import { formatDuration, formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
-import { cancelJob, pollJob } from "../shell/poll.js";
+import { cancelJob, keepBestEpoch, pollJob } from "../shell/poll.js";
 import { estimateSeconds, pastRate } from "../shell/train-estimate.js";
 import { readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
@@ -156,7 +156,8 @@ function buildElements(s) {
   s.error = el("p", { class: "field-error", role: "alert" });
   s.workingText = el("p", { class: "muted", role: "status" });
   s.workingCancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => s.workingJob && cancel(s, s.workingJob) });
-  s.working = el("div", { class: "train-working", hidden: true }, s.workingText, s.workingCancel);
+  s.workingKeep = el("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => s.workingJob && keepBest(s, s.workingJob) });
+  s.working = el("div", { class: "train-working", hidden: true }, s.workingText, s.workingCancel, s.workingKeep);
   s.problem = el("div", { class: "notice notice-warn", hidden: true }, el("p", { role: "alert" }));
   s.examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
   // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
@@ -408,6 +409,7 @@ function paintWorking(s, found) {
   s.workingJob = running ? found.job : s.watched;
   s.workingCancel.hidden = s.workingJob === null;
   s.workingCancel.disabled = false;
+  s.workingKeep.hidden = true;
   if (!running) {
     s.workingText.textContent = t("ui.models.train.queued");
     s.workingCancel.textContent = t("ui.models.run.remove_queue");
@@ -420,6 +422,12 @@ function paintWorking(s, found) {
   const stopping = found.cancel_requested === true;
   s.workingCancel.disabled = stopping;
   s.workingCancel.textContent = t(stopping ? "ui.models.run.stopping" : "ui.models.run.cancel");
+  // once an epoch was checked, a fine-tuning of classes can end there and keep its best epoch
+  const family = s.ctx.families.find((item) => item.id === found.family);
+  const keeping = s.keptJob === found.job;
+  s.workingKeep.hidden = !(history.length > 0 && family?.functionality === "classification" && runsAsTraining(family));
+  s.workingKeep.disabled = stopping || keeping;
+  s.workingKeep.textContent = t(keeping ? "ui.models.run.stopping" : "ui.models.run.keep_best");
 }
 
 /**
@@ -489,6 +497,23 @@ async function cancel(s, job) {
     await cancelJob(job);
   } catch (cause) {
     /* the job may have ended in the meantime: the feed shows how */
+  }
+  await s.feed.refresh();
+}
+
+/**
+ * Ask a running fine-tuning to stop now and make a version from its best epoch so far (Cancel makes none).
+ * @param {Object} s - the state of the panel.
+ * @param {string} job - the job id of the run.
+ */
+async function keepBest(s, job) {
+  s.keptJob = job;
+  s.workingKeep.disabled = true;
+  s.workingKeep.textContent = t("ui.models.run.stopping");
+  try {
+    await keepBestEpoch(job);
+  } catch (cause) {
+    s.keptJob = null;  // the request failed: the button is offered again
   }
   await s.feed.refresh();
 }

@@ -96,6 +96,15 @@ def test_cancel_comes_from_the_cancel_file(tmp_path):
     assert session.cancelled() is True  # once asked, it stays asked
 
 
+def test_a_stop_file_asks_a_training_to_stop_but_is_not_a_cancel(tmp_path):
+    stop = tmp_path / "stop"
+    session = Session("j1", io.StringIO(), None, str(stop))
+    assert session.stopping() is False
+    stop.touch()
+    assert session.stopping() is True and session.cancelled() is False
+    assert Session("j1", io.StringIO()).stopping() is False
+
+
 def test_a_session_without_cancel_file_is_cancelled_only_from_inside():
     session = Session("j1", io.StringIO())
     assert session.cancelled() is False

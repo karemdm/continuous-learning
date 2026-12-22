@@ -128,7 +128,9 @@ def main(argv: list[str]) -> int:
         sys.stderr.write("usage: run.py <spec.json>\n")
         return EXIT_USAGE
     spec: dict[str, Any] = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
-    session = _protocol.stdout_session(str(spec.get("job", "")), spec.get("cancel_file"))
+    session = _protocol.stdout_session(
+        str(spec.get("job", "")), spec.get("cancel_file"), spec.get("stop_file")
+    )
     interval = spec.get("heartbeat_interval")
     session.start_heartbeat(HEARTBEAT_INTERVAL if interval is None else float(interval))
     try:

@@ -175,6 +175,24 @@ export async function cancelJob(jobId) {
 }
 
 /**
+ * Ask a running fine-tuning of classes to stop now and make a version from its best epoch so far. A job that already
+ * ended is no error: the poll shows how it ended.
+ * @param {string} jobId - the job id.
+ * @returns {Promise<Object|null>} the job as the API gives it, or null when it had already ended.
+ * @throws {ApiError} when the request failed for another reason.
+ */
+export async function keepBestEpoch(jobId) {
+  try {
+    return await api(`/api/jobs/${encodeURIComponent(jobId)}/keep-best`, { method: "POST", quiet: true });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409) {
+      throw error;
+    }
+    return null;
+  }
+}
+
+/**
  * Cancel the job a section follows: its Cancel button turns off and a failed request is ignored (the poll shows
  * how the job ended).
  * @param {{jobId: string|null, cancel: HTMLElement}} s - the section (`jobId` is the job followed, `cancel` its button).

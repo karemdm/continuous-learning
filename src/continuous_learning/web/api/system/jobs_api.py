@@ -5,7 +5,12 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from continuous_learning.core.job import Job
+from continuous_learning.core.errors_jobs import JobFinished
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.job import FINISHED_STATES, RUNNING, Job
+from continuous_learning.ml.core.run_folder import ask_to_keep_best
+from continuous_learning.ml.core.train_run import TRAIN
+from continuous_learning.projects.project_models import CLASSIFICATION
 from continuous_learning.web.api.deps import SchedulerDep
 
 router = APIRouter(prefix="/api")
@@ -202,3 +207,27 @@ def cancel_job(job_id: str, scheduler: SchedulerDep) -> JobOut:
         409 ``job_finished`` when it already ended.
     """
     return job_out(scheduler.cancel(job_id))
+
+
+@router.post("/jobs/{job_id}/keep-best")
+def keep_best_epoch(job_id: str, scheduler: SchedulerDep) -> JobOut:
+    """Ask a running fine-tuning of classes to stop now and make a version from its best epoch so far.
+
+    The epoch in progress is dropped; the version is then made and measured like any other. Cancel keeps its
+    meaning: it makes nothing.
+
+    Args:
+        job_id: the job id.
+        scheduler: the job queue.
+
+    Returns:
+        The job (it stays ``running`` while the version is made); 404 ``job_not_found``, 409 ``job_finished``
+        when it already ended, or 422 ``invalid_request`` when it is not a fine-tuning of classes that runs.
+    """
+    job = scheduler.get(job_id)
+    if job.state in FINISHED_STATES:
+        raise JobFinished(job_id, job.state)
+    if job.state != RUNNING or job.kind != TRAIN or job.params.get("type") != CLASSIFICATION:
+        raise InvalidRequest("job")
+    ask_to_keep_best(scheduler.workspace.root, job_id)
+    return job_out(job)

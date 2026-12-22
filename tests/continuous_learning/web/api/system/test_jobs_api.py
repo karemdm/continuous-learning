@@ -11,6 +11,8 @@ from tests.continuous_learning.web.page_helpers import needs_node
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.core.job import Job
+from continuous_learning.ml.core.protocol import STOP_FILE
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.web.api.system.jobs_api import JobOut, ProgressOut, job_out
 from continuous_learning.web.app import create_app
 
@@ -190,6 +192,30 @@ def test_cancel_a_finished_job_is_409(client, scheduler):
     assert response.json()["params"] == {"job": job.id, "state": "done"}
 
 
+def test_keep_best_asks_a_running_fine_tuning_of_classes_to_stop_and_keep_its_best_epoch(client, scheduler):
+    started = threading.Event()
+    job = scheduler.submit("ml_train", partial(spin, started), "p0001", {"type": "classification"})
+    assert started.wait(WAIT)
+    response = client.post(f"/api/jobs/{job.id}/keep-best")
+    assert response.status_code == 200 and response.json()["cancel_requested"] is False
+    assert (run_dir(scheduler.workspace.root, job.id) / STOP_FILE).is_file()
+    client.post(f"/api/jobs/{job.id}/cancel")
+    poll(client, job.id, "cancelled")
+
+
+def test_keep_best_is_refused_for_other_jobs_and_for_a_job_that_ended(client, scheduler):
+    started = threading.Event()
+    boxes = scheduler.submit("ml_train", partial(spin, started), "p0001", {"type": "detection"})
+    assert started.wait(WAIT)
+    refused = client.post(f"/api/jobs/{boxes.id}/keep-best")
+    assert (refused.status_code, refused.json()["code"]) == (422, "invalid_request")
+    assert not (run_dir(scheduler.workspace.root, boxes.id) / STOP_FILE).exists()
+    client.post(f"/api/jobs/{boxes.id}/cancel")
+    ended = poll(client, boxes.id, "cancelled")
+    assert client.post(f"/api/jobs/{ended['id']}/keep-best").json()["code"] == "job_finished"
+    assert client.post("/api/jobs/j9999/keep-best").status_code == 404
+
+
 def test_the_history_survives_a_restart(settings):
     app = create_app(settings)
     started, gate = threading.Event(), threading.Event()
@@ -231,7 +257,12 @@ def test_a_job_that_went_back_to_the_queue_says_how_many_times():
 
 def test_openapi_lists_the_job_routes(client):
     paths = client.get("/api/openapi.json").json()["paths"]
-    assert {"/api/jobs", "/api/jobs/{job_id}", "/api/jobs/{job_id}/cancel"} <= set(paths)
+    assert {
+        "/api/jobs",
+        "/api/jobs/{job_id}",
+        "/api/jobs/{job_id}/cancel",
+        "/api/jobs/{job_id}/keep-best",
+    } <= set(paths)
 
 
 def test_the_list_filters_by_state_and_kind_and_pages(client, scheduler):

@@ -63,6 +63,7 @@ from continuous_learning.ml.core.protocol import (
     HELLO,
     PROGRESS,
     PROTOCOL_VERSION,
+    STOP_FILE,
     WARNING,
     Message,
     ProtocolError,
@@ -504,8 +505,16 @@ def run_worker(
     limits = limits or default_limits(run_dir)
     cancel_file = run_dir / CANCEL_FILE
     cancel_file.unlink(missing_ok=True)  # left by an earlier attempt the app stopped: this one resumes
+    stop_file = run_dir / STOP_FILE
+    stop_file.unlink(missing_ok=True)
     spec_path = write_spec(
-        run_dir, {**spec, "cancel_file": str(cancel_file), "heartbeat_interval": limits.beat}
+        run_dir,
+        {
+            **spec,
+            "cancel_file": str(cancel_file),
+            "stop_file": str(stop_file),
+            "heartbeat_interval": limits.beat,
+        },
     )
     log_path = run_dir / LOG_FILE
     with log_path.open("wb") as log:

@@ -323,6 +323,33 @@ def test_the_words_of_complete_images_say_what_complete_does():
 
 
 @needs_node
+def test_a_fine_tuning_of_classes_offers_to_stop_and_keep_its_best_epoch_once_an_epoch_was_checked():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const run = (more) => ({ job: "j1", kind: "finetune", family: "cls-ft", variant: "s", state: "running", params: { epochs: 10 }, history: [], ...more });
+        const keep = async (families, more) => {
+          const { working } = await panelOf({ families, runs: [run(more)] });
+          return working.children.find((node) => node.textContent === "ui.models.run.keep_best");
+        };
+        const checked = { history: [{ epoch: 1 }], epochs: 10 };
+        const before = await keep([family("cls-ft", "finetune")], {});
+        const boxes = await keep([family("cls-ft", "finetune", "detection")], checked);
+        routes["/api/jobs/j1/keep-best"] = [200, { id: "j1", state: "running" }];
+        const offered = await keep([family("cls-ft", "finetune")], checked);
+        const hidden = [before.hidden, boxes.hidden, offered.hidden];
+        offered.click();
+        await settle();
+        return { hidden, posted: requests.filter(([, path]) => path.includes("keep-best")), after: [offered.disabled, offered.textContent] };
+        """,
+    )
+    assert shown["hidden"] == [True, True, False]
+    assert shown["posted"] == [["POST", "/api/jobs/j1/keep-best"]]
+    assert shown["after"] == [True, "ui.models.run.stopping"]
+
+
+@needs_node
 def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_what_a_cancel_kept():
     """Fine-tuning shows its state next to Train, and a cancelled run says nothing was lost."""
     shown = dom_run(
@@ -344,7 +371,7 @@ def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_w
         return { epochs, step, preparing, cancelled: built.panel.element.querySelector(".train-run [role=status]")?.textContent, toast: toastTexts().at(-1) };
         """,
     )
-    assert shown["epochs"] == [False, True, "ui.models.train.workingui.models.run.cancel"]
+    assert shown["epochs"] == [False, True, "ui.models.train.workingui.models.run.cancelui.models.run.keep_best"]
     assert shown["step"][2].startswith("ui.models.run.working_step")  # a run by example names its step
     assert shown["preparing"][2].startswith("ui.models.run.preparing")
     assert (
