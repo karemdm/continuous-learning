@@ -174,7 +174,8 @@ def apply_rejections(guess: dict[str, Any], rejected: Collection[str]) -> dict[s
 
     Args:
         guess: the suggestion as the model made it: ``class``, ``score``, ``level``, ``margin`` and ``top``
-            (the best classes with their scores, best first).
+            (the best classes with their scores, best first) and, in a multi-label project, ``classes`` (the
+            set it suggests).
         rejected: the classes a person rejected on this image (classes that no longer exist are ignored by
             the caller).
 
@@ -183,15 +184,25 @@ def apply_rejections(guess: dict[str, Any], rejected: Collection[str]) -> dict[s
         margin of the next two scores, the level at most Uncertain and ``rejected`` (the classes skipped, in
         the order of ``top``); "Don't know" with no class when every class of ``top`` was rejected. The
         model stores ``TOP_KEPT`` classes, so a class is still offered while one is left; the result shows
-        at most ``TOP_SHOWN``.
+        at most ``TOP_SHOWN``. A multi-label suggestion also loses the rejected classes from its set
+        (``classes``), so accepting it never gives back a class a person rejected there.
     """
     top = [item for item in guess.get("top", []) if isinstance(item, dict)]
     ranked = top or [{"class": guess.get("class"), "score": guess.get("score", 0.0)}]
     skipped = [str(item["class"]) for item in ranked if item.get("class") in rejected]
+    several = [item for item in guess.get("classes", []) if isinstance(item, dict)]
+    # a class of the set can rank below ``top`` when a project has many classes
+    skipped += [
+        str(item["class"])
+        for item in several
+        if item.get("class") in rejected and item["class"] not in skipped
+    ]
     if not skipped:
         return guess if len(top) <= TOP_SHOWN else {**guess, "top": top[:TOP_SHOWN]}
     kept = [item for item in ranked if item.get("class") not in rejected]
     masked = {**guess, "top": kept[:TOP_SHOWN], "rejected": skipped}
+    if "classes" in guess:
+        masked["classes"] = [item for item in several if item.get("class") not in rejected]
     if not kept:
         return {**masked, "class": None, "score": 0.0, "margin": 0.0, "level": DONT_KNOW}
     first = float(kept[0].get("score", 0.0))
