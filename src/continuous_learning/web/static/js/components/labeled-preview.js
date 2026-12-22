@@ -243,7 +243,7 @@ export function openPreview(project, state, first, onStarted, tasks) {
  * @param {Object} s - the state of the dialog (`createPreviewState`).
  */
 function paintSummary(s) {
-  const sum = s.table.summary();
+  const sum = s.table.summary(s.current.sets ?? null);
   s.summary.textContent = t("ui.labeled.summary", {
     count: sum.images,
     images: formatNumber(sum.images),

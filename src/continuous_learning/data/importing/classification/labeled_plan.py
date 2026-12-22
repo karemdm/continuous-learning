@@ -18,6 +18,8 @@ from continuous_learning.data.importing.classification.labeled_names import (
 from continuous_learning.data.importing.reference_split import (
     DEFAULT_PER_CLASS,
     TEACH_ALL,
+    NameSet,
+    name_sets,
 )
 from continuous_learning.data.media.masks import Pairs, confirm_pairs, find_pairs
 from continuous_learning.labeling.classes.filters import (
@@ -105,7 +107,8 @@ class Preview:
     Attributes:
         groups: the names found, in the order of first appearance.
         unclassified: files with no class name (they would not be imported).
-        total_images: images in all groups.
+        total_images: the images with a class name, each counted once (an image with several classes is in
+            the group of each, not twice here).
         total_masks: masks in all groups.
         prefix: the prefix shared by every name (``MT_``), or None; only a suggestion.
         strip_prefix: True when the suggestions were made with the prefix removed.
@@ -117,6 +120,7 @@ class Preview:
         kept_to_measure: the images with a class an export of this app kept to measure (``Scan.measure``).
         none_of_these: the images labelled with none of the classes (``NONE_NAME``), in a project with
             several classes per image; an image with several classes counts in the group of each.
+        sets: the images that show exactly each set of names, for a summary that counts an image once.
     """
 
     groups: list[PreviewGroup]
@@ -131,6 +135,7 @@ class Preview:
     masks_unsure: int = 0
     kept_to_measure: int = 0
     none_of_these: int = 0
+    sets: list[NameSet] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -230,7 +235,7 @@ class _Tally:
     kept: int = 0
 
 
-def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int, int]:
+def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int, int, list[list[str]]]:
     """Count the images and masks of each name.
 
     Args:
@@ -239,9 +244,11 @@ def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int, int]:
 
     Returns:
         The tallies by normalized name (in order of first appearance; an image with several names counts in
-        each), the files with no name that are not masks of a photo and the images with "none of these".
+        each), the files with no name that are not masks of a photo, the images with "none of these" and the
+        names of each image that has at least one.
     """
     tallies: dict[str, _Tally] = {}
+    found: list[list[str]] = []
     unclassified = none_of_these = 0
     for position, key in enumerate(scan.keys):
         is_mask = position in pairs.masks
@@ -254,15 +261,19 @@ def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int, int]:
         if key is None:
             unclassified += 0 if is_mask else 1
             continue
+        names: list[str] = []
         for name in scan.sets.get(position, (key,)):
             entry = tallies.setdefault(normalize_name(name), _Tally(name))
             if is_mask:
                 entry.masks += 1
                 continue
+            names.append(entry.name)
             entry.images += 1
             entry.kept += position in scan.measure
             entry.example = entry.example or scan.candidates[position].name
-    return tallies, unclassified, none_of_these
+        if names:
+            found.append(names)
+    return tallies, unclassified, none_of_these, found
 
 
 def build_preview(
@@ -287,7 +298,7 @@ def build_preview(
         found = find_pairs([(item.group, item.name) for item in scan.candidates])
         pairs, unsure = confirm_pairs(found, [item.path for item in scan.candidates])
         unsure += len(found.ambiguous)
-    tallies, unclassified, none_of_these = _tally(scan, pairs)
+    tallies, unclassified, none_of_these, shown = _tally(scan, pairs)
     prefix = shared_prefix([entry.name for entry in tallies.values()])
     groups = []
     for entry in tallies.values():
@@ -306,7 +317,7 @@ def build_preview(
     return Preview(
         groups=groups,
         unclassified=unclassified,
-        total_images=sum(item.images for item in groups),
+        total_images=len(shown),
         total_masks=sum(item.masks for item in groups),
         prefix=prefix,
         strip_prefix=use_prefix and prefix is not None,
@@ -316,6 +327,7 @@ def build_preview(
         masks_unsure=unsure,
         kept_to_measure=sum(item.kept_to_measure for item in groups),
         none_of_these=none_of_these,
+        sets=name_sets(shown, [entry.name for entry in tallies.values()]),
     )
 
 

@@ -1,0 +1,1 @@
+- The preview of a labeled import counts an image with several classes once in its totals and summary, and still counts it in each class.

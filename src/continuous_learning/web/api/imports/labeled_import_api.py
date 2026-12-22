@@ -6,6 +6,7 @@ reads the source but copies nothing; the apply creates the new classes, queues a
 labelling report.
 """
 
+from collections.abc import Sequence
 from typing import Literal
 
 from fastapi import APIRouter, status
@@ -26,7 +27,7 @@ from continuous_learning.data.importing.classification.labeled_plan import (
     PreviewGroup,
     build_preview,
 )
-from continuous_learning.data.importing.reference_split import DEFAULT_PER_CLASS
+from continuous_learning.data.importing.reference_split import DEFAULT_PER_CLASS, NameSet
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 from continuous_learning.web.api.deps import (
@@ -67,6 +68,29 @@ class PreviewGroupOut(BaseModel):
     kept_to_measure: int
 
 
+class NameSetOut(BaseModel):
+    """A kind of image of a preview: the names it shows and how many images show exactly those.
+
+    The client counts from these, with the choices of the person, how many images teach and how many are kept
+    to measure, by the rule of the apply (``reference_split.plan_sets``).
+    """
+
+    names: list[str]
+    images: int
+
+
+def sets_out(sets: Sequence[NameSet]) -> list[NameSetOut]:
+    """Turn the sets of names of a preview into their JSON shape.
+
+    Args:
+        sets: the sets.
+
+    Returns:
+        The response models.
+    """
+    return [NameSetOut(names=list(item.names), images=item.images) for item in sets]
+
+
 class PreviewOut(BaseModel):
     """The dry run: what was found, nothing imported."""
 
@@ -82,6 +106,7 @@ class PreviewOut(BaseModel):
     masks_unsure: int
     kept_to_measure: int
     none_of_these: int = 0
+    sets: list[NameSetOut] = Field(default_factory=list)
 
 
 class LevelOut(BaseModel):
@@ -196,6 +221,7 @@ def preview_out(preview: Preview) -> PreviewOut:
         masks_unsure=preview.masks_unsure,
         kept_to_measure=preview.kept_to_measure,
         none_of_these=preview.none_of_these,
+        sets=sets_out(preview.sets),
     )
 
 
