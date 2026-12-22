@@ -1,0 +1,1 @@
+- Each quality check of Curation (Blurry, Dark or bright, Odd shape, Unusable) now has "Select the N images" for everything under the current limits, with the usual action bar after it.

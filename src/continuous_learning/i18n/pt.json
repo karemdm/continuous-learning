@@ -3561,6 +3561,7 @@
   "ui.curation.select_group": "Selecionar grupo",
   "ui.curation.select_all.one": "Selecionar a {count} imagem",
   "ui.curation.select_all.other": "Selecionar as {count} imagens",
+  "ui.curation.select_all_capped": "Só as primeiras {number} imagens foram selecionadas: é o máximo que uma ação aceita.",
   "ui.curation.exclude_rest": "Ocultar as outras",
   "ui.curation.exclude_rest_hint": "As outras imagens do grupo saem do aprendizado e da medição. Elas mantêm os rótulos e podem ser restauradas.",
   "ui.curation.role.taught": "Ensina",

@@ -99,3 +99,14 @@ def test_rows_come_a_page_at_a_time_each_image_once_under_its_first_issue(tmp_pa
     assert sorted(issues) == [("a", "tiny"), ("b", "odd_shape"), ("c", "tiny")]
     assert len(first["rows"]) == 2 and len(rest["rows"]) == 1
     assert build_health(images, TASKS, "p1", Thresholds())["rows"] == []  # no tile asked, no rows
+
+
+def test_the_ids_of_every_row_of_a_tile_are_given_up_to_a_cap(tmp_path):
+    measures = {item: {**GOOD, "sharpness": 5.0} for item in "abcd"}
+    images = world(tmp_path, measures)
+    page = ("blurry", 0, 1)
+    data = build_health(images, TASKS, "p1", Thresholds(), page=page, ids_max=10)
+    assert len(data["rows"]) == 1 and data["ids"] == ["a", "b", "c", "d"] and data["ids_complete"] is True
+    capped = build_health(images, TASKS, "p1", Thresholds(), page=page, ids_max=3)
+    assert capped["ids"] == ["a", "b", "c"] and capped["ids_complete"] is False
+    assert "ids" not in build_health(images, TASKS, "p1", Thresholds(), page=page)

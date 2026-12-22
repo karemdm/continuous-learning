@@ -28,9 +28,11 @@ async function readPart(path) {
  * @param {number|null} task - the task of the scope, or null for all.
  * @param {string|null} [tile] - the tile whose rows to read, or null for none.
  * @param {number} [offset] - the first row of the page.
+ * @param {boolean} [withIds] - also read the ids of every row of the tile (`ids`, and `ids_complete`: false when
+ *   the tile holds more than the action routes accept).
  * @returns {Promise<Object|null>} the answer, or null when it cannot be read.
  */
-export function readHealth(projectId, limits, task, tile = null, offset = 0) {
+export function readHealth(projectId, limits, task, tile = null, offset = 0, withIds = false) {
   const query = new URLSearchParams(Object.entries(limits).map(([key, value]) => [key, String(value)]));
   if (task !== null) {
     query.set("task", String(task));
@@ -38,6 +40,10 @@ export function readHealth(projectId, limits, task, tile = null, offset = 0) {
   if (tile !== null) {
     query.set("tile", tile);
     query.set("offset", String(offset));
+    if (withIds) {
+      query.set("ids", "true");
+      query.set("limit", "1");
+    }
   }
   return readPart(`/api/projects/${projectId}/curation/health?${query}`);
 }

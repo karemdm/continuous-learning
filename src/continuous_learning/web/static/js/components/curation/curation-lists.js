@@ -7,6 +7,7 @@
 import { el } from "../../shell/dom.js";
 import { formatDecimal, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { showToast } from "../../shell/toast.js";
 import { readHealth } from "./curation-api.js";
 import { embedNote } from "./curation-embed.js";
 import { measureLabel } from "./curation-text.js";
@@ -227,7 +228,27 @@ function healthList(s, listed, check, act) {
     s.healthObserver = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && act.moreHealth(check), { rootMargin: "400px" });
     s.healthObserver.observe(sentinel);
   }
-  return list;
+  return el("div", {}, small(t("ui.curation.select_all", { count: listed.total }), () => selectAllHealth(s, check, act)), list);
+}
+
+/**
+ * Select every image of a health tile under the current limits, not only the rows read so far: the server gives
+ * their ids (at most what the action routes accept, said on the button then).
+ * @param {Object} s - the state of the tab.
+ * @param {string} check - the tile.
+ * @param {Object} act - the actions of the tab (`select`).
+ * @returns {Promise<void>} resolves when they are selected, or a toast says they cannot be read.
+ */
+async function selectAllHealth(s, check, act) {
+  const answer = await readHealth(s.project.id, s.limits, s.task, check, 0, true);
+  if (answer === null || !Array.isArray(answer.ids)) {
+    showToast(t("ui.curation.unavailable"), { kind: "error" });
+    return;
+  }
+  if (!answer.ids_complete) {
+    showToast(t("ui.curation.select_all_capped", { number: formatNumber(answer.ids.length) }), { kind: "warn" });
+  }
+  act.select(answer.ids);
 }
 
 /**

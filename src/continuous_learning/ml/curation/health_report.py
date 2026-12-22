@@ -58,6 +58,7 @@ def build_health(
     limits: Thresholds,
     task: int | None = None,
     page: tuple[str | None, int, int] = (None, 0, PAGE),
+    ids_max: int | None = None,
 ) -> JsonObject:
     """Find the images with a health issue at some thresholds.
 
@@ -68,12 +69,15 @@ def build_health(
         limits: the thresholds.
         task: the scope: only the images of this task are counted and listed; None for the whole project.
         page: the tile whose rows to give (None gives none), the offset and the number of rows.
+        ids_max: also give the ids of every row of the tile, at most this many (None gives none).
 
     Returns:
         ``ready`` (the job ran), ``measured`` and ``total`` images of the project, the ``thresholds``, and in
         the scope ``counts`` by issue, ``tiles`` (the images of each tile, each once), ``rows`` (the page of
         the tile: ``id``, ``name``, ``task``, ``image_state``, ``measures`` and ``issue``, the first issue
-        that found it) and ``rows_total``; ``flagged``: the tiles of each flagged image of the project.
+        that found it) and ``rows_total``; ``flagged``: the tiles of each flagged image of the project; with
+        ``ids_max``, ``ids`` (the ids of every row of the tile, in order, at most ``ids_max``) and
+        ``ids_complete`` (false when the tile holds more).
 
     Raises:
         ProjectNotFound: if there is no such project.
@@ -110,7 +114,7 @@ def build_health(
             findings[issue].append(item)
     tile, offset, limit = page
     rows = [] if tile is None else tile_rows(findings, TILES[tile])
-    return {
+    answer: JsonObject = {
         "ready": bool(measures),
         "measured": sum(1 for item in records if item in measures),
         "total": len(records),
@@ -129,6 +133,10 @@ def build_health(
         "rows_total": len(rows),
         "flagged": flagged,
     }
+    if ids_max is not None:
+        answer["ids"] = [row["id"] for row in rows[:ids_max]]
+        answer["ids_complete"] = len(rows) <= ids_max
+    return answer
 
 
 def tile_rows(findings: dict[str, list[JsonObject]], issues: Iterable[str]) -> list[JsonObject]:

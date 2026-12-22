@@ -42,6 +42,7 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     TasksDep,
 )
+from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
@@ -241,6 +242,7 @@ def curation_health(
     tile: Literal["unusable", "odd", "exposure", "blurry"] | None = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=HEALTH_PAGE_MAX)] = HEALTH_PAGE,
+    ids: bool = False,
 ) -> JsonObject:
     """List the images that are unusable or odd, at thresholds the caller can move.
 
@@ -258,16 +260,21 @@ def curation_health(
         tile: the tile whose rows to list, a page at a time.
         offset: the first row of the page.
         limit: the rows of the page.
+        ids: also give the ids of every row of the tile (what the action routes accept at most).
 
     Returns:
         ``ready``, ``measured``, ``total``, the ``thresholds``, and in the scope ``counts`` by issue,
         ``tiles``, the page ``rows`` of ``tile`` and ``rows_total``; ``flagged`` (the tiles of every flagged
-        image); see ``ml/curation/health_report.py``. 404 ``project_not_found`` or ``task_not_found``.
+        image); with ``ids`` and a ``tile``, ``ids`` and ``ids_complete`` (false when the tile holds more than
+        the action routes accept); see ``ml/curation/health_report.py``. 404 ``project_not_found`` or
+        ``task_not_found``.
     """
     if task is not None:
         tasks.get(project_id, task)
     limits = Thresholds(min_side, max_aspect, min_contrast, dark, bright, min_sharpness)
-    return build_health(images, tasks, project_id, limits, task, (tile, offset, limit))
+    return build_health(
+        images, tasks, project_id, limits, task, (tile, offset, limit), REMOVE_MAX if ids and tile else None
+    )
 
 
 @router.get("/projects/{project_id}/curation/picks")
