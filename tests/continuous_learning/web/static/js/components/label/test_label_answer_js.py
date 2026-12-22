@@ -187,6 +187,32 @@ return { answer: calls.find((c) => c[0] === "session.answer"), label: s.queue.it
 
 
 @needs_node
+def test_one_class_taken_out_of_a_suggested_set_keeps_the_image_and_reads_the_suggestion_again():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.multi = true;
+s.project = { id: "p1", type: "classification", multi_label: true };
+const sets = [{ class_id: "c1", score: 0.9 }, { class_id: "c2", score: 0.8 }];
+s.openSuggestion = suggest({ classes: sets });
+const after = suggest({ classes: [sets[0]], level: "uncertain", top: [], near: [], has_suggestion: true });
+s.suggestions.load = async () => { calls.push(["suggestions.load"]); return after; };
+s.outcome = { status: "ok", label: { classId: null, rev: 4 } };
+await mod.rejectClass(s, "c2");
+return { answer: calls.find((c) => c[0] === "session.answer"),
+  loaded: calls.some((c) => c[0] === "suggestions.load"), kept: s.queue.indexOfId("i1"),
+  open: s.openSuggestion?.classes ?? null, toasts: toastTexts() };
+""",
+    )
+
+    assert shown["answer"] == ["session.answer", "i1", "reject", "c2", "run1"]
+    assert shown["loaded"] is True and shown["kept"] == 0
+    assert shown["open"] == [{"class_id": "c1", "score": 0.9}]
+    assert shown["toasts"] == ["ui.review.rejected_one"]
+
+
+@needs_node
 def test_reject_in_an_anomaly_type_with_two_classes_gives_the_other_class_and_send_to_label_keeps_none():
     shown = dom_run(
         MODULE,
@@ -502,3 +528,22 @@ return { label: s.queue.items[1].label, toasts: toastTexts() };
 
     assert shown["label"] == {"class_id": "c2", "source": "human", "rev": 4}
     assert shown["toasts"] == ["ui.boxes.redo_done"]
+
+
+@needs_node
+def test_redo_of_one_class_taken_out_keeps_the_image_in_the_suggestions_to_review():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.filter = { kind: "review" };
+s.queue.remove = (id) => { calls.push(["queue.remove", id]); return null; };
+s.redone = { status: "ok", imageId: "i2", before: null, review: true, oneClass: true,
+  label: { classId: null, rev: 5, source: null } };
+await mod.redo(s);
+return { removed: calls.some((c) => c[0] === "queue.remove"),
+  forgot: calls.some((c) => c[0] === "suggestions.forget"), toasts: toastTexts() };
+""",
+    )
+
+    assert shown == {"removed": False, "forgot": True, "toasts": ["ui.boxes.redo_done"]}

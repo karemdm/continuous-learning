@@ -80,7 +80,10 @@ class ForgetIn(Strict):
 
 
 class ReviewOpIn(Strict):
-    """One answer of ``POST .../suggestions/{image_id}/review``: ``class_id`` only for ``correct``.
+    """One answer of ``POST .../suggestions/{image_id}/review``: ``class_id`` for ``correct``.
+
+    With several classes per image, ``reject`` with ``class_id`` rejects only that class of the suggested set
+    (the suggestion stays, without it).
 
     ``bbox`` (boxes only, relative ``[x, y, w, h]``) is the box after the person moved or resized the
     suggestion: the answer is then ``corrected``. ``png`` (segmentation only, with ``correct``) is the

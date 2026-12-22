@@ -78,6 +78,20 @@ def test_a_multi_label_suggestion_lists_every_class_over_its_threshold(client, p
     assert all(0 <= item["score"] <= 1 for item in body["classes"])
 
 
+def test_one_class_of_a_multi_label_suggestion_is_rejected_and_the_set_shrinks(client, project, ids):
+    client.patch(f"/api/projects/{project}/{TYPE}", json={"multi_label": True})
+    sets = [{"class": "c001", "score": 0.9}, {"class": "c002", "score": 0.7}]
+    guess = {"class": "c001", "score": 0.9, "level": "likely", "model": 1, "run": "j0001", "classes": sets}
+    client.app.state.labels.suggest_many(project, [(ids[0], guess)])
+    url = f"/api/projects/{project}/{TYPE}/suggestions/{ids[0]}"
+    outside = {"rev": 0, "ops": [{"id": "s1", "action": "reject", "class_id": "c003"}]}
+    assert client.post(f"{url}/review", json=outside).json()["code"] == "invalid_request"
+    body = {"rev": 0, "ops": [{"id": "s1", "action": "reject", "class_id": "c002"}]}
+    assert client.post(f"{url}/review", json=body).status_code == 200
+    shown = client.get(url).json()
+    assert shown["has_suggestion"] is True and [item["class_id"] for item in shown["classes"]] == ["c001"]
+
+
 def test_the_suggestion_of_an_image_has_the_best_classes_and_the_examples_it_looks_like(client, project, ids):
     teach(client, project, ids)
     learn(client, project)

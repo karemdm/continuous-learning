@@ -427,3 +427,24 @@ return { none, model: read() };
         "muted held-text",
         "btn btn-secondary btn-sm held-show",
     ]
+
+
+@needs_node
+def test_a_suggested_set_of_two_classes_offers_to_take_each_one_out():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.multi = true;
+s.project = { id: "p4", type: "classification", multi_label: true };
+const sets = [{ class_id: "c1", score: 0.9 }, { class_id: "c2", score: 0.8 }];
+s.openSuggestion = { image_id: "i1", class_id: "c1", level: "likely", top: [], near: [], classes: sets };
+mod.paintCurrent(s);
+const two = byId("label-current").querySelectorAll(".suggest-drop").map((b) => b.textContent.trim());
+s.openSuggestion = { ...s.openSuggestion, classes: [sets[0]] };
+mod.paintCurrent(s);
+return { two, one: byId("label-current").querySelectorAll(".suggest-drop").length };
+""",
+    )
+
+    assert shown == {"two": ["ui.review.not_class", "ui.review.not_class"], "one": 0}
