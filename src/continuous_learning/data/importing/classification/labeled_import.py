@@ -97,7 +97,7 @@ from continuous_learning.data.importing.reference_split import (
     group_of,
 )
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.classes.constants import KEPT, REPLACED
+from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.labels import Labels
@@ -214,11 +214,11 @@ def _label_all(
         several = sets.get(image_id)
         given = {} if several is None else {"classes": several}  # every class of a CSV row with several
         if image_id not in taught:
-            tally["reference"] += 1
-            tally["kept_by_export"] += image_id in measured
-            labels.import_reference(
+            kept = labels.import_reference(
                 project_id, image_id, item.class_id, via, annotation_type=plan.annotation_type, **given
             )
+            tally["reference"] += kept.outcome != SAME  # an image that was kept the same way is not new
+            tally["kept_by_export"] += image_id in measured
             used.update((item.class_id,) if several is None else several)
             continue
         result = labels.import_class(

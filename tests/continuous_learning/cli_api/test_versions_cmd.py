@@ -6,6 +6,7 @@ from continuous_learning.cli_api.versions_cmd import (
     list_versions,
     make_current,
     start_suggest,
+    version_line,
     versions_text,
 )
 
@@ -32,19 +33,34 @@ def test_the_versions_of_a_type_are_asked_to_the_api():
     assert transport.calls == [("GET", "/api/projects/p1/types/detection/models", None)]
 
 
-def test_each_version_is_one_line_with_the_current_one_marked():
+def test_each_version_is_one_line_with_its_measure_and_the_current_one_marked():
+    measured = {"status": "measured", "n": 24, "macro_f1": {"value": 0.912, "low": 0.86, "high": 0.94}}
+    boxes = {
+        "status": "measured",
+        "n": {"images": 9, "instances": 20},
+        "map50": {"value": 0.5, "low": 0.4, "high": 0.6},
+    }
     result = {
         "models": [
-            {"number": 2, "family": "det-matching-ntt", "created": "2026-12-15T10:00:00+00:00"},
+            {"number": 3, "family": "cls", "created": "2026-12-16", "measure": measured},
+            {"number": 2, "family": "det-matching-ntt", "created": "2026-12-15", "measure": boxes},
             {"number": 1},
         ],
         "current": 1,
     }
     assert versions_text(result).splitlines() == [
-        "m2  det-matching-ntt  2026-12-15T10:00:00+00:00",
-        "m1  -  -  current",
+        "m3  cls  2026-12-16  macro-F1 0.91 (0.86-0.94), n 24",
+        "m2  det-matching-ntt  2026-12-15  mAP50 0.50 (0.40-0.60), n 9",
+        "m1  -  -  not measured  current",
     ]
     assert versions_text({"models": [], "current": None}) == "No versions."
+
+
+def test_an_anomaly_version_shows_its_auroc_and_the_images_it_was_measured_on():
+    estimate = {"value": 0.97, "low": 0.9, "high": 1.0}
+    measure = {"status": "measured", "auroc": estimate, "normal": 12, "abnormal": 8}
+    line = version_line({"number": 1, "family": "ad", "created": "d", "measure": measure}, None)
+    assert line == "m1  ad  d  AUROC 0.97 (0.90-1.00), n 12 Normal, 8 abnormal"
 
 
 class JobTransport:

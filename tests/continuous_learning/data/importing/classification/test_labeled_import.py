@@ -85,6 +85,7 @@ def test_teaching_from_a_few_keeps_the_rest_as_reference_and_a_repeat_keeps_the_
     taught = set(stack[2].support(pid))
     again = purpose_run(stack, pid, found.scan, "teach_some")
     assert again.result["counts"]["duplicates"] == 15 and again.result["labels"]["same"] == 8
+    assert again.result["labels"]["reference"] == 0  # nothing new was kept to measure
     assert set(stack[2].support(pid)) == taught and stack[2].summary(pid).reference.total == 7
 
 
