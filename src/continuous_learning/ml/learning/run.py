@@ -18,9 +18,16 @@ from continuous_learning.ml.detection.card import licence_fields
 from continuous_learning.ml.embeddings.embed import Extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import DONT_KNOW, LEVELS, Model, Predictions
+from continuous_learning.ml.embeddings.multi_head import MultiModel
 from continuous_learning.ml.learning.memory_family import MEMORY, MemoryFamily
 from continuous_learning.ml.versions.models import HEAD_FILE
 from continuous_learning.ml.versions.versions import RunLog
+
+EVERYTHING = 10**9
+READING = "reading"  # the steps of a learning from examples, written in its run log as ``step``
+LEARNING = "learning"
+MEASURING = "measuring"
+WRITING = "writing"
 
 
 @dataclass
@@ -61,6 +68,7 @@ class LearnRun:
         rejections: how many images have a suggestion that skips a rejected class.
         support_fp: the fingerprint of the examples.
         head_file: the file of the head of the version.
+        multi: the head of a project with several classes per image (``learn_multi.py``), else None.
     """
 
     images: Images
@@ -95,6 +103,7 @@ class LearnRun:
     rejections: int = field(init=False)
     support_fp: str = field(init=False)
     head_file: Path = field(init=False)
+    multi: MultiModel | None = field(init=False, default=None)
 
     def __post_init__(self) -> None:
         """Find the project folder and the embeddings of the extractor."""
@@ -129,7 +138,7 @@ def learn_card(run: LearnRun) -> JsonObject:
             "size": extractor.size,
             "views": extractor.views,
         },
-        "head": run.model.describe(),
+        "head": (run.model if run.multi is None else run.multi).describe(),
         "likely_level": run.likely_level,
         "support": {"n": len(run.support_ids), "per_class": per_class, "fingerprint": run.support_fp},
         "suggested": {"n": run.shown, **{level: run.levels.get(level, 0) for level in LEVELS}},
@@ -157,7 +166,7 @@ def learn_result(run: LearnRun, card: JsonObject, written: int) -> JsonObject:
         "model": run.number,
         "type": run.annotation_type,
         "family": run.family.id,
-        "head": run.model.head,
+        "head": (run.model if run.multi is None else run.multi).head,
         "support": len(run.support_ids),
         "per_class": card["support"]["per_class"],
         "suggested": written,

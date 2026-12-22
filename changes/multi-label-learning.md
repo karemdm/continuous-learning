@@ -1,0 +1,1 @@
+- A classification project with several classes per image learns one yes/no answer per class with its own threshold, suggests the set of classes of each image (or none of them) and measures precision, recall, F1 and average precision per class with micro and macro averages.

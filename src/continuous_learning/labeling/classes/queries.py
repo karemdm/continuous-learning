@@ -21,6 +21,7 @@ from continuous_learning.labeling.classes.constants import (
 )
 from continuous_learning.labeling.classes.filters import (
     class_filter,
+    derive_set_support,
     derive_support,
     ensure_image_class_type,
     has_any_class,
@@ -420,6 +421,31 @@ class LabelQueries(BoxLabels):
         known = self.images.active(project_id)
         entries = self._active_entries(project_id, annotation_type)
         return derive_support(
+            [entries[image_id] for image_id in known if image_id in entries], include_batch_accepted
+        )
+
+    def support_sets(
+        self, project_id: str, include_batch_accepted: bool = False, *, annotation_type: str = CLASSIFICATION
+    ) -> dict[str, tuple[str, ...]]:
+        """Derive the training support of a project with several classes per image (``derive_set_support``).
+
+        Args:
+            project_id: the project id.
+            include_batch_accepted: True when the project accepted bulk-accepted labels as support.
+            annotation_type: the annotation type.
+
+        Returns:
+            Image id to its classes (empty for "none of these"), in import order, only for images the project
+            lists.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        known = self.images.active(project_id)
+        entries = self._active_entries(project_id, annotation_type)
+        return derive_set_support(
             [entries[image_id] for image_id in known if image_id in entries], include_batch_accepted
         )
 
