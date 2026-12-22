@@ -71,15 +71,14 @@ def test_an_edit_of_the_person_wins_over_the_suggested_box_and_class():
 
 
 @needs_node
-def test_two_boxes_are_the_same_up_to_a_rounding_and_the_smallest_box_is_six_pixels():
+def test_two_boxes_are_the_same_up_to_a_rounding():
     shown = dom_run(
         MODULE,
         """
         return [
           mod.sameBox([0.1, 0.2, 0.3, 0.4], [0.1 + 1e-9, 0.2, 0.3, 0.4]),
           mod.sameBox([0.1, 0.2, 0.3, 0.4], [0.1001, 0.2, 0.3, 0.4]),
-          mod.minW({ size: { width: 60, height: 3 } }), mod.minH({ size: { width: 60, height: 3 } }),
         ];
         """,
     )
-    assert shown == [True, False, 0.1, 1]
+    assert shown == [True, False]

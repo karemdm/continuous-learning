@@ -3,16 +3,16 @@
  * @module components/boxes/box-review-api
  */
 
-import { clampBox, cycleIndex, resizeBox } from "./box-geometry.js";
+import { clampBox, minH, minW, resizeBox } from "./box-geometry.js";
 import { boxesUnder, clickTarget } from "../box-pick.js";
-import { fitChips } from "../chip-fit.js";
-import { acceptAll, acceptable, answer, following, open, refresh, select, settled, undo } from "../review/review-answers.js";
+import { acceptAll, acceptable, answer, open, refresh, select, settled, undo } from "../review/review-answers.js";
+import { atEdge, clear, describeOne, look, rejectOne, setHidden, setImage, setZoom, walk } from "../review/review-core.js";
 import { setBox } from "./box-review-drag.js";
 import {
   canRedoEdit, canUndoEdit, forgetEdits, recordEdit, redoEdit, undoEdit,
 } from "../review/review-edits.js";
-import { boxOf, classIdOf, minH, minW, onScreen, reachable, shown, waiting } from "./box-review-state.js";
-import { describe, paintHover, render } from "./box-review-view.js";
+import { boxOf, classIdOf, onScreen, reachable, shown, waiting } from "./box-review-state.js";
+import { paintHover, render } from "./box-review-view.js";
 
 /**
  * Tell whether a suggestion that waits for an answer is drawn under a point (the Box tool asks before a click begins
@@ -78,40 +78,6 @@ function wasRevealed(s, id) {
  */
 function prefetch(s, id) {
   s.reader.load(id);
-}
-
-/**
- * Draw nothing (no image, or the person left the screen).
- * @param {Object} s - the state of the review (`createReviewState`).
- */
-function clear(s) {
-  s.found = null;
-  s.items = [];
-  s.edits.clear();
-  forgetEdits(s);
-  s.editing = false;
-  s.selectedId = null;
-  render(s);
-}
-
-/**
- * Tell the review the size of the image on screen, in pixels (the readouts and the arrow keys use it).
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {number} width - the width.
- * @param {number} height - the height.
- */
-function setImage(s, width, height) {
-  s.size = { width, height };
-}
-
-/**
- * Keep the lines a constant number of screen pixels.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {number} zoom - the zoom of the canvas (1 is "fit").
- */
-function setZoom(s, zoom) {
-  s.host.style.setProperty("--zoom", String(zoom));
-  fitChips(s.surface, ".sg-tag");
 }
 
 /**
@@ -193,17 +159,6 @@ function selectedIndex(s) {
 }
 
 /**
- * Describe a suggestion for the strip.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {Object} item - the suggestion.
- * @returns {{name: string, color: string|null, level: string, text: string, classId: string}} what the strip shows.
- */
-function look(s, item) {
-  const named = s.classOf(classIdOf(s, item));
-  return { name: named?.name ?? classIdOf(s, item), color: named?.color ?? null, level: item.level, text: describe(s, item), classId: classIdOf(s, item) };
-}
-
-/**
  * Tell whether there is a suggestion the keys answer (one is selected and nothing is on its way).
  * @param {Object} s - the state of the review (`createReviewState`).
  * @returns {boolean} true when there is.
@@ -239,35 +194,6 @@ function setEditing(s, on) {
 }
 
 /**
- * Select the next or the previous suggestion in review order (Tab), going round at the ends.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {number} step - 1 or -1.
- * @returns {boolean} true when there is a suggestion to select.
- */
-function walk(s, step) {
-  const rest = reachable(s);
-  if (rest.length === 0) {
-    return false;
-  }
-  const at = rest.findIndex((entry) => entry.id === s.selectedId);
-  select(s, rest[cycleIndex(at, step, rest.length)].id, true);
-  return true;
-}
-
-/**
- * Tell whether Tab has nothing more to walk to: the last reachable suggestion is selected (Tab) or the first one
- * (Shift+Tab), so the key leaves the image and the focus order goes on (WCAG 2.1.2).
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {number} step - 1 or -1.
- * @returns {boolean} true when the walk is at its end in that direction.
- */
-function atEdge(s, step) {
-  const rest = reachable(s);
-  const at = rest.findIndex((entry) => entry.id === s.selectedId);
-  return at !== -1 && at === (step > 0 ? rest.length - 1 : 0);
-}
-
-/**
  * Accept the selected suggestion (as it is on screen, so a moved or reclassified box is `corrected`).
  * @param {Object} s - the state of the review (`createReviewState`).
  * @returns {boolean} true when there was a suggestion to answer.
@@ -286,20 +212,6 @@ function rejectSelected(s) {
 }
 
 /**
- * Reject one suggestion (Delete on its row of the Shapes list).
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {string} id - the suggestion.
- * @returns {boolean} true when it was answered.
- */
-function rejectOne(s, id) {
-  if (!s.items.some((entry) => entry.id === id && !entry.pending)) {
-    return false;
-  }
-  s.selectedId = id;
-  return answer(s, true);
-}
-
-/**
  * Give the suggestions the Shapes list shows: those the slider and the levels show, waiting for an answer.
  * @param {Object} s - the state of the review (`createReviewState`).
  * @returns {Array<{id: string, class_id: string, bbox: number[], level: string, edited: boolean}>} one row per
@@ -310,22 +222,6 @@ function list(s) {
 }
 
 /**
- * Hide suggestions (the eye of the Shapes list) and dim those of the other classes.
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {Set<string>} ids - the suggestions to hide.
- * @param {string|null} classId - the class shown alone, or null.
- */
-function setHidden(s, ids, classId) {
-  s.hiddenIds = new Set(ids);
-  s.isolatedClass = classId;
-  if (s.selectedId !== null && s.hiddenIds.has(s.selectedId)) {
-    s.selectedId = following(s, s.selectedId);
-    s.editing = s.selectedId !== null && s.edits.has(s.selectedId);
-  }
-  render(s);
-}
-
-/**
  * Highlight a suggestion (the Shapes list hovers its row).
  * @param {Object} s - the state of the review (`createReviewState`).
  * @param {string|null} id - the suggestion, or null.
@@ -333,17 +229,6 @@ function setHidden(s, ids, classId) {
 function setHover(s, id) {
   s.hoverId = id;
   paintHover(s);
-}
-
-/**
- * Describe one suggestion for a screen reader (its row in the Shapes list).
- * @param {Object} s - the state of the review (`createReviewState`).
- * @param {string} id - the suggestion.
- * @returns {string} the sentence, or "" when it is not on the image.
- */
-function describeOne(s, id) {
-  const item = s.items.find((entry) => entry.id === id);
-  return item ? describe(s, item) : "";
 }
 
 /**

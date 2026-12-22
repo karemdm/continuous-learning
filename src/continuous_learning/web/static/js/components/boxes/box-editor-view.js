@@ -10,8 +10,8 @@ import { drawOrder } from "../box-pick.js";
 import { fitChips, keepChipsInside, tickCrowdedChips } from "../chip-fit.js";
 import { shapeChip } from "../shape-chip.js";
 import { sourceOfShape } from "../shape-words.js";
-import { DENSE_BOXES_FROM, handlesFor } from "./box-geometry.js";
-import { CHIP_MIN_WIDTH, CHIP_ROOM, COARSE, place } from "./box-editor-state.js";
+import { DENSE_BOXES_FROM, handlesFor, place } from "./box-geometry.js";
+import { CHIP_MIN_WIDTH, CHIP_ROOM, COARSE } from "./box-editor-state.js";
 
 /**
  * Say what a box is, for a screen reader, a tooltip and the Shapes list.

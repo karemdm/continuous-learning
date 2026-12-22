@@ -6,7 +6,6 @@
 import { el } from "../../shell/dom.js";
 
 export const COARSE = "(pointer: coarse), (max-width: 767px)";
-const MIN_IMAGE_PX = 6;
 export const CHIP_MIN_WIDTH = 48;
 export const CHIP_ROOM = 19;  // 16 px of tag on the 3 px outline of a selected box; with less room it sits inside
 export const NEW_BOX_SHARE = 0.2;
@@ -56,36 +55,6 @@ export function createEditorState({ host, onCommit, onSelect, onHover, currentCl
     marker,
     surface: el("div", { class: "box-surface", "data-tool": "select" }, shapes, draft, marker, readout),
   };
-}
-
-/**
- * Give the smallest width of a box, relative to the image on screen.
- * @param {Object} s - the state of the editor (`createEditorState`).
- * @returns {number} the width.
- */
-export function minW(s) {
-  return Math.min(1, MIN_IMAGE_PX / s.size.width);
-}
-
-/**
- * Give the smallest height of a box, relative to the image on screen.
- * @param {Object} s - the state of the editor (`createEditorState`).
- * @returns {number} the height.
- */
-export function minH(s) {
-  return Math.min(1, MIN_IMAGE_PX / s.size.height);
-}
-
-/**
- * Place an element over a relative box.
- * @param {HTMLElement} node - the element.
- * @param {number[]} bbox - `[x, y, w, h]`.
- */
-export function place(node, [x, y, w, h]) {
-  node.style.left = `${x * 100}%`;
-  node.style.top = `${y * 100}%`;
-  node.style.width = `${w * 100}%`;
-  node.style.height = `${h * 100}%`;
 }
 
 /**

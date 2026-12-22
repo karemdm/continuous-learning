@@ -27,33 +27,6 @@ def test_a_new_editor_holds_its_layers_inside_one_surface_in_the_select_tool():
 
 
 @needs_node
-def test_the_smallest_box_is_six_pixels_of_the_image_and_never_more_than_the_image():
-    shown = dom_run(
-        MODULE,
-        """
-        return [
-          [mod.minW({ size: { width: 600, height: 300 } }), mod.minH({ size: { width: 600, height: 300 } })],
-          [mod.minW({ size: { width: 3, height: 3 } }), mod.minH({ size: { width: 3, height: 3 } })],
-        ];
-        """,
-    )
-    assert shown == [[0.01, 0.02], [1, 1]]
-
-
-@needs_node
-def test_a_box_is_placed_in_percent_of_the_image():
-    shown = dom_run(
-        MODULE,
-        """
-        const node = document.createElement("div");
-        mod.place(node, [0.1, 0.25, 0.5, 0.125]);
-        return [node.style.left, node.style.top, node.style.width, node.style.height];
-        """,
-    )
-    assert shown == ["10%", "25%", "50%", "12.5%"]
-
-
-@needs_node
 def test_the_box_spanned_by_two_points_is_kept_inside_the_image_whatever_the_drag_direction():
     shown = dom_run(
         MODULE,

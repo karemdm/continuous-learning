@@ -8,18 +8,6 @@ import { el } from "../../shell/dom.js";
 import { suggestionChip } from "../provenance-chip.js";
 
 /**
- * Place an element over a relative box.
- * @param {HTMLElement} node - the element.
- * @param {number[]} bbox - `[x, y, w, h]`.
- */
-export function place(node, [x, y, w, h]) {
-  node.style.left = `${x * 100}%`;
-  node.style.top = `${y * 100}%`;
-  node.style.width = `${w * 100}%`;
-  node.style.height = `${h * 100}%`;
-}
-
-/**
  * Build the dashed outline of a box: a white line, a black line and the dashed line of the level between them.
  * @returns {SVGElement} the outline.
  */
