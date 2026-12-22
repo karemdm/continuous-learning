@@ -429,6 +429,7 @@ export function initActivity() {
     onOpen: openActivity,
   });
   window.addEventListener("hashchange", () => popover.close(false));  // a link of the panel was followed
+  document.addEventListener("cl:language", drawActivity);  // the texts of the button and the rows follow the language
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refreshActivity());
   const timer = window.setInterval(tickActivity, EVERY_MS);
   window.addEventListener("pagehide", () => window.clearInterval(timer), { once: true });

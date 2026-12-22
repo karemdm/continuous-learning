@@ -411,3 +411,19 @@ def test_a_component_job_names_the_component_and_its_error_names_it_too():
     )
     assert shown[0].startswith("Install of SAM 2.1") and "No connection for SAM 2.1" in shown[0]
     assert shown[1].startswith("Install of custom")
+
+
+@needs_node
+def test_the_panel_and_its_button_are_written_again_when_the_language_changes():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await start([]);
+        list.replaceChildren();
+        button.setAttribute("title", "old language");
+        document.dispatchEvent(new CustomEvent("cl:language"));
+        return { heading: list.querySelector(".menu-group")?.textContent, title: button.getAttribute("title") };
+        """,
+    )
+    assert shown == {"heading": "Running and waiting", "title": "0 running"}
