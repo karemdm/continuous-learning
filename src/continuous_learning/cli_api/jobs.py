@@ -168,7 +168,26 @@ def export_counts(result: dict[str, Any]) -> list[str]:
     return [*parts[:-1], f"{parts[-1]} written to {result['folder']}"] if result.get("folder") else parts
 
 
-RESULT_COUNTS = {"import_images": import_counts, "export_dataset": export_counts}
+def predict_counts(result: dict[str, Any]) -> list[str]:
+    """Write what a prediction did, as the report of the app says it.
+
+    Args:
+        result: the result of an ``ml_predict`` job.
+
+    Returns:
+        How many images got a suggestion, or that no image was new.
+    """
+    predicted = result.get("predicted") or 0
+    if not predicted:
+        return ["no new image to suggest"]
+    return [f"{predicted} {'image' if predicted == 1 else 'images'} suggested"]
+
+
+RESULT_COUNTS = {
+    "import_images": import_counts,
+    "export_dataset": export_counts,
+    "ml_predict": predict_counts,
+}
 
 
 def job_text(job: object) -> str:
@@ -178,9 +197,9 @@ def job_text(job: object) -> str:
         job: the job that ended.
 
     Returns:
-        The name of the activity, its state and the id of the job, then what an import or an export did
-        (``Image import: done (job j1): 0 added, 15 duplicates``), then the text of the error when
-        there is one.
+        The name of the activity, its state and the id of the job, then what an import, an export or a
+        prediction did (``Image import: done (job j1): 0 added, 15 duplicates``), then the text of the error
+        when there is one.
     """
     assert isinstance(job, dict)
     name = kind_name(job["kind"], job.get("params"))

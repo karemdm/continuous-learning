@@ -91,6 +91,42 @@ def list_versions(transport: Transport, args: argparse.Namespace) -> object:
     return transport.call("GET", f"/api/projects/{args.project}/types/{args.type}/models")
 
 
+def estimate_text(estimate: dict[str, Any]) -> str:
+    """Write a value with its interval.
+
+    Args:
+        estimate: ``value``, ``low`` and ``high``.
+
+    Returns:
+        For example ``0.91 (0.86-0.94)``.
+    """
+    return f"{estimate['value']:.2f} ({estimate['low']:.2f}-{estimate['high']:.2f})"
+
+
+def measure_text(measure: dict[str, Any] | None) -> str:
+    """Write the headline measure of a version as Models > Versions shows it.
+
+    Args:
+        measure: the ``measure`` of the card.
+
+    Returns:
+        The measure with its interval and n (macro-F1, mAP50, mask mAP50, mIoU or the image AUROC by the
+        type), or ``not measured``.
+    """
+    measure = measure or {}
+    if measure.get("status") != "measured":
+        return "not measured"
+    n = measure.get("n")
+    images = n.get("images", 0) if isinstance(n, dict) else n
+    if "auroc" in measure:
+        normal, abnormal = measure.get("normal"), measure.get("abnormal")
+        return f"AUROC {estimate_text(measure['auroc'])}, n {normal} Normal, {abnormal} abnormal"
+    for key, name in (("macro_f1", "macro-F1"), ("map50", "mAP50"), ("miou", "mIoU")):
+        if measure.get(key):
+            return f"{name} {estimate_text(measure[key])}, n {images}"
+    return "not measured"
+
+
 def version_line(card: dict[str, Any], current: int | None) -> str:
     """Write a version in one line.
 
@@ -99,10 +135,11 @@ def version_line(card: dict[str, Any], current: int | None) -> str:
         current: the number of the current version, or None when none was chosen.
 
     Returns:
-        ``m<number>`` (as the app names it), the family and the date it was made, then ``current`` for the
-        current version.
+        ``m<number>`` (as the app names it), the family, the date it was made and its measure, then
+        ``current`` for the current version.
     """
     parts = [f"m{card.get('number')}", str(card.get("family") or "-"), str(card.get("created") or "-")]
+    parts.append(measure_text(card.get("measure")))
     if card.get("number") == current:
         parts.append("current")
     return "  ".join(parts)

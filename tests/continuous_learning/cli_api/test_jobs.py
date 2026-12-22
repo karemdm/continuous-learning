@@ -77,6 +77,14 @@ def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypat
     assert job_text(job("j3", "done", shapes, kind="import_images")).endswith(": 8 added, 1 shape")
 
 
+def test_the_end_of_a_prediction_says_how_many_images_got_a_suggestion():
+    some = job("j4", "done", {"predicted": 3, "suggested": 3}, kind="ml_predict")
+    assert job_text(some).endswith("(job j4): 3 images suggested")
+    assert job_text(job("j5", "done", {"predicted": 1}, kind="ml_predict")).endswith(": 1 image suggested")
+    none = job("j6", "done", {"predicted": 0, "suggested": 0}, kind="ml_predict")
+    assert job_text(none).endswith("(job j6): no new image to suggest")
+
+
 def test_a_failed_job_stops_the_chain_and_counts_as_failed(monkeypatch):
     monkeypatch.setattr(jobs, "POLL_SECONDS", 0)
     api = Script([job("j1", "failed", {"next_job": "j2"}, error="device_unavailable")])
