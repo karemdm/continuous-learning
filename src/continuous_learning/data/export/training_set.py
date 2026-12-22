@@ -63,15 +63,15 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import (
     ANOMALY,
-    CLASSIFICATION,
     DETECTION,
     SEGMENTATION,
     Project,
     require_type,
 )
+from continuous_learning.projects.type_specs import TYPE_SPECS
 
 TRAINING_SET = "training_set"
-TRAINING_TYPES: tuple[str, ...] = (CLASSIFICATION, DETECTION, SEGMENTATION, ANOMALY)
+TRAINING_TYPES: tuple[str, ...] = tuple(TYPE_SPECS)
 NORMAL_FOLDER = "good"  # the folder of the Normal images of anomaly, as in MVTec AD
 
 

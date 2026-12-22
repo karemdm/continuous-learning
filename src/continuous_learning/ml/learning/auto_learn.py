@@ -89,9 +89,10 @@ from continuous_learning.ml.segmentation import state as segment_state
 from continuous_learning.ml.versions.models import read_card
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_of
 from continuous_learning.projects.project_models import ANOMALY, require_type
+from continuous_learning.projects.type_specs import TYPE_SPECS
 
-# The types that learn again on their own: classes of whole images, boxes, polygons and masks, anomaly
-AUTO_TYPES: frozenset[str] = CLASSIFIER_TYPES | OBJECT_TYPES | {ANOMALY}
+# The types that learn again on their own: every known type
+AUTO_TYPES: frozenset[str] = frozenset(TYPE_SPECS)
 COOLDOWN = 60.0  # seconds between the end of an automatic learning and the start of the next
 AUTO_ORIGIN = "auto"  # the ``origin`` of a learning started here
 

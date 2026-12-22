@@ -3,10 +3,7 @@
 from continuous_learning.core.errors_ml import FamilyNotOfType
 from continuous_learning.ml.catalog.families import TEST_PREFIX, Families
 from continuous_learning.ml.core.finetune_choice import DEFAULT_FAMILY
-from continuous_learning.projects.project_models import DETECTION, SEGMENTATION
-
-# The family a training of each type uses when the request names none; every other type trains a classifier.
-DEFAULT_TRAINERS: dict[str, str] = {DETECTION: "det-matching-ntt", SEGMENTATION: "ins-matching-ntt"}
+from continuous_learning.projects.type_specs import TYPE_SPECS
 
 
 def default_trainer(annotation_type: str) -> str:
@@ -18,7 +15,8 @@ def default_trainer(annotation_type: str) -> str:
     Returns:
         The family id: the matching detector or segmenter for boxes and shapes, else the classifier.
     """
-    return DEFAULT_TRAINERS.get(annotation_type, DEFAULT_FAMILY)
+    spec = TYPE_SPECS.get(annotation_type)
+    return (spec.trainer if spec else "") or DEFAULT_FAMILY
 
 
 def check_family_type(families: Families, family_id: str, annotation_type: str) -> None:
