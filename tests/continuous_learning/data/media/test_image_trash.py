@@ -112,3 +112,16 @@ def test_a_busy_project_refuses_every_change(world):
         with pytest.raises(ProjectBusy):
             action()
     assert list(images.load(project)) == [ids[1], ids[2]] and len(trash.entries(project)) == 1
+
+
+def test_a_check_that_only_reads_the_images_does_not_keep_them_from_the_trash(world):
+    projects, images, trash, project, _ = world
+    ids = list(images.load(project))
+    projects.add_busy_source(lambda pid: ["curation_health"] if pid == project else [])
+    assert trash.move(project, [ids[0]]) == [ids[0]]  # the files stay in the trash, the check can go on
+    for action in (lambda: trash.restore(project, [ids[0]]), lambda: trash.empty(project)):
+        with pytest.raises(ProjectBusy):
+            action()
+    projects.add_busy_source(lambda pid: ["ml_embed"] if pid == project else [])
+    with pytest.raises(ProjectBusy):
+        trash.move(project, [ids[1]])  # a job that writes still keeps them in

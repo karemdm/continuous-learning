@@ -58,12 +58,13 @@ class ImageTrash:
 
         Raises:
             ProjectNotFound: if there is no such project.
-            ProjectBusy: if a job (an import included) is using the project.
+            ProjectBusy: if a job (an import included) is using the project; a check of the images that only
+                reads them does not count.
         """
         wanted = set(image_ids)
         folder = self.images.projects.path_of(project_id)
         with self.images.projects.lock(project_id):
-            self._ensure_idle(project_id)
+            self._ensure_idle(project_id, reading_ok=True)
             records = self.images.load(project_id)
             stamp = utc_now()
             trash = read_trash(folder)
@@ -71,7 +72,7 @@ class ImageTrash:
             for key in (key for key in records if key in wanted):
                 trash[key] = Trashed(records[key], stamp, places.get(key))
             write_trash(folder, trash)  # first: a crash after it only leaves the image in both lists
-            moved = self.images.remove(project_id, wanted, notify=False)
+            moved = self.images.remove(project_id, wanted, notify=False, reading_ok=True)
             self.tasks.discard(project_id, moved)
             return moved
 
@@ -132,16 +133,17 @@ class ImageTrash:
             self.images.free_unlisted([item.record for item in gone])
             return ids
 
-    def _ensure_idle(self, project_id: str) -> None:
+    def _ensure_idle(self, project_id: str, reading_ok: bool = False) -> None:
         """Refuse while a job uses the project.
 
         Args:
             project_id: the project id.
+            reading_ok: let a job that only reads the images go on (the files stay in the trash).
 
         Raises:
             ProjectBusy: if a job (an import included) is using the project.
         """
         project = self.images.projects.get(project_id)
-        reason = self.images.projects.busy_reason(project_id)
+        reason = self.images.projects.busy_reason(project_id, reading_ok)
         if reason is not None:
             raise ProjectBusy(project.name, reason, project_id)

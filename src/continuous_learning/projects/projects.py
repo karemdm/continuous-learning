@@ -82,6 +82,10 @@ from continuous_learning.projects.segmentation_merge import migrate, needs_merge
 # The job kinds whose work a busy mark already names: the reason is given once, by the mark.
 SAME_REASON: dict[str, str] = {"import_images": "import", "export_dataset": "export"}
 
+# The job kinds that only read the images: they do not keep images from going to the trash (the trash keeps
+# the files), but they do keep them from being deleted for good.
+READING_JOBS = frozenset({"curation_health"})
+
 
 class Projects:
     """The projects of an open workspace.
@@ -536,11 +540,12 @@ class Projects:
         """
         self._busy_sources.append(source)
 
-    def busy_reason(self, project_id: str) -> str | None:
+    def busy_reason(self, project_id: str, reading_ok: bool = False) -> str | None:
         """Tell why a project is busy.
 
         Args:
             project_id: the project id.
+            reading_ok: leave out the jobs that only read the images (``READING_JOBS``), when the files stay.
 
         Returns:
             The reasons (the marks and the registered sources) joined by a comma, each once, or None when the
@@ -550,7 +555,11 @@ class Projects:
         with self._registry:
             found = set(self._busy.get(project_id, {}))
         for source in self._busy_sources:
-            found.update(SAME_REASON.get(reason, reason) for reason in source(project_id))
+            found.update(
+                SAME_REASON.get(reason, reason)
+                for reason in source(project_id)
+                if not (reading_ok and reason in READING_JOBS)
+            )
         return ", ".join(sorted(found)) if found else None
 
     def check_removable(self, project: Project, annotation_type: str) -> None:
