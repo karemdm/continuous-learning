@@ -80,6 +80,8 @@ class Measured:
         value: the metric ``{value, low, high}`` when measured, else None.
         single: the class of a classification group of one class (``value`` is then its recall), else None.
         recall: the recall ``{value, low, high}`` of each class, for a classification measure.
+        one_side: True when an anomaly group holds images of one side only (Normal or defect): no size
+            would give it an AUROC.
     """
 
     n: int
@@ -88,6 +90,7 @@ class Measured:
     value: JsonObject | None = None
     single: str | None = None
     recall: dict[str, JsonObject] | None = None
+    one_side: bool = False
 
 
 @dataclass(frozen=True)
@@ -203,7 +206,8 @@ def group_rows[Part](
         withheld: True when the measure of the version has no headline: no group gives a number either.
 
     Returns:
-        One row per group: ``{group, n, images, status, much_worse}`` and the metric ``{value, low, high}``
+        One row per group: ``{group, n, images, status, much_worse}`` (``one_side`` when a group of the
+        anomaly type has one side only) and the metric ``{value, low, high}``
         when measured (``value_of`` ``recall`` for a group of one class). The rest is measured only for a
         group with a number; a much worse group adds ``rest`` (the metric of the rest) and, with ``wrong``,
         ``errors`` and ``error_ids`` (``ERRORS_SHOWN`` at most). Below the floor of ``whole`` every row says
@@ -220,6 +224,8 @@ def group_rows[Part](
             "status": found.status,
             "much_worse": False,
         }
+        if found.one_side:
+            row["one_side"] = True
         if blocked:
             row.update(status=NOT_ENOUGH_DATA, reason=WHOLE)
         elif found.value is not None:

@@ -51,7 +51,12 @@ def test_a_group_gives_the_image_auroc_of_the_whole_measure_and_its_floor_per_si
     assert found.status == MEASURED and found.n == found.images == 2 * FLOOR_PER_SIDE
     assert found.value is not None and found.value["value"] == 1.0
     few = ba.anomaly_measured(images, range(2 * FLOOR_PER_SIDE - 2), RESAMPLES)
-    assert few.status == NOT_ENOUGH_DATA and few.value is None
+    assert few.status == NOT_ENOUGH_DATA and few.value is None and few.one_side is False
+    normals_only = ba.anomaly_measured(images, range(0, len(images), 2), RESAMPLES)
+    assert (
+        normals_only.status == NOT_ENOUGH_DATA and normals_only.one_side is True
+    )  # no size gives it an AUROC
+    assert found.one_side is False
     assert ba.anomaly_measured(images, [], RESAMPLES).status == NO_REFERENCE
 
 
