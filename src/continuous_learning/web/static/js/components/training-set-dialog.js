@@ -248,7 +248,7 @@ export function openTrainingSetDialog({ project, onStarted }) {
   s.schedule = new Debounce(() => refresh(s), PREVIEW_DELAY_MS);
   const split = splitSection(s);
   s.preview = el("div", { class: "trainset-preview", role: "status", "aria-live": "polite" }, el("p", { class: "muted", text: t("ui.trainset.preview.reading") }));
-  s.format = createFormatChoice(project.type);
+  s.format = createFormatChoice(project.type, project.multi_label === true);
   s.folder = createFolderField("trainset-folder", s.project.id);
   const previewSection = el("section", { class: "trainset-section", "aria-labelledby": "trainset-preview-title" }, el("h3", { class: "field-label", id: "trainset-preview-title", text: t("ui.trainset.preview.title") }), s.preview);
   const body = el("div", { class: "form trainset" }, el("p", { text: t("ui.trainset.intro", { name: project.name }) }), split, previewSection, s.format.element, s.folder.element, el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t("ui.trainset.written") })));

@@ -86,7 +86,7 @@ async function startVersionData(ctx, number, format, folder) {
  * @param {number} number - the version.
  */
 export function openVersionData(ctx, number) {
-  const format = createFormatChoice(ctx.project.type);
+  const format = createFormatChoice(ctx.project.type, ctx.project.multi_label === true);
   const folder = createFolderField("version-data-folder", ctx.project.id);
   const facts = el("ul", { class: "learn-consent-facts" }, el("li", { text: t("ui.versiondata.train") }), el("li", { text: t("ui.versiondata.test") }), el("li", { text: t("ui.versiondata.labels", { model: number }) }));
   const body = el("div", { class: "form" }, el("p", { text: t("ui.versiondata.intro", { model: number }) }), facts, format.element, folder.element);

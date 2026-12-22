@@ -14,12 +14,16 @@ A type of boxes (``detection``) writes each part as COCO or YOLO instead (``trai
 of polygons and masks (``segmentation``) as mask PNGs (``training_masks.py``): the images of a part in
 ``<part>/images/`` and their labels next to them. Anomaly keeps class folders the way MVTec AD lays them out:
 the Normal images in ``good``, each defect class in its folder, and the masks kept with an image in
-``<part>/ground_truth/<class folder>/<stem>_mask.png``.
+``<part>/ground_truth/<class folder>/<stem>_mask.png``. A project with several classes per image cannot sort
+an image into one folder, so each part is laid out as the export with a CSV: the images in ``<part>/images/``
+and ``<part>/labels.csv`` with every class of each image (``_none`` for an image labelled with none of them),
+the file paths from the folder of the part, which the import of a labelled CSV reads.
 
 The same seed and the same labels give the same files, byte for byte: the images of a part are named in the
 order of their ids, the class folders in the order of the classes of the type, and the manifest has no time.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path, PurePosixPath
@@ -36,11 +40,20 @@ from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
-from continuous_learning.data.export.files import Written, copy_all, roll_back, write_error
+from continuous_learning.data.export.files import (
+    Written,
+    copy_all,
+    label_cells,
+    roll_back,
+    write_csv,
+    write_error,
+)
 from continuous_learning.data.export.plan import (
     BUSY_REASON,
+    CSV_FILE,
     EXPORT_DATASET,
     FAILED_KEPT,
+    IMAGES_FOLDER,
     MANIFEST_FILE,
     ExportFile,
     ExportItem,
@@ -63,6 +76,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import (
     ANOMALY,
+    CLASSIFICATION,
     DETECTION,
     SEGMENTATION,
     Project,
@@ -229,18 +243,21 @@ def class_items(
     Returns:
         The items, part by part and by image id inside a part; ``class_id`` is the class of the image (the one
         it is kept with, for an image kept to measure), and the target is ``<part>/<class folder>/<file>``.
-        For anomaly the Normal class is the folder ``good`` and the masks kept with an image go to
-        ``<part>/ground_truth/<class folder>/<stem>_mask.png`` (the layout of MVTec AD).
+        With several classes per image the target is ``<part>/images/<file>`` and the item holds every class
+        (``none_of_these`` when it has none). For anomaly the Normal class is the folder ``good`` and the
+        masks kept with an image go to ``<part>/ground_truth/<class folder>/<stem>_mask.png`` (the layout of
+        MVTec AD).
     """
     records = images.load(project.id)
     by_id = {item.image_id: item for item in found}
     namer = Namer()
     folders: dict[str | None, str] = {}
     anomaly = annotation_type == ANOMALY
+    sets = has_class_sets(project, annotation_type)
     for entry in project.classes_of(annotation_type):  # the folder names never depend on the images
         if anomaly and entry.reserved:
             folders[entry.id] = namer.unique("", NORMAL_FOLDER)
-    for entry in project.classes_of(annotation_type):
+    for entry in () if sets else project.classes_of(annotation_type):
         class_folder(entry.id, project, namer, folders)
     items: list[ExportItem] = []
     for part in PARTS:
@@ -248,13 +265,56 @@ def class_items(
             record = records[image_id]
             classes = by_id[image_id].classes
             class_id = classes[0] if classes else None
-            sub = class_folder(class_id, project, namer, folders)
+            sub = IMAGES_FOLDER if sets else class_folder(class_id, project, namer, folders)
             name = namer.unique(f"{part}/{sub}", image_file_name(record))
             source = images.original_path(record.id, record.extension)
             image = ExportFile(source, PurePosixPath(part, sub, name))
             masks = ground_truth(images, record, image.target, namer) if anomaly else ()
-            items.append(ExportItem(record, class_id, None, image, masks))
+            items.append(
+                ExportItem(
+                    record,
+                    class_id,
+                    None,
+                    image,
+                    masks,
+                    classes=classes if sets else (),
+                    none_of_these=sets and not classes,
+                )
+            )
     return items
+
+
+def has_class_sets(project: Project, annotation_type: str) -> bool:
+    """Tell whether a training set lists the classes of each image in a CSV instead of class folders.
+
+    Args:
+        project: the project.
+        annotation_type: the annotation type exported.
+
+    Returns:
+        True for the classification of a project with several classes per image.
+    """
+    return project.multi_label and annotation_type == CLASSIFICATION
+
+
+def write_class_sets(plan: ExportPlan, copied: Sequence[ExportItem], written: Written) -> None:
+    """Write the ``labels.csv`` of each part of a training set with several classes per image.
+
+    Args:
+        plan: the plan of the export.
+        copied: the items that were copied (an image that could not be copied has no row).
+        written: what the export wrote so far (the files are added to it).
+    """
+    for part in PARTS:
+        rows = [
+            [item.record.id, PurePosixPath(*item.image.target.parts[1:]).as_posix(), *label_cells(plan, item)]
+            for item in copied
+            if part_of(item) == part
+        ]
+        if rows:
+            target = written.root / part / CSV_FILE
+            write_csv(target, rows)
+            written.files.append(target)
 
 
 def ground_truth(
@@ -349,6 +409,8 @@ def write_training_set(plan: TrainingPlan, folder: Path, context: JobContext) ->
             write_mask_parts(plan.export, copied, written)
         elif plan.export.options.format:
             write_box_parts(plan.export, copied, written)
+        elif has_class_sets(plan.project, plan.export.options.annotation_type):
+            write_class_sets(plan.export, copied, written)
         files = [path.relative_to(folder).as_posix() for path in written.files]
         written.files.append(folder / MANIFEST_FILE)
         manifest = build_training_manifest(

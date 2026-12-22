@@ -1,7 +1,8 @@
 /**
  * The parts a training set dialog and the dialog of the data of a version share: the format the annotation type is
  * written in (COCO or YOLO for boxes; mask PNG with the class of each pixel or each object for polygons and masks;
- * class folders, with nothing to choose, for classification and anomaly) and the destination folder, the same field
+ * class folders, with nothing to choose, for classification and anomaly; an images folder and a labels.csv for a project
+ * with several classes per image) and the destination folder, the same field
  * as the Export dialog (new or empty, outside the workspace; a system folder is confirmed by a second click; the
  * refusal of the server is written under the field and the dialog stays open).
  * @module components/training-set-form
@@ -13,7 +14,7 @@ import { isBlankPath } from "../shell/field-rules.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { ANOMALY, BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
+import { ANOMALY, BOX_TYPES, CLASSIFICATION, SHAPE_TYPES } from "../shell/types.js";
 import { createPathPicker } from "./path-picker.js";
 
 const FOLDER_KEY = "export_folder";
@@ -39,9 +40,13 @@ const OUTPUT_TEXT = { semantic: "ui.export.output.semantic", instance: "ui.expor
 /**
  * Say how a type is written when there is nothing to choose.
  * @param {string} type - the annotation type.
+ * @param {boolean} sets - true when each image may have several classes (they go in a CSV).
  * @returns {string} the key of the sentence.
  */
-function fixedFormat(type) {
+function fixedFormat(type, sets) {
+  if (sets && type === CLASSIFICATION) {
+    return "ui.trainset.format.sets";
+  }
   return type === ANOMALY ? "ui.trainset.format.anomaly" : "ui.trainset.format.folders";
 }
 
@@ -83,9 +88,10 @@ function segment(chosen, key, value, text) {
 /**
  * Build the choice of the format of a type.
  * @param {string} type - the annotation type.
+ * @param {boolean} [sets] - true for a project with several classes per image (written with a CSV).
  * @returns {{element: HTMLElement, chosen: {format: string|null, output: string|null}}} the block and what is chosen.
  */
-export function createFormatChoice(type) {
+export function createFormatChoice(type, sets = false) {
   const chosen = { format: null, output: null };
   const title = el("legend", { class: "field-label", text: t("ui.trainset.format.title") });
   if (BOX_TYPES.has(type)) {
@@ -100,7 +106,7 @@ export function createFormatChoice(type) {
     const group = el("div", { class: "segmented", role: "group", "aria-label": t("ui.trainset.format.output") }, ...SHAPE_SET_OUTPUTS.map((value) => segment(chosen, "output", value, t(OUTPUT_TEXT[value]))));
     return { element: el("fieldset", { class: "trainset-section" }, title, el("p", { class: "muted", text: t("ui.trainset.format.masks") }), group), chosen };
   }
-  return { element: el("fieldset", { class: "trainset-section" }, title, el("p", { class: "muted", text: t(fixedFormat(type)) })), chosen };
+  return { element: el("fieldset", { class: "trainset-section" }, title, el("p", { class: "muted", text: t(fixedFormat(type, sets)) })), chosen };
 }
 
 /**

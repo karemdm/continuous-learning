@@ -1,5 +1,6 @@
 """Tests of export.training_set."""
 
+import csv
 import hashlib
 import json
 
@@ -23,6 +24,7 @@ from continuous_learning.data.export.training_set import (
     training_options,
     write_training_set,
 )
+from continuous_learning.data.importing.classification.labeled_csv import scan_csv
 from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_names import NEW
@@ -207,3 +209,34 @@ def test_anomaly_is_laid_out_as_mvtec_with_its_masks_in_ground_truth(stack, tmp_
     back = import_anomaly(stack, out / "test", name="Back")
     records = list(images.load(back).values())
     assert len(records) == manifest["parts"]["test"]["images"] and all(record.masks for record in records)
+
+
+def test_several_classes_per_image_go_in_a_labels_csv_per_part_that_reads_back(stack, tmp_path, dataset):
+    projects, images, labels, classes, _ = stack
+    pid = projects.create("Scenes", multi_label=True).id
+    for name in ("Sky", "Tree"):
+        classes.add(pid, name)
+    root = tmp_path / "scenes"
+    dataset.build(root, {"loose": 10})
+    images.ingest(pid, scan_folder(check_folder(str(root)), ROOT, 1).scan.candidates)
+    ids = sorted(record.id for record, _ in labels.list_images(pid, "all", 0, 20)[1])
+    for number, image_id in enumerate(ids):
+        labels.set_classes(pid, image_id, [["c001", "c002"], ["c002"], []][number % 3], 0)
+    out = tmp_path / "out"
+    result = export(stack, pid, out, SplitOptions(seed=5))
+    assert result["counts"]["images"] == 10
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["layout"] == "csv"
+    assert {entry["name"]: sum(entry["images"].values()) for entry in manifest["classes"]} == {
+        "Sky": 4,
+        "Tree": 7,
+    }
+    assert sum(part["none_of_these"] for part in manifest["parts"].values()) == 3
+    rows = {}
+    for part in ("train", "val", "test"):
+        assert sorted(path.name for path in (out / part).iterdir()) == ["images", "labels.csv"]
+        with (out / part / "labels.csv").open(encoding="utf-8-sig", newline="") as handle:
+            rows.update({row["image_id"]: row["class_name"] for row in csv.DictReader(handle)})
+        found = scan_csv(out / part / "labels.csv", None, None)
+        assert len(found.scan.candidates) == manifest["parts"][part]["images"]
+    assert sorted(rows.values()) == sorted(["Sky;Tree"] * 4 + ["Tree"] * 3 + ["_none"] * 3)
