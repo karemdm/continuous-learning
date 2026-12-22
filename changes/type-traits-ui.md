@@ -1,0 +1,1 @@
+- The interface asks the traits of the annotation types (boxes, shapes, masks, learns or trains, the known types) from one module, kept equal to the table of the server by a test.

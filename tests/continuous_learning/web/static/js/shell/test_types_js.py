@@ -1,7 +1,17 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
+from continuous_learning.projects.project_models import KNOWN_TYPES
+from continuous_learning.projects.type_specs import TYPE_SPECS
+
 MODULE = ("shell", "types.js")
+# The traits of the server table behind BOX_TYPES, SHAPE_TYPES, MASK_TYPES and LEARN_TYPES, in that order.
+TRAITS = (
+    lambda spec: spec.label == "boxes",
+    lambda spec: spec.label == "shapes",
+    lambda spec: spec.masks,
+    lambda spec: spec.trains == "learn",
+)
 
 
 @needs_node
@@ -33,3 +43,17 @@ def test_a_type_of_boxes_or_of_shapes_is_an_object_type():
         """,
     )
     assert kinds == [True, True, False, False]
+
+
+@needs_node
+def test_the_traits_of_the_types_are_the_table_of_the_server():
+    traits = dom_run(
+        MODULE,
+        """
+        const ids = (set) => [...set].sort();
+        const sets = [mod.BOX_TYPES, mod.SHAPE_TYPES, mod.MASK_TYPES, mod.LEARN_TYPES];
+        return [mod.KNOWN_TYPES, ...sets.map(ids)];
+        """,
+    )
+    kept = [sorted(kind for kind, spec in TYPE_SPECS.items() if test(spec)) for test in TRAITS]
+    assert traits == [list(KNOWN_TYPES), *kept]

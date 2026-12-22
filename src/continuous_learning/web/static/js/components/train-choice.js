@@ -9,9 +9,7 @@ import { localized, offered, unavailableReason, variantLabel, writeChoice } from
 import { t } from "../shell/i18n.js";
 import { modelsHref, parseHash, readQuery } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-
-/** The types whose Learn button of Data and Label learns at once (`POST .../learn`) with a family chosen in Train. */
-const LEARN_TYPES = new Set(["anomaly", "classification"]);
+import { LEARN_TYPES } from "../shell/types.js";
 
 /**
  * Give the name of the setting that keeps the choice of a type.
