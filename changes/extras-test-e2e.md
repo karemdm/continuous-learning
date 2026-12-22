@@ -1,0 +1,1 @@
+- The extras table test leaves out the contributor-only browser test extra.
