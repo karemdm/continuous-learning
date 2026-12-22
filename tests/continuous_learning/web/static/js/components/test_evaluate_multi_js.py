@@ -55,3 +55,20 @@ def test_a_missing_score_is_a_dash_never_nan():
         "return [mod.plainScore(null), mod.plainScore(undefined), mod.plainScore(Number.NaN), mod.plainScore(0)];",
     )
     assert shown == ["–", "–", "–", "0.00"]
+
+
+@needs_node
+def test_a_card_that_does_not_apply_to_several_classes_says_why_under_its_title():
+    shown = dom_run(
+        MODULE,
+        """
+        const drawn = mod.drawMultiNote("evaluate-likely-title", "ui.likely.title", "ui.evaluate.multi.likely_none");
+        return [drawn.getAttribute("aria-labelledby"), drawn.querySelector("h2").id, drawn.querySelector("h2").textContent, drawn.querySelector("p").textContent];
+        """,
+    )
+    assert shown == [
+        "evaluate-likely-title",
+        "evaluate-likely-title",
+        "ui.likely.title",
+        "ui.evaluate.multi.likely_none",
+    ]

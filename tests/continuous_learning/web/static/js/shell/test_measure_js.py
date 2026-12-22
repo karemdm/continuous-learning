@@ -23,6 +23,16 @@ def test_the_learning_curve_of_boxes_reads_map50_against_boxes_per_class():
 
 
 @needs_node
+def test_the_learning_curve_of_a_multi_label_version_reads_its_micro_f1_with_no_interval():
+    card = (
+        "{number: 1, family: 'f', support: {n: 8, per_class: {a: 4, b: 4}},"
+        " measure: {status: 'measured', multi_label: true, n: 30, micro_f1: 0.7, macro_f1: 0.6}}"
+    )
+    (point,) = node_json(("shell", "measure.js"), "curvePoints", f"curvePoints([{card}], 1)")
+    assert (point["value"], point["low"], point["high"], point["x"]) == (0.7, 0.7, 0.7, 4)
+
+
+@needs_node
 def test_a_point_says_what_it_was_measured_on_and_a_stale_one_has_a_basis_of_its_own():
     cards = (
         "[{number: 1, support: {n: 4, per_class: {a: 2, b: 2}}, measure_not_comparable: ['roles'],"

@@ -25,6 +25,8 @@ const SHAPES = ["circle", "square", "diamond", "triangle"];
 export const BOX_CURVE = { title: "ui.evaluate.curve.box_title", axis: "ui.evaluate.curve.box_axis", x: "ui.evaluate.curve.box_x", metric: "ui.evaluate.box.map" };
 /** The texts of the curve of classification (macro-F1 against images per class). */
 const IMAGE_CURVE = { title: "ui.evaluate.curve.title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.evaluate.macro" };
+/** The texts of the curve of a multi-label classification (micro-F1 against images per class). */
+export const MULTI_CURVE = { title: "ui.evaluate.multi.curve_title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.evaluate.multi.micro" };
 /** The texts of the curve of the anomaly type (the image AUROC against images per class). */
 export const ANOMALY_CURVE = { title: "ui.evaluate.curve.anomaly_title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.models.compare.auroc" };
 /** The texts of the curve of regions (mIoU against objects per class). */
