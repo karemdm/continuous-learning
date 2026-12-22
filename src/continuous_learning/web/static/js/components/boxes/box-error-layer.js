@@ -7,10 +7,10 @@
  * @module components/box-error-layer
  */
 
-import { api } from "../shell/api.js";
-import { el } from "../shell/dom.js";
-import { t } from "../shell/i18n.js";
-import { icon } from "../shell/icons.js";
+import { api } from "../../shell/api.js";
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
+import { icon } from "../../shell/icons.js";
 import { countParts, kindGlyph } from "./box-errors.js";
 
 /**

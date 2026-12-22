@@ -4,7 +4,7 @@
  */
 
 import { t } from "../../shell/i18n.js";
-import { clickTarget } from "../box-pick.js";
+import { clickTarget } from "../boxes/box-pick.js";
 import { acceptable, acceptAll, answer, open, refresh, select, settled, undo } from "../review/review-answers.js";
 import { atEdge, clear, describeOne, look, rejectOne, setHidden, setImage, setZoom, walk } from "../review/review-core.js";
 import {

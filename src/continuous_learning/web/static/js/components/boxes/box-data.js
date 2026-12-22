@@ -9,7 +9,7 @@ import { withClassIds, statusSegment } from "../../shell/image-filter.js";
 import { cancelJob } from "../../shell/poll.js";
 import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
-import { openBoxBatch } from "../box-batch.js";
+import { openBoxBatch } from "./box-batch.js";
 import { readCheckCounts } from "../label/label-check.js";
 import { readProjectSummary, readScopeSummary, syncJobFinish } from "../label/label-scope.js";
 import { showLabelEmpty } from "../label/label-empty.js";

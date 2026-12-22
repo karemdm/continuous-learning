@@ -28,7 +28,7 @@ import { CHECK } from "../shell/image-filter.js";
 import { createPopover } from "./popover.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 import { paintOrder } from "./review-order.js";
-import { noLikelyText } from "./box-threshold.js";
+import { noLikelyText } from "./boxes/box-threshold.js";
 import { paintSource, show } from "./review-source.js";
 
 /** The segments, in the order they are drawn. */

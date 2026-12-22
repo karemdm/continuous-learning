@@ -8,7 +8,7 @@ import { t } from "../../shell/i18n.js";
 import { busy, hold } from "../../shell/in-flight.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
-import { completeBlocker } from "../box-keys.js";
+import { completeBlocker } from "./box-keys.js";
 import { openConflict } from "../conflict-dialog.js";
 import { countLater } from "../geometry-filter.js";
 import { readIssues } from "../geometry-strip.js";

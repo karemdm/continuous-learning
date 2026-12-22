@@ -188,7 +188,7 @@ def test_the_screen_of_boxes_polygons_and_masks_walks_the_labels_with_the_same_m
     assert "buildCheck(s, CHECK_SCREEN);" in screen
     assert "settle: (s, image) => s.session.settle(image.id)," in screen
     assert 'help: (s) => s.say("ui.boxes.check.help"),' in screen
-    assert "settle: (imageId) =>" in read_static("js", "components", "box-session.js")
+    assert "settle: (imageId) =>" in read_static("js", "components", "boxes", "box-session.js")
     nav = read_static("js", "components", "boxes", "box-nav.js")
     assert "if (isChecking(s)) {\n    showCheckEnd(s);" in nav
     paint = read_static("js", "components", "boxes", "box-paint.js")

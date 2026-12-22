@@ -95,7 +95,7 @@ def test_the_box_screen_hands_its_words_to_the_parts_it_builds():
         assert call in read_static("js", *path), call
     build = read_static("js", "components", "boxes", "box-build.js")
     assert "words: s.say" in build and "onChange: () => undefined,\n    words: s.say," in build
-    layer = read_static("js", "components", "box-error-layer.js")
+    layer = read_static("js", "components", "boxes", "box-error-layer.js")
     assert 'words("ui.labelerrors.hint"' in layer and "words(`ui.evaluate.errors.kind." in layer
     draw = read_static("js", "components", "draw-mode.js")
     assert "words: options.words ?? t" in draw and 'words("ui.draw.enter_hint")' in draw

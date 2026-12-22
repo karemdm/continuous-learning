@@ -6,7 +6,7 @@
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { drawOrder } from "../box-pick.js";
+import { drawOrder } from "../boxes/box-pick.js";
 import { place } from "../boxes/box-geometry.js";
 import { fitChips } from "../chip-fit.js";
 import { levelText } from "../provenance-chip.js";

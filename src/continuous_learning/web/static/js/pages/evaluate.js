@@ -10,7 +10,7 @@
  * @module pages/evaluate
  */
 
-import { createBoxErrors } from "../components/box-errors.js";
+import { createBoxErrors } from "../components/boxes/box-errors.js";
 import { foundOf, missesMost } from "../components/evaluate-anomaly.js";
 import { createEvaluateOptions, readLeaveOut } from "../components/evaluate-options.js";
 import { createThreshold, showThreshold } from "../components/evaluate-threshold.js";

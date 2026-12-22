@@ -1,0 +1,1 @@
+- The box files in `components/` (`box-*.js`) moved into `components/boxes/` with their tests; imports follow, nothing changes in the app.

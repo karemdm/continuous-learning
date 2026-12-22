@@ -7,7 +7,7 @@ import { formatNumber } from "../../shell/format.js";
 import { isTypingTarget, registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
 import { KEY_CAPS, keyIs, keyMatch, pageKey } from "../../shell/key-catalog.js";
-import { enterAction } from "../box-keys.js";
+import { enterAction } from "./box-keys.js";
 import { isFull, toggleFull } from "../label/label-fullscreen.js";
 import { confirmCheck, isChecking } from "../label/label-check.js";
 import { flagKey } from "../label/label-flags.js";
