@@ -17,10 +17,10 @@ import { ANOMALY, typePath } from "../shell/types.js";
  * Say how many classes are under the goal.
  * @param {number} under - the classes under the goal.
  * @param {number} goal - the images wanted per class.
- * @returns {string} "2 classes are under the goal of 10", or that every class reached it.
+ * @returns {string} "2 classes are under the goal of 10 images", or that every class reached it.
  */
 export function underText(under, goal) {
-  const params = { count: under, goal: formatNumber(goal) };
+  const params = { count: under, goal, shown: formatNumber(goal) };
   return under === 0 ? t("ui.goal.met", params) : t("ui.goal.under", params);
 }
 

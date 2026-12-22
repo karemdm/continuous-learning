@@ -37,3 +37,11 @@ def test_the_anomaly_type_never_says_that_classes_are_under_the_goal():
         for key in ("ui.goal.anomaly.short", "ui.goal.anomaly.enough"):
             assert "{minimum}" in texts[f"{key}.other"] or key.endswith("enough")
             assert "Normal" in texts[f"{key}.one"] and "{shown}" in texts[f"{key}.other"]
+
+
+@needs_node
+def test_the_goal_sentences_name_the_unit_of_the_goal_in_both_languages():
+    for language in ("en", "pt"):
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        for key in ("ui.goal.under.one", "ui.goal.under.other", "ui.goal.met"):
+            assert "{shown}" in texts[key] and "{goal:" in texts[key]

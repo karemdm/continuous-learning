@@ -1,0 +1,1 @@
+- Where a class is said to be under the goal (Models > Train, Label), the sentence now says the unit of the goal, images, so it no longer reads against the box counts listed above it.
