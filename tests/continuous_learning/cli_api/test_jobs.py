@@ -48,7 +48,8 @@ def test_a_job_is_followed_until_it_ends_and_its_chain_too(monkeypatch, capsys):
     last = wait_for_job(api, {"id": "j1"})
     assert last["id"] == "j2"
     err = capsys.readouterr().err.splitlines()
-    assert err == ["Embedding the images: 1 of 2", "Embedding the images: done"]  # the last end is the final line
+    # the last end is the final line
+    assert err == ["Embedding the images: 1 of 2", "Embedding the images: done"]
 
 
 def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypatch, capsys):
