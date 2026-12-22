@@ -138,6 +138,16 @@ def test_the_mask_offers_the_next_class_with_its_margin_and_at_most_uncertain():
     assert unsure["level"] == "dont_know" and unsure["class"] == "c002"
 
 
+def test_a_multi_label_set_loses_the_rejected_classes_even_below_top():
+    several = {**GUESS, "classes": [{"class": "c001", "score": 0.81}, {"class": "c004", "score": 0.6}]}
+    assert apply_rejections(several, ("c002",))["classes"] == several["classes"]
+    masked = apply_rejections(several, ("c004",))
+    assert masked["classes"] == [{"class": "c001", "score": 0.81}] and masked["rejected"] == ["c004"]
+    both = apply_rejections(several, ("c001", "c004"))
+    assert (both["class"], both["classes"], both["rejected"]) == ("c002", [], ["c001", "c004"])
+    assert "classes" not in apply_rejections(GUESS, ("c001",))
+
+
 def test_every_class_rejected_gives_dont_know_with_no_class():
     masked = apply_rejections(GUESS, ("c001", "c002", "c003"))
     assert (masked["class"], masked["level"], masked["top"]) == (None, "dont_know", [])
