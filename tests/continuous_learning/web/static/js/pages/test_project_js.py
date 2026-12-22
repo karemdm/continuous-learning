@@ -158,3 +158,20 @@ def test_deleting_speaks_plainly_without_the_words_of_the_file_system():
                 language,
                 key,
             )
+
+
+@needs_node
+def test_adding_a_type_tells_the_top_bar_so_its_switcher_lists_it():
+    found = run("""
+    answers["/api/types"] = { status: 200, body: { types: [{ id: "anomaly" }] } };
+    answers["/api/projects/p1/types"].body.types.push({ id: "detection", classes: [] });
+    const heard = [];
+    document.addEventListener("cl:types", (event) => heard.push(event.detail.projectId));
+    const root = make();
+    await mod.showProject(root, "p1", "settings");
+    await settle();
+    root.querySelector(".type-offer .btn").click();
+    await settle();
+    return heard;
+    """)
+    assert found == ["p1"]

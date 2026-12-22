@@ -73,6 +73,11 @@ def test_evaluate_is_drawn_again_when_the_language_changes():
     assert '["overview", "settings", "models", "evaluate"].includes(route.section)' in language
 
 
+def test_the_type_switcher_is_drawn_again_when_the_types_of_the_project_change():
+    main = read_static("js", "main.js")
+    assert 'document.addEventListener("cl:types", (event) => drawTypeSwitcher(event.detail.projectId' in main
+
+
 def test_an_unreachable_app_is_not_shown_as_a_missing_project():
     # any failure to read the project said "Project not found", with no way to try again
     main = read_static("js", "main.js")
