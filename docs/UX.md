@@ -200,7 +200,8 @@ Empty state pattern: icon + one sentence + one primary button + one link.
 type, classes (a row of small swatches, the names in their titles and in the text read by screen readers, and the
 number), images, labeled (count and percentage of the type worked on), updated and an actions menu (open, rename,
 edit description, change type, **Export project**, **Delete project**). Above it, a search (name and description, all words),
-a sort (updated, name, images; remembered) and a **List | Tiles** switch (remembered in the browser). A tile is
+a sort (updated, name, images; kept for the tab, a new visit starts with the newest first) and a **List | Tiles**
+switch (remembered in the browser). A tile is
 280 px wide: name, two lines of description, type badge, swatches, counts and the update date; the whole tile
 opens the project. 40 projects fit in two screens at 1440 x 900. On phones a row becomes three lines (name; type and
 classes; counts and date). A project that was just created opens on its Overview, whose next step says what to do first

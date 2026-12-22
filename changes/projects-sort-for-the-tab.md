@@ -1,0 +1,1 @@
+- Projects: the sort of the list is kept for the tab, like the search; a new visit starts with the newest first, so a sort chosen once no longer stays marked on later visits.
