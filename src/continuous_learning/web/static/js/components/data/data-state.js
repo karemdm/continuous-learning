@@ -86,6 +86,43 @@ export function scopeFromRoute(hash) {
 export function landedKey(projectId) {
   return `${LANDED_KEY}_${projectId}`;
 }
+/** What the grid can be sorted by (`order_by` of the images list): date added, file name, image size, file size. */
+export const SORT_KEYS = ["added", "name", "pixels", "bytes"];
+
+/** The default order: date added, oldest first (the import order). */
+export const DEFAULT_ORDER = { key: "added", descending: false };
+
+/**
+ * Read the order of the grid from the address (`?sort=name&dir=desc`).
+ * @param {string} hash - `window.location.hash`.
+ * @returns {{key: string, descending: boolean}} the order; date added, oldest first, when the address keeps none.
+ */
+export function orderFromRoute(hash) {
+  const query = readQuery(hash);
+  return { key: SORT_KEYS.includes(query.sort) ? query.sort : DEFAULT_ORDER.key, descending: query.dir === "desc" };
+}
+
+/**
+ * Give the address that keeps an order of the grid.
+ * @param {string} hash - `window.location.hash`.
+ * @param {{key: string, descending: boolean}} order - the order.
+ * @returns {string} the same address with `sort` and `dir` set, or without them for the default.
+ */
+export function routeWithOrder(hash, order) {
+  const sorted = withQueryKey(hash, "sort", order.key === DEFAULT_ORDER.key ? "" : order.key);
+  return withQueryKey(sorted, "dir", order.descending ? "desc" : "");
+}
+
+/**
+ * Give the query parameters that ask the server for an order of the grid.
+ * @param {{key: string, descending: boolean}} order - the order.
+ * @returns {Object<string, string>} `{order_by, descending}`, or nothing for the default (the list keeps its order).
+ */
+export function orderQuery(order) {
+  const plain = order.key === DEFAULT_ORDER.key && !order.descending;
+  return plain ? {} : { order_by: order.key, descending: String(order.descending) };
+}
+
 export const DISMISSED_KEY = "dismissed_import";
 export const LANDED_KEY = "landed_import";  // the last import whose images the page already opened on
 export const DISMISSED_EXPORT_KEY = "dismissed_export";
@@ -170,6 +207,7 @@ export function createState({ root, project, signal }) {
     scope,  // `?task=2&job=3`: the images of a task or job, kept by a link or a reload
     ids: idsFromRoute(window.location.hash),  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
     idsText: textFromRoute(window.location.hash),  // `&text=red flower`: the search by text that gave the ids, best first ("" for a link)
+    order: orderFromRoute(window.location.hash),  // `?sort=name&dir=desc`: the order of the grid, kept by Back and a reload
     tags: NO_TAGS,  // the tags the list is filtered by (`{names, mode}`)
     marks: { ...NO_MARKS, ...(asked?.marks ?? {}), issues: takeFlag("issues", "1"), notes: notesAsked },  // the flag, check, geometry issues and open notes the list is filtered by; a count of Overview or Evaluate, an import report (`?issues=1`) or a link (`?notes=1`) asks for one
     markCounts: null,  // how many images are flagged, checked and not checked, as last read
@@ -228,11 +266,11 @@ export function referenceQuery(s) {
 
 /**
  * Give the query parameters the grid asks the server with: the type, the task and job, the reference toggle, the
- * file name search, the ids, the tags and the flag and check.
+ * file name search, the ids, the tags, the flag and check, and the order.
  * @param {Object} s - the state of the page.
  * @param {{task: number|null, job: number|null}} part - the task and job to show.
  * @returns {Object<string, string|string[]>} the parameters.
  */
 export function gridScope(s, part) {
-  return { type: s.project.type, ...scopeQuery(part), ...referenceQuery(s), ...searchQuery(s.nameText), ...idsQuery(s.ids), ...tagQuery(s.tags), ...markQuery(s.marks) };
+  return { type: s.project.type, ...scopeQuery(part), ...referenceQuery(s), ...searchQuery(s.nameText), ...idsQuery(s.ids), ...tagQuery(s.tags), ...markQuery(s.marks), ...orderQuery(s.order) };
 }

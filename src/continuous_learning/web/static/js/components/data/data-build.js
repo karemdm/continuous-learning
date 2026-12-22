@@ -33,7 +33,7 @@ import { onReferenceToggle, onSearch, onTasks, setIds, showScope } from "./data-
 import { markQuery } from "../image-flags.js";
 import { markDecorate } from "./data-flags.js";
 import { openAt } from "./data-selection.js";
-import { FILTER_SEGMENTS, referenceQuery } from "./data-state.js";
+import { FILTER_SEGMENTS, orderQuery, referenceQuery } from "./data-state.js";
 
 /**
  * Draw the tags, the flag and the outlines of a tile of the grid.
@@ -57,7 +57,7 @@ export function buildTop(s) {
   q("#data-progress").append(s.progress.element);
   s.grid = createImageGrid({
     projectId: project.id,
-    scope: { type: project.type, ...referenceQuery(s), ...markQuery(s.marks), ...idsQuery(s.ids) },  // a count of Overview may ask for a mark; a link of Evaluate or a version card for ids
+    scope: { type: project.type, ...orderQuery(s.order), ...referenceQuery(s), ...markQuery(s.marks), ...idsQuery(s.ids) },  // a count of Overview may ask for a mark; a link of Evaluate or a version card for ids; the address an order
     classes: s.classes,
     signal,
     onChange: (next) => onGridChange(s, next),

@@ -18,6 +18,7 @@ import { paintActiveFilters } from "./data-chips.js";
 import { clearMarks } from "./data-flags.js";
 import { applyReview, openLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
+import { paintSort } from "./data-sort.js";
 import { FILTER_SEGMENTS, PHONE, routeWithScope, routeWithTab } from "./data-state.js";
 import { clearTags } from "./data-tags.js";
 import { paintEmptyTrash } from "./data-trash.js";
@@ -80,6 +81,7 @@ export function paint(s) {
   s.referenceBar?.setActive(s.filter.kind === "reference");
   paintFiltersCount(s);
   paintActiveFilters(s);
+  paintSort(s);
   if (!narrowed && !loading) {
     s.projectImages = total;
   } else if (s.projectImages === 0 && s.tasksKnown) {

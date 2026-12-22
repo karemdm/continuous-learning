@@ -40,7 +40,7 @@ const s = {
   tags: { names: [], mode: "any" },
   scope: { task: null, job: null },
   ids: [],
-  nameText: "",
+  nameText: "", order: { key: "added", descending: false },
   grid: { element: grid, setScope: (q) => scopes.push(q), readSelected: async () => selected,
     loadedImages: () => selected },
 };

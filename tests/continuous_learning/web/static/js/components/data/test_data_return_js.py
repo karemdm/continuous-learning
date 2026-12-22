@@ -24,6 +24,7 @@ const state = () => ({
   classes: [{ id: "c1" }],
   filter: { kind: "labeled", classIds: ["c1"], level: null, includeReference: false },
   tags: { names: ["sunny"], mode: "any" }, nameText: "dog", viewId: null, ids: [], showReference: false,
+  order: { key: "added", descending: false },
   marks: { flagged: false, checked: null, issues: false, notes: false },
   scope: { task: 1, job: 2 }, tab: "tasks", grid, signal: new AbortController().signal,
   filters: { set: log("filters.set") }, reviewFilter: { set: log("reviewFilter.set") },
