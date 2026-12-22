@@ -75,6 +75,11 @@ the image sets ``seen_at``. A file with a reference is written as format 2 (an
 older version refuses it instead of dropping the block); a file without any is byte for byte what the
 released versions write.
 
+**Several classes per image.** In a project whose classification type lets an image have several classes
+(``Project.multi_label``), ``image_classes`` holds one item per class, each with its own provenance, and
+``complete`` with no class means "none of these": the image is labelled with none of the classes. Setting one
+class adds it to the others; ``set_classes`` writes the whole set, and the classes it loses go to ``history``.
+
 The support of a training (``derive_support``) is derived from the labels and never stored. The index that
 makes counts and filters fast is in ``label_index.py`` (one index per annotation type). Removing an image from
 a project removes its label file (every annotation type); a label of an image that the project no longer lists

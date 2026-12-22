@@ -1,5 +1,6 @@
 """The label of one image: its classes, reference, history and the file that holds every annotation type."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 
 from continuous_learning.core.storage import JsonObject, Migration, identity_migration
@@ -171,14 +172,16 @@ class LabelRecord:
     Attributes:
         image_id: the image id.
         rev: the revision of the label of this annotation type; 0 for an image that never had a change in it.
-        image_classes: the class of the image (at most one).
+        image_classes: the class of the image (at most one), or its classes in a project with several classes
+            per image, where ``complete`` with no class means "none of these".
         objects: the boxes, polygons and masks of the image (annotation types of objects).
         suggestions: guesses of a model, apart from the labels.
         rejected_suggestions: guesses a person refused.
         updated: ``{"by": provenance, "at": time}`` of the last change, None before the first.
         annotation_type: the annotation type the label belongs to.
         reference: the answer kept aside to measure (never part of the support), or None.
-        complete: True when a person marked every object of the image as drawn (annotation types of boxes).
+        complete: True when a person marked every object of the image as drawn (annotation types of boxes), or
+            marked an image with no class as "none of these" (several classes per image).
         absent: class ids a person marked "not here" on the image (annotation types of boxes).
         history: the classes the image had before, oldest first, each with who replaced it and when.
     """
@@ -262,8 +265,8 @@ class LabelRecord:
             The entry: revision, class id and provenance of the class (None when the image has no class), the
             number of objects, the class of the reference with whether a person has seen the image, the class
             and level of the guess of a model (the first of ``suggestions``), the boxes per class, the
-            ``complete`` mark, the classes marked absent, the classes a person rejected as its suggestion and
-            the classes of the objects of the reference.
+            ``complete`` mark, the classes marked absent, the classes a person rejected as its suggestion,
+            the classes of the objects of the reference and the other classes of an image that has several.
         """
         item = self.class_label
         reference = self.reference
@@ -283,6 +286,7 @@ class LabelRecord:
             self.absent,
             rejected_classes(self.rejected_suggestions, None if item is None else item.class_id),
             () if reference is None else reference.classes,
+            tuple(label.class_id for label in self.image_classes[1:]),
         )
 
     def block_json(self) -> JsonObject:
@@ -379,6 +383,33 @@ def with_history(current: LabelRecord, by: str, via: str | None, at: str) -> tup
     if via is not None:
         item["replaced_via"] = via
     return (*current.history, item)[-HISTORY_MAX:]
+
+
+def with_removed(
+    current: LabelRecord, kept: Iterable[str], by: str, via: str | None, at: str
+) -> tuple[JsonObject, ...]:
+    """Add the classes an image with several classes is about to lose to its history.
+
+    Args:
+        current: the label before the change.
+        kept: the class ids the image keeps.
+        by: the provenance of the change.
+        via: ``batch`` or ``import`` when the change came that way, else None.
+        at: when the change happens, ISO 8601 UTC.
+
+    Returns:
+        The history with each lost class appended in the order the image had them (the last ``HISTORY_MAX``
+        items).
+    """
+    staying = set(kept)
+    lost: list[JsonObject] = []
+    for label in current.image_classes:
+        if label.class_id not in staying:
+            item: JsonObject = {**label.to_json(), "replaced_at": at, "replaced_by": by}
+            if via is not None:
+                item["replaced_via"] = via
+            lost.append(item)
+    return (*current.history, *lost)[-HISTORY_MAX:]
 
 
 def changed_guess(record: LabelRecord, guess: JsonObject | None = None) -> JsonObject | None:

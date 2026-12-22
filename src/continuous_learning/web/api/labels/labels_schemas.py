@@ -15,6 +15,7 @@ BULK_MAX = 10_000
 
 
 BOXES_MAX = 2_000  # boxes of one image in one request
+CLASSES_MAX = 1_000  # classes of one image in one request
 
 
 SHAPES_MAX = 2_000  # polygons and masks of one image in one request
@@ -127,6 +128,17 @@ class LabelSet(Strict):
     class_id: str
     rev: int = Field(ge=0)
     source: Literal["human", "corrected"] = "human"
+    via: Literal["click", "key"] | None = None
+
+
+class ClassesSet(Strict):
+    """Body of ``PUT /api/projects/{id}/types/{annotation_type}/labels/{image_id}/classes``.
+
+    Every class of the image in a project with several classes per image; an empty list is "none of these".
+    """
+
+    classes: list[str] = Field(max_length=CLASSES_MAX)
+    rev: int = Field(ge=0)
     via: Literal["click", "key"] | None = None
 
 

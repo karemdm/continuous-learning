@@ -69,6 +69,8 @@ class LabelEntry:
             five); the next suggestion skips them.
         reference_classes: the classes of the objects of the reference (boxes, polygons, masks), each once in
             the order they first appear; empty for a reference with a class or without objects.
+        other_classes: the classes of the image after ``class_id`` when it can have several (a project with
+            several classes per image); empty otherwise.
     """
 
     image_id: str
@@ -85,6 +87,16 @@ class LabelEntry:
     absent: tuple[str, ...] = ()
     rejected: tuple[str, ...] = ()
     reference_classes: tuple[str, ...] = ()
+    other_classes: tuple[str, ...] = ()
+
+    @property
+    def class_ids(self) -> tuple[str, ...]:
+        """Give every class of the image.
+
+        Returns:
+            ``class_id`` then ``other_classes``; empty when the image has no class.
+        """
+        return () if self.class_id is None else (self.class_id, *self.other_classes)
 
     @property
     def labeled(self) -> bool:
@@ -174,7 +186,8 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
         stamp: the stamp of the file.
 
     Returns:
-        ``mtime|size|rev|class|source|d``, with the class and source empty when absent and ``d`` for damaged,
+        ``mtime|size|rev|class|source|d``, with the class and source empty when absent and ``d`` for damaged
+        (every class of an image that has several, ``c001;c003``),
         plus ``|objects`` when the entry has objects, ``|reference|seen`` when it has a reference and
         ``|suggested|level`` when a model suggested a class and ``|boxes|complete|absent`` when the entry
         has boxes, the ``complete`` mark or absent classes (``c001:2;c003:1``, ``1``, ``c002;c004``), then
@@ -184,7 +197,8 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
     """
     if entry is None:
         return SEPARATOR.join((str(stamp[0]), str(stamp[1]), "0", "", "", DAMAGED_FLAG))
-    cells = [str(stamp[0]), str(stamp[1]), str(entry.rev), entry.class_id or "", entry.source or "", ""]
+    classes = LIST_SEPARATOR.join(entry.class_ids)
+    cells = [str(stamp[0]), str(stamp[1]), str(entry.rev), classes, entry.source or "", ""]
     # a reference of objects always writes its last cell, even empty: a row without it is of an older version
     shaped = entry.reference == BOX_REFERENCE or bool(entry.reference_classes)
     rejected = bool(entry.rejected) or shaped
@@ -255,6 +269,7 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp] | No
         cells.append("")
     mtime, size, rev, class_id, source, flag, objects, reference, seen, suggested, level, boxes = cells[:12]
     complete, absent, rejected, shaped = cells[12:]
+    classes = class_id.split(LIST_SEPARATOR) if class_id else [""]
     stamp = (int(mtime), int(size))
     if flag == DAMAGED_FLAG:
         return None, stamp
@@ -263,7 +278,7 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp] | No
     entry = LabelEntry(
         image_id,
         int(rev),
-        class_id or None,
+        classes[0] or None,
         source or None,
         int(objects),
         reference or None,
@@ -275,6 +290,7 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp] | No
         tuple(absent.split(LIST_SEPARATOR)) if absent else (),
         tuple(rejected.split(LIST_SEPARATOR)) if rejected else (),
         tuple(shaped.split(LIST_SEPARATOR)) if shaped else (),
+        tuple(classes[1:]),
     )
     return entry, stamp
 

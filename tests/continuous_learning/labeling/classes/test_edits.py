@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors_labels import LabelConflict, LabelProtected
+from continuous_learning.core.errors_labels import InvalidRequest, LabelConflict, LabelProtected
 from continuous_learning.core.errors_projects import (
     ClassInUse,
     ClassNotFound,
@@ -45,6 +45,55 @@ def fake_images(projects, project_id, count):
     data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
     write_json(projects.path_of(project_id) / "images.json", data)
     return list(records)
+
+
+@pytest.fixture
+def several(projects, classes):
+    """A project whose images can have several classes: Sky, Tree and Car."""
+    created = projects.create("Scenes", multi_label=True)
+    for name in ("Sky", "Tree", "Car"):
+        classes.add(created.id, name)
+    fake_images(projects, created.id, 3)
+    return created.id
+
+
+def test_several_classes_are_set_as_a_set_and_none_of_them_is_a_label(labels, several):
+    first = image_id(1)
+    record = labels.set_classes(several, first, ["c001", "c002", "c001"], 0, how="key")
+    assert [item.class_id for item in record.image_classes] == ["c001", "c002"]
+    assert (record.rev, record.state, record.complete, record.updated["via"]) == (1, "labeled", False, "key")
+    assert labels.set_classes(several, first, ["c001", "c002"], 1).rev == 1  # the same set writes nothing
+    kept = labels.set_classes(several, first, ["c002"], 1)
+    assert [item.class_id for item in kept.image_classes] == ["c002"]
+    assert kept.image_classes[0] == record.image_classes[1]  # a class it keeps keeps its provenance
+    assert [item["class"] for item in kept.history] == ["c001"]
+    none = labels.set_classes(several, first, [], 2)
+    assert (none.image_classes, none.complete, none.state) == ((), True, "labeled")
+    assert labels.summary(several).labeled == 1
+    cleared = labels.clear(several, first, 3)
+    assert (cleared.complete, cleared.state) == (False, "unlabeled")
+
+
+def test_one_class_is_added_to_the_others_of_an_image_with_several(labels, several):
+    first = image_id(1)
+    labels.set_classes(several, first, [], 0)
+    added = labels.set_class(several, first, "c003", 1)
+    assert ([item.class_id for item in added.image_classes], added.complete) == (["c003"], False)
+    labels.bulk_set(several, [first, image_id(2)], "c001")
+    entry = labels.get(several, first).entry()
+    assert entry.class_ids == ("c003", "c001")
+    assert labels.ids_of_classes(several, "classification", ["c001"]) == {first, image_id(2)}
+    total, page = labels.list_images(several, "labeled", 0, 10, "c003")
+    assert total == 1 and page[0][1].class_ids == ("c003", "c001")
+    assert labels.summary(several).per_class == {"c001": 2, "c002": 0, "c003": 1}
+
+
+def test_several_classes_are_refused_with_one_class_per_image_or_an_unknown_class(labels, pid, ids, several):
+    with pytest.raises(InvalidRequest):
+        labels.set_classes(pid, ids[0], ["c001"], 0)
+    with pytest.raises(ClassNotFound):
+        labels.set_classes(several, image_id(1), ["c001", "c999"], 0)
+    assert labels.get(several, image_id(1)).rev == 0
 
 
 def test_set_get_and_clear_with_revisions_and_history(labels, pid, ids):
