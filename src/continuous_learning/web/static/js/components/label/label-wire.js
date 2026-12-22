@@ -16,6 +16,7 @@ import { accept, assign, canAccept, clearLabel, hasSuggestion, redo, reject, sug
 import { confirmCheck, isChecking, paintCheck, paintWhich } from "../label-check.js";
 import { AUTO_KEY } from "./label-config.js";
 import { isLetter } from "./label-helpers.js";
+import { markNone, setOf } from "./label-multi.js";
 import { openSearch, paintDimensions, setQueueOpen } from "./label-nav.js";
 import { paintCurrent, paintQueue, paintSave, paintScope, paintZoom } from "./label-paint.js";
 import { chooseReview, openBatch, refreshSummary } from "./label-review.js";
@@ -52,7 +53,8 @@ export function registerKeys(s) {
   // ---------- keys (listed in the shortcuts dialog, switched off by the Settings choice) ----------
   registerScopedHotkeys(
     [
-      { ...pageKey("label.pick"), description: () => t("ui.label.keys.pick"), handler: (event) => pickClass(s, event) },
+      { ...pageKey("label.pick"), description: () => (s.multi ? t("ui.label.keys.toggle") : t("ui.label.keys.pick")), handler: (event) => pickClass(s, event) },
+      ...(s.multi ? [{ ...pageKey("label.none"), description: () => t("ui.label.keys.none"), handler: () => markNone(s, "key") }] : []),
       { ...pageKey("label.recent"), description: () => t("ui.label.keys.recent"), handler: (event) => pickRecent(s, event) },
       { ...pageKey("label.previous"), description: () => t("ui.label.keys.previous"), handler: () => s.queue.move(-1) },
       { ...pageKey("label.next"), description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
@@ -131,7 +133,7 @@ function onFocus(s) {
     s.session.load(image.id).then((info) => {
       const same = s.queue.current()?.id === image.id && s.session.changes() === wrote;  // a write queued since is newer
       if (!s.signal.aborted && same && takeLabel(s, image, info)) {
-        s.picker.setCurrent(info.classId);
+        s.picker.setCurrent(s.multi ? (setOf(image) ?? []) : info.classId);
         paintCurrent(s);
       }
     }, () => undefined);

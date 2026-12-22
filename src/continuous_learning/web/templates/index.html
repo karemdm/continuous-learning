@@ -451,6 +451,11 @@
         <div class="label-tabs-host" id="label-tabs">
           <div id="label-panel-classes">
             <div class="label-picker-host" id="label-picker-host"></div>
+            {#- several classes per image: labels the image with none of the classes -#}
+            <button type="button" class="btn btn-secondary label-none" id="label-none" hidden aria-pressed="false" data-i18n-title="ui.label.none.title" title="{{ t['ui.label.none.title'] }}">
+              <span data-i18n="ui.label.none_of_these">{{ t["ui.label.none_of_these"] }}</span>
+              <span class="label-none-key" aria-hidden="true">Shift + 0</span>
+            </button>
           </div>
           <div id="label-panel-info"></div>
         </div>

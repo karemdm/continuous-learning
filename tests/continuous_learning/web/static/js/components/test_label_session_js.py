@@ -140,3 +140,44 @@ def test_a_check_takes_its_turn_on_the_undo_stack_and_is_taken_back_once():
     # the check comes off the stack first, with no write; the class change waits under it
     assert shown["undone"] == ["ok", True] and shown["writes"] == 1
     assert shown["taken"] is True and shown["again"] is False and shown["left"] == "a"
+
+
+@needs_node
+def test_a_set_of_classes_is_sent_whole_with_its_rev_and_undo_and_redo_give_each_set_back():
+    shown = dom_run(
+        MODULE,
+        """
+        const sent = [];
+        globalThis.fetch = async (url, init = {}) => {
+          const body = init.body ? JSON.parse(init.body) : null;
+          sent.push([init.method ?? "GET", url.replace("/api/projects/p1/types/classification", ""), body]);
+          const classes = init.method === "DELETE" ? [] : (body?.classes ?? []);
+          const out = { rev: sent.length + 1, class_id: classes[0] ?? null, complete: init.method === "PUT",
+            image_classes: classes.map((id) => ({ class_id: id, source: "human" })) };
+          return { ok: true, status: 200, json: async () => out, headers: new Headers() };
+        };
+        const session = mod.createLabelSession({ projectId: "p1", onSave() {}, onSettled() {} });
+        session.remember("a", { rev: 1, classId: null, classes: [], complete: false });
+        const first = await session.writeSet("a", ["c1", "c2"], "key");
+        const none = await session.writeSet("a", []);
+        const undone = await session.undo();
+        const cleared = await session.undo();
+        const redone = await session.redo();
+        return { first: [first.before, first.label.classes], none: none.before, undone: [undone.imageId, undone.classes],
+          cleared: cleared.classes, redone: redone.classes, sent,
+          same: [mod.sameSet(["a", "b"], ["b", "a"]), mod.sameSet([], null), mod.sameSet(null, null)],
+          setOf: [mod.setOfLabel({ classes: [], complete: true }), mod.setOfLabel({ classes: [], complete: false })] };
+        """,
+    )
+    assert shown["first"] == [None, ["c1", "c2"]]
+    assert shown["none"] == ["c1", "c2"]
+    assert (
+        shown["undone"] == ["a", ["c1", "c2"]]
+        and shown["cleared"] is None
+        and shown["redone"] == ["c1", "c2"]
+    )
+    assert shown["sent"][0] == ["PUT", "/labels/a/classes", {"classes": ["c1", "c2"], "rev": 1, "via": "key"}]
+    assert shown["sent"][1] == ["PUT", "/labels/a/classes", {"classes": [], "rev": 2}]  # none of these
+    assert shown["sent"][3][0:2] == ["DELETE", "/labels/a?rev=4"]  # back to no label
+    assert shown["same"] == [True, False, True]
+    assert shown["setOf"] == [[], None]

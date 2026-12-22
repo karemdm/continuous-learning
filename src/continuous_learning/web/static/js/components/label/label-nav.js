@@ -11,6 +11,7 @@ import { writeSetting } from "../../shell/store.js";
 import { openNear } from "../label-check.js";
 import { formatScope } from "../label-scope.js";
 import { takeLabel } from "./label-answer.js";
+import { setOf } from "./label-multi.js";
 import { PRELOAD_AHEAD, QUEUE_KEY } from "./label-config.js";
 import {
   hiddenHeld,
@@ -50,7 +51,7 @@ export function showImage(s, index, image) {
   q(s, "#label-name").title = image ? image.name : "";  // the full name when a phone shortens it
   q(s, "#label-sep").hidden = !image;
   paintDimensions(s, image);
-  s.picker.setCurrent(image?.label?.class_id ?? null);
+  s.picker.setCurrent(s.multi ? (setOf(image) ?? []) : (image?.label?.class_id ?? null));
   s.openSuggestion = null;
   paintCurrent(s);
   if (image && !image.label) {
@@ -83,7 +84,7 @@ export function showImage(s, index, image) {
         return;  // or a write was queued since the read began: the read shows the label as it was before it
       }
       if (takeLabel(s, image, info)) {  // another tab changed it since the list was loaded
-        s.picker.setCurrent(info.classId);
+        s.picker.setCurrent(s.multi ? (setOf(image) ?? []) : info.classId);
         scheduleSummary(s);
       }
       paintCurrent(s);

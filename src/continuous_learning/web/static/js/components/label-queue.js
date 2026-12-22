@@ -44,13 +44,16 @@ const NEAR_START_PX = 400;
  * @param {Function} [options.canLeave] - asked before the person moves to another image; false keeps the image on screen.
  * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes,
  *   in a segmentation type).
+ * @param {Function|null} [options.adapt] - called with each image read, before it is drawn (the Label screen of a
+ *   project with several classes per image gives an image marked "none of these" its label there).
  * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `goTo`, `current`, `index`, `itemAt`, `indexOfId`,
  *   `setLabel`, `update`, `remove`, `restore`, `setBoxes`, `setClasses`, `setScope`, `reveal`, `focus`, `refresh`,
  *   `state`, `filter` and `loadMore`.
  */
-export function createLabelQueue({ projectId, signal, classes, onSelect, onChange, scope = {}, canLeave = () => true, words = t }) {
+export function createLabelQueue({ projectId, signal, classes, onSelect, onChange, scope = {}, canLeave = () => true, words = t, adapt = null }) {
   const s = createState(projectId, signal, classes, onSelect, onChange, scope);
   s.canLeave = canLeave;
+  s.adapt = adapt;
   s.words = words;
   const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && loadMore(s), { root: s.list, rootMargin: "400px" });
   observer.observe(s.sentinel);
@@ -296,6 +299,7 @@ async function readPage(s, earlier) {
     if (mine !== s.generation || s.signal.aborted) {
       return false;
     }
+    data.items.forEach((image) => s.adapt?.(image));
     if (around) {
       Object.assign(s, { start: data.offset, around: null });
     }

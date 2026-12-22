@@ -16,13 +16,19 @@ import { paintGoto } from "../label-goto.js";
 import { positionText, queueTitle } from "../label-queue.js";
 import { historyLines } from "../label-history.js";
 import { canFinishJob, createScopeStrip, finishJob } from "../label-scope.js";
-import { DONT_KNOW, personChip, rejectedNote, suggestionChip } from "../provenance-chip.js";
+import { classSwatch } from "../class-chip.js";
+import { noneChip } from "../class-set.js";
+import { DONT_KNOW, personChip, rejectedNote, suggestionChip, suggestionText } from "../provenance-chip.js";
 import { emptyList } from "../review-empty.js";
 import { accept, otherSide, reject, sendToLabel } from "./label-answer.js";
 import { isChecking, paintCheck, showCheckEnd } from "../label-check.js";
+import { paintNone, setOf } from "./label-multi.js";
 import { goToJob, loadSuggestion, openSearch } from "./label-nav.js";
 import { checkVersion, chooseReview, readReview, refreshSummary, showWaitingSuggestions } from "./label-review.js";
 import { q } from "./label-state.js";
+
+/** The swatch of "None of these" in a suggestion: no class colour. */
+const NONE_SWATCH = "#9aa0a6";
 
 /**
  * Say what choosing a class does, for a screen reader and for the tooltip.
@@ -34,7 +40,10 @@ import { q } from "./label-state.js";
  */
 export function describeClass(s, item, count, place) {
   const label = s.queue?.current()?.label ?? null;
-  const verb = label?.class_id === item.id ? "ui.label.class.current" : label ? "ui.label.class.replace" : "ui.label.class.assign";
+  let verb = label?.class_id === item.id ? "ui.label.class.current" : label ? "ui.label.class.replace" : "ui.label.class.assign";
+  if (s.multi) {
+    verb = setOf(s.queue?.current())?.includes(item.id) ? "ui.label.class.remove" : "ui.label.class.add";
+  }
   return [t(verb, { name: item.name }), t("ui.picker.images", { count }), place < 9 ? t("ui.label.class.key", { key: place + 1 }) : null].filter(Boolean).join(", ");
 }
 
@@ -116,12 +125,14 @@ export function paintCurrent(s) {
   const image = s.queue.current();
   const holder = q(s, "#label-current");
   const item = image?.label ? s.byId.get(image.label.class_id) : null;
-  holder.classList.toggle("is-labeled", Boolean(item));
+  const labeled = Boolean(item) || Boolean(s.multi && image?.label);  // "none of these" is a label with no class
+  holder.classList.toggle("is-labeled", labeled);
   holder.style.setProperty("--c", item ? item.color : "transparent");
-  q(s, "#label-clear").disabled = !item;
+  q(s, "#label-clear").disabled = !labeled;
+  paintNone(s);
   q(s, "#label-undo").disabled = !s.session.canUndo();
   q(s, "#label-redo").disabled = !s.session.canRedo();
-  const guess = image && !item && s.openSuggestion?.image_id === image.id && !hiddenHeld(s, image) ? s.openSuggestion : null;
+  const guess = image && !labeled && s.openSuggestion?.image_id === image.id && !hiddenHeld(s, image) ? s.openSuggestion : null;
   const guessed = guess && guess.level !== DONT_KNOW ? (s.byId.get(guess.class_id) ?? null) : null;
   if (guess) {
     s.outline.show(guess.level);
@@ -134,9 +145,9 @@ export function paintCurrent(s) {
     return;
   }
   let how = "";
-  const cached = item ? s.session.cached(image.id) : null;
-  const source = item ? (image.label.source ?? cached?.source ?? "human") : null;
-  if (item) {
+  const cached = labeled ? s.session.cached(image.id) : null;
+  const source = labeled ? (image.label.source ?? cached?.source ?? "human") : null;
+  if (labeled) {
     const said = source === "human" && cached?.via === "import" ? "imported" : source;  // a mapping a person chose
     how = [t(`ui.label.source.${said}`), cached?.via === "batch" ? t("ui.label.source.batch") : null, cached?.at ? formatDate(cached.at) : null].filter(Boolean).join(" · ");
   }
@@ -166,7 +177,7 @@ export function paintCurrent(s) {
         }
       : null,
   });
-  if (!item) {
+  if (!labeled) {
     // the sentence "no label yet" is dropped next to a suggestion: the chip and the answers already say it, and the
     // room goes to the chip and the note of the rejected classes
     const held = heldPieces(s, image, guess);
@@ -180,9 +191,21 @@ export function paintCurrent(s) {
   }
   holder.replaceChildren(
     el("span", { class: "current-state", text: t("ui.label.current.is") }),
-    personChip(item, { source, via: cached?.via ?? null, extra: "current-chip" }),
+    ...(s.multi ? setChips(s, image, source) : [personChip(item, { source, via: cached?.via ?? null, extra: "current-chip" })]),
     el("span", { class: "muted current-how", text: how }),
   );
+}
+
+/**
+ * Build the chips of every class of an image with several classes per image ("None of these" for none).
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image on screen.
+ * @param {string} source - how the classes were set.
+ * @returns {HTMLElement[]} the chips.
+ */
+function setChips(s, image, source) {
+  const items = (setOf(image) ?? []).map((id) => s.byId.get(id)).filter(Boolean);
+  return items.length === 0 ? [noneChip("current-chip")] : items.map((item) => personChip(item, { source, extra: "current-chip" }));
 }
 
 /**
@@ -193,11 +216,41 @@ export function paintCurrent(s) {
  * @returns {HTMLElement} the chip.
  */
 function strip(s, guess, guessed) {
-  const chip = suggestionChip(guessed, guess.level, "", rejectedItems(s, guess), s.project.type === ANOMALY);
-  if (rejectedItems(s, guess).length > 0) {
+  const several = s.multi && Array.isArray(guess.classes);
+  const shown = several ? setItems(s, guess) : [guessed];
+  const chip = suggestionChip(shown[0], guess.level, "", rejectedItems(s, guess), s.project.type === ANOMALY);
+  if (several) {
+    showSet(chip, shown, guess.level);
+  } else if (rejectedItems(s, guess).length > 0) {
     chip.setAttribute("aria-describedby", "label-suggest-note");
   }
   return chip;
+}
+
+/**
+ * Give the classes of a suggestion with several classes per image, or a "None of these" stand-in when it has none.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} guess - the suggestion on screen, with `classes` (`[{class_id, score}]`).
+ * @returns {Array<Object>} the classes to show, each with `name` and `color`.
+ */
+function setItems(s, guess) {
+  const items = guess.classes.map((row) => s.byId.get(row.class_id)).filter(Boolean);
+  return items.length > 0 ? items : [{ name: t("ui.label.none_of_these"), color: NONE_SWATCH }];
+}
+
+/**
+ * Turn the chip of a suggestion into the chip of a set: one level, the swatch and name of every class.
+ * @param {HTMLElement} chip - the chip built for the first class.
+ * @param {Array<Object>} shown - the classes of the set.
+ * @param {string} level - the level of the suggestion.
+ */
+function showSet(chip, shown, level) {
+  const names = shown.map((item) => item.name).join(", ");
+  chip.querySelector(".suggest-name").before(...shown.slice(1).map((item) => classSwatch(item)));
+  chip.querySelector(".suggest-name").textContent = names;
+  const said = suggestionText({ name: names }, level);
+  chip.title = said;
+  chip.setAttribute("aria-label", said);
 }
 
 /**

@@ -13,6 +13,7 @@ import { DONT_KNOW } from "../provenance-chip.js";
 import { bringBack, checkChanged, confirmCheck, isChecking, undoConfirm } from "../label-check.js";
 import { reviewSegment } from "../review-scope.js";
 import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js";
+import { acceptSet, commitSet, setRedrawn, takeSet, toggleClass } from "./label-multi.js";
 import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
 import { batchUndone, refreshSummary, scheduleSummary, shiftReview } from "./label-review.js";
 import { q } from "./label-state.js";
@@ -58,12 +59,15 @@ export function suggestionLoading(s) {
 }
 
 /**
- * Accept the suggestion on screen as it is: it becomes a label, `confirmed`, and the next image opens. While the
- * suggestion is still being read nothing is accepted (the person has not seen it) and a toast says to wait.
+ * Accept the suggestion on screen as it is: it becomes a label, `confirmed`, and the next image opens (with several
+ * classes per image, the image gets every class it suggests). While the suggestion is still being read nothing is
+ * accepted (the person has not seen it) and a toast says to wait.
  * @param {Object} s - the state of the editor.
  */
 export function accept(s) {
-  if (canAccept(s)) {
+  if (canAccept(s) && s.multi) {
+    acceptSet(s);
+  } else if (canAccept(s)) {
     answer(s, s.queue.current(), "accept", s.openSuggestion.class_id);
   } else if (suggestionLoading(s)) {
     showToast(t("ui.review.wait_suggestion"), { plain: true, group: "answer" });
@@ -324,6 +328,10 @@ export function assign(s, item, how = "click") {
   if (!image) {
     return;
   }
+  if (s.multi) {
+    toggleClass(s, item, how);  // several classes per image: the class is added or taken out
+    return;
+  }
   s.recent = pushRecent(s.project.id, item.id);
   s.picker.setRecent(s.recent);
   if (image.label?.class_id === item.id) {
@@ -406,6 +414,9 @@ function warnChanged(s, image, from, to) {
  * @returns {boolean} true when it changed.
  */
 export function takeLabel(s, image, info) {
+  if (s.multi) {
+    return takeSet(s, image, info);
+  }
   const shown = image.label?.class_id ?? null;
   if (info.classId === shown) {
     return false;
@@ -423,7 +434,9 @@ export function takeLabel(s, image, info) {
  */
 export function clearLabel(s) {
   const image = s.queue.current();
-  if (image?.label) {
+  if (image?.label && s.multi) {
+    commitSet(s, image, null, null);
+  } else if (image?.label) {
     commit(s, image, null, false);
   }
 }
@@ -447,6 +460,11 @@ export async function undo(s) {
   }
   if (outcome.check) {
     await undoConfirm(s, outcome.check);
+    return;
+  }
+  if (outcome.status === "ok" && outcome.classes !== undefined) {
+    setRedrawn(s, outcome, true);
+    showToast(t("ui.label.undo.done"), { kind: "ok" });
     return;
   }
   if (outcome.status === "ok" && outcome.review) {
@@ -500,7 +518,10 @@ export async function redo(s) {
     showToast(t("ui.boxes.redo_nothing"));
     return;
   }
-  if (outcome.status === "ok") {
+  if (outcome.status === "ok" && outcome.classes !== undefined) {
+    setRedrawn(s, outcome, false);
+    showToast(t("ui.boxes.redo_done"), { kind: "ok" });
+  } else if (outcome.status === "ok") {
     redone(s, outcome);
     showToast(t("ui.boxes.redo_done"), { kind: "ok" });
   } else if (outcome.status === "conflict") {

@@ -1,0 +1,1 @@
+- Label: multi-label projects toggle classes with a click or their number key, mark an image as None of these (Shift + 0), accept the whole suggested set, and show every class on the Data grid tiles and the lightbox.
