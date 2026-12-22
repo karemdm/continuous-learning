@@ -55,10 +55,16 @@ class ImageLabelOut(BaseModel):
 
 
 class ImageReferenceOut(BaseModel):
-    """The reference label of an image: it has one; ``class_id`` only when the request asked to see it."""
+    """The reference label of an image: it has one; ``class_id`` only when the request asked to see it.
+
+    ``classes`` (shown with ``class_id``) holds the classes of the reference: every class of the image in a
+    project with several classes per image (``class_id`` is then ``boxes``), the classes of the objects for
+    boxes, polygons and masks.
+    """
 
     class_id: str | None
     seen: bool
+    classes: list[str] = []
 
 
 class ImageSuggestionOut(BaseModel):

@@ -269,6 +269,7 @@ def test_the_review_list_and_counts_follow_suggestions_scope_and_the_reference_r
     assert everything[3]["suggestion"] is None and everything[3]["reference"] == {
         "class_id": None,
         "seen": False,
+        "classes": [],
     }
     shown = client.get(f"/api/projects/{pid}/images", params={"include_reference": True}).json()["items"]
     assert shown[3]["suggestion"] == {

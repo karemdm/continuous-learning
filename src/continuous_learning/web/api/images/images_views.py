@@ -57,7 +57,11 @@ def image_out(
         )
     reference = None
     if entry is not None and entry.reference is not None:
-        reference = ImageReferenceOut(class_id=entry.reference if show_reference else None, seen=entry.seen)
+        reference = ImageReferenceOut(
+            class_id=entry.reference if show_reference else None,
+            seen=entry.seen,
+            classes=list(entry.reference_classes) if show_reference else [],
+        )
     suggestion = None
     if entry is not None and shows_suggestion(entry):
         suggestion = ImageSuggestionOut(

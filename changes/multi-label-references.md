@@ -1,0 +1,1 @@
+- Images with several classes can be kept to measure and turned back into examples with all their classes, and the share kept to measure is drawn for the rarest class of each image.

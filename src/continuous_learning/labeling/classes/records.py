@@ -97,6 +97,8 @@ class ReferenceLabel:
         source: where it came from; always ``import`` for now.
         objects: the boxes the dataset gave the image (annotation types of boxes only).
         complete: True when the dataset says that every object of the image is among them (boxes only).
+        image_classes: the classes of the image in a project with several classes per image (empty for
+            "none of these"), else None.
     """
 
     class_id: str
@@ -106,13 +108,14 @@ class ReferenceLabel:
     source: str = REFERENCE_SOURCE
     objects: tuple[JsonObject, ...] = ()
     complete: bool = False
+    image_classes: tuple[str, ...] | None = None
 
     @property
     def marker(self) -> str:
         """Give what the index keeps of the reference.
 
         Returns:
-            The class id, or ``BOX_REFERENCE`` for the reference of boxes.
+            The class id, or ``BOX_REFERENCE`` for the reference of boxes or of several classes.
         """
         return self.class_id or BOX_REFERENCE
 
@@ -121,16 +124,30 @@ class ReferenceLabel:
         """Give the classes of the objects of the reference (what the summary counts per class).
 
         Returns:
-            Each class id once, in the order it first appears; empty for a reference with a class.
+            Each class id once, in the order it first appears (the classes of the image when it has several);
+            empty for a reference with a class.
         """
+        if self.image_classes is not None:
+            return self.image_classes
         return tuple(dict.fromkeys(str(item.get("class")) for item in self.objects))
+
+    @property
+    def class_ids(self) -> tuple[str, ...]:
+        """Give the classes of the image the reference holds (for the class of the whole image).
+
+        Returns:
+            Its classes when it has several, else its class alone (nothing for the reference of objects).
+        """
+        if self.image_classes is not None:
+            return self.image_classes
+        return (self.class_id,) if self.class_id else ()
 
     def to_json(self) -> JsonObject:
         """Turn the reference into its JSON shape.
 
         Returns:
             The JSON object (``class`` only for a class, ``objects`` and ``complete`` only for boxes,
-            ``seen_at`` only when set).
+            ``seen_at`` only when set, ``classes`` only in a project with several classes per image).
         """
         data: JsonObject = {"source": self.source, "at": self.at, "via": self.via}
         if self.class_id:
@@ -141,6 +158,8 @@ class ReferenceLabel:
             data["complete"] = True
         if self.seen_at is not None:
             data["seen_at"] = self.seen_at
+        if self.image_classes is not None:
+            data["classes"] = list(self.image_classes)
         return data
 
     @classmethod
@@ -154,6 +173,7 @@ class ReferenceLabel:
             The reference.
         """
         seen = data.get("seen_at")
+        several = data.get("classes")
         return cls(
             str(data.get("class", "")),
             str(data["at"]),
@@ -162,6 +182,7 @@ class ReferenceLabel:
             str(data["source"]),
             tuple(dict(item) for item in data.get("objects", [])),
             bool(data.get("complete", False)),
+            None if several is None else tuple(str(item) for item in several),
         )
 
 

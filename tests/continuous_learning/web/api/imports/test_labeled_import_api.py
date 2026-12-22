@@ -444,7 +444,7 @@ def test_the_list_filters_by_role_and_shows_the_reference_class_only_when_asked(
         "unlabeled": 0,
     }
     blind = roles["reference"]["items"][0]
-    assert blind["label"] is None and blind["reference"] == {"class_id": None, "seen": False}
+    assert blind["label"] is None and blind["reference"] == {"class_id": None, "seen": False, "classes": []}
     shown = client.get(url, params={"role": "reference", "show_reference": True}).json()["items"]
     assert {item["reference"]["class_id"] for item in shown} == {"c001", "c002"}
     assert all(item["reference"] is None for item in roles["support"]["items"])
