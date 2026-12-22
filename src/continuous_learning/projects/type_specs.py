@@ -52,3 +52,15 @@ def type_spec(annotation_type: str) -> TypeSpec:
         Its traits; :data:`UNKNOWN_SPEC` for a type this version does not know.
     """
     return TYPE_SPECS.get(annotation_type, UNKNOWN_SPEC)
+
+
+def types_with_label(label: LabelKind) -> frozenset[str]:
+    """List the known annotation types whose label has a shape.
+
+    Args:
+        label: ``class``, ``boxes`` or ``shapes``.
+
+    Returns:
+        The annotation type ids.
+    """
+    return frozenset(kind for kind, spec in TYPE_SPECS.items() if spec.label == label)
