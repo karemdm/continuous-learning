@@ -33,7 +33,7 @@ from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS
 from continuous_learning.ml.versions.models import has_version
 from continuous_learning.ml.versions.versions import suggesting_version
 from continuous_learning.projects.project_models import CLASSIFICATION
-from continuous_learning.web.api.deps import LabelsDep, TasksDep
+from continuous_learning.web.api.deps import LabelsDep, MarksDep, TasksDep
 from continuous_learning.web.api.labels.labels_schemas import (
     BoxesSet,
     BulkOut,
@@ -49,6 +49,7 @@ from continuous_learning.web.api.labels.labels_schemas import (
     SummaryOut,
 )
 from continuous_learning.web.api.labels.labels_views import bulk_out, label_out, summary_out
+from continuous_learning.web.api.labels.own_checks import check_own_label
 from continuous_learning.web.api.models.auto_learn_state import AfterLabelWrite
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
@@ -295,7 +296,7 @@ def get_type_label(project_id: str, annotation_type: str, image_id: str, labels:
 
 @router.put(TYPE_PATH + "/labels/{image_id}", dependencies=[AfterLabelWrite])
 def put_type_label(
-    project_id: str, annotation_type: str, image_id: str, body: LabelSet, labels: LabelsDep
+    project_id: str, annotation_type: str, image_id: str, body: LabelSet, labels: LabelsDep, marks: MarksDep
 ) -> LabelOut:
     """Set the class of an image in an annotation type as a person.
 
@@ -307,6 +308,7 @@ def put_type_label(
             has a suggestion of a model; ``corrected`` with the class the model guessed is stored as
             ``confirmed``).
         labels: the label store.
+        marks: the mark store (a class the person picked on the Label screen counts as checked).
 
     Returns:
         The label with its new ``rev``; 409 ``label_conflict`` carries the current label when ``rev`` is old;
@@ -322,22 +324,28 @@ def put_type_label(
             raise InvalidRequest("source")
         if suggestions[0].get("class") == body.class_id:  # the guessed class: accepted
             source = CONFIRMED
-    return label_out(
-        labels.set_class(
-            project_id,
-            image_id,
-            body.class_id,
-            body.rev,
-            source,
-            annotation_type=annotation_type,
-            how=body.via,
-        )
+    record = labels.set_class(
+        project_id,
+        image_id,
+        body.class_id,
+        body.rev,
+        source,
+        annotation_type=annotation_type,
+        how=body.via,
     )
+    if body.via is not None and source != CONFIRMED:  # picked on the Label screen, not accepted from a guess
+        check_own_label(marks, labels, project_id, annotation_type, image_id)
+    return label_out(record)
 
 
 @router.put(TYPE_PATH + "/labels/{image_id}/boxes", dependencies=[AfterLabelWrite])
 def put_type_boxes(
-    project_id: str, annotation_type: str, image_id: str, body: BoxesSet, labels: LabelsDep
+    project_id: str,
+    annotation_type: str,
+    image_id: str,
+    body: BoxesSet,
+    labels: LabelsDep,
+    marks: MarksDep,
 ) -> LabelOut:
     """Save every box of an image in an annotation type of boxes, with ``complete`` and ``absent``.
 
@@ -347,6 +355,7 @@ def put_type_boxes(
         image_id: the image id.
         body: the boxes after the edit, ``complete``, ``absent`` and the ``rev`` the client saw.
         labels: the label store.
+        marks: the mark store (marking the image complete counts as checking its label).
 
     Returns:
         The label with its new ``rev`` (the same when nothing changed); 409 ``label_conflict`` carries the
@@ -357,17 +366,19 @@ def put_type_boxes(
         BoxInput(item.id, item.class_id, item.bbox, item.source, flags=item.flag_names())
         for item in body.boxes
     ]
-    return label_out(
-        labels.set_boxes(
-            project_id,
-            image_id,
-            boxes,
-            body.rev,
-            complete=body.complete,
-            absent=body.absent,
-            annotation_type=annotation_type,
-        )
+    was_complete = labels.get(project_id, image_id, annotation_type=annotation_type).complete
+    record = labels.set_boxes(
+        project_id,
+        image_id,
+        boxes,
+        body.rev,
+        complete=body.complete,
+        absent=body.absent,
+        annotation_type=annotation_type,
     )
+    if body.complete and not was_complete:
+        check_own_label(marks, labels, project_id, annotation_type, image_id)
+    return label_out(record)
 
 
 @router.delete(TYPE_PATH + "/labels/{image_id}", dependencies=[AfterLabelWrite])
