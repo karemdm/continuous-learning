@@ -13,7 +13,7 @@ action on a selection they have seen.
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.curation.review_queue import read_queue, write_queue
@@ -54,6 +54,37 @@ class ReviewIn(Strict):
 
     ids: list[str] = Field(max_length=REMOVE_MAX)
     annotation_type: str | None = Field(default=None, alias="type")
+
+
+class ReviewQueuedOut(BaseModel):
+    """Answer of ``POST .../curation/review``: the size of the queue and the ids left out."""
+
+    queued: int
+    skipped: list[str]
+
+
+class ReviewIdsOut(BaseModel):
+    """Answer of ``GET`` and ``DELETE .../curation/review``: the queued images still pending."""
+
+    ids: list[str]
+
+
+class RoleFailureOut(BaseModel):
+    """An image whose role could not change, and why."""
+
+    id: str
+    reason: str
+
+
+class RoleOut(BaseModel):
+    """Answer of ``POST .../curation/role`` (``failed`` only once the change was applied)."""
+
+    applied: bool
+    role: str
+    changes: int
+    versions: list[int]
+    leaving_measure: int
+    failed: list[RoleFailureOut] | None = None
 
 
 class RoleIn(Strict):
@@ -106,7 +137,7 @@ def read_selection(
 
 
 @router.post("/projects/{project_id}/curation/review")
-def send_to_review(project_id: str, body: ReviewIn, images: ImagesDep, labels: LabelsDep) -> JsonObject:
+def send_to_review(project_id: str, body: ReviewIn, images: ImagesDep, labels: LabelsDep) -> ReviewQueuedOut:
     """Send images to the review queue: the ones that wait for an answer to a suggestion.
 
     Args:
@@ -126,7 +157,7 @@ def send_to_review(project_id: str, body: ReviewIn, images: ImagesDep, labels: L
     queue = [item.id for item, _ in pending]
     write_queue(images.projects.path_of(project_id), queue)
     queued = set(queue)
-    return {"queued": len(queue), "skipped": [item for item in wanted if item not in queued]}
+    return ReviewQueuedOut(queued=len(queue), skipped=[item for item in wanted if item not in queued])
 
 
 @router.get("/projects/{project_id}/curation/review")
@@ -135,7 +166,7 @@ def read_review(
     images: ImagesDep,
     labels: LabelsDep,
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
-) -> JsonObject:
+) -> ReviewIdsOut:
     """Give the part of the review queue that still waits for an answer.
 
     Args:
@@ -152,11 +183,11 @@ def read_review(
     _, pending = labels.list_images(
         project_id, "all", 0, max(1, len(queued)), annotation_type=kind, only=queued, suggested=True
     )
-    return {"ids": [item.id for item, _ in pending]}
+    return ReviewIdsOut(ids=[item.id for item, _ in pending])
 
 
 @router.delete("/projects/{project_id}/curation/review")
-def clear_review(project_id: str, images: ImagesDep) -> JsonObject:
+def clear_review(project_id: str, images: ImagesDep) -> ReviewIdsOut:
     """Empty the review queue.
 
     Args:
@@ -168,11 +199,11 @@ def clear_review(project_id: str, images: ImagesDep) -> JsonObject:
     """
     images.projects.get(project_id)
     write_queue(images.projects.path_of(project_id), [])
-    return {"ids": []}
+    return ReviewIdsOut(ids=[])
 
 
-@router.post("/projects/{project_id}/curation/role")
-def switch_role(project_id: str, body: RoleIn, images: ImagesDep, labels: LabelsDep) -> JsonObject:
+@router.post("/projects/{project_id}/curation/role", response_model_exclude_none=True)
+def switch_role(project_id: str, body: RoleIn, images: ImagesDep, labels: LabelsDep) -> RoleOut:
     """Keep images to measure (``measure``) or teach with them (``teach``): the role of an image switches.
 
     Without ``confirm`` nothing changes and the answer says what would. With it the labels move (a taught
@@ -198,8 +229,10 @@ def switch_role(project_id: str, body: RoleIn, images: ImagesDep, labels: Labels
     teaching = labels.labeled_ids(project_id, kind) - measure  # only a labeled image can be kept to measure
     changing = [item for item in wanted if (item in (measure if body.role == "teach" else teaching))]
     versions = [int(card["number"]) for card in list_cards(folder, kind)]
-    answer: JsonObject = {"applied": False, "role": body.role, "changes": len(changing), "versions": versions}
-    answer["leaving_measure"] = len(changing) if body.role == "teach" else 0
+    leaving = len(changing) if body.role == "teach" else 0
+    answer = RoleOut(
+        applied=False, role=body.role, changes=len(changing), versions=versions, leaving_measure=leaving
+    )
     if not body.confirm or not changing:
         return answer
     if body.role == "measure":
@@ -208,9 +241,5 @@ def switch_role(project_id: str, body: RoleIn, images: ImagesDep, labels: Labels
         report = labels.promote_reference(project_id, changing, annotation_type=kind)
     if report.updated:
         record_role_change(folder)
-    answer.update(
-        applied=True,
-        changes=len(report.updated),
-        failed=[{"id": item.image_id, "reason": item.code} for item in report.failed],
-    )
-    return answer
+    failed = [RoleFailureOut(id=item.image_id, reason=item.code) for item in report.failed]
+    return answer.model_copy(update={"applied": True, "changes": len(report.updated), "failed": failed})
