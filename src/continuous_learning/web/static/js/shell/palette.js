@@ -14,6 +14,7 @@
 
 import { api, quietly } from "./api.js";
 import { currentProject } from "./current-project.js";
+import { Debounce } from "./debounce.js";
 import { openDialog } from "./dialog.js";
 import { el } from "./dom.js";
 import { listCommands } from "./hotkeys.js";
@@ -127,11 +128,26 @@ function draw(p) {
 }
 
 /**
- * Look for images by file name a moment after the person stopped typing (an answer that arrives late is dropped).
+ * Read the images whose name has a text and show them, unless the person typed on (an answer that arrives late is
+ * dropped).
+ * @param {Object} p - the state of the palette (see `showPalette`).
+ * @param {string} text - the text looked for.
+ */
+async function fetchImages(p, text) {
+  const path = `/api/projects/${p.projectId}/images?limit=${IMAGE_COUNT}&q=${encodeURIComponent(text)}`;
+  const answer = await quietly(api(path, { quiet: true }));
+  if (p.dialog.element.isConnected && p.input.value.trim() === text) {
+    p.images = (answer?.items ?? []).map((item) => ({ id: item.id, name: item.name }));
+    draw(p);
+  }
+}
+
+/**
+ * Look for images by file name a moment after the person stopped typing.
  * @param {Object} p - the state of the palette (see `showPalette`).
  */
 function searchImages(p) {
-  window.clearTimeout(p.timer);
+  p.later.cancel();
   const text = p.input.value.trim();
   if (p.projectId === null || text.length < IMAGE_MIN) {
     if (p.images.length > 0) {
@@ -140,14 +156,7 @@ function searchImages(p) {
     }
     return;
   }
-  p.timer = window.setTimeout(async () => {
-    const path = `/api/projects/${p.projectId}/images?limit=${IMAGE_COUNT}&q=${encodeURIComponent(text)}`;
-    const answer = await quietly(api(path, { quiet: true }));
-    if (p.dialog.element.isConnected && p.input.value.trim() === text) {
-      p.images = (answer?.items ?? []).map((item) => ({ id: item.id, name: item.name }));
-      draw(p);
-    }
-  }, IMAGE_WAIT_MS);
+  p.later.run(text);
 }
 
 /**
@@ -237,7 +246,8 @@ export function showPalette({ go = openAddress } = {}) {
   dialog.element.classList.add("dialog-palette");
   dialog.element.querySelector(".dialog-head .btn")?.remove();  // Esc and a click outside close it
   const projectId = currentProject()?.id ?? null;
-  const p = { prefix, go, input, list, status, dialog, projectId, projects: [], classes: [], images: [], timer: 0, shown: [], active: 0 };
+  const p = { prefix, go, input, list, status, dialog, projectId, projects: [], classes: [], images: [], shown: [], active: 0 };
+  p.later = new Debounce((text) => fetchImages(p, text), IMAGE_WAIT_MS);
   input.addEventListener("input", () => {
     draw(p);
     searchImages(p);

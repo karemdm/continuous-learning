@@ -6,7 +6,7 @@
 import { formatNumber } from "../../shell/format.js";
 import { isTypingTarget, registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
-import { keyIs, keyMatch, pageKey } from "../../shell/key-catalog.js";
+import { KEY_CAPS, keyIs, keyMatch, pageKey } from "../../shell/key-catalog.js";
 import { enterAction } from "../box-keys.js";
 import { isFull, toggleFull } from "../label-fullscreen.js";
 import { confirmCheck, isChecking } from "../label-check.js";
@@ -199,9 +199,9 @@ export function enter(s) {
  */
 export function drawingKeys(s) {
   return [
-    { match: (event) => isEnter(event) && !event.shiftKey && s.editor.drawing(), label: "Enter", description: () => t("ui.shapes.keys.close"), handler: () => s.editor.closeDraft() },
+    { match: (event) => isEnter(event) && !event.shiftKey && s.editor.drawing(), label: KEY_CAPS.enter, description: () => t("ui.shapes.keys.close"), handler: () => s.editor.closeDraft() },
     { ...keyMatch("box.draw_remove_last", () => s.editor.drawing()), description: () => t("ui.shapes.keys.remove_last"), handler: () => s.editor.removeLastPoint() },
-    { match: (event) => isEnter(event) && !event.shiftKey && !s.editor.drawing() && s.editor.pickedPoints() === 1 && !s.review.active(), label: "Enter", description: () => t("ui.shapes.keys.insert"), handler: () => insertPoint(s) },
+    { match: (event) => isEnter(event) && !event.shiftKey && !s.editor.drawing() && s.editor.pickedPoints() === 1 && !s.review.active(), label: KEY_CAPS.enter, description: () => t("ui.shapes.keys.insert"), handler: () => insertPoint(s) },
   ];
 }
 
@@ -216,7 +216,7 @@ export function segmentKeys(s) {
   return [
     { ...pageKey("box.sam"), group: "tools", description: () => t("ui.sam.keys.tool"),
       handler: () => setTool(s, "segment") },
-    { match: (event) => isEnter(event) && !event.shiftKey && sam.hasCandidates() && !isTypingTarget(event.target), label: "Enter", description: () => t("ui.sam.keys.accept"), handler: () => sam.accept() },
+    { match: (event) => isEnter(event) && !event.shiftKey && sam.hasCandidates() && !isTypingTarget(event.target), label: KEY_CAPS.enter, description: () => t("ui.sam.keys.accept"), handler: () => sam.accept() },
     { ...keyMatch("box.sam_remove_last", () => sam.busy()), description: () => t("ui.sam.keys.remove_last"), handler: () => sam.removeLast() },
     { ...keyMatch("box.candidates", () => sam.active()), description: () => t("ui.sam.keys.candidates"), handler: (event) => sam.walk(event.code === "Period" ? 1 : -1) },
     // the mouse ways of click-to-segment, listed so the keys dialog tells the whole tool
@@ -241,7 +241,7 @@ export function brushKeys(s) {
     // by the character typed: on a Brazilian keyboard `[` and `]` are not where the US keys are
     { ...keyMatch("box.brush_size", () => brush.active()), description: () => t("ui.brush.keys.size"), handler: (event) => brush.resize(event.key === "]" || event.key === "}", event.shiftKey) },
     { ...pageKey("box.holes"), description: () => t("ui.brush.keys.holes"), handler: () => brush.fillHoles() },
-    { match: (event) => isEnter(event) && !event.shiftKey && brush.active() && onImage(s, event.target), label: "Enter", description: () => t("ui.brush.keys.pen"), handler: () => brush.penToggle() },
+    { match: (event) => isEnter(event) && !event.shiftKey && brush.active() && onImage(s, event.target), label: KEY_CAPS.enter, description: () => t("ui.brush.keys.pen"), handler: () => brush.penToggle() },
     { ...keyMatch("box.move", (event) => !event.ctrlKey && brush.active() && onImage(s, event.target)), description: () => t("ui.brush.keys.move"), handler: (event) => movePen(s, event) },
   ];
 }
@@ -354,7 +354,7 @@ export function registerKeys(s) {
         { ...pageKey("label.search"), description: () => t("ui.label.keys.search"), handler: () => s.picker.focusSearch() },
       ]),
       ...inGroup(shapes, [
-        { match: (event) => isEnter(event) && !event.shiftKey && enter(s) === "add", label: "Enter", description: () => s.say("ui.boxes.keys.add"), handler: () => s.editor.addAtCentre(visible(s)) },
+        { match: (event) => isEnter(event) && !event.shiftKey && enter(s) === "add", label: KEY_CAPS.enter, description: () => s.say("ui.boxes.keys.add"), handler: () => s.editor.addAtCentre(visible(s)) },
         { ...keyMatch("box.nudge", (event) => !event.ctrlKey && (s.editor.selectedIds().length > 0 || s.review.editing())), description: () => s.say("ui.boxes.keys.nudge"), handler: (event) => nudgeKey(s, event) },
         ...(s.shaped ? [] : [{ ...keyMatch("box.resize", () => !s.shaped && (s.editor.selected() !== null || s.review.editing())), description: () => s.say("ui.boxes.keys.resize"), handler: (event) => resizeKey(s, event) }]),
       ]),
@@ -365,7 +365,7 @@ export function registerKeys(s) {
         { ...pageKey("label.last"), description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
       ]),
       ...inGroup(shapes, [
-        { match: (event) => event.code === "Tab" && canWalk(s, event), label: "Tab", description: () => s.say("ui.boxes.keys.walk"), handler: (event) => walkKey(s, event) },
+        { match: (event) => event.code === "Tab" && canWalk(s, event), label: KEY_CAPS.tab, description: () => s.say("ui.boxes.keys.walk"), handler: (event) => walkKey(s, event) },
         { ...pageKey("box.delete"), description: () => s.say("ui.boxes.keys.delete"), handler: () => deleteSelection(s) },
         ...selectionKeys(s),
       ]),
@@ -373,7 +373,7 @@ export function registerKeys(s) {
         { ...pageKey("label.undo"), description: () => t("ui.label.keys.undo"), handler: () => travel(s, true) },
         { ...pageKey("box.redo"), description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
         { ...pageKey("box.redo_y"), description: () => s.say("ui.boxes.keys.redo"), handler: () => travel(s, false) },
-        { codes: ["Escape"], label: "Esc", description: () => s.say("ui.boxes.keys.escape"), handler: () => escapeKey(s) },
+        { codes: ["Escape"], label: KEY_CAPS.escape, description: () => s.say("ui.boxes.keys.escape"), handler: () => escapeKey(s) },
       ]),
       ...inGroup("images", [
         { ...keyMatch("label.confirm", () => isChecking(s)), description: () => s.say("ui.boxes.keys.confirm"), handler: () => confirmCheck(s) },
@@ -393,7 +393,7 @@ export function registerKeys(s) {
         { ...pageKey("box.not_here"), description: () => s.say("ui.boxes.keys.not_here"), handler: () => toggleAbsent(s, s.currentId) },
       ]),
       ...inGroup("images", [
-        { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: "Ctrl / ⌘ + Enter", description: () => s.say("ui.boxes.keys.complete"), handler: () => toggleComplete(s, true) },
+        { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: KEY_CAPS.complete, description: () => s.say("ui.boxes.keys.complete"), handler: () => toggleComplete(s, true) },
         { ...pageKey("box.type"), description: () => s.say("ui.boxes.keys.type"), handler: () => nextType(s) },
       ]),
       ...inGroup("view", [

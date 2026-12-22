@@ -14,6 +14,7 @@
  */
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { Debounce } from "../shell/debounce.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -115,7 +116,8 @@ function imageKey(key, images) {
 function createState(options) {
   const id = `auto-${Math.random().toString(36).slice(2, 8)}`;
   // editing: true from the first change until its save ended, so the server does not overwrite the draft
-  const s = { images: false, normal: false, ...options, auto: null, timer: null, announced: "", editing: false };
+  const s = { images: false, normal: false, ...options, auto: null, announced: "", editing: false };
+  s.later = new Debounce(() => save(s), DELAY);
   s.title = el("span", { class: "auto-title", id: `${id}-title` });
   s.help = el("div", { class: "auto-help", id: `${id}-help`, role: "dialog", hidden: true });
   s.tip = el("button", { type: "button", class: "auto-info", "aria-haspopup": "dialog", "aria-controls": s.help.id }, icon("info"));
@@ -239,7 +241,7 @@ function step(s, by) {
  */
 function typing(s) {
   s.editing = true;
-  window.clearTimeout(s.timer);
+  s.later.cancel();
   s.status.textContent = "";
   paint(s);
   validEvery(s);
@@ -252,13 +254,17 @@ function typing(s) {
  */
 function changed(s, now = false) {
   s.editing = true;
-  window.clearTimeout(s.timer);
+  s.later.cancel();
   s.status.textContent = "";
   paint(s);
   if (validEvery(s) === null) {
     return;
   }
-  s.timer = window.setTimeout(() => save(s), now ? 0 : DELAY);
+  if (now) {
+    save(s);
+  } else {
+    s.later.run();
+  }
 }
 
 /**
@@ -325,7 +331,7 @@ function keepEscape(s, event) {
  * @param {Object} s - the state of the row.
  */
 function revert(s) {
-  window.clearTimeout(s.timer);
+  s.later.cancel();
   s.editing = false;
   s.input.value = String(s.auto?.every ?? DEFAULT_EVERY);
   s.toggle.setAttribute("aria-checked", s.auto?.enabled ? "true" : "false");

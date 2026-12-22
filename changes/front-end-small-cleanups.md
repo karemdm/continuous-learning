@@ -1,0 +1,1 @@
+- Small cleanups of the front end: the key caps of Enter, Tab, Esc and Ctrl / Cmd + Enter come from the key catalog, the dock of the acceptance buttons is shared by the box and shape bars, the Palette and the auto-learn row use the shared Debounce, and the placeholder of the class search is shorter so it fits the narrow Label panel.

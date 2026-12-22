@@ -20,7 +20,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { buildEnds, paintEnds, returnFocus } from "./review/review-levels.js";
+import { buildEnds, dock, paintEnds, returnFocus } from "./review/review-levels.js";
 
 /** The levels a suggested box can have. */
 const BOX_LEVELS = ["likely", "uncertain"];
@@ -202,16 +202,6 @@ function onAskKey(s, event) {
   if (event.key === "Escape") {
     event.stopPropagation();
     closeAsk(s, true);
-  }
-}
-
-/**
- * Bring the two buttons of acceptance back to the bar (the strip of the image has no room for them).
- * @param {Object} s - the state of the bar.
- */
-function dock(s) {
-  if (s.actions.parentElement !== s.foot) {
-    s.foot.append(s.actions);
   }
 }
 

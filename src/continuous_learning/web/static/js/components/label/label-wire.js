@@ -5,7 +5,7 @@
 
 import { registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
-import { keyMatch, pageKey } from "../../shell/key-catalog.js";
+import { KEY_CAPS, keyMatch, pageKey } from "../../shell/key-catalog.js";
 import { writeSetting } from "../../shell/store.js";
 import { anchorToasts } from "../../shell/toast.js";
 import { flagKey } from "../label-flags.js";
@@ -68,7 +68,7 @@ export function registerKeys(s) {
       { ...pageKey("label.zoom_in"), description: () => t("ui.label.keys.zoom_in"), handler: () => s.canvas.zoomBy(1) },
       { ...pageKey("label.zoom_out"), description: () => t("ui.label.keys.zoom_out"), handler: () => s.canvas.zoomBy(-1) },
       { ...pageKey("label.fit"), description: () => t("ui.label.keys.fit"), handler: () => s.canvas.fit() },
-      { match: (event) => event.key === "Enter" && !event.shiftKey && (canAccept(s) || suggestionLoading(s)) && !event.target.closest?.("button, a, summary"), label: "Enter", description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
+      { match: (event) => event.key === "Enter" && !event.shiftKey && (canAccept(s) || suggestionLoading(s)) && !event.target.closest?.("button, a, summary"), label: KEY_CAPS.enter, description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
       { ...pageKey("label.accept"), description: () => t("ui.label.keys.accept"), handler: () => accept(s) },
       // X answers a suggestion wherever one is on screen, so it never falls into the class search
       { ...keyMatch("label.reject", () => s.filter.kind === "review" || hasSuggestion(s)), description: () => t("ui.review.keys.reject"), handler: () => reject(s) },
