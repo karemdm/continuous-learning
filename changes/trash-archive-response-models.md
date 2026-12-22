@@ -1,0 +1,1 @@
+- The routes of the trash of projects and the weights preview of a project archive describe their answers in the API schema.

@@ -7,8 +7,8 @@ for good, with the store files no project lists any more. Emptying the whole tra
 """
 
 from fastapi import APIRouter, Request, Response, status
+from pydantic import BaseModel
 
-from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core import project_trash
 from continuous_learning.web.api.deps import ImagesDep, SchedulerDep, workspace_root
 from continuous_learning.web.api.projects.projects_api import Strict
@@ -22,8 +22,30 @@ class RestoreIn(Strict):
     name: str | None = None
 
 
+class TrashedOut(BaseModel):
+    """A deleted project in the trash: the copy, the id it had, its name and when it was deleted (UTC)."""
+
+    id: str
+    project_id: str
+    name: str
+    deleted_at: str
+
+
+class TrashOut(BaseModel):
+    """Answer of ``GET /api/trash``: the deleted projects, the last deleted first."""
+
+    projects: list[TrashedOut]
+
+
+class RestoredOut(BaseModel):
+    """Answer of ``POST /api/trash/{copy_id}/restore``: the id and name of the project back in the list."""
+
+    id: str
+    name: str
+
+
 @router.get("")
-def list_trash(request: Request) -> JsonObject:
+def list_trash(request: Request) -> TrashOut:
     """List the deleted projects, the last deleted first.
 
     Args:
@@ -32,11 +54,12 @@ def list_trash(request: Request) -> JsonObject:
     Returns:
         ``{"projects": [{"id", "project_id", "name", "deleted_at"}]}``.
     """
-    return {"projects": [item.to_json() for item in project_trash.list_trash(workspace_root(request))]}
+    trashed = project_trash.list_trash(workspace_root(request))
+    return TrashOut(projects=[TrashedOut.model_validate(item.to_json()) for item in trashed])
 
 
 @router.post("/{copy_id}/restore")
-def restore(copy_id: str, request: Request, images: ImagesDep, body: RestoreIn | None = None) -> JsonObject:
+def restore(copy_id: str, request: Request, images: ImagesDep, body: RestoreIn | None = None) -> RestoredOut:
     """Put a deleted project back in the list, under its own id and, by default, its own name.
 
     Args:
@@ -50,7 +73,7 @@ def restore(copy_id: str, request: Request, images: ImagesDep, body: RestoreIn |
         ``name_taken``; 422 ``name_empty`` or ``name_too_long``.
     """
     name = None if body is None else body.name
-    return project_trash.restore(workspace_root(request), images, copy_id, name)
+    return RestoredOut.model_validate(project_trash.restore(workspace_root(request), images, copy_id, name))
 
 
 @router.delete("/{copy_id}", status_code=status.HTTP_204_NO_CONTENT)

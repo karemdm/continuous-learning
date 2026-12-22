@@ -10,13 +10,13 @@ of a newer format, is refused before anything is queued. Both answer 202 with th
 from pathlib import Path
 
 from fastapi import APIRouter, status
+from pydantic import BaseModel
 
 from continuous_learning.archive.jobs import submit_export, submit_import
 from continuous_learning.archive.preview import free_target, weights_preview
 from continuous_learning.archive.writer import ArchiveOptions
 from continuous_learning.core.errors_archive import ArchiveFolderNotFound
 from continuous_learning.core.errors_data import ExportFolderInsideWorkspace
-from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.system_folders import absolute_path, ensure_confirmed
 from continuous_learning.web.api.deps import FamiliesDep, ProjectsDep, SchedulerDep
 from continuous_learning.web.api.projects.projects_api import Strict
@@ -66,8 +66,29 @@ def archive_folder(typed: str, workspace_root: Path) -> Path:
     return folder
 
 
+class VersionWeightsOut(BaseModel):
+    """The weights of one version an export would add.
+
+    ``name`` is the name of its family per language (empty for a family the catalogue lacks); ``files`` are
+    the files under its weights folder; ``research_only`` is True when its licences allow research use only.
+    """
+
+    version: int
+    family: str
+    name: dict[str, str]
+    files: list[str]
+    licences: list[str]
+    research_only: bool
+
+
+class WeightsOut(BaseModel):
+    """Answer of ``GET .../archive/weights``: the versions with weights, oldest first."""
+
+    versions: list[VersionWeightsOut]
+
+
 @router.get("/projects/{project_id}/archive/weights")
-def archive_weights(project_id: str, projects: ProjectsDep, families: FamiliesDep) -> JsonObject:
+def archive_weights(project_id: str, projects: ProjectsDep, families: FamiliesDep) -> WeightsOut:
     """List the weights an export of the project would add, with their licences.
 
     Args:
@@ -79,7 +100,7 @@ def archive_weights(project_id: str, projects: ProjectsDep, families: FamiliesDe
         ``{"versions": [...]}`` (``preview.weights_preview``). 404 ``project_not_found``.
     """
     projects.get(project_id)
-    return weights_preview(projects.path_of(project_id), families)
+    return WeightsOut.model_validate(weights_preview(projects.path_of(project_id), families))
 
 
 @router.post("/projects/{project_id}/archive", status_code=status.HTTP_202_ACCEPTED)
