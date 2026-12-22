@@ -371,7 +371,11 @@ def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_w
         return { epochs, step, preparing, cancelled: built.panel.element.querySelector(".train-run [role=status]")?.textContent, toast: toastTexts().at(-1) };
         """,
     )
-    assert shown["epochs"] == [False, True, "ui.models.train.workingui.models.run.cancelui.models.run.keep_best"]
+    assert shown["epochs"] == [
+        False,
+        True,
+        "ui.models.train.workingui.models.run.cancelui.models.run.keep_best",
+    ]
     assert shown["step"][2].startswith("ui.models.run.working_step")  # a run by example names its step
     assert shown["preparing"][2].startswith("ui.models.run.preparing")
     assert (
