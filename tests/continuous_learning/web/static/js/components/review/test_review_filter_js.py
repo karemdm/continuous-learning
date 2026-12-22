@@ -8,7 +8,7 @@ from tests.continuous_learning.web.page_helpers import needs_node
 from continuous_learning.core.errors import texts
 from continuous_learning.web.pages import STATIC_DIR
 
-MODULE = ("components", "review-filter.js")
+MODULE = ("components", "review", "review-filter.js")
 
 SETUP = """
 Object.defineProperty(Element.prototype, "options", { get() { return this.querySelectorAll("option"); } });

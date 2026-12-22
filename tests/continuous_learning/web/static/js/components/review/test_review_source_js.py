@@ -2,7 +2,7 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
-MODULE = ("components", "review-source.js")
+MODULE = ("components", "review", "review-source.js")
 
 SOURCE = """
 const review = document.createElement("button");

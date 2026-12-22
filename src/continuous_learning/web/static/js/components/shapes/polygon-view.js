@@ -7,7 +7,7 @@ import { el, svg } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { fitChips } from "../chip-fit.js";
-import { shapeChip } from "../shape-chip.js";
+import { shapeChip } from "./shape-chip.js";
 import {
   CHIP_MIN_WIDTH,
   CHIP_ROOM,

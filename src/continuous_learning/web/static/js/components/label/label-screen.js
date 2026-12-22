@@ -19,7 +19,7 @@
  */
 
 import { t } from "../../shell/i18n.js";
-import { askedImage } from "../review-scope.js";
+import { askedImage } from "../review/review-scope.js";
 import { isAcceptKey, isLetter, readScope } from "./label-helpers.js";
 import {
   buildFilters,

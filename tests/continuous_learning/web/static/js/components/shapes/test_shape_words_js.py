@@ -6,7 +6,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json, re
 
 from continuous_learning.web.pages import STATIC_DIR
 
-MODULE = ("components", "shape-words.js")
+MODULE = ("components", "shapes", "shape-words.js")
 HINTS = (
     "ui.label.progress.hint",
     "ui.picker.count_hint",
@@ -68,7 +68,7 @@ def test_the_progress_the_picker_and_the_empty_list_word_their_hints_with_the_wo
         const words = mod.wordsFor(true);
         const { createLabelProgress } = await component("label/label-progress.js");
         const { createClassPicker } = await component("class-picker.js");
-        const { emptyList } = await component("review-empty.js");
+        const { emptyList } = await component("review/review-empty.js");
         const picker = createClassPicker({ classes: [{ id: "c1", name: "crack", color: "#f00" }], counts: { c1: 2 }, onPick() {}, words, hint: "ui.picker.count_hint" });
         return [createLabelProgress({ classes: [], words }).element.querySelector(".progress-text").title,
           picker.element.querySelector(".picker-count").title,
@@ -87,10 +87,10 @@ def test_the_box_screen_hands_its_words_to_the_parts_it_builds():
     # the wiring of the whole box screen, which does not run in Node
     for path, call in (
         (
-            ("components", "review-filter.js"),
+            ("components", "review", "review-filter.js"),
             's.words(s.boxes ? "ui.review.segment_hint.labeled" : "ui.review.segment_hint.labeled_image")',
         ),
-        (("components", "review-filter.js"), "s.words(`ui.status.hint.${status}`)"),
+        (("components", "review", "review-filter.js"), "s.words(`ui.status.hint.${status}`)"),
     ):
         assert call in read_static("js", *path), call
     build = read_static("js", "components", "boxes", "box-build.js")
@@ -123,7 +123,7 @@ def test_a_segmentation_type_says_shapes_where_boxes_says_boxes():
 @needs_node
 def test_the_shapes_list_words_every_box_text_with_the_words_given():
     said, shown = dom_run(
-        ("components", "shape-list.js"),
+        ("components", "shapes", "shape-list.js"),
         """
         const said = new Set();
         const words = (key) => { said.add(key); return key; };

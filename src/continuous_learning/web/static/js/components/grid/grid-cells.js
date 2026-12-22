@@ -7,7 +7,7 @@
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
-import { wordsFor } from "../shape-words.js";
+import { wordsFor } from "../shapes/shape-words.js";
 import { stateHint, stateIcon, stateOf, stateText } from "../status-mark.js";
 import { isNoneOfThese, miniSetChips, setText } from "../class-set.js";
 import { personText, suggestionChip, suggestionText } from "../provenance-chip.js";

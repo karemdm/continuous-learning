@@ -84,7 +84,7 @@ def test_label_folds_the_model_banner_into_one_line_with_details():
 def test_label_asks_for_the_folded_panel_and_the_answer_strip_sits_under_the_image_on_a_phone():
     # the options of a whole screen and the style sheet: no runtime equivalent in Node
     assert "fold: true" in read_label_screen()
-    assert "ui.review.segment_short.review" in read_static("js", "components", "review-filter.js")
+    assert "ui.review.segment_short.review" in read_static("js", "components", "review", "review-filter.js")
     css = read_label_css()
     phone = css[
         css.index("/* phones: a level chip shows its icon") : css.index(

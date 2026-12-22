@@ -1,0 +1,1 @@
+- The review and shape files in `components/` (`review-*.js`, `shape-*.js`) moved into `components/review/` and `components/shapes/` with their tests; imports follow, nothing changes in the app.

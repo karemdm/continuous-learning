@@ -8,8 +8,8 @@ import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { drawOrder } from "./box-pick.js";
 import { fitChips, keepChipsInside, tickCrowdedChips } from "../chip-fit.js";
-import { shapeChip } from "../shape-chip.js";
-import { sourceOfShape } from "../shape-words.js";
+import { shapeChip } from "../shapes/shape-chip.js";
+import { sourceOfShape } from "../shapes/shape-words.js";
 import { DENSE_BOXES_FROM, handlesFor, place } from "./box-geometry.js";
 import { CHIP_MIN_WIDTH, CHIP_ROOM, COARSE } from "./box-editor-state.js";
 

@@ -12,7 +12,7 @@ import { routeWithIds } from "../ids-chip.js";
 import { marksChosen } from "../image-flags.js";
 import { openTrain } from "../learn-train.js";
 import { startReserveShare } from "../reserve-dialog.js";
-import { readLabelSummary } from "../review-scope.js";
+import { readLabelSummary } from "../review/review-scope.js";
 import { NO_TAGS } from "../tag-filter.js";
 import { clearMarks, readCounts } from "./data-flags.js";
 import { paint } from "./data-paint.js";

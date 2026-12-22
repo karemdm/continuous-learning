@@ -6,7 +6,7 @@
  * @module components/shape-words
  */
 
-import { hasText, t } from "../shell/i18n.js";
+import { hasText, t } from "../../shell/i18n.js";
 
 const BOXES = "ui.boxes.";
 const DRAW = "ui.draw.";

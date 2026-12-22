@@ -6,9 +6,9 @@
  * @module components/review-source
  */
 
-import { el } from "../shell/dom.js";
-import { t } from "../shell/i18n.js";
-import { icon } from "../shell/icons.js";
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
+import { icon } from "../../shell/icons.js";
 import { orphanParts } from "./review-orphans.js";
 
 /**

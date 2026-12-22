@@ -11,7 +11,7 @@ from tests.continuous_learning.web.page_helpers import (
 )
 
 MODULE = ("components", "filter-bar.js")
-REVIEW_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "review-filter.js").as_uri())
+REVIEW_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "review", "review-filter.js").as_uri())
 REFERENCE_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "reference-bar.js").as_uri())
 
 BAR = """

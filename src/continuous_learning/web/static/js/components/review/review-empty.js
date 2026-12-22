@@ -6,10 +6,10 @@
  * @module components/review-empty
  */
 
-import { formatList, formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
-import { CHECK } from "../shell/image-filter.js";
-import { levelText } from "./provenance-chip.js";
+import { formatList, formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { CHECK } from "../../shell/image-filter.js";
+import { levelText } from "../provenance-chip.js";
 
 /**
  * Choose the sentence and the button of an empty list.

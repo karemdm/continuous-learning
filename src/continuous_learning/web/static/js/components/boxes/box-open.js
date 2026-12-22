@@ -10,7 +10,7 @@ import { readSetting } from "../../shell/store.js";
 import { noWorkKey, readOpening, reopenScope, showLabelError } from "../label/label-scope.js";
 import { readScope } from "../label/label-screen.js";
 import { placeFromRoute } from "../label/label-place.js";
-import { askedFilter, segmentFilter } from "../review-scope.js";
+import { askedFilter, segmentFilter } from "../review/review-scope.js";
 import { reviewOf, showEmpty } from "./box-data.js";
 import { AUTO_KEY, startSegment } from "./box-state.js";
 

@@ -12,7 +12,7 @@ URLS = {
     name: json.dumps(JS.joinpath(*path).as_uri())
     for name, path in {
         "links": ("components", "mark-links.js"),
-        "scope": ("components", "review-scope.js"),
+        "scope": ("components", "review", "review-scope.js"),
         "filter": ("shell", "image-filter.js"),
         "project": ("shell", "current-project.js"),
     }.items()

@@ -4,8 +4,8 @@
  */
 
 import { SHAPE_TYPES, typePath } from "../../shell/types.js";
-import { SEGMENTS } from "../review-filter.js";
-import { wordsFor } from "../shape-words.js";
+import { SEGMENTS } from "../review/review-filter.js";
+import { wordsFor } from "../shapes/shape-words.js";
 import { saved } from "./box-marks.js";
 
 export const DEFAULT_TOOL = "box";  // a drag draws a box from the first image on: moving and selecting are the V tool

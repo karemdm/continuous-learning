@@ -6,8 +6,8 @@
  * @module components/review-order
  */
 
-import { el } from "../shell/dom.js";
-import { t } from "../shell/i18n.js";
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
 
 /** The orders of the menu Order, the usual one first. */
 const ORDERS = ["default", "useful"];

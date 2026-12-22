@@ -10,7 +10,7 @@ import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { checkScopeChanged, isChecking } from "../label/label-check.js";
 import { formatScope } from "../label/label-scope.js";
-import { SEGMENTS } from "../review-filter.js";
+import { SEGMENTS } from "../review/review-filter.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { rejectSuggestion, selectShape } from "./box-answers.js";
 import { refreshSummary } from "./box-data.js";

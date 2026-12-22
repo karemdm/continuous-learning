@@ -144,7 +144,7 @@ def shape_twin(key: str, texts: dict[str, str]) -> bool:
     if not key.startswith("ui.shapes."):
         return False
     tail = key.removeprefix("ui.shapes.")
-    script = (WEB / "static" / "js" / "components" / "shape-words.js").read_text(encoding="utf-8")
+    script = (WEB / "static" / "js" / "components" / "shapes" / "shape-words.js").read_text(encoding="utf-8")
     match = SHAPE_HINTS.search(script)
     hints = set(re.findall(r'"([a-z_.]+)"', match.group(1))) if match else set()
     plain = f"ui.{tail}"

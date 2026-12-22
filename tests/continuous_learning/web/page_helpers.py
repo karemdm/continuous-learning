@@ -59,7 +59,7 @@ def read_label_css():
     return "\n".join(read_static("css", name) for name in names)
 
 
-REVIEW_SHARED = ("review-scope.js", "conflict-dialog.js")
+REVIEW_SHARED = ("review/review-scope.js", "conflict-dialog.js")
 
 
 LABEL_SCREEN_MODULES = (
