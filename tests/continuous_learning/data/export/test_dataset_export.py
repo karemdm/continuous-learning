@@ -770,3 +770,28 @@ def test_a_failure_while_writing_the_annotations_removes_what_was_written(
     monkeypatch.setattr(yolo_format, "yolo_yaml", lambda classes: 1 / 0)
     done = export(stack, pid, tmp_path / "out", annotation_type="detection", format="yolo")
     assert done.state == "failed" and not (tmp_path / "out").exists()
+
+
+def test_an_image_with_several_classes_lists_them_all_in_the_csv(stack, tmp_path, dataset):
+    """A project with several classes per image joins the classes of an image (and its reference) by ``;``."""
+    projects, images, labels, classes, scheduler = stack
+    pid = projects.create("Scenes", multi_label=True).id
+    for name in ("Sky", "Tree", "Car"):
+        classes.add(pid, name)
+    root = tmp_path / "scenes"
+    dataset.build(root, {"loose": 3})
+    images.ingest(pid, scan_folder(check_folder(str(root)), ROOT, 1).scan.candidates)
+    first, second, third = sorted(record.id for record, _ in labels.list_images(pid, "all", 0, 10)[1])
+    labels.set_classes(pid, first, ["c001", "c002"], 0)
+    labels.set_classes(pid, second, ["c002", "c003"], 0)
+    labels.reserve(pid, [second])
+    labels.set_classes(pid, third, [], 0)
+    out = tmp_path / "out"
+    assert export(stack, pid, out, include_reference=True).state == "done"
+    rows = {
+        row["image_id"]: row
+        for row in csv.DictReader((out / "labels.csv").open(encoding="utf-8-sig", newline=""))
+    }
+    assert (rows[first]["class_id"], rows[first]["class_name"]) == ("c001;c002", "Sky;Tree")
+    assert (rows[second]["class_name"], rows[second]["reference_class"]) == ("", "Tree;Car")
+    assert rows[third]["class_name"] == "" and rows[third]["reference_class"] == ""
