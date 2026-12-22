@@ -238,7 +238,8 @@ MASK_NAMES = (
 
 
 SAM_NAMES = (
-    "candidateHint, candidateKey, decodeBody, isDrag, isWide, preparingText, relativeBox, stepCandidate"
+    "candidateHint, candidateKey, decodeBody, isDrag, isWide, placeBeside, "
+    "preparingText, relativeBox, stepCandidate"
 )
 
 

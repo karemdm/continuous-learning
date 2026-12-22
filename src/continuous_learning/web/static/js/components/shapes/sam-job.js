@@ -31,6 +31,7 @@ export async function prepare(s, consent) {
   }
   s.status = "preparing";
   s.failure = null;
+  s.downloading = consent;
   paint(s);
   let answer;
   try {
@@ -296,6 +297,7 @@ export function addPrompt(s, change) {
     s.box = change.box;
   } else {
     s.points = [...s.points, change];
+    s.fresh = true;
   }
   if (s.status === "idle" || s.status === "failed") {
     prepare(s, false);

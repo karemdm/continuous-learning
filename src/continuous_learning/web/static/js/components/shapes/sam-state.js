@@ -24,7 +24,11 @@ export function createState(host) {
     status: "idle",
     job: null,
     seconds: null,
+    /** True while the weights the person agreed to download come in, before the image is computed. */
+    downloading: false,
     points: [],
+    /** True from a click until the pointer leaves the point it placed: that point shows no "click to remove" hint. */
+    fresh: false,
     box: null,
     candidates: [],
     chosen: 0,

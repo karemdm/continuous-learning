@@ -5,7 +5,7 @@
 
 import { formatNumber } from "../../shell/format.js";
 import { withRings } from "./polygon-geometry.js";
-import { DEFAULT_ENGINE, DRAG_PX, HINTS, NAMES, WIDE_SHARE } from "./sam-config.js";
+import { DEFAULT_ENGINE, DRAG_PX, HINTS, NAMES, POPOVER_GAP, WIDE_SHARE } from "./sam-config.js";
 
 /**
  * Tell whether a pointer moved far enough to be a drag.
@@ -90,6 +90,33 @@ export function preparingText(seconds, ahead = 0) {
     return { key: "ui.sam.preparing.about", params: { seconds: formatNumber(Math.max(1, Math.round(seconds))) } };
   }
   return { key: "ui.sam.preparing.unknown", params: {} };
+}
+
+/**
+ * Place the list of candidates beside the object: right of it, else left, else below, else above, `POPOVER_GAP` from
+ * it and inside the frame; when no side has room (the object fills the frame) it goes to the bottom-right corner.
+ * @param {{left: number, top: number, right: number, bottom: number}} mark - the object and its prompts, in pixels
+ *   from the top left of the frame.
+ * @param {{width: number, height: number}} size - the size of the list.
+ * @param {{width: number, height: number}} outer - the size of the frame.
+ * @returns {{left: number, top: number}} the place of the list, in pixels from the top left of the frame.
+ */
+export function placeBeside(mark, size, outer) {
+  const gap = POPOVER_GAP;
+  const clamp = (value, room) => Math.min(Math.max(gap, value), Math.max(gap, room - gap));
+  const top = clamp((mark.top + mark.bottom) / 2 - size.height / 2, outer.height - size.height);
+  const left = clamp((mark.left + mark.right) / 2 - size.width / 2, outer.width - size.width);
+  const sides = [
+    { left: mark.right + gap, top, fits: mark.right + gap + size.width <= outer.width - gap },
+    { left: mark.left - gap - size.width, top, fits: mark.left - gap - size.width >= gap },
+    { left, top: mark.bottom + gap, fits: mark.bottom + gap + size.height <= outer.height - gap },
+    { left, top: mark.top - gap - size.height, fits: mark.top - gap - size.height >= gap },
+  ];
+  const side = sides.find((item) => item.fits);
+  if (side) {
+    return { left: side.left, top: side.top };
+  }
+  return { left: Math.max(gap, outer.width - size.width - gap), top: Math.max(gap, outer.height - size.height - gap) };
 }
 
 /**

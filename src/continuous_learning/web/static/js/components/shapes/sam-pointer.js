@@ -19,6 +19,19 @@ function onContextMenu(s, event) {
 }
 
 /**
+ * The pointer left a point: the point just placed gets its "click to remove" hint back.
+ * @param {Object} s - the state of the tool.
+ * @param {PointerEvent} event - the move out.
+ */
+function onMarkerOut(s, event) {
+  const marker = event.target.closest?.(".sam-marker");
+  if (s.fresh && marker && !marker.contains(event.relatedTarget)) {
+    s.fresh = false;
+    paintMarkers(s);
+  }
+}
+
+/**
  * Press: a marker is removed, any other press starts a click or a box.
  * @param {Object} s - the state of the tool.
  * @param {PointerEvent} event - the press.
@@ -106,4 +119,5 @@ export function listenSam(s) {
   s.surface.addEventListener("pointermove", (event) => onPointerMove(s, event));
   s.surface.addEventListener("pointerup", (event) => onPointerUp(s, event));
   s.surface.addEventListener("pointercancel", () => onPointerCancel(s));
+  s.markers.addEventListener("pointerout", (event) => onMarkerOut(s, event));
 }

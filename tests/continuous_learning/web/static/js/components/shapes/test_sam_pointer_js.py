@@ -319,3 +319,22 @@ def test_a_click_on_an_idle_image_asks_the_server_to_prepare_it():
     return [log.prepares.map((call) => call.ids), s.points.length, s.status];
     """)
     assert found == [[["i1"]], 1, "ready"]
+
+
+@needs_node
+def test_the_point_just_placed_gets_its_remove_hint_back_once_the_pointer_leaves_it():
+    found = run("""
+    const s = ready(await build());
+    mod.listenSam(s);
+    s.surface.dispatchEvent(ev("pointerdown", 100, 50));
+    s.surface.dispatchEvent(ev("pointerup", 100, 50));
+    await settle();
+    const placed = [s.fresh, s.markers.children[0].title];
+    const marker = s.markers.children[0];
+    const out = (to) => Object.assign(new Event("pointerout", { bubbles: true }), { relatedTarget: to });
+    marker.children[0].dispatchEvent(out(marker));
+    const inside = s.fresh;
+    marker.dispatchEvent(out(s.surface));
+    return [placed, inside, s.fresh, s.markers.children[0].title];
+    """)
+    assert found == [[True, ""], True, False, "ui.sam.marker.remove"]
