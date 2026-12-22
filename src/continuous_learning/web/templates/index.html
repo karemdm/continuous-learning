@@ -287,6 +287,8 @@
     <div class="selection-bar" id="selection-bar" role="region" aria-label="{{ t['ui.data.selection.label'] }}"
          data-i18n-aria-label="ui.data.selection.label" hidden>
       <p class="selection-count" id="selection-count" role="status"></p>
+      <button type="button" class="btn btn-ghost btn-sm" id="selection-clear" hidden
+              data-i18n="ui.data.selection.clear">{{ t["ui.data.selection.clear"] }}</button>
       <button type="button" class="btn btn-primary btn-sm" id="selection-label" hidden>
         {{ icon("label") }}<span data-i18n="ui.data.selection.set_class">{{ t["ui.data.selection.set_class"] }}</span>
       </button>
@@ -308,8 +310,6 @@
       <button type="button" class="btn btn-secondary btn-sm btn-danger-outline" id="selection-remove" hidden>
         {{ icon("trash") }}<span data-i18n="ui.data.selection.remove">{{ t["ui.data.selection.remove"] }}</span>
       </button>
-      <button type="button" class="btn btn-ghost btn-sm" id="selection-clear" hidden
-              data-i18n="ui.data.selection.clear">{{ t["ui.data.selection.clear"] }}</button>
     </div>
   </section>
 

@@ -147,14 +147,18 @@ def test_a_page_opened_with_a_filter_reads_the_project_from_its_tasks_and_counts
         s.info.total = 3;
         s.tasks = [{ id: 1, images: 24, labeled: 9, references: 15 }];
         mod.paint(s);
-        const filtered = [s.projectImages, text("data-tab-images-count")];
+        const filtered = [s.projectImages, text("data-tab-images-count"), text("data-project")];
         s.filter = { kind: "all" };
         s.info.total = 24;
         mod.paint(s);
-        return [filtered, text("data-tab-images-count")];
+        return [filtered, text("data-tab-images-count"), text("data-project")];
         """,
     )
-    assert shown == [[24, "3"], "24"]
+    assert shown[0][:2] == [24, "3"] and shown[1] == "24"
+    assert (
+        "ui.data.count.images_shown" in shown[0][2] and "ui.data.context" not in shown[0][2]
+    )  # no labeled count beside a filtered count
+    assert "ui.data.context" in shown[2]
 
 
 @needs_node

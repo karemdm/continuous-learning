@@ -19,7 +19,7 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from continuous_learning import __version__
-from continuous_learning.core.errors import texts
+from continuous_learning.core.errors import LANGUAGES, texts
 from continuous_learning.paths import WEB_DIR
 from continuous_learning.web.errors import request_language
 
@@ -29,6 +29,7 @@ CACHE_FOREVER = "public, max-age=31536000, immutable"
 BUILD_DIGITS = 12
 HTTP_OK = 200
 TEMPLATES = Jinja2Templates(directory=WEB_DIR / "templates")
+LANGUAGE_COOKIE = "cl_lang"  # the language the user chose: the first paint is in it (set by shell/i18n.js)
 
 # The sections of a project, in the order of the sidebar (each has an icon in templates/_icons.html and a name
 # ``area.<section>`` in the texts). The router in ``static/js/shell/routes.js`` lists the same names.
@@ -126,12 +127,14 @@ def index(request: Request) -> HTMLResponse:
     """Serve the shell of the interface.
 
     Args:
-        request: the request; its ``Accept-Language`` picks the language of the first paint.
+        request: the request; the language the user chose (kept in a cookie by the script) or else its
+            ``Accept-Language`` picks the language of the first paint.
 
     Returns:
         The HTML page; the script then applies the language and theme the user chose.
     """
-    lang = request_language(request)
+    saved = request.cookies.get(LANGUAGE_COOKIE)
+    lang = saved if saved in LANGUAGES else request_language(request)
     context = {
         "lang": lang,
         "t": texts(lang),

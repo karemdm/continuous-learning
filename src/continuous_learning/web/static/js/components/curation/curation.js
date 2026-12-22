@@ -395,6 +395,7 @@ function paintChecks(s) {
 function setCheck(s, check) {
   s.check = check;
   paint(s);
+  s.panel.scrollIntoView?.({ block: "nearest" });  // the panel sits under the map: a tile brings it into view
 }
 
 /**

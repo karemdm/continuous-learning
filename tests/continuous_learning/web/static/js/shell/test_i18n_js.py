@@ -76,3 +76,19 @@ def test_a_missing_text_shows_its_key_and_a_number_follows_the_language():
         """,
     )
     assert shown == ["ui.absent", "score 0,78", "score 0.78", True]
+
+
+@needs_node
+def test_a_chosen_language_is_kept_for_the_server_page_but_the_first_one_is_not():
+    cookies = dom_run(
+        MODULE,
+        SETUP
+        + """
+        document.cookie = "";
+        await mod.setLanguage("pt", false);
+        const first = document.cookie;
+        await mod.setLanguage("pt");
+        return [first, document.cookie];
+        """,
+    )
+    assert cookies[0] == "" and cookies[1].startswith("cl_lang=pt;")

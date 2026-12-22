@@ -16,6 +16,8 @@ import { readSetting, writeSetting } from "./store.js";
 export const LANGUAGES = ["pt", "en"];
 const LOCALES = { pt: "pt-BR", en: "en" };
 const STORAGE_KEY = "lang";
+const COOKIE = "cl_lang";  // read by the server page, so the first paint is in the chosen language
+const COOKIE_DAYS = 365;
 
 let language = "en";
 let texts = {};
@@ -155,6 +157,14 @@ function pickInitialLanguage() {
 }
 
 /**
+ * Keep the language in a cookie, so the server page is drawn in it from the first paint.
+ * @param {string} code - "pt" or "en".
+ */
+function rememberForServer(code) {
+  document.cookie = `${COOKIE}=${code}; path=/; max-age=${COOKIE_DAYS * 86400}; SameSite=Lax`;
+}
+
+/**
  * Load a language, apply it to the page and (when asked) remember it.
  * Sends the event `cl:language` on `document` when done.
  * @param {string} code - "pt" or "en".
@@ -177,6 +187,7 @@ export async function setLanguage(code, remember = true) {
   document.documentElement.lang = LOCALES[code];
   if (remember) {
     writeSetting(STORAGE_KEY, code);
+    rememberForServer(code);
   }
   translateDom();
   document.dispatchEvent(new CustomEvent("cl:language", { detail: { language: code } }));
@@ -187,5 +198,9 @@ export async function setLanguage(code, remember = true) {
  * @returns {Promise<void>} resolves when the page is translated.
  */
 export async function initI18n() {
+  const saved = readSetting(STORAGE_KEY);
+  if (LANGUAGES.includes(saved)) {
+    rememberForServer(saved);  // a choice made before the cookie existed
+  }
   await setLanguage(pickInitialLanguage(), false);
 }

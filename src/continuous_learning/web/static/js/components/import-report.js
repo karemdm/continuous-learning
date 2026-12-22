@@ -183,16 +183,14 @@ function noteOf(report) {
  * @param {number} options.value - the count.
  * @param {string} options.label - what it counts.
  * @param {string} options.hint - one sentence that explains it (the tooltip of the tile).
- * @param {Node} [options.action] - a button that goes where the number leads.
  * @returns {HTMLElement} the list item (a tile of a 12 px label and a 20 px number).
  */
-function figure({ kind, value, label, hint, action }) {
+function figure({ kind, value, label, hint }) {
   return el(
     "li",
     { class: `figure figure-${kind}`, title: hint },
     el("strong", { class: "figure-value", text: formatNumber(value) }),
     el("span", { class: "figure-label", text: label }),
-    action,
   );
 }
 
@@ -246,29 +244,6 @@ function fileLists(report) {
 }
 
 /**
- * Open a list of files, bring it into view and put the focus on its button.
- * @param {HTMLDetailsElement} list - the `<details>` to open.
- */
-function openList(list) {
-  list.open = true;
-  list.scrollIntoView({ block: "nearest" });
-  list.querySelector("summary").focus();
-}
-
-/**
- * Build a button for a tile that opens the list of its files.
- * @param {?HTMLElement} list - the `<details>` to open, or null.
- * @param {string} text - the text of the button.
- * @returns {?HTMLElement} the button, or null when there is no list.
- */
-function seeButton(list, text) {
-  if (!list) {
-    return null;
-  }
-  return el("button", { type: "button", class: "btn btn-secondary btn-sm", text, onclick: () => openList(list) });
-}
-
-/**
  * Build the report.
  * @param {Object} report - the report (see `import-session`).
  * @param {Object} options - how the page reacts.
@@ -293,10 +268,10 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
       : null;
   const figures = [figure({ kind: "ok", value: counts.added, label: t("ui.data.report.added", { count: counts.added }), hint: t("ui.data.report.added_hint") })];
   if (counts.duplicates > 0) {  // a zero is left out unless it is the reason for the state ("0 added")
-    figures.push(figure({ kind: "dup", value: counts.duplicates, label: t("ui.data.report.duplicates", { count: counts.duplicates }), hint: t("ui.data.report.duplicates_hint"), action: seeButton(lists.duplicates, t("ui.data.report.see_duplicates")) }));
+    figures.push(figure({ kind: "dup", value: counts.duplicates, label: t("ui.data.report.duplicates", { count: counts.duplicates }), hint: t("ui.data.report.duplicates_hint") }));
   }
   if (counts.refused > 0) {
-    figures.push(figure({ kind: "refused", value: counts.refused, label: t("ui.data.report.refused", { count: counts.refused }), hint: t("ui.data.report.refused_hint"), action: seeButton(lists.refused, t("ui.data.report.see_refused")) }));
+    figures.push(figure({ kind: "refused", value: counts.refused, label: t("ui.data.report.refused", { count: counts.refused }), hint: t("ui.data.report.refused_hint") }));
   }
   if (counts.masks > 0) {
     figures.push(figure({ kind: "ok", value: counts.masks, label: t("ui.data.report.masks", { count: counts.masks }), hint: t("ui.data.report.masks_hint") }));
@@ -310,7 +285,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
     }
   }
   if (counts.ignored > 0) {
-    figures.push(figure({ kind: "ignored", value: counts.ignored, label: t("ui.data.report.ignored", { count: counts.ignored }), hint: t("ui.data.report.ignored_hint"), action: seeButton(lists.ignored, t("ui.data.report.see_ignored")) }));
+    figures.push(figure({ kind: "ignored", value: counts.ignored, label: t("ui.data.report.ignored", { count: counts.ignored }), hint: t("ui.data.report.ignored_hint") }));
   }
 
   const more = el(

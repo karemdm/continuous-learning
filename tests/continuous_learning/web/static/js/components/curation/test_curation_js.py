@@ -103,7 +103,7 @@ def test_the_tab_has_the_checks_the_map_the_summary_the_bar_and_the_grid_in_orde
 
 
 def test_the_gallery_texts_are_translated():
-    assert texts("pt")["ui.curation.gallery.back"] == "Voltar ao mapa"
+    assert texts("pt")["ui.curation.gallery.back"] == "Voltar"
     assert texts("en")["ui.curation.gallery.title.other"] == "{source} · {count} images"
 
 

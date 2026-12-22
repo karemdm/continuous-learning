@@ -206,13 +206,15 @@ function paintContext(s, importing, shown) {
     project.textContent = importing ? t("ui.data.context.importing") : "";
     return;
   }
-  const text = t("ui.data.context", {
-    images: shown === null
-      ? t("ui.data.count.images", { count: s.projectImages, number: formatNumber(s.projectImages) })
-      : t("ui.data.count.images_shown", { count: s.projectImages, number: formatNumber(s.projectImages), shown: formatNumber(shown) }),
-    tasks: t("ui.data.count.tasks", { count: s.tasks.length, number: formatNumber(s.tasks.length) }),
-    progress: progressSentence(labeledTotal, labelableImages(s.projectImages, references)),
-  });
+  const images = shown === null
+    ? t("ui.data.count.images", { count: s.projectImages, number: formatNumber(s.projectImages) })
+    : t("ui.data.count.images_shown", { count: s.projectImages, number: formatNumber(s.projectImages), shown: formatNumber(shown) });
+  const tasks = t("ui.data.count.tasks", { count: s.tasks.length, number: formatNumber(s.tasks.length) });
+  if (shown !== null) {
+    project.textContent = `${images} · ${tasks}`;  // the labeled count is the whole project's: it does not sit next to a filtered count
+    return;
+  }
+  const text = t("ui.data.context", { images, tasks, progress: progressSentence(labeledTotal, labelableImages(s.projectImages, references)) });
   // the images kept to measure are not in the progress: say where they went
   project.textContent = references > 0 ? `${text} · ${t("ui.data.count.references", { number: formatNumber(references) })}` : text;
 }
