@@ -96,6 +96,34 @@ def test_several_classes_are_refused_with_one_class_per_image_or_an_unknown_clas
     assert labels.get(several, image_id(1)).rev == 0
 
 
+def test_several_classes_move_into_the_reference_and_back(labels, several):
+    first, second = image_id(1), image_id(2)
+    labels.set_classes(several, first, ["c001", "c003"], 0)
+    labels.set_classes(several, second, [], 0)
+    assert labels.reserve(several, [first, second, image_id(3)]).updated == (first, second)
+    kept = labels.get(several, first)
+    assert (kept.image_classes, kept.complete, kept.reference.image_classes) == ((), False, ("c001", "c003"))
+    assert kept.reference.to_json()["classes"] == ["c001", "c003"]
+    entry = kept.entry()
+    assert (entry.reference, entry.reference_classes, entry.labeled) == ("boxes", ("c001", "c003"), False)
+    assert labels.summary(several).reference.per_class == {"c001": 1, "c002": 0, "c003": 1}
+    assert labels.promote_reference(several, [first, second]).updated == (first, second)
+    back = labels.get(several, first)
+    assert ([item.class_id for item in back.image_classes], back.complete, back.reference) == (
+        ["c001", "c003"],
+        False,
+        None,
+    )
+    assert (labels.get(several, second).complete, labels.get(several, second).state) == (True, "labeled")
+
+
+def test_the_share_of_several_classes_is_drawn_for_the_rarest_class_of_each_image(labels, projects, several):
+    fake_images(projects, several, 8)
+    for number in range(1, 9):
+        labels.set_classes(several, image_id(number), ["c001", "c002"] if number < 3 else ["c001"], 0)
+    assert labels.reserve_share_preview(several, 50) == {"c002": 1, "c001": 3}
+
+
 def test_set_get_and_clear_with_revisions_and_history(labels, pid, ids):
     first = labels.set_class(pid, ids[0], "c001", 0)
     assert (first.rev, first.state) == (1, "labeled")

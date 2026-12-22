@@ -352,7 +352,7 @@ class ClassEdits(LabelStore):
         """Keep a share of the labelled images to measure, drawn at random and stratified by class.
 
         Only images that have a label and no reference take part (see ``labeling/classes/reserve.py``).
-        For boxes an image counts for the rarest class it has.
+        For boxes, or several classes per image, an image counts for the rarest class it has.
 
         Args:
             project_id: the project id.
@@ -433,6 +433,7 @@ class ClassEdits(LabelStore):
         totals: Counter[str] = Counter()
         for entry in entries:
             totals.update(dict(entry.boxes))
+            totals.update(entry.class_ids)
         strata = {entry.image_id: stratum(entry, totals) for entry in entries}
         chosen = choose_reserved(strata.items(), percent, default_seed(project_id), groups)
         return {image_id: strata[image_id] for image_id in chosen}
@@ -500,6 +501,31 @@ class ClassEdits(LabelStore):
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
 
+    def _class_reference(self, project_id: str, current: LabelRecord, stamp: str) -> ReferenceLabel:
+        """Turn the class (or the classes) a person gave an image into its reference.
+
+        Args:
+            project_id: the project id.
+            current: the label of the image.
+            stamp: when it is kept.
+
+        Returns:
+            The reference: the class, or every class of the image in a project with several classes per
+            image (none for an image completed with "none of these").
+
+        Raises:
+            NotReservable: if the image has no class (and, with several classes, is not complete).
+        """
+        if self.projects.get(project_id).multi_label:
+            if not current.image_classes and not current.complete:
+                raise NotReservable(current.image_id)
+            chosen = tuple(label.class_id for label in current.image_classes)
+            return ReferenceLabel("", stamp, MEASURE_HAND, image_classes=chosen)
+        label = current.class_label
+        if label is None:
+            raise NotReservable(current.image_id)
+        return ReferenceLabel(label.class_id, stamp, MEASURE_HAND)
+
     def _reserve(self, project_id: str, annotation_type: str, image_id: str) -> int:
         """Move the label of an image into its reference under the lock of the project.
 
@@ -560,15 +586,13 @@ class ClassEdits(LabelStore):
                 )
                 boxes = len(kept)
             else:
-                label = current.class_label
-                if label is None:
-                    raise NotReservable(image_id)
                 changed = replace(
                     current,
                     rev=current.rev + 1,
                     image_classes=(),
+                    complete=False,
                     updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
-                    reference=ReferenceLabel(label.class_id, stamp, MEASURE_HAND),
+                    reference=self._class_reference(project_id, current, stamp),
                 )
                 boxes = 0
             self._store(project_id, stored.with_record(changed), annotation_type)

@@ -311,11 +311,15 @@ def stratum(entry: LabelEntry, totals: Mapping[str, int]) -> str:
 
     Args:
         entry: the entry of the index.
-        totals: the boxes per class among the images that can be drawn (boxes only).
+        totals: the boxes (or the images, with several classes per image) per class among the images that
+            can be drawn.
 
     Returns:
-        The class of the image; for boxes, the rarest of the ones it has (``NO_CLASS`` for none).
+        The class of the image; for boxes or several classes, the rarest of the ones it has (``NO_CLASS``
+        for none).
     """
+    if entry.other_classes:
+        return min(entry.class_ids, key=lambda name: (totals[name], name))
     if entry.class_id is not None:
         return entry.class_id
     if not entry.boxes:
