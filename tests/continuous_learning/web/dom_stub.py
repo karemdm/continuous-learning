@@ -265,7 +265,8 @@ globalThis.jobOut = (over = {}) => ({  // a job as GET /api/jobs/{id} answers: e
   id: "j0001", kind: "sam_encode", lane: "light", project: "p0001", state: "queued",
   progress: { done: 0, total: 0, unit: "items", phase: null }, eta_seconds: null,
   created: "2026-01-01T00:00:00+00:00", started: null, finished: null, params: {}, result: null,
-  error_code: null, error_params: {}, device: null, resumed: 0, cancel_requested: false, ahead: 0,
+  error_code: null, error_params: {}, device: null, resumed: 0, earlier_seconds: 0, cancel_requested: false,
+  ahead: 0,
   ...over,
 });
 """
