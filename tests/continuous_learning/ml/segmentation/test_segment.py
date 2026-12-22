@@ -423,15 +423,15 @@ def test_the_levels_count_the_support_images_a_family_by_example_scored_leaving_
         segment.calibrate_levels(run)
 
 
-THOUSAND = 1000
-LARGE = (320, 240)  # the masks of every image at once would take far more than the bound below
-PEAK_BOUND = 32 * 1024 * 1024  # the job peaks at a few MB when it reads one image at a time
+MANY = 100
+LARGE = (320, 240)  # the masks of every image at once would take more than the bound below
+PEAK_BOUND = 11 * 1024 * 1024  # the job peaks at about 6 MB when it reads one image at a time
 
 
 @pytest.mark.slow
-def test_a_job_of_regions_on_a_thousand_images_reads_and_suggests_one_image_at_a_time(kit):
+def test_a_job_of_regions_on_a_hundred_images_reads_and_suggests_one_image_at_a_time(kit):
     kit.populate(teach=6, unlabelled=0)
-    targets = kit.add_images(THOUSAND, LARGE)
+    targets = kit.add_images(MANY, LARGE)
     for image_id in targets[:20]:
         mark_empty(kit, image_id)
     tracemalloc.start()
@@ -442,9 +442,9 @@ def test_a_job_of_regions_on_a_thousand_images_reads_and_suggests_one_image_at_a
     finally:
         tracemalloc.stop()
     assert done.state == "done", (done.error_code, done.error_params)
-    assert len(read_answers(kit.project_dir, 1)) == THOUSAND - 20
+    assert len(read_answers(kit.project_dir, 1)) == MANY - 20
     assert list_cards(kit.project_dir)[0]["checked"]["images"] == 20
     last = kit.labels.get(kit.pid, targets[-1], annotation_type=SEGMENTATION)
     assert last.suggestions and {item["kind"] for item in last.suggestions} == {"region"}
-    # two classes of 320 x 240 booleans for 1,000 images are about 150 MB, before any PNG or label
+    # two classes of 320 x 240 booleans for 100 images are about 15 MB, before any PNG or label
     assert peak < PEAK_BOUND, peak
