@@ -3,7 +3,7 @@
  * previous and next buttons (and the arrow keys), a visible Close button, Esc, and the focus given back to the
  * grid when it closes.
  *
- * The thumbnail shows at once and is replaced by the original when it has loaded, so moving between images
+ * The thumbnail shows at once and is replaced by the original once it is decoded (a big image shows no blank stage), so moving between images
  * feels immediate. Going past the last loaded image asks the grid for the next page. The label of the image
  * (`marks`, from `label-overlay.js`: its class, boxes, or polygons and masks) is drawn over the picture, following
  * its size, with its **Show labels** check in the head. Nothing is edited here: **Open in Label** closes it and
@@ -47,6 +47,19 @@ function fitPicture(box) {
 }
 
 /**
+ * Put the original in place of the thumbnail, unless another image was shown meanwhile.
+ * @param {Object} box - the options, the position and the elements of the lightbox.
+ * @param {number} mine - the token of the image the original belongs to.
+ * @param {HTMLImageElement} original - the original, already decoded.
+ */
+function swapPicture(box, mine, original) {
+  if (mine === box.token) {
+    box.picture.src = original.src;
+    box.picture.classList.remove("is-loading");
+  }
+}
+
+/**
  * Show the image at the current position.
  * @param {Object} box - the options, the position and the elements of the lightbox.
  */
@@ -70,13 +83,11 @@ function show(box) {
   picture.classList.add("is-loading");
   picture.src = `/api/images/${image.id}/thumb`;
   const original = new Image();
-  original.addEventListener("load", () => {
-    if (mine === box.token) {
-      picture.src = original.src;
-      picture.classList.remove("is-loading");
-    }
-  });
   original.src = `/api/images/${image.id}/view`;
+  original.decode().then(
+    () => swapPicture(box, mine, original),  // decoded: the swap paints at once, the thumbnail stays till then
+    () => {},  // not an image the browser can show: the thumbnail stays
+  );
   marks?.show(image);
   extra?.show(image);
   previous.disabled = box.current === 0;

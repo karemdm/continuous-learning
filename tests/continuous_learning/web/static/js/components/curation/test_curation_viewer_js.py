@@ -10,7 +10,7 @@ PROJECT_URL = (STATIC_DIR / "js" / "shell" / "current-project.js").as_uri()
 PAGE = """
 globalThis.CSS = { escape: (v) => String(v) };
 globalThis.location = { hash: "" };
-globalThis.Image = class { addEventListener() {} };
+globalThis.Image = class { decode() { return new Promise(() => {}); } };
 globalThis.fetch = async () => ({
   ok: true, status: 200, json: async () => ({ tags: [] }), headers: new Headers(),
 });
