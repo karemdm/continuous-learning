@@ -57,7 +57,8 @@ export async function openScope(s) {
     return false;
   }
   if (s.classes.length === 0) {
-    showEmpty(s, "ui.label.no_classes", "ui.label.go_project", sectionHref("settings"));
+    const bare = s.summary.total_images === 0;  // no classes and no images: both steps at once
+    showEmpty(s, bare ? "ui.label.nothing_yet" : "ui.label.no_classes", "ui.label.go_project", sectionHref("settings", null, null, { focus: "classes" }));
     return false;
   }
   if (s.summary.total_images === 0) {

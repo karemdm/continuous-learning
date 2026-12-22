@@ -95,6 +95,9 @@
 .label-queue .filter-bar { gap: var(--space-1); flex-wrap: wrap; }
 .label-queue .show-select { flex: 1 1 0; min-inline-size: 0; padding-inline: var(--space-2); font-size: var(--text-base); }
 .label-queue .class-filter { flex: 1 1 0; min-inline-size: 0; }  /* the Tags chip shares its line: one row less under the sticky image on phone */
+@media (min-width: 768px) {
+  .label-queue .class-filter { flex-basis: 100%; }  /* the side list is narrow: the class chips take the whole row, the Tags chip wraps below */
+}
 .queue-item.is-stale { opacity: 0.45; }
 .label-queue .chip, .label-queue .btn-tertiary { min-block-size: var(--control-md); padding-inline: var(--space-3); font-size: var(--text-base); }
 .label-queue .panel-title { font-size: var(--text-md); }

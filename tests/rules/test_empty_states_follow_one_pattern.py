@@ -29,7 +29,12 @@ def test_data_and_label_empty_states_have_a_title_and_a_sentence():
 def test_every_title_key_exists_in_both_languages():
     for lang in ("en", "pt"):
         texts = json.loads((ROOT / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
-        for key in ("ui.data.empty.title", "ui.label.no_classes_title", "ui.label.no_images_title"):
+        for key in (
+            "ui.data.empty.title",
+            "ui.label.no_classes_title",
+            "ui.label.nothing_yet_title",
+            "ui.label.no_images_title",
+        ):
             assert texts.get(key), f"{lang}: {key}"
 
 

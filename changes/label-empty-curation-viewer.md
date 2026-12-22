@@ -1,0 +1,1 @@
+- Label with no classes and no images names both steps and its link opens Settings at the classes; the side list keeps the class chip whole at 1024 px; the Curation viewer offers the flag with its note and the tags like the viewer of Data.

@@ -6,6 +6,7 @@ import { t } from "../shell/i18n.js";
 /** The title of each empty state of the screen, by the key of its sentence. */
 const EMPTY_TITLES = {
   "ui.label.no_classes": "ui.label.no_classes_title",
+  "ui.label.nothing_yet": "ui.label.nothing_yet_title",
   "ui.label.no_images": "ui.label.no_images_title",
   "ui.label.all_kept": "ui.label.all_kept_title",
 };

@@ -9,7 +9,9 @@ PAGE = """
 globalThis.CSS = { escape: (v) => String(v) };
 globalThis.location = { hash: "" };
 globalThis.Image = class { addEventListener() {} };
-globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}), headers: new Headers() });
+globalThis.fetch = async () => ({
+  ok: true, status: 200, json: async () => ({ tags: [] }), headers: new Headers(),
+});
 const images = [
   { id: "a", name: "a.png", task: 3, label: null },
   { id: "b", name: "b.png", task: null, label: null },
@@ -94,3 +96,19 @@ def test_closing_gives_the_focus_back_to_the_grid_tile_or_calls_the_given_callba
         """,
     )
     assert shown == {"closed": [1], "others": [0]}
+
+
+@needs_node
+def test_the_viewer_offers_the_flag_and_the_tags_of_the_image():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        mod.viewImage(s, makeGrid({ loadedImages: () => images }), 0);
+        await tick();
+        const extra = lightbox().querySelector(".lightbox-extra");
+        return { flag: extra.querySelector(".flag-row, .flag-note") !== null,
+                 tags: extra.querySelector(".lightbox-tags") !== null };
+        """,
+    )
+    assert shown == {"flag": True, "tags": True}

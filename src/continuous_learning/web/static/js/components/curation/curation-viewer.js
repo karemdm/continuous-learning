@@ -1,14 +1,52 @@
 /**
- * The images of a Curation selection shown large: the lightbox on an image of a grid (arrows, its label and **Open
- * in Label**). It shows; nothing is edited here.
+ * The images of a Curation selection shown large: the lightbox on an image of a grid (arrows, its label, the flag
+ * with its note, the tags and **Open in Label**), as the viewer of Data. The labels are not edited here.
  * @module components/curation/curation-viewer
  */
 
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
 import { openImageInLabel } from "../../shell/image-filter.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
+import { stackParts } from "../data/data-flags.js";
+import { createFlagRow } from "../flag-row.js";
 import { describeImage } from "../grid/grid-cells.js";
+import { applyFlagChange, paintTileFlag, sendFlag } from "../image-flags.js";
+import { applyTagChange, paintTileTags } from "../image-tags.js";
 import { createLabelOverlay } from "../label-overlay.js";
 import { openLightbox } from "../lightbox.js";
+import { createTagEditor } from "../tag-editor.js";
+
+/**
+ * Draw again the tiles of the images that changed, so the grid shows a flag or a tag made in the viewer.
+ * @param {Object} grid - the grid of the tab.
+ * @param {Object[]} changed - the images that changed.
+ * @param {Function} paint - draws one tile from its element and its image.
+ */
+function repaintTiles(grid, changed, paint) {
+  for (const image of changed) {
+    const cell = grid.element.querySelector(`[data-id="${CSS.escape(image.id)}"]`);
+    if (cell) {
+      paint(cell, image);
+    }
+  }
+}
+
+/**
+ * Make the parts under the picture: the flag row and the tag panel, written into the images already on screen.
+ * @param {Object} s - the state of the tab (`project`).
+ * @param {Object} grid - the grid whose images they change.
+ * @returns {{element: HTMLElement, show: Function}} the parts, one above the other.
+ */
+function viewerParts(s, grid) {
+  const flag = createFlagRow({
+    id: "flag-note-viewer",
+    save: (change, failure) => sendFlag(s.project.id, change, failure, (done) => repaintTiles(grid, applyFlagChange(grid.loadedImages(), done), paintTileFlag)),
+  });
+  const editor = createTagEditor({ projectId: s.project.id, onChange: (change) => repaintTiles(grid, applyTagChange(grid.loadedImages(), change), paintTileTags) });
+  const tags = { element: el("section", { class: "lightbox-tags", "aria-label": t("ui.tags.title") }, editor.element), show: (image) => editor.show(image ? [image] : []) };
+  return stackParts(flag, tags);
+}
 
 /**
  * Open the lightbox on an image of a grid of the tab.
@@ -29,6 +67,7 @@ export function viewImage(s, grid, index, onClose = (last) => grid.focusIndex(la
     loadMore: (index) => grid.loadAt(index),
     onClose,
     describe: (image) => describeImage(image, classes, SHAPE_TYPES.has(s.project.type)),
+    extra: viewerParts(s, grid),
     openInLabel: (image) => openImageInLabel(s.project.id, image),
     marks: createLabelOverlay({ projectId: s.project.id, type: s.project.type, classOf: (id) => classes.get(id) ?? null }),
   });
