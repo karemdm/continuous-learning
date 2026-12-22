@@ -142,6 +142,20 @@ class TooFewColumns(AppError):
         super().__init__("csv_too_few_columns", {"columns": ", ".join(columns), "count": len(columns)})
 
 
+class FolderNameInvalid(AppError):
+    """The name typed for a new folder is empty, too long, or not a single plain folder name."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("folder_name_invalid", {"name": name})
+
+
+class FolderExists(AppError):
+    """A new folder was asked for, but something of that name is already there."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("folder_exists", {"path": path})
+
+
 class ExportFolderNotEmpty(AppError):
     """The folder chosen for an export already has files: an export never overwrites anything."""
 

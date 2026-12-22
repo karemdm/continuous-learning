@@ -1,0 +1,1 @@
+- The folder picker of every export dialog has New folder: it makes a folder where you are browsing and chooses it, and it says when the folder browsed already has files (an export needs a new or empty one).

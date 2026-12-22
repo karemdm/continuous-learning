@@ -389,6 +389,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "folder_not_readable",
         "folder_is_system",
         "folder_is_drive_root",
+        "folder_name_invalid",
+        "folder_exists",
         "file_not_found",
         "file_not_readable",
         "table_not_readable",

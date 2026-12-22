@@ -40,8 +40,9 @@ class Listing:
 
     ``path`` is the folder listed (empty for the list of drives), ``parent`` the folder above it (None at the
     root of a drive, of ``/`` or in the list of drives), ``home`` the home folder of the person,
-    ``drives`` the drives (Windows only, else empty) and ``truncated`` whether the folder had more entries
-    than ``MAX_ENTRIES``.
+    ``drives`` the drives (Windows only, else empty), ``truncated`` whether the folder had more entries
+    than ``MAX_ENTRIES`` and ``empty`` whether it has nothing at all in it, hidden entries and files of any
+    kind included (an export needs a new or empty folder).
     """
 
     path: str
@@ -50,6 +51,7 @@ class Listing:
     drives: list[str]
     entries: list[FolderEntry]
     truncated: bool
+    empty: bool = False
 
 
 def list_drives() -> list[str]:
@@ -104,7 +106,7 @@ def _entry_kind(entry: os.DirEntry[str], extension: str | None) -> str | None:
     return None
 
 
-def _scan(folder: str, extension: str | None) -> tuple[list[FolderEntry], bool]:
+def _scan(folder: str, extension: str | None) -> tuple[list[FolderEntry], bool, bool]:
     """Read one folder.
 
     Args:
@@ -112,7 +114,8 @@ def _scan(folder: str, extension: str | None) -> tuple[list[FolderEntry], bool]:
         extension: the extension of the wanted files, or None.
 
     Returns:
-        The entries (folders first, each group by name without case) and whether the folder was cut.
+        The entries (folders first, each group by name without case), whether the folder was cut and
+        whether it has nothing at all in it.
 
     Raises:
         FolderNotFound: if it does not exist or is not a folder.
@@ -122,9 +125,11 @@ def _scan(folder: str, extension: str | None) -> tuple[list[FolderEntry], bool]:
         raise FolderNotFound(folder)
     system = {os.path.normcase(str(root.resolve())) for root in system_roots()}
     found: list[FolderEntry] = []
+    empty = True
     try:
         with os.scandir(folder) as scan:
             for entry in scan:
+                empty = False
                 kind = _entry_kind(entry, extension)
                 if kind is None or (kind == FOLDER and _is_hidden(entry, system)):
                     continue
@@ -134,7 +139,7 @@ def _scan(folder: str, extension: str | None) -> tuple[list[FolderEntry], bool]:
     except OSError as problem:
         raise FolderNotReadable(folder) from problem
     found.sort(key=lambda item: (item.kind != FOLDER, item.name.casefold()))
-    return found[:MAX_ENTRIES], len(found) > MAX_ENTRIES
+    return found[:MAX_ENTRIES], len(found) > MAX_ENTRIES, empty
 
 
 def browse(
@@ -164,6 +169,6 @@ def browse(
     if not os.path.isabs(wanted):
         raise FolderNotFound(wanted)
     folder = os.path.normpath(wanted)
-    entries, truncated = _scan(folder, extension)
+    entries, truncated, empty = _scan(folder, extension)
     parent = os.path.dirname(folder)
-    return Listing(folder, parent if parent != folder else None, base, roots, entries, truncated)
+    return Listing(folder, parent if parent != folder else None, base, roots, entries, truncated, empty)

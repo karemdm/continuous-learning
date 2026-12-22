@@ -1,4 +1,4 @@
-"""The read-only listing behind the Browse button of the import dialogs."""
+"""The listing behind the Browse button of the path fields, and the new folder of the export dialogs."""
 
 from typing import Literal
 
@@ -6,7 +6,9 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from continuous_learning.core.folder_browse import browse
-from continuous_learning.web.api.typed_path import OptionalTypedPath
+from continuous_learning.core.folder_create import create_folder
+from continuous_learning.web.api.deps import ProjectsDep
+from continuous_learning.web.api.typed_path import OptionalTypedPath, TypedPath
 
 router = APIRouter(prefix="/api")
 
@@ -20,7 +22,7 @@ class EntryOut(BaseModel):
 
 
 class BrowseOut(BaseModel):
-    """Answer of ``GET /api/browse``: one folder, its parent, the home folder and the drives."""
+    """Answer of ``GET /api/browse``: one folder, its parent, the home folder, the drives, if it is empty."""
 
     path: str
     parent: str | None
@@ -28,6 +30,20 @@ class BrowseOut(BaseModel):
     drives: list[str]
     entries: list[EntryOut]
     truncated: bool
+    empty: bool
+
+
+class NewFolderIn(BaseModel):
+    """Body of ``POST /api/browse/folder``: the folder being browsed and the name of the new one."""
+
+    parent: TypedPath
+    name: str
+
+
+class NewFolderOut(BaseModel):
+    """Answer of ``POST /api/browse/folder``: the folder made."""
+
+    path: str
 
 
 @router.get("/browse")
@@ -61,4 +77,26 @@ def browse_folder(
         drives=listing.drives,
         entries=[EntryOut(name=item.name, path=item.path, kind=item.kind) for item in listing.entries],
         truncated=listing.truncated,
+        empty=listing.empty,
     )
+
+
+@router.post("/browse/folder", status_code=201)
+def new_folder(body: NewFolderIn, projects: ProjectsDep) -> NewFolderOut:
+    """Make one new, empty folder in the folder being browsed (the New folder button of the export dialogs).
+
+    Args:
+        body: the folder being browsed (absolute) and one plain name.
+        projects: the projects (their workspace is the data folder of the app, where nothing is made).
+
+    Returns:
+        The absolute path of the new folder.
+
+    Raises:
+        FolderNameInvalid: (422) if the name is not one plain folder name.
+        FolderNotFound: (422) if the folder being browsed is not absolute, does not exist or is not a folder.
+        ExportFolderInsideWorkspace: (422) if the new folder would be in the data folder of the app.
+        FolderExists: (409) if something of that name is already there.
+        ExportFolderNotWritable: (422) if the system refuses to create it.
+    """
+    return NewFolderOut(path=create_folder(body.parent, body.name, projects.workspace.root))
