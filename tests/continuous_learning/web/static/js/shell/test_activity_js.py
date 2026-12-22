@@ -21,7 +21,8 @@ SETUP = (
     + """);
 const words = {
   "ui.activity.kind.ml_train": "Training", "ui.activity.kind.learn_and_suggest": "Learning",
-  "ui.activity.kind.ml_embed": "Preparing", "ui.activity.kind.import_images": "Import",
+  "ui.activity.kind.learn_by_example": "By examples",
+  "ui.activity.kind.ml_embed": "Reading", "ui.activity.kind.import_images": "Import",
   "ui.activity.phase.download": "Downloading the weights", "ui.activity.waiting": "Waiting",
   "ui.activity.restarted": "Started again", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
   "ui.activity.state.done": "Done", "ui.activity.state.failed": "Failed", "ui.activity.state.cancelled": "Cancelled",
@@ -84,7 +85,7 @@ const job = (extra) => ({ id: "j1", kind: "ml_train", project: "p0001", state: "
 
 
 @needs_node
-def test_a_row_names_the_project_and_the_learning_not_its_preparation_and_the_step_is_a_detail():
+def test_reading_the_images_has_its_own_name_and_still_opens_the_learning_and_the_step_is_a_detail():
     shown = dom_run(
         MODULE,
         SETUP
@@ -98,9 +99,25 @@ def test_a_row_names_the_project_and_the_learning_not_its_preparation_and_the_st
         """,
     )
     first, second = shown["rows"]
-    assert first["text"] == "LearningDownloading the weights" and first["project"] == "Cracks"
+    assert first["text"] == "ReadingDownloading the weights" and first["project"] == "Cracks"
     assert first["tail"] == "25%" and shown["phase"] == "Downloading the weights"
     assert second["text"] == "Import" and second["tail"] == "Waiting"
+
+
+@needs_node
+def test_learning_by_examples_is_not_called_training_but_a_fine_tuning_is():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await start([
+          job({ id: "j1", state: "running", params: { family: "det-matching-ntt" } }),
+          job({ id: "j2", state: "running", params: { family: "det-finetune-dfine" } }),
+        ]);
+        return rows().map((row) => row.text);
+        """,
+    )
+    assert shown == ["By examples", "Training"]
 
 
 @needs_node

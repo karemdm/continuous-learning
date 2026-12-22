@@ -1,0 +1,1 @@
+- Activity names the job that reads the images "Reading the images" instead of "Learning and suggesting", and a learning by examples (a family that trains nothing) is no longer listed as "Training the model".
