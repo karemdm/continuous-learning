@@ -96,6 +96,19 @@ def test_label_asks_for_the_folded_panel_and_the_answer_strip_sits_under_the_ima
 
 
 @needs_node
+def test_the_panel_reads_only_the_families_of_its_kind():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        await panelOf({ type: "anomaly" });
+        return paths().filter((path) => path.includes("/api/families"));
+        """,
+    )
+    assert shown == ["GET /api/families?functionality=anomaly"]
+
+
+@needs_node
 def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again():
     shown = dom_run(
         MODULE,
