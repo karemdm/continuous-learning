@@ -156,3 +156,22 @@ def test_the_card_is_drawn_again_for_a_language_change_until_its_page_is_left():
         """,
     )
     assert reads == [True, True]
+
+
+@needs_node
+def test_an_unreadable_app_shows_the_error_and_try_again_in_both_the_storage_and_components_bodies():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        for (const path of Object.keys(answers)) delete answers[path];
+        await mod.showStorage(card, components, leave.signal);
+        const again = (body) => body.querySelectorAll('[data-storage="retry"]').length;
+        const before = asked.length;
+        components.querySelector('[data-storage="retry"]').click();
+        await tick();
+        return [[store, components].map((body) => [body.querySelector(".field-error")?.textContent.length > 0, again(body)]),
+          asked.length > before];
+        """,
+    )
+    assert shown == [[[True, 1], [True, 1]], True]
