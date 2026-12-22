@@ -13,7 +13,7 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.project_models import ProjectListing
 from continuous_learning.projects.projects import Projects
-from continuous_learning.web.app import add_remakes, check_projects, create_app
+from continuous_learning.web.app import add_remakes, check_projects, create_app, warm_routes
 
 PORT = 8096  # same as conftest.py
 BASE_URL = f"http://127.0.0.1:{PORT}"
@@ -122,3 +122,12 @@ def test_every_job_that_resumes_is_made_again_by_its_function_with_the_stores_in
         given = dict(zip(inspect.signature(remake.func).parameters, remake.args, strict=False))
         assert given.pop("scheduler") is queue, name
         assert all(key == value for key, value in {**given, **remake.keywords}.items()), name
+
+
+def test_every_route_is_matched_once_when_the_app_is_built_so_the_first_page_does_not_prepare_them():
+    seen = []
+    routes = [
+        SimpleNamespace(matches=lambda scope, name=name: seen.append((name, scope["path"]))) for name in "ab"
+    ]
+    warm_routes(SimpleNamespace(router=SimpleNamespace(routes=routes)))
+    assert seen == [("a", "/"), ("b", "/")]

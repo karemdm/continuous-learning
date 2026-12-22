@@ -138,6 +138,19 @@ class VersionedStaticFiles(StaticFiles):
         return response
 
 
+def warm() -> None:
+    """Prepare what the first page needs, so the first visit does not pay for it.
+
+    Reads the static folder, compiles the template of the shell and writes the texts of every language; the
+    app does it while it starts, before it answers its health check.
+    """
+    current_build()
+    TEMPLATES.get_template("index.html")
+    for lang in LANGUAGES:
+        texts(lang)
+        dictionary(lang)
+
+
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
 def index(request: Request) -> HTMLResponse:
     """Serve the shell of the interface.
