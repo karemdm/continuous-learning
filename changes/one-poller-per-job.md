@@ -1,0 +1,1 @@
+- A job is read by one poller per page, every half second at first and every one to two seconds on a long learning, and the runs list is read every two seconds, so a running learn no longer sends several requests a second.
