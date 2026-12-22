@@ -3,14 +3,17 @@ r"""The ``manifest.json`` of a training set export, readable without this app.
 It is plain JSON that says how the set was made and lets anyone check that a copy of it is whole::
 
     format_version, kind ("training_set"), project (id, name), type (the annotation type), layout
-    ("folders", "coco", "yolo" or "masks"), format (objects only), output (masks: "semantic" or "instance"),
+    ("folders", "csv" for several classes per image, "coco", "yolo" or "masks"), format (objects only),
+    output (masks: "semantic" or "instance"),
     split (seed, shares, stratify, group, measure; for the data of a version: version, teaching, check,
            check_from ("version": the images it was measured on, or "now": the images kept to measure now,
            for a version made before they were kept) and missing),
     classes   [{id, name, images: {train, val, test}, folder | boxes | shapes}] in the order of the classes of
               the type (for boxes, the YOLO class number is the position, the COCO category id the position
-              + 1; in a semantic mask the value of a class is its position + 1, 0 being the background),
-    parts     {train|val|test: {folder, images, unlabeled, files, sha256}},
+              + 1; in a semantic mask the value of a class is its position + 1, 0 being the background;
+              no folder with several classes per image),
+    parts     {train|val|test: {folder, images, unlabeled, files, sha256}} (and none_of_these, the images
+              labelled with none of the classes, with several classes per image),
     file_list_hash (how ``sha256`` is computed), app_version
 
 ``sha256`` is the hex SHA-256 of the paths of the files of the part, from the export folder with ``/``, sorted
@@ -27,10 +30,10 @@ from collections.abc import Iterable, Sequence
 
 from continuous_learning import __version__
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.export.plan import FORMAT_VERSION, ExportItem, ExportOptions
+from continuous_learning.data.export.plan import CSV, FORMAT_VERSION, ExportItem, ExportOptions
 from continuous_learning.data.export.split import PARTS, SplitOptions
 from continuous_learning.labeling.classes.constants import SHAPE_TYPES
-from continuous_learning.projects.project_models import Project, ProjectClass
+from continuous_learning.projects.project_models import CLASSIFICATION, Project, ProjectClass
 
 KIND = "training_set"
 LAYOUT = "folders"
@@ -90,12 +93,13 @@ def build_training_manifest(
     annotation_type, export_format = export.annotation_type, export.format
     classes = project.classes_of(annotation_type)
     counted = "" if not export_format else objects_key(annotation_type)
+    sets = project.multi_label and annotation_type == CLASSIFICATION
     return {
         "format_version": FORMAT_VERSION,
         "kind": KIND,
         "project": {"id": project.id, "name": project.name},
         "type": annotation_type,
-        "layout": export_format or LAYOUT,
+        "layout": export_format or (CSV if sets else LAYOUT),
         **({"format": export_format} if export_format else {}),
         **({"output": export.output} if annotation_type in SHAPE_TYPES else {}),
         "split": dict(source)
@@ -107,8 +111,8 @@ def build_training_manifest(
             "group": options.group,
             "measure": options.measure,
         },
-        "classes": manifest_classes(classes, copied, counted),
-        "parts": {part: manifest_part(part, copied, classes, files) for part in PARTS},
+        "classes": manifest_classes(classes, copied, counted, sets),
+        "parts": {part: manifest_part(part, copied, classes, files, sets) for part in PARTS},
         "file_list_hash": FILE_LIST_HASH,
         "app_version": __version__,
     }
@@ -122,8 +126,11 @@ def classes_shown(item: ExportItem, classes: Sequence[ProjectClass]) -> set[str]
         classes: the classes of the type, in order (the class numbers of its objects point into them).
 
     Returns:
-        Its class, or the classes of its objects (empty for an image with neither).
+        Its classes (every one, with several per image), or the classes of its objects (empty for an image
+        with neither).
     """
+    if item.classes:
+        return set(item.classes)
     if item.class_id is not None:
         return {item.class_id}
     return {classes[number].id for number in item.class_numbers}
@@ -142,7 +149,7 @@ def objects_key(annotation_type: str) -> str:
 
 
 def manifest_classes(
-    classes: Sequence[ProjectClass], copied: Sequence[ExportItem], counted: str
+    classes: Sequence[ProjectClass], copied: Sequence[ExportItem], counted: str, sets: bool = False
 ) -> list[JsonObject]:
     """List the classes of the type with their images in each part.
 
@@ -152,11 +159,12 @@ def manifest_classes(
         copied: the items that were copied.
         counted: ``boxes`` or ``shapes`` for an export of objects (each class counts them, and has no
             folder); empty for class folders.
+        sets: True when the classes of each image are in a CSV (several per image): no class has a folder.
 
     Returns:
         ``id``, ``name`` and ``images`` (by part: the images that show the class) for each class of the type,
         in its order; then ``folder`` (the class folder inside each part, empty when no image of the class was
-        exported) for class folders, or ``boxes`` or ``shapes`` (by part) for objects.
+        exported) for class folders (not with ``sets``), or ``boxes`` or ``shapes`` (by part) for objects.
     """
     folders = {item.class_id: item.image.target.parts[1] for item in copied if not counted}
     found: list[JsonObject] = []
@@ -170,14 +178,18 @@ def manifest_classes(
         data: JsonObject = {"id": entry.id, "name": entry.name, "images": images}
         if counted:
             data[counted] = boxes
-        else:
+        elif not sets:
             data["folder"] = folders.get(entry.id, "")
         found.append(data)
     return found
 
 
 def manifest_part(
-    part: str, copied: Sequence[ExportItem], classes: Sequence[ProjectClass], files: Sequence[str]
+    part: str,
+    copied: Sequence[ExportItem],
+    classes: Sequence[ProjectClass],
+    files: Sequence[str],
+    sets: bool = False,
 ) -> JsonObject:
     """Describe one part of a training set.
 
@@ -186,18 +198,22 @@ def manifest_part(
         copied: the items that were copied.
         classes: the classes of the type, in order.
         files: every file written, from the export folder, with ``/``.
+        sets: True when the classes of each image are in a CSV (several per image).
 
     Returns:
-        ``folder``, ``images``, ``unlabeled`` (images without a class or an object), ``files`` (the files in
+        ``folder``, ``images``, ``unlabeled`` (images without a class or an object; with ``sets``,
+        ``none_of_these`` counts the images labelled with none of the classes apart), ``files`` (the files in
         the folder of the part: images and, for boxes, their label files) and ``sha256`` (of that file list,
         ``FILE_LIST_HASH``).
     """
     inside = [item for item in copied if part_of(item) == part]
     paths = [path for path in files if path.split("/", 1)[0] == part]
+    none = sum(1 for item in inside if item.none_of_these)
     return {
         "folder": part,
         "images": len(inside),
-        "unlabeled": sum(1 for item in inside if not classes_shown(item, classes)),
+        "unlabeled": sum(1 for item in inside if not classes_shown(item, classes)) - none,
+        **({"none_of_these": none} if sets else {}),
         "files": len(paths),
         "sha256": file_list_hash(paths),
     }

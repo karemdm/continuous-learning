@@ -81,6 +81,20 @@ def test_the_manifest_has_the_split_and_no_time():
     assert set(manifest["parts"]) == {"train", "val", "test"} and manifest["parts"]["train"]["files"] == 1
 
 
+def test_several_classes_per_image_count_each_class_and_none_of_these_apart():
+    project = replace(
+        Project("p1", "Tiles", "", ("classification",), "2026", "2026", classes()), multi_label=True
+    )
+    both = replace(item("train/images/1.jpg"), classes=("c1", "c2"))
+    none = replace(item("train/images/2.jpg", None), none_of_these=True)
+    files = ["train/images/1.jpg", "train/images/2.jpg", "train/labels.csv"]
+    manifest = build_training_manifest(project, ExportOptions(), SplitOptions(), [both, none], files)
+    assert manifest["layout"] == "csv" and all("folder" not in entry for entry in manifest["classes"])
+    assert [entry["images"]["train"] for entry in manifest["classes"]] == [1, 1]
+    train = manifest["parts"]["train"]
+    assert (train["images"], train["unlabeled"], train["none_of_these"], train["files"]) == (2, 0, 1, 3)
+
+
 def test_masks_count_shapes_and_name_their_output():
     assert objects_key("segmentation") == "shapes" and objects_key("detection") == "boxes"
     project = Project("p1", "Cells", "", ("segmentation",), "2026", "2026", classes())

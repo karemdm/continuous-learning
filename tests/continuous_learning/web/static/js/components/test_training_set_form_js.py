@@ -71,14 +71,15 @@ def test_shapes_offer_semantic_and_instance_outputs_and_classes_have_nothing_to_
         shapes.element.querySelectorAll("button")[1].click();
         const plain = mod.createFormatChoice("classification");
         const anomaly = mod.createFormatChoice("anomaly");
+        const sets = mod.createFormatChoice("classification", true);
         return [shapes.chosen, plain.chosen, plain.element.querySelectorAll("button").length,
                 plain.element.textContent.includes("folders"),
-                  anomaly.element.textContent.includes("anomaly")];
+                  anomaly.element.textContent.includes("anomaly"), sets.element.textContent.includes("sets")];
         """
     )
-    shapes, plain, buttons, folders, anomaly = dom_run(MODULE, code)
+    shapes, plain, buttons, folders, anomaly, sets = dom_run(MODULE, code)
     assert shapes == {"format": None, "output": "instance"} and plain == {"format": None, "output": None}
-    assert buttons == 0 and folders and anomaly
+    assert buttons == 0 and folders and anomaly and sets
 
 
 @needs_node

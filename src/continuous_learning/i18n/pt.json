@@ -4615,6 +4615,7 @@
   "ui.trainset.format.output": "Saída das máscaras",
   "ui.trainset.format.masks": "PNG de máscara, um arquivo por imagem.",
   "ui.trainset.format.folders": "Uma pasta por classe dentro de cada parte.",
+  "ui.trainset.format.sets": "Uma pasta images e um labels.csv dentro de cada parte, com todas as classes de cada imagem.",
   "ui.trainset.format.anomaly": "Uma pasta por classe dentro de cada parte, como no MVTec AD: as imagens normais em good e as máscaras em ground_truth.",
   "ui.trainset.written": "Cada parte é uma pasta (train, val, test) no formato do tipo, com manifest.json ao lado: a seed, as proporções, as classes, as imagens de cada parte, a versão do app e um hash da lista de arquivos de cada parte. A mesma seed e os mesmos rótulos dão os mesmos arquivos. Nada é sobrescrito: uma pasta com arquivos é recusada.",
   "ui.versiondata.link": "Exportar os dados desta versão",

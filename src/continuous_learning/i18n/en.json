@@ -4615,6 +4615,7 @@
   "ui.trainset.format.output": "Output of the masks",
   "ui.trainset.format.masks": "Mask PNG, one file per image.",
   "ui.trainset.format.folders": "One folder per class inside each part.",
+  "ui.trainset.format.sets": "An images folder and a labels.csv inside each part, with every class of each image.",
   "ui.trainset.format.anomaly": "One folder per class inside each part, as in MVTec AD: the normal images in good and the masks in ground_truth.",
   "ui.trainset.written": "Each part is a folder (train, val, test) in the format of the type, with manifest.json next to them: the seed, the shares, the classes, the images of each part, the app version and a hash of the file list of each part. The same seed and labels give the same files. Nothing is overwritten: a folder with files is refused.",
   "ui.versiondata.link": "Export the data of this version",

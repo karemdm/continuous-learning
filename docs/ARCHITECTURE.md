@@ -810,7 +810,11 @@ shared (`data/importing/labeled_import.py`).
   leaves with its reference objects (`ExportOptions.include_reference` now covers polygons and masks too).
   `anomaly` keeps class folders in the layout of MVTec AD: the Normal class is the folder `good`, each defect
   class its own folder, and the masks kept with an image go to `<part>/ground_truth/<class folder>/<stem>_mask.png`
-  (`_mask2`... for more), which the import of class folders pairs with the image again (tested). A format a type
+  (`_mask2`... for more), which the import of class folders pairs with the image again (tested). The
+  classification of a project with several classes per image cannot sort an image into one folder: each part is
+  `<part>/images/<file>` with `<part>/labels.csv` (the columns of the export with a CSV, every class of an image
+  joined by `;`, `_none` for "None of these"), the manifest has `layout: csv`, no `folder` per class and
+  `none_of_these` per part, and each part imports back on its own as a labelled CSV. A format a type
   is not written in answers 422 `training_set_format`; a type with no labelled image 422 `nothing_to_export`.
 - **Data of a version** (`ml/versions/version_set.py`, `POST /projects/{id}/types/{type}/models/{n}/export-data`,
   body `folder`, `confirmed`, `format`, `output` as for a training set; job `export_dataset` with `params.layout:
