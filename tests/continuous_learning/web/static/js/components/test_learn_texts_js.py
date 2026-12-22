@@ -155,6 +155,16 @@ def test_an_anomaly_version_is_named_by_its_bank_in_the_train_panel():
 
 
 @needs_node
+def test_a_multi_label_version_is_named_by_its_sigmoid_head_not_by_the_anomaly_bank():
+    shown = dom_run(
+        MODULE,
+        SETUP + "return mod.headName({ family: 'cls-memory-dinov2', head: { kind: 'sigmoid' } });",
+    )
+    assert shown == texts("en")["ui.learn.head.sigmoid"]
+    assert words("pt")["ui.learn.head.sigmoid"]
+
+
+@needs_node
 def test_the_reason_learn_is_off_names_the_normal_images_the_chosen_family_needs_above_the_suggestions_minimum():
     shown = dom_run(
         MODULE,
