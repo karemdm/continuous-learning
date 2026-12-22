@@ -350,6 +350,7 @@ def test_every_row_opens_where_its_job_shows_whatever_its_state():
     ]
 
 
+@needs_node
 def test_a_finished_export_says_how_many_images_it_wrote_and_where():
     shown = dom_run(
         MODULE,
