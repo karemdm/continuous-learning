@@ -11,7 +11,7 @@ def test_the_image_viewer_draws_the_label_of_every_type_behind_a_show_labels_che
     )
     assert kinds == ["class", "class", "boxes", "shapes"] and held == [True, False, False]
     box = node_json(
-        ("components", "shape-overlay.js"),
+        ("components", "shapes", "shape-overlay.js"),
         "boxRect",
         "boxRect([0.1, 0.2, 0.5, 0.25], {width: 800, height: 400})",
     )

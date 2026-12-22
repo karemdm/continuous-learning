@@ -22,7 +22,7 @@ const rows = [...list.element.querySelectorAll(".shape-row")];
 def test_the_rows_of_the_shapes_list_carry_a_number_and_a_size():
     # rows read "pedestrian, pedestrian" with nothing to tell them apart
     shown = dom_run(
-        ("components", "shape-list.js"),
+        ("components", "shapes", "shape-list.js"),
         LIST
         + "return rows.map((row) => [row.querySelector('.shape-meta').className, row.querySelector('.shape-meta').textContent]);",
     )
@@ -36,7 +36,7 @@ def test_the_rows_of_the_shapes_list_carry_a_number_and_a_size():
 def test_the_buttons_of_a_shape_row_are_named_with_its_number():
     """Two rows of one class had the same eye and button names."""
     shown = dom_run(
-        ("components", "shape-list.js"),
+        ("components", "shapes", "shape-list.js"),
         LIST
         + """
         return rows.map((row) => [row.querySelector(".shape-eye").getAttribute("aria-label"),
@@ -67,7 +67,7 @@ def test_the_details_of_a_shape_row_wrap_and_every_language_names_the_number():
 def test_a_row_shows_its_actions_as_buttons_and_the_head_deletes_every_box():
     """The row menu held one or two actions, and Delete all sat alone in a menu of the bottom bar."""
     shown = dom_run(
-        ("components", "shape-list.js"),
+        ("components", "shapes", "shape-list.js"),
         """
         const words = (key, params = {}) => [key, ...Object.values(params)].join("|");
         const calls = [];
@@ -99,7 +99,7 @@ def test_a_row_shows_its_actions_as_buttons_and_the_head_deletes_every_box():
 @needs_node
 def test_the_head_has_no_delete_all_button_without_its_handler():
     shown = dom_run(
-        ("components", "shape-list.js"),
+        ("components", "shapes", "shape-list.js"),
         LIST + "return list.element.querySelector('.shape-delete-all') === null;",
     )
     assert shown is True
@@ -108,7 +108,7 @@ def test_the_head_has_no_delete_all_button_without_its_handler():
 @needs_node
 def test_an_empty_list_says_it_once_and_a_no_object_image_says_so():
     shown = dom_run(
-        ("components", "shape-list.js"),
+        ("components", "shapes", "shape-list.js"),
         LIST
         + """
         const empty = list.element.querySelector(".shape-list-empty");
@@ -136,7 +136,7 @@ def test_an_empty_list_says_it_once_and_a_no_object_image_says_so():
 @needs_node
 def test_several_selected_rows_are_marked_counted_in_the_title_and_ctrl_or_shift_extend_the_selection():
     shown = dom_run(
-        ("components", "shape-list.js"),
+        ("components", "shapes", "shape-list.js"),
         """
         const words = (key, params = {}) => [key, ...Object.values(params)].join("|");
         const noop = () => {};

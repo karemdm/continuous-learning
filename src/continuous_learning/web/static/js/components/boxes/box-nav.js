@@ -14,7 +14,7 @@ import { isIssues } from "../geometry-filter.js";
 import { readIssues } from "../geometry-strip.js";
 import { isChecking, openNear, showCheckEnd } from "../label/label-check.js";
 import { TOOLS } from "../label/label-tools.js";
-import { emptyList } from "../review-empty.js";
+import { emptyList } from "../review/review-empty.js";
 import { UNDO_TOAST_MS } from "../label/label-config.js";
 import { nextOpacity } from "./box-editor.js";
 import { dropPendingCopies } from "./box-copy.js";

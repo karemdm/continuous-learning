@@ -1,7 +1,7 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
-MODULE = ("components", "review-orphans.js")
+MODULE = ("components", "review", "review-orphans.js")
 
 SETUP = """
 const calls = [];

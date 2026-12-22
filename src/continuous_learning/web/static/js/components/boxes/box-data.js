@@ -14,7 +14,7 @@ import { readCheckCounts } from "../label/label-check.js";
 import { readProjectSummary, readScopeSummary, syncJobFinish } from "../label/label-scope.js";
 import { showLabelEmpty } from "../label/label-empty.js";
 import { askConsent } from "../learn-consent.js";
-import { readLabelSummary, showSegment } from "../review-scope.js";
+import { readLabelSummary, showSegment } from "../review/review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
 import { chooseClass } from "./box-nav.js";
 import { paintQueueCount, paintThreshold } from "./box-paint.js";

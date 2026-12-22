@@ -6,8 +6,8 @@
  * @module components/shape-overlay
  */
 
-import { el } from "../shell/dom.js";
-import { channels } from "./shapes/mask-layer.js";
+import { el } from "../../shell/dom.js";
+import { channels } from "./mask-layer.js";
 
 /** The longest side of the canvas, in pixels (a large photo is drawn smaller, the browser stretches it back). */
 const LONGEST = 1600;

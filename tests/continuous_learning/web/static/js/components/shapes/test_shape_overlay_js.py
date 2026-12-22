@@ -1,7 +1,7 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
-MODULE = ("components", "shape-overlay.js")
+MODULE = ("components", "shapes", "shape-overlay.js")
 
 SETUP = """
 const calls = [];

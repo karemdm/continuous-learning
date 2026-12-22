@@ -19,7 +19,7 @@ import { canFinishJob, createScopeStrip, finishJob } from "./label-scope.js";
 import { classSwatch } from "../class-chip.js";
 import { noneChip } from "../class-set.js";
 import { DONT_KNOW, personChip, rejectedNote, suggestionChip, suggestionText } from "../provenance-chip.js";
-import { emptyList } from "../review-empty.js";
+import { emptyList } from "../review/review-empty.js";
 import { accept, otherSide, reject, rejectClass, sendToLabel } from "./label-answer.js";
 import { isChecking, paintCheck, showCheckEnd } from "./label-check.js";
 import { paintNone, setOf } from "./label-multi.js";

@@ -2,7 +2,7 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
-MODULE = ("components", "review-order.js")
+MODULE = ("components", "review", "review-order.js")
 
 ORDER = """
 const select = document.createElement("select");

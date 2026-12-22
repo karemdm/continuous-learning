@@ -17,7 +17,7 @@ import { labelableImages } from "../../shell/progress.js";
 import { projectHref, readQuery } from "../../shell/routes.js";
 import { readSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
-import { summaryQuery } from "../review-scope.js";
+import { summaryQuery } from "../review/review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
 
 const PROJECT = "project";

@@ -5,13 +5,13 @@
  * @module components/review-orphans
  */
 
-import { ApiError, api, errorText } from "../shell/api.js";
-import { openDialog } from "../shell/dialog.js";
-import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
-import { t } from "../shell/i18n.js";
-import { icon } from "../shell/icons.js";
-import { showToast } from "../shell/toast.js";
+import { ApiError, api, errorText } from "../../shell/api.js";
+import { openDialog } from "../../shell/dialog.js";
+import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
+import { t } from "../../shell/i18n.js";
+import { icon } from "../../shell/icons.js";
+import { showToast } from "../../shell/toast.js";
 
 /**
  * Build the content of the line of the model for suggestions whose version no longer exists.

@@ -309,7 +309,7 @@ function listen(s) {
  * @param {Function} options.onDelete - called by Delete in the action bar of the selected box.
  * @param {Function} options.moreItems - gives the items of the "more" menu, `{label, icon, onSelect, disabled?}`.
  * @param {Function} [options.words] - translates the texts that name the boxes (`t`, or the words of a
- *   segmentation type from `components/shape-words.js`).
+ *   segmentation type from `components/shapes/shape-words.js`).
  * @returns {Object} the mode: `open`, `close(fromHistory)`, `isOpen`, `enter` (the button), `save` (the holder of the
  *   save state), `hint` (true once per page load), `setPosition(text)` ("Image 12 of 40"), `setTool(id)`,
  *   `setClass(item)`, `setPicker(element, home)` (the class picker of the screen and where it lives while the sheet is

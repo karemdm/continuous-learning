@@ -14,7 +14,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { ISSUES, withClassIds } from "../shell/image-filter.js";
-import { reviewSegment } from "./review-scope.js";
+import { reviewSegment } from "./review/review-scope.js";
 import { scopeQuery } from "./scope-bar.js";
 
 /** How long after a save the count is read again (quick changes read it once). */

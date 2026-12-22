@@ -48,7 +48,7 @@ def test_an_empty_list_clears_the_image_and_offers_one_button_in_label_and_data(
         and '#label-picker-host").inert = !image' in screen
     )
     assert "emptyList(" in screen and "emptyList(" in read_data_page()
-    words = read_static("js", "components", "review-empty.js")
+    words = read_static("js", "components", "review", "review-empty.js")
     for key in (
         "ui.review.empty.no_model",
         "ui.review.empty.done",
@@ -133,7 +133,7 @@ def test_the_answers_are_buttons_of_the_normal_size_and_the_everything_link_is_a
     screen = read_label_screen()
     answers = screen[screen.index("ui.review.accept") - 200 : screen.index("ui.review.reject") + 200]
     assert "btn-sm" not in answers
-    review_filter = read_static("js", "components", "review-filter.js")
+    review_filter = read_static("js", "components", "review", "review-filter.js")
     assert "btn btn-ghost btn-sm review-everything" in review_filter
 
 

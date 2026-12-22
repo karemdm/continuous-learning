@@ -7,7 +7,7 @@ def test_a_segment_of_the_review_filters_the_classes_and_a_labeled_state_is_a_st
         "[segmentFilter({classIds: ['a'], includeHeld: true, order: 'useful'}, 'review', 'low'),"
         " segmentFilter({classIds: [], includeHeld: false, order: 'default'}, 'labeled', null, 'complete')]"
     )
-    result = node_json(("components", "review-scope.js"), "segmentFilter", expression)
+    result = node_json(("components", "review", "review-scope.js"), "segmentFilter", expression)
     assert result == [
         {"kind": "review", "classIds": ["a"], "level": "low", "includeReference": True, "order": "useful"},
         {"kind": "status", "classIds": [], "status": ["complete"], "includeReference": False},
@@ -17,7 +17,7 @@ def test_a_segment_of_the_review_filters_the_classes_and_a_labeled_state_is_a_st
 @needs_node
 def test_open_in_label_of_the_viewer_opens_that_image_among_every_image_of_the_project():
     first, review, image, none, kept, walk = node_json(
-        ("components", "review-scope.js"),
+        ("components", "review", "review-scope.js"),
         "askedFilter, reviewSegment, askedImage",
         "[askedFilter({classIds: []}, {segment: null, level: null}).kind,"
         ' ["status", "all", "class", "review"].map((kind) => reviewSegment({kind}))'

@@ -15,7 +15,7 @@ import { readSetting, writeSetting } from "../../shell/store.js";
 import { BOX_TYPES, SHAPE_TYPES, typePath } from "../../shell/types.js";
 import { classChip, classSwatch } from "../class-chip.js";
 import { isNoneOfThese, labelClasses, noneChip } from "../class-set.js";
-import { drawBox, drawPolygon, overlaySize, tintedMask } from "../shape-overlay.js";
+import { drawBox, drawPolygon, overlaySize, tintedMask } from "../shapes/shape-overlay.js";
 
 /** The browser setting that keeps the **Show labels** check (`on` or `off`). */
 const SETTING = "viewer_labels";

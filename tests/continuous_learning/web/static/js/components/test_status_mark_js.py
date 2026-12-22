@@ -8,7 +8,7 @@ def test_the_marks_of_an_image_say_what_the_type_draws_and_the_overlay_keeps_the
     said, empty = node_json(("components", "status-mark.js"), "stateText", expression)
     assert said == "say:ui.boxes.count, say:ui.status.complete" and empty == ""
     sizes = node_json(
-        ("components", "shape-overlay.js"),
+        ("components", "shapes", "shape-overlay.js"),
         "overlaySize",
         "[overlaySize(4000, 2000), overlaySize(80, 60), overlaySize(1000, 3200)]",
     )

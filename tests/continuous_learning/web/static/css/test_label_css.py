@@ -194,7 +194,7 @@ def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_qu
     assert ".shape-eye, .shape-actions { opacity: 0; }" in css
     assert ".shape-row:focus-within .shape-eye" in css and "@media (pointer: coarse)" in css
     assert "grid-template-columns: 24px auto minmax(0, 1fr) 14px;" in css
-    shapes = read_static("js", "components", "shape-list.js")
+    shapes = read_static("js", "components", "shapes", "shape-list.js")
     assert 'class: "btn btn-ghost btn-icon shape-eye"' in shapes and "createMenu" not in shapes
     assert "toggleEye(s, box, event.shiftKey, guess)" in shapes and "onVisibility" in shapes
     screen = read_box_screen()
@@ -214,7 +214,7 @@ def test_the_queue_toolbar_is_one_row_from_1280_px_and_the_order_explanation_wai
     wide = css[css.index("@media (min-width: 1280px)") :].split("\n}\n")[0]
     assert ".review-row-upper" in wide and "display: contents" in wide
     assert ".review-everything { order: 2; }" in wide
-    script = read_static("js", "components", "review-filter.js")
+    script = read_static("js", "components", "review", "review-filter.js")
     assert "createPopover" in script and "review-order-help" in script
 
 
@@ -225,7 +225,7 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     assert "@media (min-width: 768px) and (max-width: 1599px) {" in css
     assert ".label-progress { flex: 1 1 auto; min-inline-size: min-content; }" in css
     # the explanation of the orders floats under the "?", never a row of the filter
-    script = read_static("js", "components", "review-filter.js")
+    script = read_static("js", "components", "review", "review-filter.js")
     assert '"muted popover-panel review-order-help"' in script and "toggleOrderHelp" not in script
     assert "s.orderInfo, s.orderHelp);" in script and "s.statusNote, s.orderHelp" not in script
     # the line of a newer version shares the row of the filter and ends in an ellipsis

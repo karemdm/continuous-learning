@@ -5,10 +5,10 @@
  * @module components/shape-chip
  */
 
-import { el } from "../shell/dom.js";
-import { t } from "../shell/i18n.js";
-import { icon } from "../shell/icons.js";
-import { onColor } from "./class-chip.js";
+import { el } from "../../shell/dom.js";
+import { t } from "../../shell/i18n.js";
+import { icon } from "../../shell/icons.js";
+import { onColor } from "../class-chip.js";
 
 const SOURCE_ICON = { human: "person", corrected: "edit" };
 

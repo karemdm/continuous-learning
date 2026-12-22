@@ -4,11 +4,11 @@
  * @module components/review-scope
  */
 
-import { api } from "../shell/api.js";
-import { ALL, CHECKING, withClassIds, statusSegment } from "../shell/image-filter.js";
-import { writeSetting } from "../shell/store.js";
-import { checkFilter } from "./label/label-check.js";
-import { scopeQuery } from "./scope-bar.js";
+import { api } from "../../shell/api.js";
+import { ALL, CHECKING, withClassIds, statusSegment } from "../../shell/image-filter.js";
+import { writeSetting } from "../../shell/store.js";
+import { checkFilter } from "../label/label-check.js";
+import { scopeQuery } from "../scope-bar.js";
 
 /**
  * Build the query of the summary of the labels of a scope, for some classes.
