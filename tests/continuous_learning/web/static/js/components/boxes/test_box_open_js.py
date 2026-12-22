@@ -1,5 +1,5 @@
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 
 MODULE = ("components", "boxes", "box-open.js")
 
@@ -139,9 +139,15 @@ def test_a_project_without_classes_or_images_shows_the_empty_state_with_a_link()
         answers.summary.total_images = 0;
         const noImages = { go: await mod.openScope(s), text: s.q("#label-empty-text").textContent,
                            link: s.q("#label-empty-link").textContent, hidden: s.q("#label-empty").hidden };
-        return { noClasses, noImages };
+        s.classes = [];
+        s.q("#label-empty").hidden = true;
+        const neither = { go: await mod.openScope(s), text: s.q("#label-empty-text").textContent };
+        return { noClasses, noImages, neither };
         """,
     )
+    assert shown["neither"]["text"] == "ui.label.nothing_yet"
+    source = (STATIC_DIR / "js" / "components" / "boxes" / "box-open.js").read_text(encoding="utf-8")
+    assert 'sectionHref("settings", null, null, { focus: "classes" })' in source
     assert shown["noClasses"]["go"] is False and shown["noClasses"]["hidden"] is False
     assert shown["noClasses"]["text"] == "ui.label.no_classes"
     assert shown["noClasses"]["link"] == "ui.label.go_project"
