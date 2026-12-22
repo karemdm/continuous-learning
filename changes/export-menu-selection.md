@@ -1,0 +1,1 @@
+- Data: every Export item of the header passes the grid selection, so The current selection is available and chosen when images are selected.

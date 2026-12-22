@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
@@ -113,3 +114,22 @@ def test_the_yolo_export_of_polygons_is_named_as_the_import_names_it():
         "ui.export.menu.yolo_seg" in shown["segmentation"]
         and "ui.export.menu.yolo" not in shown["segmentation"]
     )
+
+
+@needs_node
+def test_an_export_item_opens_the_dialog_with_the_images_selected_in_the_grid():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        globalThis.fetch = async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) });
+        const s = make("classification");
+        s.grid = { selectedIds: () => ["a", "b"] };
+        mod.paintMenus(s);
+        items(exportsHolder).find((item) => item.textContent === "ui.export.menu.folders").click();
+        await tick();
+        const radio = document.querySelector("#export-scope-selected");
+        return { found: radio !== null, off: radio?.disabled, on: radio?.checked };
+        """,
+    )
+    assert shown == {"found": True, "off": False, "on": True}
