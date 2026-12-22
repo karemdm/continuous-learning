@@ -20,6 +20,7 @@ from continuous_learning.projects.image_records import IMAGE_EXCLUDED
 from continuous_learning.projects.project_models import ANOMALY, DEFECT_COLOR
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
 from continuous_learning.web.api.images.images_mark_filter import MarkFilterDep, fill_marks
+from continuous_learning.web.api.images.images_order import ImageOrderDep
 from continuous_learning.web.api.images.images_paging import PageQueryDep, start_of
 from continuous_learning.web.api.images.images_schemas import (
     CACHE_FOREVER,
@@ -34,10 +35,9 @@ from continuous_learning.web.api.images.images_schemas import (
     StatusName,
 )
 from continuous_learning.web.api.images.images_views import (
-    different_of,
+    kept_order_of,
     listed_items,
     listing_scope,
-    useful_of,
 )
 
 router = APIRouter(prefix="/api")
@@ -184,6 +184,7 @@ def list_images(
     marked: MarkFilterDep,
     review: ReviewQueryDep,
     paging: PageQueryDep,
+    ordering: ImageOrderDep,
     state: Literal["all", "unlabeled", "labeled"] = "all",
     class_id: Annotated[list[str] | None, Query()] = None,
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
@@ -203,6 +204,7 @@ def list_images(
         project_id: the project id.
         labels: the label store.
         paging: ``offset``, ``limit`` and ``around``: see ``images_paging.py``.
+        ordering: ``order_by`` and ``descending``: see ``images_order.py``.
         state: ``all``, ``labeled`` (has a label in the type) or ``unlabeled``; the total counts the matches.
         class_id: only the images of this class: labelled with it or, for boxes, with a box of it (in a
             ``suggested`` or ``level`` list: shown with a suggestion of it); repeat it for several classes
@@ -225,9 +227,8 @@ def list_images(
             are then ignored.
         level: only the images nobody labelled whose suggestion has this level (``likely``, ``uncertain`` or
             ``dont_know``); repeat it for several (``level=likely&level=uncertain``); ``state`` is ignored.
-        marks: deprecated alias, kept for one release (use ``status``): for a type of boxes, only the images
-            marked ``complete``, with ``boxes`` or ``empty`` (no box and not complete); ``state``,
-            ``class_id`` and ``status`` are then ignored.
+        marks: deprecated alias of ``status`` (one release): for a type of boxes, only the images marked
+            ``complete``, with ``boxes`` or ``empty`` (neither); ``state``, ``class_id``, ``status`` ignored.
         status: for an annotation type of boxes, only the images in one of these states: ``to_label`` (no box,
             not complete, no class marked absent, and nothing to review), ``in_progress`` (boxes or an absent
             mark, not complete), ``complete`` (marked complete, with boxes) or ``no_object`` (marked complete,
@@ -247,9 +248,7 @@ def list_images(
         ``show_reference``), its tags, its flag and when its label was checked.
     """
     annotation_type, only = listing_scope(labels, tasks, project_id, annotation_type, task, job, ids)
-    useful = review.sort in ("useful", "different") and review.suggested is not None
-    order_of = different_of if review.sort == "different" else useful_of
-    number, kept = order_of(labels, project_id, annotation_type) if useful else (None, None)
+    useful, number, kept = kept_order_of(labels, project_id, annotation_type, review.sort, review.suggested)
     reasons = dict(kept or [])
     read = partial(
         labels.list_images,
@@ -269,6 +268,7 @@ def list_images(
         check=review.check,
         name=q,
         excluded=image_state == IMAGE_EXCLUDED,
+        order=ordering if review.sort == "import" else None,  # a review order asked with ``sort`` wins
     )
     offset = start_of(read, paging)
     total, page = read(offset, paging.limit)

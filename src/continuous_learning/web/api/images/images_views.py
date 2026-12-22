@@ -196,6 +196,28 @@ def different_of(
     return number, [(image_id, None) for image_id in ranked]
 
 
+def kept_order_of(
+    labels: Labels, project_id: str, annotation_type: str, sort: str, suggested: bool | None
+) -> tuple[bool, int | None, list[tuple[str, str | None]] | None]:
+    """Find the order a version kept that a list asks for with ``sort=useful`` or ``sort=different``.
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type.
+        sort: the ``sort`` of the list.
+        suggested: the ``suggested`` filter of the list (such an order needs one).
+
+    Returns:
+        Whether the list asks for such an order, the version number and the order (``useful_of`` and
+        ``different_of``); (False, None, None) when it does not ask.
+    """
+    if sort not in ("useful", "different") or suggested is None:
+        return False, None, None
+    order_of = different_of if sort == "different" else useful_of
+    return True, *order_of(labels, project_id, annotation_type)
+
+
 def listing_scope(
     labels: Labels,
     tasks: Tasks,

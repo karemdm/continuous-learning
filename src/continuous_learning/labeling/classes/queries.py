@@ -48,6 +48,7 @@ from continuous_learning.labeling.classes.summaries import (
     reference_summary,
     role_of,
 )
+from continuous_learning.projects.image_order import ImageOrder, sort_images
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
 
@@ -299,6 +300,7 @@ class LabelQueries(BoxLabels):
         check: bool = False,
         name: str | None = None,
         excluded: bool = False,
+        order: ImageOrder | None = None,
     ) -> tuple[int, list[tuple[ImageRecord, LabelEntry | None]]]:
         """Give one page of the images of a project, filtered by label state or class in a type.
 
@@ -343,10 +345,12 @@ class LabelQueries(BoxLabels):
             name: when given (and not blank), only the images whose file name contains this text, ignoring
                 case; it composes (AND) with every other filter, ``role`` and ``marks`` included.
             excluded: True to list only the excluded images (the other lists never give them).
+            order: when given, the order a person chose (``image_order.sort_images``): it replaces the import,
+                task, review and most useful orders; the filter and the total stay the same.
 
         Returns:
             The number of matching images and the page, in import order (the order of ``only`` when given,
-            the review order when asked), each image with its entry in the annotation type.
+            the review order when asked, ``order`` when given), each image with its entry in the type.
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -362,21 +366,15 @@ class LabelQueries(BoxLabels):
         with self.projects.lock(project_id):
             entries = dict(self._index(project_id, annotation_type).entries)
         levels = () if level is None else (level,) if isinstance(level, str) else tuple(level)
+        wanted = class_filter(class_id)
+        ranked = review_order and order is None  # a chosen order replaces the review order
         chosen = _choose(
-            records,
-            entries,
-            state,
-            class_filter(class_id),
-            role,
-            levels,
-            marks,
-            suggested,
-            include_reference,
-            review_order,
-            check,
+            records, entries, state, wanted, role, levels, marks, suggested, include_reference, ranked, check
         )
         if statuses and marks is None and not (role is not None and suggested is None and not levels):
             chosen = _with_status(chosen, entries, statuses, include_reference)
+        if order is not None:
+            return _page(sort_images(chosen, order, known), entries, offset, limit, None)
         return _page(chosen, entries, offset, limit, useful_order if suggested is not None else None)
 
     def _active_entries(self, project_id: str, annotation_type: str) -> dict[str, LabelEntry]:
