@@ -20,6 +20,12 @@ def test_the_labeled_rows_count_the_images_kept_to_measure_or_keep_them_when_ask
     assert labeled_rows(rows, True) == ([rows[0], rows[1]], 0)
 
 
+def test_an_image_labelled_with_none_of_the_classes_is_a_labeled_row():
+    none = LabelEntry("i", 0, None, None, complete=True)
+    rows = [("a", none), ("b", entry())]
+    assert labeled_rows(rows, False) == ([rows[0]], 0)
+
+
 def test_only_an_image_kept_to_measure_without_a_class_goes_apart_and_only_when_asked():
     assert goes_apart(None, "c1", True)
     assert (

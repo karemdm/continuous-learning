@@ -48,7 +48,7 @@ def labeled_rows[Row](
     left_out = 0
     for row in rows:
         entry = row[1]
-        if entry is not None and entry.class_id is not None:
+        if entry is not None and entry.labeled:
             kept.append(row)
         elif is_held_back(entry):
             if include_reference:

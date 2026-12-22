@@ -1,0 +1,1 @@
+- A folders export of a project with several classes per image keeps the images labelled None of these, and importing it into another such project brings back every class of each image and the None of these images (the layout still holds the first class in its folder; the rest comes from its labels.csv).
