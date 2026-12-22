@@ -118,8 +118,9 @@ export function againText(newest, fresh, current) {
 }
 
 /**
- * Write the label of the button. Before the first version the anomaly type says how many Normal images it learns
- * from; once a version exists the button says how many examples came since, when any did ("Learn again · 3 new").
+ * Write the label of the button, which says what it learns from: the examples (the Normal images for the anomaly
+ * type) before the first version; once a version exists the button says how many examples came since, when any
+ * did ("Learn again · 3 new").
  * @param {Object} s - the state of the panel.
  * @param {Object|null} newest - the newest model card, or null before the first learning.
  * @param {Object|undefined} state - the learn state of the type, when it is read (`new_since_last`, `per_class`).
@@ -141,7 +142,8 @@ export function learnLabel(s, newest, state) {
     }
     return t("ui.learn.button_normal", { count, shown: formatNumber(count) });
   }
-  return t("ui.learn.button");
+  const examples = Object.values(state?.per_class ?? {}).reduce((total, count) => total + count, 0);
+  return t("ui.learn.button", { count: examples, shown: formatNumber(examples) });
 }
 
 /**

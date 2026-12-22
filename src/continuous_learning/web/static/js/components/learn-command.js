@@ -1,5 +1,5 @@
 /**
- * "Learn and suggest" as a command of the page (the command palette, docs/UX.md section 3): it does what the button
+ * "Learn from examples" as a command of the page (the command palette, docs/UX.md section 3): it does what the button
  * of the panel does, and says why when the button is off.
  * @module components/learn-command
  */

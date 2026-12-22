@@ -319,7 +319,7 @@ function newProject() {
 /**
  * Register the commands of the application (each has an `id`, so the shortcuts list, the command palette and the
  * keys share one registry): Ctrl or Command + K opens the palette, `?` lists the shortcuts, `g` then `o`, `d`, `l`,
- * `m` or `e` opens a section of the project, and some commands have no key (Projects, Activity, New project, Import, Learn and suggest, Settings, Help).
+ * `m` or `e` opens a section of the project, and some commands have no key (Projects, Activity, New project, Import, Learn from examples, Settings, Help).
  */
 function registerShortcuts() {
   registerHotkey({
@@ -357,7 +357,7 @@ function registerShortcuts() {
     ["go.activity", () => t("ui.hotkeys.goto", { area: t("ui.activity.label") }), () => { window.location.hash = "#/activity"; }],
     ["project.new", () => t("ui.projects.new"), newProject],
     ["project.import", () => t("ui.data.import"), () => goTo("data"), inProject],
-    ["project.learn", () => t("ui.learn.button"), () => goTo("models"), inProject],
+    ["project.learn", () => t("ui.learn.card"), () => goTo("models"), inProject],
     ["go.app_settings", () => t("ui.hotkeys.goto", { area: t("ui.nav.app_settings") }), () => { window.location.hash = "#/settings"; }],
     ["go.trash", () => t("ui.hotkeys.goto", { area: t("ui.trash.title") }), () => { window.location.hash = "#/settings/trash"; }],
     ["help.open", () => t("ui.help.title"), showHelp],

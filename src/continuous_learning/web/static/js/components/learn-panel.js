@@ -1,5 +1,5 @@
 /**
- * "Learn and suggest": the button, the progress card and the result line of learning a project type from its
+ * "Learn from examples": the button, the progress card and the result line of learning a project type from its
  * examples, shared by the Label screen and the Data page.
  *
  * The button is disabled, with the reason beside it, until two classes have two examples. A click asks the API to

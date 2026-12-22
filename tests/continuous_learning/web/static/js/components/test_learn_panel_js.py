@@ -392,11 +392,11 @@ def test_label_leaves_the_first_normal_images_to_its_goal_line_and_the_button_na
         return [...before, label(one.button), one.reason.hidden, one.button.title, one.button.disabled];
         """,
     )
-    assert shown[0] == "Learn and suggest"
+    assert shown[0] == "Learn from examples"
     assert shown[1] == "Label images as Normal to learn: the suggestions need 5 Normal images."
     assert shown[2] is True and shown[3].startswith("Label images as Normal to learn: the suggestions need 5")
     # with 1 Normal image: Learn works, the goal line keeps the one number, the button says it suggests nothing yet
-    assert shown[4] == "Learn and suggest · 1 Normal" and shown[5] is True and shown[7] is False
+    assert shown[4] == "Learn from 1 Normal image" and shown[5] is True and shown[7] is False
     assert shown[6].startswith(
         "Learning works now but suggests nothing yet: the suggestions need 5 Normal images"
     )
