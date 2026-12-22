@@ -1,1 +1,1 @@
-- A resumed run now keeps its whole duration: Activity adds the time of the attempts before a restart, and a clean stop no longer uses up the one restart a job gets after a crash.
+- A resumed run keeps its whole duration: Activity adds the time of the attempts before a restart, and a clean stop no longer uses up the one restart a job gets after a crash (a job written before the counter keeps the restart it already used).

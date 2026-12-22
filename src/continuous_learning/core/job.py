@@ -47,7 +47,8 @@ class Job:
         resumed: how many times the app ended while the job ran and it went back to the queue (restart.py).
         cancel_requested: a person asked to cancel the running job; it is still ``running`` until it stops.
         crashes: how many times the job was found running after the app ended abruptly (a clean stop does not
-            count); only these use up the one crash restart (restart.py).
+            count); only these use up the one crash restart (restart.py). A file written before the counter
+            gives ``resumed``, so a job that already used its restart does not get a second one.
         earlier_seconds: seconds the earlier attempts ran before the job went back to the queue; the whole run
             took this and ``finished - started``.
     """
@@ -121,6 +122,7 @@ class Job:
         project = data.get("project")
         device = data.get("device")
         phase = progress.get("phase")
+        resumed = int(data.get("resumed", 0))
         return cls(
             id=str(data["id"]),
             kind=str(data["kind"]),
@@ -138,8 +140,8 @@ class Job:
             error_code=data.get("error_code"),
             error_params=public_params(str(data.get("error_code")), dict(data.get("error_params") or {})),
             device=None if device is None else str(device),
-            resumed=int(data.get("resumed", 0)),
+            resumed=resumed,
             cancel_requested=data.get("cancel_requested") is True,
-            crashes=int(data.get("crashes", 0)),
+            crashes=int(data.get("crashes", resumed)),  # before the counter, resumed was it
             earlier_seconds=int(data.get("earlier_seconds", 0)),
         )

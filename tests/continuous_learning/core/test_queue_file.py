@@ -72,7 +72,7 @@ def test_a_running_job_that_can_be_made_again_goes_back_to_the_queue_from_the_st
 def test_a_job_that_stopped_cleanly_keeps_its_crash_restart(path):
     resume = {"name": "demo", "args": {}}
     stopped = stored_job(
-        1, "queued", resumed=1, resume=resume, earlier_seconds=15
+        1, "queued", resumed=1, crashes=0, resume=resume, earlier_seconds=15
     )  # a clean stop: resumed, no crash
     write_json(path, {"format_version": 1, "jobs": [stopped]})
     job = read_queue(path)[0]["j0001"].job
@@ -80,6 +80,14 @@ def test_a_job_that_stopped_cleanly_keeps_its_crash_restart(path):
     job.state, job.started = "running", "2026-01-01T00:00:00+00:00"
     assert queue_file._recover(job, Resume("demo", {}), "2026-01-01T00:00:20+00:00")  # then one crash
     assert (job.state, job.resumed, job.crashes, job.earlier_seconds) == ("queued", 2, 1, 35)
+
+
+def test_a_job_written_before_the_crash_counter_keeps_the_restart_it_already_used(path):
+    resume = {"name": "demo", "args": {}}
+    write_json(path, {"format_version": 1, "jobs": [stored_job(1, "running", resumed=1, resume=resume)]})
+    job = read_queue(path)[0]["j0001"].job
+    assert (job.state, job.error_code) == ("failed", "interrupted")  # no second restart
+    assert Job.from_json(stored_job(2, "queued", resumed=2)).crashes == 2
 
 
 def test_a_second_crash_ends_the_job_interrupted(path):
