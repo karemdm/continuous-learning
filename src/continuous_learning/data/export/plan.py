@@ -5,6 +5,7 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from typing import Any
 
 from continuous_learning.core.errors_data import BoxFormatUnknown, ExportOutputFormat, NothingToExport
 from continuous_learning.core.storage import JsonObject
@@ -223,6 +224,8 @@ class ExportItem:
             first one), else empty.
         reference_classes: every class kept to measure for the image in a project with several classes per
             image, else empty.
+        none_of_these: True when the image is labelled with none of the classes (several classes per image).
+        reference_none: True when the image is kept to measure with none of the classes (the same).
     """
 
     record: ImageRecord
@@ -240,6 +243,8 @@ class ExportItem:
     box_flags: tuple[frozenset[str], ...] = ()
     classes: tuple[str, ...] = ()
     reference_classes: tuple[str, ...] = ()
+    none_of_these: bool = False
+    reference_none: bool = False
 
     @property
     def class_numbers(self) -> list[int]:
@@ -357,6 +362,25 @@ def class_folder(class_id: str | None, project: Project, namer: Namer, cache: di
         wanted = UNLABELED_FOLDER if class_id is None else safe_name(names.get(class_id, class_id), class_id)
         cache[class_id] = namer.unique("", wanted)
     return cache[class_id]
+
+
+def _class_sets(entry: LabelEntry) -> dict[str, Any]:
+    """Give the classes of an image in a project with several classes per image, as fields of ``ExportItem``.
+
+    Args:
+        entry: the label index entry of the image.
+
+    Returns:
+        ``classes`` and ``reference_classes``; ``none_of_these`` when it is labelled with none of the classes
+        and ``reference_none`` when it is kept to measure with none of them (its reference holds a set of
+        classes, ``BOX_REFERENCE`` in the index, and the set is empty).
+    """
+    return {
+        "classes": entry.class_ids,
+        "reference_classes": entry.reference_classes,
+        "none_of_these": entry.complete and not entry.class_ids,
+        "reference_none": entry.reference == BOX_REFERENCE and not entry.reference_classes,
+    }
 
 
 def _select(
@@ -483,8 +507,7 @@ def plan_export(
                 member.get(record.id),
                 reference=reference,
                 tags=tuple(tagged.get(record.id, ())),
-                classes=entry.class_ids if several and entry is not None else (),
-                reference_classes=entry.reference_classes if several and entry is not None else (),
+                **(_class_sets(entry) if several and entry is not None else {}),
             )
         )
     used = {item.task for item in items}

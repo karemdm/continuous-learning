@@ -35,6 +35,7 @@ from continuous_learning.data.export.upright import upright_bytes
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import coco, cvat, labelme, masks, voc, yolo
 from continuous_learning.data.formats import shapes as shape_formats
+from continuous_learning.data.importing.classification.labeled_names import NONE_NAME
 from continuous_learning.labeling.classes.label_index import LIST_SEPARATOR
 from continuous_learning.projects.image_records import CHUNK
 
@@ -517,9 +518,10 @@ def label_cells(
 
     Returns:
         ``class_id``, ``class_name`` and ``source`` (empty texts for an image without a class; the classes
-        joined by ``;`` for an image with several), then the name of the reference class (or classes, joined
-        the same way; empty for an image without one) when the file has that column, then the tags joined by
-        ``;`` (empty for an image without a tag) when the file has that column.
+        joined by ``;`` for an image with several; ``NONE_NAME`` for an image labelled with none), then the
+        name of the reference class (or classes, joined the same way; ``NONE_NAME`` for none of them; empty
+        for an image without one) when the file has that column, then the tags joined by ``;`` (empty for
+        an image without a tag) when the file has that column.
     """
     names = {entry.id: entry.name for entry in plan.project.classes}
     chosen = item.classes or (() if item.class_id is None else (item.class_id,))
@@ -532,9 +534,12 @@ def label_cells(
             item.source or "",
         ]
     )
+    if item.none_of_these:
+        cells[:2] = [NONE_NAME, NONE_NAME]
     if with_reference:
         kept = item.reference_classes or (() if item.reference is None else (item.reference,))
-        cells.append(LIST_SEPARATOR.join(names.get(class_id, "") for class_id in kept))
+        shown = LIST_SEPARATOR.join(names.get(class_id, "") for class_id in kept)
+        cells.append(NONE_NAME if item.reference_none else shown)
     if with_tags:
         cells.append(TAGS_SEPARATOR.join(item.tags))
     return cells

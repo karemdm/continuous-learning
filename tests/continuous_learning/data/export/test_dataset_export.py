@@ -773,19 +773,24 @@ def test_a_failure_while_writing_the_annotations_removes_what_was_written(
 
 
 def test_an_image_with_several_classes_lists_them_all_in_the_csv(stack, tmp_path, dataset):
-    """A project with several classes per image joins the classes of an image (and its reference) by ``;``."""
+    """A project with several classes per image joins the classes of an image (and its reference) by ``;``.
+
+    An image labelled (or kept to measure) with none of the classes writes ``_none``, which the import reads.
+    """
     projects, images, labels, classes, scheduler = stack
     pid = projects.create("Scenes", multi_label=True).id
     for name in ("Sky", "Tree", "Car"):
         classes.add(pid, name)
     root = tmp_path / "scenes"
-    dataset.build(root, {"loose": 3})
+    dataset.build(root, {"loose": 4})
     images.ingest(pid, scan_folder(check_folder(str(root)), ROOT, 1).scan.candidates)
-    first, second, third = sorted(record.id for record, _ in labels.list_images(pid, "all", 0, 10)[1])
+    first, second, third, fourth = sorted(record.id for record, _ in labels.list_images(pid, "all", 0, 10)[1])
     labels.set_classes(pid, first, ["c001", "c002"], 0)
     labels.set_classes(pid, second, ["c002", "c003"], 0)
     labels.reserve(pid, [second])
     labels.set_classes(pid, third, [], 0)
+    labels.set_classes(pid, fourth, [], 0)
+    labels.reserve(pid, [fourth])
     out = tmp_path / "out"
     assert export(stack, pid, out, include_reference=True).state == "done"
     rows = {
@@ -794,4 +799,9 @@ def test_an_image_with_several_classes_lists_them_all_in_the_csv(stack, tmp_path
     }
     assert (rows[first]["class_id"], rows[first]["class_name"]) == ("c001;c002", "Sky;Tree")
     assert (rows[second]["class_name"], rows[second]["reference_class"]) == ("", "Tree;Car")
-    assert rows[third]["class_name"] == "" and rows[third]["reference_class"] == ""
+    assert (rows[third]["class_id"], rows[third]["class_name"], rows[third]["reference_class"]) == (
+        "_none",
+        "_none",
+        "",
+    )
+    assert (rows[fourth]["class_name"], rows[fourth]["reference_class"]) == ("", "_none")
