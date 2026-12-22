@@ -110,7 +110,7 @@ export function offered(families, functionality) {
 
 /**
  * Tell whether learning exists yet for an annotation kind (a kind with no family cannot learn: the models route
- * answers 422, so the Learn and suggest button must not call it).
+ * answers 422, so the Learn from examples button must not call it).
  * @param {Array<Object>} families - the answer of `GET /api/families`.
  * @param {string} functionality - the functionality of the annotation type, for example "detection".
  * @returns {boolean} true when at least one family of the kind can be offered.

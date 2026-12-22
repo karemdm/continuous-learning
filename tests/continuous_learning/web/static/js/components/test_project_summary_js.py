@@ -263,7 +263,7 @@ def test_every_image_labeled_with_no_version_points_to_models():
     for lang in ("en", "pt"):
         words = texts(lang)
         assert words["ui.next.done.title"] == words["ui.next.ready.title"]
-        assert words["ui.next.done.action"] == words["ui.learn.button"]
+        assert words["ui.next.done.action"] == words["ui.learn.card"]
         for suffix in ("", "_boxes", "_shapes"):
             assert "xport" not in words[f"ui.next.done.text{suffix}"]
 
