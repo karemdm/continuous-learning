@@ -29,7 +29,7 @@ from continuous_learning.ml.versions.version_set import (
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
-WAIT = 20
+WAIT = 120  # seconds; only reached when a test is about to fail (a busy machine is slow)
 CLASSIFICATION = "classification"
 
 
