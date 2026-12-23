@@ -1,0 +1,1 @@
+- The Check labels button stays on the first row of the queue bar at about 1300 px instead of wrapping and moving the content down.
