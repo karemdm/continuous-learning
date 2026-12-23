@@ -21,13 +21,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from continuous_learning.ml.embeddings.heads import DEFAULT_LAMBDA, knn_scores, ridge_fit, unit_rows
+from continuous_learning.ml.embeddings.heads import DEFAULT_LAMBDA, ridge_fit, unit_rows
 
 K = 5
 FOLDS = 5
 MIN_GROUPS = 3
 MIN_CLASSES = 2
 SHOWN_NEIGHBOURS = 3
+BLOCK = 128  # rows of similarities computed at once
 SEED = 0
 
 
@@ -126,8 +127,13 @@ def head_probabilities(x: np.ndarray, y: np.ndarray, classes: int, groups: Seque
 
 def neighbour_probabilities(
     x: np.ndarray, y: np.ndarray, classes: int, groups: Sequence[str]
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Vote the class of every image from its labelled neighbours outside its own group.
+
+    The similarities are computed ``BLOCK`` rows at a time and only the ``K`` nearest of each image are
+    kept, so the memory grows with the number of images, not with its square. The vote is the one of
+    ``heads.knn_scores``: the most similar first, a tie to the lower index, and an image left out (itself and
+    its own group) never weighs.
 
     Args:
         x: the unit embeddings, ``(n, dim)``.
@@ -136,14 +142,35 @@ def neighbour_probabilities(
         groups: the near-duplicate group of each image.
 
     Returns:
-        The vote shares ``(n, classes)``, whether each image has a neighbour to vote (``(n,)``) and the
-        masked similarities ``(n, n)`` (minus infinity for itself and its own group).
+        The vote shares ``(n, classes)``, whether each image has a neighbour to vote (``(n,)``), and the ``K``
+        nearest of each image, most similar first: their indices and similarities ``(n, K)`` (minus infinity
+        for an image left out).
     """
-    sims = (x @ x.T).astype(np.float64)
-    same = np.array(groups)[:, None] == np.array(groups)[None, :]
-    sims[same] = -np.inf
-    votes = knn_scores(sims, y, classes, K)
-    return votes, np.isfinite(sims).any(axis=1), sims
+    count = len(y)
+    codes = np.unique(np.asarray(groups), return_inverse=True)[1].reshape(-1)
+    k = min(K, count)
+    votes = np.zeros((count, classes))
+    nearest = np.zeros((count, k), dtype=np.int64)
+    near_sims = np.full((count, k), -np.inf)
+    rank = -2.0 - np.arange(count) / max(count, 1)  # below any cosine: a left-out image ranks by its index
+    for start in range(0, count, BLOCK):
+        stop = min(count, start + BLOCK)
+        block = x[start:stop] @ x.T
+        left_out = codes[start:stop, None] == codes[None, :]
+        key = np.where(left_out, rank[None, :], block)
+        top = np.argpartition(-key, k - 1, axis=1)[:, :k]
+        order = np.take_along_axis(top, np.lexsort((top, -np.take_along_axis(key, top, axis=1))), axis=1)
+        sims = np.where(
+            np.take_along_axis(left_out, order, axis=1), -np.inf, np.take_along_axis(block, order, axis=1)
+        )
+        weights = np.maximum(sims, 0.0)
+        weights[weights.sum(axis=1) <= 0] = 1.0
+        part = np.zeros((stop - start, classes))
+        np.add.at(part, (np.repeat(np.arange(stop - start), k), y[order].ravel()), weights.ravel())
+        votes[start:stop] = part / weights.sum(axis=1, keepdims=True)
+        nearest[start:stop], near_sims[start:stop] = order, sims
+    has_neighbour = np.bincount(codes)[codes] < count
+    return votes, has_neighbour, nearest, near_sims
 
 
 def check_labels(
@@ -167,7 +194,7 @@ def check_labels(
     names = sorted(counts)
     y = np.array([names.index(name) for name in labels], dtype=np.int64)
     x = unit_rows(np.asarray(vectors, dtype=np.float64))
-    votes, has_neighbour, sims = neighbour_probabilities(x, y, len(names), groups)
+    votes, has_neighbour, nearest, near_sims = neighbour_probabilities(x, y, len(names), groups)
     probability = 0.5 * votes + 0.5 * head_probabilities(x, y, len(names), groups)
     probability[~has_neighbour] = 1.0 / len(names)
     own = np.array(
@@ -183,11 +210,14 @@ def check_labels(
         best = max(passing, key=lambda index: probability[row, index])
         lead = float(probability[row, best] - probability[row, y[row]])
         if lead > 0:
-            nearest = np.argsort(-sims[row], kind="stable")[:SHOWN_NEIGHBOURS]
             neighbours = tuple(
-                (ids[item], labels[item], float(sims[row, item]))
-                for item in nearest
-                if np.isfinite(sims[row, item])
+                (ids[item], labels[item], float(value))
+                for item, value in zip(
+                    nearest[row, :SHOWN_NEIGHBOURS].tolist(),
+                    near_sims[row, :SHOWN_NEIGHBOURS].tolist(),
+                    strict=True,
+                )
+                if np.isfinite(value)
             )
             suspects.append(Suspect(ids[row], labels[row], names[best], lead, neighbours))
     suspects.sort(key=lambda item: (-item.score, item.image_id))
