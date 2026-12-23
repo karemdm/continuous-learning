@@ -1,0 +1,1 @@
+- The README says where the logs are and how to remove the app and its data.

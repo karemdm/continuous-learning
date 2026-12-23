@@ -127,6 +127,13 @@ app on that port to exit cleanly, as Ctrl+C in its terminal would, and waits unt
 **Projects**. The interface is in Portuguese or English (`CONTINUOUS_LEARNING_LANGUAGE`, or the language button in
 the top bar).
 
+### Logs and removal
+
+The server logs to the terminal and to `logs/app.log` inside the home folder. To remove the app, stop it
+(`continuous-learning stop --port N`), run `python -m pip uninstall continuous-learning` in its environment and, only
+when you no longer need the projects, delete the home folder: it holds everything the app made (projects, images,
+versions, weights, caches and the ML environment) and nothing outside it.
+
 ### Run with Docker
 
 From a checkout, with Docker and Docker Compose:
