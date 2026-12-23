@@ -1,0 +1,1 @@
+- Components in App settings that cannot be removed now say which components they are shared with, instead of "Comes with".
