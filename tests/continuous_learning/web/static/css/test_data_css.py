@@ -39,7 +39,8 @@ def test_the_tasks_table_of_a_phone_has_no_sideways_scroll():
 def test_the_name_of_a_task_keeps_its_width_and_wraps_by_word():
     css = read_static("css", "data.css")
     assert ".tasks-table .task-cell { display: table-cell; min-inline-size: min(12rem, 100%);" in css
-    assert ".task-name { overflow-wrap: break-word; white-space: normal; }" in css  # `anywhere` lets the column shrink to a letter
+    # `anywhere` would let the column shrink to one letter
+    assert ".task-name { overflow-wrap: break-word; white-space: normal; }" in css
 
 
 def test_the_data_header_buttons_keep_their_label_on_one_line_and_the_title_gives_way():
