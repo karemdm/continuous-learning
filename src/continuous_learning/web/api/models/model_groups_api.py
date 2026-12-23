@@ -1,6 +1,6 @@
 """The measure of a version split by group: tag, import batch or object size."""
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
@@ -9,12 +9,13 @@ from continuous_learning.ml.measure.by_group_compare import compare_groups
 from continuous_learning.ml.measure.by_group_read import group_metrics
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TagsDep, VersionNumber
+from continuous_learning.web.api.models.model_group_schemas import CompareGroupsOut, GroupsOut
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
 
 
-@router.get(TYPE_PATH + "/models/compare/groups")
+@router.get(TYPE_PATH + "/models/compare/groups", response_model_exclude_unset=True)
 def model_compare_groups(
     project_id: str,
     annotation_type: str,
@@ -24,7 +25,7 @@ def model_compare_groups(
     a: Annotated[int, Query()],
     b: Annotated[int, Query()],
     by: Annotated[Literal["tag", "batch", "size"], Query()],
-) -> dict[str, Any]:
+) -> CompareGroupsOut:
     """Compare two versions by group on the images kept to measure both answered (no model runs).
 
     Args:
@@ -45,19 +46,21 @@ def model_compare_groups(
     """
     require_type(images.projects.get(project_id), annotation_type)
     found = load_groups(images.projects.path_of(project_id))
-    return compare_groups(
-        labels,
-        images.load(project_id),
-        tags.of_images(project_id),
-        project_id,
-        annotation_type,
-        (a, b),
-        by,
-        {} if found is None else found.by_image,
+    return CompareGroupsOut.model_validate(
+        compare_groups(
+            labels,
+            images.load(project_id),
+            tags.of_images(project_id),
+            project_id,
+            annotation_type,
+            (a, b),
+            by,
+            {} if found is None else found.by_image,
+        )
     )
 
 
-@router.get(TYPE_PATH + "/models/{number}/groups")
+@router.get(TYPE_PATH + "/models/{number}/groups", response_model_exclude_unset=True)
 def model_groups(
     project_id: str,
     annotation_type: str,
@@ -66,7 +69,7 @@ def model_groups(
     labels: LabelsDep,
     tags: TagsDep,
     by: Annotated[Literal["tag", "batch", "size"], Query()],
-) -> dict[str, Any]:
+) -> GroupsOut:
     """Split the measure of a version by group, from what it kept (no model runs, nothing is written).
 
     Args:
@@ -87,13 +90,15 @@ def model_groups(
     """
     require_type(images.projects.get(project_id), annotation_type)
     found = load_groups(images.projects.path_of(project_id))
-    return group_metrics(
-        labels,
-        images.load(project_id),
-        tags.of_images(project_id),
-        project_id,
-        annotation_type,
-        number,
-        by,
-        {} if found is None else found.by_image,
+    return GroupsOut.model_validate(
+        group_metrics(
+            labels,
+            images.load(project_id),
+            tags.of_images(project_id),
+            project_id,
+            annotation_type,
+            number,
+            by,
+            {} if found is None else found.by_image,
+        )
     )

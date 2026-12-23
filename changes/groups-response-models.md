@@ -1,0 +1,1 @@
+- The by-group routes of the versions have response models.
