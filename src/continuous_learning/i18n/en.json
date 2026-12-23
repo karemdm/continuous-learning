@@ -3352,6 +3352,7 @@
   "ui.evaluate.box.not_enough.one": "Not enough data: {class} has {n} reference box, {floor} needed.",
   "ui.evaluate.box.not_enough.other": "Not enough data: {class} has {n} reference boxes, {floor} needed.",
   "ui.evaluate.box.row_short": "{n} of {floor} {floor:box|boxes}",
+  "ui.evaluate.box.row_untrained": "Not trained: too few boxes",
   "ui.evaluate.box.threshold_note": "mAP50 does not depend on the score threshold. Recall and precision are at the saved threshold.",
   "ui.evaluate.box.few": "Few boxes",
   "ui.evaluate.box.few_tip": "With few boxes this number tends to read a little high. Trust the range more than the single number.",

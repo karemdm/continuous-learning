@@ -77,6 +77,25 @@ def test_evaluate_and_compare_use_one_metric_face_and_see_errors_opens_the_error
     assert shown["image"] is True and shown["note"] is True and shown["warn"] == 0
 
 
+@needs_node
+def test_a_class_the_version_did_not_train_says_so_instead_of_a_zero():
+    shown = dom_run(
+        MODULE,
+        """
+        const estimate = { value: 0, low: 0, high: 0.5 };
+        const measure = {
+          status: "measured", floor: 5, n: { images: 20, instances: 40 }, map50: estimate, complete: { images: 20, of: 20 },
+          classes: [{ class: "c1", images: 10, instances: 20, enough: true, ap50: estimate, recall: estimate },
+            { class: "c2", images: 10, instances: 20, enough: true, ap50: estimate, recall: estimate }],
+        };
+        const classes = [{ id: "c1", name: "Cat", color: "#ff0000" }, { id: "c2", name: "Car", color: "#0000ff" }];
+        const cells = (card) => mod.drawBoxMeasure(card, classes, { reference: 20, dataHref: "#/data" }).querySelectorAll("tbody tr").map((row) => row.textContent.includes("ui.evaluate.box.row_untrained"));
+        return [cells({ measure, classes: ["c1"] }), cells({ measure })];
+        """,
+    )
+    assert shown == [[False, True], [False, False]]
+
+
 def test_the_errors_button_sits_next_to_the_version_and_the_words_exist():
     css = read_static("css", "models.css")
     assert "box-tile-main .metric-value" not in css and "difference-track" not in css

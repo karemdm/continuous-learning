@@ -150,10 +150,15 @@ function drawTiles(measure, classes, dataHref) {
  * @param {Object} measure - the measure of the card.
  * @param {Array<Object>} classes - the classes of the type.
  * @param {Function|null} onErrors - opens the errors view for a class id (null: no link at the end of the rows).
+ * @param {Array<string>|null} trained - the class ids the version learned (null: not known, every class counts); a
+ *   class it did not learn says so instead of showing the zero it scores.
  * @returns {HTMLElement} the table.
  */
-function drawBoxClasses(measure, classes, onErrors) {
+function drawBoxClasses(measure, classes, onErrors, trained) {
   const rows = (measure.classes ?? []).map((row) => {
+    if (trained && !trained.includes(row.class)) {
+      return el("tr", {}, el("td", {}, classChip(classOf(classes, row.class))), el("td", { class: "num", text: formatNumber(row.images) }), el("td", { class: "num", text: formatNumber(row.instances) }), el("td", { class: "num", colspan: 2, text: t("ui.evaluate.box.row_untrained") }), onErrors ? el("td", {}) : null);
+    }
     const ap = row.ap50 ? el("td", { class: "num", text: boxRange(row.ap50) }) : el("td", { class: "num" }, el("span", { class: "short-cell" }, el("span", { class: "ring-dashed", "aria-hidden": "true" }), el("span", { text: t("ui.evaluate.box.row_short", { n: formatNumber(row.instances), floor: measure.floor }) })));
     return el("tr", {}, el("td", {}, classChip(classOf(classes, row.class))), el("td", { class: "num", text: formatNumber(row.images) }), el("td", { class: "num", text: formatNumber(row.instances) }), ap, el("td", { class: "num", text: row.recall ? boxRange(row.recall) : "–" }), onErrors ? el("td", { class: "num" }, row.instances > 0 ? el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.evaluate.errors.see"), onclick: () => onErrors(row.class) }) : null) : null);  // a class with no boxes kept to measure has no errors to see
   });
@@ -231,6 +236,6 @@ export function drawBoxMeasure(card, classes, { reference, dataHref, onErrors = 
   const stale = (measure.leave_out_difficult ?? false) === leaveOut ? null : el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t(leaveOut ? "ui.evaluate.options.stale_on" : "ui.evaluate.options.stale_off") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null);
   const tiles = drawTiles(measure, classes, dataHref);
   const threshold = shortClass(measure) ? null : el("p", { class: "muted", text: t("ui.evaluate.box.threshold_note") });
-  const body = el("div", { class: "box-classes" }, el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawBoxClasses(measure, classes, onErrors)), drawCurve(measure));
+  const body = el("div", { class: "box-classes" }, el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawBoxClasses(measure, classes, onErrors, Array.isArray(card.classes) ? card.classes : null)), drawCurve(measure));
   return el("div", { class: "eval-measure" }, drawSource(measure), changed, stale, similarNote(measure), tiles, threshold, body);
 }
