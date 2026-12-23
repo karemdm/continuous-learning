@@ -117,8 +117,12 @@ def test_the_other_screens_count_their_progress_against_the_images_a_person_can_
     for name in ("box-screen.js", "label-screen.js"):
         assert "readSummary(" in read_component(name)
     assert "readProjectSummary(s.base)" in read_static("js", "components", "label", "label-scope.js")
-    for name in ("task-list.js", "project-summary.js"):
-        assert "labelableImages(task.images, task.references ?? 0)" in read_static("js", "components", name)
+    assert "labelableImages(task.images, task.references ?? 0)" in read_static(
+        "js", "components", "project-summary.js"
+    )
+    task_list = read_static("js", "components", "task-list.js")
+    assert "const total = labelableImages(images, references);" in task_list
+    assert "progressCell(task.labeled, task.images, task.references ?? 0, task.name)" in task_list
     assert "labelableImages(s.projectImages," in read_data_page()
     assert "progressBar(counts.labeled, work)" in read_static("js", "components", "project-summary.js")
 
