@@ -17,9 +17,11 @@ import { allLeftOut, anomalyLevelNotes, levelCounts, measureStatus, noMeasureTex
 import { ANOMALY, BOX_TYPES, CLASSIFICATION, SHAPE_TYPES } from "../shell/types.js";
 import { multiTiles, plainScore } from "./evaluate-multi.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
+import { noLikelyText } from "./boxes/box-threshold.js";
 import { examplesList } from "./example-chips.js";
 import { usedText } from "./likely-choice.js";
 import { reserveLink } from "./reserve-link.js";
+import { noLikelyMaskText } from "./shapes/mask-threshold.js";
 import { drawCurves } from "./run-chart.js";
 import { paramRows, splitNote, tile, warningNotes } from "./run-detail.js";
 
@@ -241,9 +243,16 @@ function suggestionsTile(card, suggesting) {
  * Say which Likely level a version used: the one of the target chosen on an earlier version, or its own (with the
  * reason when a target could not be used). A fine-tune counts its checking examples, the ones it sets the level on.
  * @param {Object} card - the version card.
- * @returns {HTMLElement|null} the line, or null for a card made before the level was kept.
+ * @returns {HTMLElement|null} the line, or null for a card made before the level was kept. A version of boxes or masks
+ *   that cannot call a suggestion Likely says why.
  */
 export function likelyUsedNote(card) {
+  const calibration = card.levels?.likely;
+  if ((BOX_TYPES.has(card.type) || SHAPE_TYPES.has(card.type)) && calibration && calibration.status !== "calibrated") {
+    // the images left are those of the time of the card: the review bar, which reads them now, says when they fall short
+    const { images_left: _left, ...found } = calibration;
+    return el("p", { class: "muted likely-used", text: (BOX_TYPES.has(card.type) ? noLikelyText : noLikelyMaskText)(found) });
+  }
   const checking = card.approach === "finetune" && typeof card.split?.validation === "number";  // a fine-tune sets it on its checking examples
   const own = card.head?.likely ? { ...card.head.likely, examples: checking ? card.split.validation : card.support?.n ?? 0, checking } : null;
   const text = usedText(card.number, card.likely_level, card.type, own);
