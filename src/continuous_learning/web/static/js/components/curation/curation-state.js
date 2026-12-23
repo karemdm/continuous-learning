@@ -60,6 +60,7 @@ export function createState({ project, classes, getTasks, getTotal, onChanged = 
     outOfScope: 0,
     source: "",
     findingCache: null,
+    flagged: {},  // the health tiles of the images the grid can show (`refreshFlags`)
     summary: null,
     gallery: null,
     generation: 0,

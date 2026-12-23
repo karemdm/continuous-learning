@@ -12,6 +12,7 @@ import { readHealth } from "./curation-api.js";
 import { embedNote } from "./curation-embed.js";
 import { healthProgressText } from "./curation-health.js";
 import { measureLabel } from "./curation-text.js";
+import { refreshFlags } from "./curation-selection.js";
 import { LIMIT_ISSUES, inScope } from "./curation-state.js";
 
 /**
@@ -167,6 +168,7 @@ export async function reloadHealth(s, paint) {
     return;  // the scope changed meanwhile: its own reading draws
   }
   s.parts = { ...s.parts, health };
+  await refreshFlags(s);  // the chips follow the thresholds
   paint();
 }
 

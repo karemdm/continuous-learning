@@ -49,6 +49,19 @@ export function readHealth(projectId, limits, task, tile = null, offset = 0, wit
 }
 
 /**
+ * Read the health tiles that flag some images (the chips of the images shown), at the thresholds of the screen.
+ * @param {string} projectId - the project.
+ * @param {Object<string, number>} limits - the thresholds of the health filters.
+ * @param {string[]} ids - the images, at most as many as the image list takes.
+ * @returns {Promise<Object|null>} the answer (`flagged`: image id to its tiles), or null when it cannot be read.
+ */
+export function readHealthFlags(projectId, limits, ids) {
+  const query = new URLSearchParams(Object.entries(limits).map(([key, value]) => [key, String(value)]));
+  query.set("ids", ids.join(","));
+  return readPart(`/api/projects/${projectId}/curation/health/flags?${query}`);
+}
+
+/**
  * Read the base of every part of the screen at once.
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type.

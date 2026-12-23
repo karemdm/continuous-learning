@@ -1,0 +1,1 @@
+- Curation reads the health chips only for the images the grid shows, so a large project no longer sends every flagged image with each health answer.

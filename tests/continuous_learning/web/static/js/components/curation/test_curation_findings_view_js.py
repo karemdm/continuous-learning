@@ -24,8 +24,7 @@ def test_the_health_chip_of_an_image_comes_from_the_tiles_the_server_flagged():
     shown = dom_run(
         ("components", "curation", "curation-findings-view.js"),
         """
-        const health = { ready: true, findings: {}, flagged: { x: ["odd", "blurry"] } };
-        const s = { parts: { findings: null, labelCheck: null, health } };
+        const s = { parts: { findings: null, labelCheck: null }, flagged: { x: ["odd", "blurry"] } };
         const cell = document.createElement("div");
         mod.decorateFinding(s, cell, { id: "x" });
         const other = document.createElement("div");
@@ -55,12 +54,11 @@ def test_the_chips_of_the_grid_are_written_again_in_the_new_language():
         + I18N_URL
         + """);
         await i18n.setLanguage("pt", false);
-        const health = { ready: true, findings: {}, flagged: { x: ["blurry"] } };
         const cell = document.createElement("div");
         cell.setAttribute("data-index", "0");
         const grid = { element: document.createElement("div"), imageAt: () => ({ id: "x" }) };
         grid.element.append(cell);
-        const s = { parts: { findings: null, labelCheck: null, health }, grid };
+        const s = { parts: { findings: null, labelCheck: null }, flagged: { x: ["blurry"] }, grid };
         mod.decorateFinding(s, cell, { id: "x" });
         const before = cell.querySelector(".cur-finding-name").textContent;
         await i18n.setLanguage("en", false);

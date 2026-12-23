@@ -27,7 +27,7 @@ from continuous_learning.ml.curation.health import Thresholds
 from continuous_learning.ml.curation.health_job import submit_health
 from continuous_learning.ml.curation.health_report import PAGE as HEALTH_PAGE
 from continuous_learning.ml.curation.health_report import PAGE_MAX as HEALTH_PAGE_MAX
-from continuous_learning.ml.curation.health_report import build_health
+from continuous_learning.ml.curation.health_report import build_health, health_flags
 from continuous_learning.ml.curation.label_report import build_label_check
 from continuous_learning.ml.curation.map_job import submit_map
 from continuous_learning.ml.curation.map_report import build_map
@@ -42,7 +42,8 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     TasksDep,
 )
-from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
+from continuous_learning.web.api.images.images_schemas import IDS_QUERY_MAX, REMOVE_MAX
+from continuous_learning.web.api.images.images_views import parse_ids
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
@@ -105,6 +106,12 @@ class PicksOut(BaseModel):
     reason: str | None
     taught: int
     picks: list[PickOut]
+
+
+class HealthFlagsOut(BaseModel):
+    """Answer of ``GET .../curation/health/flags``."""
+
+    flagged: dict[str, list[Literal["unusable", "odd", "exposure", "blurry"]]]
 
 
 @router.get("/projects/{project_id}/curation/label-check")
@@ -264,16 +271,50 @@ def curation_health(
 
     Returns:
         ``ready``, ``measured``, ``total``, the ``thresholds``, and in the scope ``counts`` by issue,
-        ``tiles``, the page ``rows`` of ``tile`` and ``rows_total``; ``flagged`` (the tiles of every flagged
-        image); with ``ids`` and a ``tile``, ``ids`` and ``ids_complete`` (false when the tile holds more than
-        the action routes accept); see ``ml/curation/health_report.py``. 404 ``project_not_found`` or
-        ``task_not_found``.
+        ``tiles``, the page ``rows`` of ``tile`` and ``rows_total``; with ``ids`` and a ``tile``, ``ids`` and
+        ``ids_complete`` (false when the tile holds more than the action routes accept); see
+        ``ml/curation/health_report.py``. 404 ``project_not_found`` or ``task_not_found``.
     """
     if task is not None:
         tasks.get(project_id, task)
     limits = Thresholds(min_side, max_aspect, min_contrast, dark, bright, min_sharpness)
     return build_health(
         images, tasks, project_id, limits, task, (tile, offset, limit), REMOVE_MAX if ids and tile else None
+    )
+
+
+@router.get("/projects/{project_id}/curation/health/flags")
+def curation_health_flags(
+    project_id: str,
+    images: ImagesDep,
+    ids: Annotated[str, Query(max_length=IDS_QUERY_MAX)],
+    min_side: Annotated[int, Query(ge=1, le=100_000)] = Thresholds.min_side,
+    max_aspect: Annotated[float, Query(ge=1, le=1000)] = Thresholds.max_aspect,
+    min_contrast: Annotated[float, Query(ge=0, le=1)] = Thresholds.min_contrast,
+    dark: Annotated[float, Query(ge=0, le=1)] = Thresholds.dark,
+    bright: Annotated[float, Query(ge=0, le=1)] = Thresholds.bright,
+    min_sharpness: Annotated[float, Query(ge=0, le=1_000_000)] = Thresholds.min_sharpness,
+) -> HealthFlagsOut:
+    """Give the health tiles that flag some images (the chips of the images a screen shows).
+
+    Args:
+        project_id: the project id.
+        images: the image store.
+        ids: the images, a comma list of at most ``IDS_MAX``.
+        min_side: a short side below this many pixels is ``tiny``.
+        max_aspect: a long side over short side above this is ``odd_shape``.
+        min_contrast: a contrast below this is ``uniform``.
+        dark: a brightness below this is ``dark``.
+        bright: a brightness above this is ``bright``.
+        min_sharpness: a sharpness below this is ``blurry``.
+
+    Returns:
+        ``flagged``: image id to its tiles (``unusable``, ``odd``, ``exposure``, ``blurry``); an image nothing
+        flags is left out. 404 ``project_not_found``; 422 ``invalid_request`` with more than ``IDS_MAX`` ids.
+    """
+    limits = Thresholds(min_side, max_aspect, min_contrast, dark, bright, min_sharpness)
+    return HealthFlagsOut.model_validate(
+        {"flagged": health_flags(images, project_id, parse_ids(ids) or [], limits)}
     )
 
 
