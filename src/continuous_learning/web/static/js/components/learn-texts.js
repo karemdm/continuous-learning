@@ -6,6 +6,7 @@
 
 import { formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { plainScore } from "./evaluate-multi.js";
 import { MIN_NORMAL_IMAGES, similarText } from "../shell/measure.js";
 
 export const EMBED = "ml_embed";
@@ -60,6 +61,9 @@ function measuredText(measure) {
       const one = part(key);
       return t(text, { n, [key]: one.value, low: one.low, high: one.high });
     }
+  }
+  if (measure.multi_label) {
+    return t("ui.learn.result.measured_multi", { n, micro: plainScore(measure.micro_f1), f1: plainScore(measure.macro_f1) });
   }
   if (!measure.accuracy || !measure.macro_f1) {
     return t("ui.learn.result.none");

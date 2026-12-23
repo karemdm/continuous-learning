@@ -15,6 +15,7 @@ import { sectionHref } from "../shell/current-project.js";
 import { icon } from "../shell/icons.js";
 import { allLeftOut, anomalyLevelNotes, levelCounts, measureStatus, noMeasureText, rangeText, similarText } from "../shell/measure.js";
 import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
+import { multiTiles, plainScore } from "./evaluate-multi.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
 import { examplesList } from "./example-chips.js";
 import { usedText } from "./likely-choice.js";
@@ -173,6 +174,9 @@ export function measureTiles(card) {
   }
   if (status === "not_enough_data") {
     return el("p", { class: "notice-inline", text: t("ui.models.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor }) });
+  }
+  if (measure.multi_label) {
+    return el("div", {}, el("div", { class: "metrics" }, ...multiTiles(measure)), el("p", { class: "muted", text: t("ui.evaluate.multi.gloss") }));
   }
   const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
   const part = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
@@ -364,6 +368,9 @@ export function referenceCell(card) {
   if (status === "measured" && shapes) {
     const regions = measure.output === "region_probs";
     return t(regions ? "ui.models.versions.measured_regions" : "ui.models.versions.measured_masks", { value: rangeText(regions ? measure.miou : measure.map50), n });
+  }
+  if (status === "measured" && measure.multi_label) {
+    return t("ui.models.versions.measured_multi", { value: plainScore(measure.micro_f1), n });
   }
   if (status === "measured") {
     return boxes ? t("ui.models.versions.measured_boxes", { value: rangeText(measure.map50), n }) : t("ui.models.versions.measured", { value: rangeText(measure.macro_f1), n });

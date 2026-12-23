@@ -223,3 +223,16 @@ def test_a_queued_learn_step_says_how_many_jobs_run_before_it():
     assert shown[2] != "ui.learn.phase.queued_ahead"
     for language in ("pt", "en"):
         assert "{count}" in texts(language)["ui.learn.phase.queued_ahead"]
+
+
+@needs_node
+def test_the_result_of_a_multi_label_version_names_its_micro_and_macro_f1():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        return mod.resultLine({ number: 1, support: { n: 8 }, family: "f", head: { kind: "sigmoid" },
+          measure: { status: "measured", multi_label: true, n: 130, micro_f1: 0.94, macro_f1: 0.98 } });
+        """,
+    )
+    assert "micro-F1 0.94, macro-F1 0.98" in shown and "130 images" in shown
