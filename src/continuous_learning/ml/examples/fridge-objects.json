@@ -11,7 +11,7 @@
   },
   "author": "Microsoft",
   "source": "https://github.com/microsoft/computervision-recipes",
-  "licence": "MIT",
+  "licence": "MIT (repository)",
   "licence_url": "https://github.com/microsoft/computervision-recipes/blob/master/LICENSE",
   "url": "https://publictestdatasets.blob.core.windows.net/computervision/odFridgeObjects.zip",
   "file": "odFridgeObjects.zip",

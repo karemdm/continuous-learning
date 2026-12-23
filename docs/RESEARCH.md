@@ -483,7 +483,9 @@ third-party code included in the project is listed in [THIRD_PARTY_NOTICES.md](.
 | INSID3 | Code Apache-2.0; DINOv3 weights | Mixed | Depends on DINOv3 | [repo](https://github.com/visinf/INSID3) |
 | RF-DETR | Apache-2.0 (Nano to L); PML 1.0 (XL/2XL) | Permissive / custom | OK for Nano to L only | [docs](https://rfdetr.roboflow.com/latest/) |
 | D-FINE | Apache-2.0 (code and COCO weights) | Permissive | OK; the Objects365 weights are not offered | [GitHub](https://github.com/Peterande/D-FINE) |
-| MobileSAM, EfficientSAM, SlimSAM, SAM-HQ | Code Apache-2.0; weight terms [Verify] | n/a | [Verify] | repos |
+| MobileSAM | Code Apache-2.0; weights MIT | Permissive | OK | [repo](https://github.com/ChaoningZhang/MobileSAM) |
+| SAM-HQ | Code and weights Apache-2.0 | Permissive | OK | [repo](https://github.com/SysCV/sam-hq) |
+| EfficientSAM, SlimSAM | Code Apache-2.0; weight terms [Verify] | n/a | [Verify]; no family | repos |
 | EdgeSAM | NTU S-Lab License 1.0 | Non-permissive | No | [repo](https://github.com/chongzhou96/EdgeSAM) |
 | DEIMv2 | DEIMv2 License: no commercial use; third-party parts keep their licences | Research only | No; its code is not included, it is downloaded at a pinned commit after the licence is accepted | [repo](https://github.com/Intellindust-AI-Lab/DEIMv2) |
 | Sapiens | CC BY-NC 4.0 | Research only | No | [repo](https://github.com/facebookresearch/sapiens) |
@@ -494,6 +496,15 @@ third-party code included in the project is listed in [THIRD_PARTY_NOTICES.md](.
 | MuSc | MIT code, commercial terms on request; weights Apache-2.0 | Custom | Needs a commercial licence from the authors | [repo](https://github.com/HUST-SLOW/MuSc) |
 | FSOD-VFM (UPN) | **Unverified** | n/a | n/a | n/a |
 | DINO-X, T-Rex2, Grounding DINO 1.5/1.6 | Cloud API only | n/a | Data leaves the machine; not used | [API](https://github.com/IDEA-Research/DINO-X-API) |
+| SegFormer (fine-tuning, `nvidia/segformer-*`) | NVIDIA Source Code License: research and non-commercial use | **Research only** | No | [model card](https://huggingface.co/nvidia/segformer-b0-finetuned-ade-512-512) |
+| SegGPT | Code MIT; weights Apache-2.0 | Permissive | OK | [HF](https://huggingface.co/BAAI/seggpt-vit-large) |
+| SANSA | MIT (adapters); SAM 2 weights Apache-2.0 | Permissive | OK | [repo](https://github.com/ClaudiaCuttano/SANSA) |
+| FROST | Code Apache-2.0; DINOv3 weights | Mixed | Depends on DINOv3 | [repo](https://github.com/jhpark-ai/FROST) |
+| Dinomaly | Apache-2.0 | Permissive | OK | [repo](https://github.com/guojiajeremy/Dinomaly) |
+| EfficientAD | Apache-2.0; the penalty images come from ImageNet (terms of access: non-commercial research and education) | **Research only** | No | [anomalib](https://github.com/open-edge-platform/anomalib) |
+| BioCLIP 2, OpenCLIP (LAION CLIP ViT-B/16) | MIT | Permissive | OK | [BioCLIP 2](https://huggingface.co/imageomics/bioclip-2) |
+| PE Core, SigLIP 2, TIPS | Apache-2.0 | Permissive | OK | [PE](https://huggingface.co/timm/vit_pe_core_small_patch16_384.fb), [SigLIP 2](https://huggingface.co/timm/vit_base_patch16_siglip_224.v2_webli), [TIPS](https://github.com/google-deepmind/tips) |
+| Mask R-CNN (torchvision) | Code BSD-3-Clause; COCO weights licence not stated by torchvision | Custom | Unverified | [repo](https://github.com/pytorch/vision) |
 | faiss | MIT (wheel may bundle OpenBLAS, BSD-3) | Permissive | OK | [repo](https://github.com/facebookresearch/faiss) |
 
 The default stack uses only Apache-2.0 or MIT components. DINOv3 and SAM 3 stay behind a licence gate: gated
