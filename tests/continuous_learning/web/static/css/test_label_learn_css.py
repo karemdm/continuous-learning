@@ -33,4 +33,5 @@ def test_clear_suggestions_stays_on_one_line_on_a_phone():
     assert ".review-clear { flex: none; white-space: nowrap; }" in css
     text = css[css.index(".review-source-text {") :].split("}")[0]
     assert "-webkit-line-clamp: 2;" in text and "min-inline-size: 0;" in text
-    assert 'title: t("ui.review.orphaned.text")' in read_static("js", "components", "review", "review-orphans.js")
+    orphans = read_static("js", "components", "review", "review-orphans.js")
+    assert 'title: t("ui.review.orphaned.text")' in orphans
