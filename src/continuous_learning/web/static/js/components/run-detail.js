@@ -189,7 +189,8 @@ export function boxProgress(run) {
     return t("ui.learn.phase.loading");
   }
   const bytes = progress.unit === "bytes";
-  const count = bytes ? megabytesText(progress) : t("ui.models.boxrun.count", { done: progress.done, total: progress.total });
+  const countKey = progress.unit === "batches" ? "ui.models.boxrun.batches" : "ui.models.boxrun.count";
+  const count = bytes ? megabytesText(progress) : t(countKey, { done: progress.done, total: progress.total });
   const phaseKey = `ui.activity.phase.${progress.phase}`;
   const phase = bytes ? t("ui.activity.phase.download") : progress.phase && hasText(phaseKey) ? t(phaseKey) : "";
   const left = typeof run.eta_seconds === "number" ? t("ui.models.run.left", { time: formatDuration(run.eta_seconds) }) : "";
