@@ -60,6 +60,20 @@ def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_the_hint_
 
 
 @needs_node
+def test_the_folded_result_line_does_not_name_the_version_its_summary_already_names():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const measure = { status: "none", n: 0 };
+        return [mod.resultLine(card({ measure })), mod.resultLine(card({ measure }), true)];
+        """,
+    )
+    assert shown[0].startswith("Version m3: learned from 12 examples")
+    assert shown[1].startswith("Learned from 12 examples") and "m3" not in shown[1]
+
+
+@needs_node
 def test_the_learn_line_names_the_measure_of_segmentation_models():
     shown = dom_run(
         MODULE,

@@ -38,6 +38,15 @@ def test_the_number_of_clusters_follows_the_data_and_the_biggest_comes_first():
     assert (np.diff(sizes) <= 0).all()
 
 
+def test_a_set_bigger_than_the_sample_chooses_k_on_the_sample_and_still_groups_every_point():
+    x, truth = blobs(per=400)  # 1,600 points, more than the sample of the silhouette
+    labels = cluster(x)
+    assert len(labels) == len(x)
+    pairs = {(int(a), int(b)) for a, b in zip(truth, labels, strict=True)}
+    assert len(pairs) == 4  # each blob is one cluster
+    assert np.array_equal(cluster(x), labels)
+
+
 def test_too_few_points_are_one_cluster():
     assert cluster(np.random.default_rng(0).normal(size=(5, 3))).tolist() == [0] * 5
 

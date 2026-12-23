@@ -208,7 +208,7 @@ function paint(s) {
   s.cancel.lastElementChild.textContent = t("ui.learn.cancel");
   s.cancel.disabled = stopping(s);
   const shown = shownModel(s);
-  line.textContent = shown && !s.compact && !s.toTrain ? resultLine(shown) : "";
+  line.textContent = shown && !s.compact && !s.toTrain ? resultLine(shown, s.fold) : "";
   line.hidden = running !== null || !line.textContent || s.failure !== null;
   paintFailure(s);
   const fresh = state?.new_since_last ?? 0;

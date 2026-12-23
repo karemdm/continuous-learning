@@ -168,3 +168,19 @@ def test_a_health_tile_says_running_while_the_check_runs_and_the_others_keep_not
         """,
     )
     assert shown == {"blurry": "ui.curation.running", "busy": "true", "leaks": "ui.curation.not_run"}
+
+
+@needs_node
+def test_the_mislabels_tile_says_running_while_the_label_check_job_runs():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const checking = { ready: false, reason: "checking", count: 0 };
+        const row = draw(makeState({ parts: { ...noParts, labelCheck: checking } }));
+        const figure = (check) => tileOf(row, check).querySelector(".cur-tile-count").textContent;
+        const busy = tileOf(row, "mislabels").getAttribute("aria-busy");
+        return { mislabels: figure("mislabels"), busy, blurry: figure("blurry") };
+        """,
+    )
+    assert shown == {"mislabels": "ui.curation.running", "busy": "true", "blurry": "ui.curation.not_run"}

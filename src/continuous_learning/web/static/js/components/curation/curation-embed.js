@@ -64,10 +64,9 @@ async function startEmbed(parts, run) {
   button.disabled = true;
   failure.hidden = true;
   parts.needs.hidden = true;
-  status.textContent = t("ui.curation.embed_started");
-  status.hidden = false;
   try {
     const reason = await run((job) => {
+      status.hidden = false;  // only once the job is queued, never behind the consent of the weights
       status.textContent = embedProgressText(job);
     });
     if (reason?.needs !== undefined) {
