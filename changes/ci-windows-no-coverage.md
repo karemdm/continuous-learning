@@ -1,0 +1,1 @@
+- CI: the Windows tests job runs without coverage tracing (the Linux job keeps the coverage gate), which shortens the job that sets the time of every push.
