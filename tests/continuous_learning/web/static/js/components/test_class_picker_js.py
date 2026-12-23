@@ -63,7 +63,8 @@ def test_a_search_with_no_result_offers_to_create_the_class_only_where_creating_
 
 def test_the_label_screen_creates_a_class_from_the_picker():
     screen = read_label_screen()
-    assert "onCreate: (...args) => createClass(s, ...args)" in screen and "${s.base}/classes" in screen
+    classes = STATIC_DIR.joinpath("js", "components", "label", "label-classes.js").read_text(encoding="utf-8")
+    assert "onCreate: (...args) => createClass(s, ...args)" in screen and "${s.base}/classes" in classes
 
 
 @needs_node
