@@ -629,3 +629,11 @@ def test_remove_forgets_the_tags_marks_notes_and_ignores_of_the_image(store, pid
     assert list(store.marks.flags(pid)) == [kept]
     assert list(store.notes.open_images(pid, "detection")) == [kept]
     assert list(store.geometry_ignores.ignored(pid, "detection")) == [kept]
+
+
+def test_original_files_name_the_same_files_as_original_path(store):
+    extensions = {"ab12": ".png", "cd34": ".jpg"}
+    files = store.original_files(extensions)
+    assert files == {
+        image_id: str(store.original_path(image_id, ext)) for image_id, ext in extensions.items()
+    }

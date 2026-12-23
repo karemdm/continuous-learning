@@ -29,7 +29,7 @@ def world(tmp_path, measures, present=("a", "b", "c", "d"), hidden=()):
     return SimpleNamespace(
         projects=SimpleNamespace(path_of=lambda _: folder, get=lambda _: None),
         load=lambda _: records,
-        original_path=lambda image_id, _ext: disk / image_id,
+        original_files=lambda extensions: {image_id: str(disk / image_id) for image_id in extensions},
         exclusions=SimpleNamespace(excluded_ids=lambda _: frozenset(hidden)),
     )
 
@@ -67,7 +67,7 @@ def test_present_files_lists_each_folder_once_and_skips_folders_and_missing_ones
     (tmp_path / "ab" / "ab2.jpg").mkdir()  # a folder is not a file
     wanted = [tmp_path / "ab" / "ab1.jpg", tmp_path / "ab" / "ab2.jpg", tmp_path / "ab" / "ab3.jpg"]
     wanted.append(tmp_path / "cd" / "cd1.jpg")  # a folder that does not exist holds nothing
-    assert present_files(wanted) == {tmp_path / "ab" / "ab1.jpg"}
+    assert present_files(str(path) for path in wanted) == {str(tmp_path / "ab" / "ab1.jpg")}
 
 
 def test_the_scope_narrows_the_counts_and_tiles_while_the_chips_of_given_images_cover_any_task(tmp_path):

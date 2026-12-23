@@ -1,5 +1,6 @@
 """The store of the images: the index of a project, the paths of the files, listing and removal."""
 
+import os
 import threading
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
@@ -105,6 +106,24 @@ class ImageStore:
             ``<workspace>/store/<id[:2]>/<id><ext>``.
         """
         return self.store / image_id[:2] / f"{image_id}{extension}"
+
+    def original_files(self, extensions: Mapping[str, str]) -> dict[str, str]:
+        """Give where the originals of many images are, as plain strings (``original_path`` for each).
+
+        Building one ``Path`` per image costs seconds on a project of a hundred thousand images; the strings
+        name the same files.
+
+        Args:
+            extensions: the extension of each image, by image id.
+
+        Returns:
+            The path of each original, by image id.
+        """
+        root, sep = os.fspath(self.store), os.sep
+        return {
+            image_id: f"{root}{sep}{image_id[:2]}{sep}{image_id}{extension}"
+            for image_id, extension in extensions.items()
+        }
 
     def mask_path(self, mask_id: str, extension: str) -> Path:
         """Give where a stored mask is (or would be).

@@ -1,0 +1,1 @@
+- The Curation health answer builds the paths of the originals as plain strings, so a large project opens in a fraction of the time.
