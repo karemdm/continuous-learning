@@ -27,11 +27,12 @@ from numpy.typing import NDArray
 
 from continuous_learning.core.errors_labels import MaskInvalid, ShapeDegenerate, ShapeInvalid
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.boxes import FROM_MODEL, flags_of, next_id, with_flags
+from continuous_learning.labeling.boxes.boxes import FROM_MODEL, flags_of, with_flags
 from continuous_learning.labeling.classes.constants import CORRECTED, HUMAN, IMPORT
 from continuous_learning.labeling.shapes.geometry import Mask, Polygon, clean_ring
 from continuous_learning.labeling.shapes.mask_files import relative_path, resolve
 from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_extent, mask_name
+from continuous_learning.projects.project_models import next_object_id
 
 POLYGON = "polygon"
 
@@ -293,7 +294,7 @@ def merge_shapes(
         old = before.get(item.shape_id) if item.shape_id is not None else None
         shape_id = item.shape_id
         if shape_id is None:
-            shape_id = next_id(taken)
+            shape_id = next_object_id(taken)
             taken.add(shape_id)
         geometry, written = shape_geometry(item, index, shape_id, old, image_id, width, height)
         if written is not None:

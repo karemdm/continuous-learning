@@ -36,7 +36,6 @@ from continuous_learning.core.errors_labels import (
 )
 from continuous_learning.core.errors_ml import NothingToUndo
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.boxes import next_id
 from continuous_learning.labeling.boxes.review import CHECK, UNMARKED, live_guess, rejection
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, BATCH, CONFIRMED, CORRECTED, HUMAN
 from continuous_learning.labeling.classes.records import stamp_of
@@ -58,6 +57,7 @@ from continuous_learning.labeling.shapes.mask_parts import SPECK_SHARE, connecte
 from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_extent, mask_name
 from continuous_learning.labeling.shapes.mask_review import KIND_MASK, KINDS
 from continuous_learning.labeling.shapes.shapes import HOLES_MAX, MASK, POLYGON
+from continuous_learning.projects.project_models import next_object_id
 
 PARTS_MAX = 1000  # the most objects one region makes when it is accepted
 
@@ -302,7 +302,7 @@ def review_mask(
     for geometry, pixels in pieces_of(guess, op.mask, load):
         traced = polygons_of(load(guess) if pixels is None else pixels)
         for each in traced or [geometry]:
-            object_id = next_id(taken)
+            object_id = next_object_id(taken)
             taken.add(object_id)
             if traced is None and pixels is not None:
                 name = mask_name(object_id, pixels)

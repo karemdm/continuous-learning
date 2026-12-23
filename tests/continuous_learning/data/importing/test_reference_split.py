@@ -10,7 +10,6 @@ from continuous_learning.data.importing.reference_split import (
     Tagged,
     choose_taught,
     choose_taught_sets,
-    default_seed,
     examples_of,
     group_of,
     name_sets,
@@ -118,13 +117,6 @@ def test_the_examples_of_a_class_are_spread_over_its_groups():
     assert sorted(sum(1 for i in taught if f"-{g}-" in i) for g in groups) == [3, 3, 3]
     few = choose_taught(items({"c1": {"a": 1, "b": 20}}), TEACH_SOME, 5, 3)
     assert len(few) == 5 and sum(1 for i in few if "-a-" in i) == 1  # a small group gives what it has
-
-
-@pytest.mark.parametrize("project", ["p0001", "p0002"])
-def test_the_default_seed_is_stable_and_belongs_to_the_project(project):
-    assert default_seed(project) == default_seed(project)
-    assert 0 <= default_seed(project) < 2**32
-    assert default_seed("p0001") != default_seed("p0002")
 
 
 def test_an_embedding_group_replaces_the_folder_and_the_folder_stays_without_one():

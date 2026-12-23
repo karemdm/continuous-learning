@@ -49,9 +49,9 @@ from continuous_learning.labeling.classes.constants import (
     DIGITS,
     REVIEWED_SOURCES,
 )
+from continuous_learning.projects.project_models import next_object_id
 
 BOX = "box"
-ID_PREFIX = "o"
 REFERENCE_PREFIX = "r"  # ids of the boxes of a reference label
 
 
@@ -151,19 +151,6 @@ def clean_bbox(bbox: Sequence[float], index: int, width: int, height: int) -> BB
     )
 
 
-def next_id(taken: set[str]) -> str:
-    """Give the next free box id.
-
-    Args:
-        taken: the ids already used on the image.
-
-    Returns:
-        ``o<n>`` with ``n`` one more than the largest number taken.
-    """
-    numbers = [int(item[1:]) for item in taken if item.startswith(ID_PREFIX) and item[1:].isdigit()]
-    return f"{ID_PREFIX}{max(numbers, default=0) + 1}"
-
-
 def box_json(
     box_id: str,
     class_id: str,
@@ -233,7 +220,7 @@ def merge_boxes(
         bbox = clean_bbox(item.bbox, index, width, height)
         old = before.get(item.box_id) if item.box_id is not None else None
         if old is None:
-            box_id = item.box_id if item.box_id is not None else next_id(taken)
+            box_id = item.box_id if item.box_id is not None else next_object_id(taken)
             taken.add(box_id)
             boxes.append(
                 box_json(box_id, item.class_id, bbox, item.source, stamp, item.via, item.flags or ())

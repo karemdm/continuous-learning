@@ -22,7 +22,6 @@ from continuous_learning.projects.segmentation_merge import (
     merged_label,
     merged_project,
     needs_merge,
-    next_free,
 )
 
 AT = "2026-11-20T10:00:00+00:00"
@@ -275,11 +274,6 @@ def test_joined_blocks_keep_what_each_side_said():
     assert joined["reference"] == first["reference"]
     empty = joined_blocks(block([], rev=0), block([], rev=0))
     assert (empty["state"], empty["objects"], "absent" in empty) == ("unlabeled", [], False)
-
-
-def test_next_free_skips_ids_that_are_not_numbered():
-    assert next_free({"o1", "o7", "x", "oz"}) == "o8"
-    assert next_free(set()) == "o1"
 
 
 def test_the_segmentation_id_is_the_same_in_both_modules():

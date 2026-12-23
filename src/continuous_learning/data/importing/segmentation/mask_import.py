@@ -40,7 +40,6 @@ from continuous_learning.data.importing.reference_split import (
     TEACH_ALL,
     Labelled,
     choose_taught,
-    default_seed,
     group_of,
 )
 from continuous_learning.data.media.images import Images
@@ -48,6 +47,7 @@ from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME,
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.classes.filters import ensure_shape_type
+from continuous_learning.labeling.classes.reserve import default_seed
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask, mask_to_polygons, rasterize
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput

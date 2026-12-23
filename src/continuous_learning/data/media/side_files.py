@@ -158,3 +158,20 @@ def read_value[T](path: Path, spec: SideFormat[T]) -> T:
         return spec.parse(read_json(path, spec.version))
     except (AppError, KeyError, TypeError, AttributeError, ValueError):
         return spec.empty()
+
+
+class SideStore[T]:
+    """A store kept in one side file per project; it forgets the images deleted for good."""
+
+    def __init__(self, projects: Projects, spec: SideFormat[T]) -> None:
+        self.projects = projects
+        self._file = SideFile(projects, spec)
+
+    def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
+        """Forget images deleted for good (the image store calls it as a removal listener).
+
+        Args:
+            project_id: the project id.
+            image_ids: the ids; ids the file does not hold are ignored.
+        """
+        self._file.discard(project_id, image_ids)

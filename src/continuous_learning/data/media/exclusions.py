@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.data.media.side_files import SideFile, SideFormat, read_value
+from continuous_learning.data.media.side_files import SideFormat, SideStore, read_value
 from continuous_learning.projects.projects import Projects
 
 EXCLUSIONS_FILE = "exclusions.json"
@@ -83,12 +83,11 @@ def exclusion_fingerprint(excluded: Iterable[str]) -> str:
     return hashlib.sha256(json.dumps(ids, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
 
 
-class Exclusions:
+class Exclusions(SideStore[dict[str, Exclusion]]):
     """The excluded images of every project of a workspace; thread-safe, one small file per project."""
 
     def __init__(self, projects: Projects) -> None:
-        self.projects = projects
-        self._file = SideFile(projects, EXCLUSION_FORMAT)
+        super().__init__(projects, EXCLUSION_FORMAT)
 
     def entries(self, project_id: str) -> dict[str, Exclusion]:
         """Read the excluded images of a project.
@@ -162,15 +161,6 @@ class Exclusions:
             if back:
                 self._file.save(project_id, current)
             return back
-
-    def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
-        """Forget images that were deleted for good (the image store calls it as a removal listener).
-
-        Args:
-            project_id: the project id.
-            image_ids: the ids; ids that are not excluded are ignored.
-        """
-        self._file.discard(project_id, image_ids)
 
 
 def _parse(data: JsonObject) -> dict[str, Exclusion]:

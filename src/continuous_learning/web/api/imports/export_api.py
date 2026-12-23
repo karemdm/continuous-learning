@@ -19,8 +19,8 @@ from continuous_learning.data.export.plan import ExportOptions
 from continuous_learning.data.export.split import DEFAULT_SHARES, SHARE_TOTAL, SplitOptions
 from continuous_learning.data.export.split_preview import preview_split
 from continuous_learning.data.export.training_set import submit_training_export
-from continuous_learning.data.importing.reference_split import default_seed
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
+from continuous_learning.labeling.classes.reserve import default_seed
 from continuous_learning.ml.versions.version_set import submit_version_export
 from continuous_learning.projects.project_models import default_type
 from continuous_learning.web.api.deps import (

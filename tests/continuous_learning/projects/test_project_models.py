@@ -25,8 +25,10 @@ from continuous_learning.projects.project_models import (
     Project,
     ProjectClass,
     changed_type,
+    classes_of,
     clean_name,
     name_key,
+    next_object_id,
     require_type,
 )
 from continuous_learning.projects.projects import Projects
@@ -41,6 +43,20 @@ def workspace(tmp_path):
 @pytest.fixture
 def projects(workspace):
     return Projects(workspace)
+
+
+def test_the_next_object_id_follows_the_largest_number_and_skips_other_ids():
+    assert next_object_id(set()) == "o1"
+    assert next_object_id({"o1", "o7", "x9", "oz"}) == "o8"
+
+
+def test_the_classes_of_a_type_keep_their_order_and_leave_the_other_types_out():
+    first, other, second = (
+        ProjectClass(f"c{n}", f"n{n}", "#000000", kind)
+        for n, kind in enumerate(("detection", "classification", "detection"))
+    )
+    assert classes_of((first, other, second), "detection") == (first, second)
+    assert classes_of((first, other), "segmentation") == ()
 
 
 def test_names_are_trimmed_limited_and_not_empty(projects):
