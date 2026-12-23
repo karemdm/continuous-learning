@@ -3352,6 +3352,7 @@
   "ui.evaluate.box.not_enough.one": "Dados insuficientes: {class} tem {n} caixa de referência, são necessárias {floor}.",
   "ui.evaluate.box.not_enough.other": "Dados insuficientes: {class} tem {n} caixas de referência, são necessárias {floor}.",
   "ui.evaluate.box.row_short": "{n} de {floor} {floor:caixa|caixas}",
+  "ui.evaluate.box.row_untrained": "Não treinada: poucas caixas",
   "ui.evaluate.box.threshold_note": "O mAP50 não depende do limiar de score. Recall e precision estão no limiar salvo.",
   "ui.evaluate.box.few": "Poucas caixas",
   "ui.evaluate.box.few_tip": "Com poucas caixas, este número tende a sair um pouco alto. Confie mais na faixa do que no número isolado.",
