@@ -387,7 +387,7 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 
 .overview-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: var(--space-6); align-items: start; }
 @media (min-width: 1100px) { .overview-columns { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
-.cell-name { min-inline-size: 7rem; font-weight: var(--weight-medium); overflow-wrap: break-word; }
+.tasks-table .cell-name { min-inline-size: 7rem; font-weight: var(--weight-medium); overflow-wrap: anywhere; white-space: normal; }
 .cell-progress { white-space: nowrap; }
 .cell-progress .mini-bar { display: inline-block; inline-size: 6rem; vertical-align: middle; }
 .progress-text { display: inline-block; min-inline-size: 3.2rem; margin-inline-start: var(--space-2); text-align: end; font-variant-numeric: tabular-nums; color: var(--text-2); }

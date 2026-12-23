@@ -76,3 +76,12 @@ def test_the_labels_card_and_the_progress_rows_keep_a_readable_width_on_a_wide_s
     for selector in (".labels-card", ".goal-row, .goal-project"):
         rule = css.split(selector + " {")[1].split("}")[0]
         assert re.search(r"max-inline-size: \d+rem", rule), selector
+
+
+def test_the_name_of_a_task_in_the_overview_wraps_even_with_no_space():
+    css = read_static("css", "projects.css")
+    # the cells of the tasks table do not wrap by default: the name has to say it, with a width of its own
+    assert (
+        ".tasks-table .cell-name { min-inline-size: 7rem; font-weight: var(--weight-medium);"
+        " overflow-wrap: anywhere; white-space: normal; }" in css
+    )
