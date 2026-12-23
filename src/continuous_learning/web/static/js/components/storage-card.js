@@ -1,7 +1,7 @@
 /**
  * The "Components and caches" card of the application Settings: the environment of the models and the installed
- * components (`components-card.js`), then the caches and the buttons that clear what the app can rebuild (the
- * weights no version uses, the install cache, the model library caches, the embeddings of one project or of all,
+ * components (`components-card.js`), then the data folder of the app with its Copy path button, the caches and the
+ * buttons that clear what the app can rebuild (the weights no version uses, the install cache, the model library caches, the embeddings of one project or of all,
  * the thumbnails), and the setting that clears the weights no version needs after each learning. Every clear asks
  * first and is refused by the server while a job runs. Each block keeps its folder behind a Copy path button; the
  * trash of deleted projects comes last, with how many projects it holds, Empty the trash and a link to the Trash
@@ -415,6 +415,9 @@ async function loadStorage(state) {
     componentsBody.replaceChildren(...sections);
   }
   body.append(
+    el("h3", { class: "storage-section", text: t("ui.storage.home.title") }),
+    el("p", { class: "muted", text: t("ui.storage.home.help") }),
+    pathLine(storage.paths.home),
     el("h3", { class: "storage-section", text: t("ui.storage.caches.title") }),
     el("p", { class: "muted", text: t("ui.storage.caches.help") }),
     weightsBlock(storage.weights, busy, reload, storage.paths.weights),

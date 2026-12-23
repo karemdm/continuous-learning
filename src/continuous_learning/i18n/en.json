@@ -3543,6 +3543,8 @@
   "ui.storage.weights.note": "They are downloaded again, with your consent, when a version needs them.",
   "ui.storage.weights.what.one": "{count} weights file that no version uses will be deleted.",
   "ui.storage.weights.what.other": "{count} weights files that no version uses will be deleted.",
+  "ui.storage.home.help": "Where the app keeps everything it makes: the projects, images, labels, versions, weights, caches and the environment of the models. Deleting this folder deletes all of it.",
+  "ui.storage.home.title": "Data folder",
   "ui.storage.copy_path": "Copy path",
   "ui.storage.copied": "Path copied.",
   "ui.storage.trash.title": "Trash",

@@ -94,6 +94,7 @@ def test_the_report_says_which_caches_hold_something_and_how_many_files(home):
         "runs": [str(long / "runs")],
         "weights": [str(long / "cache" / "weights")],
         "trash": [str(long / "trash")],
+        "home": [str(long)],
     }
     caches.clear(IDLE, home, IMAGES, FAMILIES, "pip")
     after = caches.report(IDLE, home, IMAGES, FAMILIES)

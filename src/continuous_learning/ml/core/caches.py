@@ -166,13 +166,14 @@ def folder_paths(root: Path) -> dict[str, list[str]]:
         root: the home of the application.
 
     Returns:
-        The absolute paths by ``weights``, ``pip``, ``hub``, ``embeddings``, ``thumbs``, ``runs`` and
-        ``trash`` (``hub`` has two), in their long form (never the short ``NAME~1`` of Windows); the folders
-        need not exist.
+        The absolute paths by ``home`` (the data folder itself), ``weights``, ``pip``, ``hub``,
+        ``embeddings``, ``thumbs``, ``runs`` and ``trash`` (``hub`` has two), in their long form (never the
+        short ``NAME~1`` of Windows); the folders need not exist.
     """
     home = root.resolve()
     paths = {kind: [str(home / relative) for relative in relatives] for kind, relatives in FOLDERS.items()}
     paths[WEIGHTS] = [str(home / WEIGHTS_FOLDER)]
+    paths["home"] = [str(home)]
     return paths
 
 

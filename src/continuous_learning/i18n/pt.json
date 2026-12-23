@@ -3543,6 +3543,8 @@
   "ui.storage.weights.note": "Eles são baixados de novo, com o seu consentimento, quando uma versão precisar.",
   "ui.storage.weights.what.one": "{count} arquivo de pesos que nenhuma versão usa será apagado.",
   "ui.storage.weights.what.other": "{count} arquivos de pesos que nenhuma versão usa serão apagados.",
+  "ui.storage.home.help": "Onde o app guarda tudo o que faz: os projetos, imagens, rótulos, versões, pesos, caches e o ambiente dos modelos. Apagar esta pasta apaga tudo isso.",
+  "ui.storage.home.title": "Pasta de dados",
   "ui.storage.copy_path": "Copiar caminho",
   "ui.storage.copied": "Caminho copiado.",
   "ui.storage.trash.title": "Lixeira",

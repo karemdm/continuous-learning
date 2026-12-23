@@ -199,6 +199,8 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 [data-cancel-job][hidden] { display: none; }
 .storage-block p, .storage-row details p, .cards code { overflow-wrap: anywhere; }  /* long paths, ids and the API address break instead of pushing the page sideways */
 .storage-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+/* a first Copy path button has no border: its text lines up with the text above it, not its padding */
+.storage-links > .btn-tertiary:first-child { margin-inline-start: calc(-1 * var(--space-3)); }
 .storage-name > *, .storage-detail { min-inline-size: 0; }
 @media (max-width: 40rem) {
   .storage-row { grid-template-columns: minmax(0, 1fr); }

@@ -9,7 +9,7 @@ MODULE = ("components", "storage-card.js")
 SETUP = """
 const asked = [];
 const answers = {
-  "/api/storage": { busy: null, weights: { files: [{ network: "RF-DETR", used: true, revision: "abcdef0123456789", versions: [{ project_name: "Parts", type: "detection", number: 2 }] }] }, embeddings: { vectors: 4, projects: [{ id: "p 1", name: "Parts", vectors: 4 }] }, caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, files: { runs: 3 }, paths: Object.fromEntries(["weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
+  "/api/storage": { busy: null, weights: { files: [{ network: "RF-DETR", used: true, revision: "abcdef0123456789", versions: [{ project_name: "Parts", type: "detection", number: 2 }] }] }, embeddings: { vectors: 4, projects: [{ id: "p 1", name: "Parts", vectors: 4 }] }, caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, files: { runs: 3 }, paths: Object.fromEntries(["home", "weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
   "/api/storage/settings": { clear_weights_after_learning: false },
   "/api/trash": { projects: [{ id: "a", name: "Old" }, { id: "b", name: "Older" }] },
 };
@@ -44,6 +44,22 @@ const clearBlock = async (kind) => {
 
 
 @needs_node
+def test_the_data_folder_comes_before_the_caches_with_its_own_copy_path():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const body = document.querySelector("[data-storage-body]");
+        const titles = [...body.querySelectorAll("h3")].map((heading) => heading.textContent);
+        const copy = body.querySelector("[data-storage-path]");
+        return [titles, copy.title];
+        """,
+    )
+    titles, path = shown
+    assert titles == ["ui.storage.home.title", "ui.storage.caches.title"]
+    assert path == "C:/cl/home"
+
+
 def test_the_run_folders_left_by_jobs_have_a_block_to_clear():
     shown = dom_run(
         MODULE,
