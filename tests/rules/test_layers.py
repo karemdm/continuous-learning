@@ -72,6 +72,16 @@ def test_detector_finds_an_import_of_a_higher_layer():
     assert back_edges(Path("web/app.py"), tree) == []
 
 
+def relative_imports(tree: ast.AST) -> list[int]:
+    """The lines of the relative imports of a module (``from . import x``), which the layers cannot follow."""
+    return [node.lineno for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.level]
+
+
+def test_detector_finds_a_relative_import():
+    assert relative_imports(ast.parse("import os\nfrom ..web import x\n")) == [2]
+    assert relative_imports(ast.parse("from continuous_learning.web import x\n")) == []
+
+
 def test_every_package_has_a_layer():
     packages = {path.name for path in SOURCE.iterdir() if (path / "__init__.py").is_file()}
     modules = {path.stem for path in SOURCE.glob("*.py") if path.stem != "__init__"}
@@ -84,3 +94,12 @@ def test_no_package_imports_a_layer_above_it():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         found.extend(back_edges(path.relative_to(SOURCE), tree))
     assert found == []
+
+
+def test_every_import_in_src_is_absolute():
+    found = {
+        path.relative_to(SOURCE).as_posix(): lines
+        for path in sorted(SOURCE.rglob("*.py"))
+        if (lines := relative_imports(ast.parse(path.read_text(encoding="utf-8"))))
+    }
+    assert found == {}

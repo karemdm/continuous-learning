@@ -1,0 +1,1 @@
+- Internal: The layers guard also fails on a relative import.
