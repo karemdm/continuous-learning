@@ -45,6 +45,7 @@ function showTab(bar, id, byPerson = false) {
   }
   bar.current = id;
   paintTabs(bar);
+  bar.buttons.get(id).scrollIntoView?.({ block: "nearest", inline: "nearest" });  // the row scrolls without a bar: never leave the chosen tab cut off
   if (byPerson) {
     bar.buttons.get(id).focus();
     bar.onChange(id);

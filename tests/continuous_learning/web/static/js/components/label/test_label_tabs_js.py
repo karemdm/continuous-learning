@@ -69,6 +69,22 @@ def test_clicking_a_tab_shows_it_focuses_it_and_tells_the_page_while_show_by_cod
 
 
 @needs_node
+def test_a_tab_chosen_by_code_is_scrolled_into_view_so_it_is_never_cut_off():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const { view, buttons } = build();
+        const seen = [];
+        buttons.forEach((b, i) => { b.scrollIntoView = (options) => seen.push([i, options.inline]); });
+        view.show("info");
+        return seen;
+        """,
+    )
+    assert shown == [[1, "nearest"]]
+
+
+@needs_node
 def test_a_count_is_a_badge_after_the_name_none_at_zero_and_refresh_reads_it_again():
     shown = dom_run(
         MODULE,
