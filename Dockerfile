@@ -24,6 +24,8 @@ COPY --from=build /wheels /tmp/wheels
 COPY constraints.txt /tmp/constraints.txt
 RUN python -m pip install --no-cache-dir --disable-pip-version-check -c /tmp/constraints.txt /tmp/wheels/*.whl \
     && rm -rf /tmp/wheels /tmp/constraints.txt
+# the project licence and the third-party notices travel with the image
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/doc/continuous-learning/
 RUN useradd --create-home --uid 1000 app \
     && mkdir /data \
     && chown app:app /data

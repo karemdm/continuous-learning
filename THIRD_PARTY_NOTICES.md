@@ -68,3 +68,10 @@ not included, and is downloaded unchanged from
 [Intellindust-AI-Lab/DEIMv2](https://github.com/Intellindust-AI-Lab/DEIMv2) at a pinned commit, each file checked
 by its SHA-256, only after the person accepts that licence. Every family and its licence are in the licence table of
 [docs/RESEARCH.md](docs/RESEARCH.md#8-model-and-package-licences).
+
+## Container image
+
+The optional image is built on the official `python:3.12-slim` image (Debian packages, each under its own licence, and
+CPython under the Python Software Foundation License), plus `git` (GPL-2.0-only), which the app uses to install a few
+packages from a pinned commit. The image carries LICENSE, NOTICE and this file in `/usr/share/doc/continuous-learning/`.
+The Python packages inside it are the ones of `pyproject.toml`, all under permissive licences (MIT, BSD, Apache-2.0).
