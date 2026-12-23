@@ -14,7 +14,7 @@ import { formatDecimal, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
-import { classOf } from "../evaluate-measure.js";
+import { classOf } from "../class-chip.js";
 
 /** The kinds of error, in the order of their keys 1 to 5. */
 export const KINDS = ["extra", "duplicate", "wrong_class", "poor_fit", "missed"];

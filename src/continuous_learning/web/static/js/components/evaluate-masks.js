@@ -16,8 +16,8 @@ import { t } from "../shell/i18n.js";
 import { isUnscored, leftOutText, measureStatus, noMeasureText } from "../shell/measure.js";
 import { DETECTION } from "../shell/types.js";
 import { boxRange, completeWord, referenceLeft } from "./evaluate-boxes.js";
-import { classChip } from "./class-chip.js";
-import { classOf, intervalHow } from "./evaluate-measure.js";
+import { classChip, classOf } from "./class-chip.js";
+import { intervalHow } from "./evaluate-measure.js";
 import { similarNote } from "./version-card.js";
 
 /** The worst images listed at first. */

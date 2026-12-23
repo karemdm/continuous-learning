@@ -7,6 +7,16 @@
 import { el } from "../shell/dom.js";
 
 /**
+ * Find the name and colour of a class.
+ * @param {Array<{id: string, name: string, color: string}>} classes - the classes of the type.
+ * @param {string} id - the class id.
+ * @returns {{id: string, name: string, color: string}} the class, or a stand-in with the id as name.
+ */
+export function classOf(classes, id) {
+  return classes.find((item) => item.id === id) ?? { id, name: id, color: "#808080" };
+}
+
+/**
  * Black or white text for a class colour: whichever has the higher WCAG contrast (at least 4.5:1 for every
  * colour of the palette, which `tests/rules/test_contrast.py` checks with the same rule).
  * @param {string} color - "#rrggbb".

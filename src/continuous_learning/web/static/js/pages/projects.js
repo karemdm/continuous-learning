@@ -21,7 +21,7 @@ import { deleteProjectDialog, editProjectDialog, newProjectDialog } from "../com
 import { saveTemplateDialog } from "../components/template-dialogs.js";
 import { api, errorText, quietly } from "../shell/api.js";
 import { Debounce } from "../shell/debounce.js";
-import { el } from "../shell/dom.js";
+import { el, reducedMotion } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { t } from "../shell/i18n.js";
@@ -83,14 +83,6 @@ export function restoreScroll(root) {
   }
   window.addEventListener("scroll", keepScrollSoon, { passive: true });
   root.addEventListener("click", keepScroll, true);  // a click that opens a project leaves before the timer ends
-}
-
-/**
- * Tell whether the person asked the system for less motion.
- * @returns {boolean} true when animations should be skipped.
- */
-function reducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /**
