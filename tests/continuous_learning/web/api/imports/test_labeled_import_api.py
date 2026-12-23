@@ -262,6 +262,27 @@ def test_a_csv_with_several_classes_per_image_imports_every_class_and_none(clien
     assert found["1.jpg"]["complete"] is True and found["1.jpg"]["state"] == "labeled"
 
 
+def test_images_kept_to_measure_in_a_project_of_several_classes_keep_their_class_as_a_set(
+    client, dataset, tmp_path
+):
+    pid = client.post("/api/projects", json={"name": "Scenes", "multi_label": True}).json()["id"]
+    root = dataset.build(tmp_path / "scenes", {"photos": 2})
+    path = root / "labels.csv"
+    path.write_text("file,class_name\nphotos/0.jpg,Sky;Tree\nphotos/1.jpg,Tree\n", encoding="utf-8")
+    choices = [{"name": "Sky", "action": "new"}, {"name": "Tree", "action": "new"}]
+    body = {"path": str(path), "choices": choices, "purpose": "measure_all"}
+    queued = client.post(f"/api/projects/{pid}/labeled-import/csv", json=body)
+    done = wait_for_job(client, queued.json()["id"])
+    assert done["state"] == "done" and done["result"]["labels"]["reference"] == 2
+    names = {item["name"]: item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]}
+    found = {name: client.app.state.labels.get(pid, image).reference for name, image in names.items()}
+    assert {name: reference.classes for name, reference in found.items()} == {
+        "0.jpg": ("c001", "c002"),
+        "1.jpg": ("c002",),
+    }
+    assert {reference.marker for reference in found.values()} == {"boxes"}  # what the measure of a set reads
+
+
 def test_a_folders_export_of_several_classes_per_image_comes_back_with_every_class_and_none(
     client, dataset, tmp_path
 ):

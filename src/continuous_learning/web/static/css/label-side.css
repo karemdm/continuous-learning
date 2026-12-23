@@ -133,7 +133,7 @@
 }
 
 /* the bar of the review of suggested boxes: the slider of which boxes to show, the live count, Accept all */
-.box-threshold { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-4); min-block-size: 40px; padding: var(--space-1) var(--space-2); }
+.box-threshold { position: relative; display: grid; grid-template-columns: minmax(min(19rem, 100%), 1fr) fit-content(50%); align-items: center; gap: var(--space-1) var(--space-4); min-block-size: 40px; padding: var(--space-1) var(--space-2); }
 .box-threshold[hidden] { display: none; }
 .threshold-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-inline-size: 0; }
 .threshold-line[hidden] { display: none; }

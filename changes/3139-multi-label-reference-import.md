@@ -1,0 +1,3 @@
+- Import with classes into a project that allows several classes per image: images kept to measure with a single class were not counted when a version was measured (it said there were no images kept to measure); they now keep their class as a set.
+- Label, review of mask suggestions: the long sentence under the sensitivity slider (for example why no suggestion is Likely yet) wraps beside the slider and no longer covers it in a narrow window.
+- Label, click to segment: the status of the helper (loading the network, an error) takes two lines in the bar instead of being cut to a few letters.

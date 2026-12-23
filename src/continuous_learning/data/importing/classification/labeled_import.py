@@ -195,7 +195,9 @@ def _label_all(
     tally: Counter[str] = Counter()
     chosen, conflicts, measured, sets = _first_classes(images, plan, project_id, resolved, tally)
     tally["to_label"] = len(chosen)
-    classes = images.projects.get(project_id).classes_of(plan.annotation_type)
+    project = images.projects.get(project_id)
+    classes = project.classes_of(plan.annotation_type)
+    several_per_image = project.multi_label and plan.annotation_type == CLASSIFICATION
     teachable = [item for item in chosen.values() if item.image_id not in measured]
     if plan.annotation_type == ANOMALY and plan.purpose == TEACH_SOME:
         # the anomaly type learns from Normal images only: every image of a defect class is kept to measure
@@ -212,6 +214,8 @@ def _label_all(
             return tally, conflicts, True, used
         context.progress(done, len(chosen), "labels", LABELS)
         several = sets.get(image_id)
+        if several is None and several_per_image:
+            several = (item.class_id,)  # there even one class is a set, or the measure would skip it
         given = {} if several is None else {"classes": several}  # every class of a CSV row with several
         if image_id not in taught:
             kept = labels.import_reference(
