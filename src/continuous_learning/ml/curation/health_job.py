@@ -1,8 +1,10 @@
 """The health job: measure the images of a project that have no health measures yet (one decode each).
 
-It runs in the light lane of the queue, saves its progress every ``SAVE_EVERY`` images (a cancelled or
-interrupted run keeps what it measured) and skips every image that already has measures by the current rule,
-so a rerun only reads the new ones (and, once, the ones measured by an older rule).
+It runs in the light lane of the queue, saves its progress every ``SAVE_EVERY`` images, or every twentieth of
+the run when that is more (each save writes the measures of the whole project, so a save every 50 images of a
+big set would cost more than the measuring; a cancelled or interrupted run keeps what it measured up to the
+last save) and skips every image that already has measures by the current rule, so a rerun only reads the new
+ones (and, once, the ones measured by an older rule).
 """
 
 from functools import partial
@@ -15,7 +17,8 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.ml.curation.health import is_current, measure_image, read_health, write_health
 
 HEALTH_JOB = "curation_health"
-SAVE_EVERY = 50
+SAVE_EVERY = 50  # the fewest images between two saves
+SAVES = 20  # about how many saves a run of many images makes
 
 
 def run_health(images: Images, project_id: str, context: JobContext) -> JsonObject:
@@ -33,7 +36,8 @@ def run_health(images: Images, project_id: str, context: JobContext) -> JsonObje
     measures = dict(read_health(folder))  # the read is shared: this run adds to a copy
     records = images.load(project_id)
     todo = [item for item in records if item not in measures or not is_current(measures[item])]
-    done = 0
+    save_every = max(SAVE_EVERY, len(todo) // SAVES)
+    done = saved = 0
     cancelled = False
     for number, image_id in enumerate(todo, start=1):
         if context.cancelled():
@@ -43,9 +47,10 @@ def run_health(images: Images, project_id: str, context: JobContext) -> JsonObje
         measures[image_id] = measure_image(images.original_path(image_id, record.extension), image_id)
         done = number
         context.progress(number, len(todo), "images")
-        if number % SAVE_EVERY == 0:
+        if number % save_every == 0:
             write_health(folder, measures)
-    if done:
+            saved = number
+    if done > saved:
         write_health(folder, measures)
     return {"measured": done, "total": len(records), "cancelled": cancelled}
 

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 from PIL import Image
 
+from continuous_learning.ml.curation import health_job
 from continuous_learning.ml.curation.health import read_health, write_health
 from continuous_learning.ml.curation.health_job import HEALTH_JOB, run_health, submit_health
 
@@ -56,6 +57,21 @@ def test_a_cancelled_run_keeps_what_it_measured_and_the_rerun_finishes(tmp_path)
     cut = run_health(images, "p1", Context(stop_after=1))
     assert cut == {"measured": 1, "total": 3, "cancelled": True} and len(read_health(folder)) == 1
     assert run_health(images, "p1", Context())["measured"] == 2
+
+
+def test_a_big_run_saves_about_twenty_times_not_every_fifty_images(tmp_path, monkeypatch):
+    records = {f"id{number}": SimpleNamespace(extension=".png") for number in range(5000)}
+    images = SimpleNamespace(
+        projects=SimpleNamespace(path_of=lambda _: tmp_path),
+        load=lambda _: records,
+        original_path=lambda image_id, _ext: image_id,
+    )
+    saved = []
+    monkeypatch.setattr(health_job, "measure_image", lambda path, image_id: {"readable": False})
+    monkeypatch.setattr(health_job, "read_health", lambda _: {})
+    monkeypatch.setattr(health_job, "write_health", lambda folder, measures: saved.append(len(measures)))
+    assert run_health(images, "p1", Context())["measured"] == 5000
+    assert saved == [250 * step for step in range(1, 21)]  # every 250; the last one is saved once
 
 
 def test_submitting_follows_the_job_that_is_already_active(tmp_path):
