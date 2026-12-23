@@ -1,0 +1,1 @@
+- The search of the Projects page ignores accents as well as case (`cafe` finds `Café`), like the search of classes.

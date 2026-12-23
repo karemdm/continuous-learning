@@ -31,6 +31,7 @@ def test_the_search_finds_a_project_by_its_id_and_the_type_chips_count_and_keep_
     expression = """(() => {
   const project = (id, name, types) => ({ id, name, description: "", updated: "2026-12-0" + id.slice(-1), typeList: types.map((type) => ({ id: type })) });
   const all = [project("p0001", "Cracks", ["classification"]), project("p0002", "Boards", ["detection", "segmentation"]), project("p0003", "Chips", ["detection"])];
+  const accented = [project("p0004", "Classificação", ["classification"])];
   const ids = (list) => list.map((item) => item.id);
   return {
     counts: typeCounts(all),
@@ -42,12 +43,14 @@ def test_the_search_finds_a_project_by_its_id_and_the_type_chips_count_and_keep_
     zToA: ids(visibleProjects(all, "", "name", "", true)),
     byType: ids(visibleProjects(all, "", "type")),
     both: ids(visibleProjects(all, "boa", "name", "segmentation")),
+    accents: [ids(visibleProjects(accented, "CLASSIFICACAO", "name")), ids(visibleProjects(accented, "  Ação ", "name"))],
   };
 })()"""  # noqa: E501 (JavaScript lines)
     result = node_json(("pages", "projects.js"), names, expression)
     assert result["counts"] == [["classification", 1], ["detection", 2], ["segmentation", 1]]
     assert result["detection"] == ["p0002", "p0003"] and result["every"] == ["p0002", "p0003", "p0001"]
     assert result["byId"] == ["p0003"] and result["both"] == ["p0002"]
+    assert result["accents"] == [["p0004"], ["p0004"]]  # an accent typed or not finds the same project
     assert result["newest"] == ["p0003", "p0002", "p0001"] and result["oldest"] == ["p0001", "p0002", "p0003"]
     assert result["zToA"] == ["p0001", "p0003", "p0002"] and result["byType"] == ["p0001", "p0003", "p0002"]
     script = read_static("js", "pages", "projects.js")

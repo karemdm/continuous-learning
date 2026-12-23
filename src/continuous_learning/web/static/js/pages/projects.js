@@ -27,6 +27,7 @@ import { formatNumber } from "../shell/format.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { normalize } from "../shell/search.js";
 import { readSessionValue, readSetting, writeSessionValue, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { CLASSIFICATION } from "../shell/types.js";
@@ -111,7 +112,8 @@ function listedProject(card) {
 }
 
 /**
- * Keep the projects whose name, description or id has the words of the search and that have the chosen type, in
+ * Keep the projects whose name, description or id has the words of the search (case and accents ignored) and that
+ * have the chosen type, in
  * the chosen order (a project whose value is unknown is last in both directions).
  * @param {Array<Object>} projects - every project, each with its `typeList`.
  * @param {string} query - what was typed.
@@ -121,9 +123,9 @@ function listedProject(card) {
  * @returns {Array<Object>} the projects to show.
  */
 export function visibleProjects(projects, query, sort, type = "", descending = FIRST_DESCENDING.has(sort)) {
-  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const words = normalize(query).split(" ").filter(Boolean);
   const shown = projects.filter((project) => {
-    const text = `${project.name} ${project.description} ${project.id}`.toLocaleLowerCase();
+    const text = normalize(`${project.name} ${project.description} ${project.id}`);
     return words.every((word) => text.includes(word)) && (!type || project.typeList.some((item) => item.id === type));
   });
   const value = SORT_VALUES[sort] ?? SORT_VALUES.updated;
