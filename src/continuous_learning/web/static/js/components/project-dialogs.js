@@ -10,7 +10,7 @@
  * @module components/project-dialogs
  */
 
-import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { ApiError, api, codeText, errorText, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { descriptionProblem, freeNameRule, nameKey, nameProblem } from "../shell/field-rules.js";
@@ -326,8 +326,8 @@ export async function newProjectDialog(onCreated) {
 }
 
 /**
- * Send the changes of the Edit form.
- * @param {Object} form - `project`, `name`, `description`, `general`, `onSaved` and `check`.
+ * Send the changes of the Edit form. A project deleted meanwhile (in another tab) closes the dialog and says so.
+ * @param {Object} form - `project`, `name`, `description`, `general`, `onSaved`, `onGone` and `check`.
  * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the form or the API refused them.
  */
 async function saveProject(form) {
@@ -350,6 +350,11 @@ async function saveProject(form) {
     if (!(error instanceof ApiError)) {
       throw error;
     }
+    if (error.code === "project_not_found") {
+      report(error);
+      window.setTimeout(form.onGone, 0);
+      return undefined;
+    }
     placeError(error, { name, description, general });
     return false;
   }
@@ -360,8 +365,9 @@ async function saveProject(form) {
  * @param {{id: string, name: string, description: string}} project - the project.
  * @param {"name"|"description"} focus - the field that gets the focus.
  * @param {Function} onSaved - called with the project the API returned, after the dialog closed.
+ * @param {Function} onGone - called after the dialog closed when the project no longer exists.
  */
-export function editProjectDialog(project, focus, onSaved) {
+export function editProjectDialog(project, focus, onSaved, onGone) {
   const name = makeField({ id: "ep-name", label: t("ui.project.field.name"), value: project.name });
   const description = makeField({
     id: "ep-description",
@@ -372,7 +378,7 @@ export function editProjectDialog(project, focus, onSaved) {
   const general = el("p", { class: "field-error", role: "alert" });
   const body = el("div", { class: "form" }, name.row, description.row, general);
   submitOnEnter(body);
-  const form = { project, name, description, general, onSaved, check: () => true };
+  const form = { project, name, description, general, onSaved, onGone, check: () => true };
 
   const dialog = openDialog({
     title: t("ui.project.edit_title"),

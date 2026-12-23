@@ -149,6 +149,15 @@ function goToProjects() {
 }
 
 /**
+ * Leave a project that is deleted, or that is no longer there: forget it and go to the list.
+ * @returns {Promise<void>} resolves when the list is shown.
+ */
+function leaveProject() {
+  setCurrentProject(null);
+  return goToProjects();
+}
+
+/**
  * Show a page of the project named by the address.
  * @param {HTMLElement} root - the element that holds the cloned `view-project` template.
  * @param {string} id - the project id taken from the address.
@@ -181,19 +190,21 @@ export async function showProject(root, id, section) {
   draw(s).finally(stopLoading);
   const q = (selector) => root.querySelector(selector);
   q("#project-edit").addEventListener("click", () =>
-    editProjectDialog(s.project, "name", async (saved) => {
-      s.project = await withTypes(saved);
-      setCurrentProject(saved);
-      fillHeader(root, s.project, section);
-    }),
+    editProjectDialog(
+      s.project,
+      "name",
+      async (saved) => {
+        s.project = await withTypes(saved);
+        setCurrentProject(saved);
+        fillHeader(root, s.project, section);
+      },
+      leaveProject,
+    ),
   );
   q("#project-delete").addEventListener("click", () =>
     deleteProjectDialog(
       s.project,
-      () => {
-        setCurrentProject(null);
-        return goToProjects();
-      },
+      leaveProject,
       (restored) => {
         if (window.location.hash === "#/projects") {
           window.location.hash = projectHref(restored.id);  // Undo: back to the project it came from

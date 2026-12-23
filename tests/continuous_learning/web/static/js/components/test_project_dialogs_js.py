@@ -157,3 +157,23 @@ def test_the_export_and_train_panels_check_the_path_and_the_consent_before_start
     train = read_static("js", "components", "train-panel.js")
     assert "!agreed && weights && !weights.cached" in train
     assert "askConsent(weights, learnWords(picker.family()).consent, weights.label || variantLabel(" in train
+
+
+@needs_node
+def test_editing_a_project_deleted_in_another_tab_closes_the_dialog_and_says_so():
+    shown = dom_run(
+        MODULE,
+        PROJECT_DIALOGS_STUB
+        + """
+        globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({ code: "project_not_found", params: {} }), headers: new Headers() });
+        const calls = [];
+        mod.editProjectDialog({ id: "p1", name: "Cats", description: "" }, "name", () => calls.push("saved"), () => calls.push("gone"));
+        document.querySelector(".dialog-foot .btn-primary").click();
+        await tick();
+        await tick();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return { open: document.querySelector("dialog")?.open ?? false, toast: toasts.textContent, calls };
+        """,
+    )
+    assert shown["open"] is False and shown["calls"] == ["gone"]
+    assert "project_not_found" in shown["toast"]

@@ -6,9 +6,10 @@
  * @module components/class-panel
  */
 
-import { ApiError, api, errorText, report } from "../shell/api.js";
+import { ApiError, api, codeText, errorText, report } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
+import { nameProblem } from "../shell/field-rules.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -429,12 +430,28 @@ function confirmDelete(s, item, kept = 0) {
 }
 
 /**
- * Add the class typed in the form.
+ * Say under the name field why a name was refused.
+ * @param {Object} s - the state of the panel.
+ * @param {string} text - the reason.
+ */
+function refuseName(s, text) {
+  s.nameError.textContent = text;
+  s.nameInput.setAttribute("aria-invalid", "true");
+}
+
+/**
+ * Add the class typed in the form; a name the server would refuse (empty or too long) is refused here.
  * @param {Object} s - the state of the panel.
  * @param {SubmitEvent} event - the submit of the form.
  */
 function add(s, event) {
   event.preventDefault();
+  const problem = nameProblem(s.nameInput.value);
+  if (problem) {
+    refuseName(s, codeText(problem.code, problem.params));
+    s.nameInput.focus();
+    return;
+  }
   // The field is emptied at once, so a fast typist starts the next name on a clean field; the names wait in a
   // queue and are saved one after the other, in the order they were typed.
   const name = s.nameInput.value;
@@ -464,8 +481,7 @@ async function save(s, name, color) {
   } catch (error) {
     if (!s.nameInput.value) s.nameInput.value = name; // give the refused name back to fix it
     if (error instanceof ApiError && NAME_CODES.includes(error.code)) {
-      s.nameError.textContent = errorText(error);
-      s.nameInput.setAttribute("aria-invalid", "true");
+      refuseName(s, errorText(error));
     } else if (error instanceof ApiError && error.code === "invalid_color") {
       s.nameError.textContent = errorText(error);
     } else {

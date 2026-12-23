@@ -56,7 +56,7 @@ const place = { root: null, later: new Debounce(keepScroll, SCROLL_SAVE_DELAY) }
 /**
  * Remember the scroll of the list in its history entry; once the list has left the screen, stop listening.
  */
-export function keepScroll() {
+function keepScroll() {
   place.later.cancel();
   if (!place.root?.isConnected) {
     window.removeEventListener("scroll", keepScrollSoon);
@@ -378,7 +378,7 @@ export async function showProjects(root) {
     open: (project) => openProject(project.id),
     exportArchive: (project) => archive.exportProject(project),
     saveTemplate: (project) => saveTemplateDialog(project),
-    edit: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id)),
+    edit: (project) => editProjectDialog(project, "name", (saved) => refresh(saved.id), () => refresh(null)),
     changeType: (project) => changeTypeDialog(project, project.type, () => refresh(project.id)),
     pickType: (type) => chooseType(s, type),
     remove: (project) => deleteFromList(root, project, refresh),
