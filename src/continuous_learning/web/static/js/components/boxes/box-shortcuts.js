@@ -124,8 +124,9 @@ function resizeKey(s, event) {
 }
 
 /**
- * Tell whether Tab should walk to another suggestion or box: not at the last one (Tab) or the first one (Shift+Tab),
- * where the key keeps its normal job and moves the focus on, so the image is no keyboard trap (WCAG 2.1.2).
+ * Tell whether Tab should walk to another suggestion or box: only with the focus on the image, and not at the last
+ * one (Tab) or the first one (Shift+Tab), where the key keeps its normal job and moves the focus on, so the image is
+ * no keyboard trap (WCAG 2.1.2). From the page itself Tab goes to the next control, as everywhere else.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {KeyboardEvent} event - the key.
  * @returns {boolean} true when there is one more to walk to.
@@ -133,7 +134,7 @@ function resizeKey(s, event) {
 function canWalk(s, event) {
   const step = event.shiftKey ? -1 : 1;
   const list = s.review.count() > 0 ? s.review : s.editor;
-  return onImage(s, event.target) && !list.atEdge(step);
+  return s.canvas.element.contains(event.target) && !list.atEdge(step);
 }
 
 /**

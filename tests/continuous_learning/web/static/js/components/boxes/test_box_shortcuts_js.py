@@ -81,21 +81,24 @@ def test_the_handlers_take_their_keys_from_the_catalog_and_every_key_is_used_and
 
 
 @needs_node
-def test_tab_walks_the_boxes_until_the_edge_and_then_leaves_the_image_to_the_page():
+def test_tab_walks_the_boxes_from_the_image_until_the_edge_and_never_from_the_page():
     shown = dom_run(
         MODULE,
         SETUP
         + """
-        mod.registerKeys(make());
-        const inside = press("Tab");
-        const backwards = press("Tab", { shiftKey: true });
+        const screen = make();
+        mod.registerKeys(screen);
+        const fromPage = press("Tab");
+        const inside = press("Tab", { target: screen.canvas.element });
+        const backwards = press("Tab", { shiftKey: true, target: screen.canvas.element });
         edge.value = true;
-        const atEdge = press("Tab");
-        return { done, inside, backwards, atEdge };
+        const atEdge = press("Tab", { target: screen.canvas.element });
+        return { done, fromPage, inside, backwards, atEdge };
         """,
     )
     assert shown["done"] == [["walk", 1], ["walk", -1]]
     assert shown["inside"] is True and shown["backwards"] is True
+    assert shown["fromPage"] is False  # the page is not the image: Tab goes to the next control
     assert shown["atEdge"] is False  # the key keeps its normal job: the focus moves on
 
 
