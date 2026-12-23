@@ -538,7 +538,7 @@
 .task-toggle:hover { background: var(--surface-3); }
 .task-toggle .icon { flex: none; inline-size: var(--icon-md); block-size: var(--icon-md); color: var(--text-2); }
 .task-toggle[aria-expanded="false"] .icon { transform: rotate(-90deg); }
-.task-name { overflow-wrap: break-word; white-space: normal; }
+.task-name { overflow-wrap: anywhere; white-space: normal; }
 .task-cell .chip { margin-inline-start: var(--space-2); }
 .job-row > * { background: var(--surface-2); }
 .job-row:hover > * { background: var(--surface-3); }

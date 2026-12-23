@@ -1,0 +1,1 @@
+- A task name with no spaces wraps in its cell in Data and in the Overview, so the buttons of the row stay in view.
