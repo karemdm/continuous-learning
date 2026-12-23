@@ -5,6 +5,7 @@
  * @module shell/families
  */
 
+import { formatNumber } from "./format.js";
 import { currentLanguage, hasText, t } from "./i18n.js";
 import { ANOMALY, DETECTION } from "./types.js";
 
@@ -43,13 +44,17 @@ export function localized(pair) {
 
 /**
  * Give the text of one value of a choice list: the manifest's `x-enum-labels` in the language of the interface,
- * or the value itself when it has none.
+ * or the value itself when it has none (a fraction is written as the language writes it).
  * @param {Object} spec - the spec of the parameter.
  * @param {*} option - one of its `enum` values.
- * @returns {string} for example "4: the 4 rotations", or "4".
+ * @returns {string} for example "4: the 4 rotations", "4", or "0,3" in pt.
  */
 export function optionLabel(spec, option) {
-  return localized(spec?.["x-enum-labels"]?.[String(option)]) || String(option);
+  const named = localized(spec?.["x-enum-labels"]?.[String(option)]);
+  if (named) {
+    return named;
+  }
+  return typeof option === "number" && !Number.isInteger(option) ? formatNumber(option) : String(option);
 }
 
 /**
