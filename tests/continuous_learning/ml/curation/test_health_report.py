@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from continuous_learning.ml.curation.health import Thresholds, write_health
-from continuous_learning.ml.curation.health_report import build_health, present_files
+from continuous_learning.ml.curation.health_report import build_health, health_flags, present_files
 
 GOOD = {
     "readable": True,
@@ -70,7 +70,7 @@ def test_present_files_lists_each_folder_once_and_skips_folders_and_missing_ones
     assert present_files(wanted) == {tmp_path / "ab" / "ab1.jpg"}
 
 
-def test_the_scope_narrows_the_counts_and_tiles_while_the_chips_cover_the_project(tmp_path):
+def test_the_scope_narrows_the_counts_and_tiles_while_the_chips_of_given_images_cover_any_task(tmp_path):
     measures = {
         "a": {**GOOD, "width": 10, "aspect": 9.0},  # tiny and odd shape: one image of the tile
         "b": {**GOOD, "sharpness": 5.0, "brightness": 0.02},
@@ -81,11 +81,13 @@ def test_the_scope_narrows_the_counts_and_tiles_while_the_chips_cover_the_projec
     whole = build_health(images, TASKS, "p1", Thresholds())
     assert whole["task"] is None and whole["tiles"] == {"unusable": 0, "odd": 1, "exposure": 1, "blurry": 2}
     assert whole["counts"]["tiny"] == 1 and whole["counts"]["odd_shape"] == 1
-    assert whole["flagged"] == {"a": ["odd"], "b": ["exposure", "blurry"], "d": ["blurry"]}
+    assert "flagged" not in whole  # the chips are asked for the images shown only
     scoped = build_health(images, TASKS, "p1", Thresholds(), task=2, page=("blurry", 0, 10))
     assert scoped["tiles"] == {"unusable": 0, "odd": 0, "exposure": 1, "blurry": 1}
     assert [item["id"] for item in scoped["rows"]] == ["b"] and scoped["total"] == 4
-    assert scoped["flagged"] == whole["flagged"]
+    flags = health_flags(images, "p1", ["d", "b", "c", "zz", "a"], Thresholds())
+    assert flags == {"d": ["blurry"], "b": ["exposure", "blurry"], "a": ["odd"]}  # unknown and clean left out
+    assert health_flags(images, "p1", ["b"], Thresholds(dark=0.0, min_sharpness=0.0)) == {}
 
 
 def test_rows_come_a_page_at_a_time_each_image_once_under_its_first_issue(tmp_path):

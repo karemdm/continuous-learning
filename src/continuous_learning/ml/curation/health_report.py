@@ -5,9 +5,9 @@ so a file that vanished after the job is ``missing`` at once; the folders of the
 instead of asking for every file, which keeps a large project quick to open. The thresholds are the person's:
 each answer carries the count at the thresholds asked, so a slider can show how many images a value would
 flag, and nothing is applied or excluded automatically. The counts and the rows are those of a scope (one
-task, or the whole project); the tiles of the screen are counted here, each image once per tile, and
-``flagged`` names the tiles of every flagged image of the project, so its chip follows it into any scope. The
-rows of one tile come a page at a time, so a large project never sends every finding at once.
+task, or the whole project); the tiles of the screen are counted here, each image once per tile. The rows
+of one tile come a page at a time, and the tiles of given images (``health_flags``, the chips of the images
+shown) are asked for those images only, so a large project never sends every finding at once.
 """
 
 import os
@@ -75,9 +75,8 @@ def build_health(
         ``ready`` (the job ran), ``measured`` and ``total`` images of the project, the ``thresholds``, and in
         the scope ``counts`` by issue, ``tiles`` (the images of each tile, each once), ``rows`` (the page of
         the tile: ``id``, ``name``, ``task``, ``image_state``, ``measures`` and ``issue``, the first issue
-        that found it) and ``rows_total``; ``flagged``: the tiles of each flagged image of the project; with
-        ``ids_max``, ``ids`` (the ids of every row of the tile, in order, at most ``ids_max``) and
-        ``ids_complete`` (false when the tile holds more).
+        that found it) and ``rows_total``; with ``ids_max``, ``ids`` (the ids of every row of the tile, in
+        order, at most ``ids_max``) and ``ids_complete`` (false when the tile holds more).
 
     Raises:
         ProjectNotFound: if there is no such project.
@@ -92,15 +91,12 @@ def build_health(
     }
     on_disk = present_files(originals.values())
     findings: dict[str, list[JsonObject]] = {name: [] for name in ISSUES}
-    flagged: dict[str, list[str]] = {}
     for image_id, record in records.items():
         present = originals[image_id] in on_disk
         measure = measures.get(image_id)
         if measure is None and present:
             continue
         found = issues_of(measure or {}, present, limits)
-        if found:
-            flagged[image_id] = [tile for tile, issues in TILES.items() if set(issues) & set(found)]
         if task is not None and member.get(image_id) != task:
             continue
         item: JsonObject = {
@@ -131,7 +127,6 @@ def build_health(
         "tiles": {tile: len(tile_rows(findings, issues)) for tile, issues in TILES.items()},
         "rows": rows[offset : offset + limit],
         "rows_total": len(rows),
-        "flagged": flagged,
     }
     if ids_max is not None:
         answer["ids"] = [row["id"] for row in rows[:ids_max]]
@@ -155,3 +150,41 @@ def tile_rows(findings: dict[str, list[JsonObject]], issues: Iterable[str]) -> l
             if item["id"] not in seen:
                 seen[item["id"]] = {**item, "issue": issue}
     return list(seen.values())
+
+
+def health_flags(
+    images: Images, project_id: str, ids: Iterable[str], limits: Thresholds
+) -> dict[str, list[str]]:
+    """Give the tiles that flag some images (the chips of the images a screen shows), in any task.
+
+    Args:
+        images: the image store.
+        project_id: the project.
+        ids: the images; an id the project does not list is left out.
+        limits: the thresholds.
+
+    Returns:
+        Image id to the tiles that flag it, in the order of ``TILES``; an image nothing flags, or not measured
+        yet, is left out.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+    """
+    images.projects.get(project_id)
+    measures = read_health(images.projects.path_of(project_id))
+    records = images.load(project_id)
+    wanted = {image_id: records[image_id] for image_id in dict.fromkeys(ids) if image_id in records}
+    originals = {
+        image_id: images.original_path(image_id, record.extension) for image_id, record in wanted.items()
+    }
+    on_disk = present_files(originals.values())
+    flagged: dict[str, list[str]] = {}
+    for image_id, path in originals.items():
+        measure = measures.get(image_id)
+        if measure is None and path in on_disk:
+            continue
+        found = set(issues_of(measure or {}, path in on_disk, limits))
+        tiles = [tile for tile, issues in TILES.items() if set(issues) & found]
+        if tiles:
+            flagged[image_id] = tiles
+    return flagged

@@ -160,7 +160,15 @@ def test_the_health_job_measures_the_images_and_the_filters_follow_the_threshold
     assert client.get(url, params={"dark": 2}).status_code == 422
     assert client.get(url, params={"task": 99}).json()["code"] == "task_not_found"
     missing = client.get(url).json()
-    assert missing["tiles"]["unusable"] == 1 and missing["flagged"][ids[0]][0] == "unusable"
+    assert missing["tiles"]["unusable"] == 1 and "flagged" not in missing
+    flags = client.get(f"{url}/flags", params={"ids": f"{ids[0]},{ids[1]},nope"}).json()
+    assert flags["flagged"][ids[0]] == ["unusable"] and "nope" not in flags["flagged"]
+    blurry = client.get(f"{url}/flags", params={"ids": ids[1], "min_sharpness": 1_000_000}).json()
+    assert list(blurry["flagged"]) == [ids[1]] and "blurry" in blurry["flagged"][ids[1]]
+    assert (
+        client.get(f"{url}/flags", params={"ids": ",".join(f"x{n}" for n in range(501))}).status_code == 422
+    )
+    assert client.get(f"{url}/flags").status_code == 422
     assert client.post("/api/projects/p9/curation/health").status_code == 404
 
 

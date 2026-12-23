@@ -31,11 +31,16 @@ def test_reading_curation_asks_every_part_with_the_type_and_the_limits():
         const scoped = requests.at(-1).url;
         await mod.readHealth("p1", { dark: 0.1 }, null, "blurry", 100);
         const page = requests.at(-1).url;
-        return { urls, keys: Object.keys(parts), health: parts.health.path, scoped, page };
+        await mod.readHealthFlags("p1", { dark: 0.1 }, ["a", "b"]);
+        const flags = requests.at(-1).url;
+        return { urls, keys: Object.keys(parts), health: parts.health.path, scoped, page, flags };
         """,
     )
     assert shown["scoped"] == "/api/projects/p1/curation/health?dark=0.1&task=3"  # the server reads the scope
     assert shown["page"] == "/api/projects/p1/curation/health?dark=0.1&tile=blurry&offset=100"
+    assert (
+        shown["flags"] == "/api/projects/p1/curation/health/flags?dark=0.1&ids=a%2Cb"
+    )  # the images shown only
     assert shown["urls"] == [
         "/api/projects/p1/curation/findings?type=detection",
         "/api/projects/p1/curation/health?min_side=64&dark=0.08",

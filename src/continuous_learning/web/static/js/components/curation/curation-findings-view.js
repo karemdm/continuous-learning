@@ -27,12 +27,13 @@ function note(found, id, text) {
 
 /**
  * Collect the findings of every image from the parts read (all tasks: the chip follows the image).
- * @param {Object} parts - the parts of the tab (`findings`, `labelCheck`, `health`).
+ * @param {Object} parts - the parts of the tab (`findings`, `labelCheck`).
+ * @param {Object<string, string[]>} flagged - the health tiles of the images the grid can show.
  * @returns {Map<string, string[]>} the findings by image, in the order of the tiles.
  */
-function collect(parts) {
+function collect(parts, flagged) {
   const found = new Map();
-  const { findings, labelCheck, health } = parts;
+  const { findings, labelCheck } = parts;
   for (const [check, key] of [["leaks", "ui.curation.finding.leak"], ["duplicates", "ui.curation.finding.duplicate"]]) {
     for (const group of findings?.ready ? findings[check] : []) {
       group.images.forEach((image) => note(found, image.id, t(key)));
@@ -41,8 +42,8 @@ function collect(parts) {
   for (const row of labelCheck?.ready ? labelCheck.suspects : []) {
     note(found, row.id, t("ui.curation.finding.mislabel", { name: row.suggested.name }));
   }
-  for (const [id, tiles] of Object.entries(health?.ready ? health.flagged ?? {} : {})) {
-    tiles.forEach((tile) => note(found, id, checkLabel(tile)));  // every flagged image of the project
+  for (const [id, tiles] of Object.entries(flagged)) {
+    tiles.forEach((tile) => note(found, id, checkLabel(tile)));
   }
   return found;
 }
@@ -55,8 +56,8 @@ function collect(parts) {
  */
 function findingsOf(s, id) {
   const language = currentLanguage();
-  if (s.findingCache?.parts !== s.parts || s.findingCache.language !== language) {
-    s.findingCache = { parts: s.parts, language, found: collect(s.parts) };
+  if (s.findingCache?.parts !== s.parts || s.findingCache.flagged !== s.flagged || s.findingCache.language !== language) {
+    s.findingCache = { parts: s.parts, flagged: s.flagged, language, found: collect(s.parts, s.flagged) };
   }
   return s.findingCache.found.get(id) ?? [];
 }

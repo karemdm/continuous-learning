@@ -5,7 +5,7 @@
  */
 
 import { ApiError } from "../../shell/api.js";
-import { readSelection } from "./curation-api.js";
+import { readHealthFlags, readSelection } from "./curation-api.js";
 import { SELECTION_GRID_MAX } from "./curation-state.js";
 
 /**
@@ -20,13 +20,26 @@ export function keptInOrder(asked, kept) {
 }
 
 /**
- * Read what the selection holds in the scope (the images of other tasks leave it) and show its images in the grid.
+ * Read the health tiles of the images the grid can show (the chips of their findings), only those images.
+ * @param {Object} s - the state of the tab (`ids`, `limits`, `parts.health`); `flagged` is set.
+ * @returns {Promise<void>} resolves when read.
+ */
+export async function refreshFlags(s) {
+  const ids = s.ids.slice(0, SELECTION_GRID_MAX);
+  const answer = ids.length > 0 && s.parts.health?.ready ? await readHealthFlags(s.project.id, s.limits, ids) : null;
+  s.flagged = answer?.flagged ?? {};
+}
+
+/**
+ * Read what the selection holds in the scope (the images of other tasks leave it) and show its images in the grid
+ * with the chips of their health findings.
  * @param {Object} s - the state of the tab.
  * @returns {Promise<void>} resolves when read.
  */
 export async function refreshSelection(s) {
   if (s.ids.length === 0) {
     s.summary = null;
+    s.flagged = {};
     s.gridHost.hidden = true;
     return;
   }
@@ -41,6 +54,7 @@ export async function refreshSelection(s) {
     s.summary = null;
   }
   s.gridHost.hidden = s.ids.length === 0;
+  await refreshFlags(s);
   if (s.ids.length > 0) {
     s.grid.setScope({ type: s.project.type, ids: s.ids.slice(0, SELECTION_GRID_MAX).join(",") });
     s.grid.reload();
