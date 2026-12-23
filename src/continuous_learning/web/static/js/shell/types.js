@@ -16,18 +16,22 @@ import { readSetting, writeSetting } from "./store.js";
 export const CLASSIFICATION = "classification";
 /** The anomaly type: Normal images and defect images; the model suggests a side and a score map. */
 export const ANOMALY = "anomaly";
+/** The box detection type: one box and class for each object. */
+export const DETECTION = "detection";
+/** The segmentation type: one polygon or mask for each object. */
+export const SEGMENTATION = "segmentation";
 /*
  * The traits of each annotation type, as `GET /api/types` gives them (`label`, `masks`, `trains`); a test keeps
  * these sets equal to the table of the server. Every module asks them here rather than naming a type.
  */
 /** Every annotation type the application knows, in display order. */
-export const KNOWN_TYPES = [CLASSIFICATION, "detection", "segmentation", ANOMALY];
+export const KNOWN_TYPES = [CLASSIFICATION, DETECTION, SEGMENTATION, ANOMALY];
 /** The annotation types whose label is a set of boxes (`label: "boxes"`): the box editor and the filters of boxes. */
-export const BOX_TYPES = new Set(["detection"]);
+export const BOX_TYPES = new Set([DETECTION]);
 /** The annotation types whose label is a set of polygons and masks, one object each (`label: "shapes"`). */
-export const SHAPE_TYPES = new Set(["segmentation"]);
+export const SHAPE_TYPES = new Set([SEGMENTATION]);
 /** The annotation types that work with segmentation masks (`masks: true`). */
-export const MASK_TYPES = new Set(["segmentation", ANOMALY]);
+export const MASK_TYPES = new Set([SEGMENTATION, ANOMALY]);
 /** The annotation types whose model learns from the labelled examples (`trains: "learn"`); the others train. */
 export const LEARN_TYPES = new Set([CLASSIFICATION, ANOMALY]);
 

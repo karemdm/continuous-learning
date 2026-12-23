@@ -8,6 +8,7 @@ import { formatDecimal, formatDuration, formatNumber } from "../shell/format.js"
 import { t } from "../shell/i18n.js";
 import { plainScore } from "./evaluate-multi.js";
 import { MIN_NORMAL_IMAGES, similarText } from "../shell/measure.js";
+import { ANOMALY } from "../shell/types.js";
 
 export const EMBED = "ml_embed";
 // what the learning still misses, by the reason of the learn state (the anomaly type: Normal images)
@@ -136,10 +137,10 @@ export function learnLabel(s, newest, state) {
     if (fresh > 0) {
       return t("ui.learn.button_again_new", { shown: formatNumber(fresh) });
     }
-    const prompts = s.type === "anomaly" && state && state.min_classes === 0 && (s.normalId === null || !state.per_class[s.normalId]);
+    const prompts = s.type === ANOMALY && state && state.min_classes === 0 && (s.normalId === null || !state.per_class[s.normalId]);
     return t(prompts ? "ui.learn.button_again_prompts" : "ui.learn.button_again");
   }
-  if (s.type === "anomaly" && state) {
+  if (s.type === ANOMALY && state) {
     const count = s.normalId === null ? 0 : (state.per_class[s.normalId] ?? 0);
     if (count === 0 && state.min_classes === 0) {  // a family that works from sentences: no count to show
       return t("ui.learn.button_prompts");

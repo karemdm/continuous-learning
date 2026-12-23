@@ -16,6 +16,7 @@ import { formatDate, formatDecimal, formatDuration, formatNumber } from "../shel
 import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { isUnscored, measureStatus } from "../shell/measure.js";
+import { DETECTION, SEGMENTATION } from "../shell/types.js";
 import { megabytesText, weightsLoaded } from "./learn-texts.js";
 import { drawCurves, metricOf } from "./run-chart.js";
 
@@ -160,7 +161,7 @@ export function isBoxRun(run, family = null) {
   if (typeof run.step === "string") {
     return true;
   }
-  return run.type === "detection" && family?.approach !== "finetune" && (run.history ?? []).length === 0;
+  return run.type === DETECTION && family?.approach !== "finetune" && (run.history ?? []).length === 0;
 }
 
 /**
@@ -201,7 +202,7 @@ export function boxProgress(run) {
  * @returns {string} for example "Working: Finding boxes. The steps are in the card below."
  */
 export function stepStatus(run) {
-  const name = run.type === "segmentation" && run.step === "finding" ? "finding_masks" : run.step;
+  const name = run.type === SEGMENTATION && run.step === "finding" ? "finding_masks" : run.step;
   return t("ui.models.run.working_step", { step: t(`ui.models.boxrun.step.${name}`) });
 }
 
@@ -260,7 +261,7 @@ export function boxSteps(run) {
  *   reserve reference images (nothing was measured).
  */
 export function boxRunLine(card, name) {
-  if (card.type === "segmentation") {
+  if (card.type === SEGMENTATION) {
     return maskRunLine(card, name);
   }
   const learned = t("ui.models.boxrun.learned", { model: card.number, family: name, boxes: formatNumber(card.counts?.instances ?? 0), images: formatNumber(card.support?.n ?? 0) });
@@ -286,7 +287,7 @@ export function boxRunLine(card, name) {
 function drawBoxRun(run, { family, onOpenModel = null, hasModel = () => true, card = null, dataHref = null }) {
   const name = runTitle(run, family);
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state)));
-  const steps = el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, icon(STEP_MARK[item.state]), el("span", { text: t(`ui.models.boxrun.step.${run.type === "segmentation" && item.step === "finding" ? "finding_masks" : item.step}`) }), item.state === "current" || item.state === "stopped" ? el("span", { class: "sr-only", text: t(`ui.models.boxrun.state.${item.state}`) }) : null)));
+  const steps = el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, icon(STEP_MARK[item.state]), el("span", { text: t(`ui.models.boxrun.step.${run.type === SEGMENTATION && item.step === "finding" ? "finding_masks" : item.step}`) }), item.state === "current" || item.state === "stopped" ? el("span", { class: "sr-only", text: t(`ui.models.boxrun.state.${item.state}`) }) : null)));
   const progress = boxProgress(run);
   const counted = progress ? el("p", { class: "muted box-run-progress", role: "status", text: progress }) : null;
   let line = null;

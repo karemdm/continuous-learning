@@ -17,6 +17,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { measureStatus } from "../shell/measure.js";
 import { FINISHED_STATES, cancelJob, pollJob } from "../shell/poll.js";
+import { CLASSIFICATION } from "../shell/types.js";
 import { createCompareGroups, hideCompareGroups, showCompareGroups } from "./compare-groups.js";
 import { drawVerdict } from "./compare-verdict.js";
 import { reserveLink } from "./reserve-link.js";
@@ -89,7 +90,7 @@ function swapPair(s) {
 function fill(s) {
   const { ctx, a, b } = s;
   const cards = ctx.info().models;
-  const kind = cards.find((card) => card.type)?.type ?? "classification";
+  const kind = cards.find((card) => card.type)?.type ?? CLASSIFICATION;
   s.intro.textContent = t(INTRO_TEXT[kind] ?? "ui.models.compare.intro_boxes");
   const [first, second] = [a ?? cards[0]?.number, b ?? cards.find((card) => card.number !== (a ?? cards[0]?.number))?.number ?? cards[0]?.number];
   for (const [select, value] of [[s.selectA, first], [s.selectB, second]]) {

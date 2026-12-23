@@ -11,7 +11,7 @@ import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
+import { ANOMALY, BOX_TYPES, SHAPE_TYPES } from "../shell/types.js";
 import { createFolderField, sendToFolder } from "./training-set-form.js";
 
 const SCOPES = ["all", "selected"];
@@ -26,7 +26,7 @@ export function writtenKey(type) {
   if (BOX_TYPES.has(type) || SHAPE_TYPES.has(type)) {
     return "ui.export.results.written_objects";
   }
-  return type === "anomaly" ? "ui.export.results.written_anomaly" : "ui.export.results.written";
+  return type === ANOMALY ? "ui.export.results.written_anomaly" : "ui.export.results.written";
 }
 
 /**
