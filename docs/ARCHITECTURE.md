@@ -71,8 +71,10 @@ Arrows mean "calls or uses". Rules that shape the design:
   `origin_not_allowed`).
 - Every answer carries the security headers of `web/headers.py`: a Content-Security-Policy that allows scripts,
   styles and requests only from the server (images also from `data:` and `blob:`) and no framing, `X-Frame-Options:
-  DENY`, `nosniff` and `Referrer-Policy: same-origin` (`no-referrer` would send `Origin: null` on the app's own
-  changes, which `LocalOnly` refuses). The interface has no inline script or style attribute: `el()` sets `style`
+  DENY`, `nosniff`, `Referrer-Policy: same-origin` (`no-referrer` would send `Origin: null` on the app's own
+  changes, which `LocalOnly` refuses), and `Cross-Origin-Resource-Policy` / `Cross-Origin-Opener-Policy:
+  same-origin` (another site can neither embed an image or an API answer nor keep a handle on a window of the
+  app). The interface has no inline script or style attribute: `el()` sets `style`
   through the CSSOM.
 - Errors are `{detail, code, params}` on the API and `error_code` / `error_params` on jobs; the UI translates
   the code.

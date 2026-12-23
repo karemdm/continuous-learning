@@ -9,6 +9,11 @@
 - ``Referrer-Policy: same-origin``: another site never gets the address of a page. ``no-referrer`` is not
   used because it makes the browser send ``Origin: null`` on the application's own changes, which the
   local-only guard refuses (``guard.py``).
+- ``Cross-Origin-Resource-Policy: same-origin``: a page of another site cannot load an image, a mask or an
+  answer of the API as an ``<img>`` or ``<script>`` (the browser blocks it), so it cannot tell from a load
+  or an error which projects and images exist, nor show the images of the person.
+- ``Cross-Origin-Opener-Policy: same-origin``: a page of another site that opens the application in a window
+  gets no handle on it.
 
 A header a route already set is kept.
 """
@@ -34,6 +39,8 @@ SECURITY_HEADERS: dict[str, str] = {
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Cross-Origin-Opener-Policy": "same-origin",
 }
 
 
