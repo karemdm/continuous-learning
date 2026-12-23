@@ -38,6 +38,6 @@ EXPOSE 8095
 # no authentication: publish the port on the same number of the loopback of the host only (compose.yaml does;
 # by hand: docker run -p 127.0.0.1:8095:8095 ...)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['CONTINUOUS_LEARNING_PORT'] + '/api/health', timeout=4)"
+    CMD python -c "import os, urllib.request as u; u.build_opener(u.ProxyHandler({})).open('http://127.0.0.1:' + os.environ['CONTINUOUS_LEARNING_PORT'] + '/api/health', timeout=4)"
 ENTRYPOINT ["continuous-learning"]
 CMD ["serve", "--host", "0.0.0.0"]

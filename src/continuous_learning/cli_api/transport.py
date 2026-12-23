@@ -4,6 +4,9 @@ A command asks for ``connect`` and calls ``Transport.call``; it never knows whic
 answers on the port, the command is a client of it. When none does, the app starts in the process of the
 command (its lifespan opens the workspace, so only one instance holds it, as with ``serve``) and stops at the
 end. Either way the routes, the errors and the jobs are the ones of the interface.
+
+The server is reached directly, never through a proxy of the environment (``HTTP_PROXY``): a proxy would get
+every request and answer of the command, and could not reach the loopback address of this computer anyway.
 """
 
 import asyncio
@@ -28,6 +31,8 @@ if TYPE_CHECKING:
 PROBE_SECONDS = 1.0  # how long to wait for a server that may not run
 CALL_SECONDS = 600.0  # a route that works (an import) may take a while
 HEALTH = "/api/health"
+# Opens the URLs of the local server, ignoring the proxies of the environment
+LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 JsonValue = Any
 
@@ -171,7 +176,7 @@ class HttpTransport:
             headers={"Content-Type": "application/json", "Accept-Language": self.language},
         )
         try:
-            with urllib.request.urlopen(request, timeout=CALL_SECONDS) as answer:
+            with LOCAL.open(request, timeout=CALL_SECONDS) as answer:
                 return reply_or_error(answer.status, answer.read())
         except urllib.error.HTTPError as error:
             return reply_or_error(error.code, error.read())
@@ -256,9 +261,7 @@ def health_of(settings: Settings) -> JsonObject | None:
         The answer of ``/api/health`` if it says ``ok``, else None (nothing or something else answers).
     """
     try:
-        with urllib.request.urlopen(
-            f"http://{settings.host}:{settings.port}{HEALTH}", timeout=PROBE_SECONDS
-        ) as answer:
+        with LOCAL.open(f"http://{settings.host}:{settings.port}{HEALTH}", timeout=PROBE_SECONDS) as answer:
             data = json.loads(answer.read())
     except (OSError, ValueError):
         return None
