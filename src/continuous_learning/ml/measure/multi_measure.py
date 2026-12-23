@@ -19,19 +19,23 @@ from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS, MEASURED, NO
 def average_precision(truth: np.ndarray, probability: np.ndarray) -> float | None:
     """Give the average precision of one class (the area under its precision-recall steps).
 
+    Images with the same probability are one step, so the result does not depend on their order.
+
     Args:
         truth: whether each image shows the class.
         probability: the probability of the class.
 
     Returns:
-        The mean of the precision at each image that shows the class, ranked by probability; None without one.
+        The sum over the steps of the gain in recall times the precision at that step; None without an
+        image that shows the class.
     """
     if not truth.any():
         return None
     order = np.argsort(-probability, kind="stable")
-    hits = truth[order]
-    precision = np.cumsum(hits) / np.arange(1, len(hits) + 1)
-    return float(precision[hits].mean())
+    ends = np.flatnonzero(np.append(probability[order][1:] < probability[order][:-1], True))
+    found = np.cumsum(truth[order])[ends]
+    gained = np.diff(found, prepend=0)
+    return float((gained * found / (ends + 1)).sum() / truth.sum())
 
 
 def ratio(top: float, bottom: float) -> float | None:

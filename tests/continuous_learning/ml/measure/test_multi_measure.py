@@ -37,3 +37,11 @@ def test_average_precision_ranks_by_probability():
         (1 + 2 / 3) / 2
     )
     assert average_precision(np.zeros(2, bool), np.zeros(2)) is None
+
+
+def test_average_precision_does_not_depend_on_the_order_of_equal_probabilities():
+    truth, probability = np.array([True, False, True, False]), np.full(4, 0.5)
+    assert average_precision(truth, probability) == pytest.approx(0.5)
+    assert average_precision(truth[::-1], probability) == pytest.approx(0.5)
+    mixed = np.array([False, True, False, True])
+    assert average_precision(mixed, np.array([0.9, 0.9, 0.1, 0.1])) == pytest.approx(0.5)

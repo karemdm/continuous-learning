@@ -1,0 +1,1 @@
+- The mean average precision of a multi-label version no longer depends on the order of images with the same probability.
