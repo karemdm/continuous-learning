@@ -20,8 +20,9 @@ packages may have changed. The job is refused (``ml_env_busy``) while any machin
 running in any lane: a training could be using the torch that pip replaces.
 
 When the ML Python does not answer the request is refused with ``ml_python_unavailable``. A failed
-installation is ``extra_install_failed``, or ``extra_install_offline``, ``extra_install_git_missing`` or
-``extra_install_timeout`` when the kind of failure is known; what pip printed goes to the log only.
+installation is ``extra_install_failed``, or ``extra_install_offline``, ``extra_install_git_missing``,
+``extra_install_disk_full`` or ``extra_install_timeout`` when the kind of failure is known; what pip printed
+goes to the log only.
 """
 
 import logging
@@ -75,6 +76,12 @@ OFFLINE_SIGNS = (
     "read timed out",
     "connecttimeout",
     "readtimeouterror",
+)
+DISK_FULL_SIGNS = (
+    "no space left on device",
+    "not enough space on the disk",
+    "errno 28",
+    "winerror 112",
 )
 KILL_WAIT = 5.0  # seconds to wait for the processes to disappear after the kill
 PIP_ARGS: tuple[str, ...] = (
@@ -155,12 +162,14 @@ def failure_cause(tail: Sequence[str]) -> str:
         tail: the last lines pip printed.
 
     Returns:
-        ``git_missing`` when pip could not run git, ``offline`` when a download could not connect, else
-        empty (the generic failure).
+        ``git_missing`` when pip could not run git, ``disk_full`` when the disk had no space left,
+        ``offline`` when a download could not connect, else empty (the generic failure).
     """
     text = "\n".join(tail).lower()
     if "cannot find command 'git'" in text or "git: command not found" in text:
         return "git_missing"
+    if any(sign in text for sign in DISK_FULL_SIGNS):
+        return "disk_full"
     if any(sign in text for sign in OFFLINE_SIGNS):
         return "offline"
     return ""

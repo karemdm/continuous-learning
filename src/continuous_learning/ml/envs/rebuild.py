@@ -29,7 +29,13 @@ from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.extras import extra_requirements
-from continuous_learning.ml.catalog.install import CACHE_FOLDER, follow_pip, pip_commands, run_pip_commands
+from continuous_learning.ml.catalog.install import (
+    CACHE_FOLDER,
+    failure_cause,
+    follow_pip,
+    pip_commands,
+    run_pip_commands,
+)
 from continuous_learning.ml.core.runner import mask_secrets
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
 from continuous_learning.ml.envs.envs import (
@@ -63,7 +69,8 @@ def reinstall(python: Path, root: Path, state: EnvState, context: JobContext) ->
         True when the job was cancelled.
 
     Raises:
-        ExtraInstallFailed: if pip does not start, fails or runs too long; the detail goes to the log.
+        ExtraInstallFailed: if pip does not start, fails or runs too long, with the general cause when it is
+            known (no connection, no git, no disk space, too long); the detail goes to the log.
     """
     requirements = list(dict.fromkeys(line for extra in state.extras for line in extra_requirements(extra)))
     if not requirements:
@@ -81,7 +88,9 @@ def reinstall(python: Path, root: Path, state: EnvState, context: JobContext) ->
         return True
     if ran.timed_out or ran.code != 0:
         LOGGER.error("installing the extras again failed (%s): %s", ran.code, mask_secrets(ran.tail))
-        raise ExtraInstallFailed(extras, "pip timed out" if ran.timed_out else f"pip exited with {ran.code}")
+        cause = "timeout" if ran.timed_out else failure_cause(ran.tail.splitlines())
+        reason = "pip timed out" if ran.timed_out else f"pip exited with {ran.code}"
+        raise ExtraInstallFailed(extras, reason, cause)
     return False
 
 

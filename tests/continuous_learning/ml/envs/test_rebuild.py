@@ -166,13 +166,22 @@ def test_a_cancelled_rebuild_records_no_extra(tmp_path, old_env, monkeypatch):
     assert read_state(env_dir(tmp_path)).extras == ()
 
 
-@pytest.mark.parametrize("run", [ok(1), PipRun(None, False, True, "", 1), OSError("C:/secret")])
-def test_a_failed_reinstall_is_an_error_and_asks_the_probe_again(tmp_path, old_env, monkeypatch, run):
+@pytest.mark.parametrize(
+    ("run", "code"),
+    [
+        (ok(1), "extra_install_failed"),
+        (PipRun(1, False, False, "OSError: [Errno 28] No space left", 1), "extra_install_disk_full"),
+        (PipRun(None, False, True, "", 1), "extra_install_timeout"),
+        (OSError("C:/secret"), "extra_install_failed"),
+    ],
+)
+def test_a_failed_reinstall_is_an_error_and_asks_the_probe_again(tmp_path, old_env, monkeypatch, run, code):
     monkeypatch.setattr(env_rebuild, "make_venv", MakeVenv())
     monkeypatch.setattr(env_rebuild, "follow_pip", FollowPip(run))
     devices = Devices(old_env)
     with pytest.raises(ExtraInstallFailed) as caught:
         run_rebuild(tmp_path, SERVER, devices, Context())
+    assert caught.value.code == code
     assert "secret" not in str(caught.value.public_params) and devices.refreshed == 1
     assert read_state(env_dir(tmp_path)).extras == ()
 

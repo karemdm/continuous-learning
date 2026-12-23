@@ -38,6 +38,7 @@ FAILURE_CODES = (
     "extra_install_failed",
     "extra_install_offline",
     "extra_install_git_missing",
+    "extra_install_disk_full",
     "extra_install_timeout",
 )
 CPU = Device("cpu", "cpu", "x86", None, 8)
@@ -260,6 +261,7 @@ def test_a_failure_text_names_only_the_general_cause_and_no_command():
             "extra_install_failed",
             "extra_install_offline",
             "extra_install_git_missing",
+            "extra_install_disk_full",
             "extra_install_timeout",
         ):
             text = message(code, {"extra": "sam", "component": component_names("sam")}, lang)
@@ -272,6 +274,8 @@ def test_a_failure_text_names_only_the_general_cause_and_no_command():
     [
         (["ERROR: Cannot find command 'git' - do you have 'git' installed and in your PATH?"], "git_missing"),
         (["WARNING: Failed to establish a new connection: getaddrinfo failed"], "offline"),
+        (["ERROR: Could not install packages due to an OSError: [Errno 28] No space left"], "disk_full"),
+        (["OSError: [WinError 112] There is not enough space on the disk"], "disk_full"),
         (["ERROR: something else"], ""),
     ],
 )

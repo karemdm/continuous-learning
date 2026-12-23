@@ -189,6 +189,7 @@
   "error.extra_install_failed": "A instalação de {component} não terminou. Alguns pacotes podem já estar instalados; escolha Instalar de novo para continuar.",
   "error.extra_install_offline": "A instalação de {component} não terminou: não há conexão para baixar os pacotes. Verifique a conexão e escolha Instalar de novo.",
   "error.extra_install_git_missing": "A instalação de {component} não terminou: a ferramenta git não está disponível. Instale o git, reinicie o app e escolha Instalar de novo.",
+  "error.extra_install_disk_full": "A instalação de {component} não terminou: não há espaço em disco. Libere espaço (Configurações do app > Armazenamento limpa os caches) e escolha Instalar de novo.",
   "error.extra_install_timeout": "A instalação de {component} não terminou: demorou demais. Alguns pacotes podem já estar instalados; escolha Instalar de novo para continuar.",
   "error.uninstall_consent_required": "Remover precisa do seu consentimento. Os rótulos, as versões e as imagens não são apagados.",
   "error.extra_in_use": "A versão atual de um tipo usa uma família destes componentes. Confirme que ela deixa de sugerir até eles serem instalados de novo.",

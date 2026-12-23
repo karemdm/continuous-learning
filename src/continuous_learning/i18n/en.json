@@ -189,6 +189,7 @@
   "error.extra_install_failed": "The installation of {component} did not finish. Some packages may already be installed; choose Install again to continue.",
   "error.extra_install_offline": "The installation of {component} did not finish: there is no connection to download the packages. Check the connection and choose Install again.",
   "error.extra_install_git_missing": "The installation of {component} did not finish: the tool git is not available. Install git, restart the app and choose Install again.",
+  "error.extra_install_disk_full": "The installation of {component} did not finish: there is no disk space left. Free some space (App settings > Storage clears the caches) and choose Install again.",
   "error.extra_install_timeout": "The installation of {component} did not finish: it took too long. Some packages may already be installed; choose Install again to continue.",
   "error.uninstall_consent_required": "Removing needs your consent. Labels, versions and images are not deleted.",
   "error.extra_in_use": "The current version of a type uses a family of these components. Confirm that it stops suggesting until they are installed again.",
