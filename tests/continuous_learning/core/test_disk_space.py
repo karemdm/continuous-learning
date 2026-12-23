@@ -45,3 +45,12 @@ def test_the_queue_refuses_a_job_that_writes_and_keeps_the_others(tmp_path, monk
         with pytest.raises(DiskSpaceLow):
             scheduler.submit("ml_train", lambda _context: {})
         assert scheduler.submit("curation_health", lambda _context: {}).kind == "curation_health"
+
+
+@pytest.mark.parametrize("kind", ["ml_install_extra", "ml_env_create", "ml_env_rebuild"])
+def test_the_jobs_that_download_packages_are_refused_when_the_drive_is_short(tmp_path, monkeypatch, kind):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        scheduler = Scheduler(workspace)
+        with_free(monkeypatch, MIN_FREE_BYTES - 1)
+        with pytest.raises(DiskSpaceLow):
+            scheduler.submit(kind, lambda _context: {})

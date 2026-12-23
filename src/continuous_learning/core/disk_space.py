@@ -21,6 +21,7 @@ WRITING_KINDS = frozenset(
         "ml_export_model",
         "ml_install_extra",
         "ml_env_create",
+        "ml_env_rebuild",
         "learn_and_suggest",
         "import_images",
         "import_project",
