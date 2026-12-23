@@ -167,3 +167,5 @@ def test_the_measure_of_separate_masks_warns_of_a_small_sample_and_of_an_incompl
     assert "ui.evaluate.mask.few" not in solid and "ui.evaluate.box.complete.all" in solid
     assert "ui.evaluate.mask.incomplete" not in solid
     assert "ui.evaluate.mask.few" not in regions and "ui.evaluate.box.complete" not in regions
+    assert "ui.evaluate.mask.gloss" in solid and "ui.evaluate.region.gloss" in regions
+    assert "ui.evaluate.region.gloss" not in solid and "ui.evaluate.mask.gloss" not in regions
