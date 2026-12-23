@@ -1,1 +1,0 @@
-- A multi-label suggestion no longer offers a class that was rejected on that image: the class leaves the suggested set too, so accepting the suggestion never brings it back.

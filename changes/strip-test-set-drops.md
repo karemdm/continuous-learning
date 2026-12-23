@@ -1,1 +1,0 @@
-- The Label screen test reads the suggestion strip with its set drops.

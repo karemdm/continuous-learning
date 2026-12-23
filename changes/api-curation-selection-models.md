@@ -1,1 +1,0 @@
-- Internal: the review queue and role routes of Curation publish their answer in the API schema.

@@ -1,1 +1,0 @@
-- The test of a segmentation job over many images reads a hundred images instead of a thousand, with the memory bound scaled to match.

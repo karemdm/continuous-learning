@@ -1,1 +1,0 @@
-- Export: the train, validation and test split of a project with several classes per image counts each image once in every one of its classes, and "None of these" as a stratum of its own.

@@ -1,1 +1,0 @@
-- Formatting of a test of the training panel.

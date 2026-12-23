@@ -1,1 +1,0 @@
-- Two front-end source checks follow the multi-label help variant and the task-scoped Data tab.

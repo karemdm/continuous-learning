@@ -1,1 +1,0 @@
-- Import: in a project with several classes per image, a CSV class cell may hold several names joined by `;` (the image gets every class) or `_none` (the image is labeled with none of the classes); the preview counts those rows.

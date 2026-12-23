@@ -1,0 +1,1 @@
+- Internal: the answers of the Curation, by-group, version, threshold, trash and archive-preview routes are described in the API schema, and the geometry issues of a screen, the filters of the image list and the making of a project from a template moved out of the web layer.

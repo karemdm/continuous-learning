@@ -1,1 +1,0 @@
-- The images of a list can be sorted on the server, with the paging: by date added, file name (numbers compared as numbers), image size or file size, in either direction (`order_by` and `descending` of `GET .../images`).

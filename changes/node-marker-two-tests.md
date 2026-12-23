@@ -1,1 +1,0 @@
-- Two page tests that run in Node are now skipped, not failed, on a machine without Node, like the other page tests.

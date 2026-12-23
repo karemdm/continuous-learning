@@ -1,1 +1,0 @@
-- Archive: a project archive counts an image labelled "None of these" (or marked complete) among its labels; several classes per image come back as they were.

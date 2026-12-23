@@ -1,1 +1,0 @@
-- The default family of a type, the types that learn on their own and the types of a training set export come from the table of type traits.

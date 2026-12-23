@@ -1,1 +1,0 @@
-- Models > Train counts the images of a multi-label project once, not once per class of each image.

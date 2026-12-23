@@ -1,1 +1,0 @@
-- The scheduler shutdown test leaves more room for slow CI runners.

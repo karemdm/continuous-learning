@@ -1,1 +1,0 @@
-- The groups of annotation types the labels use (a class, boxes or shapes) come from the table of the traits of the types.

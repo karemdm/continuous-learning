@@ -1,1 +1,0 @@
-- Learn counts every class of an image in a multi-label project, so the readiness matches what the head learns from.

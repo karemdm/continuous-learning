@@ -1,1 +1,0 @@
-- Evaluate of a multi-label version draws its learning curve with the micro-F1 and says why the Likely level and By group cards do not apply, in place of "Not enough data".

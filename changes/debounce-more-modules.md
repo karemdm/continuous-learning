@@ -1,1 +1,0 @@
-- The Projects list scroll memory and the health thresholds of Curation use the shared delay helper.

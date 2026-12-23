@@ -1,1 +1,0 @@
-- Export: in a project with several classes per image, `labels.csv` writes `_none` for an image labeled (or kept to measure) with none of the classes, so the CSV import reads it back.

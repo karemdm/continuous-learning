@@ -1,1 +1,0 @@
-- The test of the Label page gives the screens an address to read their place from, as the browser does.

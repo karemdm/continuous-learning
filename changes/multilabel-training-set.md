@@ -1,1 +1,0 @@
-- A training set of a project with several classes per image keeps every class of each image: each part is an images folder with a labels.csv, and "None of these" images are counted apart.

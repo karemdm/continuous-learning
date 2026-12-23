@@ -1,1 +1,0 @@
-- The Label screen files in `components/` (`label-*.js`) moved into `components/label/` with their tests; imports follow, nothing changes in the app.

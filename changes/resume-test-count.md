@@ -1,1 +1,0 @@
-- The test of a prediction resumed after a clean stop expects the job to be marked as started again.

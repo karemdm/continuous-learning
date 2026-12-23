@@ -1,1 +1,1 @@
-- Label saved note shows only after a change on this image; the position names its list; the messages sit over the side panel, two at most.
+- Label shows Saved only after a change on an image that has a label, and stopping Check labels stays on the image on screen; the position names its list, and the messages sit over the side panel, two at most.

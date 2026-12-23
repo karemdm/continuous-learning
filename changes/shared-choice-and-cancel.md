@@ -1,1 +1,0 @@
-- Internal cleanup: the ticks of a paged list and the Cancel button of a followed job are shared by the screens that had their own copy.

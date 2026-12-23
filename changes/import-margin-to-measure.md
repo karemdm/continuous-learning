@@ -1,1 +1,1 @@
-- A labelled import that teaches from a few keeps a margin above the floor of the measure in each class that can spare it, and the preview names the classes that still keep too few images to measure.
+- A labeled import that teaches from a few keeps a margin above the floor of the measure in each class that can spare it, and the preview names the classes that still keep too few images to measure.

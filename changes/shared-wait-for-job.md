@@ -1,1 +1,0 @@
-- The API tests share one helper that waits for a job through the scheduler, instead of 20 copies, half of them sleeping in a loop.
