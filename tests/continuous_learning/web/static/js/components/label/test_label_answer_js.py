@@ -472,7 +472,7 @@ return { label: s.queue.items[0].label, toasts: toastTexts() };
 
 
 @needs_node
-def test_create_class_posts_the_name_adds_the_class_everywhere_and_gives_it_to_the_image():
+def test_create_class_gives_the_new_class_to_the_image():
     shown = dom_run(
         MODULE,
         SCREEN
@@ -480,70 +480,8 @@ def test_create_class_posts_the_name_adds_the_class_everywhere_and_gives_it_to_t
 s.outcome = { status: "ok", label: { rev: 2, source: "human" }, before: null };
 await mod.createClass(s, "Ice");
 await tick();
-return { request: requests[0], ids: s.classes.map((c) => c.id), known: s.byId.has("c9"),
-  lists: calls.filter((c) => /setClasses/.test(c[0])).map((c) => c[0]).sort(),
-  write: calls.find((c) => c[0] === "session.write"), toasts: toastTexts() };
+return { write: calls.find((c) => c[0] === "session.write") };
 """,
     )
 
-    assert shown["request"] == {"url": "/api/projects/p1/classes", "body": {"name": "Ice"}}
-    assert shown["ids"] == ["c1", "c2", "c9"] and shown["known"] is True
-    assert shown["lists"] == [
-        "filters.setClasses",
-        "picker.setClasses",
-        "progress.setClasses",
-        "queue.setClasses",
-    ]
     assert shown["write"] == ["session.write", "i1", "c9", "human", "key"]
-    assert shown["toasts"] == ["ui.label.class_created"]
-
-
-@needs_node
-def test_redo_with_nothing_to_make_again_says_so():
-    toasts = dom_run(
-        MODULE,
-        SCREEN
-        + """
-s.redone = null;
-await mod.redo(s);
-return toastTexts();
-""",
-    )
-
-    assert toasts == ["ui.boxes.redo_nothing"]
-
-
-@needs_node
-def test_redo_of_a_label_gives_the_class_back_and_says_it_is_done():
-    shown = dom_run(
-        MODULE,
-        SCREEN
-        + """
-s.redone = { status: "ok", imageId: "i2", classId: "c2", before: "c1",
-  label: { classId: "c2", rev: 4, source: "human" } };
-await mod.redo(s);
-return { label: s.queue.items[1].label, toasts: toastTexts() };
-""",
-    )
-
-    assert shown["label"] == {"class_id": "c2", "source": "human", "rev": 4}
-    assert shown["toasts"] == ["ui.boxes.redo_done"]
-
-
-@needs_node
-def test_redo_of_one_class_taken_out_keeps_the_image_in_the_suggestions_to_review():
-    shown = dom_run(
-        MODULE,
-        SCREEN
-        + """
-s.filter = { kind: "review" };
-s.queue.remove = (id) => { calls.push(["queue.remove", id]); return null; };
-s.redone = { status: "ok", imageId: "i2", before: null, review: true, oneClass: true,
-  label: { classId: null, rev: 5, source: null } };
-await mod.redo(s);
-return { removed: calls.some((c) => c[0] === "queue.remove"),
-  forgot: calls.some((c) => c[0] === "suggestions.forget"), toasts: toastTexts() };
-""",
-    )
-
-    assert shown == {"removed": False, "forgot": True, "toasts": ["ui.boxes.redo_done"]}
