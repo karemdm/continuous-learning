@@ -181,6 +181,26 @@ def storage_report(
     )
 
 
+@router.get("/weights")
+def storage_weights(
+    request: Request, images: ImagesDep, families: FamiliesDep, components: ComponentsDep
+) -> StorageWeightsOut:
+    """Say which downloaded weights files exist and which version uses each (the ``weights`` of the report).
+
+    Args:
+        request: the request.
+        images: the image store.
+        families: the family catalogue.
+        components: the component catalogue (the revision of each weights file).
+
+    Returns:
+        The same ``weights`` as ``GET /api/storage``, without the folders and embeddings the report counts.
+    """
+    return StorageWeightsOut.model_validate(
+        caches.weights_report(workspace_root(request), images, families, components)
+    )
+
+
 @router.post("/weights/verify")
 def verify_weights(request: Request, scheduler: SchedulerDep, components: ComponentsDep) -> VerifyOut:
     """Hash the downloaded weights again and delete the ones that are not the pinned file.

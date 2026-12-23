@@ -335,25 +335,43 @@ def report(
     for project in images.projects.list_projects():
         count, size = project_vectors(workspace_root, set(images.load(project.id)))
         projects.append({"id": project.id, "name": project.name, "vectors": count, "bytes": size})
-    files = weights_files(workspace_root, images, families, components=components)
     return {
         "busy": busy_reason(scheduler),
         "embeddings": {"bytes": folder_bytes(base), "vectors": vectors, "projects": projects},
-        "weights": {
-            "files": [
-                {
-                    "name": item.name,
-                    "network": item.network,
-                    "bytes": item.bytes,
-                    "used": item.used,
-                    "revision": item.revision,
-                    "versions": list(item.versions),
-                }
-                for item in files
-            ],
-            "used_bytes": sum(item.bytes for item in files if item.used),
-            "unused_bytes": sum(item.bytes for item in files if not item.used),
-        },
+        "weights": weights_detail(workspace_root, images, families, components),
+    }
+
+
+def weights_detail(
+    workspace_root: Path, images: Images, families: Families, components: Components | None = None
+) -> JsonObject:
+    """Say which downloaded weights files exist and which version needs each, without reading the caches.
+
+    Args:
+        workspace_root: the workspace.
+        images: the image store.
+        families: the family catalogue.
+        components: the component catalogue, to give each weights file its revision; None gives none.
+
+    Returns:
+        ``files`` (``name``, ``network``, ``bytes``, ``used``, ``revision`` and ``versions``), ``used_bytes``
+        and ``unused_bytes``.
+    """
+    files = weights_files(workspace_root, images, families, components=components)
+    return {
+        "files": [
+            {
+                "name": item.name,
+                "network": item.network,
+                "bytes": item.bytes,
+                "used": item.used,
+                "revision": item.revision,
+                "versions": list(item.versions),
+            }
+            for item in files
+        ],
+        "used_bytes": sum(item.bytes for item in files if item.used),
+        "unused_bytes": sum(item.bytes for item in files if not item.used),
     }
 
 

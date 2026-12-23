@@ -59,6 +59,7 @@ def test_unused_weights_go_and_the_answer_says_how_much(client):
     (folder / "net-big-12345678.bin").write_bytes(b"x" * 1000)
     data = client.get("/api/storage").json()["weights"]
     assert data["unused_bytes"] == 1000 and data["files"][0]["used"] is False and data["unused"] == 1
+    assert client.get("/api/storage/weights").json() == data
     assert client.post("/api/storage/weights/clear").json() == {"kind": "weights", "bytes": 1000}
     assert list(folder.iterdir()) == []
 

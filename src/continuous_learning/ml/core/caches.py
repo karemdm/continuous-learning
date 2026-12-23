@@ -200,19 +200,51 @@ def report(
         files each of them holds (``content_files``); ``paths``: the folders (``folder_paths``).
     """
     detail = cleanup.report(scheduler, root, images, families, components)
-    files = detail["weights"]["files"]
     return {
         "busy": detail["busy"],
-        "weights": {
-            "used": sum(1 for item in files if item["used"]),
-            "unused": sum(1 for item in files if not item["used"]),
-            **detail["weights"],
-        },
+        "weights": counted(detail["weights"]),
         "embeddings": detail["embeddings"],
         "caches": {kind: has_content(root, kind) for kind in FOLDERS},
         "files": {kind: content_files(root, kind) for kind in FOLDERS},
         "paths": folder_paths(root),
     }
+
+
+def counted(weights: JsonObject) -> JsonObject:
+    """Add how many weights files a version uses and how many nothing uses.
+
+    Args:
+        weights: the ``weights`` of ``cleanup.weights_detail``.
+
+    Returns:
+        The same with ``used`` and ``unused`` (counts of files) first.
+    """
+    files = weights["files"]
+    return {
+        "used": sum(1 for item in files if item["used"]),
+        "unused": sum(1 for item in files if not item["used"]),
+        **weights,
+    }
+
+
+def weights_report(
+    root: Path, images: Images, families: Families, components: Components | None = None
+) -> JsonObject:
+    """Say which weights files exist, as ``report`` does, without counting the other caches.
+
+    Walking the thumbnails of a big project takes a third of a second; the page that only wants the weights
+    does not pay for it.
+
+    Args:
+        root: the home of the application.
+        images: the image store.
+        families: the family catalogue.
+        components: the component catalogue, to give each weights file its revision; None gives none.
+
+    Returns:
+        The ``weights`` of ``report``.
+    """
+    return counted(cleanup.weights_detail(root, images, families, components))
 
 
 def clear(
