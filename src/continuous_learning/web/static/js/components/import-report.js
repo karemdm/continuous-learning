@@ -105,21 +105,24 @@ function titleOf(report) {
 }
 
 /**
- * Say where the images came from and when it ended. A folder or a CSV is named by its last part; the whole path is
- * the tooltip of the line.
+ * Say where the images came from and when it ended. A CSV or a source of boxes or shapes is named by its last part; a
+ * plain folder is not, since the Source line below it gives the whole path.
  * @param {Object} report - the report.
- * @returns {string} for example "From the folder MT_Crack · Nov 29, 2026, 3:02 PM".
+ * @returns {string} for example "Nov 29, 2026, 3:02 PM", or "From the CSV list.csv · Nov 29, 2026, 3:02 PM".
  */
 function sourceOf(report) {
+  const folder = !["upload", "masks", "boxes", "shapes", "csv"].includes(report.source);
   const from =
-    report.source === "upload"
+    folder && report.path
+      ? ""
+      : report.source === "upload"
       ? t("ui.data.report.from_files")
       : report.source === "masks"
         ? t("ui.data.report.from_masks")
         : report.source === "boxes" || report.source === "shapes"
         ? t("ui.data.report.from_boxes", { format: sourceFormatName(report.format), path: folderName(report.path) })
         : t(report.source === "csv" ? "ui.data.report.from_csv" : "ui.data.report.from_folder", { path: folderName(report.path) });
-  return report.finished ? `${from} · ${formatDate(report.finished)}` : from;
+  return [from, report.finished ? formatDate(report.finished) : ""].filter(Boolean).join(" · ");
 }
 
 /**
@@ -289,10 +292,11 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
     figures.push(figure({ kind: "ignored", value: counts.ignored, label: t("ui.data.report.ignored", { count: counts.ignored }), hint: t("ui.data.report.ignored_hint") }));
   }
 
+  const origin = [sourceOf(report), report.state === "done" && report.task ? report.task.name : ""].filter(Boolean).join(" · ");
   const more = el(
     "div",
     { class: "report-more", id: "report-more", hidden: !expanded },
-    el("p", { class: "report-note muted", text: report.state === "done" && report.task ? `${sourceOf(report)} · ${report.task.name}` : sourceOf(report) }),
+    origin ? el("p", { class: "report-note muted", text: origin }) : null,
     report.path && report.source !== "upload" ? pathLine(report.path, t("ui.data.report.source_path")) : null,
     report.known ? el("ul", { class: "figures" }, ...figures) : null,
     ...(report.known && report.labels ? labelDetails(report.labels) : []),
