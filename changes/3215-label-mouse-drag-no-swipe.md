@@ -1,0 +1,1 @@
+- A mouse drag on the image of the Label screen no longer opens the next or the previous image; only a finger or a pen swipes.
