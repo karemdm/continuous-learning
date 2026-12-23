@@ -4,7 +4,12 @@ import argparse
 from pathlib import Path
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
-from continuous_learning.cli_api.runner import common_options, project_options, run_command
+from continuous_learning.cli_api.runner import (
+    add_no_wait_option,
+    common_options,
+    project_options,
+    run_command,
+)
 from continuous_learning.cli_api.transport import Transport
 
 
@@ -47,9 +52,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     imported.add_argument("file", type=Path, help="the .zip")
     for sub in (export, imported):
-        sub.add_argument(
-            "--no-wait", action="store_true", help="queue the job and print it, do not follow it"
-        )
+        add_no_wait_option(sub)
 
 
 def start_archive(transport: Transport, args: argparse.Namespace) -> object:

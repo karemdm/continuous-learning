@@ -3,17 +3,23 @@
 import argparse
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
-from continuous_learning.cli_api.runner import project_options, run_command
+from continuous_learning.cli_api.runner import (
+    add_device_option,
+    add_no_wait_option,
+    add_type_option,
+    project_options,
+    run_command,
+)
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.errors_ml import FamilyNotOfType, FamilyNotTrainable
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.ml.catalog.families import TEST_PREFIX
 
-DEFAULT_TYPE = "classification"
 FINETUNE = "finetune"  # the approach of a family that trains (``POST .../train``)
 FAMILY_HELP = (
-    "family id; classification: a memory family (learn) or a fine-tuning family (train); anomaly: an "
-    "anomaly family; detection, segmentation: a family of boxes or of shapes (GET /api/families lists them)"
+    "family id; classification: a memory family (it learns) or a fine-tuning family (it trains); anomaly: "
+    "an anomaly family; detection, segmentation: a family of boxes or of shapes (GET /api/families lists "
+    "them)"
 )
 MEASURE_TYPE = "detection"  # a learn round of classification measures itself; this is for boxes and shapes
 
@@ -36,8 +42,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "trains."
         ),
     )
-    learn.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
-    learn.add_argument("--device", default=None, help="auto, cpu, mps or cuda:N (default: auto)")
+    add_type_option(learn)
+    add_device_option(learn)
     learn.add_argument("--family", default=None, help=FAMILY_HELP)
     learn.add_argument("--variant", default=None, help="variant of that family (default: its smallest)")
     learn.add_argument(
@@ -66,11 +72,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         default=MEASURE_TYPE,
         help=f"detection or segmentation (default: {MEASURE_TYPE}); classification measures itself in learn",
     )
-    measure.add_argument("--device", default=None, help="auto, cpu, mps or cuda:N (default: auto)")
+    add_device_option(measure)
     for sub in (learn, measure):
-        sub.add_argument(
-            "--no-wait", action="store_true", help="queue the job and print it, do not follow it"
-        )
+        add_no_wait_option(sub)
 
 
 def positive_number(value: str) -> int:

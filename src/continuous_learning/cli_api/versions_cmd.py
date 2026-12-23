@@ -4,10 +4,14 @@ import argparse
 from typing import Any
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
-from continuous_learning.cli_api.runner import project_options, run_command
+from continuous_learning.cli_api.runner import (
+    add_device_option,
+    add_no_wait_option,
+    add_type_option,
+    project_options,
+    run_command,
+)
 from continuous_learning.cli_api.transport import Transport
-
-DEFAULT_TYPE = "classification"
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -25,7 +29,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "version N becomes the current one instead: from then on only it writes the suggestions."
         ),
     )
-    versions.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
+    add_type_option(versions)
     versions.add_argument("--current", type=int, default=None, metavar="N", help="make version N current")
     suggest = commands.add_parser(
         "suggest",
@@ -36,12 +40,10 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "suggestions without a new version. It needs a current version (versions --current N)."
         ),
     )
-    suggest.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
-    suggest.add_argument("--device", default=None, help="auto, cpu, mps or cuda:N (default: auto)")
+    add_type_option(suggest)
+    add_device_option(suggest)
     for sub in (versions, suggest):
-        sub.add_argument(
-            "--no-wait", action="store_true", help="queue the job and print it, do not follow it"
-        )
+        add_no_wait_option(sub)
 
 
 def make_current(transport: Transport, args: argparse.Namespace) -> object:

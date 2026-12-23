@@ -4,10 +4,9 @@ import argparse
 from typing import Any
 from urllib.parse import urlencode
 
-from continuous_learning.cli_api.runner import common_options, project_options, run_command
+from continuous_learning.cli_api.runner import add_type_option, common_options, project_options, run_command
 from continuous_learning.cli_api.transport import Transport
 
-DEFAULT_TYPE = "classification"
 STATES = ("open", "resolved", "all")
 
 
@@ -27,7 +26,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         help="list the notes of a type",
         description="List the notes of a type in the order they were written (open ones by default).",
     )
-    listing.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
+    add_type_option(listing)
     listing.add_argument("--state", choices=STATES, default="open", help="which notes (default: open)")
     listing.add_argument("--task", type=int, default=None, help="only the images of this task (its id)")
     listing.add_argument("--job", type=int, default=None, help="with --task, only the images of this job")

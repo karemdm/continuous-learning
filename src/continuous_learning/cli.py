@@ -25,7 +25,7 @@ from continuous_learning.cli_api import (
     trash_cmd,
     versions_cmd,
 )
-from continuous_learning.cli_api.runner import home_option, port_option
+from continuous_learning.cli_api.runner import DEVICE_HELP, home_option, port_option
 from continuous_learning.cli_api.transport import build_app, health_of
 from continuous_learning.core.config import DEFAULT_HOST, ENV_CONTAINER, ENV_HOME, TRUE_TEXTS, load_settings
 from continuous_learning.core.errors import AppError
@@ -97,7 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="lowest level written to the log (default: info or CONTINUOUS_LEARNING_LOG_LEVEL)",
     )
     bench = commands.add_parser("bench", help="measure how many images per second an image model reads")
-    bench.add_argument("--device", default=AUTO, help="auto, cpu, mps or cuda:N (default: auto)")
+    bench.add_argument("--device", default=AUTO, help=DEVICE_HELP)
     bench.add_argument(
         "--n",
         type=count_argument,
