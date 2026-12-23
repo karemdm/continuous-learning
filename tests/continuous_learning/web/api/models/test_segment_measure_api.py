@@ -1,3 +1,4 @@
+from tests.conftest import write_image
 from tests.continuous_learning.web.api.models.test_models_api import TRIANGLE
 from tests.continuous_learning.web.conftest import wait_for_job
 
@@ -40,11 +41,18 @@ def train(client, pid, family):
     assert wait_for_job(client, response.json()["id"])["state"] == "done"
 
 
-def test_the_worst_images_of_objects_are_paged_and_have_no_overlay(client, tmp_path, make_image):
-    pid, ids = masks_with_reference(client, tmp_path, make_image)
+def four_versions(client, folder):
+    """Versions 1 and 2 are of objects, 3 and 4 of regions; the second class lies apart from the first."""
+    pid, ids = masks_with_reference(client, folder, write_image, apart=True)
+    for family in ("fake-instance", "fake-instance", "fake-semantic", "fake-semantic"):
+        train(client, pid, family)
+    return pid, ids
+
+
+def test_the_worst_images_of_objects_are_paged_and_have_no_overlay(seeded):
+    client, (pid, ids) = seeded("four", four_versions)
     base = f"/api/projects/{pid}{BASE}/models/1"
-    assert client.get(f"{base}/measure/images").status_code == 404  # no version yet
-    train(client, pid, "fake-instance")
+    assert client.get(f"/api/projects/{pid}{BASE}/models/9/measure/images").status_code == 404
     card = client.get(base).json()
     assert card["measure"]["status"] == "measured" and card["measure"]["output"] == "instance_masks"
     page = client.get(f"{base}/measure/images", params={"limit": 5}).json()
@@ -62,10 +70,9 @@ def test_the_worst_images_of_objects_are_paged_and_have_no_overlay(client, tmp_p
     assert client.get(other).status_code == 404
 
 
-def test_the_overlay_of_regions_compares_the_prediction_with_the_reference_now(client, tmp_path, make_image):
-    pid, ids = masks_with_reference(client, tmp_path, make_image)
-    base = f"/api/projects/{pid}{BASE}/models/1"
-    train(client, pid, "fake-semantic")
+def test_the_overlay_of_regions_compares_the_prediction_with_the_reference_now(seeded):
+    client, (pid, ids) = seeded("four", four_versions)
+    base = f"/api/projects/{pid}{BASE}/models/3"
     card = client.get(base).json()
     assert card["measure"]["output"] == "region_probs" and card["measure"]["miou"]["value"] is not None
     page = client.get(f"{base}/measure/images").json()
@@ -79,22 +86,17 @@ def test_the_overlay_of_regions_compares_the_prediction_with_the_reference_now(c
     assert unknown.status_code == 404 and unknown.json()["code"] == "no_measure_overlay"
 
 
-def test_a_version_made_before_its_views_were_kept_says_so(client, tmp_path, make_image):
-    pid, _ = masks_with_reference(client, tmp_path, make_image)
+def test_a_version_made_before_its_views_were_kept_says_so(seeded):
+    client, (pid, _) = seeded("four", four_versions)
     base = f"/api/projects/{pid}{BASE}/models/1"
-    train(client, pid, "fake-instance")
     views = client.app.state.images.projects.path_of(pid) / "models" / "m1" / "measure_views.json"
     views.unlink()
     gone = client.get(f"{base}/measure/images")
     assert gone.status_code == 409 and gone.json()["code"] == "errors_not_available"
 
 
-def test_two_versions_of_objects_are_compared_on_mask_map50_and_never_change_the_current(
-    client, tmp_path, make_image
-):
-    pid, _ = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-instance")
-    train(client, pid, "fake-instance")
+def test_two_versions_of_objects_are_compared_on_mask_map50_and_never_change_the_current(seeded):
+    client, (pid, _) = seeded("four", four_versions)
     before = client.get(f"/api/projects/{pid}{BASE}/models").json()
     answer = client.get(f"/api/projects/{pid}{BASE}/models/compare", params={"a": 1, "b": 2})
     assert answer.status_code == 200, answer.json()
@@ -105,11 +107,9 @@ def test_two_versions_of_objects_are_compared_on_mask_map50_and_never_change_the
     assert client.get(f"/api/projects/{pid}{BASE}/models").json() == before
 
 
-def test_two_versions_of_regions_are_compared_on_miou(client, tmp_path, make_image):
-    pid, _ = masks_with_reference(client, tmp_path, make_image, apart=True)
-    train(client, pid, "fake-semantic")
-    train(client, pid, "fake-semantic")
-    answer = client.get(f"/api/projects/{pid}{BASE}/models/compare", params={"a": 1, "b": 2})
+def test_two_versions_of_regions_are_compared_on_miou(seeded):
+    client, (pid, _) = seeded("four", four_versions)
+    answer = client.get(f"/api/projects/{pid}{BASE}/models/compare", params={"a": 3, "b": 4})
     assert answer.status_code == 200, answer.json()
     result = answer.json()
     assert (result["primary"], result["n"]["images"], result["verdict"]) == (
@@ -121,15 +121,12 @@ def test_two_versions_of_regions_are_compared_on_miou(client, tmp_path, make_ima
     assert len(result["classes"]) == 2 and all(row["enough"] for row in result["classes"])
 
 
-def test_versions_that_cannot_be_compared_say_why(client, tmp_path, make_image):
-    pid, _ = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-instance")
-    train(client, pid, "fake-semantic")
+def test_versions_that_cannot_be_compared_say_why(seeded):
+    client, (pid, _) = seeded("four", four_versions)
     url = f"/api/projects/{pid}{BASE}/models/compare"
-    mixed = client.get(url, params={"a": 1, "b": 2})
+    mixed = client.get(url, params={"a": 1, "b": 3})
     assert mixed.status_code == 409 and mixed.json()["params"]["reason"] == "different_output"
-    train(client, pid, "fake-instance")
     (client.app.state.projects.path_of(pid) / "models" / "m1" / "measure_matches.json").unlink()
-    old = client.get(url, params={"a": 1, "b": 3})
+    old = client.get(url, params={"a": 1, "b": 2})
     assert old.status_code == 409 and old.json()["params"]["reason"] == "answers_not_kept"
     assert client.get(url, params={"a": 1, "b": 9}).status_code == 404

@@ -2,10 +2,12 @@
 
 import threading
 
+from tests.conftest import finetune_families, write_colour_image, write_fake_component
 from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
+from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.versions.models import write_card
 from continuous_learning.ml.versions.versions import run_path, settle_runs, write_run
@@ -49,13 +51,18 @@ def train(client, pid, **body):
     return wait_for_job(client, response.json()["id"])
 
 
-def test_a_version_that_a_job_uses_is_refused_with_the_reason(
-    client, tmp_path, fake_families, fake_components, colour_image
-):
-    pid = project(client, tmp_path, fake_families, fake_components, colour_image)
+def two_versions(client, folder):
+    """The colour project with two versions learned from one epoch each."""
+    components = Components((write_fake_component(folder / "components"),))
+    pid = project(client, folder, finetune_families(), components, write_colour_image)
+    train(client, pid, params={"epochs": 1})
+    train(client, pid, params={"epochs": 1})
+    return pid
+
+
+def test_a_version_that_a_job_uses_is_refused_with_the_reason(seeded):
+    client, pid = seeded("two-versions", two_versions)
     base = f"/api/projects/{pid}{TYPE}"
-    train(client, pid, params={"epochs": 1})
-    train(client, pid, params={"epochs": 1})
     release = threading.Event()
     job = client.app.state.scheduler.submit(
         "ml_predict",
@@ -75,13 +82,9 @@ def test_a_version_that_a_job_uses_is_refused_with_the_reason(
     assert client.delete(f"{base}/models/2").status_code == 200
 
 
-def test_deleting_the_newest_version_takes_its_suggestions_and_leaves_the_labels(
-    client, tmp_path, fake_families, fake_components, colour_image
-):
-    pid = project(client, tmp_path, fake_families, fake_components, colour_image)
+def test_deleting_the_newest_version_takes_its_suggestions_and_leaves_the_labels(seeded):
+    client, pid = seeded("two-versions", two_versions)
     base = f"/api/projects/{pid}{TYPE}"
-    train(client, pid, params={"epochs": 1})
-    train(client, pid, params={"epochs": 1})
     state = client.app.state
     alone = [
         key
