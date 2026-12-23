@@ -23,6 +23,7 @@ const words = {
   "ui.activity.kind.ml_train": "Training", "ui.activity.kind.learn_and_suggest": "Learning",
   "ui.activity.kind.learn_by_example": "By examples",
   "ui.activity.kind.ml_embed": "Reading", "ui.activity.kind.import_images": "Import",
+  "ui.activity.kind.import_images.ended": "Imported", "ui.activity.kind.ml_train.ended": "Trained",
   "ui.activity.phase.download": "Downloading the weights", "ui.activity.waiting": "Waiting",
   "ui.activity.restarted": "Started again", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
   "ui.activity.state.done": "Done", "ui.activity.state.failed": "Failed", "ui.activity.state.cancelled": "Cancelled",
@@ -122,6 +123,24 @@ def test_learning_by_examples_is_not_called_training_but_a_fine_tuning_is():
 
 
 @needs_node
+def test_a_job_that_ended_is_named_in_the_past_and_one_that_waits_or_runs_in_the_present():
+    names = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await start([]);
+        const name = (kind, state) => mod.jobRow({ id: "j1", kind, project: "p0001", state, params: {} })
+          .querySelector(".activity-kind").textContent;
+        return [["import_images", "queued"], ["import_images", "running"], ["import_images", "done"],
+          ["import_images", "failed"], ["import_images", "cancelled"], ["ml_embed", "done"]].map(([kind, state]) => name(kind, state));
+        """,
+    )
+    assert names[:2] == ["Import", "Import"]
+    assert names[2:5] == ["Imported", "Imported", "Imported"]
+    assert names[5] == "Reading"  # a kind with no past title keeps its only one
+
+
+@needs_node
 def test_the_import_of_a_project_names_the_project_it_made_once_done():
     shown = dom_run(
         MODULE,
@@ -149,8 +168,8 @@ def test_a_finished_import_says_what_it_added_and_how_long_it_took():
         return texts;
         """,
     )
-    assert shown[0].startswith("ImportTask 3: 60 added2 sec")
-    assert shown[1].startswith("ImportTask 3: 0 added, 1 duplicate2 sec")
+    assert shown[0].startswith("ImportedTask 3: 60 added2 sec")
+    assert shown[1].startswith("ImportedTask 3: 0 added, 1 duplicate2 sec")
 
 
 @needs_node

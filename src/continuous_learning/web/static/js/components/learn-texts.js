@@ -77,14 +77,15 @@ function measuredText(measure) {
 /**
  * Write the sentence that tells what a model measured, always with the number of images behind it.
  * @param {Object} card - a model card (`number`, `support`, `head`, `measure`).
- * @returns {string} for example "Model m3: learned from 60 examples (k-NN: the most similar examples); measured on
+ * @param {boolean} [folded] - the line sits under a line that already names the version, so it does not name it again.
+ * @returns {string} for example "Version m3: learned from 60 examples (k-NN: the most similar examples); measured on
  *   1,284 images kept to measure:
- *   accuracy 0.93 (0.92–0.95), macro-F1 0.91 (0.89–0.93)."
+ *   accuracy 0.93 (0.92–0.95), macro-F1 0.91 (0.89–0.93)." (without "Version m3: " when folded).
  */
-export function resultLine(card) {
+export function resultLine(card, folded = false) {
   const measure = card.measure ?? { status: "none", n: 0 };
   const head = { model: card.number, examples: card.support.n, head: headName(card) };
-  const start = t("ui.learn.result.start", head);
+  const start = t(folded ? "ui.learn.result.start_folded" : "ui.learn.result.start", head);
   const similar = similarText(measure);
   const after = similar ? ` ${similar}` : "";
   if (measure.status === "measured") {

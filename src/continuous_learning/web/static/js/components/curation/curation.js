@@ -303,9 +303,14 @@ async function reload(s) {
     return;
   }
   s.parts = { ...parts, excluded };
-  await Promise.all([refreshSelection(s), reloadRegions(s), s.map.load(), refreshPicks(s)]);
+  const mapLoaded = s.map.load();  // a large map takes a while: the tiles and the checks are drawn without waiting for it
+  await Promise.all([refreshSelection(s), reloadRegions(s), refreshPicks(s)]);
   paint(s);
   followCheck(s, () => paintChecks(s));  // a large type is checked by a job: read again when it ends
+  await mapLoaded;
+  if (mine === s.generation) {
+    repaintMap(s);
+  }
 }
 
 /**

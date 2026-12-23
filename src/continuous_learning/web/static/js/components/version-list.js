@@ -179,12 +179,11 @@ function askNote(s, number) {
  */
 function versionRow(s, card, current) {
   const { ctx } = s;
-  const boxes = isObjectType(ctx.project.type);
   const runLink = card.run?.job ? el("button", { type: "button", class: "btn btn-link run-back", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => ctx.openRun(card.run.job) }) : null;
   const open = el("button", { type: "button", class: "btn btn-link", "aria-current": card.number === s.opened ? "true" : null, text: `m${card.number}`, onclick: () => openVersion(s, card.number) });
   const note = s.notes.has(card.number) ? el("span", { class: "version-row-note muted", text: s.notes.get(card.number) }) : null;
   const make = card.number === current ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null;
-  return el("tr", { "aria-selected": card.number === s.opened ? "true" : "false" }, el("td", {}, open, runLink, note, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null), el("td", { title: versionName(card, ctx.families), text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t(boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples"), text: formatNumber(card.support?.n ?? 0) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { "data-label": t("ui.models.versions.card_measure"), title: referenceCell(card), text: referenceCell(card) }), el("td", {}, make));
+  return el("tr", { "aria-selected": card.number === s.opened ? "true" : "false" }, el("td", {}, open, runLink, note, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null), el("td", { title: versionName(card, ctx.families), text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t("ui.models.versions.col_examples"), text: t("ui.models.runs.images", { n: formatNumber(card.support?.n ?? 0) }) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { "data-label": t("ui.models.versions.card_measure"), title: referenceCell(card), text: referenceCell(card) }), el("td", {}, make));
 }
 
 /**
@@ -198,7 +197,7 @@ function versionTable(s, cards, current) {
   const type = s.ctx.project.type;
   const boxes = isObjectType(type);
   const shapes = SHAPE_TYPES.has(type);
-  const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", boxes ? "ui.models.versions.col_images" : "ui.models.versions.col_examples", "ui.models.versions.col_created", shapes ? "ui.models.versions.col_reference_masks" : boxes ? "ui.models.versions.col_reference_boxes" : isAnomalyCard({ type }) ? "ui.models.versions.col_reference_anomaly" : "ui.models.versions.col_reference", "ui.models.versions.col_current"];
+  const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", "ui.models.versions.col_examples", "ui.models.versions.col_created", shapes ? "ui.models.versions.col_reference_masks" : boxes ? "ui.models.versions.col_reference_boxes" : isAnomalyCard({ type }) ? "ui.models.versions.col_reference_anomaly" : "ui.models.versions.col_reference", "ui.models.versions.col_current"];
   const narrow = new Set([3]);
   const rows = cards.map((card) => versionRow(s, card, current));
   return el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim() }, t(key))))), el("tbody", {}, ...rows));

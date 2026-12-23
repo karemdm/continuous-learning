@@ -276,3 +276,24 @@ def test_a_queued_embed_job_says_it_waits_and_never_says_done():
         """,
     )
     assert shown == {"text": "ui.curation.embed_queued", "word": 0}
+
+
+@needs_node
+def test_the_embed_status_shows_only_once_the_job_is_queued_and_not_behind_the_consent():
+    shown = dom_run(
+        MODULE,
+        """
+        let progress;
+        let finish;
+        const block = mod.embedBlock((onProgress) => new Promise((done) => { progress = onProgress; finish = done; }));
+        const status = block.querySelector(".cur-embed-progress");
+        block.querySelector("button").click();
+        const asking = status.hidden;  // the weights consent is still open
+        progress({ state: "queued", progress: {} });
+        const queued = status.hidden;
+        finish(null);
+        await tick();
+        return { asking, queued, ended: status.hidden };
+        """,
+    )
+    assert shown == {"asking": True, "queued": False, "ended": True}

@@ -41,6 +41,23 @@ def test_compare_is_offered_for_segmentation_versions_too():
 
 
 @needs_node
+def test_the_examples_of_a_version_are_counted_in_images_like_the_runs_do():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const cells = [];
+        for (const type of ["classification", "detection"]) {
+          const tab = await versions(type);
+          cells.push([...tab.querySelectorAll("thead th")].map((th) => th.textContent)[2], tab.querySelector("tbody td.num").textContent);
+        }
+        return cells;
+        """,
+    )
+    assert shown == ["ui.models.versions.col_examples", "ui.models.runs.images"] * 2
+
+
+@needs_node
 def test_versions_have_one_make_current_and_one_visible_delete_on_the_card_and_no_menu():
     shown = dom_run(
         MODULE,

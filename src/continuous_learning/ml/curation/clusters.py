@@ -102,15 +102,17 @@ def silhouette(x: np.ndarray, assigned: np.ndarray) -> float:
     if len(labels) < 2:
         return 0.0
     distance = np.sqrt(np.maximum(squared_distances(x, x), 0.0))
-    scores = []
-    for index in range(len(x)):
-        own = assigned == assigned[index]
-        own[index] = False
-        inside = distance[index, own].mean() if own.any() else 0.0
-        outside = min(
-            distance[index, assigned == other].mean() for other in labels if other != assigned[index]
-        )
-        scores.append((outside - inside) / max(inside, outside, 1e-12) if own.any() else 0.0)
+    member = (assigned[:, None] == labels[None, :]).astype(np.float64)  # (m, clusters)
+    sizes = member.sum(axis=0)
+    sums = distance @ member  # the distance of each point to the members of each cluster
+    index = np.searchsorted(labels, assigned)
+    rows = np.arange(len(x))
+    alone = sizes[index] <= 1  # a point alone in its cluster scores 0
+    inside = sums[rows, index] / np.maximum(sizes[index] - 1, 1)
+    means = sums / sizes[None, :]
+    means[rows, index] = np.inf
+    outside = means.min(axis=1)
+    scores = np.where(alone, 0.0, (outside - inside) / np.maximum(np.maximum(inside, outside), 1e-12))
     return float(np.mean(scores))
 
 
@@ -170,11 +172,15 @@ def cluster(x: np.ndarray, k: int | None = None) -> np.ndarray:
     if k is not None:
         return biggest_first(kmeans(data, max(2, min(k, len(data) // 2))))
     sample = np.random.default_rng(SEED).permutation(len(data))[:SAMPLE]
-    best: tuple[float, np.ndarray] | None = None
+    # a big set chooses k on the sample alone and clusters everything once with it: the choice would otherwise
+    # cost a full k-means of every k, which is minutes for tens of thousands of images
+    small = len(data) <= SAMPLE
+    pool, scored = (data, sample) if small else (data[sample], np.arange(len(sample)))
+    best: tuple[float, int, np.ndarray] | None = None
     for count in range(K_MIN, min(K_MAX, len(data) // 2) + 1):
-        assigned = kmeans(data, count)
-        score = silhouette(data[sample], assigned[sample])
+        assigned = kmeans(pool, count)
+        score = silhouette(pool[scored], assigned[scored])
         if best is None or score > best[0] + 1e-12:
-            best = (score, assigned)
+            best = (score, count, assigned)
     assert best is not None
-    return biggest_first(best[1])
+    return biggest_first(best[2] if small else kmeans(data, best[1]))
