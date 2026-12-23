@@ -13,9 +13,9 @@
   "requires": ["torch", "timm"],
   "components": ["dinov2"],
   "licence": {
-    "code": "MIT / commercial",
+    "code": "MIT",
     "weights": "Apache-2.0",
-    "kind": "custom",
+    "kind": "permissive",
     "gated": false,
     "research_only": false,
     "source": "https://github.com/HUST-SLOW/MuSc",

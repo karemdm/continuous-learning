@@ -285,7 +285,6 @@ const LICENCE_PHRASES = [
   ["research and other non-commercial use", "research"],
   ["not stated by torchvision", "not_stated"],
   ["penalty images:", "penalty_images"],
-  ["MIT / commercial", "mit_commercial"],
 ];
 const LICENCE_ESCAPED = LICENCE_PHRASES.map(([phrase]) => phrase.replace(/[.*+?^$()|[\]/\\]/g, "\\$&"));
 const LICENCE_PATTERN = new RegExp(`${LICENCE_ESCAPED.join("|")}|[\\w.]+-license\\b`, "g");
