@@ -182,7 +182,7 @@ export async function runEmbed(projectId, signal, onProgress = null) {
     return { done: false, failed: null, needs: job.needs };
   }
   if (running === null) {
-    showToast(t("ui.curation.embed_started"), { kind: "ok" });
+    showToast(t(job.state === "queued" ? "ui.curation.embed_queued" : "ui.curation.embed_started"));  // started, not done
   }
   onProgress?.(job);
   const ended = await pollJob(job.id, (polled) => (FINISHED_STATES.includes(polled.state) ? undefined : onProgress?.(polled)), signal);

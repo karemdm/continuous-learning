@@ -296,7 +296,7 @@ function askInstall(m) {
 async function runInstall(m, failure) {
   try {
     const job = await installUmap();
-    showToast(t("ui.curation.map.installing"), { kind: "ok" });
+    showToast(t("ui.curation.map.installing"));
     const done = await pollJob(job.id, () => {}, m.signal);
     if (m.signal.aborted) {
       return false;
@@ -326,7 +326,7 @@ async function runInstall(m, failure) {
 async function update(m, start = () => startMap(m.project.id)) {
   try {
     const job = await start();
-    showToast(t("ui.curation.map.updating"), { kind: "ok" });
+    showToast(t("ui.curation.map.updating"));
     await pollJob(job.id, () => {}, m.signal);
   } catch (error) {
     if (!(error instanceof ApiError)) {
