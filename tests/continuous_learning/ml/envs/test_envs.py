@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from continuous_learning.core.errors_install import (
-    InstallConsentRequired,
     MlEnvBusy,
+    MlEnvConsentRequired,
     MlEnvCreateFailed,
     MlEnvDamaged,
     MlEnvExternal,
@@ -379,8 +379,9 @@ def test_a_cancel_leaves_the_ml_python_as_it_was(tmp_path, monkeypatch):
 
 
 def test_the_create_needs_consent_and_no_external_setting(queue):
-    with pytest.raises(InstallConsentRequired):
+    with pytest.raises(MlEnvConsentRequired) as refused:
         submit_create(queue, Devices(), None, False)
+    assert refused.value.code == "ml_env_create_consent_required"
     with pytest.raises(MlEnvExternal):
         submit_create(queue, Devices(), Path("other"), True)
     assert queue.list() == []

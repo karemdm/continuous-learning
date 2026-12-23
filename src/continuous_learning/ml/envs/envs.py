@@ -35,7 +35,7 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors_install import (
-    InstallConsentRequired,
+    MlEnvConsentRequired,
     MlEnvCreateFailed,
     MlEnvDamaged,
     MlEnvExternal,
@@ -541,12 +541,12 @@ def submit_create(scheduler: Scheduler, devices: DeviceProbe, setting: Path | No
         The queued job, or the one already waiting or running.
 
     Raises:
-        InstallConsentRequired: if ``consent`` is false.
+        MlEnvConsentRequired: if ``consent`` is false.
         MlEnvExternal: if the setting names another ML Python (the managed one would not be used).
         MlEnvBusy: if any machine-learning job is waiting or running.
     """
     if not consent:
-        raise InstallConsentRequired("", "")
+        raise MlEnvConsentRequired("create")
     if setting is not None:
         raise MlEnvExternal
     run = partial(run_create, scheduler.workspace.root, Path(sys.executable), devices)

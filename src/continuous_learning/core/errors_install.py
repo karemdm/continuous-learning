@@ -93,11 +93,22 @@ class MlEnvExternal(AppError):
         super().__init__("ml_env_external")
 
 
-class UninstallConsentRequired(AppError):
-    """Removing an extra, or rebuilding or deleting the ML environment, needs the person's consent.
+class MlEnvConsentRequired(AppError):
+    """Creating, rebuilding or deleting the managed ML environment needs the person's consent.
 
     Args:
-        extra: the extra to remove; empty for the environment.
+        action: ``create``, ``rebuild`` or ``delete``; it picks the code, so the text names the action.
+    """
+
+    def __init__(self, action: str) -> None:
+        super().__init__(f"ml_env_{action}_consent_required")
+
+
+class UninstallConsentRequired(AppError):
+    """Removing an extra needs the person's consent.
+
+    Args:
+        extra: the extra to remove.
         versions: how many versions of the projects use a family of the extra.
         current: how many of them are the current version of their type.
         projects: the names of the projects those versions belong to.

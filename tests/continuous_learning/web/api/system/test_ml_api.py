@@ -1,3 +1,4 @@
+import os
 import threading
 import time
 from dataclasses import replace
@@ -151,6 +152,7 @@ class Pip:
 
     def __init__(self):
         self.commands = []
+        self.pid = os.getpid()
         self.stdout = iter(["Collecting torch\n"])
 
     def __call__(self, command, **options):

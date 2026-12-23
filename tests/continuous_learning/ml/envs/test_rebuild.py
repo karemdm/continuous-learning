@@ -8,9 +8,9 @@ import pytest
 from continuous_learning.core.errors_install import (
     ExtraInstallFailed,
     MlEnvBusy,
+    MlEnvConsentRequired,
     MlEnvCreateFailed,
     MlEnvExternal,
-    UninstallConsentRequired,
 )
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
@@ -74,7 +74,7 @@ class FollowPip:
         self.run = run
         self.commands = []
 
-    def __call__(self, command, context, steps, timeout=0):
+    def __call__(self, command, context, steps, timeout=0, marker=None):
         self.commands.append(list(command))
         if isinstance(self.run, Exception):
             raise self.run
@@ -260,8 +260,9 @@ def test_a_linked_environment_is_never_deleted(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("kind", [REBUILD, DELETE])
 def test_a_change_needs_consent_and_no_external_setting(queue, kind):
-    with pytest.raises(UninstallConsentRequired):
+    with pytest.raises(MlEnvConsentRequired) as refused:
         submit_change(queue, Devices(), None, False, kind)
+    assert refused.value.code == f"ml_env_{kind.removeprefix('ml_env_')}_consent_required"
     with pytest.raises(MlEnvExternal):
         submit_change(queue, Devices(), Path("elsewhere"), True, kind)
     assert queue.list() == []

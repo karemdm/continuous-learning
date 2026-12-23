@@ -1,0 +1,1 @@
+- Activity: a done job reads as done ("Model trained"); a failed or canceled job names the action without claiming it happened. The consent message to create, rebuild or delete the ML environment names that action. A pip left running by a server that was killed is stopped at the next start, with the empty wheels it left.
