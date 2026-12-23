@@ -399,5 +399,5 @@ def test_an_install_from_a_component_row_speaks_of_the_component_its_families_an
             "ui.components.install.licence",
             "ui.models.install.job",
         ],
-        "plain": "ui.models.install.named",
+        "plain": "ui.components.install_aria",
     }
