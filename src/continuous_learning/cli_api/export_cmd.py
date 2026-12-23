@@ -6,7 +6,7 @@ from pathlib import Path
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.results_cmd import export_results, results_text
-from continuous_learning.cli_api.runner import project_options, run_command
+from continuous_learning.cli_api.runner import add_no_wait_option, project_options, run_command
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.data.export.held_back import LEFT_OUT_KEY
 
@@ -74,7 +74,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         default=None,
         help="masks of a training set: the class of each pixel or each object (default: semantic)",
     )
-    export.add_argument("--no-wait", action="store_true", help="queue the job and print it, do not follow it")
+    add_no_wait_option(export)
 
 
 def export_project(transport: Transport, args: argparse.Namespace) -> object:

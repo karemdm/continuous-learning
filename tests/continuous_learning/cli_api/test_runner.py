@@ -3,7 +3,16 @@ import json
 
 import pytest
 
-from continuous_learning.cli_api.runner import common_options, fail, home_option, port_option, run_command
+from continuous_learning.cli_api.runner import (
+    add_device_option,
+    add_no_wait_option,
+    add_type_option,
+    common_options,
+    fail,
+    home_option,
+    port_option,
+    run_command,
+)
 from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.core.config import ENV_HOME, ENV_PORT
 from continuous_learning.core.workspace import Workspace
@@ -27,6 +36,15 @@ def test_common_options_default_to_plain_text_and_the_settings_port():
 def test_inherited_common_options_leave_out_what_was_not_given():
     args = argparse.ArgumentParser(parents=[common_options(inherited=True)]).parse_args(["--port", "8126"])
     assert vars(args) == {"port": 8126}
+
+
+def test_the_shared_options_default_to_classification_the_servers_device_and_waiting():
+    parser = argparse.ArgumentParser()
+    for add in (add_type_option, add_device_option, add_no_wait_option):
+        add(parser)
+    assert vars(parser.parse_args([])) == {"type": "classification", "device": None, "no_wait": False}
+    given = parser.parse_args(["--type", "anomaly", "--device", "cpu", "--no-wait"])
+    assert vars(given) == {"type": "anomaly", "device": "cpu", "no_wait": True}
 
 
 def test_home_option_gives_an_absolute_folder_and_refuses_an_empty_one(tmp_path):

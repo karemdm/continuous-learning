@@ -20,6 +20,8 @@ from continuous_learning.core.errors_projects import ServerNotListening, Workspa
 
 OK = 0
 FAILED = 1
+DEFAULT_TYPE = "classification"
+DEVICE_HELP = "auto, cpu, mps or cuda:N (default: auto)"
 # the next step in the terminal for a refusal the app answers with a dialog
 NEXT_STEP = {
     "weights_consent_required": {
@@ -130,6 +132,33 @@ def project_options(inherited: bool = False) -> list[argparse.ArgumentParser]:
     scope = argparse.ArgumentParser(add_help=False)
     scope.add_argument("--project", required=True, metavar="ID", help="the project id (see projects list)")
     return [common_options(inherited), scope]
+
+
+def add_type_option(parser: argparse.ArgumentParser) -> None:
+    """Add ``--type``, the annotation type a command works on (classification unless told otherwise).
+
+    Args:
+        parser: the parser of the command.
+    """
+    parser.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
+
+
+def add_device_option(parser: argparse.ArgumentParser) -> None:
+    """Add ``--device``, where a job that runs a model works (None leaves the choice to the server).
+
+    Args:
+        parser: the parser of the command.
+    """
+    parser.add_argument("--device", default=None, help=DEVICE_HELP)
+
+
+def add_no_wait_option(parser: argparse.ArgumentParser) -> None:
+    """Add ``--no-wait``, for a command that queues a job: print it and leave, do not follow it.
+
+    Args:
+        parser: the parser of the command.
+    """
+    parser.add_argument("--no-wait", action="store_true", help="queue the job and print it, do not follow it")
 
 
 def terminal_text(code: str, params: dict[str, object], language: str) -> str | None:

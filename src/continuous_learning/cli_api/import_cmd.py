@@ -6,7 +6,12 @@ from pathlib import Path
 from typing import Any
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
-from continuous_learning.cli_api.runner import common_options, project_options, run_command
+from continuous_learning.cli_api.runner import (
+    add_no_wait_option,
+    common_options,
+    project_options,
+    run_command,
+)
 from continuous_learning.cli_api.transport import Transport
 
 KINDS = {
@@ -56,9 +61,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
         sub.add_argument("--task-name", default=None, help="name of the new task (default: Task <n>)")
         sub.add_argument("--job-size", type=int, default=None, help="images per job (default: one job)")
-        sub.add_argument(
-            "--no-wait", action="store_true", help="queue the job and print it, do not follow it"
-        )
+        add_no_wait_option(sub)
         if kind == "csv":
             add_csv_options(sub)
         if kind == "boxes":
