@@ -37,7 +37,7 @@ await (await import("""
     + json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
     + """)).setLanguage("en", false);
 const settle = async () => { for (let i = 0; i < 10; i += 1) await tick(); };
-const ctx = { base: "/api/projects/p0001/types/detection", signal: new AbortController().signal, reload: async () => {} };
+const ctx = { base: "/api/projects/p0001/types/detection", project: { id: "p0001", type: "detection" }, signal: new AbortController().signal, reload: async () => {} };
 const sent = () => requests.filter(([method]) => method !== "GET");
 const toastOf = () => { const toast = toasts.lastElementChild; return toast && [toast.className, toast.textContent]; };
 const exportTo = async (folder) => {
@@ -46,7 +46,7 @@ const exportTo = async (folder) => {
   dialog.querySelector("#model-export-folder").value = folder;
   dialog.querySelector(".dialog-foot .btn-primary").click();
   await settle();
-  return { dialog, status: dialog.querySelector("#model-export-status").textContent, error: dialog.querySelector("#model-export-error").textContent };
+  return { dialog, open: dialog.open, status: dialog.querySelector("#model-export-status").textContent, error: dialog.querySelector("#model-export-error").textContent };
 };
 """
 )
@@ -137,16 +137,14 @@ def test_install_and_export_installs_the_onnx_component_then_exports_again():
         dialog.querySelector("#model-export-install button").click();
         await settle();
         await settle();
-        return { sent: sent(), offer: Boolean(dialog.querySelector("#model-export-install")),
-          status: dialog.querySelector("#model-export-status").textContent };
+        return { sent: sent(), offer: Boolean(dialog.querySelector("#model-export-install")), open: dialog.open,
+          toast: toastOf() };
         """,
     )
     install = ["POST", "/api/ml/install-extra", {"extra": "onnx", "consent": True}]
     assert shown["sent"][1] == install and shown["sent"][2][1].endswith("/models/2/export")
-    assert shown["offer"] is False
-    assert shown["status"].startswith(
-        ENGLISH["ui.models.export.done"].split("{folder}")[0].replace("{model}", "2")
-    )
+    assert shown["offer"] is False and shown["open"] is False
+    assert ENGLISH["ui.models.export.done"].split("{folder}")[0].replace("{model}", "2") in shown["toast"][1]
 
 
 def test_the_export_messages_name_what_is_missing_and_the_folder():
@@ -163,8 +161,7 @@ def test_the_export_messages_name_what_is_missing_and_the_folder():
 
 
 @needs_node
-def test_a_model_export_says_where_the_files_went_and_shows_that_it_is_working():
-    """The dialog shows a status while the job runs, and the message names the folder."""
+def test_a_model_export_closes_its_dialog_at_start_and_messages_follow_the_job_to_the_folder():
     shown = dom_run(
         MODULE,
         SETUP
@@ -172,29 +169,51 @@ def test_a_model_export_says_where_the_files_went_and_shows_that_it_is_working()
         const seen = [];
         routes["/export"] = [200, { id: "j1" }];
         const job = (check) => () => {
-          seen.push(document.querySelector("#model-export-status").textContent);
+          seen.push([...toasts.children].map((toast) => toast.textContent));
           return [200, { id: "j1", state: "done", result: { folder: "C:/out/m2", check } }];
         };
         routes["/api/jobs/j1"] = job("passed");
         const passed = await exportTo("C:/out");
-        const first = [passed.status, toastOf(), passed.dialog.querySelector(".dialog-foot .btn-primary")];
+        const first = [passed.open, toastOf()];
         routes["/api/jobs/j1"] = job("skipped");
-        const skipped = await exportTo("C:/out");
-        return { seen, first, skipped: [skipped.status, toastOf()] };
+        await exportTo("C:/out");
+        const skipped = toastOf();
+        routes["/export"] = [200, { id: "j2" }];
+        routes["/api/jobs/j2"] = [200, { id: "j2", state: "cancelled" }];
+        await exportTo("C:/out");
+        return { seen, first, skipped, cancelled: toastOf() };
         """,
     )
     done = ENGLISH["ui.models.export.done"].replace("{model}", "2").replace("{folder}", "C:/out/m2")
-    assert shown["seen"][0] == ENGLISH["ui.models.export.working"].replace("{model}", "2")
-    status, toast, button = shown["first"]
-    assert status == f"{done} {ENGLISH['ui.models.export.checked']}" and button is None
-    assert toast[0] == "toast toast-ok" and toast[1].endswith(status)
+    assert shown["seen"][0] == [ENGLISH["ui.models.export.working"].replace("{model}", "2")]
+    is_open, toast = shown["first"]
+    assert is_open is False
+    assert toast[0] == "toast toast-ok" and toast[1].endswith(f"{done} {ENGLISH['ui.models.export.checked']}")
     # a file that was not checked: a warning
-    status, toast = shown["skipped"]
-    assert (
-        status == f"{done} {ENGLISH['ui.models.export.not_checked']}"
-        and toast[0] == "toast toast-warn"
-        and toast[1].endswith(status)
+    assert shown["skipped"][0] == "toast toast-warn" and shown["skipped"][1].endswith(
+        ENGLISH["ui.models.export.not_checked"]
     )
+    assert shown["cancelled"][1] == ENGLISH["ui.models.export.cancelled"]
+
+
+@needs_node
+def test_the_onnx_folder_is_remembered_for_each_project_and_not_for_all_of_them():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        routes["/export"] = [200, { id: "j1" }];
+        routes["/api/jobs/j1"] = [200, { id: "j1", state: "done", result: { folder: "C:/out/m2" } }];
+        await exportTo("C:/one");
+        const kept = localStorage.getItem("cl.model_export_folder:p0001");
+        const open = (id) => {
+          mod.openModelExport({ ...ctx, project: { id, type: "detection" } }, 2);
+          return [...document.querySelectorAll("#model-export-folder")].at(-1).value;
+        };
+        return [kept, open("p0002")];
+        """,
+    )
+    assert shown == ["C:/one", ""]  # the other project starts empty
 
 
 @needs_node

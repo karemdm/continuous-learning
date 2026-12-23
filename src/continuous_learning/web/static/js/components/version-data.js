@@ -10,7 +10,7 @@ import { codeText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
-import { FINISHED_STATES, pollJob } from "../shell/poll.js";
+import { FINISHED_STATES, pollJob, reportOnce } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
 import { createFolderField, createFormatChoice, formatBody, rememberFormat, sendToFolder } from "./training-set-form.js";
 
@@ -33,7 +33,7 @@ export function versionDataText(number, ended) {
  * @param {number} number - the version.
  * @returns {Promise<void>} resolves when it ended or the page was left.
  */
-async function follow(ctx, job, number) {
+async function report(ctx, job, number) {
   showToast(t("ui.versiondata.working", { model: number }), { kind: "info" });
   const ended = await pollJob(job.id, () => undefined, ctx.signal);
   if (ended === null) {
@@ -47,6 +47,18 @@ async function follow(ctx, job, number) {
     showToast(t("ui.models.export.cancelled"), { kind: "info" });
   }
 }
+
+/**
+ * Tell how the export ends, once for each job.
+ * @param {Object} ctx - what the page knows (`signal`).
+ * @param {Object} job - the queued job.
+ * @param {number} number - the version.
+ * @returns {Promise<void>} resolves when it ended, the page was left or another report already follows the job.
+ */
+function follow(ctx, job, number) {
+  return reportOnce(job.id, () => report(ctx, job, number));
+}
+
 /**
  * After a reload, follow again the exports of the data of a version of the type still in the queue, so the message
  * that tells where the files went still comes.

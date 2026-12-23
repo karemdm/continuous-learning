@@ -37,7 +37,7 @@ export function createPathPicker({ input, id, mode = "folder", create = false, n
   s.drives = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.browse.drives"), onclick: () => load(s, "", true) });
   s.list = el("ul", { class: "picker-entries", role: "list", "aria-labelledby": `${id}-where` });
   s.note = el("p", { class: "muted", role: "status" });
-  s.use = el("button", { type: "button", class: "btn btn-sm", text: t("ui.browse.use_folder"), onclick: () => choose(s, s.data.path) });
+  s.use = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.browse.use_folder"), onclick: () => choose(s, s.data.path) });
   s.make = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: `${id}-new`, "aria-expanded": "false", "aria-controls": `${id}-new-form`, hidden: !create, onclick: () => openNewFolder(s) }, icon("plus"), el("span", { text: t("ui.browse.new_folder") }));
   s.form = newFolderForm(s);
   s.panel = el("div", { class: "picker-panel", id: `${id}-panel`, hidden: true }, el("div", { class: "picker-bar" }, s.up, s.home, s.drives, s.make, s.use), s.form, s.where, s.note, s.list);
@@ -67,7 +67,7 @@ function newFolderForm(s) {
   s.name = el("input", { class: "input", id: `${s.id}-new-name`, type: "text", autocomplete: "off", spellcheck: "false", maxlength: "255", "aria-describedby": `${s.id}-new-error` });
   s.nameError = el("p", { class: "field-error", id: `${s.id}-new-error`, role: "alert" });
   s.name.addEventListener("keydown", (event) => newFolderKey(s, event));
-  const create = el("button", { type: "button", class: "btn btn-sm", text: t("ui.browse.create"), onclick: () => makeFolder(s) });
+  const create = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.browse.create"), onclick: () => makeFolder(s) });
   const cancel = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.browse.cancel"), onclick: () => closeNewFolder(s, true) });
   return el("div", { class: "picker-new", id: `${s.id}-new-form`, hidden: true }, el("label", { class: "field-label", for: s.name.id, text: t("ui.browse.new_name") }), el("div", { class: "input-row" }, s.name, create, cancel), s.nameError);
 }

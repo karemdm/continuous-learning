@@ -22,6 +22,7 @@ const MEDIUM_ANSWERS = 30;  // then answers read every second: the first half mi
 
 /** The poller of each job followed now, by job id: a page asks the server once per answer, however many listen. */
 const followed = new Map();
+const reporting = new Set();
 
 /**
  * Wait, unless the signal is aborted first.
@@ -219,5 +220,24 @@ export async function findActiveJob(projectId, matches) {
     return jobs.find((job) => !FINISHED_STATES.includes(job.state) && matches(job)) ?? null;
   } catch (error) {
     return null;
+  }
+}
+
+/**
+ * Run the report of a job (the messages that say how it ends) unless one is already running for it: a page made
+ * again while the job runs (another tab and back) does not say everything twice.
+ * @param {string} jobId - the job id.
+ * @param {Function} report - starts the report; it gives a promise that resolves when the report ends.
+ * @returns {Promise<*>} what the report gave, or undefined when one was already running.
+ */
+export async function reportOnce(jobId, report) {
+  if (reporting.has(jobId)) {
+    return undefined;
+  }
+  reporting.add(jobId);
+  try {
+    return await report();
+  } finally {
+    reporting.delete(jobId);
   }
 }

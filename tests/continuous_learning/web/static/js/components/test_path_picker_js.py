@@ -59,6 +59,19 @@ def test_browse_lists_the_typed_folder_the_field_follows_it_and_use_this_folder_
 
 
 @needs_node
+def test_the_action_buttons_of_the_picker_use_the_styled_button_classes():
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const buttons = [...picker.panel.querySelectorAll("button")].filter((b) => ["ui.browse.use_folder", "ui.browse.create"].includes(b.textContent));
+        return buttons.map((b) => b.className);
+        """,
+    )
+    assert shown == ["btn btn-secondary btn-sm"] * 2
+
+
+@needs_node
 def test_in_a_file_mode_the_picker_starts_at_the_folder_of_the_typed_file_and_a_click_on_a_file_chooses_it():
     shown = dom_run(
         MODULE,
