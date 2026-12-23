@@ -254,3 +254,25 @@ def test_leaving_the_screen_stops_the_wait_for_the_embed_job_and_does_not_read_t
         """,
     )
     assert shown == {"reloads": 0, "later": 0}
+
+
+@needs_node
+def test_a_queued_embed_job_says_it_waits_and_never_says_done():
+    shown = dom_run(
+        MODULE,
+        FETCH
+        + """
+        stubJobs(null, { id: "j2", state: "queued", progress: { done: 0, total: 0 } });
+        const region = document.createElement("div");
+        region.id = "toasts";
+        document.body.append(region);
+        const controller = new AbortController();
+        const run = mod.runEmbed("p1", controller.signal);
+        for (let n = 0; n < 4; n += 1) await tick();
+        controller.abort();
+        await run;
+        const toast = document.querySelector(".toast");
+        return { text: toast.querySelector(".toast-message").textContent, word: toast.querySelectorAll(".toast-kind").length };
+        """,
+    )
+    assert shown == {"text": "ui.curation.embed_queued", "word": 0}

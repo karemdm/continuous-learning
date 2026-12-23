@@ -62,7 +62,7 @@ export async function runHealth(s, hooks) {
   }
   try {
     const job = await startHealth(s.project.id);
-    showToast(t("ui.curation.health_started"), { kind: "ok" });
+    showToast(t("ui.curation.health_started"));
     return await follow(s, job, hooks);
   } catch (error) {
     if (!(error instanceof ApiError)) {
