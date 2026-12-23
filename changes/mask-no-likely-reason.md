@@ -1,0 +1,1 @@
+- The mask review bar says why no suggestion can be Likely yet and what would help, as the box review does.
