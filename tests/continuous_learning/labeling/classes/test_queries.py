@@ -28,6 +28,7 @@ from continuous_learning.labeling.classes.records import LabelFile, LabelRecord
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.classes.summaries import LabelCounts
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects.annotation_types import TypeFacts
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
@@ -258,7 +259,33 @@ def test_counts_filters_and_support_are_per_type(labels, two_types):
     assert list(labels.support(pid, annotation_type="detection")) == [ids[3]]
     assert labels.count_class(pid, "c004", "detection") == 1 and labels.count_class(pid, "c004") == 0
     assert labels.count_labeled(pid, "detection") == 1 and labels.count_labeled(pid, "classification") == 3
-    assert labels.count_settled(pid, "detection") == 1 and labels.count_settled(pid, "classification") == 3
+    assert (
+        labels.type_facts(pid, "detection").labeled == 1
+        and labels.type_facts(pid, "classification").labeled == 3
+    )
+
+
+def test_the_facts_of_a_type_follow_every_write_after_they_were_kept(labels, two_types):
+    pid, ids = two_types
+    assert labels.type_facts(pid, "classification") == TypeFacts(0, 0, False)
+    labels.bulk_set(pid, ids[:2], "c001")  # the facts above are kept; the writes must not leave them stale
+    assert labels.type_facts(pid, "classification") == TypeFacts(2, 0, True)
+    assert labels.type_facts(pid, "classification") == TypeFacts(2, 0, True)
+    labels.clear(pid, ids[0], 1)
+    assert labels.type_facts(pid, "classification").labeled == 1
+    assert labels.type_facts(pid, "detection") == TypeFacts(0, 0, False)
+
+
+def test_the_facts_count_the_images_the_project_lists_but_a_label_in_the_trash_still_uses_the_type(
+    labels, images, two_types
+):
+    pid, ids = two_types
+    labels.bulk_set(pid, ids[:3], "c001")
+    assert labels.type_facts(pid, "classification") == TypeFacts(3, 0, True)
+    images.exclusions.exclude(pid, ids[:3])  # the facts above are kept; the images they cover changed
+    assert labels.type_facts(pid, "classification") == TypeFacts(0, 0, True)
+    images.exclusions.restore(pid, ids[:1])
+    assert labels.type_facts(pid, "classification") == TypeFacts(1, 0, True)
 
 
 def test_discard_removes_the_file_of_every_type(labels, images, two_types):

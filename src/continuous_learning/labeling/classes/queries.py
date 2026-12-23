@@ -50,6 +50,7 @@ from continuous_learning.labeling.classes.summaries import (
     reference_summary,
     role_of,
 )
+from continuous_learning.projects.annotation_types import TypeFacts
 from continuous_learning.projects.image_order import ImageOrder, order_images
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import CLASSIFICATION, require_type
@@ -674,47 +675,43 @@ class LabelQueries(BoxLabels):
         """
         return sum(1 for entry in self._active_entries(project_id, annotation_type).values() if entry.started)
 
-    def count_settled(self, project_id: str, annotation_type: str) -> int:
-        """Count the images labeled in an annotation type by the rule of the Label area (``summary``).
+    def type_facts(self, project_id: str, annotation_type: str) -> TypeFacts:
+        """Count what an annotation type holds in one pass: labeled, kept to measure and whether it is in use.
+
+        The answer is kept with the index until a label is written or the images of the project change.
 
         Args:
             project_id: the project id.
             annotation_type: the annotation type.
 
         Returns:
-            The images with a class or marked complete and no suggestion waiting for an answer; an image with
-            only a class marked absent is in progress, not labeled.
+            The images labeled by the rule of the Label area (``summary``), the images kept to measure, and
+            whether any image of the project, in the trash too (its labels come back with it), holds a label,
+            a reference or a suggestion.
 
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
-        entries = self._active_entries(project_id, annotation_type).values()
-        return sum(1 for entry in entries if entry.labeled and not is_pending(entry))
-
-    def type_in_use(self, project_id: str, annotation_type: str) -> bool:
-        """Tell whether an annotation type holds work: a label, a reference or a suggestion on any image.
-
-        Images in the trash count too, since their labels come back with them.
-
-        Args:
-            project_id: the project id.
-            annotation_type: the annotation type.
-
-        Returns:
-            True when one image of the project has a label, a reference or a suggestion in the type.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            TypeNotFound: if the project does not have the annotation type.
-        """
         require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.active(project_id)
+        key = ("facts", annotation_type)
         with self.projects.lock(project_id):
-            found = self._index(project_id, annotation_type).entries.values()
-            return any(
-                entry.started or entry.reference is not None or entry.suggested is not None for entry in found
-            )
+            index = self._index(project_id, annotation_type)
+            kept = index.summaries.get(key)
+            if kept is not None and kept[0] is known:
+                return cast(TypeFacts, kept[1])
+            labeled = references = 0
+            used = False
+            for image_id, entry in index.entries.items():
+                used = used or entry.started or entry.reference is not None or entry.suggested is not None
+                if image_id in known:
+                    labeled += entry.labeled and not is_pending(entry)
+                    references += role_of(entry) == ROLE_REFERENCE
+            facts = TypeFacts(labeled, references, used)
+            index.summaries[key] = (known, facts)
+            return facts
 
     def count_for(self, project_id: str, image_ids: Collection[str]) -> LabelCounts:
         """Count the labels, references and suggestions of some images (what deleting them would delete).
