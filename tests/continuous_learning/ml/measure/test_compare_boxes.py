@@ -4,6 +4,7 @@ import pytest
 
 from continuous_learning.core.errors_ml import ModelsNotComparable
 from continuous_learning.ml.detection.box_matching import ImageBoxes, Reference
+from continuous_learning.ml.measure import compare as cmp
 from continuous_learning.ml.measure import compare_boxes as cb
 
 RIGHT = [0.0, 0.0, 10.0, 10.0]
@@ -52,12 +53,12 @@ def test_the_golden_pair_gives_the_known_difference_and_better():
     assert result is not None
     assert result["a"]["map50"] == pytest.approx(51 / 101, abs=1e-4) and result["b"]["map50"] == 1.0
     assert result["difference"]["value"] == pytest.approx(1 - 51 / 101, abs=1e-4)
-    assert result["difference"]["low"] > 0 and result["verdict"] == cb.BETTER
-    assert result["discordant"] == {"b_only": 20, "a_only": 0, "floor": cb.DISCORDANT_FLOOR}
+    assert result["difference"]["low"] > 0 and result["verdict"] == cmp.BETTER
+    assert result["discordant"] == {"b_only": 20, "a_only": 0, "floor": cmp.DISCORDANT_FLOOR}
     assert result["recall"]["difference"]["value"] == 0.5 and not result["blocked"]
     assert result["n"] == {"images": 40, "instances": 40} and result["groups"] == 40
     assert result["subset"] == {"total": 40, "used": 40, "cap": 300}
-    assert result["primary"] == "map50" and result["classes"][0]["verdict"] == cb.BETTER
+    assert result["primary"] == "map50" and result["classes"][0]["verdict"] == cmp.BETTER
     assert not result["approximate"] and result["small_sample"] and not result["groups_computed"]
 
 
@@ -95,7 +96,7 @@ def test_a_better_ranking_without_more_boxes_found_is_held_back():
     second = {f"i{n:03d}": boxes(("cat", RIGHT, 0.9), ("cat", WRONG, 0.5)) for n in range(40)}
     result = cb.compare_boxes(side(1, first), side(2, second), references(40), False)
     assert result is not None and result["difference"]["low"] > 0
-    assert result["verdict"] == cb.NO_CLEAR_DIFFERENCE and result["blocked"]
+    assert result["verdict"] == cmp.NO_CLEAR_DIFFERENCE and result["blocked"]
     assert result["discordant"]["b_only"] == 0
 
 

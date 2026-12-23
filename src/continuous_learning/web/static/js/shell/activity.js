@@ -25,7 +25,6 @@ const MAX_LIVE = 5;
 const MAX_ENDED = 3;
 /** The states of a job that is not finished. */
 export const ACTIVE = ["queued", "running"];
-const MAX_ROWS = 30;
 /** The chips of the list and the states each one keeps. */
 export const FILTERS = { all: null, active: ACTIVE, done: ["done"], failed: ["failed", "cancelled"], versions: [] };
 /** The text of each chip. */

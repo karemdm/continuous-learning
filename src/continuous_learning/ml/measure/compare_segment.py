@@ -53,13 +53,18 @@ from continuous_learning.ml.measure.boxes import (
     counts_at,
     resampled_ap,
 )
-from continuous_learning.ml.measure.compare import NOT_ENOUGH_DATA, WORSE, examples_of, verdict_of
+from continuous_learning.ml.measure.compare import (
+    DISCORDANT_FLOOR,
+    NOT_ENOUGH_DATA,
+    WORSE,
+    examples_of,
+    guarded,
+    verdict_of,
+)
 from continuous_learning.ml.measure.compare_boxes import (
     APPROXIMATE_BELOW,
-    DISCORDANT_FLOOR,
     Found,
     found_boxes,
-    guarded,
     paired,
     point_ap,
     recall_of,
