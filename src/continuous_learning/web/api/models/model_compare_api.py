@@ -3,6 +3,7 @@
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response, status
+from pydantic import BaseModel, ConfigDict
 
 from continuous_learning.core.job import Job
 from continuous_learning.data.groups import load_groups
@@ -18,9 +19,31 @@ from continuous_learning.ml.measure.compare_segment import compare_segment
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, SchedulerDep
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
-from continuous_learning.web.api.system.jobs_api import job_out
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
+
+
+class CompareOut(BaseModel):
+    """Answer of ``GET .../models/compare``: two versions compared on the reference images both answered.
+
+    ``n`` counts the images, or for boxes ``{images, instances}``. The keys besides these depend on the type
+    (``ml/measure/compare.py`` and the modules next to it).
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    a: dict[str, Any]
+    b: dict[str, Any]
+    primary: str
+    n: int | dict[str, int]
+    verdict: str
+
+
+class CompareJobOut(BaseModel):
+    """Answer of ``GET .../models/compare`` (202) while the comparison of boxes runs."""
+
+    job: JobOut
 
 
 @router.get(TYPE_PATH + "/models/compare")
@@ -33,7 +56,7 @@ def compare(
     response: Response,
     a: Annotated[int, Query(ge=1)],
     b: Annotated[int, Query(ge=1)],
-) -> dict[str, Any]:
+) -> CompareOut | CompareJobOut:
     """Compare two versions on the reference images both answered: is B better than A?
 
     Classification, the anomaly type and segmentation are answered at once. Boxes are answered from the cache
@@ -70,25 +93,21 @@ def compare(
         answer = compare_boxes_answer(labels, scheduler, project_id, annotation_type, a, b, groups)
         if isinstance(answer, Job):
             response.status_code = status.HTTP_202_ACCEPTED
-            return {"job": job_out(answer).model_dump()}
-        return answer
+            return CompareJobOut(job=job_out(answer))
+        return CompareOut.model_validate(answer)
     entries = open_entries(labels, project_id, annotation_type)
     if annotation_type in SHAPE_TYPES:
-        return compare_segment(
-            labels,
-            images.load(project_id),
-            project_id,
-            annotation_type,
-            a,
-            b,
-            entries,
-            groups,
-            found is not None,
+        known = images.load(project_id)
+        answer = compare_segment(
+            labels, known, project_id, annotation_type, a, b, entries, groups, found is not None
         )
+        return CompareOut.model_validate(answer)
     if annotation_type == ANOMALY:
         normal = normal_class(images.projects.get(project_id), annotation_type)
         parts = measured_parts(project_dir, annotation_type, [a, b], entries, images.load(project_id), groups)
-        return compare_anomaly(project_dir, annotation_type, a, b, entries, parts, normal, groups)
+        return CompareOut.model_validate(
+            compare_anomaly(project_dir, annotation_type, a, b, entries, parts, normal, groups)
+        )
     if is_multi_pair(project_dir, annotation_type, a, b):
-        return compare_multi(project_dir, annotation_type, a, b, entries, groups)
-    return compare_versions(project_dir, annotation_type, a, b, entries, groups)
+        return CompareOut.model_validate(compare_multi(project_dir, annotation_type, a, b, entries, groups))
+    return CompareOut.model_validate(compare_versions(project_dir, annotation_type, a, b, entries, groups))
