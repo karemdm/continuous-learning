@@ -1,7 +1,7 @@
 import pytest
 
 from continuous_learning.cli import build_parser
-from continuous_learning.cli_api.export_cmd import export_project, export_text
+from continuous_learning.cli_api.export_cmd import export_project, export_text, run
 
 
 def test_help_names_the_options(capsys):
@@ -72,3 +72,19 @@ def test_the_end_of_an_export_says_how_many_images_kept_to_measure_it_left_out()
     assert export_text(job).splitlines()[1].startswith("84 labeled images kept to measure were left out")
     job["result"]["counts"]["kept_to_measure_left_out"] = 1
     assert export_text(job).splitlines()[1].startswith("1 labeled image kept to measure was left out")
+
+
+@pytest.mark.parametrize(
+    ("options", "needs"),
+    [
+        (["--task", "2"], "--task needs --results"),
+        (["--tag", "cat"], "--tag needs --results"),
+        (["--output", "instance"], "--output needs --training-set"),
+    ],
+)
+def test_an_option_of_another_kind_of_export_is_refused_with_the_exit_code_of_a_wrong_option(
+    tmp_path, capsys, options, needs
+):
+    args = build_parser().parse_args(["export", "--project", "p1", *options, str(tmp_path / "out")])
+    assert run(args) == 2
+    assert needs in capsys.readouterr().err
