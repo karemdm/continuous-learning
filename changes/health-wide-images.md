@@ -1,0 +1,1 @@
+- Curation health measures a 16-bit, 32-bit, float or transparent image as the app shows it, so a sensor picture is no longer flagged as a white, flat and blurry frame; images measured before are measured again once.

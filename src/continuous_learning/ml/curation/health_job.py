@@ -1,8 +1,8 @@
 """The health job: measure the images of a project that have no health measures yet (one decode each).
 
 It runs in the light lane of the queue, saves its progress every ``SAVE_EVERY`` images (a cancelled or
-interrupted run keeps what it measured) and skips every image that already has measures, so a rerun only
-reads the new ones.
+interrupted run keeps what it measured) and skips every image that already has measures by the current rule,
+so a rerun only reads the new ones (and, once, the ones measured by an older rule).
 """
 
 from functools import partial
@@ -12,14 +12,14 @@ from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.scheduler import LIGHT, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
-from continuous_learning.ml.curation.health import measure_image, read_health, write_health
+from continuous_learning.ml.curation.health import is_current, measure_image, read_health, write_health
 
 HEALTH_JOB = "curation_health"
 SAVE_EVERY = 50
 
 
 def run_health(images: Images, project_id: str, context: JobContext) -> JsonObject:
-    """Measure the images that have no measures yet.
+    """Measure the images that have no measures yet, or measures by an older rule.
 
     Args:
         images: the image store.
@@ -32,7 +32,7 @@ def run_health(images: Images, project_id: str, context: JobContext) -> JsonObje
     folder = images.projects.path_of(project_id)
     measures = read_health(folder)
     records = images.load(project_id)
-    todo = [item for item in records if item not in measures]
+    todo = [item for item in records if item not in measures or not is_current(measures[item])]
     done = 0
     cancelled = False
     for number, image_id in enumerate(todo, start=1):

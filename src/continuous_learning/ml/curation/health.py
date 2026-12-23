@@ -1,7 +1,9 @@
 """Image health: what one decode of each image says about it (Pillow and NumPy, no model, no network).
 
 For each image of a project the health job measures, from a copy reduced to at most ``SIDE`` pixels on its
-long side (so no number depends on the resolution):
+long side (so no number depends on the resolution) and seen as the app shows it (``data/media/display.py``: a
+16-bit, 32-bit or float picture scaled to 8 bits by the range of its pixels, a transparent one laid on the
+grey background), so a 12-bit sensor picture is not read as a white frame:
 
 - ``readable``: the file decodes (a truncated or broken file does not);
 - ``intact``: the bytes still hash to the image id (the id is the start of their SHA-256), so a changed file
@@ -11,7 +13,8 @@ long side (so no number depends on the resolution):
   ``sharpness`` (variance of the Laplacian of the grey, on a 0 to 255 scale).
 
 The results are kept in ``<project>/curation/health.json`` by image id, so a rerun measures only the new
-images (an image is named by its content, so its numbers never go stale). Nothing is decided here: the
+images (an image is named by its content, so its numbers never go stale) and the ones measured by an older
+rule (``MEASURE_VERSION``). Nothing is decided here: the
 filters of ``find_issues`` take thresholds that the person moves, with a conservative default, and no image
 is ever excluded by itself.
 """
@@ -27,12 +30,14 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
+from continuous_learning.data.media.display import flatten, to_eight_bits
 
 FORMAT_VERSION = 1
 HEALTH_FILE = Path("curation") / "health.json"
 SIDE = 512
 ID_LENGTH = 16
 CHUNK = 1 << 20
+MEASURE_VERSION = 2  # 2: a wide or transparent picture is measured as it is shown
 
 TINY = "tiny"
 ODD_SHAPE = "odd_shape"
@@ -109,7 +114,7 @@ def measure_image(path: Path, image_id: str) -> JsonObject:
 
     Returns:
         ``readable``, ``intact``, and (for a readable image) ``width``, ``height``, ``aspect``,
-        ``brightness``, ``contrast`` and ``sharpness``.
+        ``brightness``, ``contrast``, ``sharpness`` and ``version`` (``MEASURE_VERSION``).
     """
     try:
         intact = file_matches_id(path, image_id)
@@ -120,7 +125,7 @@ def measure_image(path: Path, image_id: str) -> JsonObject:
             warnings.simplefilter("ignore", Image.DecompressionBombWarning)
             with Image.open(path) as image:
                 image.draft("L", (SIDE, SIDE))
-                shown = ImageOps.exif_transpose(image)
+                shown = flatten(to_eight_bits(ImageOps.exif_transpose(image)))
                 width, height = shown.size
                 small = shown.convert("L")
                 small.thumbnail((SIDE, SIDE))
@@ -137,7 +142,20 @@ def measure_image(path: Path, image_id: str) -> JsonObject:
         "brightness": round(float(grey.mean()) / 255.0, 4),
         "contrast": round(float(grey.std()) / 255.0, 4),
         "sharpness": round(laplacian_variance(grey), 2),
+        "version": MEASURE_VERSION,
     }
+
+
+def is_current(measure: JsonObject) -> bool:
+    """Tell whether the measures of an image follow the rule of this version (no need to measure it again).
+
+    Args:
+        measure: its measures (``measure_image``).
+
+    Returns:
+        False for a readable image measured by an older rule; True otherwise (an unreadable file stays so).
+    """
+    return not measure.get("readable") or measure.get("version") == MEASURE_VERSION
 
 
 def read_health(project_dir: Path) -> dict[str, JsonObject]:
