@@ -12,7 +12,6 @@ import hashlib
 import json
 import os
 import zipfile
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -35,18 +34,13 @@ from continuous_learning.archive.media import (
 )
 from continuous_learning.archive.scrub import Scrubber
 from continuous_learning.core.errors_archive import ArchiveExists
+from continuous_learning.core.job_entry import Cancelled, Progress
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.versions.models import MODELS_FOLDER
 from continuous_learning.projects.projects import Projects
 
 PART_SUFFIX = ".part"
-
-# (done, total) after each file
-Progress = Callable[[int, int], None]
-
-# True when the export should stop (checked before each file)
-Cancelled = Callable[[], bool]
 
 
 @dataclass(frozen=True)

@@ -31,9 +31,10 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.disk_space import require_free_space
-from continuous_learning.core.download import Cancelled, DownloadCancelled, Progress, stream_download
+from continuous_learning.core.download import DownloadCancelled, stream_download
 from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
 from continuous_learning.core.errors_ml import WeightsConsentRequired
+from continuous_learning.core.job_entry import Cancelled, Progress
 from continuous_learning.core.storage import replace_file
 from continuous_learning.ml.catalog.code import code_folder, code_ready
 from continuous_learning.ml.catalog.component_types import Component, Variant

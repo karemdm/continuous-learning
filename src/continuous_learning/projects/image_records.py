@@ -85,14 +85,6 @@ def checked_name(file_id: str, extension: str) -> tuple[str, str]:
     return file_id, extension
 
 
-# (done, total) after each file
-Progress = Callable[[int, int], None]
-
-
-# True when the import should stop (checked before each file)
-Cancelled = Callable[[], bool]
-
-
 # Called with the report of an import while the project is still marked busy (the registration in a task).
 Finished = Callable[["ImportReport"], None]
 
