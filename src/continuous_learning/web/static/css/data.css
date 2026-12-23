@@ -279,7 +279,7 @@
 @media (max-width: 767px) {
   .selection-bar { inset-block-end: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px) + var(--space-2)); }  /* above the bottom bar */
   .selection-count { flex-basis: 100%; }
-  .library-count { margin-inline-start: 0; }
+  #select-all, .library-count { margin-inline-start: 0; }  /* the row wraps: both start at the left edge, none floats right */
 }
 /* on a phone the segments, "Review in Label" and the size join the panel too: the toolbar is the search and one row */
 @media (max-width: 767px) {
