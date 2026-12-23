@@ -486,3 +486,21 @@ def test_only_a_type_of_objects_has_the_boxes_learn_again_row_in_the_side_card()
         """,
     )
     assert rows[0] == 0 and rows[1] >= 1  # the classification card has no row of the boxes
+
+
+@needs_node
+def test_a_fine_tuning_of_boxes_names_the_classes_below_its_minimum_it_will_not_train():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const det = { ...family("det-ft", "finetune", "detection"), needs: { min_per_class: 30 } };
+        const said = async (per_class) => {
+          const { side } = await panelOf({ type: "detection", unit: "boxes", families: [det], per_class });
+          const line = [...side.querySelectorAll("p")].find((item) => item.textContent === "ui.models.train.below_minimum");
+          return line ? !line.hidden : false;
+        };
+        return [await said({ c1: 40, c2: 5 }), await said({ c1: 40, c2: 30 })];
+        """,
+    )
+    assert shown == [True, False]

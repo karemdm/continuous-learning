@@ -148,6 +148,7 @@ function buildElements(s) {
   s.examples = el("div", { class: "side-block" });
   s.reference = el("p", { class: "muted" });
   s.leftOut = el("p", { class: "muted", hidden: true });
+  s.minimum = el("p", { class: "muted", hidden: true });
   s.goal = createGoalLine(project, { className: "train-goal" });  // a quiet note, never a block on Start
   s.goal.refresh();
   s.likely = createLikelyNote(project.id, project.type);  // the Likely level chosen in Evaluate for the next round
@@ -163,7 +164,7 @@ function buildElements(s) {
   // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
   s.boxAuto = isObjectType(project.type) ? createAutoLearnRow({ base: typePath(project.id, project.type), signal: s.signal, onSaved: () => ctx.reload(), onOpenVersions: (number) => ctx.openVersion(number), onLearnOnce: () => train(s, false), images: true }) : null;  // the other types have the row of their own card
   s.pace = el("p", { class: "muted field-help", id: "train-pace", hidden: true });
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.likely.element, s.goal.element, s.pace, s.consent, s.memoryHost, s.boxAuto?.element, el("div", { class: "side-actions" }, s.working, s.start, s.learn.button, s.error));
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.minimum, s.likely.element, s.goal.element, s.pace, s.consent, s.memoryHost, s.boxAuto?.element, el("div", { class: "side-actions" }, s.working, s.start, s.learn.button, s.error));
   s.run = el("section", { class: "train-run", "aria-live": "polite" });
   s.layout = el("div", { class: "train-layout" }, s.picker.element, side);
   s.element = el("div", { class: "train" }, s.layout, s.run);
@@ -316,6 +317,23 @@ function referenceText(s, state, ref) {
 }
 
 /**
+ * Count the objects a family learns from and name the classes it leaves out: a family that asks for a minimum of
+ * objects per class trains only the classes that reach it.
+ * @param {Object} s - the state of the panel (`minimum` is the line that names the classes left out).
+ * @param {Object|null} family - the family chosen (`needs.min_per_class`), or null for a type that names no minimum.
+ * @param {Object} perClass - the objects of each class id.
+ * @param {number} total - every object of every class.
+ * @returns {number} the objects of the classes that train.
+ */
+function paintMinimum(s, family, perClass, total) {
+  const needed = family?.needs?.min_per_class ?? 1;
+  const below = needed > 1 && fine(s) ? Object.entries(perClass).filter(([, count]) => count > 0 && count < needed) : [];
+  s.minimum.hidden = below.length === 0;
+  s.minimum.textContent = below.length === 0 ? "" : t("ui.models.train.below_minimum", { count: below.length, shown: formatNumber(below.length), minimum: formatNumber(needed) });
+  return total - below.reduce((sum, [, count]) => sum + count, 0);
+}
+
+/**
  * Draw the side column and the run card.
  * @param {Object} s - the state of the panel.
  */
@@ -353,7 +371,8 @@ function paint(s) {
   learn.button.hidden = fine(s);
   start.disabled = blocked || total === 0;  // nothing to learn from: no weights question, the card says why
   start.title = total === 0 ? noExamples(s, words) : "";
-  start.querySelector("span").textContent = startText(s, family, words, total);
+  const trained = paintMinimum(s, state.unit === BOXES_UNIT ? family : null, state.per_class, total);  // masks name no minimum here
+  start.querySelector("span").textContent = startText(s, family, words, trained);
   drawPace(s, boxes ? state.support : total);
   s.boxAuto?.update(boxes && fine(s) ? state.auto ?? null : null);
   s.boxAuto?.refreshTexts();

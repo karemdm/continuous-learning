@@ -3320,6 +3320,8 @@
   "ui.models.train.again_images.other": "{count} images labeled since m{model}.",
   "ui.models.train.start_boxes.one": "Learn from {shown} box",
   "ui.models.train.start_boxes.other": "Learn from {shown} boxes",
+  "ui.models.train.below_minimum.one": "{shown} class has fewer than {minimum} boxes and is not trained. Draw more boxes of it, or learn with a family that needs fewer.",
+  "ui.models.train.below_minimum.other": "{shown} classes have fewer than {minimum} boxes and are not trained. Draw more boxes of them, or learn with a family that needs fewer.",
   "ui.models.train.again_none_images": "No images labeled since m{model}.",
   "ui.models.boxrun.steps": "Steps of the training",
   "ui.models.boxrun.step.reading": "Reading the images",
