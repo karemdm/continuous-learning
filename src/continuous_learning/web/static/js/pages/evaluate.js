@@ -71,8 +71,7 @@ function drawNoReference(project, labeled) {
     { class: "empty evaluate-empty", "aria-labelledby": "evaluate-empty-title" },
     el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("tag")),
     el("h2", { id: "evaluate-empty-title", text: t("ui.evaluate.empty.title") }),
-    el("p", { text: t(boxes ? "ui.evaluate.empty.text_boxes" : "ui.evaluate.empty.text") }),
-    el("p", { class: "muted", text: t("ui.evaluate.empty.ways") }),
+    el("p", { text: `${t("ui.evaluate.empty.text")} ${t("ui.evaluate.empty.ways")}` }),
     el(
       "div",
       { class: "empty-actions" },

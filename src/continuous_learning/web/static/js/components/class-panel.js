@@ -162,15 +162,15 @@ function clearNameError(s) {
 }
 
 /**
- * Show the colour that the next class will get on its button: the swatch alone until one is chosen.
+ * Show the colour that the next class will get on its button as a swatch alone (the field label names it); the
+ * name of the button says the colour once one is chosen.
  * @param {Object} s - the state of the panel.
  */
 function paintColorButton(s) {
   const label = s.pendingColor === null ? t("ui.class.color_label") : t("ui.class.color_button", { color: s.pendingColor });
-  s.colorButton.replaceChildren(
-    el("span", { class: s.pendingColor === null ? "class-swatch class-swatch-auto" : "class-swatch", style: `--c: ${s.pendingColor ?? "transparent"}`, "aria-hidden": "true" }),
-    el("span", { text: label }),
-  );
+  s.colorButton.setAttribute("aria-label", label);  // the swatch alone: the field label above already says Color
+  s.colorButton.title = label;
+  s.colorButton.replaceChildren(el("span", { class: s.pendingColor === null ? "class-swatch class-swatch-auto" : "class-swatch", style: `--c: ${s.pendingColor ?? "transparent"}`, "aria-hidden": "true" }));
 }
 
 /**

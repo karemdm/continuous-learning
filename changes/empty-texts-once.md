@@ -1,0 +1,1 @@
+- Evaluate with no images kept to measure says why and the two ways in one paragraph, the Overview of a project without description shows only its types, and the colour button of a new class shows the swatch alone under its Color label.

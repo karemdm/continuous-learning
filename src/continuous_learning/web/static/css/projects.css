@@ -417,7 +417,7 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 .class-add .field .field-label { margin-block: 0 var(--space-1); }
 .class-add .field-error { white-space: normal; overflow-wrap: break-word; }
 .class-add-name { flex: 1 1 14rem; max-inline-size: 22rem; min-inline-size: 0; }
-.class-color-pick { justify-content: flex-start; }
+.class-color-pick { inline-size: var(--control-md); padding: 0; justify-content: center; }
 .class-table { border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
 .class-list-head { display: grid; grid-template-columns: 20px 28px minmax(0, 1fr) 5rem 7.5rem; align-items: center; gap: var(--space-2); padding-inline: var(--space-2); min-block-size: 28px; background: var(--surface-2); color: var(--text-2); font-size: var(--text-sm); font-weight: var(--weight-medium); border-block-end: 1px solid var(--border); }
 .class-list-head-name { grid-column: 3; }

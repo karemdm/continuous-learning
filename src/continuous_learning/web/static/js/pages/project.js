@@ -39,7 +39,7 @@ function fillHeader(root, project, section) {
     q("#project-title").textContent = t("area.settings");  // the breadcrumb names the project
   } else {
     q("#project-title").textContent = project.name;
-    q("#project-context").textContent = [project.description || t("ui.project.no_description"), types].join(" · ");
+    q("#project-context").textContent = [project.description, types].filter(Boolean).join(" · ");  // no placeholder for a missing description
   }
   q("#project-context").hidden = section === "settings";
   q("#project-facts").replaceChildren(
