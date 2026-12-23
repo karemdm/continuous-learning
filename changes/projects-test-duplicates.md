@@ -1,0 +1,1 @@
+- Internal: the test of the Projects list sorting no longer repeats four cases.

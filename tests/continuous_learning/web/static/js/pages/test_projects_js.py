@@ -41,10 +41,6 @@ def test_the_search_finds_a_project_by_its_id_and_the_type_chips_count_and_keep_
     oldest: ids(visibleProjects(all, "", "updated", "", false)),
     zToA: ids(visibleProjects(all, "", "name", "", true)),
     byType: ids(visibleProjects(all, "", "type")),
-    newest: ids(visibleProjects(all, "", "updated")),
-    oldest: ids(visibleProjects(all, "", "updated", "", false)),
-    zToA: ids(visibleProjects(all, "", "name", "", true)),
-    byType: ids(visibleProjects(all, "", "type")),
     both: ids(visibleProjects(all, "boa", "name", "segmentation")),
   };
 })()"""  # noqa: E501 (JavaScript lines)
