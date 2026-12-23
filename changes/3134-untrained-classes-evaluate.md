@@ -1,1 +1,0 @@
-- Evaluate of boxes: a class the version did not train (too few boxes for the family) says Not trained in the per-class table instead of showing a zero AP50 and recall.

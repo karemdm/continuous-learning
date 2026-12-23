@@ -1,1 +1,0 @@
-- CLI versions: a version of a set with several classes per image is listed with its macro-F1 instead of failing with a traceback.

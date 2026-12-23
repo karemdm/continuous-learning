@@ -1,1 +1,0 @@
-- Train of boxes: when the family asks for a minimum of boxes per class, the button and the count show the boxes that train, and a line names how many classes are below the minimum and are left out.

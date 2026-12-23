@@ -1,1 +1,0 @@
-- Internal: remove unused constants and test-only helpers, and keep one copy of the guard on a comparison verdict.

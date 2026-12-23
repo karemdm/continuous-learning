@@ -1,1 +1,0 @@
-- Internal: the SegGPT region worker reuses the shared example-region worker instead of a copy of it.

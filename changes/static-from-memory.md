@@ -1,1 +1,1 @@
-- Static files (the modules, styles and icons of the page) are answered from memory and compressed for the text types, so a cold page loads in less than half the time and a third of the bytes.
+- Static files (the modules, styles and icons of the page) are served from memory, and the text ones compressed, so a cold page loads in less than half the time with a third of the bytes.
