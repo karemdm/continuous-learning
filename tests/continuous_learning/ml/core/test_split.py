@@ -52,3 +52,11 @@ def test_a_mixed_group_counts_for_its_most_frequent_class():
     )
     with pytest.raises(ValueError):
         split_support(support, {}, 1.0, 0)
+
+
+def test_a_mixed_group_goes_to_validation_only_when_every_class_in_it_keeps_a_training_image():
+    support = {"i00": "b", "i01": "a", "i02": "a", "i03": "c", "i04": "b"}
+    groups = {"i01": "g", "i03": "g"}  # the group holds a and the only c
+    for seed in range(8):
+        found = split_support(support, groups, 0.3, seed)
+        assert {support[image_id] for image_id in found.train} == {"a", "b", "c"}

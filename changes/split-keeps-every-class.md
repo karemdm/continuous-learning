@@ -1,0 +1,1 @@
+- Fine-tuning keeps an image of every class for training even when a group of near-copies holds several classes.

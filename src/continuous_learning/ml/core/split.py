@@ -5,7 +5,7 @@ images: a near-duplicate group (``data/groups.py``; an image without a group is 
 to one side. The split is stratified: every class with two groups or more sends about ``share`` of its images
 to the validation (at least one group) and keeps at least one image for training; a class with a single group
 stays in training. A group whose images have several classes counts for its most frequent class (ties: the
-smallest class id). The groups of each class are put in an order drawn from ``seed``, so the same examples,
+smallest class id) and goes to the validation only if every class it holds keeps an image for training. The groups of each class are put in an order drawn from ``seed``, so the same examples,
 groups and seed always give the same split, and the seed goes into the model card.
 """
 
@@ -116,6 +116,7 @@ def split_support(support: Mapping[str, str], groups: Mapping[str, str], share: 
         by_class[main_class(ids, support)].append(group_id)
     rng = np.random.default_rng(seed)
     validation_groups: set[str] = set()
+    left = Counter(support.values())  # the images of each class still in training
     for name in sorted(by_class):
         group_ids = by_class[name]
         total = sum(len(members[group_id]) for group_id in group_ids)
@@ -126,8 +127,10 @@ def split_support(support: Mapping[str, str], groups: Mapping[str, str], share: 
         for position in rng.permutation(len(group_ids)):
             group_id = group_ids[int(position)]
             size = len(members[group_id])
-            if taken < target and total - taken - size >= 1:
+            inside = Counter(support[image_id] for image_id in members[group_id])
+            if taken < target and all(left[label] > count for label, count in inside.items()):
                 validation_groups.add(group_id)
+                left.subtract(inside)
                 taken += size
     train = [
         image_id for group_id, ids in members.items() if group_id not in validation_groups for image_id in ids
