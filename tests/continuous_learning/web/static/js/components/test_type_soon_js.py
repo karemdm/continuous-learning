@@ -2,7 +2,7 @@
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node, read_static
+from tests.continuous_learning.web.page_helpers import needs_node
 
 from continuous_learning.web.pages import STATIC_DIR
 
@@ -29,11 +29,7 @@ def test_models_and_evaluate_of_a_type_without_models_show_a_calm_notice_with_li
     assert shown["soon"] == [True, False, False]
 
 
-def test_the_pages_show_the_notice_and_its_words_say_what_already_works():
-    # the whole Models and Evaluate pages and the text files: no runtime equivalent in Node
-    for page in ("models.js", "evaluate.js"):
-        source = read_static("js", "pages", page)
-        assert "if (isTypeSoon(error))" in source and 'drawTypeSoon(shown.id, "' in source
+def test_the_words_of_the_notice_exist_in_both_languages_and_say_what_already_works():
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert {"ui.type_soon.text", "ui.next.open_label", "ui.type_soon.data"} <= set(texts)

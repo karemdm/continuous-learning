@@ -133,6 +133,19 @@ def test_models_and_evaluate_check_the_families_before_they_call_the_models_rout
 
 
 @needs_node
+def test_a_models_route_that_says_the_type_is_not_available_shows_the_calm_notice_and_no_error():
+    found = run("""
+    reply(BASE + "/models", { code: "type_not_available" }, 404);
+    const root = make();
+    mod.showModels(root, () => {});
+    await settle();
+    return [classes(body(root)).includes("empty type-soon-state"),
+      root.querySelector("#models-error").hidden];
+    """)
+    assert found == [True, True]
+
+
+@needs_node
 def test_the_tabs_replace_the_skeleton_and_the_first_tab_replaces_the_address_but_a_click_adds_a_step():
     found = run("""
     const root = make();
