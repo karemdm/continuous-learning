@@ -808,7 +808,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   clearest defects come first and the doubtful ones last. The score itself is never shown; the levels stay words.
 - **Reject in an anomaly type with two classes** (built, Label): with Normal and one defect class, **X** answers
   "It is <the other class>" at once (the button reads "It is Normal" on a Defect suggestion), the toast says
-  "Corrected to Normal." with Undo; a second, quiet button **Send to To label** keeps the plain reject (the image
+  "Corrected to Normal." with Undo; a second, quiet button **Send to “To label”** keeps the plain reject (the image
   goes back to To label with no class) and **Pick another class** is not offered. With more defect classes the
   strip stays as above.
 - **Suggestions of a deleted version** (built, Label): deleting a version removes the suggestions it left on the
