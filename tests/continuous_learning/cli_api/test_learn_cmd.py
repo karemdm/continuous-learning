@@ -2,7 +2,7 @@ import pytest
 
 from continuous_learning.cli import build_parser
 from continuous_learning.cli_api.learn_cmd import start_learn
-from continuous_learning.core.errors_ml import FamilyNotOfType
+from continuous_learning.core.errors_ml import FamilyNotOfType, FamilyNotTrainable
 
 FAMILIES = {
     "classification": [
@@ -104,3 +104,13 @@ def test_the_test_families_are_not_listed_nor_taken_unless_the_server_offers_the
     assert raised.value.params["families"] == "det-finetune-dfine"
     with pytest.raises(FamilyNotOfType):
         run_learn("--type", "detection", "--family", "fake-detect")
+
+
+def test_epochs_go_to_a_training_and_a_round_that_does_not_train_refuses_them():
+    assert run_learn("--type", "detection", "--epochs", "3")[2]["params"] == {"epochs": 3}
+    assert run_learn("--family", "cls-finetune-timm", "--epochs", "2")[2]["params"] == {"epochs": 2}
+    with pytest.raises(FamilyNotTrainable):
+        run_learn("--epochs", "3")
+    for bad in ("0", "x", "-1"):
+        with pytest.raises(SystemExit):
+            build_parser().parse_args(["learn", "--project", "p0001", "--epochs", bad])

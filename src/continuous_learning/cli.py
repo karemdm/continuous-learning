@@ -14,6 +14,7 @@ import uvicorn
 
 from continuous_learning import __version__
 from continuous_learning.cli_api import (
+    archive_cmd,
     export_cmd,
     import_cmd,
     jobs_cmd,
@@ -125,6 +126,7 @@ def build_parser() -> argparse.ArgumentParser:
     notes_cmd.add_parser(commands)
     jobs_cmd.add_parser(commands)
     trash_cmd.add_parser(commands)
+    archive_cmd.add_parser(commands)
     return parser
 
 
@@ -371,6 +373,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return jobs_cmd.run(args)
     if args.command == "trash":
         return trash_cmd.run(args)
+    if args.command == "archive":
+        return archive_cmd.run(args)
     if args.command in ("learn", "measure"):
         return learn_cmd.run(args)
     parser.print_help()

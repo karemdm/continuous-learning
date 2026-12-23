@@ -1,4 +1,4 @@
-"""``continuous-learning import``: images, a folder of classes, boxes or shapes, through the app routes."""
+"""``continuous-learning import``: images, a folder or a CSV of classes, boxes or shapes, through the app."""
 
 import argparse
 import sys
@@ -12,17 +12,19 @@ from continuous_learning.cli_api.transport import Transport
 KINDS = {
     "images": "/images/import-folder",
     "labeled": "/labeled-import/folder",
+    "csv": "/labeled-import/csv",
     "boxes": "/labeled-import/boxes",
     "shapes": "/labeled-import/shapes",
 }
 SHAPE_FORMATS = ("coco", "yolo", "cvat", "masks", "labelme")
 FOLDER_FORMATS = ("yolo", "masks")  # formats whose class names come from a file next to the labels
 NO_NAMES = "No classes.txt or data.yaml was found: the classes are named by their number."
+DELIMITERS = {",": ",", ";": ";", "tab": "\t"}  # what --delimiter says, and what the route reads
 SHAPE_TYPE = "segmentation"  # the route of shapes needs the type: the one segmentation type there is
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Add ``import`` with ``images``, ``labeled``, ``boxes`` and ``shapes``.
+    """Add ``import`` with ``images``, ``labeled``, ``csv``, ``boxes`` and ``shapes``.
 
     Args:
         commands: the sub-parsers of the program.
@@ -36,6 +38,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     helps = {
         "images": "every image of a folder, with no labels",
         "labeled": "a folder whose subfolders are the classes (the classes the preview proposes)",
+        "csv": "the files a CSV lists with their classes (several classes per image joined by ; in a"
+        " multi-label project)",
         "boxes": "boxes from COCO, YOLO, CVAT XML, Pascal VOC or LabelMe (the classes the preview proposes)",
         "shapes": "polygons and masks from COCO, YOLO-seg, CVAT XML, LabelMe or mask PNG files (the classes"
         " the preview proposes)",
@@ -55,6 +59,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         sub.add_argument(
             "--no-wait", action="store_true", help="queue the job and print it, do not follow it"
         )
+        if kind == "csv":
+            add_csv_options(sub)
         if kind == "boxes":
             sub.add_argument(
                 "--format", default=None, help="coco, yolo, cvat, voc or labelme (default: detect)"
@@ -80,6 +86,29 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             )
 
 
+def add_csv_options(sub: argparse.ArgumentParser) -> None:
+    """Add the options that read a CSV: the columns, the delimiter and the prefix of the file names.
+
+    Args:
+        sub: the parser of ``import csv``.
+    """
+    sub.add_argument("--file-column", default=None, help="the column of the file names (default: file)")
+    sub.add_argument(
+        "--class-column", default=None, help="the column of the classes (default: class_name or class)"
+    )
+    sub.add_argument(
+        "--delimiter",
+        choices=tuple(DELIMITERS),
+        default=None,
+        help="the separator of the columns (default: detected)",
+    )
+    sub.add_argument(
+        "--strip-prefix",
+        action="store_true",
+        help="drop the prefix every class name shares (MT_ in MT_Crack, MT_Free) from the names",
+    )
+
+
 def body_of(args: argparse.Namespace) -> dict[str, object]:
     """Build the body of the route from the options.
 
@@ -92,10 +121,14 @@ def body_of(args: argparse.Namespace) -> dict[str, object]:
     body: dict[str, object] = {"path": str(args.path.resolve())}
     if args.kind == "shapes":
         body["type"] = SHAPE_TYPE
-    for name in ("task_name", "job_size", "format", "type", "purpose"):
+    for name in ("task_name", "job_size", "format", "type", "purpose", "file_column", "class_column"):
         value = getattr(args, name, None)
         if value is not None:
             body[name] = value
+    if getattr(args, "delimiter", None) is not None:
+        body["delimiter"] = DELIMITERS[args.delimiter]
+    if getattr(args, "strip_prefix", False):
+        body["strip_prefix"] = True
     if getattr(args, "images_folder", None) is not None:
         body["images_folder"] = str(args.images_folder.resolve())
     return body
