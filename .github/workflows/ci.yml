@@ -16,10 +16,14 @@ permissions:
 env:
   CL_REQUIRE_NODE: "1"
 
-# A pull request keeps only its newest run. Every other run (each push to main, a manual run) has a group of its
-# own commit, so a newer push never cancels it, not even while it waits in the queue.
+# A pull request keeps only its newest run. Pushes to main share one group without cancelling: the run in progress
+# finishes and only one newer run waits behind it, so a burst of merges leaves the last commit tested instead of a
+# queue of runs for every commit. Any other run (a tag through release.yml, a manual or weekly run) has a group of
+# its own commit and is never replaced.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref
+    || (github.event_name == 'push' && github.ref == 'refs/heads/main') && 'main' || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

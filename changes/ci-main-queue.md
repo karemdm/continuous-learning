@@ -1,0 +1,1 @@
+- CI: a burst of merges to main no longer queues one full run per commit; only the run in progress and the newest one wait, on Linux, Windows and macOS.
