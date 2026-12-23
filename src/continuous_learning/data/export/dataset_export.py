@@ -120,12 +120,8 @@ def run_export(images: Images, plan: ExportPlan, folder: Path, context: JobConte
         ExportFolderNotWritable: if this program may not write in the folder.
         WriteFailed: if a file cannot be written.
     """
-    projects = images.projects
-    projects.mark_busy(plan.project.id, BUSY_REASON)
-    try:
+    with images.projects.busy(plan.project.id, BUSY_REASON):
         return _export(plan, folder, context)
-    finally:
-        projects.clear_busy(plan.project.id, BUSY_REASON)
 
 
 def _export(plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:

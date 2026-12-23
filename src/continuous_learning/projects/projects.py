@@ -516,6 +516,23 @@ class Projects:
             reasons = self._busy.setdefault(project_id, {})
             reasons[reason] = reasons.get(reason, 0) + 1
 
+    @contextmanager
+    def busy(self, project_id: str, reason: str) -> Iterator[None]:
+        """Mark a project as used for the length of a ``with`` block (``mark_busy``, then ``clear_busy``).
+
+        Args:
+            project_id: the project id.
+            reason: what uses it, for the message.
+
+        Yields:
+            Nothing; the project is busy inside the ``with`` block.
+        """
+        self.mark_busy(project_id, reason)
+        try:
+            yield
+        finally:
+            self.clear_busy(project_id, reason)
+
     def clear_busy(self, project_id: str, reason: str) -> None:
         """Undo one ``mark_busy``. Clearing a mark that is not there does nothing.
 

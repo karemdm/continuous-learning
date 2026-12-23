@@ -281,16 +281,12 @@ def run_results(
         ExportFolderNotWritable: if this program may not write in the folder.
         WriteFailed: if a file cannot be written.
     """
-    projects = images.projects
-    projects.mark_busy(plan.project.id, BUSY_REASON)
-    try:
+    with images.projects.busy(plan.project.id, BUSY_REASON):
         rows = answers_of(labels, plan, context)
         if rows is None:
             return _result(folder, plan, 0, True)
         _write(plan, rows, folder)
         return _result(folder, plan, len(rows), False)
-    finally:
-        projects.clear_busy(plan.project.id, BUSY_REASON)
 
 
 def _write(plan: ResultPlan, rows: Sequence[JsonObject], folder: Path) -> None:

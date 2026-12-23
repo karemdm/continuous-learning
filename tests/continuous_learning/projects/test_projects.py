@@ -226,6 +226,14 @@ def test_busy_marks_add_up_and_clear_one_by_one(projects):
     projects.delete(project.id)
 
 
+def test_a_project_is_busy_only_inside_the_block_even_when_it_raises(projects):
+    project = projects.create("A")
+    with pytest.raises(RuntimeError), projects.busy(project.id, "export"):
+        assert projects.busy_reason(project.id) == "export"
+        raise RuntimeError
+    assert projects.busy_reason(project.id) is None
+
+
 def test_a_failed_move_surfaces_write_failed(projects, monkeypatch):
     project = projects.create("A")
     monkeypatch.setattr("continuous_learning.projects.projects.os.replace", deny)

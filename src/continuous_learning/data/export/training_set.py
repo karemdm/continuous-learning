@@ -367,12 +367,8 @@ def run_training_export(images: Images, plan: TrainingPlan, folder: Path, contex
         ExportFolderNotWritable: if this program may not write in the folder.
         WriteFailed: if a file cannot be written.
     """
-    projects = images.projects
-    projects.mark_busy(plan.project.id, BUSY_REASON)
-    try:
+    with images.projects.busy(plan.project.id, BUSY_REASON):
         return write_training_set(plan, folder, context)
-    finally:
-        projects.clear_busy(plan.project.id, BUSY_REASON)
 
 
 def write_training_set(plan: TrainingPlan, folder: Path, context: JobContext) -> JsonObject:
