@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from continuous_learning.ml.envs.devices import AUTO
 from continuous_learning.web.api.projects.projects_api import Strict
@@ -52,6 +52,41 @@ class RunsOut(BaseModel):
     runs: list[dict[str, Any]]
     total: int = 0
     next: int | None = None
+
+
+class RunOut(BaseModel):
+    """Answer of ``GET .../runs/{job}``: the row of a run with its history per epoch.
+
+    The keys of the run log (``seq``, ``kind``, ``state``, ``model``...) are kept as they are written.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    job: str
+    epochs: int
+    best: Any
+    measure: Any
+    suggested: Any
+    model_exists: bool
+    warned: list[dict[str, Any]]
+    params_used: dict[str, Any]
+    history: list[dict[str, Any]]
+
+
+class CardOut(BaseModel):
+    """Answer of ``GET .../models/{n}``: the card of a version, the run that made it and its warnings.
+
+    The other keys of the card (``family``, ``measure``, ``timing``...) depend on how the version was made
+    and are kept as they are written.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    number: int
+    type: str
+    warned: list[dict[str, Any]]
+    params_used: dict[str, Any]
+    run: dict[str, Any] | None
 
 
 class RoundOut(BaseModel):

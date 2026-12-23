@@ -9,7 +9,7 @@ same reference images; a fine-tuned version, a memory version with its head or a
 dense head or a fine-tuned network is exported to ONNX with ``POST .../models/{n}/export``.
 """
 
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
@@ -55,6 +55,7 @@ from continuous_learning.web.api.deps import (
     VersionNumber,
 )
 from continuous_learning.web.api.models.model_schemas import (
+    CardOut,
     ClearedRunsOut,
     CurrentOut,
     DeletedModelOut,
@@ -64,6 +65,7 @@ from continuous_learning.web.api.models.model_schemas import (
     PredictIn,
     RoundOut,
     RoundsOut,
+    RunOut,
     RunsOut,
     TrainIn,
 )
@@ -258,7 +260,7 @@ def clear_runs(project_id: str, annotation_type: CheckedTypeDep, images: ImagesD
 @router.get(TYPE_PATH + "/runs/{job}")
 def get_run(
     project_id: str, annotation_type: CheckedTypeDep, job: str, images: ImagesDep, scheduler: SchedulerDep
-) -> dict[str, Any]:
+) -> RunOut:
     """Give one run with its history per epoch and what its version measured and suggested.
 
     Args:
@@ -280,7 +282,8 @@ def get_run(
         raise RunNotFound(job)
     cards = {int(card["number"]): card for card in list_cards(project_dir, annotation_type)}
     row = {**run_summary(found, cards), "history": found.get("history", [])}
-    return forget_attempt(row) if job in old_attempts(scheduler.list(project_id), [found]) else row
+    restarted = job in old_attempts(scheduler.list(project_id), [found])
+    return RunOut.model_validate(forget_attempt(row) if restarted else row)
 
 
 @router.get(TYPE_PATH + "/models/current")
@@ -322,9 +325,7 @@ def review_rounds(project_id: str, annotation_type: str, labels: LabelsDep) -> R
 
 
 @router.get(TYPE_PATH + "/models/{number}")
-def get_model(
-    project_id: str, annotation_type: str, number: VersionNumber, images: ImagesDep
-) -> dict[str, Any]:
+def get_model(project_id: str, annotation_type: str, number: VersionNumber, images: ImagesDep) -> CardOut:
     """Give the card of a version (with the history per epoch of a fine-tuned one).
 
     Args:
@@ -341,11 +342,8 @@ def get_model(
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
     card = version_card(project_dir, annotation_type, number)
-    return {
-        **card,
-        **shown_warnings(card),
-        "run": run_of(list_runs(project_dir, annotation_type)).get(number),
-    }
+    run = run_of(list_runs(project_dir, annotation_type)).get(number)
+    return CardOut.model_validate({**card, **shown_warnings(card), "run": run})
 
 
 @router.get(TYPE_PATH + "/models/{number}/impact")

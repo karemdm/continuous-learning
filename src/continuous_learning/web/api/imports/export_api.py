@@ -10,9 +10,8 @@ images it learned from and the images it was measured on) is exported the same w
 from typing import Literal
 
 from fastapi import APIRouter, status
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
-from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.files import check_export_folder
@@ -138,10 +137,57 @@ class SplitPreviewBody(Strict):
     measure: bool = False
 
 
+class PartOut(BaseModel):
+    """One part of a split preview: its images, the images of each class id that has some, the rest."""
+
+    images: int
+    classes: dict[str, int]
+    no_object: int
+
+
+class SplitClassOut(BaseModel):
+    """A class of the type with images in the preview."""
+
+    id: str
+    name: str
+
+
+class FewOut(BaseModel):
+    """A class with fewer images than ``minimum`` in a part that has a share."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    class_id: str = Field(alias="class")
+    part: str
+    images: int
+
+
+class EmptyOut(BaseModel):
+    """A class with enough images in all that a part holds none of."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    class_id: str = Field(alias="class")
+    part: str
+
+
+class SplitPreviewOut(BaseModel):
+    """Answer of ``POST .../export/split-preview``: how the labelled images of a type would split."""
+
+    seed: int
+    shares: dict[str, int]
+    units: int
+    parts: dict[str, PartOut]
+    classes: list[SplitClassOut]
+    few: list[FewOut]
+    empty: list[EmptyOut]
+    minimum: int
+
+
 @router.post("/projects/{project_id}/export/split-preview")
 def preview_training_split(
     project_id: str, body: SplitPreviewBody, projects: ProjectsDep, labels: LabelsDep
-) -> JsonObject:
+) -> SplitPreviewOut:
     """Preview how the labelled images of a type would split into train, validation and test.
 
     Args:
@@ -161,7 +207,8 @@ def preview_training_split(
     project = projects.get(project_id)
     seed = default_seed(project_id) if body.seed is None else body.seed
     options = SplitOptions((body.train, body.val, body.test), seed, body.stratify, body.group, body.measure)
-    return preview_split(labels, project_id, body.type or default_type(project), options)
+    found = preview_split(labels, project_id, body.type or default_type(project), options)
+    return SplitPreviewOut.model_validate(found)
 
 
 class TrainingSetBody(SplitPreviewBody):
