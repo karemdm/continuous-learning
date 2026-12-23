@@ -1,0 +1,1 @@
+- On an upright tablet the panel under the Label image is as tall as its content, so the list of classes shows its rows instead of one or two.

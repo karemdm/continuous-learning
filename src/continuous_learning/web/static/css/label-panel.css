@@ -10,7 +10,8 @@
   .label-classes { contain: size; }  /* the side panel takes the height of the stage, not of its list (which scrolls inside it) */
 }
 @media (min-width: 768px) and (max-width: 899px) {
-  .label-classes { grid-column: 1; grid-row: 3; block-size: clamp(11rem, 30dvh, 17rem); }
+  .label-classes { grid-column: 1; grid-row: 3; }  /* as tall as its content, so the list keeps its rows; a long one scrolls inside */
+  .label-classes :is(.picker-scroll, .shape-list, .label-info) { flex: 0 1 auto; max-block-size: 40dvh; }
 }
 @media (max-width: 767px) {
   .label-classes { order: 2; block-size: auto; padding-inline: var(--space-2); }  /* the classes right under the image: one tap per photo */
