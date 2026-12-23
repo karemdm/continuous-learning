@@ -9,13 +9,12 @@ then carries the job to follow, and the ranking is read again when it ends. No l
 text is compared with the images by the cosine of the vectors of one network.
 """
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
@@ -31,7 +30,7 @@ from continuous_learning.ml.search.text_report import (
 from continuous_learning.ml.search.towers import default_towers
 from continuous_learning.web.api.deps import ComponentsDep, DevicesDep, ImagesDep, SchedulerDep
 from continuous_learning.web.api.projects.projects_api import Strict
-from continuous_learning.web.api.system.jobs_api import job_out
+from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 QUERY_MAX = 200
@@ -47,6 +46,40 @@ class TextSearchIn(Strict):
     device: str = AUTO
     consent: bool = False
     limit: int = Field(default=DEFAULT_LIMIT, ge=1, le=LIMIT_MAX)
+
+
+class SearchOptionsOut(BaseModel):
+    """Answer of ``GET .../search/text/options``: the default backbone and, per backbone, how far it is."""
+
+    default: str | None
+    options: list[dict[str, Any]]
+
+
+class ScoreOut(BaseModel):
+    """An image ranked for a text, with its score."""
+
+    id: str
+    score: float
+
+
+class TextSearchOut(BaseModel):
+    """Answer of ``GET .../search/text``: the images ranked for a text, or why not yet (``reason``)."""
+
+    ready: bool
+    reason: str | None
+    component: str
+    variant: str
+    query: str
+    images: int
+    embedded: int
+    count: int
+    results: list[ScoreOut]
+
+
+class TextSearchJobOut(TextSearchOut):
+    """Answer of ``POST .../search/text``: as ``GET``, with the job that prepares it (None when ready)."""
+
+    job: JobOut | None
 
 
 def checked_query(query: str) -> str:
@@ -135,7 +168,7 @@ def text_search_options(
     components: ComponentsDep,
     devices: DevicesDep,
     device: Annotated[str, Query()] = AUTO,
-) -> JsonObject:
+) -> SearchOptionsOut:
     """List the backbones that can search the images of a project by text.
 
     Args:
@@ -149,7 +182,8 @@ def text_search_options(
         ``default`` and ``options`` (see ``ml/search/text_report.py``); 404 ``project_not_found``.
     """
     images.projects.get(project_id)
-    return search_options(images, components, default_towers(), project_id, resolved(devices, device))
+    found = search_options(images, components, default_towers(), project_id, resolved(devices, device))
+    return SearchOptionsOut.model_validate(found)
 
 
 @router.get("/projects/{project_id}/search/text")
@@ -163,7 +197,7 @@ def text_search(
     variant: Annotated[str | None, Query()] = None,
     device: Annotated[str, Query()] = AUTO,
     limit: Annotated[int, Query(ge=1, le=LIMIT_MAX)] = DEFAULT_LIMIT,
-) -> JsonObject:
+) -> TextSearchOut:
     """Rank the images of a project for a text, when everything it needs is ready.
 
     Args:
@@ -184,7 +218,7 @@ def text_search(
     images.projects.get(project_id)
     checked_query(query)
     _, _, backbone = search_backbone(images, components, devices, project_id, component, variant, device)
-    return search(images, backbone, project_id, query, limit)
+    return TextSearchOut.model_validate(search(images, backbone, project_id, query, limit))
 
 
 @router.post("/projects/{project_id}/search/text")
@@ -195,7 +229,7 @@ def start_text_search(
     components: ComponentsDep,
     devices: DevicesDep,
     scheduler: SchedulerDep,
-) -> JsonObject:
+) -> TextSearchJobOut:
     """Rank the images for a text, or queue the job that prepares it (missing embeddings, the text vector).
 
     Args:
@@ -219,7 +253,7 @@ def start_text_search(
     )
     answer = search(images, backbone, project_id, body.query, body.limit)
     if answer["ready"] or answer["reason"] == NO_IMAGES:
-        return {**answer, "job": None}
+        return TextSearchJobOut.model_validate({**answer, "job": None})
     job = submit_text_search(
         scheduler,
         images,
@@ -233,4 +267,4 @@ def start_text_search(
         chosen_device,
         body.consent,
     )
-    return {**answer, "job": job_out(job).model_dump()}
+    return TextSearchJobOut.model_validate({**answer, "job": job_out(job)})
