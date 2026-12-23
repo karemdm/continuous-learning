@@ -24,7 +24,12 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.extras import standalone_modules
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.auto_clear import clear_after_learning
-from continuous_learning.ml.core.resume import clean_interrupted, drop_finished_run
+from continuous_learning.ml.core.resume import (
+    clean_interrupted,
+    close_ended_run,
+    drop_finished_run,
+    settle_all_runs,
+)
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection import predict as detect_predict
@@ -213,7 +218,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ``auto_memory`` (what learning again on its own remembers), ``sam_helpers`` (the warm workers of
     click-to-segment, stopped on shutdown), ``devices`` (the probe of the ML Python,
     run on first use, or at start when the server is served) and ``scheduler``. Before the queue starts,
-    what the interrupted jobs that do not resume left is removed (``clean_interrupted``) and the queue learns
+    what the interrupted jobs that do not resume left is removed (``clean_interrupted``), the run logs are
+    brought up to date (``settle_all_runs``) and the queue learns
     how to make again the ones that do (``add_remakes``). On shutdown the running job is asked to cancel (a
     job that can resume goes back to the queue), the queue and the warm workers stop together within
     ``CLOSE_SECONDS``, and the label index is saved before the lock is released.
@@ -272,12 +278,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             partial(clear_after_learning, app_settings, scheduler, workspace.root, images, families)
         )
         scheduler.finished.add(partial(drop_finished_run, workspace.root))  # failed jobs leave no run folder
+        scheduler.finished.add(partial(close_ended_run, projects))  # a run whose job crashed is ended
         projects.add_busy_source(
             scheduler.busy_reasons
         )  # a queued or running job keeps its project from being emptied
         check_projects(projects, labels)
         for removed in clean_interrupted(workspace.root, projects, scheduler.list()):
             LOGGER.info("removed %s, left by a job that does not resume", removed)
+        settle_all_runs(projects, scheduler.list())  # the Runs screen only reads
         add_remakes(scheduler, images, labels, families, components, probe)
         scheduler.start()
         app.state.sam_helpers = SamHelpers(workspace.root)

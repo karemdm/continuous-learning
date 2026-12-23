@@ -13,16 +13,22 @@ version it had reserved (``reserve_number`` with its job), and its run log keeps
 - ``clean_interrupted`` runs at start, before any job: every folder of ``runs/`` that no job going back to the
   queue owns, and the unfinished versions of the jobs that do not go back to the queue, are removed. A version
   with a card is never removed.
+- ``settle_all_runs`` runs at start too, so that the Runs screen only reads: every version gets its run and a
+  run left ``running`` by a job that will not resume is marked interrupted. ``close_ended_run`` is told after
+  every job that ended and ends its run if the job stopped before it could write the end.
 """
 
 import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.job import ACTIVE_STATES, Job
 from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.storage import utc_now
 from continuous_learning.ml.core.run_folder import RUNS_DIR, run_dir
 from continuous_learning.ml.versions.models import drop_unfinished
+from continuous_learning.ml.versions.versions import close_run, settle_runs
 from continuous_learning.projects.projects import Projects
 
 
@@ -78,3 +84,39 @@ def clean_interrupted(root: Path, projects: Projects, jobs: Sequence[Job]) -> li
         for number in drop_unfinished(projects.path_of(project.id), waiting):
             removed.append(f"{project.id}/models/m{number}")
     return removed
+
+
+def settle_all_runs(projects: Projects, jobs: Sequence[Job]) -> int:
+    """Bring the runs of every project up to date at start, before any job runs (``settle_runs``).
+
+    A project whose ``project.json`` cannot be read is skipped, as in ``clean_interrupted``.
+
+    Args:
+        projects: the projects.
+        jobs: every job of the queue, as the scheduler read it.
+
+    Returns:
+        How many run logs were written.
+    """
+    waiting = {job.id for job in jobs if job.state in ACTIVE_STATES}
+    ends = {job.id: job.finished for job in jobs if job.finished}
+    now = utc_now()
+    return sum(
+        settle_runs(projects.path_of(project.id), waiting, now, ends) for project in projects.scan().projects
+    )
+
+
+def close_ended_run(projects: Projects, job: Job) -> None:
+    """End the run of a job that ended without writing its end (a finish listener of the scheduler).
+
+    Args:
+        projects: the projects.
+        job: the job that ended.
+    """
+    if job.project is None:
+        return
+    try:
+        project_dir = projects.path_of(job.project)
+    except AppError:
+        return
+    close_run(project_dir, job.id, job.state, job.error_code, job.finished or utc_now())

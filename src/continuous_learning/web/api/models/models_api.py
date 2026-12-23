@@ -9,14 +9,12 @@ same reference images; a fine-tuned version, a memory version with its head or a
 dense head or a fine-tuned network is exported to ONNX with ``POST .../models/{n}/export``.
 """
 
-from functools import partial
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, status
 
 from continuous_learning.core.errors_ml import RunNotFound
 from continuous_learning.core.errors_projects import TypeNotAvailable
-from continuous_learning.core.storage import utc_now
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
@@ -41,8 +39,6 @@ from continuous_learning.ml.versions.versions import (
     clear_deleted_runs,
     list_runs,
     read_current,
-    rebuild_runs,
-    reconcile_runs,
     run_of,
     run_summary,
     runs_page,
@@ -73,7 +69,6 @@ from continuous_learning.web.api.models.model_schemas import (
 )
 from continuous_learning.web.api.models.queued_runs import (
     forget_attempt,
-    is_active,
     live_progress,
     old_attempts,
     queued_rows,
@@ -189,8 +184,8 @@ def runs(
 ) -> RunsOut:
     """List every learning of a type with its state and, for a training, its history per epoch.
 
-    Before reading, under the project lock, the versions made before runs were kept get their run (rebuilt
-    from the card) and a run left ``running`` by a closed app becomes ``failed`` (``interrupted``).
+    Only reads: the runs are brought up to date when the app starts, when a project is imported and when a
+    job ends (``ml/core/resume.py``).
 
     Args:
         project_id: the project.
@@ -212,13 +207,7 @@ def runs(
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
-    with images.projects.lock(project_id):
-        jobs = scheduler.list(project_id)
-        active = {job.id for job in jobs if job.state in ("queued", "running")}
-        ends = {job.id: job.finished for job in jobs if job.finished}
-        rebuild_runs(project_dir, annotation_type, active)
-        still = partial(is_active, scheduler)  # a job queued since the list was read is not interrupted
-        reconcile_runs(project_dir, annotation_type, active, utc_now(), ends, still)
+    jobs = scheduler.list(project_id)
     restarted = {job.id: job.resumed for job in jobs if job.resumed}
     queued_ids = {job.id for job in jobs if job.state == "queued"}
     live = live_progress(jobs)
