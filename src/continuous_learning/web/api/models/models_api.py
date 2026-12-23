@@ -28,6 +28,12 @@ from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection import predict as detect_predict
 from continuous_learning.ml.learning.finetune import submit_predict, submit_train
+from continuous_learning.ml.learning.queued_runs import (
+    forget_attempt,
+    live_progress,
+    old_attempts,
+    queued_rows,
+)
 from continuous_learning.ml.learning.rounds import round_stats
 from continuous_learning.ml.segmentation import measuring, segment
 from continuous_learning.ml.segmentation import predict as segment_predict
@@ -68,12 +74,6 @@ from continuous_learning.web.api.models.model_schemas import (
     RunOut,
     RunsOut,
     TrainIn,
-)
-from continuous_learning.web.api.models.queued_runs import (
-    forget_attempt,
-    live_progress,
-    old_attempts,
-    queued_rows,
 )
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
