@@ -4,6 +4,7 @@ import socket
 import threading
 import time
 from dataclasses import replace
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 import uvicorn
@@ -53,6 +54,27 @@ def test_a_good_status_gives_the_json_or_none():
 
 def test_no_server_means_not_running(settings):
     assert health_of(settings) is None
+
+
+def test_a_busy_server_that_answers_late_is_still_a_running_server(settings):
+    class Slow(BaseHTTPRequestHandler):
+        def do_GET(self):
+            time.sleep(1.5)  # longer than the one second the probe once waited
+            body = b'{"status": "ok"}'
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer((settings.host, settings.port), Slow)
+    threading.Thread(target=server.handle_request, daemon=True).start()
+    try:
+        assert health_of(settings) == {"status": "ok"}
+    finally:
+        server.server_close()
 
 
 def test_without_a_server_the_app_runs_inside_the_command(settings):

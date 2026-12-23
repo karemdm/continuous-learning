@@ -28,7 +28,7 @@ from continuous_learning.core.workspace import workspace_key
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
-PROBE_SECONDS = 1.0  # how long to wait for a server that may not run
+PROBE_SECONDS = 5.0  # no server refuses at once; only one busy with an import answers late
 CALL_SECONDS = 600.0  # a route that works (an import) may take a while
 HEALTH = "/api/health"
 # Opens the URLs of the local server, ignoring the proxies of the environment
