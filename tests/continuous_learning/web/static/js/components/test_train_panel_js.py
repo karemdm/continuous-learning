@@ -362,6 +362,7 @@ def test_a_running_training_says_the_time_left_why_it_runs_more_epochs_and_how_t
           plain: mod.workingWords(run(10, 10), now, false),
           keep: mod.workingWords(run(10, 10), now, true).hint,
           first: mod.workingWords({ started, params: { epochs: 10 }, history: [] }, now, true),
+          last: mod.workingWords(run(2, 2), now, true),
         };
         """,
     )
@@ -374,6 +375,7 @@ def test_a_running_training_says_the_time_left_why_it_runs_more_epochs_and_how_t
     )
     assert shown["keep"] == "ui.models.train.sooner_keep"
     assert shown["first"] == {"status": "ui.models.run.preparing", "hint": ""}
+    assert shown["last"] == {"status": "ui.models.run.finishing", "hint": ""}
 
 
 @needs_node

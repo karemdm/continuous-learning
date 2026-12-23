@@ -1,0 +1,1 @@
+- Short explanations on hover for the network and its size, macro-F1, Export and Check labels, and a help line under the Likely levels; the training line says "Finishing" on the last epoch, and the learning card no longer announces "Waiting for its turn" after the job ended.

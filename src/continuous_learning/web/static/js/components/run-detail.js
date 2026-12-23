@@ -143,10 +143,11 @@ export function epochNote(run, total) {
  * @param {string} label - what it is.
  * @param {string} value - the number or words.
  * @param {string} [note] - a muted line under it.
+ * @param {string} [help] - a plain explanation of the label, shown as its tooltip.
  * @returns {HTMLElement} the tile.
  */
-export function tile(label, value, note = "") {
-  return el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: value }), note ? el("span", { class: "metric-note muted", text: note }) : null);
+export function tile(label, value, note = "", help = "") {
+  return el("div", { class: "metric" }, el("span", { class: "metric-label", text: label, title: help || null }), el("span", { class: "metric-value", text: value }), note ? el("span", { class: "metric-note muted", text: note }) : null);
 }
 
 /**

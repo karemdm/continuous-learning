@@ -48,3 +48,15 @@ def test_the_short_start_hides_the_chooser_and_its_words_name_the_network():
             assert "{examples}" in words[f"ui.models.train.brief.{key}"]
             assert "{network}" in words[f"ui.models.train.brief.{key}"]
         assert words["ui.models.train.brief.other"]
+
+
+@needs_node
+def test_the_short_start_explains_the_network_and_its_size_on_hover():
+    expression = """(() => {
+        const variants = [{ id: "s", label: "ViT-S/14" }];
+        const families = [{ id: "cls-dinov2", summary: { en: "Learns from a few examples." }, variants }];
+        const help = (family) => briefHelp({ family, variant: "s", families });
+        return [help(families[0]), help(null)];
+    })()"""
+    found = node_json(("components", "train-brief.js"), "briefHelp", expression)
+    assert found == ["Learns from a few examples. ui.models.train.brief.size_help", ""]

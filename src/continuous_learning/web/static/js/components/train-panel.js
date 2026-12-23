@@ -33,7 +33,7 @@ import { createModelPicker } from "./model-picker.js";
 import { reserveHref, reserveLink } from "./reserve-link.js";
 import { runReason } from "./run-cells.js";
 import { drawRunDetail, stepStatus } from "./run-detail.js";
-import { briefText, createTrainBrief, startsBrief } from "./train-brief.js";
+import { briefHelp, briefText, createTrainBrief, startsBrief } from "./train-brief.js";
 import { placeChoice, saveLastRun, saveTrainChoice, startParams, startQuery } from "./train-choice.js";
 
 
@@ -349,6 +349,7 @@ function paint(s) {
   const words = shapes ? OBJECT_WORDS : boxes ? BOX_WORDS : EXAMPLE_WORDS;
   paintExamples(s, state, words, boxes, total);
   s.brief.text.textContent = briefText({ family, variant: s.picker.choice().variant, families: s.ctx.families, examples: t(words.count, { count: total, shown: formatNumber(total), images: formatNumber(state.support) }), recommended: (family?.recommended_for ?? []).includes(deviceKind(s.device, s.auto)) });
+  s.brief.text.title = briefHelp({ family, variant: s.picker.choice().variant, families: s.ctx.families });
   const chosen = boxes ? null : latestChoice(s.ctx.info().models);
   s.likely.show(chosen?.model ?? null, chosen?.choice);
   s.problem.hidden = s.usable;
@@ -421,7 +422,8 @@ function emptyRun(s) {
  * @param {Object} run - the running run (`history`, `epochs`, `params`, `started`, `step`).
  * @param {number} now - the time now in milliseconds.
  * @param {boolean} canKeep - the run offers "Stop and keep the best epoch".
- * @returns {{status: string, hint: string}} the status line and the hint ("" before the first epoch).
+ * @returns {{status: string, hint: string}} the status line and the hint ("" before the first epoch and once the last
+ *   one is done).
  */
 export function workingWords(run, now, canKeep) {
   const history = run.history ?? [];
@@ -432,6 +434,9 @@ export function workingWords(run, now, canKeep) {
     return { status: t("ui.models.run.preparing"), hint: "" };
   }
   const total = Number(run.epochs ?? run.params?.epochs ?? 0) || history.length;
+  if (history.length >= total) {
+    return { status: t("ui.models.run.finishing"), hint: "" };  // the last epoch is done: nothing left to shorten
+  }
   const asked = Number(run.params?.epochs ?? 0);
   const extended = asked > 0 && total > asked;
   const left = secondsLeft(run, now);

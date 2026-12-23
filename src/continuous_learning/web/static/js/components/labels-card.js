@@ -19,9 +19,9 @@ import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
  * @param {string} kind - `person`, `suggestion` or `none` (the sample drawn in the marker column; none leaves it empty).
  * @param {string} name - the name of the count.
  * @param {number} count - the count of images.
- * @param {{text: string, onClick: Function}|Array<{text: string, onClick: Function}>} links - the link to the view of
- *   these images, or several (side by side, wrapping on a narrow card); none is drawn when the count is 0 (it would
- *   open an empty list).
+ * @param {{text: string, onClick: Function, title?: string}|Array<{text: string, onClick: Function, title?: string}>} links -
+ *   the link to the view of these images, or several (side by side, wrapping on a narrow card), each with an optional
+ *   tooltip; none is drawn when the count is 0 (it would open an empty list).
  * @param {string} [help] - a short explanation of the name, shown as its tooltip.
  * @returns {HTMLElement} the row.
  */
@@ -36,7 +36,7 @@ export function labelsRow(kind, name, count, links, help = "") {
     { class: "labels-row" },
     el("dt", { class: "labels-name" }, el("span", { class: "labels-marker" }, sample), el("span", { class: "labels-label", text: name, ...(help ? { title: help } : {}) })),
     el("dd", { class: "labels-count num", text: formatNumber(count) }),
-    el("dd", { class: "labels-link" }, ...(count > 0 ? [links].flat() : []).map((link) => el("button", { type: "button", class: "btn btn-link btn-sm", text: link.text, onclick: link.onClick }))),
+    el("dd", { class: "labels-link" }, ...(count > 0 ? [links].flat() : []).map((link) => el("button", { type: "button", class: "btn btn-link btn-sm", text: link.text, title: link.title ?? null, onclick: link.onClick }))),
   );
 }
 

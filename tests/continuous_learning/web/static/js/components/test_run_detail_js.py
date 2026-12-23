@@ -190,6 +190,15 @@ def test_the_epochs_tile_says_why_a_small_project_runs_more_epochs_than_asked():
 
 
 @needs_node
+def test_a_tile_can_explain_its_label_in_a_tooltip():
+    shown = dom_run(
+        MODULE,
+        "return [mod.tile('Score', '0.9', '', 'plain words'), mod.tile('Score', '0.9')].map((item) => item.querySelector('.metric-label').getAttribute('title'));",
+    )
+    assert shown == ["plain words", None]
+
+
+@needs_node
 def test_a_run_says_the_weights_in_mb_while_they_download_and_that_the_model_loads_after():
     downloading = (
         "{state: 'running', progress: {done: 45000000, total: 156008466, unit: 'bytes', phase: 'download'}}"
