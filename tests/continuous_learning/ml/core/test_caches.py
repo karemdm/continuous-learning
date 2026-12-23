@@ -100,6 +100,17 @@ def test_the_report_says_which_caches_hold_something_and_how_many_files(home):
     assert after["caches"]["pip"] is False and after["files"]["pip"] == 0
 
 
+def test_the_weights_report_is_the_weights_of_the_full_report(home):
+    folder = home / "cache" / "weights"
+    folder.mkdir()
+    (folder / "net-big-12345678.bin").write_bytes(b"x" * 10)
+    assert (
+        caches.weights_report(home, IMAGES, FAMILIES)
+        == caches.report(IDLE, home, IMAGES, FAMILIES)["weights"]
+    )
+    assert caches.weights_report(home, IMAGES, FAMILIES)["unused"] == 1
+
+
 def test_the_run_folders_left_by_jobs_are_cleared_and_the_caches_stay(home):
     assert caches.clear(IDLE, home, IMAGES, FAMILIES, "runs") == {"kind": "runs", "bytes": 1}
     assert (home / "runs").is_dir() and not any((home / "runs").iterdir())
