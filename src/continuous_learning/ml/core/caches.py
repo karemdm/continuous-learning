@@ -234,8 +234,8 @@ def clear(
         project_id: only with ``embeddings``: the project whose images lose their vectors; None clears all.
 
     Returns:
-        ``{"kind": kind, "bytes": freed}``: the bytes freed in the folders of the kind, measured on disk (the
-        store files the trash frees are not counted).
+        ``{"kind": kind, "bytes": freed}``: the bytes freed in the folders of the kind, measured on
+        disk (for the trash, the image files no project lists any more count too).
 
     Raises:
         ValueError: if ``kind`` is not in ``KINDS`` (the route validates it first).
@@ -255,11 +255,13 @@ def clear(
             freed = cleanup.clear_embeddings(scheduler, root, images, project_id)["bytes"]
             return {"kind": kind, "bytes": freed}
         folders = [safe_folder(root, relative) for relative in FOLDERS[kind]]  # every folder is checked first
-        before = sum(folder_bytes(folder) for folder in folders if folder is not None)
+        # emptying the trash also frees the image files no project lists any more: they count as freed
+        counted = [*folders, images.store, images.thumbs] if kind == TRASH else folders
+        before = sum(folder_bytes(folder) for folder in counted if folder is not None)
         for folder in folders:
             if folder is not None:
                 empty_folder(folder)
         if kind == TRASH:
             purge.free_store(root, images)
-        after = sum(folder_bytes(folder) for folder in folders if folder is not None)
+        after = sum(folder_bytes(folder) for folder in counted if folder is not None)
         return {"kind": kind, "bytes": max(0, before - after)}
