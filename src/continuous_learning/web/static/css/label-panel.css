@@ -206,14 +206,14 @@
 }
 .picker[data-compact="true"] .picker-option:hover { background: var(--surface-2); }
 .picker[data-compact="true"] .picker-option[aria-selected="true"] { background: var(--brand-soft); box-shadow: none; }
-.picker[data-compact="true"] .picker-name { overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker[data-compact="true"] .picker-name { overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }  /* a long name takes a second line before it is cut */
 
 /* the class picker of the Label side panel: one tight row per class, no tints. It comes after the picker rules above on
    purpose: it wins their ties of the same weight */
 .label-classes .picker-list { grid-template-columns: 1fr; gap: 2px; }
 .label-classes .picker-option { min-block-size: 28px; padding-block: 0; border-color: transparent; background: transparent; }
 .label-classes .picker-option:hover { background: var(--surface-2); }
-.label-classes .picker-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* a long name ends in an ellipsis (its title has it whole), never breaks beside the check mark */
+.label-classes .picker-name { overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.2; }  /* a narrow panel shows a long name on two lines, never cut to a few letters beside the buttons */
 .label-classes .picker-option[aria-selected="true"] { background: var(--brand-soft); border-color: transparent; box-shadow: inset 2px 0 0 var(--brand); }
 /* the Not here button takes no room until the row is hovered or has the focus, so a name keeps its width */
 @media (hover: hover) and (pointer: fine) {

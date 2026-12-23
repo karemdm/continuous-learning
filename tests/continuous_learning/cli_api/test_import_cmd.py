@@ -5,7 +5,7 @@ import pytest
 from PIL import Image
 
 from continuous_learning.cli import build_parser, main
-from continuous_learning.cli_api.import_cmd import start_import
+from continuous_learning.cli_api.import_cmd import body_of, start_import
 from continuous_learning.core.config import ENV_HOME, ENV_LANGUAGE, ENV_PORT
 
 
@@ -142,3 +142,24 @@ def test_shapes_need_a_format(capsys):
     with pytest.raises(SystemExit):
         build_parser().parse_args(["import", "shapes", "--project", "p1", "folder"])
     assert "--format" in capsys.readouterr().err
+
+
+def test_import_a_csv_with_its_columns(capsys, dataset, tmp_path):
+    project = make_project(capsys)
+    csv = tmp_path / "labels.csv"
+    rows = [f"{color}/{number}.png;{color}" for color in ("red", "blue") for number in range(2)]
+    csv.write_text("path;kind\n" + "\n".join(rows) + "\n")
+    parsed = build_parser().parse_args(
+        ["import", "csv", "--project", project, str(csv), "--file-column", "path", "--class-column", "kind"]
+        + ["--delimiter", "tab", "--strip-prefix"]
+    )
+    assert body_of(parsed) == {
+        "path": str(csv.resolve()),
+        "file_column": "path",
+        "class_column": "kind",
+        "delimiter": "\t",
+        "strip_prefix": True,
+    }
+    args = ["import", "csv", "--project", project, str(csv), "--file-column", "path"]
+    assert main([*args, "--class-column", "kind", "--delimiter", ";", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "done"

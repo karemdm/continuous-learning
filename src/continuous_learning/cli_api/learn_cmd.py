@@ -5,7 +5,7 @@ import argparse
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.runner import project_options, run_command
 from continuous_learning.cli_api.transport import Transport
-from continuous_learning.core.errors_ml import FamilyNotOfType
+from continuous_learning.core.errors_ml import FamilyNotOfType, FamilyNotTrainable
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.ml.catalog.families import TEST_PREFIX
 
@@ -40,6 +40,14 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     learn.add_argument("--device", default=None, help="auto, cpu, mps or cuda:N (default: auto)")
     learn.add_argument("--family", default=None, help=FAMILY_HELP)
     learn.add_argument("--variant", default=None, help="variant of that family (default: its smallest)")
+    learn.add_argument(
+        "--epochs",
+        type=positive_number,
+        default=None,
+        metavar="N",
+        help="most passes over the images of a training (boxes, shapes, fine-tuning families; default: the"
+        " family's own)",
+    )
     learn.add_argument("--download", action="store_true", help="agree to download the weights when needed")
     learn.add_argument(
         "--again",
@@ -63,6 +71,23 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         sub.add_argument(
             "--no-wait", action="store_true", help="queue the job and print it, do not follow it"
         )
+
+
+def positive_number(value: str) -> int:
+    """Validate ``--epochs``.
+
+    Args:
+        value: the text of the number.
+
+    Returns:
+        The number.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is not a whole number of 1 or more.
+    """
+    if not value.isdigit() or int(value) < 1:
+        raise argparse.ArgumentTypeError("a whole number of 1 or more")
+    return int(value)
 
 
 def family_of(transport: Transport, annotation_type: str, family_id: str) -> dict[str, object]:
@@ -128,12 +153,19 @@ def start_learn(transport: Transport, args: argparse.Namespace) -> object:
 
     Returns:
         The job when it ended, or as queued with ``--no-wait``.
+
+    Raises:
+        FamilyNotTrainable: if ``--epochs`` is given and the round learns from the examples, with no training.
     """
     body: dict[str, object] = {"consent": args.download}
     if args.device:
         body["device"] = args.device
     route, family = learn_request(transport, args)
     body.update(family)
+    if args.epochs is not None:
+        if route != "train":
+            raise FamilyNotTrainable(args.family or args.type)
+        body["params"] = {"epochs": args.epochs}
     if args.again and route == "learn":
         body["again"] = True
     job = transport.call("POST", f"/api/projects/{args.project}/types/{args.type}/{route}", body)

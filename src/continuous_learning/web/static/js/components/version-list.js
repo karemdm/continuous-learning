@@ -13,6 +13,7 @@ import { icon } from "../shell/icons.js";
 import { CLASSIFICATION, SHAPE_TYPES, isObjectType } from "../shell/types.js";
 import { createComparePanel } from "./compare-panel.js";
 import { createUnknownPanel } from "./unknown-panel.js";
+import { megabytesText, weightsLoaded } from "./learn-texts.js";
 import { createWeightsClear } from "./weights-clear.js";
 import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent, resumeModelExports } from "./version-actions.js";
 import { drawVersionCard, isAnomalyCard, isFinetuned, isShapeCard, referenceCell, versionName } from "./version-card.js";
@@ -99,9 +100,25 @@ async function predict(s, number) {
  * @param {Object} job - the job of the run.
  */
 function showPrediction(s, job) {
-  const total = job.progress?.total ?? 0;
-  s.predicting = { busy: true, text: total > 0 ? t("ui.models.predict.progress", { done: formatNumber(job.progress.done), total: formatNumber(total) }) : t("ui.models.predict.working") };
+  s.predicting = { busy: true, text: predictionText(job.progress) };
   paint(s);
+}
+
+/**
+ * Say how far a run got: the weights still downloading are counted in MB, never in images.
+ * @param {{done?: number, total?: number, unit?: string}|undefined} progress - the progress of the job.
+ * @returns {string} for example "Suggesting: 2 of 31", "Downloading the model weights: 45 of 156 MB", or the
+ *   plain working line before the job counts.
+ */
+function predictionText(progress) {
+  const total = progress?.total ?? 0;
+  if (total <= 0) {
+    return t("ui.models.predict.working");
+  }
+  if (progress.unit !== "bytes") {
+    return t("ui.models.predict.progress", { done: formatNumber(progress.done), total: formatNumber(total) });
+  }
+  return weightsLoaded(progress) ? t("ui.learn.phase.loading") : `${t("ui.learn.phase.download")}: ${megabytesText(progress)}`;
 }
 
 /**

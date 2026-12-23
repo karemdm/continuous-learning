@@ -451,3 +451,9 @@ def test_check_labels_puts_labeled_as_in_the_name_row_on_classes():
     classes = '.label-app[data-kind="classes"]:has(.label-check:not([hidden]))'
     assert classes + " .label-stage-head { display: contents; }" in css
     assert classes + " .label-save { order: 1; }" in css
+
+
+def test_a_long_class_name_takes_two_lines_in_a_narrow_panel_instead_of_a_few_letters():
+    panel = read_static("css", "label-panel.css")
+    rule = next(line for line in panel.splitlines() if line.startswith(".label-classes .picker-name"))
+    assert "-webkit-line-clamp: 2" in rule and "white-space: nowrap" not in rule

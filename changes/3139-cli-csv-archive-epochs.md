@@ -1,0 +1,1 @@
+- Command line: `import csv` reads the classes of a CSV (also several per image), `archive export` and `archive import` move a whole project through one `.zip`, and `learn --epochs N` caps the epochs of a training. The weights of a run that suggests are counted in MB while they download, never in images.
