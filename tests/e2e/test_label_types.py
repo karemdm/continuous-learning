@@ -42,8 +42,7 @@ def test_classification_keys_label_and_move_on(page, server, tmp_path):
     assert page.locator("#label-name").inner_text() != first
     page.keyboard.press("2")
     page.get_by_text("2 of 4 labeled").wait_for()
-    counts = summary(server, project, "classification")["per_class"]
-    assert sorted(counts.values()) == [1, 1]
+    eventually(lambda: sorted(summary(server, project, "classification")["per_class"].values()) == [1, 1])
 
 
 def test_a_box_is_drawn_completed_and_deleted(page, server, tmp_path):

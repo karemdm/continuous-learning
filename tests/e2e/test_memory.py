@@ -93,20 +93,17 @@ def test_curation_open_in_label_comes_back_to_the_check_and_the_image(page, serv
     project = api_project(server, "E2E curation", {"classification": ["cat"]}, make_images(tmp_path, 4))
     go(page, server, f"/p/{project}/data?tab=curation")
     page.get_by_role("button", name=re.compile("Blurry")).first.click()
-    page.get_by_role(
-        "button", name="Check the images"
-    ).click()  # plain pictures have no detail: all are blurry
+    # plain pictures have no detail, so every one is blurry
+    page.get_by_role("button", name="Check the images").click()
     page.get_by_role("button", name="Select the 4 images").click()
     page.get_by_role("button", name="View images").click()
-    page.locator("li.thumb").nth(2).wait_for()
-    page.locator("li.thumb").nth(2).click()
-    page.get_by_role("dialog").get_by_role("button", name="Open in Label").click()
+    page.locator("dialog.cur-gallery li.thumb").nth(2).click()
+    page.locator(".lightbox").get_by_role("button", name="Open in Label").click()
     wait_for_hash(page, "/label")
     page.locator(".canvas-img").wait_for()
     assert (image_name(page), position(page)) == ("img2.png", 3)
 
     page.go_back()
     wait_for_hash(page, "tab=curation")
-    dialog = page.get_by_role("dialog")
-    dialog.locator(".lightbox-title").wait_for()
-    eventually(lambda: dialog.locator(".lightbox-title").inner_text() == "img2.png")
+    title = page.locator(".lightbox .lightbox-title")
+    eventually(lambda: title.count() == 1 and title.inner_text() == "img2.png")
