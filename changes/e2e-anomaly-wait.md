@@ -1,0 +1,1 @@
+- The anomaly browser test waits for the second label to be saved before it counts the classes, and the browser tests wait up to 20 seconds for a save.

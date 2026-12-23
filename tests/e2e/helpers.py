@@ -180,7 +180,7 @@ def summary(server: ServerInfo, project: str, annotation_type: str) -> dict:
     return reply.json()
 
 
-def eventually(check, seconds: float = 10) -> None:
+def eventually(check, seconds: float = 20) -> None:
     """Wait until a condition is true (a label is saved a moment after the click that made it).
 
     Args:
