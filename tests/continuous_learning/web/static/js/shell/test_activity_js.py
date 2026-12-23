@@ -371,14 +371,17 @@ def test_a_finished_export_says_how_many_images_it_wrote_and_where():
         const ended = (kind, result) => mod.jobRow({ id: "j9", kind, project: "p0001", state: "done", result });
         const row = ended("export_dataset", { folder: "/out/coco", counts: { images: 126 } });
         const archive = ended("export_project", { file: "Parts.zip" });
-        const said = (node) => node.querySelectorAll(".activity-phase").map((span) => [span.textContent, span.title]);
+        const said = (node) => node.querySelectorAll(".activity-phase").map((span) => span.textContent);
+        const path = row.querySelector(".path-text").textContent;
         const model = mod.jobRow({ id: "j8", kind: "ml_export_model", project: "p0001", state: "running",
           params: { model: 3 } });
-        return [said(row)[0], said(archive)[0][0], said(model).map((pair) => pair[0])];
+        return [said(row)[0], said(archive)[0], said(model), path, archive.querySelectorAll(".path-text").length];
         """,
     )
-    assert shown[:2] == [["ui.activity.result.exported", "/out/coco"], "ui.activity.result.file"]
+    assert shown[:2] == ["ui.activity.result.exported", "ui.activity.result.file"]
     assert "ui.activity.result.version" in shown[2]
+    assert shown[3] == "/out/coco"  # the whole folder, written out with Copy path
+    assert shown[4] == 0  # a file of a project has no folder
 
 
 @needs_node

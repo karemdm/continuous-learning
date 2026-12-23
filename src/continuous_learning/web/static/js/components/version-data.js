@@ -12,6 +12,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { FINISHED_STATES, pollJob, reportOnce } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
+import { showPathToast } from "./path-line.js";
 import { createFolderField, createFormatChoice, formatBody, rememberFormat, sendToFolder } from "./training-set-form.js";
 
 /**
@@ -40,7 +41,7 @@ async function report(ctx, job, number) {
     return;
   }
   if (ended.state === "done" && ended.result?.cancelled !== true) {
-    showToast(versionDataText(number, ended), { kind: "ok" });
+    showPathToast(versionDataText(number, ended), ended.result?.folder ?? ended.params?.folder ?? "");
   } else if (ended.state === "failed") {
     showToast(codeText(ended.error_code ?? "unknown", ended.error_params ?? {}), { kind: "error" });
   } else {

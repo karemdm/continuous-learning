@@ -1187,6 +1187,7 @@
   "ui.shapeimport.report.reason.shape_crowd": "crowd region",
   "ui.shapeimport.report.reason.shape_empty": "no area",
   "ui.data.report.from_boxes": "From the {format} source {path}",
+  "ui.data.report.source_path": "Source:",
   "ui.export.menu": "Export",
   "ui.export.menu.folders": "One folder per class",
   "ui.export.menu.csv": "Images and a CSV file",

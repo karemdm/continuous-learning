@@ -72,3 +72,12 @@ def test_the_buttons_of_an_empty_state_share_a_row_and_its_link_lines_up_with_th
         ".empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }" in css
     )
     assert ".empty > .btn-link { padding-inline: 0; }" in css
+
+
+def test_a_path_wraps_whole_beside_its_copy_button():
+    app = read_static("css", "app.css")
+    assert ".path-line { display: flex; flex-wrap: wrap;" in app
+    assert "overflow-wrap: anywhere" in app[app.index(".path-text {") :].split("}")[0]
+    assert (
+        "text-overflow" not in app[app.index(".path-line {") : app.index(".toasts {")]
+    )  # never cut with an ellipsis

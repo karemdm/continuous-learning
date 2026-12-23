@@ -53,7 +53,7 @@ def test_the_import_report_is_one_line_with_the_folder_name_and_the_details_on_d
         card.update({ stage: "importing", source: "folder", path: "C:/data/Photos", done: 1, total: 3 });
         return {
           cls: made.className, line: made.querySelector("h2").textContent, closed, open: [more.hidden, toggle.getAttribute("aria-expanded")],
-          source: more.querySelector(".report-note").textContent, card: card.element.querySelector(".import-source").textContent,
+          source: more.querySelector(".report-note").textContent, whole: more.querySelector(".path-line").textContent, card: card.element.querySelector(".import-source").textContent,
         };
         """,
     )
@@ -62,6 +62,9 @@ def test_the_import_report_is_one_line_with_the_folder_name_and_the_details_on_d
     assert shown["closed"] == [True, "false"] and shown["open"] == [False, "true"]
     # the folder name, not the whole path
     assert shown["source"] == "From the folder Photos" and shown["card"] == "From the folder Photos"
+    assert (
+        shown["whole"] == "Source: C:/data/PhotosCopy path"
+    )  # the details give the whole path to read and copy
     assert ".report-more[hidden] { display: none; }" in read_static("css", "data.css")
 
 

@@ -8,6 +8,7 @@
  * @module shell/activity
  */
 
+import { pathLine } from "../components/path-line.js";
 import { createPopover } from "../components/popover.js";
 import { api, codeText, quietly } from "./api.js";
 import { el } from "./dom.js";
@@ -231,6 +232,15 @@ function exportResult(job) {
 }
 
 /**
+ * Give the whole folder a finished job wrote to, to read and copy.
+ * @param {Object} job - the job of the API.
+ * @returns {string} the path, or "" for a job that is not done or wrote no folder.
+ */
+function writtenFolder(job) {
+  return job.state === "done" && typeof job.result?.folder === "string" ? job.result.folder : "";
+}
+
+/**
  * Name the folder a dataset export that waits or runs writes to, so the rows of one kind can be told apart.
  * @param {Object} job - the job of the API.
  * @returns {string} for example "To flowers-coco", or "" for a job of another kind or one that ended.
@@ -280,7 +290,8 @@ export function jobRow(job) {
   const details = [
     rowPhase(job) ? el("span", { class: "activity-phase muted", text: rowPhase(job) }) : null,
     importResult(job) ? el("span", { class: "activity-phase", text: importResult(job) }) : null,
-    exportResult(job) ? el("span", { class: "activity-phase", text: exportResult(job), title: job.result?.folder ?? null }) : null,
+    exportResult(job) ? el("span", { class: "activity-phase", text: exportResult(job) }) : null,
+    writtenFolder(job) ? el("span", { class: "activity-phase" }, pathLine(writtenFolder(job))) : null,
     exportTarget(job) ? el("span", { class: "activity-phase", text: exportTarget(job) }) : null,
     versionMade(job) ? el("span", { class: "activity-phase", text: versionMade(job) }) : null,
     rowDuration(job) ? el("span", { class: "activity-phase muted", text: rowDuration(job) }) : null,
