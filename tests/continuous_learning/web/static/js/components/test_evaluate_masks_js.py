@@ -143,3 +143,27 @@ def test_masks_from_boxes_say_why_images_kept_to_measure_have_no_answer():
     )
     assert "ui.evaluate.mask.without_answer_derived" in shown[0]
     assert "ui.evaluate.mask.without_answer_derived" not in shown[1]
+
+
+@needs_node
+def test_the_measure_of_separate_masks_warns_of_a_small_sample_and_of_an_incomplete_reference():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const draw = (measure) => mod.drawMaskMeasure({ number: 3, measure }, CLASSES, { base: "/api/b", dataHref: "#/data", reference: 10 }).textContent;
+        const few = draw({ ...MEASURE, small_sample: true, complete: { images: 4, of: 10 } });
+        const solid = draw({ ...MEASURE, small_sample: false, complete: { images: 10, of: 10 } });
+        const regions = draw({ ...MEASURE, output: "region_probs", small_sample: true });
+        return [few, solid, regions];
+        """,
+    )
+    few, solid, regions = shown
+    assert (
+        "ui.evaluate.mask.few" in few
+        and "ui.evaluate.box.complete.some" in few
+        and "ui.evaluate.mask.incomplete" in few
+    )
+    assert "ui.evaluate.mask.few" not in solid and "ui.evaluate.box.complete.all" in solid
+    assert "ui.evaluate.mask.incomplete" not in solid
+    assert "ui.evaluate.mask.few" not in regions and "ui.evaluate.box.complete" not in regions

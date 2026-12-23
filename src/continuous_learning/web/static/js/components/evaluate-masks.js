@@ -11,10 +11,11 @@
 import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
+import { icon } from "../shell/icons.js";
 import { t } from "../shell/i18n.js";
 import { isUnscored, leftOutText, measureStatus, noMeasureText } from "../shell/measure.js";
 import { DETECTION } from "../shell/types.js";
-import { boxRange, referenceLeft } from "./evaluate-boxes.js";
+import { boxRange, completeWord, referenceLeft } from "./evaluate-boxes.js";
 import { classChip } from "./class-chip.js";
 import { classOf, intervalHow } from "./evaluate-measure.js";
 import { similarNote } from "./version-card.js";
@@ -300,6 +301,34 @@ function drawWorst({ base, number, regions }) {
 }
 
 /**
+ * Draw the chips only the measure of separate objects has: whether the reference lists every object, and the warning
+ * of a small sample.
+ * @param {Object} measure - the measure of the card.
+ * @returns {Array<HTMLElement>} the chips (none for the class of each pixel).
+ */
+function instanceChips(measure) {
+  if (isRegions(measure)) {
+    return [];
+  }
+  const complete = el("span", { class: "badge", text: t(`ui.evaluate.box.complete.${completeWord(measure.complete)}`) });
+  if (!measure.small_sample) {
+    return [complete];
+  }
+  const tip = t("ui.evaluate.mask.few_tip");
+  return [complete, el("span", { class: "badge badge-warn", title: tip, tabindex: "0" }, icon("warning"), el("span", { text: t("ui.evaluate.mask.few") }), el("span", { class: "sr-only", text: tip }))];
+}
+
+/**
+ * Say what the range is, and that a reference that may not list every object can make the number read low.
+ * @param {Object} measure - the measure of the card.
+ * @returns {string} the text.
+ */
+function rangeHelp(measure) {
+  const range = t("ui.evaluate.box.range_help");
+  return isRegions(measure) || completeWord(measure.complete) === "all" ? range : `${range} ${t("ui.evaluate.mask.incomplete")}`;
+}
+
+/**
  * Draw the measure of a version of polygons and masks.
  * @param {Object} card - the version card.
  * @param {Array<Object>} classes - the classes of the type.
@@ -318,10 +347,10 @@ export function drawMaskMeasure(card, classes, { base, dataHref, reference = nul
   }
   const subset = measure.subset ?? { total: measure.n.images, used: measure.n.images };
   const source = t(subset.used < subset.total ? "ui.evaluate.mask.source_sample" : "ui.evaluate.mask.source", { total: formatNumber(subset.total), used: formatNumber(subset.used) });
-  const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(isRegions(measure) ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }), measure.left_out > 0 ? el("span", { class: "badge", text: leftOutText(measure, "ui.evaluate.left_out_shapes") }) : null, measure.without_answer > 0 ? el("span", { class: "badge badge-warn", text: t("ui.evaluate.mask.without_answer", { count: measure.without_answer }) }) : null);
+  const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(isRegions(measure) ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }), measure.left_out > 0 ? el("span", { class: "badge", text: leftOutText(measure, "ui.evaluate.left_out_shapes") }) : null, measure.without_answer > 0 ? el("span", { class: "badge badge-warn", text: t("ui.evaluate.mask.without_answer", { count: measure.without_answer }) }) : null, ...instanceChips(measure));
   // a version made from the boxes of a detection version gets no mask where that version gave no boxes
   const derived = card.source?.type === DETECTION && measure.without_answer > 0 ? el("p", { class: "muted", text: t("ui.evaluate.mask.without_answer_derived", { count: measure.without_answer, n: formatNumber(measure.without_answer), model: card.source.version }) }) : null;
-  const help = el("div", {}, el("p", { class: "muted", text: t("ui.evaluate.box.range_help") }), intervalHow(measure));
+  const help = el("div", {}, el("p", { class: "muted", text: rangeHelp(measure) }), intervalHow(measure), measure.small_sample && !isRegions(measure) ? el("p", { class: "muted", text: t("ui.evaluate.mask.few_tip") }) : null);
   const left = referenceLeft(measure, reference);
   const changed = left ? el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t("ui.evaluate.box.changed", { n: formatNumber(left.made), m: formatNumber(left.left) }) }), el("span", { class: "badge", text: t("ui.evaluate.box.as_measured") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null) : null;
   const stale = (measure.leave_out_difficult ?? false) === leaveOut ? null : el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t(leaveOut ? "ui.evaluate.options.stale_on_shapes" : "ui.evaluate.options.stale_off_shapes") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null);
