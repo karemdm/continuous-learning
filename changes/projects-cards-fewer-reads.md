@@ -1,0 +1,1 @@
+- The Projects page opens faster with many projects: each project now costs a third of the file reads.
