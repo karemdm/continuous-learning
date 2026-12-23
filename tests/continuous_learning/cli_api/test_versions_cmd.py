@@ -63,10 +63,10 @@ def test_an_anomaly_version_shows_its_auroc_and_the_images_it_was_measured_on():
     assert line == "m1  ad  d  AUROC 0.97 (0.90-1.00), n 12 Normal, 8 abnormal"
 
 
-def test_a_version_with_several_classes_per_image_shows_its_macro_f1_without_an_interval():
-    measure = {"status": "measured", "multi_label": True, "n": 96, "macro_f1": 0.987}
+def test_a_version_with_several_classes_per_image_shows_its_micro_f1_without_an_interval():
+    measure = {"status": "measured", "multi_label": True, "n": 96, "micro_f1": 0.987, "macro_f1": 0.95}
     line = version_line({"number": 1, "family": "cls", "created": "d", "measure": measure}, None)
-    assert line == "m1  cls  d  macro-F1 0.99, n 96"
+    assert line == "m1  cls  d  micro-F1 0.99, n 96"
 
 
 class JobTransport:

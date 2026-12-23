@@ -1,0 +1,1 @@
+- Versions of a set with several classes per image: the table header, the cells and the CLI line all say micro-F1 with no interval, as the measure has none.

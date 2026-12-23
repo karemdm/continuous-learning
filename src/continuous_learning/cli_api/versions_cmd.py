@@ -124,6 +124,8 @@ def measure_text(measure: dict[str, Any] | None) -> str:
     if "auroc" in measure:
         normal, abnormal = measure.get("normal"), measure.get("abnormal")
         return f"AUROC {estimate_text(measure['auroc'])}, n {normal} Normal, {abnormal} abnormal"
+    if measure.get("multi_label") and "micro_f1" in measure:
+        return f"micro-F1 {estimate_text(measure['micro_f1'])}, n {images}"
     for key, name in (("macro_f1", "macro-F1"), ("map50", "mAP50"), ("miou", "mIoU")):
         if measure.get(key):
             return f"{name} {estimate_text(measure[key])}, n {images}"
