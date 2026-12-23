@@ -18,6 +18,7 @@ import { folderName, formatDate, formatList, formatNumber, sourceFormatName } fr
 import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelDetails, labelFigures, needsAttention } from "./labeled-report.js";
+import { pathLine } from "./path-line.js";
 
 /** Time a clean report stays in the page before it becomes a toast (ms). */
 const DOCK_AFTER_MS = 10000;
@@ -292,6 +293,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
     "div",
     { class: "report-more", id: "report-more", hidden: !expanded },
     el("p", { class: "report-note muted", text: report.state === "done" && report.task ? `${sourceOf(report)} · ${report.task.name}` : sourceOf(report) }),
+    report.path && report.source !== "upload" ? pathLine(report.path, t("ui.data.report.source_path")) : null,
     report.known ? el("ul", { class: "figures" }, ...figures) : null,
     ...(report.known && report.labels ? labelDetails(report.labels) : []),
     note ? el("p", { class: "report-note", text: note }) : null,
@@ -321,7 +323,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
       el("span", { class: "report-icon", "aria-hidden": "true" }, icon(iconName)),
       el(
         "div",
-        { class: "report-text", title: report.path ?? null },
+        { class: "report-text" },
         el("h2", { id: "report-title", tabindex: "-1", text: lineOf(report) }),
       ),
       el("div", { class: "report-actions" }, showNew, toggle, dismiss),

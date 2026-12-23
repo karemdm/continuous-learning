@@ -168,7 +168,7 @@ def test_a_finished_export_shows_the_summary_the_folder_and_the_figures_of_the_c
     card.update(ended());
     return {
       classes: card.element.className, title: text(card, ".export-title"), folder: text(card,
-        ".export-folder code"),
+        ".path-text"),
       figures: figures(card), more: card.element.querySelector("#export-more").hidden,
     };
     """
@@ -298,7 +298,8 @@ def test_the_buttons_of_a_finished_card_toggle_the_details_copy_the_folder_and_d
         + """
     const card = make();
     card.update(ended());
-    const [copy, toggle, hide] = card.element.querySelectorAll(".report-actions button");
+    const [toggle, hide] = card.element.querySelectorAll(".report-actions button");
+    const copy = card.element.querySelector(".path-line button");
     toggle.click();
     const opened = { more: card.element.querySelector("#export-more").hidden,
       expanded: toggle.getAttribute("aria-expanded") };

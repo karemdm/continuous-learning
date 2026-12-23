@@ -12,7 +12,7 @@ import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { FINISHED_STATES, pollJob } from "../shell/poll.js";
-import { showToast } from "../shell/toast.js";
+import { pathLine } from "./path-line.js";
 
 /** The kind of job this card follows. */
 const EXPORT_KIND = "export_dataset";
@@ -122,14 +122,6 @@ function figuresOf(counts) {
 }
 
 /**
- * Copy the folder of an export and say so.
- * @param {string} folder - the folder.
- */
-function copyFolder(folder) {
-  navigator.clipboard?.writeText(folder).then(() => showToast(t("ui.export.card.copied"), { kind: "ok" }), () => undefined);
-}
-
-/**
  * Build the strip of an export that ended: the icon, the sentence, the folder and the buttons.
  * @param {Object} s - the state of the card.
  * @param {Object} ended - the job.
@@ -149,7 +141,6 @@ function endedHead(s, ended, more) {
       ? t("ui.export.card.cancelled")
       : t("ui.export.card.sum.done", { format: formatName(layout, ended.params), parts: countsLine(result.counts ?? {}) });
   const hide = el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => s.onDismiss(ended.id) }, icon("close"), el("span", { class: "report-dismiss-text", text: t("ui.export.card.dismiss") }));
-  const copy = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.export.card.copy"), onclick: () => copyFolder(folder) });
   const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": String(!more.hidden), "aria-controls": "export-more" }, el("span", { text: t("ui.data.report.details") }));
   toggle.addEventListener("click", () => flipDetails(more, toggle));
   return el(
@@ -160,9 +151,9 @@ function endedHead(s, ended, more) {
       "div",
       { class: "report-text" },
       el("h2", { class: "export-title", text: text }),
-      plain ? el("p", { class: "export-folder", title: folder }, el("span", { class: "muted", text: `${t("ui.export.card.folder")} ` }), el("code", { text: folder })) : null,
+      plain ? pathLine(folder, t("ui.export.card.folder")) : null,
     ),
-    el("div", { class: "report-actions" }, plain ? copy : null, plain ? toggle : null, hide),
+    el("div", { class: "report-actions" }, plain ? toggle : null, hide),
   );
 }
 

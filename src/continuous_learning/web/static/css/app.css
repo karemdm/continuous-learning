@@ -369,6 +369,10 @@ span.chip, .badge {
 .help-loop, .help-terms { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }  /* both lists share one indent */
 .help-loop li, .help-terms li { margin-block-end: var(--space-1); }
 
+/* a path written whole (it wraps, never cut) with its Copy path button */
+.path-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); margin: 0; min-inline-size: 0; }
+.path-text { flex: 1 1 14rem; min-inline-size: 0; font-family: var(--mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
 /* ---------- toasts (rare: the result of something that happened out of view, or that can be undone) ---------- */
 
 .toasts {

@@ -1,0 +1,1 @@
+- The folder an export or an import wrote to is written whole (it wraps, never cut) with Copy path, in the card of the export, the details of an import report, the Activity list and the messages of a model or data export.

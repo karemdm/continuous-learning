@@ -18,6 +18,7 @@ import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { busyText } from "./delete-impact.js";
 import { createPathPicker } from "./path-picker.js";
+import { showPathToast } from "./path-line.js";
 
 const FOLDER_KEY = "model_export_folder";
 const EXPORT_KIND = "ml_export_model";
@@ -369,7 +370,7 @@ async function reportExport(ctx, job, number) {
     return null;
   }
   if (ended.state === "done") {
-    showToast(exportedText(number, ended), { kind: ended.result?.check === "skipped" ? "warn" : "ok" });
+    showPathToast(exportedText(number, ended), ended.result?.folder ?? ended.params?.folder ?? "", ended.result?.check === "skipped" ? "warn" : "ok");
   } else if (ended.state === "failed") {
     showToast(codeText(ended.error_code ?? "unknown", ended.error_params ?? {}), { kind: "error" });
   } else {
