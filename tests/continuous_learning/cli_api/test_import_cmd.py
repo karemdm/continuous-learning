@@ -100,14 +100,19 @@ def test_help_names_the_kinds(capsys):
 
 
 class PreviewTransport:
-    def __init__(self):
+    def __init__(self, names_file=None):
         self.calls = []
+        self.names_file = names_file
 
     def call(self, method, path, body=None):
         self.calls.append((method, path, body))
         if path.endswith("/preview"):
             suggestion = {"action": "new", "class_id": None, "name": "Cell"}
-            return {"groups": [{"name": "cell", "suggestion": suggestion}]}
+            return {
+                "format": "masks",
+                "names_file": self.names_file,
+                "groups": [{"name": "cell", "suggestion": suggestion}],
+            }
         return {"id": "j1", "state": "queued"}
 
 
@@ -122,6 +127,15 @@ def test_shapes_preview_then_apply_into_the_segmentation_type(tmp_path):
     assert asked["type"] == "segmentation" and asked["format"] == "masks"
     assert (method, apply) == ("POST", "/api/projects/p1/labeled-import/shapes")
     assert body["choices"] == [{"name": "cell", "action": "new", "class_id": None, "new_name": "Cell"}]
+
+
+@pytest.mark.parametrize("names_file", [None, "classes.txt"])
+def test_a_folder_with_no_names_file_warns_that_classes_get_numbers(capsys, tmp_path, names_file):
+    args = build_parser().parse_args(
+        ["import", "shapes", "--project", "p1", "--format", "masks", "--no-wait", str(tmp_path)]
+    )
+    start_import(PreviewTransport(names_file), args)
+    assert ("named by their number" in capsys.readouterr().err) is (names_file is None)
 
 
 def test_shapes_need_a_format(capsys):

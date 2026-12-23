@@ -45,6 +45,15 @@ def test_list_sends_the_filters_and_the_limit():
     assert transport.calls == [("GET", "/api/jobs?limit=20&project=p1&state=failed&state=done&kind=ml_train")]
 
 
+@pytest.mark.parametrize(
+    "argv",
+    [["jobs", "--port", "8126"], ["jobs", "--port", "8126", "list"], ["jobs", "list", "--port", "8126"]],
+)
+def test_jobs_alone_lists_and_takes_the_server_options_before_or_after_the_action(argv):
+    args = build_parser().parse_args(argv)
+    assert (args.action, args.port, args.limit, args.project) == ("list", 8126, 20, None)
+
+
 def test_an_unknown_state_is_refused(capsys):
     with pytest.raises(SystemExit):
         build_parser().parse_args(["jobs", "list", "--state", "lost"])

@@ -4,7 +4,7 @@ import argparse
 from typing import Any
 from urllib.parse import urlencode
 
-from continuous_learning.cli_api.runner import project_options, run_command
+from continuous_learning.cli_api.runner import common_options, project_options, run_command
 from continuous_learning.cli_api.transport import Transport
 
 DEFAULT_TYPE = "classification"
@@ -17,11 +17,13 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     Args:
         commands: the sub-parsers of the program.
     """
-    notes = commands.add_parser("notes", help="list the notes annotators left on images")
+    notes = commands.add_parser(
+        "notes", parents=[common_options()], help="list the notes annotators left on images"
+    )
     actions = notes.add_subparsers(dest="action", metavar="action", required=True)
     listing = actions.add_parser(
         "list",
-        parents=project_options(),
+        parents=project_options(True),
         help="list the notes of a type",
         description="List the notes of a type in the order they were written (open ones by default).",
     )

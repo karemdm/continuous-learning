@@ -15,17 +15,19 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     Args:
         commands: the sub-parsers of the program.
     """
-    trash = commands.add_parser("trash", help="list, restore or delete for good the deleted projects")
+    trash = commands.add_parser(
+        "trash", parents=[common_options()], help="list, restore or delete for good the deleted projects"
+    )
     actions = trash.add_subparsers(dest="action", metavar="action", required=True)
     actions.add_parser(
         "list",
-        parents=[common_options()],
+        parents=[common_options(True)],
         help="list the deleted projects",
         description="List the deleted projects, the last deleted first.",
     )
     restore = actions.add_parser(
         "restore",
-        parents=[common_options()],
+        parents=[common_options(True)],
         help="put a deleted project back in the list",
         description="Put a deleted project back in the list, under its own id and name. When another project"
         " has the name now, restore it under another one with --name.",
@@ -34,7 +36,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     restore.add_argument("--name", help="restore the project under this name instead of its own")
     purge = actions.add_parser(
         "purge",
-        parents=[common_options()],
+        parents=[common_options(True)],
         help="delete a deleted project for good, or empty the trash",
         description="Delete a deleted project for good, or all with --all, with the image files no project"
         " lists any more. Refused while a job is queued or running.",

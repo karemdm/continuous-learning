@@ -191,6 +191,10 @@ export function legacyRedirect(hash, currentId) {
   if (first === "settings" && parts.length === 2 && [...SETTINGS_PAGES, ...SETTINGS_TABS].includes(second)) {
     return null;
   }
+  const askedTab = readQuery(hash).tab;
+  if (first === "settings" && parts.length === 1 && SETTINGS_TABS.includes(askedTab)) {
+    return askedTab === "general" ? "#/settings" : `#/settings/${askedTab}`;  // `?tab=` as on the pages of a project
+  }
   if (first === "settings" || first === "projects" || first === "activity") {
     return parts.length === 1 ? null : `#/${first}`;  // a tail the page does not know is dropped
   }
