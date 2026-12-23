@@ -6,6 +6,7 @@ from tests.continuous_learning.ml.learning.test_learn import DIM, Stack
 
 from continuous_learning.core.errors_ml import NotEnoughExamples
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.learning.learn_multi import class_order, level_of, reference_of
 from continuous_learning.ml.measure.measure import MEASURED
@@ -71,6 +72,16 @@ def test_several_classes_are_learned_measured_per_class_and_suggested_as_a_set(s
     assert answers[ids[4 * 30 + 29]]["classes"] == []  # none of these
     suggestion = several.labels.get(several.pid, ids[29]).suggestions[0]
     assert [item["class"] for item in suggestion["classes"]] == [several.class_ids[0]]
+
+
+def test_an_image_kept_to_measure_nearly_the_same_as_an_example_is_left_out_of_the_measure(several):
+    ids = populate(several, per_kind=30, teach=8, keep=14)
+    project_dir = several.projects.path_of(several.pid)
+    save_groups(project_dir, several.extractor.fingerprint, 0.95, {ids[0]: "g", ids[8]: "g"})
+    done = several.learn()
+    assert done.state == "done", (done.error_code, done.error_params)
+    measure = done.result["measure"]
+    assert measure["n"] == 69 and measure["similar_to_example"] == 1
 
 
 def test_too_few_examples_of_a_class_or_of_its_absence_refuse_to_learn():
