@@ -67,6 +67,23 @@ def test_the_tasks_panel_lists_tasks_with_their_jobs_and_labels_a_job():
 
 
 @needs_node
+def test_the_images_kept_to_measure_are_said_apart_and_a_task_made_of_them_is_not_zero_of_zero():
+    shown = dom_run(
+        MODULE,
+        SETUP.replace("labeled: 4, created", "labeled: 3, references: 4, created").replace(
+            "const job = (n, more) => ({ n, images: 5,", "const job = (n, more) => ({ n, images: 5, references: 5,"
+        )
+        + """
+        const cell = (row) => row.querySelector(".progress-text").textContent;
+        return { task: cell(list.element.querySelector(".task-row")), job: cell(rows()[0]), bar: rows()[0].querySelector("[role=progressbar]").getAttribute("aria-valuemax") };
+        """,
+    )
+    assert shown["task"].startswith("ui.tasks.job.count") and "ui.data.count.references" in shown["task"]
+    assert shown["job"] == "ui.data.count.references"  # nothing to label: not "0 of 0 labeled"
+    assert shown["bar"] == "0"
+
+
+@needs_node
 def test_deleting_a_task_or_a_job_sends_the_confirmed_count_and_renaming_sends_the_name():
     shown = dom_run(
         MODULE,

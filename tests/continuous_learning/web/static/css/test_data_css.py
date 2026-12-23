@@ -36,6 +36,12 @@ def test_the_tasks_table_of_a_phone_has_no_sideways_scroll():
     assert "@media (max-width: 600px) {\n  .tasks-table, .tasks-table tbody { display: block; }" in css
 
 
+def test_the_name_of_a_task_keeps_its_width_and_wraps_by_word():
+    css = read_static("css", "data.css")
+    assert ".tasks-table .task-cell { display: table-cell; min-inline-size: min(12rem, 100%);" in css
+    assert ".task-name { overflow-wrap: break-word; white-space: normal; }" in css  # `anywhere` lets the column shrink to a letter
+
+
 def test_the_data_header_buttons_keep_their_label_on_one_line_and_the_title_gives_way():
     css = read_static("css", "data.css")
     desktop = css[css.index("  .data-head { flex-wrap: nowrap; }") :]
