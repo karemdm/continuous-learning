@@ -86,7 +86,7 @@ jobs:
       - name: Tests (coverage must stay at or above 80%, see [tool.coverage] in pyproject.toml)
         if: matrix.os == 'ubuntu-latest'
         run: python -m pytest -q -n auto -m "not integration and not gpu and not e2e" --durations=20 --cov --cov-report=term-missing --cov-report=xml
-      - name: Tests (no coverage: the tracing slows the slowest job, and the gate above measures the same code)
+      - name: "Tests (no coverage, as the tracing slows the slowest job and the gate above measures the same code)"
         if: matrix.os != 'ubuntu-latest'
         run: python -m pytest -q -n auto -m "not integration and not gpu and not e2e" --durations=20
       - name: Coverage report

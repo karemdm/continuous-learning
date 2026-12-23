@@ -1,0 +1,1 @@
+- The CI workflow parses again: a step name with a colon made GitHub run no job, and a rule test now parses every workflow file.
