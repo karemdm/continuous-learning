@@ -1,0 +1,1 @@
+- The first next step of a classification project points to the labeled dataset import, and the dialog that says nothing new was learned tells where to get suggestions for the images added since.
