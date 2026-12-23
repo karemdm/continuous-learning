@@ -13,6 +13,7 @@ Measure tab draws besides them, read only and never changing a label, a suggesti
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response
+from pydantic import BaseModel
 
 from continuous_learning.core.errors_ml import ErrorsNotAvailable
 from continuous_learning.labeling.classes.filters import ensure_shape_type
@@ -25,6 +26,14 @@ from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 router = APIRouter(prefix="/api", tags=["segmentation measure"])
 
 
+class MeasureImagesOut(BaseModel):
+    """Answer of ``GET .../models/{n}/measure/images``: one page of the measured images, the worst first."""
+
+    output: str | None
+    total: int
+    images: list[dict[str, Any]]
+
+
 @router.get(TYPE_PATH + "/models/{number}/measure/images")
 def measure_images(
     project_id: str,
@@ -33,7 +42,7 @@ def measure_images(
     images: ImagesDep,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-) -> dict[str, Any]:
+) -> MeasureImagesOut:
     """Give the images a version was measured on, the worst first.
 
     Args:
@@ -61,11 +70,8 @@ def measure_images(
     views = read_views(project_dir, number)
     if views is None:
         raise ErrorsNotAvailable(number)
-    return {
-        "output": card.get("output"),
-        "total": len(views),
-        "images": views[offset : offset + limit],
-    }
+    page = views[offset : offset + limit]
+    return MeasureImagesOut(output=card.get("output"), total=len(views), images=page)
 
 
 @router.get(TYPE_PATH + "/models/{number}/measure/images/{image_id}/overlay")

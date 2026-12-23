@@ -32,6 +32,42 @@ class LikelyIn(BaseModel):
     target: float | None = Field(default=None, gt=0, le=1, description="the share of right answers asked for")
 
 
+class CoverageOut(BaseModel):
+    """Answer of ``GET .../models/{n}/coverage``: the coverage curve of the Likely level of a version.
+
+    ``curve``, ``current``, ``resamples`` and ``seed`` come only with a measured curve, ``target`` only when
+    a target was asked for.
+    """
+
+    model: int
+    type: str
+    source: str
+    status: str
+    n: int
+    min_answers: int
+    floor: int
+    similar_to_example: int
+    curve: list[dict[str, Any]] | None = None
+    current: dict[str, Any] | None = None
+    resamples: int | None = None
+    seed: int | None = None
+    target: dict[str, Any] | None = None
+
+
+class LikelyChoiceOut(BaseModel):
+    """Answer of ``PUT .../models/{n}/likely-level``: the version and the level kept for it."""
+
+    model: int
+    likely_choice: dict[str, Any]
+
+
+class LikelyClearedOut(BaseModel):
+    """Answer of ``DELETE .../models/{n}/likely-level``: the version and whether a level was forgotten."""
+
+    model: int
+    cleared: bool
+
+
 def coverage_of(
     images: Images, labels: Labels, project_id: str, annotation_type: str, number: int, target: float | None
 ) -> dict[str, Any]:
@@ -66,7 +102,7 @@ def coverage_of(
     return version_coverage(project_dir, annotation_type, number, entries, near, parts, normal, target)
 
 
-@router.get(TYPE_PATH + "/models/{number}/coverage")
+@router.get(TYPE_PATH + "/models/{number}/coverage", response_model_exclude_unset=True)
 def model_coverage(
     project_id: str,
     annotation_type: str,
@@ -74,7 +110,7 @@ def model_coverage(
     images: ImagesDep,
     labels: LabelsDep,
     target: Annotated[float | None, Query(gt=0, le=1)] = None,
-) -> dict[str, Any]:
+) -> CoverageOut:
     """Draw the coverage of the Likely level of a version from what it kept (no model runs, nothing written).
 
     Args:
@@ -92,7 +128,8 @@ def model_coverage(
         lowest level that surely reaches it (``reachable`` false when none does); 404 ``model_not_found``;
         409 ``coverage_not_available``.
     """
-    return coverage_of(images, labels, project_id, annotation_type, number, target)
+    found = coverage_of(images, labels, project_id, annotation_type, number, target)
+    return CoverageOut.model_validate(found)
 
 
 @router.put(TYPE_PATH + "/models/{number}/likely-level")
@@ -103,7 +140,7 @@ def choose_likely_level(
     body: LikelyIn,
     images: ImagesDep,
     labels: LabelsDep,
-) -> dict[str, Any]:
+) -> LikelyChoiceOut:
     """Keep a level of the coverage curve as the Likely level of the version for the next round.
 
     It creates nothing by itself: no job, no version, no suggestion, and no version becomes current.
@@ -124,13 +161,13 @@ def choose_likely_level(
     found = coverage_of(images, labels, project_id, annotation_type, number, body.target)
     choice = make_choice(found, choice_row(found, body.level, number), body.target)
     write_choice(images.projects.path_of(project_id), number, choice)
-    return {"model": number, "likely_choice": choice}
+    return LikelyChoiceOut(model=number, likely_choice=choice)
 
 
 @router.delete(TYPE_PATH + "/models/{number}/likely-level")
 def forget_likely_level(
     project_id: str, annotation_type: str, number: VersionNumber, images: ImagesDep
-) -> dict[str, Any]:
+) -> LikelyClearedOut:
     """Forget the chosen Likely level: the version goes back to its own level.
 
     Args:
@@ -145,4 +182,4 @@ def forget_likely_level(
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
     version_card(project_dir, annotation_type, number)
-    return {"model": number, "cleared": clear_choice(project_dir, number)}
+    return LikelyClearedOut(model=number, cleared=clear_choice(project_dir, number))
