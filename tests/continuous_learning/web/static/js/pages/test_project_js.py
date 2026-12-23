@@ -117,9 +117,10 @@ def test_the_overview_has_no_classes_panel_and_keeps_the_page_in_place():
     await mod.showProject(root, "p1", "overview");
     await settle();
     return [q(root, "class-panel").hidden, q(root, "project-danger").hidden, root.dataset.section,
-      q(root, "project-title").textContent, q(root, "project-context").hidden];
+      q(root, "project-title").textContent, q(root, "project-context").hidden,
+      q(root, "project-context").textContent.includes("ui.project.no_description")];
     """)
-    assert found == [True, False, "overview", "Demo", False]
+    assert found == [True, False, "overview", "Demo", False, False]  # no placeholder for no description
 
 
 @needs_node

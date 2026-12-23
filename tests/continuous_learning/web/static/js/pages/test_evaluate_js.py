@@ -96,9 +96,11 @@ def test_the_empty_state_without_reference_images_puts_its_buttons_on_one_row_pr
     const row = body(root).querySelector(".empty-actions");
     const section = body(root).querySelector("section");
     const outside = section.children.filter((node) => node.localName === "a").map((a) => a.className);
-    return [row.children.map((node) => node.className), outside];
+    const texts = section.children.filter((node) => node.localName === "p").map((p) => p.textContent);
+    return [row.children.map((node) => node.className), outside, texts];
     """)
-    assert found == [["btn btn-primary reserve-link", "btn btn-secondary"], ["btn btn-link"]]
+    assert found[:2] == [["btn btn-primary reserve-link", "btn btn-secondary"], ["btn btn-link"]]
+    assert found[2] == ["ui.evaluate.empty.text ui.evaluate.empty.ways"]  # why and the two ways, said once
 
 
 @needs_node

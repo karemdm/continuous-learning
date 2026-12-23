@@ -91,7 +91,13 @@ def test_a_new_class_colour_moves_the_focus_to_an_empty_name_only():
         pick.click();
         dialog().querySelector(".dialog-head .btn").click();
         await tick();
-        return { empty, named, cancelled: document.activeElement === pick, label: pick.textContent };
+        return { empty, named, cancelled: document.activeElement === pick, label: pick.getAttribute("aria-label"), text: pick.textContent };
         """,
     )
-    assert shown == {"empty": True, "named": True, "cancelled": True, "label": "ui.class.color_button"}
+    assert shown == {
+        "empty": True,
+        "named": True,
+        "cancelled": True,
+        "label": "ui.class.color_button",
+        "text": "",
+    }
