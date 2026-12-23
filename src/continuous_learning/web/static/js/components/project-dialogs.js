@@ -1,5 +1,6 @@
 /**
- * Dialogs of a project: New project, Edit (name and description) and Delete.
+ * Dialogs of a project: New project and Edit (name and description), and the fields they share with the other
+ * dialogs that name something.
  *
  * The forms check the name and the description while the person types (the same rules as the server, see
  * `shell/field-rules.js`): the message goes under the field and the main button stays disabled meanwhile, so
@@ -9,19 +10,14 @@
  * @module components/project-dialogs
  */
 
-import { ApiError, api, codeText, errorText, report } from "../shell/api.js";
+import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { descriptionProblem, freeNameRule, nameKey, nameProblem } from "../shell/field-rules.js";
 import { t } from "../shell/i18n.js";
-import { showToast } from "../shell/toast.js";
 import { CLASSIFICATION, KNOWN_TYPES, loadCatalogue } from "../shell/types.js";
-import { busyText, impactList, readImpact } from "./delete-impact.js";
 import { startFromField } from "./template-start.js";
 import { typeCard } from "./type-card.js";
-
-/** How long the toast with Undo stays after a project goes to the trash (milliseconds). */
-const UNDO_MS = 10000;
 
 /**
  * Build a labelled field with room for its error text.
@@ -386,168 +382,4 @@ export function editProjectDialog(project, focus, onSaved) {
   });
   form.check = watchFields({ name, description, submit: () => dialog.element.querySelector(".dialog-foot .btn-primary") });
   form.check();
-}
-
-/**
- * Build the option to delete the project for good, with its caches (off by default).
- * @returns {{row: HTMLElement, input: HTMLInputElement}} the row and its checkbox.
- */
-function purgeOption() {
-  const input = el("input", { type: "checkbox", id: "delete-project-purge", "aria-describedby": "delete-project-purge-hint" });
-  const row = el(
-    "div",
-    { class: "labeled-listed" },
-    el("label", { class: "check", for: input.id }, input, el("span", { text: t("ui.project.delete_purge") })),
-    el("p", { class: "muted", id: "delete-project-purge-hint", text: t("ui.project.delete_purge_hint") }),
-  );
-  return { row, input };
-}
-
-/**
- * Tell whether the name typed is the name of the project.
- * @param {{typed: {input: HTMLInputElement}, project: {name: string}}} form - the Delete form.
- * @returns {boolean} true when it matches (ignoring spaces around it).
- */
-function nameMatches(form) {
-  return form.typed.input.value.trim().normalize("NFC") === form.project.name.normalize("NFC");
-}
-
-/**
- * Put a project just deleted back in the list (the Undo of the toast after a delete) and say how it went.
- * @param {{id: string, name: string}} project - the project that was deleted.
- * @param {Function} onRestored - called with the project the API gave back, once it is in the list again.
- * @returns {Promise<void>} resolves when done.
- */
-async function undoDelete(project, onRestored) {
-  try {
-    const { projects } = await api("/api/trash", { quiet: true });
-    const copy = projects.find((item) => item.project_id === project.id);  // the last deleted comes first
-    if (!copy) {
-      throw new ApiError(404, "trash_copy_not_found", {});
-    }
-    const restored = await api(`/api/trash/${encodeURIComponent(copy.id)}/restore`, { method: "POST", body: {}, quiet: true });
-    showToast(t("ui.trash.restored", { name: restored.name }), { kind: "ok" });
-    onRestored(restored);
-  } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    showToast(errorText(error), { kind: "error" });
-  }
-}
-
-/**
- * Let the page react to the deleted project, then say so: the toast comes after the page changed screen (a toast
- * with Undo belongs to the screen it is shown on, and leaving a screen closes it).
- * @param {Object} form - `project`, `purge`, `onDeleted` and `onRestored`.
- * @returns {Promise<void>} resolves when the toast is shown.
- */
-async function announceDeleted(form) {
-  const { project, purge } = form;
-  await form.onDeleted(project);
-  const undo = { actionLabel: t("ui.project.deleted_undo"), onAction: () => undoDelete(project, form.onRestored), timeout: UNDO_MS };
-  showToast(t("ui.project.deleted", { name: project.name }), { kind: "ok", ...(purge.input.checked ? {} : undo) });
-}
-
-/**
- * Delete the project.
- * @param {Object} form - `project`, `purge`, `typed`, `general`, `onDeleted` and `onRestored`.
- * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the name is not typed or the API refused it.
- */
-async function removeProject(form) {
-  const { project, purge, typed, general } = form;
-  general.textContent = "";
-  if (purge.input.checked && !nameMatches(form)) {
-    setFieldError(typed, t("ui.project.delete_type_wrong"));
-    typed.input.focus();
-    return false;
-  }
-  try {
-    await api(`/api/projects/${project.id}${purge.input.checked ? "?purge=true" : ""}`, { method: "DELETE", quiet: true });
-  } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    general.textContent = errorText(error);
-    return false;
-  }
-  window.setTimeout(() => announceDeleted(form), 0);
-  return undefined;
-}
-
-/**
- * Show the name field only when the project is also deleted for good, and keep the button in step: it is off while
- * a job uses the project, or while that name is asked and not typed.
- * @param {Object} form - the Delete form (`purge`, `typed`, `recover`, `button` and `impact`).
- */
-function syncDeleteForm(form) {
-  const forever = form.purge.input.checked;
-  form.typed.row.hidden = !forever;
-  form.recover.hidden = forever;
-  form.general.textContent = busyText(form.impact);
-  form.button.disabled = Boolean(form.impact.busy) || (forever && !nameMatches(form));
-}
-
-/**
- * Confirm the deletion when Enter is pressed in the name field or on the option, if the button is on.
- * @param {KeyboardEvent} event - the key.
- * @param {Object} form - the Delete form.
- */
-function confirmOnEnter(event, form) {
-  if (event.key === "Enter" && event.target instanceof HTMLInputElement && !form.button.disabled) {
-    event.preventDefault();
-    form.button.click();
-  }
-}
-
-/**
- * Open the confirmation to delete a project. It says what the project holds (images, labels, references and
- * suggestions) and offers to delete it for good with its caches; the name of the project is asked only for that.
- * @param {{id: string, name: string}} project - the project.
- * @param {Function} onDeleted - called after the dialog closed and the project is deleted; the toast that says so
- *   comes when what it returns (a promise, or nothing) is done.
- * @param {Function} [onRestored] - called when the toast Undo put the project back in the list.
- * @returns {Promise<void>} resolves when the dialog is open (or the project could not be read).
- */
-export async function deleteProjectDialog(project, onDeleted, onRestored = () => undefined) {
-  let impact;
-  try {
-    impact = await readImpact(`/api/projects/${project.id}/impact`);
-  } catch (error) {
-    report(error);
-    onDeleted(project);  // a project that is gone: the page reads the projects again
-    return;
-  }
-  const purge = purgeOption();
-  const recover = el("p", { class: "muted", text: t("ui.project.delete_recover") });
-  const general = el("p", { class: "field-error", role: "alert", text: busyText(impact) });
-  const typed = makeField({ id: "delete-project-name", label: t("ui.project.delete_type", { name: project.name }), value: "" });
-  const body = el(
-    "div",
-    { class: "form" },
-    el("p", { text: t("ui.project.delete_body", { name: project.name }) }),
-    impactList(impact),
-    recover,
-    purge.row,
-    typed.row,
-    general,
-  );
-
-  const form = { project, purge, typed, general, onDeleted, onRestored, impact, recover };
-
-  const dialog = openDialog({
-    title: t("ui.project.delete_title", { name: project.name }),
-    body,
-    initialFocus: "#delete-project-purge",
-    actions: [{ label: t("ui.project.delete_confirm"), kind: "danger", onClick: () => removeProject(form) }],
-  });
-  const button = dialog.element.querySelector(".btn-danger");
-  form.button = button;
-  syncDeleteForm(form);
-  purge.input.addEventListener("change", () => syncDeleteForm(form));
-  typed.input.addEventListener("input", () => {
-    setFieldError(typed, "");
-    syncDeleteForm(form);
-  });
-  body.addEventListener("keydown", (event) => confirmOnEnter(event, form));
 }

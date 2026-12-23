@@ -1,52 +1,16 @@
 # ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, read_static
+from tests.continuous_learning.web.project_dialogs_stub import PROJECT_DIALOGS_STUB
 
 MODULE = ("components", "project-dialogs.js")
-
-DIALOGS = """
-const setAttribute = Element.prototype.setAttribute;
-Element.prototype.setAttribute = function (name, value) {
-  setAttribute.call(this, name, value);
-  if (name === "value") this.value = String(value);  // a field built with a value shows it, as in a browser
-};
-globalThis.HTMLInputElement = Element;
-const toasts = document.createElement("div");
-toasts.id = "toasts";
-document.body.append(toasts);
-const requests = [];
-const answers = {
-  "/api/types": { types: [{ id: "classification" }, { id: "detection" }, { id: "anomaly" }] },
-  "/api/templates": { templates: [] },
-  "/api/projects": { projects: [] },
-  "/api/projects/p1/impact": { images: 12, labels: 3, references: 0, suggestions: 0, busy: null },
-};
-globalThis.fetch = async (url, init = {}) => {
-  const method = init.method ?? "GET";
-  requests.push([method, String(url), init.body ? JSON.parse(init.body) : null]);
-  const data = method === "GET" ? answers[String(url)] : { id: "p2", name: "New" };
-  return { ok: true, status: init.method === "DELETE" ? 204 : 200, json: async () => data, headers: new Headers() };
-};
-const created = [];
-const type = (input, text) => {
-  input.value = text;
-  input.dispatchEvent(new Event("input"));
-};
-const enter = (target) => target.dispatchEvent(Object.assign(new Event("keydown", { bubbles: true, cancelable: true }), { key: "Enter" }));
-const openNew = async () => {
-  await mod.newProjectDialog((project) => created.push(project.id));
-  const dialog = document.querySelector("dialog");
-  return { dialog, name: dialog.querySelector("#np-name"), create: dialog.querySelector(".dialog-foot .btn-primary"),
-    boxes: [...dialog.querySelectorAll('input[name="np-type"]')], general: dialog.querySelectorAll('[role="alert"]').at(-1) };
-};
-"""
 
 
 @needs_node
 def test_the_new_project_dialog_offers_every_type_unticked():
     shown = dom_run(
         MODULE,
-        DIALOGS
+        PROJECT_DIALOGS_STUB
         + """
         const { dialog, boxes } = await openNew();
         return { boxes: boxes.map((box) => [box.value, box.disabled, box.checked]),
@@ -65,7 +29,7 @@ def test_the_new_project_dialog_offers_every_type_unticked():
 def test_the_new_project_dialog_opens_at_once_with_the_name_focused_and_refuses_a_taken_name():
     shown = dom_run(
         MODULE,
-        DIALOGS
+        PROJECT_DIALOGS_STUB
         + """
         answers["/api/projects"] = { projects: [{ id: "p1", name: "Cats", updated: "2026-01-01" }] };
         const pending = mod.newProjectDialog(() => undefined);
@@ -88,7 +52,7 @@ def test_the_new_project_dialog_ticks_no_type_and_enter_without_one_goes_to_the_
     # Enter in the name created a classification project without the type ever being chosen
     shown = dom_run(
         MODULE,
-        DIALOGS
+        PROJECT_DIALOGS_STUB
         + """
         const { name, boxes, general } = await openNew();
         type(name, "Cats");
@@ -116,7 +80,7 @@ def test_the_new_project_dialog_ticks_no_type_and_enter_without_one_goes_to_the_
 def test_the_new_project_dialog_offers_several_classes_per_image_with_classification_only():
     shown = dom_run(
         MODULE,
-        DIALOGS
+        PROJECT_DIALOGS_STUB
         + """
         const { dialog, name, boxes } = await openNew();
         const block = dialog.querySelector(".np-multi-label");
@@ -143,74 +107,10 @@ def test_the_new_project_dialog_offers_several_classes_per_image_with_classifica
 
 
 @needs_node
-def test_deleting_a_project_asks_for_the_name_only_to_delete_it_for_good():
-    shown = dom_run(
-        MODULE,
-        DIALOGS
-        + """
-        const deleted = [];
-        await mod.deleteProjectDialog({ id: "p1", name: "Cats" }, (project) => deleted.push(project.id));
-        const dialog = document.querySelector("dialog");
-        const button = dialog.querySelector(".btn-danger");
-        const input = dialog.querySelector("#delete-project-name");
-        const purge = dialog.querySelector("#delete-project-purge");
-        const out = { impact: [...dialog.querySelectorAll("[data-impact]")].map((li) => li.dataset.impact), first: [button.disabled, input.closest("[hidden]") !== null],
-          label: dialog.querySelector('label[for="delete-project-name"]').textContent };
-        purge.checked = true;
-        purge.dispatchEvent(new Event("change"));
-        out.asked = [button.disabled, input.closest("[hidden]") !== null];
-        type(input, "Dogs");
-        out.wrong = button.disabled;
-        type(input, " Cats ");
-        out.right = button.disabled;
-        purge.checked = false;
-        purge.dispatchEvent(new Event("change"));
-        enter(input);
-        await tick();
-        await tick();
-        out.sent = requests.at(-1);
-        out.deleted = deleted;
-        return out;
-        """,
-    )
-    assert shown["impact"] == ["images", "labels"]
-    assert shown["first"][0] is False and shown["first"][1] is True
-    assert shown["asked"] == [True, False] and shown["wrong"] is True and shown["right"] is False
-    assert shown["label"] == "ui.project.delete_type"
-    assert shown["sent"] == ["DELETE", "/api/projects/p1", None] and shown["deleted"] == ["p1"]
-
-
-@needs_node
-def test_the_toast_after_a_delete_offers_undo_that_restores_the_project_from_the_trash():
-    shown = dom_run(
-        MODULE,
-        DIALOGS
-        + """
-        answers["/api/trash"] = { projects: [{ id: "c9", project_id: "p1", name: "Cats" }, { id: "c1", project_id: "p1", name: "Cats" }] };
-        const order = [];
-        const restored = [];
-        await mod.deleteProjectDialog({ id: "p1", name: "Cats" }, async () => { order.push("page"); }, (project) => restored.push(project.id));
-        document.querySelector("dialog .btn-danger").click();
-        for (let i = 0; i < 8; i += 1) await tick();
-        const buttons = toasts.querySelectorAll("button").map((button) => button.textContent);
-        toasts.querySelectorAll("button").find((button) => button.textContent === "ui.project.deleted_undo").click();
-        for (let i = 0; i < 8; i += 1) await tick();
-        return { order, buttons, calls: requests.slice(-2), restored };
-        """,
-    )
-    assert shown["order"] == ["page"] and "ui.project.deleted_undo" in shown["buttons"]
-    assert shown["calls"] == [
-        ["GET", "/api/trash", None],
-        ["POST", "/api/trash/c9/restore", {}],
-    ]  # the last deleted copy
-    assert shown["restored"] == ["p2"]
-
-
-@needs_node
 def test_the_forms_disable_the_button_while_a_field_is_wrong():
     shown = dom_run(
         MODULE,
-        DIALOGS
+        PROJECT_DIALOGS_STUB
         + """
         const { dialog, name, create } = await openNew();
         const out = [create.disabled];
@@ -230,7 +130,7 @@ def test_the_forms_disable_the_button_while_a_field_is_wrong():
 def test_a_name_the_server_refuses_for_its_characters_is_written_under_the_name():
     shown = dom_run(
         MODULE,
-        DIALOGS
+        PROJECT_DIALOGS_STUB
         + """
         const answer = globalThis.fetch;
         globalThis.fetch = async (url, init = {}) =>
