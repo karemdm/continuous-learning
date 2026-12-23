@@ -3327,6 +3327,7 @@
   "ui.models.boxrun.step.measuring": "Medindo",
   "ui.models.boxrun.step.writing": "Gravando a versão",
   "ui.models.boxrun.count": "{done} de {total} {total:imagem|imagens}",
+  "ui.models.boxrun.batches": "{done} de {total} {total:batch|batches}",
   "ui.models.boxrun.step.learning": "Aprendendo com os exemplos",
   "ui.models.boxrun.state.current": "(em andamento)",
   "ui.models.boxrun.state.stopped": "(parou aqui)",

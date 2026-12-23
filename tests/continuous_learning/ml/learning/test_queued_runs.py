@@ -74,7 +74,7 @@ def test_a_running_learning_gives_its_count_time_left_and_whether_a_cancel_was_a
     found = live_progress([job("j0003"), running])
     assert found == {
         "j0002": {
-            "progress": {"done": 2, "total": 31, "phase": "predict"},
+            "progress": {"done": 2, "total": 31, "unit": "items", "phase": "predict"},
             "eta_seconds": 1818,
             "cancel_requested": True,
         }

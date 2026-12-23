@@ -201,3 +201,10 @@ def test_a_run_says_the_weights_in_mb_while_they_download_and_that_the_model_loa
     during, after = node_json(MODULE, "boxProgress", expression)
     assert during == "ui.activity.phase.download: ui.learn.download.megabytes"
     assert after == "ui.learn.phase.loading"
+
+
+@needs_node
+def test_a_run_that_trains_counts_batches_not_images():
+    training = "{state: 'running', progress: {done: 10, total: 300, unit: 'batches', phase: 'train'}}"
+    (shown,) = node_json(MODULE, "boxProgress", f"[boxProgress({training})]")
+    assert shown == "ui.models.boxrun.batches"
