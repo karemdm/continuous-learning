@@ -226,6 +226,29 @@ def test_the_forms_disable_the_button_while_a_field_is_wrong():
     assert shown == [True, False, True, "true", True, "true"]
 
 
+@needs_node
+def test_a_name_the_server_refuses_for_its_characters_is_written_under_the_name():
+    shown = dom_run(
+        MODULE,
+        DIALOGS
+        + """
+        const answer = globalThis.fetch;
+        globalThis.fetch = async (url, init = {}) =>
+          init.method === "POST"
+            ? { ok: false, status: 422, json: async () => ({ code: "name_invalid", params: { found: "U+200B" } }), headers: new Headers() }
+            : answer(url, init);
+        const { dialog, name, create, boxes, general } = await openNew();
+        type(name, "a\u200bb");
+        boxes[0].checked = true;
+        create.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return { under: dialog.querySelector("#np-name-error").textContent, line: general.textContent, focus: document.activeElement?.id };
+        """,
+    )
+    assert shown["under"] != "" and shown["focus"] == "np-name"
+    assert shown["line"] == ""  # the line below the types stays empty
+
+
 def test_the_export_and_train_panels_check_the_path_and_the_consent_before_starting():
     export = read_static("js", "components", "export-dialog.js")
     assert (
