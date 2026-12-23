@@ -1,0 +1,1 @@
+- Internal: the row scaling of the embedding heads is typed as an array for mypy on newer numpy.

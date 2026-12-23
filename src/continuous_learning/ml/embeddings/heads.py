@@ -336,7 +336,7 @@ def unit_rows(matrix: np.ndarray) -> np.ndarray:
         The normalised rows.
     """
     norms = np.linalg.norm(matrix, axis=1, keepdims=True)
-    return matrix / np.where(norms > 0, norms, 1.0)
+    return np.asarray(matrix / np.where(norms > 0, norms, 1.0))
 
 
 def make_prototypes(x: np.ndarray, y: np.ndarray, classes: int) -> np.ndarray:
