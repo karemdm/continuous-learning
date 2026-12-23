@@ -55,7 +55,7 @@ reply(BASE + "/labels/summary", { per_class: {}, reference: { total: 0 }, status
 reply("/api/jobs?project=p1", { jobs: [] });
 const make = () => {
   const root = document.createElement("div");
-  for (const name of ["models-body", "models-project", "models-error-text", "models-error"]) {
+  for (const name of ["models-body", "models-error-text", "models-error"]) {
     const node = document.createElement("div");
     node.setAttribute("id", name);
     root.append(node);
@@ -89,15 +89,14 @@ def test_models_is_drawn_at_once_with_a_skeleton_and_reads_the_project_and_its_t
     release();
     await settle();
     stop();
-    return [early, root.querySelector("#models-project").textContent,
-      classes(body(root)).includes("models-skeleton")];
+    return [early, classes(body(root)).includes("models-skeleton")];
     """)
-    early, name, skeleton = found
+    early, skeleton = found
     assert early[0] is True and early[1] == "status"
     assert (
         "/api/projects/p1" in early[2] and "/api/projects/p1/types" in early[2]
     )  # no chain of two round trips
-    assert name == "Demo" and skeleton is False
+    assert skeleton is False
 
 
 @needs_node

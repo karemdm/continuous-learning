@@ -1921,7 +1921,7 @@
   "ui.models.train.in_progress.other": "{shown} imagens em andamento ficam fora do treinamento até serem marcadas como completas em Rotular: elas podem ter objetos sem marcação.",
   "ui.models.train.in_progress_show": "Mostrar",
   "ui.models.train.estimate": "Pelos treinamentos anteriores deste projeto, pode levar até cerca de {duration}.",
-  "ui.models.train.consent": "Na primeira vez, os pesos da rede são baixados uma vez (licença dos pesos: {licence}). Você é consultado antes de baixar qualquer coisa.",
+  "ui.models.train.consent": "Os pesos da rede são baixados na primeira vez (licença dos pesos: {licence}); você é consultado antes.",
   "ui.models.train.consent_accept": "Baixar e treinar",
   "ui.models.train.start.one": "Aprender com {shown} exemplo",
   "ui.models.train.start.other": "Aprender com {shown} exemplos",

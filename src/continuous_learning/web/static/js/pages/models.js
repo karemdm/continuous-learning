@@ -235,7 +235,6 @@ function mountModels(root, project, data, signal, restart) {
  */
 async function drawPage(page, [project, answer]) {
   const { root, body, shown, signal } = page;
-  root.querySelector("#models-project").textContent = project.name;
   const families = visibleFamilies(answer);
   if (!learnsKind(families, project.type)) {  // no learning family for the type: its models route is not called
     if (!signal.aborted) {

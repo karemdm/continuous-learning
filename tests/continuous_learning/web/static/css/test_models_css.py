@@ -113,3 +113,9 @@ def test_the_size_cards_share_the_row_and_a_parameter_check_uses_the_width_of_th
     css = read_static("css", "models.css")
     assert ".pick-list:has(.pick-row-small) { grid-template-columns: repeat(auto-fit, " in css
     assert ".param-field-check { grid-column: 1 / -1; align-self: end; }" in css
+
+
+def test_the_family_column_reads_whole_and_the_short_start_counts_the_examples_once():
+    css = read_static("css", "models.css")
+    assert ".run-history-table td.run-col-family { max-inline-size: 22rem;" in css
+    assert ".train-layout.is-brief .side-count { display: none; }" in css
