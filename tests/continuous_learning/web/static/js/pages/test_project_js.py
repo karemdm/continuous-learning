@@ -104,9 +104,10 @@ def test_settings_draws_the_classes_and_the_danger_zone_only_after_the_types():
     const waiting = [q(root, "project-danger").hidden, q(root, "class-panel").hidden];
     release();
     await settle();
-    return [waiting, [q(root, "project-danger").hidden, q(root, "class-panel").hidden]];
+    const context = q(root, "project-context").hidden;
+    return [waiting, [q(root, "project-danger").hidden, q(root, "class-panel").hidden], context];
     """)
-    assert found == [[True, True], [False, False]]
+    assert found == [[True, True], [False, False], True]  # the breadcrumb names the project: no subtitle
 
 
 @needs_node
@@ -116,9 +117,9 @@ def test_the_overview_has_no_classes_panel_and_keeps_the_page_in_place():
     await mod.showProject(root, "p1", "overview");
     await settle();
     return [q(root, "class-panel").hidden, q(root, "project-danger").hidden, root.dataset.section,
-      q(root, "project-title").textContent];
+      q(root, "project-title").textContent, q(root, "project-context").hidden];
     """)
-    assert found == [True, False, "overview", "Demo"]
+    assert found == [True, False, "overview", "Demo", False]
 
 
 @needs_node

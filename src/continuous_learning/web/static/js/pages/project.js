@@ -36,12 +36,12 @@ function fillHeader(root, project, section) {
   const types = project.typeList.map((type) => t(`ui.type.${type.id}.chip`)).join(", ");
   const dates = `${t("ui.project.created", { date: formatDate(project.created) })} · ${t("ui.project.updated", { date: formatDate(project.updated) })}`;
   if (section === "settings") {
-    q("#project-title").textContent = t("area.settings");
-    q("#project-context").textContent = project.name;
+    q("#project-title").textContent = t("area.settings");  // the breadcrumb names the project
   } else {
     q("#project-title").textContent = project.name;
     q("#project-context").textContent = [project.description || t("ui.project.no_description"), types].join(" · ");
   }
+  q("#project-context").hidden = section === "settings";
   q("#project-facts").replaceChildren(
     ...[
       [t("ui.project.facts.name"), project.name],

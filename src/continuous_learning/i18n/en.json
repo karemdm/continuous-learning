@@ -1921,7 +1921,7 @@
   "ui.models.train.in_progress.other": "{shown} images in progress are left out of training until they are marked Complete in Label: they may miss objects.",
   "ui.models.train.in_progress_show": "Show them",
   "ui.models.train.estimate": "From the earlier trainings of this project, it may take up to about {duration}.",
-  "ui.models.train.consent": "The first time, the weights of the network are downloaded once (license of the weights: {licence}). You are asked before anything is downloaded.",
+  "ui.models.train.consent": "The weights of the network are downloaded the first time (license of the weights: {licence}); you are asked before.",
   "ui.models.train.consent_accept": "Download and train",
   "ui.models.train.start.one": "Learn from {shown} example",
   "ui.models.train.start.other": "Learn from {shown} examples",

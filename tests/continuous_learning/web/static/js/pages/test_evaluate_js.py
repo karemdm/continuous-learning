@@ -43,7 +43,7 @@ const serve = ({ models = [], suggesting = null, total = 0, labeled = 0 } = {}) 
 };
 const make = () => {
   const root = document.createElement("div");
-  for (const name of ["evaluate-body", "evaluate-project", "evaluate-error-text", "evaluate-error",
+  for (const name of ["evaluate-body", "evaluate-error-text", "evaluate-error",
     "evaluate-loading"]) {
     const node = document.createElement("div");
     node.setAttribute("id", name);

@@ -349,7 +349,6 @@ function leaveOutChanged(s, value) {
  */
 async function drawPage(root, shown, signal, [project, answer]) {
   const loading = root.querySelector("#evaluate-loading");
-  root.querySelector("#evaluate-project").textContent = project.name;
   const families = visibleFamilies(answer);
   if (!learnsKind(families, project.type)) {  // no learning family for the type: its models route is not called
     if (!signal.aborted) {
