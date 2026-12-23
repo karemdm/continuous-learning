@@ -215,6 +215,10 @@
 .label-classes .picker-option:hover { background: var(--surface-2); }
 .label-classes .picker-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* a long name ends in an ellipsis (its title has it whole), never breaks beside the check mark */
 .label-classes .picker-option[aria-selected="true"] { background: var(--brand-soft); border-color: transparent; box-shadow: inset 2px 0 0 var(--brand); }
+/* the Not here button takes no room until the row is hovered or has the focus, so a name keeps its width */
+@media (hover: hover) and (pointer: fine) {
+  .label-classes .picker-option:not(:hover, :focus-within) .picker-absent:not([aria-pressed="true"]) { inline-size: 0; min-inline-size: 0; margin-inline-start: calc(-1 * var(--space-2)); padding: 0; border-width: 0; overflow: hidden; }
+}
 .label-classes .picker-recent-item { min-block-size: 28px; padding-block: 0; }
 .label-classes .picker-input { min-block-size: var(--control-md); }
 @media (pointer: coarse), (max-width: 767px) {
