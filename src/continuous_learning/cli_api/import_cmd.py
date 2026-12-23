@@ -1,11 +1,12 @@
 """``continuous-learning import``: images, a folder of classes, boxes or shapes, through the app routes."""
 
 import argparse
+import sys
 from pathlib import Path
 from typing import Any
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
-from continuous_learning.cli_api.runner import project_options, run_command
+from continuous_learning.cli_api.runner import common_options, project_options, run_command
 from continuous_learning.cli_api.transport import Transport
 
 KINDS = {
@@ -15,6 +16,8 @@ KINDS = {
     "shapes": "/labeled-import/shapes",
 }
 SHAPE_FORMATS = ("coco", "yolo", "cvat", "masks", "labelme")
+FOLDER_FORMATS = ("yolo", "masks")  # formats whose class names come from a file next to the labels
+NO_NAMES = "No classes.txt or data.yaml was found: the classes are named by their number."
 SHAPE_TYPE = "segmentation"  # the route of shapes needs the type: the one segmentation type there is
 
 
@@ -25,7 +28,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         commands: the sub-parsers of the program.
     """
     imports = commands.add_parser(
-        "import", help="import images, a labeled dataset, boxes or shapes into a project"
+        "import",
+        parents=[common_options()],
+        help="import images, a labeled dataset, boxes or shapes into a project",
     )
     kinds = imports.add_subparsers(dest="kind", metavar="kind", required=True)
     helps = {
@@ -38,7 +43,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     for kind, text in helps.items():
         sub = kinds.add_parser(
             kind,
-            parents=project_options(),
+            parents=project_options(True),
             help=text,
             description=f"Import {text}. Nothing is deleted and a label that differs is kept.",
         )
@@ -134,6 +139,8 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
             "POST", f"{base}{route}/preview", {k: v for k, v in body.items() if k != "purpose"}
         )
         body["choices"] = choices_of(preview)
+        if preview.get("format") in FOLDER_FORMATS and preview.get("names_file") is None:
+            print(NO_NAMES, file=sys.stderr)
     job = transport.call("POST", base + route, body)
     return job if args.no_wait else wait_for_job(transport, job)
 

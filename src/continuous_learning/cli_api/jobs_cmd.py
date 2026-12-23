@@ -13,15 +13,21 @@ DEFAULT_LIMIT = 20
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Add ``jobs`` with its ``list``, ``cancel``, ``wait`` and ``clear`` commands.
+    """Add ``jobs`` with its ``list`` (the default), ``cancel``, ``wait`` and ``clear`` commands.
 
     Args:
         commands: the sub-parsers of the program.
     """
-    jobs = commands.add_parser("jobs", help="list, cancel or wait for the jobs of the queue")
-    actions = jobs.add_subparsers(dest="action", metavar="action", required=True)
+    jobs = commands.add_parser(
+        "jobs", parents=[common_options()], help="list, cancel or wait for the jobs of the queue"
+    )
+    actions = jobs.add_subparsers(dest="action", metavar="action")
+    jobs.set_defaults(action="list", project=None, state=None, kind=None, limit=DEFAULT_LIMIT)
     listing = actions.add_parser(
-        "list", parents=[common_options()], help="list the jobs", description="List the jobs, newest first."
+        "list",
+        parents=[common_options(True)],
+        help="list the jobs",
+        description="List the jobs, newest first.",
     )
     listing.add_argument("--project", default=None, metavar="ID", help="only the jobs of this project")
     listing.add_argument("--state", action="append", choices=STATES, default=None, help="repeat for several")
@@ -31,12 +37,12 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     for name, text in (("cancel", "cancel a job"), ("wait", "wait until a job ends, showing its progress")):
         action = actions.add_parser(
-            name, parents=[common_options()], help=text, description=f"{text.capitalize()}."
+            name, parents=[common_options(True)], help=text, description=f"{text.capitalize()}."
         )
         action.add_argument("job", metavar="JOB", help="the job id, for example j0012")
     clear = actions.add_parser(
         "clear",
-        parents=[common_options()],
+        parents=[common_options(True)],
         help="clear the finished jobs from the history",
         description="Clear the finished jobs (done, failed, cancelled) from the history; waiting and running"
         " jobs stay.",

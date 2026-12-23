@@ -16,14 +16,16 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     Args:
         commands: the sub-parsers of the program.
     """
-    projects = commands.add_parser("projects", help="list or create projects (the API, from the terminal)")
+    projects = commands.add_parser(
+        "projects", parents=[common_options()], help="list or create projects (the API, from the terminal)"
+    )
     actions = projects.add_subparsers(dest="action", metavar="action", required=True)
     actions.add_parser(
-        "list", parents=[common_options()], help="list the projects", description="List the projects."
+        "list", parents=[common_options(True)], help="list the projects", description="List the projects."
     )
     create = actions.add_parser(
         "create",
-        parents=[common_options()],
+        parents=[common_options(True)],
         help="create a project",
         description="Create a project; it never changes or deletes another one.",
     )

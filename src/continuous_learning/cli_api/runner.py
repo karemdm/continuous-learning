@@ -90,39 +90,46 @@ def home_option(value: str) -> Path:
         raise argparse.ArgumentTypeError(error.translate()) from error
 
 
-def common_options() -> argparse.ArgumentParser:
+def common_options(inherited: bool = False) -> argparse.ArgumentParser:
     """Build the options every API command takes.
+
+    Args:
+        inherited: build them for an action of a command group (``jobs list``): left out, they keep what
+            was given before the action (``jobs --port 8095 list``) instead of resetting it.
 
     Returns:
         A parser to pass as ``parents=``: ``--json``, ``--port`` and ``--home``.
     """
-    common = argparse.ArgumentParser(add_help=False)
+    common = argparse.ArgumentParser(
+        add_help=False, argument_default=argparse.SUPPRESS if inherited else None
+    )
     common.add_argument("--json", action="store_true", help="print the answer as JSON")
     common.add_argument(
         "--port",
         type=port_option,
-        default=None,
         help="port of the server (default: 8095 or CONTINUOUS_LEARNING_PORT); with none there, it runs"
         " the app itself, unless another instance holds the workspace",
     )
     common.add_argument(
         "--home",
         type=home_option,
-        default=None,
         help="data folder (default: ~/.continuous-learning or CONTINUOUS_LEARNING_HOME)",
     )
     return common
 
 
-def project_options() -> list[argparse.ArgumentParser]:
+def project_options(inherited: bool = False) -> list[argparse.ArgumentParser]:
     """Build the options of a command that works on a project.
+
+    Args:
+        inherited: build them for an action of a command group (see `common_options`).
 
     Returns:
         The parsers to pass as ``parents=``: ``--json``, ``--port`` and the required ``--project``.
     """
     scope = argparse.ArgumentParser(add_help=False)
     scope.add_argument("--project", required=True, metavar="ID", help="the project id (see projects list)")
-    return [common_options(), scope]
+    return [common_options(inherited), scope]
 
 
 def terminal_text(code: str, params: dict[str, object], language: str) -> str | None:

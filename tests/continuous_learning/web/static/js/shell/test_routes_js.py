@@ -151,6 +151,15 @@ def test_the_trash_page_lives_under_the_settings():
 
 
 @needs_node
+def test_a_settings_tab_asked_with_a_query_opens_that_tab():
+    hashes = '["#/settings?tab=components", "#/settings?tab=general", "#/settings?tab=nope"]'
+    result = node_json(
+        ("shell", "routes.js"), "legacyRedirect", f"{hashes}.map((hash) => legacyRedirect(hash, null))"
+    )
+    assert result == ["#/settings/components", "#/settings", None]
+
+
+@needs_node
 def test_the_label_address_of_a_project_is_the_one_remembered_last_else_the_start():
     names = "labelAddress, rememberLabelAddress"
     expression = """(() => {

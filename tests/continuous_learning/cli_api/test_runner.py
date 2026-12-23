@@ -24,6 +24,11 @@ def test_common_options_default_to_plain_text_and_the_settings_port():
     assert (args.json, args.port, args.home) == (False, None, None)
 
 
+def test_inherited_common_options_leave_out_what_was_not_given():
+    args = argparse.ArgumentParser(parents=[common_options(inherited=True)]).parse_args(["--port", "8126"])
+    assert vars(args) == {"port": 8126}
+
+
 def test_home_option_gives_an_absolute_folder_and_refuses_an_empty_one(tmp_path):
     assert home_option(str(tmp_path / "data")) == tmp_path / "data"
     assert home_option("~/data").is_absolute()
