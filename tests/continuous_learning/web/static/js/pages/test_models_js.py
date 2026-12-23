@@ -141,10 +141,21 @@ def test_the_tabs_replace_the_skeleton_and_the_first_tab_replaces_the_address_bu
     const tabs = body(root).querySelectorAll(".tab");
     const first = [tabs.map((tab) => tab.getAttribute("aria-selected")), history.slice()];
     tabs[1].click();
-    return [first, history.slice(), tabs.length, body(root).querySelector(".skeleton-layout") === null];
+    const pushed = history.slice();
+    const key = (name) => {
+      const event = new Event("keydown", { bubbles: true, cancelable: true });
+      event.key = name;
+      tabs[1].dispatchEvent(event);
+      return [event.defaultPrevented, tabs.map((tab) => tab.getAttribute("aria-selected"))];
+    };
+    const edges = [key("End"), key("Home"), key("x")];
+    return [first, pushed, tabs.length, body(root).querySelector(".skeleton-layout") === null, edges];
     """)
-    first, after, count, gone = found
+    first, after, count, gone, edges = found
     assert count == 3 and gone is True
+    assert edges[0] == [True, ["false", "false", "true"]]
+    assert edges[1] == [True, ["true", "false", "false"]]
+    assert edges[2][0] is False
     assert first[0] == ["true", "false", "false"]
     assert first[1] == [["replace", "#/p/p1/models/train"]]
     assert after[-1] == ["push", "#/p/p1/models/runs"]
