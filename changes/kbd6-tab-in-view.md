@@ -1,0 +1,1 @@
+- Label side tabs: a tab opened by a shortcut (Shift + T opens Notes) is scrolled into view instead of staying cut off at the edge.
