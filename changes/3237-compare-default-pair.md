@@ -1,0 +1,1 @@
+- Compare opens on the newest version against the newest other one that can be compared with it, in a segmentation project with both kinds of version.

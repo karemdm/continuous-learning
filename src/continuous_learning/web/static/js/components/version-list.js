@@ -11,7 +11,7 @@ import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { CLASSIFICATION, SHAPE_TYPES, isObjectType } from "../shell/types.js";
-import { createComparePanel } from "./compare-panel.js";
+import { createComparePanel, partnerOf } from "./compare-panel.js";
 import { createUnknownPanel } from "./unknown-panel.js";
 import { megabytesText, weightsLoaded } from "./learn-texts.js";
 import { createWeightsClear } from "./weights-clear.js";
@@ -122,15 +122,15 @@ function predictionText(progress) {
 }
 
 /**
- * Compare a version with the current one (or with another one when it is the current one).
+ * Compare a version with the current one when they can be compared, else with the newest other one of the same kind.
  * @param {Object} s - the state of the tab.
  * @param {number} number - the version.
  */
 function compareWith(s, number) {
   const cards = s.ctx.info().models;
-  const other = cards.find((card) => card.number === s.ctx.current() && card.number !== number) ?? cards.find((card) => card.number !== number);
-  if (other) {
-    s.compare.setPair(other.number, number);
+  const other = partnerOf(cards, number, s.ctx.current());
+  if (other !== null) {
+    s.compare.setPair(other, number);
     s.compare.element.classList.add("is-pinned");  // tall enough for the title to reach the top of the view on a short page
     s.compare.element.scrollIntoView({ block: "start" });  // its title at the top of the view, not at the bottom edge
   }
