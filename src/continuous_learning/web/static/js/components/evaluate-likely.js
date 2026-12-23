@@ -261,7 +261,7 @@ export function createLikely(project, base) {
   const s = { type: project.type, base, card: null, target: TARGET_DEFAULT, cache: new Map(), token: 0 };
   s.body = el("div", { class: "likely-body", "aria-live": "polite" });
   const intro = t(project.type === ANOMALY ? "ui.likely.intro_anomaly" : "ui.likely.intro");
-  const head = el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-likely-title", text: t("ui.likely.title") }), el("p", { class: "muted", text: intro })));
+  const head = el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-likely-title", text: t("ui.likely.title") }), el("p", { class: "muted", text: intro }), el("p", { class: "muted", text: t("ui.help.terms.levels") })));
   s.element = el("section", { class: "models-section evaluate-likely", "aria-labelledby": "evaluate-likely-title" }, head, s.body);
   return s;
 }

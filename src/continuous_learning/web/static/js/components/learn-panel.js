@@ -224,6 +224,8 @@ function paint(s) {
   card.setAttribute("aria-label", t("ui.learn.card"));
   if (running !== null && s.phase) {
     paintPhase(s);
+  } else {
+    s.live.textContent = "";  // the step said last no longer holds once nothing runs
   }
 }
 

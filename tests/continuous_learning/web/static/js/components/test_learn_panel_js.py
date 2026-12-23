@@ -207,6 +207,27 @@ def test_a_finished_learning_links_to_its_version_and_models_opens_it_in_version
 
 
 @needs_node
+def test_the_spoken_step_is_cleared_once_the_learning_ends():
+    spoken = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/learn"] = [200, { id: "l1", kind: "learn_and_suggest", state: "queued" }];
+        routes["/api/jobs/l1"] = [200, { id: "l1", kind: "learn_and_suggest", state: "done", result: { model: 3 } }];
+        const { panel, button } = await panelOf({});
+        const live = panel.card.querySelector("[role=status]");
+        const heard = [];
+        const write = Object.getOwnPropertyDescriptor(Node.prototype, "textContent").set;
+        Object.defineProperty(live, "textContent", { get: () => live.childNodes.map((c) => c.textContent).join(""), set: (value) => { heard.push(value); write.call(live, value); } });
+        button.click();
+        await settle();
+        return [heard.includes("ui.learn.phase.queued"), live.textContent];
+        """,
+    )
+    assert spoken == [True, ""]
+
+
+@needs_node
 def test_the_learn_panel_checks_the_kind_before_it_calls_the_models_route():
     shown = dom_run(
         MODULE,

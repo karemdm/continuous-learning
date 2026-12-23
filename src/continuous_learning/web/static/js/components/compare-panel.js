@@ -92,6 +92,7 @@ function fill(s) {
   const cards = ctx.info().models;
   const kind = cards.find((card) => card.type)?.type ?? CLASSIFICATION;
   s.intro.textContent = t(INTRO_TEXT[kind] ?? "ui.models.compare.intro_boxes");
+  s.intro.title = kind === "classification" ? t("ui.models.macro_help") : "";
   const [first, second] = [a ?? cards[0]?.number, b ?? cards.find((card) => card.number !== (a ?? cards[0]?.number))?.number ?? cards[0]?.number];
   for (const [select, value] of [[s.selectA, first], [s.selectB, second]]) {
     select.replaceChildren(...cards.map((card) => el("option", { value: String(card.number), text: `m${card.number} · ${versionName(card, ctx.families)}` })));

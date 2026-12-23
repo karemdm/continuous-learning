@@ -60,6 +60,20 @@ export function briefText({ family, variant, families, examples, recommended }) 
 }
 
 /**
+ * Explain the network of the short start in plain words, for its tooltip: what the family does, then what its size is.
+ * @param {{family: Object|null, variant: string, families: Array<Object>}} what - the family and size chosen and the
+ *   catalogue.
+ * @returns {string} the explanation, or "" with no family.
+ */
+export function briefHelp({ family, variant, families }) {
+  if (!family) {
+    return "";
+  }
+  const size = variantLabel(families, family.id, variant);
+  return [localized(family.summary), size ? t("ui.models.train.brief.size_help", { size }) : ""].filter(Boolean).join(" ");
+}
+
+/**
  * Open the full chooser and keep it open in the project.
  * @param {string} projectId - the project.
  * @param {Function} onOpen - what opens the chooser.

@@ -78,7 +78,11 @@ def test_export_is_offered_when_the_server_says_the_version_exports():
           state({ approach: "memory" })];
         """,
     )
-    assert shown == [[True, ENGLISH["ui.models.export.unavailable"]], [False, None], None]
+    assert shown == [
+        [True, ENGLISH["ui.models.export.unavailable"]],
+        [False, ENGLISH["ui.models.export.what"]],
+        None,
+    ]
 
 
 @needs_node
