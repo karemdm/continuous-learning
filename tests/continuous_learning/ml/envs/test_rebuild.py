@@ -158,12 +158,13 @@ def test_the_rebuild_makes_the_venv_again_and_installs_the_recorded_extras(tmp_p
     assert devices.used == [venv_python(folder)] and devices.refreshed == 1
 
 
-def test_a_cancelled_rebuild_records_no_extra(tmp_path, old_env, monkeypatch):
+def test_a_cancelled_rebuild_keeps_the_extras_to_install_again(tmp_path, old_env, monkeypatch):
     monkeypatch.setattr(env_rebuild, "make_venv", MakeVenv())
     monkeypatch.setattr(env_rebuild, "follow_pip", FollowPip(ok(-9, cancelled=True)))
     result = run_rebuild(tmp_path, SERVER, Devices(old_env), Context())
     assert result["cancelled"] is True and result["extras"] == []
-    assert read_state(env_dir(tmp_path)).extras == ()
+    state = read_state(env_dir(tmp_path))
+    assert state.extras == () and state.pending == ("ml", "sam")
 
 
 @pytest.mark.parametrize(
@@ -183,7 +184,19 @@ def test_a_failed_reinstall_is_an_error_and_asks_the_probe_again(tmp_path, old_e
         run_rebuild(tmp_path, SERVER, devices, Context())
     assert caught.value.code == code
     assert "secret" not in str(caught.value.public_params) and devices.refreshed == 1
-    assert read_state(env_dir(tmp_path)).extras == ()
+    state = read_state(env_dir(tmp_path))
+    assert state.extras == () and state.pending == ("ml", "sam")
+
+
+def test_a_rebuild_after_a_failed_one_installs_the_extras_it_kept(tmp_path, old_env, monkeypatch):
+    monkeypatch.setattr(env_rebuild, "make_venv", MakeVenv())
+    monkeypatch.setattr(env_rebuild, "follow_pip", FollowPip(ok(1)))
+    with pytest.raises(ExtraInstallFailed):
+        run_rebuild(tmp_path, SERVER, Devices(old_env), Context())
+    monkeypatch.setattr(env_rebuild, "follow_pip", FollowPip(ok()))
+    result = run_rebuild(tmp_path, SERVER, Devices(old_env), Context())
+    assert result["extras"] == ["ml", "sam"]
+    assert read_state(env_dir(tmp_path)) == EnvState(("ml", "sam"), "cpu")
 
 
 def test_an_environment_without_extras_needs_no_pip(tmp_path, monkeypatch):

@@ -113,7 +113,8 @@ def run_rebuild(root: Path, server: Path, devices: DeviceProbe, context: JobCont
     """
     folder = safe_env_dir(root)
     old = read_state(folder)
-    state = EnvState(old.extras, choose_index(devices.get(), platform.system()))
+    wanted = tuple(sorted({*old.extras, *old.pending}))
+    state = EnvState(wanted, choose_index(devices.get(), platform.system()))
     python = venv_python(folder)
     try:
         remove_env_dir(folder)
@@ -131,7 +132,7 @@ def run_rebuild(root: Path, server: Path, devices: DeviceProbe, context: JobCont
         devices.use(server)
         devices.get(refresh=True)
         raise
-    write_state(folder, EnvState((), state.torch_index))
+    write_state(folder, EnvState((), state.torch_index, wanted))  # a failure keeps them for the next rebuild
     devices.use(python)
     try:
         cancelled = reinstall(python, root, state, context)
