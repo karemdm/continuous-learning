@@ -304,8 +304,9 @@ def test_after_a_learning_the_overview_says_how_good_the_newest_version_is():
         const measured = await mount({ images: 10, labeled: 10, models: [{ number: 2 }, { number: 3, measure: { status: "measured", n: 40, macro_f1: range } }] });
         const short = await mount({ images: 10, labeled: 10, models: [{ number: 1, measure: { status: "not_enough_data", n: 2 } }] });
         const learning = await mount({ labeled: 4 });
+        const sets = await mount({ images: 10, labeled: 10, models: [{ number: 2 }, { number: 4, measure: { status: "measured", multi_label: true, n: 40, micro_f1: 0.77, macro_f1: 0.7 } }] });
         const line = (step) => [step.result.textContent, step.result.querySelector("a").getAttribute("href")];
-        return { measured: line(measured), short: line(short), learning: learning.result };
+        return { measured: line(measured), short: line(short), learning: learning.result, sets: line(sets)[0] };
         """,
     )
     english = texts("en")
@@ -315,6 +316,7 @@ def test_after_a_learning_the_overview_says_how_good_the_newest_version_is():
     )
     assert "m1" in shown["short"][0]
     assert shown["learning"] is None
+    assert "0.77" in shown["sets"] and "NaN" not in shown["sets"] and "–" not in shown["sets"]
     for lang in ("en", "pt"):
         words = texts(lang)
         measured = words["ui.next.result.measured"]

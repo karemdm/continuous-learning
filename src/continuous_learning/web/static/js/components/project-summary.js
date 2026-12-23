@@ -129,15 +129,19 @@ function stepLink(step, projectId, counts) {
 const RESULT_STEPS = new Set(["version", "versions"]);
 
 /**
- * Say how good a version is in one sentence, with a link to Evaluate: its main metric with the 95% interval and the
- * images kept to measure it, or that there is not enough to measure it yet.
+ * Say how good a version is in one sentence, with a link to Evaluate: its main metric with the 95% interval (a plain
+ * value for several classes per image) and the images kept to measure it, or that there is not enough to measure it
+ * yet.
  * @param {Object} card - the version card (`number`, `measure`).
  * @returns {HTMLElement} the paragraph.
  */
 function resultLine(card) {
   const primary = primaryOf(card.measure);
   const measured = measureStatus(card.measure) === "measured" && primary.estimate;
-  const words = measured
+  const plain = measured && primary.plain;
+  const words = plain
+    ? t("ui.next.result.measured_plain", { model: card.number, metric: t(primary.key), value: formatDecimal(primary.estimate.value), n: formatNumber(primary.n) })
+    : measured
     ? t("ui.next.result.measured", {
         model: card.number,
         metric: t(primary.key),

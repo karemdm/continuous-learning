@@ -1,0 +1,1 @@
+- A multi-label version shows its micro-F1 as a plain value in Runs, in the run card and in the overview sentence after a learning, as its version card does, instead of numbers that could not be read: that measure has no interval, and the note under the column says so.
