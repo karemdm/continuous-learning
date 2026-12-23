@@ -9,7 +9,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from continuous_learning.core.errors_data import (
-    ExportFolderInsideWorkspace,
     ExportFolderNotEmpty,
     ExportFolderNotWritable,
     ExportParentNotFound,
@@ -18,7 +17,7 @@ from continuous_learning.core.errors_data import (
 from continuous_learning.core.errors_projects import DamagedFile, DiskFull, WriteFailed
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.core.system_folders import absolute_path
+from continuous_learning.core.system_folders import absolute_path, ensure_outside_workspace
 from continuous_learning.data.export.plan import (
     CSV_COLUMNS,
     MASKS_FOLDER,
@@ -76,9 +75,7 @@ def check_export_folder(path: str, workspace_root: Path) -> Path:
         ExportFolderNotWritable: if this program is not allowed to create it (or to write in it).
     """
     folder = absolute_path(path).resolve()
-    root = workspace_root.resolve()
-    if folder == root or root in folder.parents:
-        raise ExportFolderInsideWorkspace(path)
+    ensure_outside_workspace(folder, workspace_root, path)
     if folder.exists():
         if not folder.is_dir():
             raise FolderNotFound(path)

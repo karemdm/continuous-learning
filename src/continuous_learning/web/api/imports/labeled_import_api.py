@@ -12,7 +12,7 @@ from typing import Literal
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.system_folders import ensure_confirmed
+from continuous_learning.core.system_folders import ensure_confirmed, ensure_outside_workspace
 from continuous_learning.data.importing.classification.labeled_csv import CsvScan, check_csv, scan_csv
 from continuous_learning.data.importing.classification.labeled_folder import (
     MAX_LEVEL,
@@ -269,9 +269,13 @@ def preview_folder(project_id: str, body: FolderTarget, projects: ProjectsDep) -
         will keep as images), ``kept_to_measure`` (images the export kept to measure: they stay kept to
         measure) and ``export`` when the folder is an export of this app (or its ``images`` folder), whose
         suggested level is then the class folder.
+
+    Raises:
+        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
     """
     project = projects.get(project_id)
     folder = check_folder(body.path)
+    ensure_outside_workspace(folder, projects.workspace.root, body.path)
     ensure_confirmed(str(folder), body.confirmed)
     found = scan_folder(folder, body.anchor, body.level, project.multi_label and body.type == CLASSIFICATION)
     require_type(project, body.type)
@@ -326,10 +330,12 @@ def import_folder_labeled(
         The queued ``import_images`` job (202); its result has the usual counts, ``task`` and ``labels``.
 
     Raises:
+        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TaskNameTaken: (409) if another task has the name.
         JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
     """
     folder = check_folder(body.path)
+    ensure_outside_workspace(folder, images.projects.workspace.root, body.path)
     ensure_confirmed(str(folder), body.confirmed)
     several = images.projects.get(project_id).multi_label and body.type == CLASSIFICATION
     found = scan_folder(folder, body.anchor, body.level, several)

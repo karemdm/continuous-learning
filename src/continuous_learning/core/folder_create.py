@@ -13,12 +13,12 @@ import re
 from pathlib import Path
 
 from continuous_learning.core.errors_data import (
-    ExportFolderInsideWorkspace,
     ExportFolderNotWritable,
     FolderExists,
     FolderNameInvalid,
     FolderNotFound,
 )
+from continuous_learning.core.system_folders import ensure_outside_workspace
 
 # The longest name a folder may have on the common file systems
 MAX_NAME = 255
@@ -54,19 +54,6 @@ def clean_folder_name(name: str) -> str:
     return text
 
 
-def _inside(path: Path, root: Path) -> bool:
-    """Tell whether a resolved path is a folder or below it.
-
-    Args:
-        path: the resolved path.
-        root: the resolved folder.
-
-    Returns:
-        True when ``path`` is ``root`` or in it.
-    """
-    return path == root or root in path.parents
-
-
 def create_folder(parent: str, name: str, workspace_root: Path) -> str:
     """Make one new, empty folder inside a folder that exists.
 
@@ -90,8 +77,7 @@ def create_folder(parent: str, name: str, workspace_root: Path) -> str:
         raise FolderNotFound(parent)
     base = Path(parent).resolve()
     target = base / clean
-    if _inside(target, workspace_root.resolve()):
-        raise ExportFolderInsideWorkspace(str(target))
+    ensure_outside_workspace(target, workspace_root, str(target))
     try:
         target.mkdir()
     except FileExistsError as error:
