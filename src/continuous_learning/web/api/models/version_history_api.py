@@ -3,6 +3,7 @@
 from typing import Any
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 
 from continuous_learning.ml.versions.history import read_notes, version_history, write_note
 from continuous_learning.ml.versions.models import version_card
@@ -19,8 +20,26 @@ class NoteIn(Strict):
     note: str
 
 
+class VersionHistoryOut(BaseModel):
+    """Answer of ``GET .../version-history``: the events, newest first, and the note of each version.
+
+    Each event has ``event``, ``type``, ``version`` and ``at`` (``auto`` on ``made``); ``notes`` maps the
+    number of a version, as text, to its note.
+    """
+
+    events: list[dict[str, Any]]
+    notes: dict[str, str]
+
+
+class NoteOut(BaseModel):
+    """Answer of ``PUT .../models/{n}/note``: the version and its note as kept."""
+
+    number: int
+    note: str
+
+
 @router.get("/projects/{project_id}/version-history")
-def get_version_history(project_id: str, projects: ProjectsDep, type: str | None = None) -> dict[str, Any]:
+def get_version_history(project_id: str, projects: ProjectsDep, type: str | None = None) -> VersionHistoryOut:
     """Give the history of the versions, newest first, and the note of each version.
 
     Args:
@@ -40,13 +59,13 @@ def get_version_history(project_id: str, projects: ProjectsDep, type: str | None
     with projects.lock(project_id):
         events = version_history(project_dir, type)
         notes = read_notes(project_dir)
-    return {"events": events, "notes": {str(number): text for number, text in notes.items()}}
+    return VersionHistoryOut(events=events, notes={str(number): text for number, text in notes.items()})
 
 
 @router.put(TYPE_PATH + "/models/{number}/note")
 def put_note(
     project_id: str, annotation_type: str, number: VersionNumber, body: NoteIn, projects: ProjectsDep
-) -> dict[str, Any]:
+) -> NoteOut:
     """Keep the note of a version (outside its card, which never changes).
 
     Args:
@@ -64,4 +83,4 @@ def put_note(
     with projects.lock(project_id):
         version_card(project_dir, annotation_type, number)
         note = write_note(project_dir, number, body.note)
-    return {"number": number, "note": note}
+    return NoteOut(number=number, note=note)

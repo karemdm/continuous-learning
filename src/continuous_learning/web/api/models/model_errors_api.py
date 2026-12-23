@@ -3,6 +3,7 @@
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
+from pydantic import BaseModel
 
 from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.ml.versions.errors import image_errors as errors_of_image
@@ -12,6 +13,29 @@ from continuous_learning.web.api.deps import ImagesDep, LabelsDep, VersionNumber
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
+
+
+class ErrorsOut(BaseModel):
+    """Answer of ``GET .../models/{n}/errors``: one page of the errors of a version of boxes.
+
+    ``counts_by_kind`` gives ``{boxes, images}`` per kind; each image has ``image_id``, ``complete``,
+    ``reference``, ``model``, ``errors`` and ``counts``.
+    """
+
+    total: int
+    counts_by_kind: dict[str, dict[str, int]]
+    images: list[dict[str, Any]]
+    threshold: float
+    saved_threshold: float
+    looked: str
+
+
+class ImageErrorsOut(BaseModel):
+    """Answer of ``GET .../models/{n}/image-errors/{image_id}``: the errors of a version on one image."""
+
+    available: bool
+    saved_threshold: float
+    image: dict[str, Any] | None
 
 
 @router.get(TYPE_PATH + "/models/{number}/errors")
@@ -29,7 +53,7 @@ def model_errors(
     sort: Literal["worst", "missed", "extra"] = "worst",
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-) -> dict[str, Any]:
+) -> ErrorsOut:
     """Give one page of the errors of a version of boxes on the reference images (read only).
 
     The errors are worked out on demand from the answers of the version and the reference boxes of the images
@@ -61,7 +85,7 @@ def model_errors(
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_box_type(annotation_type)
-    return errors_of_version(
+    found = errors_of_version(
         labels,
         project_id,
         annotation_type,
@@ -73,6 +97,7 @@ def model_errors(
         offset,
         limit,
     )
+    return ErrorsOut.model_validate(found)
 
 
 @router.get(TYPE_PATH + "/models/{number}/image-errors/{image_id}")
@@ -83,7 +108,7 @@ def image_errors(
     image_id: str,
     images: ImagesDep,
     labels: LabelsDep,
-) -> dict[str, Any]:
+) -> ImageErrorsOut:
     """Compare what a version answered with the boxes a person drew on one image (read only; Label's layer).
 
     Args:
@@ -102,4 +127,5 @@ def image_errors(
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_box_type(annotation_type)
-    return errors_of_image(labels, project_id, annotation_type, number, image_id)
+    found = errors_of_image(labels, project_id, annotation_type, number, image_id)
+    return ImageErrorsOut.model_validate(found)

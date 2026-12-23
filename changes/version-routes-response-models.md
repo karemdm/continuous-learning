@@ -1,0 +1,1 @@
+- Internal: the coverage, Likely level, errors, segmentation measure, "Don't know" clusters, version history and version note routes have response models; their answers are unchanged.

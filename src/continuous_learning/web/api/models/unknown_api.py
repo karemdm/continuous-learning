@@ -8,7 +8,7 @@ screen already has (create a class, then label the images as a person): nothing 
 from typing import Annotated, Any
 
 from fastapi import APIRouter
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.ml.embeddings.unknown_report import ignore, unignore, unknown_report
@@ -27,10 +27,39 @@ class IgnoreIn(Strict):
     undo: bool = False
 
 
+class ClusterOut(BaseModel):
+    """A cluster of "Don't know" images: its id, its size, its images and the few shown first."""
+
+    id: str
+    size: int
+    images: list[str]
+    sample: list[str]
+
+
+class UnknownOut(BaseModel):
+    """Answer of ``GET .../unknown``: the clusters of "Don't know" images and the share per import batch.
+
+    ``model`` is None while no version suggests; ``batches`` are the shares per import batch, by folder name.
+    """
+
+    model: int | None
+    unknown: int
+    ignored: int
+    ignored_ids: list[str]
+    clusters: list[ClusterOut]
+    batches: list[dict[str, Any]]
+
+
+class IgnoredOut(BaseModel):
+    """Answer of ``POST .../unknown/ignore``: the images changed."""
+
+    image_ids: list[str]
+
+
 @router.get(TYPE_PATH + "/unknown")
 def get_unknown(
     project_id: str, annotation_type: CheckedTypeDep, images: ImagesDep, labels: LabelsDep
-) -> dict[str, Any]:
+) -> UnknownOut:
     """Give the clusters of "Don't know" images and the share of "Don't know" per import batch.
 
     Args:
@@ -44,13 +73,11 @@ def get_unknown(
         unknown project or type, 422 ``type_not_available`` for a type that is not a classifier.
     """
     ensure_classifier_type(annotation_type)
-    return dict(unknown_report(images, labels, project_id, annotation_type))
+    return UnknownOut.model_validate(unknown_report(images, labels, project_id, annotation_type))
 
 
 @router.post(TYPE_PATH + "/unknown/ignore")
-def ignore_unknown(
-    project_id: str, annotation_type: str, body: IgnoreIn, images: ImagesDep
-) -> dict[str, Any]:
+def ignore_unknown(project_id: str, annotation_type: str, body: IgnoreIn, images: ImagesDep) -> IgnoredOut:
     """Leave images out of the clusters (a person chose Ignore), or take them back.
 
     Args:
@@ -69,4 +96,4 @@ def ignore_unknown(
     folder = images.projects.path_of(project_id)
     with images.projects.lock(project_id):
         (unignore if body.undo else ignore)(folder, chosen)
-    return {"image_ids": sorted(chosen)}
+    return IgnoredOut(image_ids=sorted(chosen))
