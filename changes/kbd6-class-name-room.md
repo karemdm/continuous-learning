@@ -1,1 +1,0 @@
-- Label class list: a class name keeps its room because the Not here button takes none until the row is hovered or focused.

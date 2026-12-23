@@ -1,0 +1,1 @@
+- Label: the sentence under the sensitivity slider of the mask suggestions no longer covers the slider in a narrow window, the status of click to segment (loading the network, an error) takes two lines instead of being cut, and a class name keeps its room because the Not here button takes none until the row is hovered or focused.

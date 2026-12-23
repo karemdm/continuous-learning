@@ -1,0 +1,1 @@
+- Projects that allow several classes per image: a version is measured by micro-F1 with no interval (table header, cells and command line), `versions` lists it instead of failing with a traceback, and images imported with a class and kept to measure keep that class, so a version no longer says there are no images kept to measure.

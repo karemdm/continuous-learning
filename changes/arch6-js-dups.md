@@ -1,1 +1,0 @@
-- Internal: one helper for the class of an id and one for reduced motion in the scripts.

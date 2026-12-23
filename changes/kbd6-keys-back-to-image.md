@@ -1,1 +1,0 @@
-- Label: after a mouse click on Complete, Undo, the arrows or the zoom buttons, Enter and Space act on the image and no longer press that button again.
