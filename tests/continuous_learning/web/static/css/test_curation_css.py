@@ -60,3 +60,9 @@ def test_the_map_options_panel_is_wide_enough_for_the_clustering_names_and_fits_
     assert any(
         "inline-size: min(22rem, calc(100vw - 2rem))" in body for body in css_rules(css, ".cur-options")
     )
+
+
+def test_the_map_card_hides_until_read_and_its_empty_state_is_left_aligned_like_the_others():
+    css = read_static("css", "curation.css")
+    assert [body.strip() for body in css_rules(css, ".cur-map[hidden]")] == ["display: none;"]
+    assert not any("center" in body for body in css_rules(css, ".cur-embed-block"))

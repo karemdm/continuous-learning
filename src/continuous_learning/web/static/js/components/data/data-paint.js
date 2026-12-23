@@ -111,7 +111,7 @@ export function paint(s) {
     button.tabIndex = chosen ? 0 : -1;
   }
   const importing = s.session !== null;  // the task and the labels are registered when the import ends: no lagging numbers
-  q("#data-tab-tasks-count").textContent = importing ? "" : formatNumber(s.tasks.length);
+  q("#data-tab-tasks-count").textContent = importing || !s.tasksKnown ? "" : formatNumber(s.tasks.length);  // no "0" before the tasks are read
   q("#data-tab-images-count").textContent = importing ? "" : formatNumber(narrowed && !loading ? total : s.projectImages);  // a filter counts what the grid shows
   q("#library-nomatch").hidden = !(total === 0 && narrowed && !loading);
   if (!q("#library-nomatch").hidden) {

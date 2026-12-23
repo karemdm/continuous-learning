@@ -228,7 +228,7 @@ def test_tags_and_saved_filters_explain_themselves_and_pt_says_filtros_salvos():
     assert en["ui.tags.tooltip"].startswith("Mark images with your own words (e.g. night, batch 3)")
     assert pt["ui.views.empty"].startswith("Nenhum filtro salvo. Escolha estado, classe, tags ou busca")
     assert pt["ui.tags.no_selection"] == "Selecione imagens para dar uma tag."
-    assert pt["ui.curation.region.tag_hint"].startswith("Uma região é uma área do mapa")
+    assert pt["ui.curation.region.tag_hint"] == "Vire uma região em tag para usá-la nos filtros."
     for lang in (pt, en):
         views = [key for key in lang if key.startswith(("ui.views.", "error.view_"))]
         assert not [key for key in views if re.search(r"\bviews?\b", lang[key], re.IGNORECASE)]

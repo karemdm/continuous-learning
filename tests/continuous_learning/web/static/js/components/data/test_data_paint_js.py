@@ -263,3 +263,20 @@ def test_the_count_stays_empty_while_the_first_page_is_loading():
     )
     assert shown[0] == ""
     assert shown[1] != ""
+
+
+@needs_node
+def test_the_tasks_tab_shows_no_count_before_the_tasks_are_read():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.settled = true;
+        mod.paint(s);
+        const before = text("data-tab-tasks-count");
+        s.tasksKnown = true;
+        mod.paint(s);
+        return [before, text("data-tab-tasks-count")];
+        """,
+    )
+    assert shown == ["", "0"]
