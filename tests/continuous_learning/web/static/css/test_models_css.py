@@ -119,3 +119,8 @@ def test_the_family_column_reads_whole_and_the_short_start_counts_the_examples_o
     css = read_static("css", "models.css")
     assert ".run-history-table td.run-col-family { max-inline-size: 22rem;" in css
     assert ".train-layout.is-brief .side-count { display: none; }" in css
+
+
+def test_the_sticky_footer_of_the_run_card_cancels_the_padding_of_the_card():
+    css = read_static("css", "models.css")
+    assert "inset-block-end: calc(-1 * var(--space-4)); z-index: 1;" in css

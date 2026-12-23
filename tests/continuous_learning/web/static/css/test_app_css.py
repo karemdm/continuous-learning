@@ -85,3 +85,14 @@ def test_a_path_wraps_whole_beside_its_copy_button():
 
 def test_a_dialog_without_footer_buttons_shows_no_empty_footer_strip():
     assert ".dialog-foot:empty { display: none; }" in read_static("css", "app.css")
+
+
+def test_a_paragraph_in_a_grid_with_a_gap_takes_no_margin_of_its_own():
+    css = read_static("css", "app.css")
+    assert "> p { margin-block-start: 0; }" in css
+    assert ".eval-measure, .eval-reference, .eval-matrix" in css
+
+
+def test_a_link_without_a_class_takes_the_brand_colour_in_every_theme():
+    css = read_static("css", "app.css")
+    assert "\na { color: var(--brand); }" in css

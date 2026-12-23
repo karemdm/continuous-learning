@@ -35,6 +35,9 @@ h3 { font-size: var(--text-md); line-height: 1.43; }
 small { font-size: var(--text-sm); }
 code, kbd, samp { font-family: var(--mono); }
 p + p, h2 + p { margin-block-start: var(--space-3); }
+/* a grid that spaces its children with its gap takes no paragraph margin on top of it */
+:is(.cur-panel, .cur-regions, .run-card, .compare-result, .eval-measure, .eval-reference, .eval-matrix) > p { margin-block-start: 0; }
+a { color: var(--brand); }  /* a link without a class of its own is not the blue (or purple) of the browser */
 .muted { color: var(--muted); }
 .prose { max-inline-size: var(--measure); }
 .icon { display: block; flex: none; stroke-width: var(--icon-stroke); }
