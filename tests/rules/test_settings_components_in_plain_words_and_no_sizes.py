@@ -10,7 +10,7 @@ JARGON = re.compile(r"pacote|package|ambiente de ML|ML environment|\bextras?\b|\
 SIZE = re.compile(r"\b\d+([.,]\d+)?\s?(KB|MB|GB|TB|bytes?)\b|\{size\}|\bfree[ds]?\b|libera", re.IGNORECASE)
 PLAIN_KEYS = re.compile(
     r"^(ui\.models\.(install|remove)\.(?!details)|ui\.models\.reason\.needs_extra|ui\.components\.(?!technical)|"
-    r"error\.(install_consent_required|ml_env_external|ml_env_create_failed|extra_in_use))"
+    r"error\.(install_consent_required|ml_env_external|ml_env_damaged|ml_env_create_failed|extra_in_use))"
 )
 SETTINGS_KEYS = re.compile(r"^(ui\.components\.|ui\.storage\.)")
 

@@ -10,6 +10,7 @@ from continuous_learning.core.errors_install import (
     InstallConsentRequired,
     MlEnvBusy,
     MlEnvCreateFailed,
+    MlEnvDamaged,
     MlEnvExternal,
 )
 from continuous_learning.core.scheduler import Scheduler
@@ -273,6 +274,14 @@ def test_the_install_target(tmp_path):
         install_target(tmp_path / "system" / "python", tmp_path)
 
 
+def test_a_managed_environment_that_lost_its_pip_is_damaged(tmp_path):
+    folder = env_dir(tmp_path)
+    python = fake_venv(folder, with_pip=False)
+    with pytest.raises(MlEnvDamaged) as caught:
+        install_target(python, tmp_path)
+    assert caught.value.code == "ml_env_damaged" and caught.value.params == {}
+
+
 def test_venv_runs_without_the_variables_that_move_packages():
     clean = clean_environment({"PATH": "p", "pip_index_url": "x", "PYTHONPATH": "s", "VIRTUAL_ENV": "v"})
     assert clean == {"PATH": "p"}
@@ -331,6 +340,16 @@ def test_an_existing_environment_is_kept(tmp_path, monkeypatch):
     assert result == {"created": False, "cancelled": False, "torch_index": "pypi"}
     assert make.calls == [] and read_state(env_dir(tmp_path)).extras == ("sam",)
     assert devices.used == [venv_python(env_dir(tmp_path))]
+
+
+def test_an_environment_that_lost_its_pip_is_made_again(tmp_path, monkeypatch):
+    make = MakeVenv()
+    monkeypatch.setattr(envs, "make_venv", make)
+    monkeypatch.setattr(envs.platform, "system", lambda: "Linux")
+    fake_venv(env_dir(tmp_path), with_pip=False)
+    result = run_create(tmp_path, SERVER, Devices(), Context())
+    assert result == {"created": True, "cancelled": False, "torch_index": "cpu"}
+    assert make.calls == [(SERVER, env_dir(tmp_path))]
 
 
 def test_a_venv_without_pip_fails(tmp_path, monkeypatch):

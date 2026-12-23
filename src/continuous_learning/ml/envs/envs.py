@@ -9,6 +9,9 @@ else the managed environment when it exists, else the Python of the server. The 
 only in a venv that has pip; an external environment that is not one is refused with ``ml_env_external`` and
 the interface shows the command to run by hand. Nothing here ever uninstalls from an external environment.
 
+A managed environment that lost its pip (files deleted under it) is **damaged**: an installation is refused
+with ``ml_env_damaged``, whose text points to Rebuild, and making the environment makes it again.
+
 The torch index comes from the device probe of the Python in use when the environment is made: a CUDA device
 gives the CUDA index of PyTorch, Linux without a GPU the CPU index, and Windows without a GPU and macOS the
 default index (PyPI). A Python without torch cannot see a GPU, so then the NVIDIA driver is asked
@@ -31,7 +34,12 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.core.errors_install import InstallConsentRequired, MlEnvCreateFailed, MlEnvExternal
+from continuous_learning.core.errors_install import (
+    InstallConsentRequired,
+    MlEnvCreateFailed,
+    MlEnvDamaged,
+    MlEnvExternal,
+)
 from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
@@ -408,10 +416,13 @@ def install_target(python: Path, root: Path) -> InstallTarget:
         The managed environment with its index and extras when it is the ML Python, else the ML Python itself.
 
     Raises:
+        MlEnvDamaged: if the ML Python is the managed environment and it lost its pip.
         MlEnvExternal: if the ML Python is not a venv with pip.
     """
     managed = managed_python(root)
     if managed is not None and same_python(managed, python):
+        if not can_receive_packages(python):
+            raise MlEnvDamaged
         state = read_state(env_dir(root))
         return InstallTarget(python, True, index_url(state.torch_index), state.extras)
     if not can_receive_packages(python):
@@ -476,7 +487,8 @@ def run_create(root: Path, server: Path, devices: DeviceProbe, context: JobConte
         context: the job context (progress and cancel).
 
     Returns:
-        ``{created, cancelled, torch_index}``; ``created`` is false when the environment already existed.
+        ``{created, cancelled, torch_index}``; ``created`` is false when the environment already existed whole
+        (one without its Python or its pip is made again).
 
     Raises:
         MlEnvCreateFailed: if the venv could not be made or has no pip.
@@ -484,7 +496,7 @@ def run_create(root: Path, server: Path, devices: DeviceProbe, context: JobConte
     folder = env_dir(root)
     python = venv_python(folder)
     context.progress(0, 2, "steps")
-    created = not python.is_file()
+    created = not can_receive_packages(python)
     if created:
         folder.parent.mkdir(parents=True, exist_ok=True)
         make_venv(server, folder)

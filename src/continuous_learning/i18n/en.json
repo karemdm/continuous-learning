@@ -185,6 +185,7 @@
   "error.extra_install_unavailable": "Installing from the interface is not available in this setup; the install guide (README, Install section) explains how to add the extras.",
   "error.ml_env_busy": "A machine-learning job is waiting or running. Wait for it to finish, or cancel it, and try again.",
   "error.ml_env_create_failed": "The environment of the models could not be prepared. Nothing else is affected. Try again.",
+  "error.ml_env_damaged": "The environment of the models is damaged: files it needs are missing. Rebuild it in App settings > Components, then try again.",
   "error.ml_env_external": "The environment of the models is set outside the app, which does not change it. Install the components there yourself.",
   "error.extra_install_failed": "The installation of {component} did not finish. Some packages may already be installed; choose Install again to continue.",
   "error.extra_install_offline": "The installation of {component} did not finish: there is no connection to download the packages. Check the connection and choose Install again.",
