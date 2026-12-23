@@ -1,0 +1,1 @@
+- The measure of separate masks now shows a small-sample warning and whether the reference lists every object, as the box measure does.
