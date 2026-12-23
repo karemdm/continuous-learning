@@ -6,7 +6,6 @@ import pytest
 from tests.e2e.helpers import (
     api_box,
     api_project,
-    eventually,
     go,
     image_name,
     make_images,
@@ -89,7 +88,7 @@ def test_data_remembers_the_segment_and_the_image_opened_in_label(page, server, 
     assert page.locator("li.thumb").nth(2).get_attribute("aria-selected") == "true"
 
 
-def test_curation_open_in_label_comes_back_to_the_check_and_the_image(page, server, tmp_path):
+def test_curation_open_in_label_comes_back_to_the_gallery_and_the_image(page, server, tmp_path):
     project = api_project(server, "E2E curation", {"classification": ["cat"]}, make_images(tmp_path, 4))
     go(page, server, f"/p/{project}/data?tab=curation")
     page.get_by_role("button", name=re.compile("Blurry")).first.click()
@@ -105,5 +104,7 @@ def test_curation_open_in_label_comes_back_to_the_check_and_the_image(page, serv
 
     page.go_back()
     wait_for_hash(page, "tab=curation")
-    title = page.locator(".lightbox .lightbox-title")
-    eventually(lambda: title.count() == 1 and title.inner_text() == "img2.png")
+    page.locator("dialog.cur-gallery[open]").wait_for()
+    page.wait_for_function(
+        "() => document.activeElement?.matches('dialog.cur-gallery li.thumb[data-index=\"2\"]')"
+    )
