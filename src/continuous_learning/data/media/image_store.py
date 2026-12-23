@@ -52,6 +52,7 @@ class ImageStore:
         self._guard = threading.Lock()
         self._active: set[str] = set()
         self._cache: StampCache[str, dict[str, ImageRecord]] = StampCache()
+        self._unexcluded: dict[str, tuple[object, frozenset[str], Mapping[str, ImageRecord]]] = {}
         self.exclusions = Exclusions(projects)
         self.tags = Tags(projects)
         self.marks = ImageMarks(projects)
@@ -195,6 +196,8 @@ class ImageStore:
         """Read the images of a project that learning, measuring, counts, queues and exports may use.
 
         The excluded images (``data/media/exclusions.py``) are left out; ``load`` still gives every image.
+        While neither the index nor the exclusions change, every call gives the same mapping, so a count kept
+        for it (``LabelIndex.summaries``) is still good.
 
         Args:
             project_id: the project id.
@@ -207,7 +210,14 @@ class ImageStore:
         """
         records = self.load(project_id)
         hidden = self.exclusions.excluded_ids(project_id)
-        return records if not hidden else {key: item for key, item in records.items() if key not in hidden}
+        if not hidden:
+            return records
+        kept = self._unexcluded.get(project_id)
+        if kept is not None and kept[0] is records and kept[1] == hidden:
+            return kept[2]
+        shown = {key: item for key, item in records.items() if key not in hidden}
+        self._unexcluded[project_id] = (records, hidden, shown)
+        return shown
 
     def excluded(self, project_id: str) -> Mapping[str, ImageRecord]:
         """Read the excluded images of a project (the ones the project still lists).
