@@ -16,10 +16,9 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.curation.review_queue import read_queue, write_queue
-from continuous_learning.ml.curation.roles import record_role_change
+from continuous_learning.ml.curation.review_queue import pending_queue, send_to_queue, write_queue
+from continuous_learning.ml.curation.role_switch import switch_roles
 from continuous_learning.ml.curation.selection import selected_ids, summarize
-from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.projects.project_models import default_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
 from continuous_learning.web.api.images.images_schemas import PAGE_MAX, REMOVE_MAX, ImageListOut
@@ -150,14 +149,8 @@ def send_to_review(project_id: str, body: ReviewIn, images: ImagesDep, labels: L
         ``queued`` (how many images are in the queue now), ``skipped`` (the ids with no pending suggestion).
     """
     kind = body.annotation_type or default_type(images.projects.get(project_id))
-    wanted = [item for item in dict.fromkeys(body.ids)]
-    _, pending = labels.list_images(
-        project_id, "all", 0, max(1, len(wanted)), annotation_type=kind, only=wanted, suggested=True
-    )
-    queue = [item.id for item, _ in pending]
-    write_queue(images.projects.path_of(project_id), queue)
-    queued = set(queue)
-    return ReviewQueuedOut(queued=len(queue), skipped=[item for item in wanted if item not in queued])
+    queue, skipped = send_to_queue(labels, project_id, kind, body.ids)
+    return ReviewQueuedOut(queued=len(queue), skipped=skipped)
 
 
 @router.get("/projects/{project_id}/curation/review")
@@ -179,11 +172,7 @@ def read_review(
         ``ids``: the queued images that are still pending, in the order they were sent.
     """
     kind = annotation_type or default_type(images.projects.get(project_id))
-    queued = read_queue(images.projects.path_of(project_id))
-    _, pending = labels.list_images(
-        project_id, "all", 0, max(1, len(queued)), annotation_type=kind, only=queued, suggested=True
-    )
-    return ReviewIdsOut(ids=[item.id for item, _ in pending])
+    return ReviewIdsOut(ids=pending_queue(labels, project_id, kind))
 
 
 @router.delete("/projects/{project_id}/curation/review")
@@ -222,24 +211,15 @@ def switch_role(project_id: str, body: RoleIn, images: ImagesDep, labels: Labels
         comparable) and, for ``teach``, ``leaving_measure``: images that leave the set kept to measure.
     """
     kind = body.annotation_type or default_type(images.projects.get(project_id))
-    folder = images.projects.path_of(project_id)
-    known = images.active(project_id)
-    wanted = [item for item in dict.fromkeys(body.ids) if item in known]
-    measure = labels.reference_ids(project_id, kind)
-    teaching = labels.labeled_ids(project_id, kind) - measure  # only a labeled image can be kept to measure
-    changing = [item for item in wanted if (item in (measure if body.role == "teach" else teaching))]
-    versions = [int(card["number"]) for card in list_cards(folder, kind)]
-    leaving = len(changing) if body.role == "teach" else 0
-    answer = RoleOut(
-        applied=False, role=body.role, changes=len(changing), versions=versions, leaving_measure=leaving
+    found = switch_roles(
+        labels, project_id, kind, images.active(project_id), body.ids, body.role, body.confirm
     )
-    if not body.confirm or not changing:
-        return answer
-    if body.role == "measure":
-        report = labels.reserve(project_id, changing, annotation_type=kind)
-    else:
-        report = labels.promote_reference(project_id, changing, annotation_type=kind)
-    if report.updated:
-        record_role_change(folder)
-    failed = [RoleFailureOut(id=item.image_id, reason=item.code) for item in report.failed]
-    return answer.model_copy(update={"applied": True, "changes": len(report.updated), "failed": failed})
+    failed = [RoleFailureOut(id=image_id, reason=code) for image_id, code in found.failed]
+    return RoleOut(
+        applied=found.applied,
+        role=body.role,
+        changes=found.changes,
+        versions=found.versions,
+        leaving_measure=found.leaving_measure,
+        failed=failed if found.applied else None,
+    )
