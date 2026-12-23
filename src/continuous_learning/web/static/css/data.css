@@ -245,7 +245,7 @@
 .filters-count[hidden] { display: none; }
 /* the filters in use beside the Filters button, one chip each with its "x" (the look of the chips of the class filter) */
 .active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1_5); min-inline-size: 0; margin: 0; padding: 0; list-style: none; }
-.active-filters[hidden] { display: none; }
+.active-filters[hidden], .library-bar[data-open] .active-filters { display: none; }  /* the open panel shows the same chips */
 .library-controls { display: none; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-inline-size: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .library-bar[data-open] .library-controls { display: flex; }
 #data-class-filters { flex: 1 1 24rem; }
@@ -559,9 +559,9 @@
 .tasks-table .job-state { inline-size: auto; min-block-size: var(--control-row); font-size: var(--text-base); }
 
 /* one search field: the menu of what it searches, then the box of the choice (and Search for the content) */
-#data-search { flex: 1 1 26rem; max-inline-size: 40rem; min-inline-size: min(16rem, 100%); }
+#data-search { flex: 1 1 26rem; max-inline-size: 40rem; min-inline-size: min(30rem, 100%); }  /* the mode picker and a readable search box; the chips wrap to the next row instead of squeezing it */
 .data-search { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
-.data-search > .image-search, .data-search > .text-search { flex: 1 1 0; min-inline-size: 0; }
+.data-search > .image-search, .data-search > .text-search { flex: 1 1 0; min-inline-size: 10rem; }
 .data-search > [hidden] { display: none; }
 .data-search-mode { flex: none; inline-size: auto; max-inline-size: 22rem; min-block-size: var(--control-row); }
 .data-search-mode { font-size: var(--text-base); }

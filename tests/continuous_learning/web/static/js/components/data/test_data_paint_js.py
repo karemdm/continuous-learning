@@ -244,3 +244,22 @@ def test_a_long_list_offers_every_image_of_the_list_not_only_the_page_read():
         ["clear", False, "ui.data.selection.clear"],  # every match is selected: the button clears
         ["clear", False, "ui.data.selection.clear"],  # a short list has no more to take
     ]
+
+
+@needs_node
+def test_the_count_stays_empty_while_the_first_page_is_loading():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.settled = true;
+        s.info = { ...s.info, total: 0, loaded: 0, loading: true };
+        mod.paint(s);
+        const loading = text("library-count");
+        s.info = { ...s.info, loading: false };
+        mod.paint(s);
+        return [loading, text("library-count")];
+        """,
+    )
+    assert shown[0] == ""
+    assert shown[1] != ""

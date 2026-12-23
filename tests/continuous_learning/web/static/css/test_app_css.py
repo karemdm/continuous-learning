@@ -81,3 +81,7 @@ def test_a_path_wraps_whole_beside_its_copy_button():
     assert (
         "text-overflow" not in app[app.index(".path-line {") : app.index(".toasts {")]
     )  # never cut with an ellipsis
+
+
+def test_a_dialog_without_footer_buttons_shows_no_empty_footer_strip():
+    assert ".dialog-foot:empty { display: none; }" in read_static("css", "app.css")
