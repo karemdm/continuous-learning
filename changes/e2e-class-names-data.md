@@ -1,1 +1,0 @@
-- The browser test of Portuguese screens accepts the default anomaly class names, which are data.

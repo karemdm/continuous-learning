@@ -1,2 +1,1 @@
-- Classification projects can let an image have several classes: choose it when creating the project, or in
-  Settings while the type has no labels; templates and archives keep the choice.
+- Classification projects can let an image have several classes: choose it when creating the project, or in Settings while the type has no labels; templates and archives keep the choice. An image keeps every class it is given, completing it with no class records "none of these", and counts, readiness, Models > Train and class filters count each class (an image once in a total).

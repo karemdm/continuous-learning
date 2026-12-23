@@ -1,1 +1,0 @@
-- A class the person corrects on a suggestion (for example "It is Defect" in anomaly) counts as checked by them, so it does not join Check labels; an accepted suggestion still waits.

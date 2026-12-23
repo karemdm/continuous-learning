@@ -1,1 +1,0 @@
-- The Label scope test reads the progress cell of the task rows.

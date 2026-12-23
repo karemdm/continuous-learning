@@ -1,1 +1,0 @@
-- A test line of the job progress fits the line length again.

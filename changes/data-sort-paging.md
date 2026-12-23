@@ -1,1 +1,0 @@
-- Sorting the Data grid by file name, image size or file size stays fast on a project with a hundred thousand images, the file name search is kept in the address with the sort, and a reload opens the tab that was in use.

@@ -1,1 +1,0 @@
-- A CSS test line of the Label learn row fits the line length again.

@@ -1,1 +1,0 @@
-- Label: in a project with several classes per image, "Not <class>" takes one class out of a suggested set; the other classes stay to accept, and Undo gives the set back.

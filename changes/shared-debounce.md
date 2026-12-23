@@ -1,1 +1,0 @@
-- The file name search of the Data grid and the preview of the training set dialog use one shared delay helper.

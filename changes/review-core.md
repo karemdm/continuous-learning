@@ -1,1 +1,0 @@
-- Boxes and shapes share one review core: the walk, the hide, the reject of one, the description and the derived lists live once, and the smallest box and the place over the image live with the box geometry.
