@@ -28,7 +28,7 @@ const LEVELS = ["likely", "uncertain"];
  * @returns {Object} the state.
  */
 function createState(options) {
-  const s = { ...options, key: `mask_threshold_${options.projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, source: null, asking: false, seen: "", scopeSteps: false, batchCount: 0, askFrom: null };
+  const s = { ...options, key: `mask_threshold_${options.projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, source: null, asking: false, seen: "", scopeSteps: false, batchCount: 0, likely: null, askFrom: null };
   // scopeSteps: true once the scope gave its cutoffs, the scores of the image no longer set the steps
   buildEnds(s);
   s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
@@ -84,17 +84,36 @@ function paintLine(s, text) {
 }
 
 /**
+ * Say why no Likely suggestion can be accepted: the version cannot call a mask Likely yet (and what is missing), or the
+ * scope simply has none left.
+ * @param {?{status: string, more_images: ?number, images_left: ?number}} likely - the calibration of the version that suggests.
+ * @returns {string} the text.
+ */
+export function noLikelyMaskText(likely) {
+  if (!likely || likely.status === "calibrated") {
+    return t("ui.maskreview.accept_all.none");
+  }
+  const more = likely.more_images;
+  if (Number.isInteger(more) && more > 0) {
+    const left = likely.images_left;
+    return Number.isInteger(left) && more > left ? t("ui.maskreview.likely.beyond") : t("ui.maskreview.likely.more", { count: more });
+  }
+  return t(likely.status === "too_few_examples" ? "ui.maskreview.likely.too_few" : "ui.maskreview.likely.unreachable");
+}
+
+/**
  * Draw "Accept the Likely..." and the reason no Likely suggestion can be accepted.
  * @param {Object} s - the state of the bar.
  */
 function paintActions(s) {
-  const { batch, tally, batchCount } = s;
+  const { batch, tally, batchCount, likely } = s;
   batch.textContent = t("ui.maskbatch.button");
   batch.disabled = batchCount === 0;
-  batch.title = batchCount === 0 ? t("ui.maskreview.accept_all.none") : "";
+  batch.title = batchCount === 0 ? noLikelyMaskText(likely) : "";
   batch.setAttribute("aria-disabled", String(batchCount === 0));
-  s.why.textContent = (tally.total > 0 && tally.acceptable === 0) || batch.disabled ? t("ui.maskreview.accept_all.none") : "";
+  s.why.textContent = (tally.total > 0 && tally.acceptable === 0) || batch.disabled ? noLikelyMaskText(likely) : "";
   s.why.hidden = s.why.textContent === "";
+  s.why.classList.toggle("is-reason", Boolean(likely) && likely.status !== "calibrated");
 }
 
 /**
@@ -180,9 +199,12 @@ function setSteps(s, thresholds) {
  * Take the number of Likely masks and regions the scope has (the batch dialog needs at least one).
  * @param {Object} s - the state of the bar.
  * @param {number} count - the Likely suggestions pending review in the scope.
+ * @param {?{status: string, more_images: ?number}} [calibration] - whether the version that suggests can call a mask
+ *   Likely (`likely` of `GET .../suggestions/summary`): when it cannot, the reason replaces "No Likely suggestion to accept".
  */
-function setBatch(s, count) {
+function setBatch(s, count, calibration = null) {
   s.batchCount = count;
+  s.likely = calibration;
   paint(s);
 }
 
@@ -260,7 +282,7 @@ function step(s, direction) {
  * @param {Function} options.onAcceptAll - called when the person confirms the Likely suggestions of the image (Shift+A).
  * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
  * @returns {Object} the bar, with the same face as `createBoxThreshold`: `element`, `actions`, `dock()`, `setSteps`,
- *   `setBatch`, `setTally`, `value()`, `levels()`, `step(direction)`, `askAcceptAll()`, `asking()` and `refresh()`, plus
+ *   `setBatch(count, likely)`, `setTally`, `value()`, `levels()`, `step(direction)`, `askAcceptAll()`, `asking()` and `refresh()`, plus
  *   `setScored(on)`, `setSource(model)` (the version of the suggestions of the image, when not the one of the header)
  *   and `setScores(scores)` (the steps of the image on screen, used until the scope gives its own).
  */
@@ -273,7 +295,7 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch 
     actions: s.actions,
     dock: () => dock(s),
     setSteps: (thresholds) => setSteps(s, thresholds),
-    setBatch: (count) => setBatch(s, count),
+    setBatch: (count, likely) => setBatch(s, count, likely),
     setScored: (on) => setScored(s, on),
     setSource: (model) => setSource(s, model),
     setScores: (scores) => setScores(s, scores),

@@ -205,3 +205,28 @@ def test_the_note_names_the_version_of_the_suggestions_when_it_is_not_the_one_of
         "ui.maskreview.source ui.maskreview.no_scores",
         "ui.maskreview.no_scores",
     ]
+
+
+@needs_node
+def test_the_reason_no_suggestion_can_be_likely_follows_the_calibration_of_the_version():
+    found = run("""
+    tally(2, 3, 0);
+    const why = () => bar.element.querySelector(".threshold-why");
+    const say = (likely) => { bar.setBatch(0, likely); return [why().textContent, why().classList.contains("is-reason")]; };
+    return [
+      say(null),
+      say({ status: "calibrated" }),
+      say({ status: "too_few_examples", more_images: 5, images_left: 20 }),
+      say({ status: "too_few_examples", more_images: 50, images_left: 20 }),
+      say({ status: "too_few_examples", more_images: null, images_left: 0 }),
+      say({ status: "unreachable", more_images: null, images_left: 0 }),
+    ];
+    """)
+    assert found == [
+        ["ui.maskreview.accept_all.none", False],
+        ["ui.maskreview.accept_all.none", False],
+        ["ui.maskreview.likely.more", True],
+        ["ui.maskreview.likely.beyond", True],
+        ["ui.maskreview.likely.too_few", True],
+        ["ui.maskreview.likely.unreachable", True],
+    ]
