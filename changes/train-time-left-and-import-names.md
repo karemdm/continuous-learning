@@ -1,1 +1,0 @@
-- A running training shows the time left, measured from its epochs, why it runs more epochs than asked on a small project, and how to finish sooner. Evaluate names its import buttons as Data does.

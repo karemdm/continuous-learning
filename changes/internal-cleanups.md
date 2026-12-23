@@ -1,1 +1,0 @@
-- Internal: the exports mark their project busy with one context manager, unused constants and test-only helpers are removed, the scripts share one helper for the class of an id and one for reduced motion, the SegGPT region worker reuses the shared example-region worker, and the row scaling of the embedding heads is typed as an array for mypy on newer numpy.

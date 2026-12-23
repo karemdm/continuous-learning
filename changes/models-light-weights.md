@@ -1,1 +1,0 @@
-- The Models page reads only the downloaded weights (a new light answer) instead of the full storage report, which counted the thumbnails of every image.
