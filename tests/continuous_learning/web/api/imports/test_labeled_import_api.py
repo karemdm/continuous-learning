@@ -571,3 +571,9 @@ def test_promoting_turns_references_into_human_labels_and_reports_the_rest(clien
     assert client.get(labels_url(pid, "summary")).json()["reference"]["total"] == 2
     bad = client.post(labels_url(pid, "promote"), json={"image_ids": ["x"], "other": 1})
     assert bad.status_code == 422
+
+
+def test_the_data_folder_of_the_app_is_neither_previewed_nor_imported(client, pid):
+    inside = client.app.state.workspace.root
+    for response in (preview(client, pid, inside), apply(client, pid, inside, [])):
+        assert response.status_code == 422 and response.json()["code"] == "export_folder_inside_workspace"

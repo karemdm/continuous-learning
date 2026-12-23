@@ -12,7 +12,12 @@ the interface asks the person to press the button again. Every typed path is a f
 import os
 from pathlib import Path
 
-from continuous_learning.core.errors_data import FolderIsDriveRoot, FolderIsSystem, FolderNotAbsolute
+from continuous_learning.core.errors_data import (
+    ExportFolderInsideWorkspace,
+    FolderIsDriveRoot,
+    FolderIsSystem,
+    FolderNotAbsolute,
+)
 
 # Folders that belong to the operating system, with everything below them (Linux, macOS)
 POSIX_SYSTEM: tuple[str, ...] = (
@@ -88,6 +93,21 @@ def folder_warning(path: str) -> str | None:
     if any(_inside(folder, root) for root in system_roots()):
         return "system"
     return None
+
+
+def ensure_outside_workspace(folder: Path, workspace_root: Path, typed: str) -> None:
+    """Refuse the data folder of the app and everything in it, for an import or an export.
+
+    Args:
+        folder: the folder; it need not exist (a new export folder), and is resolved here.
+        workspace_root: the folder of the workspace.
+        typed: the folder as typed, for the error.
+
+    Raises:
+        ExportFolderInsideWorkspace: if the folder is the workspace or is inside it.
+    """
+    if _inside(folder.resolve(), workspace_root):
+        raise ExportFolderInsideWorkspace(typed)
 
 
 def absolute_path(typed: str) -> Path:

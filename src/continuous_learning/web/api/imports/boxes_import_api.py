@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from continuous_learning.core.errors_data import BoxImportEmpty
 from continuous_learning.core.job import Job
 from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.system_folders import ensure_confirmed
+from continuous_learning.core.system_folders import ensure_confirmed, ensure_outside_workspace
 from continuous_learning.data.importing.classification.labeled_plan import REPLACE
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
 from continuous_learning.data.importing.detection.box_plan import (
@@ -115,11 +115,12 @@ class BoxTarget(Strict):
     polygons_as_boxes: bool = False
 
 
-def images_folder_of(body: BoxTarget) -> Path | None:
+def images_folder_of(body: BoxTarget, workspace_root: Path) -> Path | None:
     """Check the folder of the images of an import, as the source is checked.
 
     Args:
         body: the source and its choices (``images_folder`` and ``confirmed``).
+        workspace_root: the folder of the workspace.
 
     Returns:
         The folder, or None when the request names none.
@@ -127,12 +128,14 @@ def images_folder_of(body: BoxTarget) -> Path | None:
     Raises:
         FolderNotAbsolute: (422) if it is not a full path.
         FolderNotFound: (422) if it is not a folder.
+        ExportFolderInsideWorkspace: (422) if it is the data folder of the app or is inside it.
         FolderIsDriveRoot: (409) if it is the root of a drive and ``confirmed`` is False.
         FolderIsSystem: (409) if it is a system folder and ``confirmed`` is False.
     """
     if not body.images_folder:
         return None
     folder = check_folder(body.images_folder)
+    ensure_outside_workspace(folder, workspace_root, body.images_folder)
     ensure_confirmed(str(folder), body.confirmed)
     return folder
 
@@ -283,18 +286,21 @@ def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> Bo
         file and the names file used.
 
     Raises:
+        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TypeNotAvailable: (422) if the annotation type does not label with boxes.
         BoxFileNotReadable: (422) if the source is not in the format.
     """
     project = projects.get(project_id)
+    root = projects.workspace.root
     source = check_source(body.path)
+    ensure_outside_workspace(source, root, body.path)
     ensure_confirmed(str(source), body.confirmed)
     require_type(project, body.type)
     ensure_box_type(body.type)
     found = scan_boxes(
         source,
         detect_format(source, body.format),
-        images_folder_of(body),
+        images_folder_of(body, root),
         body.polygons_as_boxes,
     )
     classes = project.classes_of(body.type)
@@ -334,18 +340,21 @@ def import_boxes(
         The queued ``import_images`` job (202); its result has the usual counts, ``task`` and ``labels``.
 
     Raises:
+        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TaskNameTaken: (409) if another task has the name.
         JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
         BoxFileNotReadable: (422) if the source is not in the format.
         BoxImportEmpty: (422) if the source gives no image (the message says what was looked for).
     """
+    root = images.projects.workspace.root
     source = check_source(body.path)
+    ensure_outside_workspace(source, root, body.path)
     ensure_confirmed(str(source), body.confirmed)
     annotation_format = detect_format(source, body.format)
     found = scan_boxes(
         source,
         annotation_format,
-        images_folder_of(body),
+        images_folder_of(body, root),
         body.polygons_as_boxes,
     )
     if not found.images:

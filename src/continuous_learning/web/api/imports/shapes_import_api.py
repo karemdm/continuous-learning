@@ -12,7 +12,7 @@ from typing import Literal
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
-from continuous_learning.core.system_folders import ensure_confirmed
+from continuous_learning.core.system_folders import ensure_confirmed, ensure_outside_workspace
 from continuous_learning.data.importing.detection.box_plan import check_source
 from continuous_learning.data.importing.segmentation.shape_import import submit_import_shapes
 from continuous_learning.data.importing.segmentation.shape_plan import (
@@ -161,16 +161,19 @@ def preview_shapes(project_id: str, body: ShapeTarget, projects: ProjectsDep) ->
         the images not found.
 
     Raises:
+        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TypeNotAvailable: (422) if the annotation type does not label with polygons and masks.
         BoxFileNotReadable: (422) if the source is not in the format.
         BoxFormatUnknown: (422) if the format does not fit the path.
     """
     project = projects.get(project_id)
+    root = projects.workspace.root
     source = check_source(body.path)
+    ensure_outside_workspace(source, root, body.path)
     ensure_confirmed(str(source), body.confirmed)
     require_type(project, body.type)
     ensure_shape_type(body.type)
-    found = scan_shapes(source, body.format, images_folder_of(body))
+    found = scan_shapes(source, body.format, images_folder_of(body, root))
     classes = project.classes_of(body.type)
     preview = build_shape_preview(found, classes, body.type, body.strip_prefix, body.all_listed)
     return shape_preview_out(preview)
@@ -203,13 +206,16 @@ def import_shapes(
         The queued ``import_images`` job (202); its result has the usual counts, ``task`` and ``labels``.
 
     Raises:
+        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TaskNameTaken: (409) if another task has the name.
         JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
         BoxFileNotReadable: (422) if the source is not in the format.
     """
+    root = images.projects.workspace.root
     source = check_source(body.path)
+    ensure_outside_workspace(source, root, body.path)
     ensure_confirmed(str(source), body.confirmed)
-    found = scan_shapes(source, body.format, images_folder_of(body))
+    found = scan_shapes(source, body.format, images_folder_of(body, root))
     params: dict[str, str | int] = {"source": "shapes", "format": body.format, "path": str(source)}
     stores = (images, labels, classes, scheduler, tasks)
     return submit_annotated(submit_import_shapes, found, body, params, project_id, *stores)

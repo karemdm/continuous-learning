@@ -2,8 +2,18 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors_data import FolderIsDriveRoot, FolderIsSystem, FolderNotAbsolute
-from continuous_learning.core.system_folders import absolute_path, ensure_confirmed, folder_warning
+from continuous_learning.core.errors_data import (
+    ExportFolderInsideWorkspace,
+    FolderIsDriveRoot,
+    FolderIsSystem,
+    FolderNotAbsolute,
+)
+from continuous_learning.core.system_folders import (
+    absolute_path,
+    ensure_confirmed,
+    ensure_outside_workspace,
+    folder_warning,
+)
 
 
 @pytest.fixture
@@ -49,3 +59,12 @@ def test_a_typed_path_must_be_a_full_path(tmp_path):
     assert absolute_path("~").is_absolute()
     with pytest.raises(FolderNotAbsolute):
         absolute_path("photos")
+
+
+def test_the_data_folder_of_the_app_and_what_is_in_it_are_refused(tmp_path):
+    root = tmp_path / "ws"
+    ensure_outside_workspace(tmp_path / "photos", root, "photos")
+    ensure_outside_workspace(tmp_path / "ws2", root, "ws2")  # same prefix, other folder
+    for inside in (root, root / "store" / "new"):
+        with pytest.raises(ExportFolderInsideWorkspace):
+            ensure_outside_workspace(inside, root, str(inside))

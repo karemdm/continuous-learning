@@ -204,3 +204,11 @@ def test_a_path_pasted_with_quotes_around_it_is_imported(client, pid, folder):
     response = import_folder(client, pid, f' "{folder}"\n')
     assert response.status_code == 202, response.text
     assert wait_for_job(client, response.json()["id"])["result"]["counts"]["added"] == 4
+
+
+def test_the_data_folder_of_the_app_is_not_imported(client, pid):
+    inside = client.app.state.workspace.root
+    (inside / "cache").mkdir(exist_ok=True)
+    for path in (inside, inside / "cache"):
+        response = import_folder(client, pid, path)
+        assert response.status_code == 422 and response.json()["code"] == "export_folder_inside_workspace"

@@ -16,8 +16,7 @@ from continuous_learning.archive.jobs import submit_export, submit_import
 from continuous_learning.archive.preview import free_target, weights_preview
 from continuous_learning.archive.writer import ArchiveOptions
 from continuous_learning.core.errors_archive import ArchiveFolderNotFound
-from continuous_learning.core.errors_data import ExportFolderInsideWorkspace
-from continuous_learning.core.system_folders import absolute_path, ensure_confirmed
+from continuous_learning.core.system_folders import absolute_path, ensure_confirmed, ensure_outside_workspace
 from continuous_learning.web.api.deps import FamiliesDep, ProjectsDep, SchedulerDep
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
@@ -59,11 +58,8 @@ def archive_folder(typed: str, workspace_root: Path) -> Path:
     folder = absolute_path(typed)
     if not folder.is_dir():
         raise ArchiveFolderNotFound(typed)
-    folder = folder.resolve()
-    root = workspace_root.resolve()
-    if folder == root or root in folder.parents:
-        raise ExportFolderInsideWorkspace(typed)
-    return folder
+    ensure_outside_workspace(folder, workspace_root, typed)
+    return folder.resolve()
 
 
 class VersionWeightsOut(BaseModel):

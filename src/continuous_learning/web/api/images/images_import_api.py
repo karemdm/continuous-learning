@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, UploadFile
 
 from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.system_folders import ensure_confirmed
+from continuous_learning.core.system_folders import ensure_confirmed, ensure_outside_workspace
 from continuous_learning.data.importing.jobs import (
     ensure_no_import,
     submit_import_folder,
@@ -53,6 +53,7 @@ def import_folder(
 
     Raises:
         ImportInProgress: (409) if the project already has an import queued or running.
+        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         FolderIsSystem: (409) for a system folder that was not confirmed.
         FolderIsDriveRoot: (409) for the root of a drive that was not confirmed.
         TaskNameTaken: (409) if another task has the name.
@@ -60,6 +61,7 @@ def import_folder(
     """
     projects.get(project_id)
     folder = check_folder(body.path)
+    ensure_outside_workspace(folder, images.projects.workspace.root, body.path)
     ensure_confirmed(str(folder), body.confirmed)
     target = tasks.target(project_id, body.task_name, body.job_size)
     return job_out(submit_import_folder(scheduler, images, project_id, folder, body.detect_masks, target))
