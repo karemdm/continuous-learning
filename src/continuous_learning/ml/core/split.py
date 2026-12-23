@@ -6,8 +6,8 @@ to one side. The split is stratified: every class with two groups or more sends 
 to the validation (at least one group) and keeps at least one image for training; a class with a single group
 stays in training. A group whose images have several classes counts for its most frequent class (ties: the
 smallest class id) and goes to the validation only if every class it holds keeps an image for training. The
-groups of each class are put in an order drawn from ``seed``, so the same examples, groups and seed always give
-the same split, and the seed goes into the model card.
+groups of each class are put in an order drawn from ``seed``, so the same examples, groups and seed always
+give the same split, and the seed goes into the model card.
 """
 
 from collections import Counter, defaultdict
