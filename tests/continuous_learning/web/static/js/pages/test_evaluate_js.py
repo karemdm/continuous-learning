@@ -236,6 +236,20 @@ def test_a_failure_to_read_the_models_is_shown_in_the_page_in_place_of_the_loadi
 
 
 @needs_node
+def test_a_models_route_that_says_the_type_is_not_available_shows_the_calm_notice_and_no_error():
+    found = run("""
+    serve({ models: [card(1)] });
+    reply(BASE + "/models", { code: "type_not_available" }, 404);
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    return [body(root).querySelector(".type-soon-state") !== null,
+      root.querySelector("#evaluate-error").hidden, root.querySelector("#evaluate-loading").hidden];
+    """)
+    assert found == [True, True, True]
+
+
+@needs_node
 def test_the_likely_card_is_on_evaluate_with_a_measured_reference_set_of_a_classification_type():
     found = run("""
     serve({ models: [card(1)], suggesting: 1, total: 8 });
