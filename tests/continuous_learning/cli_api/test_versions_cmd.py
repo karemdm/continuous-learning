@@ -5,6 +5,7 @@ from continuous_learning.cli_api.versions_cmd import (
     current_text,
     list_versions,
     make_current,
+    run,
     start_suggest,
     version_line,
     versions_text,
@@ -24,6 +25,12 @@ def test_help_names_the_options(capsys):
     with pytest.raises(SystemExit):
         build_parser().parse_args(["versions", "--help"])
     assert "--type" in capsys.readouterr().out
+
+
+def test_no_wait_without_current_is_refused_with_the_exit_code_of_a_wrong_option(capsys):
+    args = build_parser().parse_args(["versions", "--project", "p1", "--no-wait"])
+    assert run(args) == 2
+    assert "--no-wait needs --current" in capsys.readouterr().err
 
 
 def test_the_versions_of_a_type_are_asked_to_the_api():

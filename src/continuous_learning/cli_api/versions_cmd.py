@@ -1,6 +1,7 @@
 """``continuous-learning versions`` and ``suggest``: list versions, make one current, suggest."""
 
 import argparse
+import sys
 from typing import Any
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
@@ -186,10 +187,14 @@ def run(args: argparse.Namespace) -> int:
         args: the parsed options.
 
     Returns:
-        The exit code.
+        The exit code; 2, as for a wrong option, for ``versions --no-wait`` without ``--current``: only the
+        job of making a version current can be left running.
     """
     if args.command == "suggest":
         return run_command(args, start_suggest, job_text)
+    if args.no_wait and args.current is None:
+        print("continuous-learning versions: error: --no-wait needs --current", file=sys.stderr)
+        return 2
     if args.current is not None:
         return run_command(args, make_current, current_text)
     return run_command(args, list_versions, versions_text)
