@@ -96,6 +96,39 @@ export function readFindingFlags(projectId, type, ids) {
 }
 
 /**
+ * Read the possible mislabels of a scope, counted by the server, with a page of them. A large type whose labels
+ * changed is checked again by a job (`job`); meanwhile the answer is the previous check (`stale`), or none yet
+ * (`reason: "checking"`).
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {number|null} task - the task of the scope, or null for all.
+ * @param {number} [offset] - the first suspect of the page.
+ * @returns {Promise<Object|null>} the answer, or null when it cannot be read.
+ */
+export function readLabelCheck(projectId, type, task, offset = 0) {
+  const query = new URLSearchParams({ type });
+  if (task !== null) {
+    query.set("task", String(task));
+  }
+  if (offset > 0) {
+    query.set("offset", String(offset));
+  }
+  return readPart(`/api/projects/${projectId}/curation/label-check?${query}`);
+}
+
+/**
+ * Read the class the label check suggests for some images (the chips of the images shown).
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {string[]} ids - the images, at most as many as the image list takes.
+ * @returns {Promise<Object|null>} the answer (`flagged`: image id to the suggested class), or null.
+ */
+export function readLabelCheckFlags(projectId, type, ids) {
+  const query = new URLSearchParams({ type, ids: ids.join(",") });
+  return readPart(`/api/projects/${projectId}/curation/label-check/flags?${query}`);
+}
+
+/**
  * Read the base of every part of the screen at once.
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type.
@@ -104,10 +137,9 @@ export function readFindingFlags(projectId, type, ids) {
  * @returns {Promise<{findings: Object|null, labelCheck: Object|null, health: Object|null}>} the parts.
  */
 export async function readCuration(projectId, type, limits, task = null) {
-  const base = `/api/projects/${projectId}`;
   const [findings, labelCheck, health] = await Promise.all([
     readFindings(projectId, type, task),
-    readPart(`${base}/curation/label-check?type=${type}`),
+    readLabelCheck(projectId, type, task),
     readHealth(projectId, limits, task),
   ]);
   return { findings, labelCheck, health };

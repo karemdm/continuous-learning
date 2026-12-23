@@ -25,7 +25,7 @@ import { attachHealth, runHealth } from "./curation-health.js";
 import { decorateFinding, emptySelection, gridLineText, redecorateFindings } from "./curation-findings-view.js";
 import { drawGroups, moreGroups, reloadFindings } from "./curation-groups.js";
 import { drawExcluded, readExcluded, reloadExcluded, turnExcluded } from "./curation-excluded.js";
-import { drawHealth, drawMislabels, drawPicks, moreHealth, reloadHealth } from "./curation-lists.js";
+import { drawHealth, drawMislabels, drawPicks, followCheck, moreHealth, moreMislabels, reloadHealth, reloadMislabels } from "./curation-lists.js";
 import { createState, freshExcluded, HEALTH_ISSUES } from "./curation-state.js";
 import { actionIds, refreshSelection } from "./curation-selection.js";
 import { checkHelp, checkLabel } from "./curation-text.js";
@@ -305,6 +305,7 @@ async function reload(s) {
   s.parts = { ...parts, excluded };
   await Promise.all([refreshSelection(s), reloadRegions(s), s.map.load(), refreshPicks(s)]);
   paint(s);
+  followCheck(s, () => paintChecks(s));  // a large type is checked by a job: read again when it ends
 }
 
 /**
@@ -357,6 +358,7 @@ function setScope(s) {
   reloadExcluded(s, () => paintChecks(s));
   reloadHealth(s, () => paintChecks(s));  // the server counts the health tiles of the scope
   reloadFindings(s, () => paintChecks(s));  // and the groups of the scope
+  reloadMislabels(s, () => paintChecks(s));  // and the possible mislabels of the scope
   s.map.load().then(() => repaintMap(s));
   narrowSelection(s);
 }
@@ -412,6 +414,7 @@ function paintPanel(s) {
     runHealth: () => runHealth(s, healthHooks(s)),
     setLimit: (name, value) => setLimit(s, name, value),
     moreHealth: (check) => moreHealth(s, check, () => s.check === check && paintPanel(s)),
+    moreMislabels: () => moreMislabels(s, () => s.check === "mislabels" && paintPanel(s)),
     moreGroups: (check) => moreGroups(s, check, () => s.check === check && paintPanel(s)),
     pick: (count) => pick(s, count),
   };

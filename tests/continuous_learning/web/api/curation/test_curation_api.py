@@ -239,6 +239,8 @@ SUSPECT_ANSWER = {
     "ready": True,
     "reason": None,
     "checked": 5,
+    "stale": False,
+    "job": None,
     "count": 1,
     "suspects": [
         {
@@ -254,14 +256,31 @@ SUSPECT_ANSWER = {
 }
 
 
-def fake_label_check(images, labels, tasks, project_id, annotation_type):
-    """Stand in for the label check: one suspect with a neighbour."""
-    return SUSPECT_ANSWER
+def fake_label_check(images, labels, tasks, scheduler, project_id, annotation_type, task, page):
+    """Stand in for the label check: one suspect with a neighbour, and the scope and page it was asked."""
+    return SUSPECT_ANSWER | {"checked": page[0] + page[1] + (task or 0)}
 
 
 def test_the_label_check_answers_its_suspects_as_the_report_gives_them(client, pid, monkeypatch):
     monkeypatch.setattr(curation_api, "build_label_check", fake_label_check)
-    assert client.get(f"/api/projects/{pid}/curation/label-check").json() == SUSPECT_ANSWER
+    url = f"/api/projects/{pid}/curation/label-check"
+    assert client.get(url).json() == SUSPECT_ANSWER | {"checked": 100}
+    assert client.get(url, params={"offset": 7, "limit": 3}).json()["checked"] == 10
+    assert client.get(url, params={"limit": 501}).status_code == 422
+    assert client.get(url, params={"task": 99}).status_code == 404
+
+
+def test_the_label_check_flags_name_the_class_suggested_for_the_images_asked(client, pid, monkeypatch):
+    seen = []
+
+    def fake_flags(images, project_id, annotation_type, ids):
+        seen.append(ids)
+        return {"a": {"id": "c002", "name": "Dog"}}
+
+    monkeypatch.setattr(curation_api, "label_check_flags", fake_flags)
+    answer = client.get(f"/api/projects/{pid}/curation/label-check/flags", params={"ids": "a,b"})
+    assert answer.json() == {"flagged": {"a": {"id": "c002", "name": "Dog"}}} and seen == [["a", "b"]]
+    assert client.get("/api/projects/p9/curation/label-check/flags", params={"ids": "a"}).status_code == 404
 
 
 def test_the_label_check_and_picks_publish_their_answer_in_the_schema(client):

@@ -1,28 +1,80 @@
 """The label check as the interface reads it: possible mislabels of a project, with names and tasks.
 
-It is computed on request, from the stored embeddings and the current labels: the check is a few matrix
-products over the labelled images only (a few dozen to a few thousand), and a label changes the answer, so a
-file written by the embed job would be out of date at once. Only the labels a person made count: the images
-kept to measure stay blind and are neither checked nor used as neighbours. It covers classification and
-anomaly; the other types answer ``supported: false``.
+It is computed from the stored embeddings and the current labels and stored with a signature of those inputs
+(``label_check_store.py``), so a Curation visit reads it again while nothing changed. When the labels changed,
+a type with up to ``INLINE_MAX`` labelled images is checked again at once; a larger one answers with the check
+stored before, marked ``stale``, and queues the label check job (``job``), and a type never checked answers
+``reason: checking``. Only the labels a person made count: the images kept to measure stay blind and are
+neither checked nor used as neighbours. It covers classification and anomaly; the other types answer
+``supported: false``. The suspects of a scope are counted here and come a page at a time; the suspects among
+given images (``label_check_flags``, the chips of the images shown) are asked for those images only.
 """
 
+from collections.abc import Iterable
+
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.ml.curation.label_check import check_labels
-from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.ml.curation.label_check import Suspect
+from continuous_learning.ml.curation.label_check_job import INLINE_MAX, submit_label_check
+from continuous_learning.ml.curation.label_check_store import check_inputs, check_path, read_check, run_check
 from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION, require_type
 from continuous_learning.projects.tasks import Tasks
 
 SUPPORTED = (CLASSIFICATION, ANOMALY)
 NOT_EMBEDDED = "not_embedded"
 NOT_ENOUGH = "not_enough"
+CHECKING = "checking"
+PAGE = 100  # suspects in one answer
+PAGE_MAX = 500
+
+
+def no_progress(done: int, total: int) -> None:
+    """Ignore the progress of a check made within a request.
+
+    Args:
+        done: the images voted so far.
+        total: the images to vote.
+    """
+
+
+def suspect_json(item: Suspect, names: dict[str, str], name: str, task: int | None) -> JsonObject:
+    """Turn a suspect into its row.
+
+    Args:
+        item: the suspect.
+        names: the name of each class id.
+        name: the name of the image.
+        task: the task of the image.
+
+    Returns:
+        ``id``, ``name``, ``task``, ``label`` and ``suggested`` (class id and name), ``score`` and the nearest
+        labelled ``neighbours`` (``id``, ``class``, ``similarity``).
+    """
+    return {
+        "id": item.image_id,
+        "name": name,
+        "task": task,
+        "label": {"id": item.label, "name": names.get(item.label, item.label)},
+        "suggested": {"id": item.suggested, "name": names.get(item.suggested, item.suggested)},
+        "score": round(item.score, 4),
+        "neighbours": [
+            {"id": other, "class": names.get(label, label), "similarity": round(value, 4)}
+            for other, label, value in item.neighbours
+        ],
+    }
 
 
 def build_label_check(
-    images: Images, labels: Labels, tasks: Tasks, project_id: str, annotation_type: str
+    images: Images,
+    labels: Labels,
+    tasks: Tasks,
+    scheduler: Scheduler,
+    project_id: str,
+    annotation_type: str,
+    task: int | None = None,
+    page: tuple[int, int] = (0, PAGE),
 ) -> JsonObject:
     """Find the possible mislabels of a project in one annotation type.
 
@@ -30,14 +82,17 @@ def build_label_check(
         images: the image store.
         labels: the label store.
         tasks: the task store.
+        scheduler: the job queue (a large type is checked by a job).
         project_id: the project.
         annotation_type: the annotation type.
+        task: the scope: only the suspects of this task are counted and listed; None for the whole project.
+        page: the offset and the number of suspects to give.
 
     Returns:
-        ``supported``; ``ready`` (embedded and enough labelled images); ``reason`` (``not_embedded`` or
-        ``not_enough`` when not ready); ``checked`` (images checked); ``count`` and ``suspects``. A suspect
-        has the image ``id``, ``name``, ``task``, its ``label`` and the class it ``suggested`` (class id and
-        name), a ``score`` and its nearest labelled ``neighbours`` (``id``, ``class``, ``similarity``).
+        ``supported``; ``ready`` (a check of enough labelled images was read); ``reason`` (``not_embedded``,
+        ``not_enough`` or ``checking`` when not ready); ``checked`` (images checked); ``stale`` (the labels
+        changed since and a job checks them again); ``job`` (the id of that job, or None); in the scope
+        ``count`` and the page ``suspects`` (see ``suspect_json``).
 
     Raises:
         ProjectNotFound: if there is no such project.
@@ -46,48 +101,73 @@ def build_label_check(
     project = images.projects.get(project_id)
     require_type(project, annotation_type)
     answer: JsonObject = {"supported": annotation_type in SUPPORTED, "ready": False, "reason": None}
-    answer.update(checked=0, count=0, suspects=[])
+    answer.update(checked=0, stale=False, job=None, count=0, suspects=[])
     if annotation_type not in SUPPORTED:
         return answer
-    groups = load_groups(images.projects.path_of(project_id))
-    reference = labels.reference_ids(project_id, annotation_type)
-    known = images.active(project_id)
-    _, page = labels.list_images(
-        project_id, "labeled", 0, max(1, len(known)), annotation_type=annotation_type
-    )
-    taught = {
-        item.id: entry.class_id
-        for item, entry in page
-        if entry and entry.class_id and item.id not in reference
-    }
-    if groups is None:
+    inputs = check_inputs(images, labels, project_id, annotation_type)
+    if inputs is None:
         answer["reason"] = NOT_EMBEDDED
         return answer
-    store = EmbeddingStore(images.projects.workspace.root, groups.extractor_fp)
-    ids, vectors = store.load(list(taught))
-    result = check_labels(
-        ids, vectors, [taught[item] for item in ids], [groups.by_image.get(item, item) for item in ids]
-    )
-    answer["checked"] = result.checked
-    if not result.enough:
+    stored = read_check(check_path(images.projects.path_of(project_id), annotation_type))
+    if stored is None or stored.signature != inputs.signature:
+        if len(inputs.taught) <= INLINE_MAX:
+            stored = run_check(images, project_id, annotation_type, inputs, no_progress)
+        else:
+            job = submit_label_check(scheduler, images, labels, project_id, annotation_type)
+            answer.update(stale=stored is not None, job=job.id)
+    if stored is None:
+        answer["reason"] = CHECKING
+        return answer
+    answer["checked"] = stored.check.checked
+    if not stored.check.enough:
         answer["reason"] = NOT_ENOUGH
         return answer
-    names = {item.id: item.name for item in project.classes_of(annotation_type)}
+    known = images.active(project_id)
     member = tasks.membership(project_id)
-    suspects: list[JsonObject] = [
-        {
-            "id": item.image_id,
-            "name": known[item.image_id].name,
-            "task": member.get(item.image_id),
-            "label": {"id": item.label, "name": names.get(item.label, item.label)},
-            "suggested": {"id": item.suggested, "name": names.get(item.suggested, item.suggested)},
-            "score": round(item.score, 4),
-            "neighbours": [
-                {"id": other, "class": names.get(name, name), "similarity": round(value, 4)}
-                for other, name, value in item.neighbours
-            ],
-        }
-        for item in result.suspects
+    found = [
+        item
+        for item in stored.check.suspects
+        if item.image_id in known and (task is None or member.get(item.image_id) == task)
     ]
-    answer.update(ready=True, count=len(suspects), suspects=suspects)
+    names = {item.id: item.name for item in project.classes_of(annotation_type)}
+    offset, limit = page
+    rows = [
+        suspect_json(item, names, known[item.image_id].name, member.get(item.image_id))
+        for item in found[offset : offset + limit]
+    ]
+    answer.update(ready=True, count=len(found), suspects=rows)
     return answer
+
+
+def label_check_flags(
+    images: Images, project_id: str, annotation_type: str, ids: Iterable[str]
+) -> dict[str, JsonObject]:
+    """Give the class the label check suggests for some images (the chips of the images a screen shows).
+
+    It reads the stored check as it is (stale or not) and never checks again.
+
+    Args:
+        images: the image store.
+        project_id: the project.
+        annotation_type: the annotation type.
+        ids: the images.
+
+    Returns:
+        Image id to the suggested class (``id`` and ``name``); an image that is not a suspect is left out.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        TypeNotFound: if the project does not have the annotation type.
+    """
+    project = images.projects.get(project_id)
+    require_type(project, annotation_type)
+    stored = read_check(check_path(images.projects.path_of(project_id), annotation_type))
+    if stored is None or annotation_type not in SUPPORTED:
+        return {}
+    wanted = set(ids)
+    names = {item.id: item.name for item in project.classes_of(annotation_type)}
+    flagged: dict[str, JsonObject] = {}
+    for item in stored.check.suspects:
+        if item.image_id in wanted:
+            flagged[item.image_id] = {"id": item.suggested, "name": names.get(item.suggested, item.suggested)}
+    return flagged

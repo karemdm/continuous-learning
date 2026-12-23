@@ -71,12 +71,13 @@ def test_the_chips_of_the_grid_are_written_again_in_the_new_language():
 
 
 @needs_node
-def test_the_leak_and_duplicate_chips_come_from_the_groups_of_the_images_shown_leak_first():
+def test_the_chips_come_from_the_flags_of_the_images_shown_leak_first_then_the_mislabel():
     shown = dom_run(
         ("components", "curation", "curation-findings-view.js"),
         """
         const groupFlags = { x: ["leak", "duplicate"] };
-        const s = { parts: { labelCheck: null }, flagged: { x: ["blurry"] }, groupFlags };
+        const checkFlags = { x: { id: "c2", name: "dog" } };
+        const s = { parts: { labelCheck: null }, flagged: { x: ["blurry"] }, groupFlags, checkFlags };
         const cell = document.createElement("div");
         mod.decorateFinding(s, cell, { id: "x" });
         const name = cell.querySelector(".cur-finding-name").textContent;
@@ -84,4 +85,9 @@ def test_the_leak_and_duplicate_chips_come_from_the_groups_of_the_images_shown_l
         """,
     )
     assert shown[0] == "ui.curation.finding.leak"
-    assert shown[1] == "ui.curation.finding.leak, ui.curation.finding.duplicate, ui.curation.check.blurry"
+    assert shown[1].split(", ") == [
+        "ui.curation.finding.leak",
+        "ui.curation.finding.duplicate",
+        "ui.curation.finding.mislabel",
+        "ui.curation.check.blurry",
+    ]

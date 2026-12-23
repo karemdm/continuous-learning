@@ -5,7 +5,7 @@
  */
 
 import { ApiError } from "../../shell/api.js";
-import { readFindingFlags, readHealthFlags, readSelection } from "./curation-api.js";
+import { readFindingFlags, readHealthFlags, readLabelCheckFlags, readSelection } from "./curation-api.js";
 import { SELECTION_GRID_MAX } from "./curation-state.js";
 
 /**
@@ -20,18 +20,24 @@ export function keptInOrder(asked, kept) {
 }
 
 /**
- * Read the findings of the images the grid can show (the chips), only those images: their health tiles, and the
- * leaks and duplicates they are part of.
- * @param {Object} s - the state of the tab (`ids`, `limits`, `parts`); `flagged` and `groupFlags` are set.
+ * Read the findings of the images the grid can show (the chips), only those images: their health tiles, the leaks
+ * and duplicates they are part of, and the class the label check suggests.
+ * @param {Object} s - the state of the tab (`ids`, `limits`, `parts`); `flagged`, `groupFlags` and `checkFlags`
+ *   are set.
  * @returns {Promise<void>} resolves when read.
  */
 export async function refreshFlags(s) {
   const ids = s.ids.slice(0, SELECTION_GRID_MAX);
-  const health = ids.length > 0 && s.parts.health?.ready ? readHealthFlags(s.project.id, s.limits, ids) : null;
-  const groups = ids.length > 0 && s.parts.findings?.ready ? readFindingFlags(s.project.id, s.project.type, ids) : null;
-  const [healthAnswer, groupAnswer] = await Promise.all([health, groups]);
+  const { health, findings, labelCheck } = s.parts;
+  const type = s.project.type;
+  const [healthAnswer, groupAnswer, checkAnswer] = await Promise.all([
+    ids.length > 0 && health?.ready ? readHealthFlags(s.project.id, s.limits, ids) : null,
+    ids.length > 0 && findings?.ready ? readFindingFlags(s.project.id, type, ids) : null,
+    ids.length > 0 && labelCheck?.ready ? readLabelCheckFlags(s.project.id, type, ids) : null,
+  ]);
   s.flagged = healthAnswer?.flagged ?? {};
   s.groupFlags = groupAnswer?.flagged ?? {};
+  s.checkFlags = checkAnswer?.flagged ?? {};
 }
 
 /**
@@ -45,6 +51,7 @@ export async function refreshSelection(s) {
     s.summary = null;
     s.flagged = {};
     s.groupFlags = {};
+    s.checkFlags = {};
     s.gridHost.hidden = true;
     return;
   }

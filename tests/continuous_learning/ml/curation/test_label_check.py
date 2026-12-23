@@ -78,7 +78,11 @@ def test_the_vote_in_blocks_matches_the_vote_over_every_pair(monkeypatch):
     y = rng.integers(0, 3, 23)
     groups = [f"g{n // 2}" for n in range(23)]  # pairs: a twin never votes
     monkeypatch.setattr(label_check, "BLOCK", 4)
-    votes, has_neighbour, nearest, sims = neighbour_probabilities(x, y, 3, groups)
+    steps = []
+    votes, has_neighbour, nearest, sims = neighbour_probabilities(
+        x, y, 3, groups, lambda done, total: steps.append((done, total))
+    )
+    assert steps == [(4, 23), (8, 23), (12, 23), (16, 23), (20, 23), (23, 23)]  # after each block
     full = x @ x.T
     full[np.array(groups)[:, None] == np.array(groups)[None, :]] = -np.inf
     assert np.allclose(votes, knn_scores(full, y, 3, label_check.K)) and has_neighbour.all()

@@ -82,9 +82,9 @@ from continuous_learning.projects.segmentation_merge import migrate, needs_merge
 # The job kinds whose work a busy mark already names: the reason is given once, by the mark.
 SAME_REASON: dict[str, str] = {"import_images": "import", "export_dataset": "export"}
 
-# The job kinds that only read the images: they do not keep images from going to the trash (the trash keeps
-# the files), but they do keep them from being deleted for good.
-READING_JOBS = frozenset({"curation_health"})
+# The job kinds that only read the images or their labels: they do not keep images from going to the trash
+# (the trash keeps the files), but they do keep them from being deleted for good.
+READING_JOBS = frozenset({"curation_health", "curation_label_check"})
 
 
 class Projects:

@@ -11,6 +11,7 @@ const act = {
   pick: (count) => calls.push(["pick", count]), runHealth: () => calls.push(["run"]),
   setLimit: (name, value) => calls.push(["limit", name, value]),
   moreHealth: (check) => calls.push(["more", check]),
+  moreMislabels: () => calls.push(["more mislabels"]),
 };
 const limits = { min_side: 64, max_aspect: 4, min_contrast: 0.02, dark: 0.08, bright: 0.92,
   min_sharpness: 25 };
@@ -20,7 +21,7 @@ const names = (root) => root.querySelectorAll(".cur-row-name").map((n) => n.text
 
 
 @needs_node
-def test_mislabel_rows_show_the_image_and_select_it():
+def test_mislabel_rows_show_the_image_and_select_it_and_a_stale_check_says_it_is_checked_again():
     shown = dom_run(
         MODULE,
         PAGE
@@ -29,18 +30,45 @@ def test_mislabel_rows_show_the_image_and_select_it():
           { id: "a", name: "a.png", task: 1, label: { name: "cat" }, suggested: { name: "dog" } },
           { id: "b", name: "b.png", task: 2, label: { name: "cat" }, suggested: { name: "dog" } },
         ];
-        const parts = { labelCheck: { supported: true, ready: true, suspects } };
+        const parts = { labelCheck: { supported: true, ready: true, count: 2, suspects } };
         const all = mod.drawMislabels(state(parts), act);
         all.querySelector("button").click();
-        const one = mod.drawMislabels(state(parts, { task: 2 }), act);
-        return { all: names(all), one: names(one), src: all.querySelector("img").getAttribute("src"),
-          calls };
+        const stale = mod.drawMislabels(state({ labelCheck: { ...parts.labelCheck, stale: true } }), act);
+        return { all: names(all), src: all.querySelector("img").getAttribute("src"), calls,
+          stale: stale.querySelector('[role="status"]').textContent, more: all.querySelectorAll(".cur-rows-more").length };
         """,
     )
     assert shown["all"] == ["a.png", "b.png"]
-    assert shown["one"] == ["b.png"]
     assert shown["src"] == "/api/images/a/thumb"
     assert shown["calls"] == [["select", ["a"]]]
+    assert shown["stale"] == "ui.curation.mislabels_stale" and shown["more"] == 0  # every suspect is read
+
+
+@needs_node
+def test_mislabels_read_the_next_page_of_the_scope_and_stop_at_the_count():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          asked.push(String(url));
+          const suspects = [{ id: "c", name: "c.png", task: 2, label: { name: "cat" }, suggested: { name: "dog" } }];
+          return new Response(JSON.stringify({ supported: true, ready: true, count: 2, suspects }), { headers: { "Content-Type": "application/json" } });
+        };
+        const first = [{ id: "b", name: "b.png", task: 2, label: { name: "cat" }, suggested: { name: "dog" } }];
+        const s = state({ labelCheck: { supported: true, ready: true, count: 2, suspects: first } }, { task: 2, project: { id: "p1", type: "classification" } });
+        const before = mod.drawMislabels(s, act);
+        let painted = 0;
+        await mod.moreMislabels(s, () => { painted += 1; });
+        await mod.moreMislabels(s, () => { painted += 1; });  // all read: nothing more is asked
+        return { sentinel: before.querySelectorAll(".cur-rows-more").length, rows: names(mod.drawMislabels(s, act)), asked, painted };
+        """,
+    )
+    assert shown["sentinel"] == 1
+    assert shown["rows"] == ["b.png", "c.png"]
+    assert shown["painted"] == 1 and len(shown["asked"]) == 1
+    assert "offset=1" in shown["asked"][0] and "task=2" in shown["asked"][0]
 
 
 @needs_node
@@ -52,8 +80,9 @@ def test_mislabels_say_why_there_is_nothing_to_show():
         const text = (check) => mod.drawMislabels(state({ labelCheck: check }), act).textContent;
         return { missing: text(null), unsupported: text({ supported: false }),
                  embed: text({ supported: true, ready: false, reason: "not_embedded" }),
-                 few: text({ supported: true, ready: false, reason: "few" }),
-                 none: text({ supported: true, ready: true, suspects: [] }) };
+                 few: text({ supported: true, ready: false, reason: "not_enough" }),
+                 checking: text({ supported: true, ready: false, reason: "checking" }),
+                 none: text({ supported: true, ready: true, count: 0, suspects: [] }) };
         """,
     )
     assert shown == {
@@ -61,6 +90,7 @@ def test_mislabels_say_why_there_is_nothing_to_show():
         "unsupported": "ui.curation.mislabels_unsupported",
         "embed": "ui.curation.embed_on_map",
         "few": "ui.curation.mislabels_not_enough",
+        "checking": "ui.curation.mislabels_checking",
         "none": "ui.curation.none_found",
     }
 
