@@ -78,10 +78,13 @@ class EnvState:
     Attributes:
         extras: the extras the application installed, sorted.
         torch_index: the torch index chosen when it was made (``cpu``, ``cu126`` or ``pypi``).
+        pending: the extras a rebuild has not installed again yet (it failed or was cancelled); the next
+            rebuild installs them, and installing one of them by itself takes it off the list.
     """
 
     extras: tuple[str, ...] = ()
     torch_index: str = CPU_INDEX
+    pending: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -326,7 +329,8 @@ def read_state(folder: Path) -> EnvState:
             return EnvState()
     try:
         extras = tuple(sorted({str(item) for item in data.get("extras", [])}))
-        state = EnvState(extras=extras, torch_index=str(data.get("torch_index", CPU_INDEX)))
+        pending = tuple(sorted({str(item) for item in data.get("pending", [])}))
+        state = EnvState(extras=extras, torch_index=str(data.get("torch_index", CPU_INDEX)), pending=pending)
     except (AttributeError, TypeError):
         return EnvState()
     if legacy:
@@ -360,7 +364,13 @@ def write_state(folder: Path, state: EnvState) -> None:
         folder: the folder of the environment.
         state: what to record.
     """
-    data = {FORMAT_VERSION: STATE_VERSION, "extras": sorted(state.extras), "torch_index": state.torch_index}
+    data: JsonObject = {
+        FORMAT_VERSION: STATE_VERSION,
+        "extras": sorted(state.extras),
+        "torch_index": state.torch_index,
+    }
+    if state.pending:
+        data["pending"] = sorted(state.pending)
     write_json(folder / STATE_FILE, data)
 
 
@@ -372,7 +382,8 @@ def record_extra(folder: Path, extra: str) -> None:
         extra: the extra just installed.
     """
     state = read_state(folder)
-    write_state(folder, EnvState(tuple(sorted({*state.extras, extra})), state.torch_index))
+    pending = tuple(item for item in state.pending if item != extra)
+    write_state(folder, EnvState(tuple(sorted({*state.extras, extra})), state.torch_index, pending))
 
 
 def forget_extra(folder: Path, extra: str) -> None:
@@ -383,7 +394,8 @@ def forget_extra(folder: Path, extra: str) -> None:
         extra: the extra just removed.
     """
     state = read_state(folder)
-    write_state(folder, EnvState(tuple(item for item in state.extras if item != extra), state.torch_index))
+    extras = tuple(item for item in state.extras if item != extra)
+    write_state(folder, EnvState(extras, state.torch_index, state.pending))
 
 
 def removable_extras(setting: Path | None, root: Path, python: Path) -> frozenset[str]:

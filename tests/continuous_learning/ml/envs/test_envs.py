@@ -239,6 +239,17 @@ def test_the_state_is_written_read_and_extended(tmp_path):
     assert [item.name for item in tmp_path.iterdir()] == ["state.json"]
 
 
+def test_the_extras_a_rebuild_has_not_installed_stay_listed_until_each_is_installed(tmp_path):
+    write_state(tmp_path, EnvState((), "cpu", ("ml", "sam")))
+    assert read_state(tmp_path).pending == ("ml", "sam")
+    record_extra(tmp_path, "ml")
+    assert read_state(tmp_path) == EnvState(("ml",), "cpu", ("sam",))
+    forget_extra(tmp_path, "ml")
+    assert read_state(tmp_path) == EnvState((), "cpu", ("sam",))
+    record_extra(tmp_path, "sam")
+    assert "pending" not in json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
+
+
 def test_an_older_state_file_is_read_without_a_warning_and_rewritten_once(tmp_path, caplog):
     (tmp_path / "state.json").write_text('{"extras": ["ml"], "torch_index": "cpu"}', encoding="utf-8")
     with caplog.at_level("WARNING"):

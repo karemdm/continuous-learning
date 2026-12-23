@@ -1,0 +1,1 @@
+- A rebuild of the ML environment that fails or is cancelled keeps the extras it had, so pressing Rebuild again installs them.
