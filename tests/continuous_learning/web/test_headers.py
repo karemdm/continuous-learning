@@ -16,7 +16,9 @@ def test_the_page_carries_the_security_headers(client):
 
 def test_the_api_a_script_and_an_error_carry_them_too(client):
     for path in ("/api/projects", "/static/js/main.js", "/api/projects/p9999"):
-        assert client.get(path).headers["X-Frame-Options"] == "DENY"
+        response = client.get(path)
+        assert response.headers["X-Frame-Options"] == "DENY"
+        assert response.headers["Cross-Origin-Resource-Policy"] == "same-origin"  # not embedded elsewhere
 
 
 def test_a_header_a_route_set_is_kept(client):
