@@ -350,6 +350,33 @@ def test_a_fine_tuning_of_classes_offers_to_stop_and_keep_its_best_epoch_once_an
 
 
 @needs_node
+def test_a_running_training_says_the_time_left_why_it_runs_more_epochs_and_how_to_end_sooner():
+    shown = dom_run(
+        MODULE,
+        """
+        const started = "2026-01-01T10:00:00Z";
+        const now = Date.parse(started) + 120000;  // two epochs in two minutes
+        const run = (epochs, asked) => ({ started, epochs, params: { epochs: asked }, history: [{ epoch: 1 }, { epoch: 2 }] });
+        return {
+          extended: mod.workingWords(run(10, 4), now, false),
+          plain: mod.workingWords(run(10, 10), now, false),
+          keep: mod.workingWords(run(10, 10), now, true).hint,
+          first: mod.workingWords({ started, params: { epochs: 10 }, history: [] }, now, true),
+        };
+        """,
+    )
+    assert shown["extended"] == {
+        "status": "ui.models.train.working ui.models.train.working_asked ui.models.train.working_left",
+        "hint": "ui.models.train.sooner_size",
+    }
+    assert (
+        shown["plain"]["hint"] == "ui.models.train.sooner" and "working_asked" not in shown["plain"]["status"]
+    )
+    assert shown["keep"] == "ui.models.train.sooner_keep"
+    assert shown["first"] == {"status": "ui.models.run.preparing", "hint": ""}
+
+
+@needs_node
 def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_what_a_cancel_kept():
     """Fine-tuning shows its state next to Train, and a cancelled run says nothing was lost."""
     shown = dom_run(
@@ -374,7 +401,7 @@ def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_w
     assert shown["epochs"] == [
         False,
         True,
-        "ui.models.train.workingui.models.run.cancelui.models.run.keep_best",
+        "ui.models.train.workingui.models.train.sooner_keepui.models.run.cancelui.models.run.keep_best",
     ]
     assert shown["step"][2].startswith("ui.models.run.working_step")  # a run by example names its step
     assert shown["preparing"][2].startswith("ui.models.run.preparing")

@@ -76,7 +76,7 @@ function drawNoReference(project, labeled) {
       "div",
       { class: "empty-actions" },
       labeled > 0 ? el("a", { class: "btn btn-primary reserve-link", href: reserveHref(), text: t("ui.reference.reserve.button") }) : null,
-      el("a", { class: labeled > 0 ? "btn btn-secondary" : "btn btn-primary", href: projectHref(project.id, "data", null, null, { import: "labeled" }), text: t(boxes ? "ui.evaluate.empty.import_boxes" : "ui.evaluate.empty.import") }),
+      el("a", { class: labeled > 0 ? "btn btn-secondary" : "btn btn-primary", href: projectHref(project.id, "data", null, null, { import: "labeled" }), text: t(boxes ? "ui.boximport.entry" : "ui.labeled.entry") }),
     ),
     el("a", { class: "btn btn-link", href: t("ui.evaluate.empty.how_url"), target: "_blank", rel: "noopener", text: t("ui.evaluate.empty.how") }),
   );
