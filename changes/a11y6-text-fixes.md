@@ -1,0 +1,1 @@
+- Texts: the reject button names “To label” in quotes, and Portuguese uses one verb (gravar) for files and suggestions written.
