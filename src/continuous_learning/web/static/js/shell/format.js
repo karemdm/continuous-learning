@@ -5,6 +5,24 @@
 
 import { currentLocale, formatCount, t } from "./i18n.js";
 
+const formatters = new Map();
+
+/**
+ * Give the `Intl` formatter of a kind, a language and some options, made once: a list of hundreds of rows writes
+ * hundreds of dates and a new formatter costs about eighty times what formatting with a kept one costs.
+ * @param {Function} Kind - `Intl.DateTimeFormat`, `Intl.NumberFormat` or `Intl.ListFormat`.
+ * @param {Object} options - the options of the formatter.
+ * @returns {Object} the formatter for the language in use now.
+ */
+function formatter(Kind, options) {
+  const locale = currentLocale();
+  const key = `${Kind.name} ${locale} ${JSON.stringify(options)}`;
+  if (!formatters.has(key)) {
+    formatters.set(key, new Kind(locale, options));
+  }
+  return formatters.get(key);
+}
+
 /**
  * Format a timestamp of the API (ISO 8601, UTC) for the person reading it.
  * @param {string} iso - for example "2026-11-28T14:03:11Z".
@@ -16,7 +34,7 @@ export function formatDate(iso) {
   if (Number.isNaN(date.getTime())) {
     return iso;
   }
-  return new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return formatter(Intl.DateTimeFormat, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
 /**
@@ -29,7 +47,7 @@ export function formatDay(iso) {
   if (Number.isNaN(date.getTime())) {
     return iso;
   }
-  return new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium" }).format(date);
+  return formatter(Intl.DateTimeFormat, { dateStyle: "medium" }).format(date);
 }
 
 /**
@@ -68,7 +86,7 @@ export function boxSizeText(bbox, size) {
  * @returns {string} for example "A, B ou C" in pt.
  */
 export function formatList(items, type = "conjunction") {
-  return new Intl.ListFormat(currentLocale(), { type }).format(items);
+  return formatter(Intl.ListFormat, { type }).format(items);
 }
 
 /**
@@ -78,7 +96,7 @@ export function formatList(items, type = "conjunction") {
  * @returns {string} for example "0.93" in en and "0,93" in pt.
  */
 export function formatDecimal(value, digits = 2) {
-  return new Intl.NumberFormat(currentLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+  return formatter(Intl.NumberFormat, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 }
 
 /**
@@ -88,7 +106,7 @@ export function formatDecimal(value, digits = 2) {
  * @returns {string} for example "30%" or, with one digit, "99.5%" (the sign and spacing follow the language).
  */
 export function formatPercent(fraction, digits = 0) {
-  return new Intl.NumberFormat(currentLocale(), { style: "percent", maximumFractionDigits: digits }).format(fraction);
+  return formatter(Intl.NumberFormat, { style: "percent", maximumFractionDigits: digits }).format(fraction);
 }
 
 /**
@@ -97,7 +115,7 @@ export function formatPercent(fraction, digits = 0) {
  * @returns {string} for example "11:03 AM" in en and "11:03" in pt.
  */
 export function formatTime(moment = new Date()) {
-  return new Intl.DateTimeFormat(currentLocale(), { timeStyle: "medium" }).format(moment);
+  return formatter(Intl.DateTimeFormat, { timeStyle: "medium" }).format(moment);
 }
 
 /**
@@ -106,7 +124,7 @@ export function formatTime(moment = new Date()) {
  * @returns {string} for example "2.5×" in English, "2,5×" in Portuguese.
  */
 export function formatZoom(zoom) {
-  return `${new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(zoom)}×`;
+  return `${formatter(Intl.NumberFormat, { maximumFractionDigits: 1 }).format(zoom)}×`;
 }
 
 /**
@@ -119,7 +137,7 @@ export function formatDuration(seconds) {
     seconds < 90 ? ["second", Math.max(1, Math.round(seconds))]
     : seconds < 5400 ? ["minute", Math.round(seconds / 60)]
     : ["hour", Math.round(seconds / 3600)];
-  return new Intl.NumberFormat(currentLocale(), { style: "unit", unit, unitDisplay: "short" }).format(value);
+  return formatter(Intl.NumberFormat, { style: "unit", unit, unitDisplay: "short" }).format(value);
 }
 
 /**

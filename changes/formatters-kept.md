@@ -1,0 +1,1 @@
+- Lists with hundreds of rows draw faster: dates and numbers no longer rebuild their formatter on every row.
