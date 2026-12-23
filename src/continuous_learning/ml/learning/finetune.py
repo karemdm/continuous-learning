@@ -164,6 +164,7 @@ def read_examples(run: ClassifyRun) -> None:
         run.choice,
         run.split.describe(run.support, run.groups),
         {"images": len(run.support)},
+        {"origin": run.origin},
     )
 
 
@@ -307,6 +308,7 @@ def run_train(
     limits: Limits | None,
     context: JobContext,
     consent: bool = False,
+    origin: str = TRAIN_ORIGIN,
 ) -> JsonObject:
     """Run a training (the function the scheduler calls): one step after the other on one ``ClassifyRun``.
 
@@ -320,6 +322,7 @@ def run_train(
         limits: the watchdog times; None uses the defaults.
         context: the job context.
         consent: whether the person agreed to download the weights.
+        origin: ``train`` (a person asked) or ``auto`` (it learned again on its own); it goes in the run log.
 
     Returns:
         ``{cancelled, model, type, family, variant, epochs_run, best_epoch, validation, measure, levels,
@@ -329,7 +332,7 @@ def run_train(
         NotEnoughExamples: if fewer than two classes have enough examples when the job starts.
     """
     run = ClassifyRun(
-        images, labels, python, project_id, annotation_type, choice, limits, context, consent, TRAIN_ORIGIN
+        images, labels, python, project_id, annotation_type, choice, limits, context, consent, origin
     )
     read_examples(run)
     if not fetch_weights(run):
@@ -355,6 +358,7 @@ def submit_train(
     params: dict[str, Any] | None = None,
     consent: bool = False,
     limits: Limits | None = None,
+    origin: str = TRAIN_ORIGIN,
 ) -> Job:
     """Queue a fine-tuning of a project type on the lane of its device.
 
@@ -373,6 +377,8 @@ def submit_train(
         params: parameter values; the defaults of the device fill the rest.
         consent: whether the person agreed to download the pretrained weights.
         limits: the watchdog times; None uses the defaults.
+        origin: ``train`` (a person asked, the default) or ``auto`` (``ml/learning/auto_learn.py``): the job
+            and its run log say it.
 
     Returns:
         The queued ``ml_train`` job.
@@ -403,6 +409,7 @@ def submit_train(
         choice,
         limits,
         consent=consent,
+        origin=origin,
     )
     job_params = {
         "type": annotation_type,
@@ -411,6 +418,8 @@ def submit_train(
         "device": choice.device,
         "epochs": int(choice.params.get("epochs", 0)),
     }
+    if origin != TRAIN_ORIGIN:
+        job_params["origin"] = origin
     resume = Resume(
         RESUME_TRAIN,
         {
@@ -421,6 +430,7 @@ def submit_train(
             "device": choice.device,
             "params": dict(params or {}),
             "consent": consent,
+            "origin": origin,
         },
     )
     return scheduler.submit(TRAIN, run, project_id, job_params, lane=choice.device, resume=resume)

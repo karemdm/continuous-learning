@@ -27,6 +27,11 @@ share of them), the job is the ``ml_train`` of the family of the newest version 
 with its variant and parameters on the best device, and "the weights are on this computer" means every
 component of the variant; there is no embedding to wait for.
 
+A type of classes whose newest version was fine-tuned (``approach`` ``finetune``) follows the rule of boxes
+with its own job: the ``ml_train`` of that family (``ml/learning/finetune.py``) with its variant and
+parameters on the best device, and "the weights are on this computer" means the pretrained weights of its
+component; there is no embedding to wait for.
+
 A segmentation type follows the rule of boxes: an example is an image of the support (marked complete), the
 minimum is ``MIN_BOX_SUPPORT`` such images, the job is the ``ml_train`` of the segmenter of the newest version
 (``ml/segmentation/segment.py``) with its variant and parameters.
@@ -56,6 +61,7 @@ from continuous_learning.ml.anomaly import learn_state as anomaly_state
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import is_cached, missing_weights
+from continuous_learning.ml.core import finetune_choice
 from continuous_learning.ml.core.train_run import TRAIN
 from continuous_learning.ml.detection.choice import choose, is_detector
 from continuous_learning.ml.detection.detect import submit_train
@@ -64,6 +70,7 @@ from continuous_learning.ml.embeddings.embed import EMBED, Extractor, choose_ext
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import HEAD_AUTO
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
+from continuous_learning.ml.learning import finetune
 from continuous_learning.ml.learning.auto_learn_setting import read_auto_learn
 from continuous_learning.ml.learning.auto_learn_state import (
     BELOW_MIN,
@@ -135,11 +142,12 @@ def utc_now() -> datetime:
 
 
 class AutoLearn:
-    """Decide whether a type learns again now and queue the light learning when it does.
+    """Decide whether a type learns again now and queue its learning when it does.
 
-    The learning is ``submit_learn`` with the consent never given and ``origin`` ``auto``: it waits in the
-    queue behind whatever is running, never cancels or reorders a job, and never touches a label. It is built
-    for one call (the collaborators of the app can be replaced in tests); ``memory`` is the one thing kept.
+    The learning is the one of the newest version (``submit_learn`` or a training) with the consent never
+    given and ``origin`` ``auto``: it waits in the queue behind whatever is running, never cancels or reorders
+    a job, and never touches a label. It is built for one call (the collaborators of the app can be replaced
+    in tests); ``memory`` is the one thing kept.
 
     Args:
         memory: what is remembered between checks (one per server).
@@ -149,7 +157,7 @@ class AutoLearn:
         components: the component catalogue.
         devices: the device probe.
         now: the clock (tests set it).
-        families: the family catalogue (the detection families); None reads the in-tree one.
+        families: the family catalogue (the families that train); None reads the in-tree one.
     """
 
     def __init__(
@@ -346,6 +354,8 @@ class AutoLearn:
             return self.box_conditions(project_id, annotation_type, base, card)
         if annotation_type == ANOMALY:
             return self.anomaly_conditions(project_id, annotation_type, base, card)
+        if card.get("approach") == finetune_choice.FINETUNE:
+            return self.finetune_conditions(project_id, annotation_type, base, card)
         try:
             extractor = self.extractor_of(card)
         except (AppError, ValueError, KeyError, TypeError) as error:
@@ -392,6 +402,41 @@ class AutoLearn:
                 base, state=ERROR, reason=error.code if isinstance(error, AppError) else DAMAGED
             ), None
         if missing_weights(self.images.projects.workspace.root, choice.parts):
+            return replace(base, state=NO_WEIGHTS), None
+        if base.count < base.every or self.cooling(project_id, annotation_type):
+            return base, None
+        return replace(base, state=READY), card
+
+    def finetune_conditions(
+        self, project_id: str, annotation_type: str, base: AutoState, card: JsonObject
+    ) -> tuple[AutoState, JsonObject | None]:
+        """Check what a fine-tuning of classes needs: its family, the weights of its component, new examples.
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type of classes.
+            base: the state so far.
+            card: the card of the newest version (its family, variant and parameters are used again).
+
+        Returns:
+            The state and, when it is ``ready``, the card.
+        """
+        try:
+            choice = finetune_choice.choose(
+                self.families,
+                self.components,
+                self.devices,
+                str(card["family"]),
+                str(card["variant"]),
+                AUTO,
+                dict(card.get("params") or {}),
+            )
+        except (AppError, ValueError, KeyError, TypeError) as error:
+            return replace(
+                base, state=ERROR, reason=error.code if isinstance(error, AppError) else DAMAGED
+            ), None
+        root = self.images.projects.workspace.root
+        if missing_weights(root, [(choice.component, choice.component_variant)]):
             return replace(base, state=NO_WEIGHTS), None
         if base.count < base.every or self.cooling(project_id, annotation_type):
             return base, None
@@ -488,6 +533,8 @@ class AutoLearn:
             return self.start_boxes(project_id, annotation_type, state, card)
         if annotation_type == ANOMALY:
             return self.start_anomaly(project_id, annotation_type, state, card)
+        if card.get("approach") == finetune_choice.FINETUNE:
+            return self.start_finetune(project_id, annotation_type, state, card)
         project_dir = self.images.projects.path_of(project_id)
         found = card["extractor"]
         run = run_of(list_runs(project_dir, annotation_type)).get(int(card["number"]), {})
@@ -556,6 +603,45 @@ class AutoLearn:
                 job = submit_train(
                     *shared, *found, components=self.components, consent=False, origin=AUTO_ORIGIN
                 )
+        except AppError as error:
+            self.memory.errors[key] = (error.code, state.support)
+            return replace(state, state=ERROR, reason=error.code)
+        self.memory.queued[key] = (job.id, state.support)
+        return replace(state, state=QUEUED)
+
+    def start_finetune(
+        self, project_id: str, annotation_type: str, state: AutoState, card: JsonObject
+    ) -> AutoState:
+        """Queue the fine-tuning of an automatic version of classes, as the newest version was trained.
+
+        Args:
+            project_id: the project.
+            annotation_type: the annotation type of classes.
+            state: the state that said ``ready``.
+            card: the card of the newest version.
+
+        Returns:
+            ``queued``, or ``error`` with the code when the job could not be queued (it is tried again after
+            ``every`` more examples).
+        """
+        key = (project_id, annotation_type)
+        try:
+            job = finetune.submit_train(
+                self.scheduler,
+                self.images,
+                self.labels,
+                self.families,
+                self.components,
+                self.devices,
+                project_id,
+                annotation_type,
+                str(card["family"]),
+                str(card["variant"]),
+                AUTO,
+                dict(card.get("params") or {}),
+                consent=False,
+                origin=AUTO_ORIGIN,
+            )
         except AppError as error:
             self.memory.errors[key] = (error.code, state.support)
             return replace(state, state=ERROR, reason=error.code)

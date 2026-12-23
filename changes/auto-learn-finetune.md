@@ -1,0 +1,1 @@
+- Learn again on its own now works for a type of classes whose newest version was fine-tuned: it trains that family again with the same variant and parameters, instead of stopping with a damaged-file error. The run log of a fine-tuning says whether a person or the automatic learning started it.

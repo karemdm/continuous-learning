@@ -22,7 +22,7 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.embeddings.embed import EMBED
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.learning import auto_learn
+from continuous_learning.ml.learning import auto_learn, finetune
 from continuous_learning.ml.learning.auto_learn import COOLDOWN, AutoLearn, AutoMemory
 from continuous_learning.ml.learning.auto_learn_setting import (
     AutoLearnSetting,
@@ -474,3 +474,55 @@ def test_the_anomaly_type_pauses_without_the_weights_and_says_when_its_family_is
     failed = ano_auto(ano_kit).check(ano_kit.pid, ANOMALY)
     assert (failed.state, failed.reason) == ("error", "not_enough_examples")
     assert ano_started(ano_kit) == []
+
+
+def finetune_auto(kit):
+    return AutoLearn(
+        AutoMemory(),
+        kit.scheduler,
+        kit.images,
+        kit.labels,
+        kit.components,
+        kit.devices,
+        families=kit.families,
+    )
+
+
+def test_a_type_whose_newest_version_was_fine_tuned_trains_again_with_origin_auto(train_kit):
+    ids, classes = train_kit.populate(per_class=12, teach=10, references=0)
+    first = finetune.submit_train(
+        *(train_kit.scheduler, train_kit.images, train_kit.labels, train_kit.families, train_kit.components),
+        train_kit.devices,
+        train_kit.pid,
+        params={"epochs": 2},
+    )
+    assert train_kit.scheduler.wait(first.id, WAIT).state == "done"
+    project_dir = train_kit.projects.path_of(train_kit.pid)
+    write_auto_learn(project_dir, TYPE, AutoLearnSetting(True, 5))
+    auto = finetune_auto(train_kit)
+    unlabelled = [image_id for number, image_id in enumerate(ids) if number % 12 >= 10]
+    for image_id in unlabelled[:4]:
+        train_kit.labels.set_class(train_kit.pid, image_id, classes[image_id], 0)
+    assert auto.check(train_kit.pid, TYPE).state == "counting"
+    train_kit.labels.set_class(train_kit.pid, unlabelled[4], classes[unlabelled[4]], 0)
+    assert auto.check(train_kit.pid, TYPE).state == "queued"
+    (job,) = [job for job in train_kit.scheduler.list(train_kit.pid) if job.params.get("origin") == "auto"]
+    assert (job.kind, job.params["family"]) == ("ml_train", "cls-finetune-timm")
+    assert train_kit.scheduler.wait(job.id, WAIT).state == "done"
+    origins = sorted(run["origin"] for run in list_runs(project_dir, TYPE))
+    assert origins == ["auto", "train"]
+    assert list_cards(project_dir, TYPE)[-1]["params"]["epochs"] == 2
+
+
+def test_a_fine_tuned_type_pauses_without_the_weights_of_its_component(train_kit, monkeypatch):
+    train_kit.populate(per_class=12, teach=10, references=0)
+    first = finetune.submit_train(
+        *(train_kit.scheduler, train_kit.images, train_kit.labels, train_kit.families, train_kit.components),
+        train_kit.devices,
+        train_kit.pid,
+        params={"epochs": 2},
+    )
+    assert train_kit.scheduler.wait(first.id, WAIT).state == "done"
+    write_auto_learn(train_kit.projects.path_of(train_kit.pid), TYPE, AutoLearnSetting(True, 5))
+    monkeypatch.setattr(auto_learn, "missing_weights", lambda *_: [("fakenet", "tiny")])
+    assert finetune_auto(train_kit).check(train_kit.pid, TYPE).state == "no_weights"
