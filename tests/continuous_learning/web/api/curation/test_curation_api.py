@@ -47,8 +47,9 @@ def label(client, pid, image_id, class_id="c001"):
     return client.put(url, json={"class_id": class_id, "rev": 0})
 
 
-def findings(client, pid):
-    return client.get(f"/api/projects/{pid}/curation/findings").json()
+def findings(client, pid, check=None, **params):
+    asked = params if check is None else {**params, "check": check}
+    return client.get(f"/api/projects/{pid}/curation/findings", params=asked).json()
 
 
 def test_before_the_embed_nothing_is_ready(client, pid, ids):
@@ -64,13 +65,20 @@ def keep_to_measure(client, pid, image_id):
 def test_duplicates_and_similar_images_come_with_the_role_of_each_image(client, pid, ids):
     embed(client, pid, ids)
     label(client, pid, ids[0])
-    data = findings(client, pid)
+    data = findings(client, pid, "duplicates")
     assert data["ready"] and data["similar_ready"] and data["threshold"] == 0.95
-    assert [item["id"] for group in data["duplicates"] for item in group["images"]] == sorted(ids[:3])
-    assert [item["id"] for group in data["similar"] for item in group["images"]] == sorted(ids[:4])
-    assert data["counts"] == {"duplicates": 1, "similar": 1, "leaks": 0}
-    roles = {item["id"]: item["role"] for item in data["duplicates"][0]["images"]}
+    assert [item["id"] for group in data["groups"] for item in group["images"]] == sorted(ids[:3])
+    similar = findings(client, pid, "similar")["groups"]
+    assert [item["id"] for group in similar for item in group["images"]] == sorted(ids[:4])
+    assert data["counts"] == {"duplicates": 1, "similar": 1, "leaks": 0} and data["groups_total"] == 1
+    assert data["images"] == {"duplicates": 3, "similar": 4, "leaks": 0}
+    roles = {item["id"]: item["role"] for item in data["groups"][0]["images"]}
     assert roles == {ids[0]: "taught", ids[1]: "unlabeled", ids[2]: "unlabeled"}
+    assert findings(client, pid)["groups"] == []  # without a check only the counts
+    assert findings(client, pid, "duplicates", offset=1)["groups"] == []
+    assert findings(client, pid, task=99)["code"] == "task_not_found"
+    flags = client.get(f"/api/projects/{pid}/curation/findings/flags", params={"ids": f"{ids[0]},{ids[4]}"})
+    assert flags.json() == {"flagged": {ids[0]: ["duplicate"]}}
 
 
 def test_a_group_that_crosses_taught_and_measure_is_a_leak_until_one_is_excluded(client, pid, ids):
@@ -78,11 +86,11 @@ def test_a_group_that_crosses_taught_and_measure_is_a_leak_until_one_is_excluded
     for image_id in ids[:3]:
         label(client, pid, image_id)
     keep_to_measure(client, pid, ids[2])
-    leaks = findings(client, pid)["leaks"]
+    leaks = findings(client, pid, "leaks")["groups"]
     assert len(leaks) == 1 and leaks[0]["measure"] == [ids[2]] and leaks[0]["taught"] == sorted(ids[:2])
     assert {item["id"]: item["role"] for item in leaks[0]["images"]}[ids[2]] == "measure"
     client.post(f"/api/projects/{pid}/images/exclude", json={"ids": [ids[2]]})
-    assert findings(client, pid)["leaks"] == []
+    assert findings(client, pid, "leaks")["groups"] == []
 
 
 def test_excluded_images_leave_a_group_and_a_group_of_one_is_no_finding(client, pid, ids):
@@ -90,8 +98,8 @@ def test_excluded_images_leave_a_group_and_a_group_of_one_is_no_finding(client, 
     client.post(f"/api/projects/{pid}/images/exclude", json={"ids": ids[:2]})
     assert findings(client, pid)["counts"]["duplicates"] == 0
     client.post(f"/api/projects/{pid}/images/restore", json={"ids": [ids[0]]})
-    data = findings(client, pid)
-    states = {item["id"]: item["image_state"] for item in data["duplicates"][0]["images"]}
+    data = findings(client, pid, "duplicates")
+    states = {item["id"]: item["image_state"] for item in data["groups"][0]["images"]}
     assert states == {ids[0]: "active", ids[1]: "excluded", ids[2]: "active"}
 
 

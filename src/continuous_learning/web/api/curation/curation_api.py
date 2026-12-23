@@ -32,7 +32,9 @@ from continuous_learning.ml.curation.label_report import build_label_check
 from continuous_learning.ml.curation.map_job import submit_map
 from continuous_learning.ml.curation.map_report import build_map
 from continuous_learning.ml.curation.picks_report import build_picks
-from continuous_learning.ml.curation.report import build_report
+from continuous_learning.ml.curation.report import PAGE as FINDINGS_PAGE
+from continuous_learning.ml.curation.report import PAGE_MAX as FINDINGS_PAGE_MAX
+from continuous_learning.ml.curation.report import build_report, finding_flags
 from continuous_learning.projects.project_models import default_type
 from continuous_learning.web.api.deps import (
     ACCEPTED,
@@ -106,6 +108,12 @@ class PicksOut(BaseModel):
     reason: str | None
     taught: int
     picks: list[PickOut]
+
+
+class FindingFlagsOut(BaseModel):
+    """Answer of ``GET .../curation/findings/flags``."""
+
+    flagged: dict[str, list[Literal["leak", "duplicate"]]]
 
 
 class HealthFlagsOut(BaseModel):
@@ -355,8 +363,12 @@ def curation_findings(
     labels: LabelsDep,
     tasks: TasksDep,
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
+    task: Annotated[int | None, Query(ge=1)] = None,
+    check: Literal["leaks", "duplicates", "similar"] | None = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=FINDINGS_PAGE_MAX)] = FINDINGS_PAGE,
 ) -> JsonObject:
-    """Give the duplicates, similar images and leaks of a project.
+    """Count the duplicates, similar images and leaks of a scope, with a page of the groups of one check.
 
     Args:
         project_id: the project id.
@@ -365,10 +377,47 @@ def curation_findings(
         tasks: the task store.
         annotation_type: the annotation type whose roles are read (the default type of the project when not
             given).
+        task: count and list only the groups with an image in this task.
+        check: the check whose groups to list, a page at a time.
+        offset: the first group of the page.
+        limit: the groups of the page.
 
     Returns:
-        ``ready``, the thresholds, ``counts`` and the lists ``duplicates``, ``similar`` and ``leaks`` (see
-        ``ml/curation/report.py``); 404 ``project_not_found`` or ``type_not_found``.
+        ``ready``, the thresholds, and in the scope ``counts`` and ``images`` of each check, the page
+        ``groups`` of ``check`` and ``groups_total`` (see ``ml/curation/report.py``); 404
+        ``project_not_found``, ``type_not_found`` or ``task_not_found``.
     """
     project = images.projects.get(project_id)
-    return build_report(images, labels, tasks, project_id, annotation_type or default_type(project))
+    if task is not None:
+        tasks.get(project_id, task)
+    kind = annotation_type or default_type(project)
+    return build_report(images, labels, tasks, project_id, kind, task, (check, offset, limit))
+
+
+@router.get("/projects/{project_id}/curation/findings/flags")
+def curation_finding_flags(
+    project_id: str,
+    images: ImagesDep,
+    labels: LabelsDep,
+    tasks: TasksDep,
+    ids: Annotated[str, Query(max_length=IDS_QUERY_MAX)],
+    annotation_type: Annotated[str | None, Query(alias="type")] = None,
+) -> FindingFlagsOut:
+    """Give the leaks and duplicates some images are part of (the chips of the images a screen shows).
+
+    Args:
+        project_id: the project id.
+        images: the image store.
+        labels: the label store.
+        tasks: the task store.
+        ids: the images, a comma list of at most ``IDS_MAX``.
+        annotation_type: the annotation type whose roles are read (the default type of the project when not
+            given).
+
+    Returns:
+        ``flagged``: image id to ``leak`` and ``duplicate``; an image in no group is left out. 404
+        ``project_not_found`` or ``type_not_found``; 422 ``invalid_request`` with more than ``IDS_MAX`` ids.
+    """
+    kind = annotation_type or default_type(images.projects.get(project_id))
+    flagged = finding_flags(images, labels, tasks, project_id, kind, parse_ids(ids) or [])
+    return FindingFlagsOut.model_validate({"flagged": flagged})

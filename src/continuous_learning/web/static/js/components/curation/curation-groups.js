@@ -9,7 +9,7 @@ import { t } from "../../shell/i18n.js";
 import { formatDecimal } from "../../shell/format.js";
 import { embedNote } from "./curation-embed.js";
 import { roleLabel } from "./curation-text.js";
-import { groupsInScope } from "./curation-state.js";
+import { readFindings } from "./curation-api.js";
 
 const SHOWN = 6;  // thumbnails on a card
 const KEEP_ORDER = { taught: 0, measure: 1, unlabeled: 2 };  // the image kept: a taught one first
@@ -70,12 +70,12 @@ function groupSentence(group, check) {
 
 /**
  * Give how many groups and images a check of groups holds, in words.
- * @param {Array<{images: Array}>} groups - the groups in scope.
+ * @param {number} groups - the groups in scope.
+ * @param {number} images - their images.
  * @returns {string} for example "233 groups, 755 images".
  */
-export function groupsTotal(groups) {
-  const images = groups.reduce((sum, group) => sum + group.images.length, 0);
-  return t("ui.curation.groups_total", { groups: groups.length, images });
+export function groupsTotal(groups, images) {
+  return t("ui.curation.groups_total", { groups, images });
 }
 
 /**
@@ -106,10 +106,11 @@ function groupCard(group, check, act) {
 }
 
 /**
- * Draw the cards of a check of groups.
+ * Draw the cards of a check of groups, a page at a time: a marker at the end reads the next page when it scrolls
+ * near.
  * @param {Object} s - the state of the tab.
  * @param {string} check - `leaks`, `duplicates` or `similar`.
- * @param {Object} act - the actions of the tab.
+ * @param {Object} act - the actions of the tab (`select`, `excludeRest`, `moreGroups`).
  * @returns {HTMLElement} the list, or a sentence when there is nothing.
  */
 export function drawGroups(s, check, act) {
@@ -120,14 +121,74 @@ export function drawGroups(s, check, act) {
   if (check === "similar" && !findings.similar_ready) {
     return el("p", { class: "muted", text: t("ui.curation.similar_not_ready") });
   }
-  const groups = groupsInScope(findings[check], s.task);
-  if (groups.length === 0 && check === "similar") {
+  const count = findings.counts[check];
+  if (count === 0 && check === "similar") {
     return el("p", { class: "muted", text: t("ui.curation.similar_none", { threshold: formatDecimal(findings.similar_threshold) }) });
   }
-  if (groups.length === 0) {
+  if (count === 0) {
     return el("p", { class: "muted", text: t("ui.curation.none_found") });
   }
-  const total = el("p", { class: "muted cur-groups-total", text: groupsTotal(groups) });
-  const cards = groups.map((group) => groupCard(group, check, act));
-  return el("div", { class: "cur-groups-list" }, total, el("div", { class: "cur-groups" }, ...cards));
+  const listed = s.groupList?.check === check && s.groupList.findings === findings ? s.groupList : null;
+  if (listed === null || listed.total === null) {
+    act.moreGroups(check);  // the first page of this check, scope and answer
+    return el("p", { class: "muted", text: t("ui.loading") });
+  }
+  const total = el("p", { class: "muted cur-groups-total", text: groupsTotal(count, findings.images[check]) });
+  const cards = el("div", { class: "cur-groups" }, ...listed.groups.map((group) => groupCard(group, check, act)));
+  s.groupObserver?.disconnect();
+  if (listed.groups.length < listed.total && !listed.failed) {
+    const sentinel = el("div", { class: "cur-rows-more", "aria-hidden": "true" });
+    cards.append(sentinel);
+    s.groupObserver = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && act.moreGroups(check), { rootMargin: "400px" });
+    s.groupObserver.observe(sentinel);
+  }
+  return el("div", { class: "cur-groups-list" }, total, cards);
+}
+
+/**
+ * Read the next page of the groups of a check (the first one for another check, scope or answer) and draw.
+ * @param {Object} s - the state of the tab.
+ * @param {string} check - `leaks`, `duplicates` or `similar`.
+ * @param {Function} paint - draws the panel again.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+export async function moreGroups(s, check, paint) {
+  const findings = s.parts.findings;
+  const fresh = s.groupList?.check === check && s.groupList.findings === findings ? s.groupList : null;
+  const list = fresh ?? { check, findings, groups: [], total: null, failed: false, loading: false };
+  if (list.loading || list.failed || (list.total !== null && list.groups.length >= list.total)) {
+    return;
+  }
+  list.loading = true;
+  s.groupList = list;
+  const answer = await readFindings(s.project.id, s.project.type, s.task, check, list.groups.length);
+  list.loading = false;
+  if (s.groupList !== list || s.parts.findings !== findings) {
+    return;  // another check, scope or answer meanwhile: its own reading draws
+  }
+  if (answer === null) {
+    list.failed = true;
+    list.total = list.groups.length;
+  } else {
+    list.groups.push(...answer.groups);
+    list.total = answer.groups_total;
+  }
+  paint();
+}
+
+/**
+ * Read the counts of the groups of the scope again (it changed) and draw; an answer for a scope left meanwhile is
+ * dropped.
+ * @param {Object} s - the state of the tab.
+ * @param {Function} paint - draws the tiles and the panel of the active check.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+export async function reloadFindings(s, paint) {
+  const { task } = s;
+  const findings = await readFindings(s.project.id, s.project.type, task);
+  if (task !== s.task) {
+    return;  // the scope changed meanwhile: its own reading draws
+  }
+  s.parts = { ...s.parts, findings };
+  paint();
 }

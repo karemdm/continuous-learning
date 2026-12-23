@@ -61,6 +61,8 @@ export function createState({ project, classes, getTasks, getTotal, onChanged = 
     source: "",
     findingCache: null,
     flagged: {},  // the health tiles of the images the grid can show (`refreshFlags`)
+    groupFlags: {},  // the leaks and duplicates of the images the grid can show (`refreshFlags`)
+    groupList: null,  // the groups of the open check read so far (`check`, `findings`, `groups`, `total`)
     summary: null,
     gallery: null,
     generation: 0,
@@ -80,16 +82,6 @@ export function inScope(row, task) {
 }
 
 /**
- * Keep the groups that have an image in the scope.
- * @param {Array<{images: Array<{task: number|null}>}>} groups - duplicate, similar or leak groups.
- * @param {number|null} task - the scope.
- * @returns {Array<Object>} the groups with at least one image in scope.
- */
-export function groupsInScope(groups, task) {
-  return groups.filter((group) => group.images.some((row) => inScope(row, task)));
-}
-
-/**
  * Count what each tile shows, in the scope. A part the server could not read, or a check that has not run yet (the
  * groups before the images are embedded), gives null.
  * @param {Object} s - the state.
@@ -99,9 +91,9 @@ export function countChecks(s) {
   const { findings, labelCheck, health, excluded } = s.parts;
   const { task } = s;
   const counts = {
-    leaks: findings?.ready ? groupsInScope(findings.leaks, task).length : null,
-    duplicates: findings?.ready ? groupsInScope(findings.duplicates, task).length : null,
-    similar: findings?.ready && findings.similar_ready ? groupsInScope(findings.similar, task).length : null,
+    leaks: findings?.ready ? findings.counts.leaks : null,  // counted by the server in the scope
+    duplicates: findings?.ready ? findings.counts.duplicates : null,
+    similar: findings?.ready && findings.similar_ready ? findings.counts.similar : null,
     mislabels: labelCheck?.ready ? labelCheck.suspects.filter((row) => inScope(row, task)).length : null,
     picks: s.picks === null ? null : s.picks.picks.length,
     excluded: excluded === null ? null : excluded.total,  // read for the scope by the server

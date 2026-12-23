@@ -37,19 +37,14 @@ def test_scope_keeps_every_row_without_a_task_and_only_the_matching_ones_with_on
     shown = node_run(
         MODULE,
         """
-        const groups = [{ images: [{ task: 1 }, { task: 2 }] }, { images: [{ task: 2 }] }, { images: [] }];
         return { all: mod.inScope({ task: 5 }, null), match: mod.inScope({ task: 5 }, 5),
-                 other: mod.inScope({ task: 4 }, 5), nothing: mod.inScope({ task: null }, 5),
-                 groupsAll: mod.groupsInScope(groups, null).length,
-                 groupsOne: mod.groupsInScope(groups, 1).length,
-                 groupsTwo: mod.groupsInScope(groups, 2).length };
+                 other: mod.inScope({ task: 4 }, 5), nothing: mod.inScope({ task: null }, 5) };
         """,
     )
     assert shown["all"] is True
     assert shown["match"] is True
     assert shown["other"] is False
     assert shown["nothing"] is False
-    assert (shown["groupsAll"], shown["groupsOne"], shown["groupsTwo"]) == (2, 1, 2)
 
 
 @needs_node
@@ -86,16 +81,16 @@ def test_counts_follow_the_scope_and_wait_for_the_similar_check():
         MODULE,
         HEALTH
         + """
-        const group = (task) => ({ images: [{ task }] });
         const parts = {
-          findings: { ready: true, similar_ready: false, leaks: [group(1)], duplicates: [group(1),
-            group(2)], similar: [group(1)] },
+          findings: { ready: true, similar_ready: false, counts: { leaks: 1, duplicates: 2, similar: 1 } },
           labelCheck: { ready: true, suspects: [{ task: 1 }, { task: 2 }, { task: 2 }] },
           health: { ...health, tiles: { unusable: 0, odd: 3, exposure: 1, blurry: 0 } },  // by the server
           excluded: { total: 1, items: [{ task: 2 }] },  // the server reads the scope
         };
         const all = mod.countChecks({ parts, task: null, picks: { picks: [{}, {}] } });
-        const scoped = { ...parts, health: { ...health, tiles: { odd: 1 } } };  // read again for the task
+        const findings = { ...parts.findings, counts: { leaks: 0, duplicates: 1, similar: 1 } };
+        // read again for the task
+        const scoped = { ...parts, findings, health: { ...health, tiles: { odd: 1 } } };
         const one = mod.countChecks({ parts: scoped, task: 2, picks: null });
         return { all, one };
         """,

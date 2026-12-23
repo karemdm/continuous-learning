@@ -11,6 +11,8 @@ import { currentLanguage, t } from "../../shell/i18n.js";
 import { checkLabel } from "./curation-text.js";
 import { CHECKS, countChecks } from "./curation-state.js";
 
+const FINDING_TEXT = { leak: "ui.curation.finding.leak", duplicate: "ui.curation.finding.duplicate" };
+
 /**
  * Add a finding to the list of an image.
  * @param {Map<string, string[]>} found - the findings by image.
@@ -27,17 +29,16 @@ function note(found, id, text) {
 
 /**
  * Collect the findings of every image from the parts read (all tasks: the chip follows the image).
- * @param {Object} parts - the parts of the tab (`findings`, `labelCheck`).
+ * @param {Object} parts - the parts of the tab (`labelCheck`).
+ * @param {Object<string, string[]>} groups - the leaks and duplicates of the images the grid can show.
  * @param {Object<string, string[]>} flagged - the health tiles of the images the grid can show.
  * @returns {Map<string, string[]>} the findings by image, in the order of the tiles.
  */
-function collect(parts, flagged) {
+function collect(parts, groups, flagged) {
   const found = new Map();
-  const { findings, labelCheck } = parts;
-  for (const [check, key] of [["leaks", "ui.curation.finding.leak"], ["duplicates", "ui.curation.finding.duplicate"]]) {
-    for (const group of findings?.ready ? findings[check] : []) {
-      group.images.forEach((image) => note(found, image.id, t(key)));
-    }
+  const { labelCheck } = parts;
+  for (const [id, names] of Object.entries(groups)) {
+    names.forEach((name) => note(found, id, t(FINDING_TEXT[name])));  // `leak` before `duplicate`
   }
   for (const row of labelCheck?.ready ? labelCheck.suspects : []) {
     note(found, row.id, t("ui.curation.finding.mislabel", { name: row.suggested.name }));
@@ -56,8 +57,9 @@ function collect(parts, flagged) {
  */
 function findingsOf(s, id) {
   const language = currentLanguage();
-  if (s.findingCache?.parts !== s.parts || s.findingCache.flagged !== s.flagged || s.findingCache.language !== language) {
-    s.findingCache = { parts: s.parts, flagged: s.flagged, language, found: collect(s.parts, s.flagged) };
+  const cache = s.findingCache;
+  if (cache?.parts !== s.parts || cache.flagged !== s.flagged || cache.groups !== s.groupFlags || cache.language !== language) {
+    s.findingCache = { parts: s.parts, flagged: s.flagged, groups: s.groupFlags, language, found: collect(s.parts, s.groupFlags ?? {}, s.flagged ?? {}) };
   }
   return s.findingCache.found.get(id) ?? [];
 }

@@ -62,6 +62,40 @@ export function readHealthFlags(projectId, limits, ids) {
 }
 
 /**
+ * Read the duplicates, similar images and leaks of a scope, counted by the server, with a page of the groups of one
+ * check.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {number|null} task - the task of the scope, or null for all.
+ * @param {string|null} [check] - `leaks`, `duplicates` or `similar` whose groups to read, or null for none.
+ * @param {number} [offset] - the first group of the page.
+ * @returns {Promise<Object|null>} the answer, or null when it cannot be read.
+ */
+export function readFindings(projectId, type, task, check = null, offset = 0) {
+  const query = new URLSearchParams({ type });
+  if (task !== null) {
+    query.set("task", String(task));
+  }
+  if (check !== null) {
+    query.set("check", check);
+    query.set("offset", String(offset));
+  }
+  return readPart(`/api/projects/${projectId}/curation/findings?${query}`);
+}
+
+/**
+ * Read the leaks and duplicates some images are part of (the chips of the images shown).
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type.
+ * @param {string[]} ids - the images, at most as many as the image list takes.
+ * @returns {Promise<Object|null>} the answer (`flagged`: image id to `leak` and `duplicate`), or null.
+ */
+export function readFindingFlags(projectId, type, ids) {
+  const query = new URLSearchParams({ type, ids: ids.join(",") });
+  return readPart(`/api/projects/${projectId}/curation/findings/flags?${query}`);
+}
+
+/**
  * Read the base of every part of the screen at once.
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type.
@@ -72,7 +106,7 @@ export function readHealthFlags(projectId, limits, ids) {
 export async function readCuration(projectId, type, limits, task = null) {
   const base = `/api/projects/${projectId}`;
   const [findings, labelCheck, health] = await Promise.all([
-    readPart(`${base}/curation/findings?type=${type}`),
+    readFindings(projectId, type, task),
     readPart(`${base}/curation/label-check?type=${type}`),
     readHealth(projectId, limits, task),
   ]);

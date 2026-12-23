@@ -23,7 +23,7 @@ import { readCuration, readPicks, refreshPicks, savePickCount } from "./curation
 import { joinEmbed } from "./curation-embed.js";
 import { attachHealth, runHealth } from "./curation-health.js";
 import { decorateFinding, emptySelection, gridLineText, redecorateFindings } from "./curation-findings-view.js";
-import { drawGroups } from "./curation-groups.js";
+import { drawGroups, moreGroups, reloadFindings } from "./curation-groups.js";
 import { drawExcluded, readExcluded, reloadExcluded, turnExcluded } from "./curation-excluded.js";
 import { drawHealth, drawMislabels, drawPicks, moreHealth, reloadHealth } from "./curation-lists.js";
 import { createState, freshExcluded, HEALTH_ISSUES } from "./curation-state.js";
@@ -356,6 +356,7 @@ function setScope(s) {
   paint(s);
   reloadExcluded(s, () => paintChecks(s));
   reloadHealth(s, () => paintChecks(s));  // the server counts the health tiles of the scope
+  reloadFindings(s, () => paintChecks(s));  // and the groups of the scope
   s.map.load().then(() => repaintMap(s));
   narrowSelection(s);
 }
@@ -411,6 +412,7 @@ function paintPanel(s) {
     runHealth: () => runHealth(s, healthHooks(s)),
     setLimit: (name, value) => setLimit(s, name, value),
     moreHealth: (check) => moreHealth(s, check, () => s.check === check && paintPanel(s)),
+    moreGroups: (check) => moreGroups(s, check, () => s.check === check && paintPanel(s)),
     pick: (count) => pick(s, count),
   };
   const body = bodyOf(s, act);

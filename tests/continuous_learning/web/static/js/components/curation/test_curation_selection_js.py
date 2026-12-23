@@ -37,3 +37,24 @@ def test_the_chips_are_read_for_the_images_the_grid_can_show_only_once_health_is
     )
     assert shown["before"] == {"asked": 0, "flagged": {}}
     assert shown["flagged"] == {"i0": ["odd"]} and shown["count"] == 500 and shown["dark"] == "0.1"
+
+
+@needs_node
+def test_the_group_chips_are_read_once_the_images_are_embedded():
+    shown = dom_run(
+        ("components", "curation", "curation-selection.js"),
+        """
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          asked.push(String(url));
+          const data = { flagged: { a: ["duplicate"] } };
+          return { ok: true, status: 200, headers: new Headers(), json: async () => data };
+        };
+        const parts = { health: { ready: false }, findings: { ready: true } };
+        const s = { project: { id: "p1", type: "detection" }, limits: {}, ids: ["a", "b"], parts };
+        await mod.refreshFlags(s);
+        return { asked, groups: s.groupFlags, flagged: s.flagged };
+        """,
+    )
+    assert shown["asked"] == ["/api/projects/p1/curation/findings/flags?type=detection&ids=a%2Cb"]
+    assert shown["groups"] == {"a": ["duplicate"]} and shown["flagged"] == {}
