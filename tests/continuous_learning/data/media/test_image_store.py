@@ -637,3 +637,17 @@ def test_original_files_name_the_same_files_as_original_path(store):
     assert files == {
         image_id: str(store.original_path(image_id, ext)) for image_id, ext in extensions.items()
     }
+
+
+def test_the_active_images_stay_one_mapping_until_something_changes(store, pid, src, make_image):
+    make_image(src / "a.png", seed=1)
+    make_image(src / "b.png", seed=2)
+    import_files(store, pid, src)
+    first, second = store.load(pid)
+    assert store.active(pid) is store.load(pid)  # nothing excluded: the index itself
+    store.exclusions.exclude(pid, [first])
+    shown = store.active(pid)
+    assert list(shown) == [second] and store.active(pid) is shown
+    store.exclusions.restore(pid, [first])
+    store.exclusions.exclude(pid, [second])
+    assert list(store.active(pid)) == [first]
