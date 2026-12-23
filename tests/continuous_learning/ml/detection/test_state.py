@@ -182,6 +182,8 @@ def test_the_learn_state_of_boxes_counts_boxes_per_class_and_the_images_since_th
     state = detect_state.box_learn_state(kit.images, kit.labels, kit.pid, "detection")
     assert state.per_class == {kit.class_ids[0]: 5, kit.class_ids[1]: 3}  # reference boxes never count
     assert (state.support, state.classes_ready, state.can_learn) == (4, 2, True)
+    view = kit.labels.box_dataset(kit.pid)  # the index counts what the dataset view reads from the files
+    assert len(view) == state.support and sum(len(line["objects"]) for line in view) == 8
     assert kit.scheduler.wait(kit.train().id, WAIT).state == "done"
     (two,) = kit.add_images(1)
     kit.labels.set_boxes(kit.pid, two, kit.boxes(1), 0, complete=True)

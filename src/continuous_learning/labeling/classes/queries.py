@@ -27,6 +27,7 @@ from continuous_learning.labeling.classes.filters import (
     has_any_class,
     has_class,
     has_marks,
+    object_support,
     sort_useful,
     status_filter,
     suggests_any_class,
@@ -448,6 +449,27 @@ class LabelQueries(BoxLabels):
         return derive_set_support(
             [entries[image_id] for image_id in known if image_id in entries], include_batch_accepted
         )
+
+    def object_support(self, project_id: str, annotation_type: str) -> tuple[int, dict[str, int]]:
+        """Count the support of a type of objects from the index (see ``filters.object_support``).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type (boxes, polygons or masks).
+
+        Returns:
+            The number of images of the support and its objects per class id.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+            return object_support(entries[image_id] for image_id in known if image_id in entries)
 
     def labeled_ids(self, project_id: str, annotation_type: str) -> set[str]:
         """Give the ids of the images with a label in an annotation type (from the index: no file is read).
