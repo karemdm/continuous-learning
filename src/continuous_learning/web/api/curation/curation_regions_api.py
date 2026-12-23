@@ -13,7 +13,7 @@ project lock, so requests made at the same time keep each other's regions and id
 from typing import Any
 
 from fastapi import APIRouter
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.curation.map_store import current_layout
@@ -57,7 +57,41 @@ class RegionPatch(Strict):
     tag: str | None = None
 
 
-def region_out(region: JsonObject, images: ImagesDep, project_id: str, layout: str | None) -> JsonObject:
+class RegionOut(BaseModel):
+    """A region as the screens read it.
+
+    The keys of the saved region (``name``, ``color``, ``scope``, ``shape``, ``layout``, ``created``,
+    ``updated``) are kept as they are in its file, which a person may have edited: only the keys worked out
+    here are fixed.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    id: str
+    ids: list[str]
+    count: int
+    excluded: list[str]
+    tag: str | None
+    fresh: bool
+
+
+class MapRegionsOut(BaseModel):
+    """Answer of ``GET .../curation/regions``: the layout of the map now, the next number and the regions."""
+
+    layout: str | None
+    next: int
+    regions: list[RegionOut]
+
+
+class DeletedRegionOut(BaseModel):
+    """Answer of ``DELETE .../curation/regions/{id}``: the region as it was kept (``tag`` only once set)."""
+
+    model_config = ConfigDict(extra="allow")
+
+    id: str
+
+
+def region_out(region: JsonObject, images: ImagesDep, project_id: str, layout: str | None) -> RegionOut:
     """Describe a region as the screen reads it.
 
     Args:
@@ -74,7 +108,7 @@ def region_out(region: JsonObject, images: ImagesDep, project_id: str, layout: s
     listed = images.load(project_id)
     hidden = images.exclusions.excluded_ids(project_id)
     kept = [item for item in region["ids"] if item in listed]
-    return {
+    shown = {
         **region,
         "ids": kept,
         "count": sum(1 for item in kept if item not in hidden),
@@ -82,10 +116,11 @@ def region_out(region: JsonObject, images: ImagesDep, project_id: str, layout: s
         "tag": region.get("tag"),
         "fresh": layout is not None and region.get("layout") == layout,
     }
+    return RegionOut.model_validate(shown)
 
 
 @router.get("/projects/{project_id}/curation/regions")
-def list_regions(project_id: str, images: ImagesDep) -> JsonObject:
+def list_regions(project_id: str, images: ImagesDep) -> MapRegionsOut:
     """Give the regions of a project and the layout of the map now.
 
     Args:
@@ -99,15 +134,12 @@ def list_regions(project_id: str, images: ImagesDep) -> JsonObject:
     images.projects.get(project_id)
     layout = current_layout(images, project_id)
     following, saved = read_regions(images.projects.path_of(project_id))
-    return {
-        "layout": layout,
-        "next": following,
-        "regions": [region_out(item, images, project_id, layout) for item in saved],
-    }
+    shown = [region_out(item, images, project_id, layout) for item in saved]
+    return MapRegionsOut(layout=layout, next=following, regions=shown)
 
 
 @router.post("/projects/{project_id}/curation/regions", status_code=201)
-def save_region(project_id: str, body: RegionIn, images: ImagesDep, tasks: TasksDep) -> JsonObject:
+def save_region(project_id: str, body: RegionIn, images: ImagesDep, tasks: TasksDep) -> RegionOut:
     """Save a region.
 
     Args:
@@ -129,7 +161,7 @@ def save_region(project_id: str, body: RegionIn, images: ImagesDep, tasks: Tasks
 
 
 @router.patch("/projects/{project_id}/curation/regions/{region_id}")
-def edit_region(project_id: str, region_id: str, body: RegionPatch, images: ImagesDep) -> JsonObject:
+def edit_region(project_id: str, region_id: str, body: RegionPatch, images: ImagesDep) -> RegionOut:
     """Rename, recolour or reshape a region, or keep the name of the tag made from it.
 
     Args:
@@ -149,7 +181,7 @@ def edit_region(project_id: str, region_id: str, body: RegionPatch, images: Imag
 
 
 @router.delete("/projects/{project_id}/curation/regions/{region_id}")
-def delete_region(project_id: str, region_id: str, images: ImagesDep) -> JsonObject:
+def delete_region(project_id: str, region_id: str, images: ImagesDep) -> DeletedRegionOut:
     """Delete a region (an image and a tag are never touched).
 
     Args:
@@ -162,11 +194,12 @@ def delete_region(project_id: str, region_id: str, images: ImagesDep) -> JsonObj
     """
     images.projects.get(project_id)
     with images.projects.lock(project_id):
-        return remove_region(images.projects.path_of(project_id), region_id)
+        removed = remove_region(images.projects.path_of(project_id), region_id)
+    return DeletedRegionOut.model_validate(removed)
 
 
 @router.post("/projects/{project_id}/curation/regions/restore", status_code=201)
-def restore_region(project_id: str, body: dict[str, Any], images: ImagesDep) -> JsonObject:
+def restore_region(project_id: str, body: dict[str, Any], images: ImagesDep) -> RegionOut:
     """Put a deleted region back with the id it had.
 
     Args:

@@ -17,12 +17,11 @@ embed job, so before the first embed the answer says ``ready: false``. Nothing h
 excluding or moving one is a person's action (``images_exclusions_api.py``).
 """
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.curation.clustering import K_HIGH, K_LOW, make_choice, write_choice
 from continuous_learning.ml.curation.health import Thresholds
 from continuous_learning.ml.curation.health_job import submit_health
@@ -133,6 +132,69 @@ class HealthFlagsOut(BaseModel):
     flagged: dict[str, list[Literal["unusable", "odd", "exposure", "blurry"]]]
 
 
+class MapOut(BaseModel):
+    """Answer of ``GET .../curation/map``: the points of the similarity map in a scope, as columns.
+
+    Before the map can be drawn only the first keys come, with the ``reason``; once ``ready``, the layout,
+    the clustering and one column per point attribute (``ids``, ``x``, ``y``, ``cluster``, ``role``,
+    ``label``, ``task``, ``group``) and the ``clusters`` (``id``, ``size``, dominant ``class``, ``share``).
+    """
+
+    ready: bool
+    reason: str | None
+    method: str | None
+    fresh: bool
+    count: int
+    umap: dict[str, bool]
+    layout: str | None = None
+    clustering: dict[str, Any] | None = None
+    ids: list[str] | None = None
+    x: list[float] | None = None
+    y: list[float] | None = None
+    cluster: list[int] | None = None
+    role: list[str] | None = None
+    label: list[Any] | None = None
+    task: list[Any] | None = None
+    group: list[Any] | None = None
+    clusters: list[dict[str, Any]] | None = None
+
+
+class CurationHealthOut(BaseModel):
+    """Answer of ``GET .../curation/health``: the images that are unusable or odd, by issue and by tile.
+
+    ``ids`` and ``ids_complete`` come only when asked for, with a tile.
+    """
+
+    ready: bool
+    measured: int
+    total: int
+    task: int | None
+    thresholds: dict[str, int | float]
+    counts: dict[str, int]
+    tiles: dict[str, int]
+    rows: list[dict[str, Any]]
+    rows_total: int
+    ids: list[str] | None = None
+    ids_complete: bool | None = None
+
+
+class FindingsOut(BaseModel):
+    """Answer of ``GET .../curation/findings``: the duplicates, similar images and leaks of a scope."""
+
+    ready: bool
+    extractor_fp: str | None
+    at: str | None
+    threshold: float | None
+    similar_ready: bool
+    similar_threshold: float | None
+    similar_skipped: int
+    task: int | None
+    counts: dict[str, int]
+    images: dict[str, int]
+    groups: list[dict[str, Any]]
+    groups_total: int
+
+
 @router.get("/projects/{project_id}/curation/label-check")
 def curation_label_check(
     project_id: str,
@@ -214,7 +276,7 @@ def start_map(project_id: str, images: ImagesDep, scheduler: SchedulerDep, devic
     return job_out(submit_map(scheduler, images, devices, project_id))
 
 
-@router.get("/projects/{project_id}/curation/map")
+@router.get("/projects/{project_id}/curation/map", response_model_exclude_unset=True)
 def curation_map(
     project_id: str,
     images: ImagesDep,
@@ -223,7 +285,7 @@ def curation_map(
     devices: DevicesDep,
     task: Annotated[int | None, Query(ge=1)] = None,
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
-) -> JsonObject:
+) -> MapOut:
     """Give the points of the similarity map in a scope (all images, or one task).
 
     Args:
@@ -243,9 +305,10 @@ def curation_map(
     project = images.projects.get(project_id)
     kind = annotation_type or default_type(project)
     modules = devices.get().modules
-    return build_map(
+    found = build_map(
         images, labels, tasks, project_id, kind, task, bool(modules.get("umap")), bool(modules.get("sklearn"))
     )
+    return MapOut.model_validate(found)
 
 
 class ClusteringIn(Strict):
@@ -292,7 +355,7 @@ def start_health(project_id: str, images: ImagesDep, scheduler: SchedulerDep) ->
     return job_out(submit_health(scheduler, images, project_id))
 
 
-@router.get("/projects/{project_id}/curation/health")
+@router.get("/projects/{project_id}/curation/health", response_model_exclude_unset=True)
 def curation_health(
     project_id: str,
     images: ImagesDep,
@@ -308,7 +371,7 @@ def curation_health(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=HEALTH_PAGE_MAX)] = HEALTH_PAGE,
     ids: bool = False,
-) -> JsonObject:
+) -> CurationHealthOut:
     """List the images that are unusable or odd, at thresholds the caller can move.
 
     Args:
@@ -336,9 +399,10 @@ def curation_health(
     if task is not None:
         tasks.get(project_id, task)
     limits = Thresholds(min_side, max_aspect, min_contrast, dark, bright, min_sharpness)
-    return build_health(
+    found = build_health(
         images, tasks, project_id, limits, task, (tile, offset, limit), REMOVE_MAX if ids and tile else None
     )
+    return CurationHealthOut.model_validate(found)
 
 
 @router.get("/projects/{project_id}/curation/health/flags")
@@ -417,7 +481,7 @@ def curation_findings(
     check: Literal["leaks", "duplicates", "similar"] | None = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=FINDINGS_PAGE_MAX)] = FINDINGS_PAGE,
-) -> JsonObject:
+) -> FindingsOut:
     """Count the duplicates, similar images and leaks of a scope, with a page of the groups of one check.
 
     Args:
@@ -441,7 +505,9 @@ def curation_findings(
     if task is not None:
         tasks.get(project_id, task)
     kind = annotation_type or default_type(project)
-    return build_report(images, labels, tasks, project_id, kind, task, (check, offset, limit))
+    return FindingsOut.model_validate(
+        build_report(images, labels, tasks, project_id, kind, task, (check, offset, limit))
+    )
 
 
 @router.get("/projects/{project_id}/curation/findings/flags")
