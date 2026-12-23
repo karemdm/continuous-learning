@@ -64,9 +64,28 @@ def test_the_consent_dialog_keeps_itself_open_until_the_licence_is_accepted():
     assert shown["answer"] is True and shown["open"] is False
 
 
+@needs_node
+def test_an_accepted_licence_is_not_asked_again_for_another_size_of_the_same_component():
+    shown = dom_run(
+        MODULE,
+        """
+        const params = (component) => ({ non_commercial: true, licence: "L", licence_url: "https://x.test/l", component });
+        const first = mod.licenceAcceptance(params("deimv2"));
+        document.body.append(...first.nodes);
+        document.querySelector("input").checked = true;
+        first.accepted();
+        const again = mod.licenceAcceptance(params("deimv2"));
+        const other = mod.licenceAcceptance(params("other"));
+        return { again: [again.nodes.length, again.accepted(), again.nodes[0].textContent], other: other.nodes.length };
+        """,
+    )
+    assert shown["again"][:2] == [1, True] and shown["again"][2].startswith("ui.licence_accept.accepted")
+    assert shown["other"] == 3
+
+
 def test_the_words_of_the_acceptance_exist_in_both_languages():
     for language in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        for part in ("terms", "read", "box", "needed"):
+        for part in ("terms", "accepted", "read", "box", "needed"):
             assert texts[f"ui.licence_accept.{part}"]
         assert "{licence}" in texts["ui.licence_accept.terms"]

@@ -15,7 +15,7 @@
 import { api, codeText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { licenceName, localized } from "../shell/families.js";
+import { extraName, licenceName, localized } from "../shell/families.js";
 import { formatList } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { cancelFollowedJob, pollJob } from "../shell/poll.js";
@@ -267,8 +267,9 @@ async function onInstallClick(s) {
  */
 export function createInstallBox({ family, onInstalled, signal = new AbortController().signal, component = null }) {
   const status = el("span", { class: "install-status", role: "status" });
-  const label = component ? t("ui.components.install_aria", { name: component.name }) : t("ui.models.install.named", { name: localized(family.name) });
-  const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": label, text: t("ui.models.install.button") });
+  // the button names what it installs: the component of the row, or the one the family needs
+  const label = t("ui.components.install_aria", { name: component ? component.name : extraName(family.extra) });
+  const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": label, text: label });
   const s = { family, onInstalled, signal, button, status, jobId: null, component };
   s.cancel = cancelButton(s);
   const box = el("span", { class: "install-box" }, family.can_install ? button : manualNote(), status, family.can_install ? s.cancel : null);

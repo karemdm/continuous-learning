@@ -230,6 +230,15 @@ export function classesWith(perClass, minimum) {
 }
 
 /**
+ * Name the component that installs an extra, as Settings > Components names it.
+ * @param {string} extra - the extra of a family.
+ * @returns {string} the name, or the extra when it has none.
+ */
+export function extraName(extra) {
+  return hasText(`ui.components.name.${extra}`) ? t(`ui.components.name.${extra}`) : extra;
+}
+
+/**
  * Say why a family cannot be chosen now.
  * @param {Object} family - a family of the catalogue.
  * @param {Object|null} state - the learn state of the type (`per_class`, `unit`, `min_classes`), or null while it
@@ -240,8 +249,7 @@ export function classesWith(perClass, minimum) {
  */
 export function unavailableReason(family, state) {
   if (family.status === "needs_extra") {
-    const named = hasText(`ui.components.name.${family.extra}`) ? t(`ui.components.name.${family.extra}`) : family.extra;
-    return { key: "needs_extra", params: { extra: family.extra, name: named, missing: family.missing.join(", ") } };
+    return { key: "needs_extra", params: { extra: family.extra, name: extraName(family.extra), missing: family.missing.join(", ") } };
   }
   if (family.status === "licence_gate") {
     return { key: "licence", params: { licence: licenceName(family.licence?.code) } };

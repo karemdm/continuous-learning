@@ -92,6 +92,6 @@
   },
   "maturity": "practical",
   "group": "dino",
-  "recommended_for": ["cuda"],
+  "recommended_for": ["cpu", "mps", "cuda"],
   "worker": "../../workers/det_matching.py"
 }
