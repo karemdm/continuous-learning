@@ -117,7 +117,7 @@ export function paint(s) {
   if (!q("#library-nomatch").hidden) {
     paintNoMatch(s);
   }
-  q("#library-count").textContent = t("ui.data.count", { count: total });  // the grid scrolls through all of them (its jump bar goes to a position)
+  q("#library-count").textContent = loading && total === 0 ? "" : t("ui.data.count", { count: total });  // no "No images" while the first page is on its way
   if (!loading) {
     s.filters?.announce(total);
   }
