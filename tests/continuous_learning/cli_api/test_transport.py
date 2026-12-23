@@ -104,7 +104,10 @@ def test_a_server_of_another_data_folder_is_refused_and_left_alone(settings, tmp
     assert not other.workspace.exists()
 
 
-def test_with_a_server_the_command_is_its_client(settings):
+def test_with_a_server_the_command_is_its_client_even_with_a_proxy_set(settings, monkeypatch):
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")  # nothing listens there: a proxied call would fail
     server, thread = start_server(settings)
     try:
         with connect(settings) as api:
