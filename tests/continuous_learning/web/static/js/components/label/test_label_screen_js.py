@@ -147,5 +147,9 @@ def test_the_label_screen_puts_its_toasts_over_the_side_panel_and_the_queue_tota
 def test_the_strip_of_a_suggestion_drops_the_no_label_sentence_to_give_room_to_the_chip_and_the_note():
     # at 900 px the sentence took the room and the chip and the rejection note were cut
     screen = read_label_screen()
-    assert "strip(s, guess, guessed), answerButtons(s, guessed), rejectedLine(s, guess, guessed)" in screen
+    parts = (
+        "strip(s, guess, guessed), answerButtons(s, guessed), setDrops(s, guess), "
+        "rejectedLine(s, guess, guessed)"
+    )
+    assert parts in screen
     assert '[el("span", { class: "current-state", text: t(s.project.type === ANOMALY' in screen
