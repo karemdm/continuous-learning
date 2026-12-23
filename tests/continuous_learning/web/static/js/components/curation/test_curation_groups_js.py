@@ -9,7 +9,21 @@ const image = (id, role, state = "active", task = 1) => ({ id, name: `${id}.png`
 const calls = [];
 const act = { select: (ids) => calls.push(["select", ids]), excludeRest: (ids) => calls.push(["exclude",
   ids]) };
-const state = (findings, task = null) => ({ parts: { findings }, task });
+const CHECKS = ["leaks", "duplicates", "similar"];
+const inTask = (group, task) => task === null || group.images.some((row) => row.task === task);
+// the answer of the server for a scope, and the groups of the check as read so far
+const draw = (raw, check, task = null) => {
+  if (raw === null || !raw.ready) {
+    return mod.drawGroups({ parts: { findings: raw }, task }, check, act);
+  }
+  const scope = (name) => (raw[name] ?? []).filter((group) => inTask(group, task));
+  const scoped = Object.fromEntries(CHECKS.map((name) => [name, scope(name)]));
+  const count = (pick) => Object.fromEntries(CHECKS.map((name) => [name, pick(scoped[name])]));
+  const findings = { ...raw, counts: count((groups) => groups.length),
+    images: count((groups) => groups.reduce((sum, group) => sum + group.images.length, 0)) };
+  const groupList = { check, findings, groups: scoped[check], total: scoped[check].length };
+  return mod.drawGroups({ parts: { findings }, task, groupList }, check, act);
+};
 const buttons = (card) => card.querySelectorAll("button");
 """
 
@@ -22,7 +36,7 @@ def test_a_duplicate_card_keeps_the_taught_image_and_excludes_the_rest():
         + """
         const group = { id: "g1", taught: [], measure: [], images: [image("u1", "unlabeled"),
           image("m1", "measure"), image("t1", "taught"), image("x1", "taught", "excluded")] };
-        const root = mod.drawGroups(state({ ready: true, duplicates: [group] }), "duplicates", act);
+        const root = draw({ ready: true, duplicates: [group] }, "duplicates");
         const card = root.querySelector(".cur-group");
         const [select, exclude] = buttons(card);
         select.click();
@@ -53,7 +67,7 @@ def test_a_leak_card_uses_the_leak_sentence_and_shows_at_most_six_thumbnails():
         + """
         const images = ["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => image(id, "taught"));
         const group = { id: "g2", taught: [1, 2], measure: [3], images };
-        const root = mod.drawGroups(state({ ready: true, leaks: [group] }), "leaks", act);
+        const root = draw({ ready: true, leaks: [group] }, "leaks");
         const card = root.querySelector(".cur-group");
         return { head: card.querySelector(".cur-group-head").textContent,
                  thumbs: card.querySelectorAll("figure").length,
@@ -71,9 +85,8 @@ def test_exclude_rest_is_disabled_for_one_active_image_and_missing_for_similar_g
         + """
         const single = { id: "g3", taught: [], measure: [], images: [image("a", "taught"), image("b",
           "taught", "excluded")] };
-        const dup = mod.drawGroups(state({ ready: true, duplicates: [single] }), "duplicates", act);
-        const sim = mod.drawGroups(state({ ready: true, similar_ready: true, similar: [single] }),
-          "similar", act);
+        const dup = draw({ ready: true, duplicates: [single] }, "duplicates");
+        const sim = draw({ ready: true, similar_ready: true, similar: [single] }, "similar");
         return { dup: buttons(dup).map((b) => b.disabled), sim: buttons(sim).length };
         """,
     )
@@ -89,9 +102,9 @@ def test_groups_outside_the_task_are_left_out_and_an_empty_check_says_so():
         const group = { id: "g4", taught: [], measure: [], images: [image("a", "taught", "active", 1)] };
         const findings = { ready: true, similar_ready: true, similar_threshold: 0.9,
           duplicates: [group], similar: [] };
-        const inside = mod.drawGroups(state(findings, 1), "duplicates", act);
-        const outside = mod.drawGroups(state(findings, 2), "duplicates", act);
-        const similar = mod.drawGroups(state(findings), "similar", act);
+        const inside = draw(findings, "duplicates", 1);
+        const outside = draw(findings, "duplicates", 2);
+        const similar = draw(findings, "similar");
         return { inside: inside.querySelectorAll(".cur-group").length, outside: outside.textContent,
                  similar: similar.textContent };
         """,
@@ -105,7 +118,7 @@ def test_findings_that_cannot_be_read_or_are_not_ready_give_a_sentence():
         MODULE,
         PAGE
         + """
-        const text = (findings, check) => mod.drawGroups(state(findings), check, act).textContent;
+        const text = (findings, check) => draw(findings, check).textContent;
         return { missing: text(null, "leaks"), waiting: text({ ready: false }, "leaks"),
                  similar: text({ ready: true, similar_ready: false }, "similar") };
         """,
@@ -126,7 +139,7 @@ def test_similar_groups_look_alike_and_the_list_says_how_many_groups_and_images(
         const groups = [{ id: "s1", images: [image("a", "taught"), image("b", "taught")] },
           { id: "s2", images: [image("c", "taught"), image("d", "taught"), image("e", "taught")] }];
         const findings = { ready: true, similar_ready: true, similar: groups };
-        const root = mod.drawGroups(state(findings), "similar", act);
+        const root = draw(findings, "similar");
         return { head: root.querySelector(".cur-group-head").textContent,
                  total: root.querySelector(".cur-groups-total").textContent,
                  cards: root.querySelectorAll(".cur-group").length };
@@ -135,3 +148,38 @@ def test_similar_groups_look_alike_and_the_list_says_how_many_groups_and_images(
     assert shown["head"] == "ui.curation.group_size"
     assert shown["total"] == "ui.curation.groups_total"
     assert shown["cards"] == 2
+
+
+@needs_node
+def test_the_groups_of_a_check_are_read_a_page_at_a_time_for_the_scope_and_an_old_answer_is_dropped():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          asked.push(String(url));
+          const data = { groups: [{ id: `g${asked.length}`, images: [] }], groups_total: 2 };
+          return { ok: true, status: 200, headers: new Headers(), json: async () => data };
+        };
+        const findings = { ready: true, counts: { duplicates: 2 }, images: { duplicates: 4 } };
+        const s = { project: { id: "p1", type: "detection" }, task: 3, parts: { findings }, groupList: null };
+        let wanted = null;
+        const first = { ...act, moreGroups: (check) => { wanted = check; } };
+        const loading = mod.drawGroups(s, "duplicates", first);
+        let painted = 0;
+        await mod.moreGroups(s, "duplicates", () => { painted += 1; });
+        await mod.moreGroups(s, "duplicates", () => { painted += 1; });
+        await mod.moreGroups(s, "duplicates", () => { painted += 1; });  // all read: nothing asked
+        const ids = s.groupList.groups.map((group) => group.id);
+        s.parts = { findings: { ...findings } };  // a new answer: the list starts again
+        const stale = mod.drawGroups(s, "duplicates", { ...act, moreGroups: () => {} }).textContent;
+        return { loading: loading.textContent, wanted, painted, ids, asked, stale };
+        """,
+    )
+    assert shown["loading"] == "ui.loading" and shown["wanted"] == "duplicates" and shown["painted"] == 2
+    assert shown["ids"] == ["g1", "g2"] and shown["stale"] == "ui.loading"
+    assert shown["asked"] == [
+        "/api/projects/p1/curation/findings?type=detection&task=3&check=duplicates&offset=0",
+        "/api/projects/p1/curation/findings?type=detection&task=3&check=duplicates&offset=1",
+    ]

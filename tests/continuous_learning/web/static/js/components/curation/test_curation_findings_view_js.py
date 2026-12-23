@@ -68,3 +68,20 @@ def test_the_chips_of_the_grid_are_written_again_in_the_new_language():
         """,
     )
     assert shown == [texts("pt")["ui.curation.check.blurry"], texts("en")["ui.curation.check.blurry"], 1]
+
+
+@needs_node
+def test_the_leak_and_duplicate_chips_come_from_the_groups_of_the_images_shown_leak_first():
+    shown = dom_run(
+        ("components", "curation", "curation-findings-view.js"),
+        """
+        const groupFlags = { x: ["leak", "duplicate"] };
+        const s = { parts: { labelCheck: null }, flagged: { x: ["blurry"] }, groupFlags };
+        const cell = document.createElement("div");
+        mod.decorateFinding(s, cell, { id: "x" });
+        const name = cell.querySelector(".cur-finding-name").textContent;
+        return [name, cell.querySelector(".cur-finding").title];
+        """,
+    )
+    assert shown[0] == "ui.curation.finding.leak"
+    assert shown[1] == "ui.curation.finding.leak, ui.curation.finding.duplicate, ui.curation.check.blurry"

@@ -10,7 +10,7 @@ import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { checkFind, checkLabel } from "./curation-text.js";
 import { groupsTotal } from "./curation-groups.js";
-import { CHECKS, HEALTH_ISSUES, ICONS, TONES, countChecks, groupsInScope } from "./curation-state.js";
+import { CHECKS, HEALTH_ISSUES, ICONS, TONES, countChecks } from "./curation-state.js";
 
 /** The checks that count groups of images, not images: their tooltip also says how many images. */
 const GROUP_CHECKS = new Set(["leaks", "duplicates", "similar"]);
@@ -26,7 +26,7 @@ function tileTitle(s, check, count) {
   if (count === null || !GROUP_CHECKS.has(check)) {
     return checkFind(check);
   }
-  return `${checkFind(check)}: ${groupsTotal(groupsInScope(s.parts.findings[check], s.task))}`;
+  return `${checkFind(check)}: ${groupsTotal(count, s.parts.findings.images[check])}`;
 }
 
 /**

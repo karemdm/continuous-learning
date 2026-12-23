@@ -4,7 +4,10 @@ from tests.continuous_learning.web.page_helpers import needs_node
 MODULE = ("components", "curation", "curation-tiles.js")
 
 PAGE = """
-const group = (task) => ({ images: [{ task }] });
+// the findings as the server counts them in the scope: groups and their images
+const none = { leaks: 0, duplicates: 0, similar: 0 };
+const answer = (counts, similarReady = false) => ({ ready: true, similar_ready: similarReady,
+  counts: { ...none, ...counts }, images: none });
 const noParts = { findings: null, labelCheck: null, health: null, excluded: null };
 const makeState = (over = {}) => ({
   check: "leaks",
@@ -61,8 +64,7 @@ def test_counts_show_with_their_share_of_the_images_and_an_empty_one_is_marked()
           getTotal: () => 40,
           parts: {
             ...noParts,
-            findings: { ready: true, leaks: [group(1), group(1), group(2)], duplicates: [],
-                        similar_ready: false, similar: [] },
+            findings: answer({ leaks: 3 }),
           },
         });
         const row = draw(s);
@@ -87,10 +89,9 @@ def test_the_scope_narrows_the_count_and_the_share_never_passes_a_hundred():
         MODULE,
         PAGE
         + """
-        const findings = { ready: true, leaks: [group(1), group(2), group(2)], duplicates: [],
-                           similar_ready: false, similar: [] };
-        const parts = { ...noParts, findings };
-        const scoped = draw(makeState({ task: 2, parts, getTotal: () => 100 }));
+        const parts = { ...noParts, findings: answer({ leaks: 3 }) };
+        const scopedParts = { ...noParts, findings: answer({ leaks: 2 }) };  // read again for the task
+        const scoped = draw(makeState({ task: 2, parts: scopedParts, getTotal: () => 100 }));
         const crowded = draw(makeState({ parts, getTotal: () => 0 }));
         const figure = (row) => tileOf(row, "leaks").querySelector(".cur-tile-count").textContent;
         return { scoped: figure(scoped), crowded: figure(crowded),
@@ -143,8 +144,7 @@ def test_a_tile_of_groups_tells_in_its_tooltip_how_many_groups_and_images_it_cou
         MODULE,
         PAGE
         + """
-        const findings = { ready: true, leaks: [], duplicates: [group(1), group(1)], similar_ready: false,
-                           similar: [] };
+        const findings = answer({ duplicates: 2 });
         const row = draw(makeState({ parts: { ...noParts, findings } }));
         return { duplicates: tileOf(row, "duplicates").title, similar: tileOf(row, "similar").title,
                  blurry: tileOf(row, "blurry").title };

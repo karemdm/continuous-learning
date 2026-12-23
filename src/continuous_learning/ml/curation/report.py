@@ -3,10 +3,12 @@
 The groups come from ``groups.json`` and ``curation/findings.json`` (written by the embed job); the roles and
 the excluded images are read now, so a label or an exclusion made a second ago is already in the answer. A
 group with fewer than two images that are still in the project and not excluded is no finding any more and is
-left out.
+left out. The groups are counted in a scope (one task, or the whole project) and listed a page at a time, and
+the findings of given images (``finding_flags``, the chips of the images shown) are asked for those images
+only, so a large project never sends every group at once.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from continuous_learning.core.storage import JsonObject
@@ -19,6 +21,11 @@ from continuous_learning.ml.curation.leaks import find_leaks
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.tasks import Tasks
 
+CHECKS = ("leaks", "duplicates", "similar")
+LEAK = "leak"  # the findings a chip names, in its order
+DUPLICATE = "duplicate"
+PAGE = 50  # groups of a check in one answer
+PAGE_MAX = 200
 TAUGHT = "taught"
 MEASURE = "measure"
 UNLABELED = "unlabeled"
@@ -106,10 +113,10 @@ def _leak_list(context: _Context, groups: Sequence[Sequence[str]]) -> list[JsonO
     return out
 
 
-def build_report(
+def _lists(
     images: Images, labels: Labels, tasks: Tasks, project_id: str, annotation_type: str
-) -> JsonObject:
-    """Build the findings of a project for one annotation type.
+) -> tuple[JsonObject, dict[str, list[JsonObject]]]:
+    """Read the groups and the findings of a project and describe every group that is still a finding.
 
     Args:
         images: the image store.
@@ -119,15 +126,8 @@ def build_report(
         annotation_type: the annotation type whose roles (taught, kept to measure) are read.
 
     Returns:
-        ``ready`` (the embeddings were grouped), ``extractor_fp``, ``at``, ``threshold``,
-        ``similar_threshold``, ``similar_ready`` and ``similar_skipped``, ``counts`` (``duplicates``,
-        ``similar``, ``leaks``) and the lists ``duplicates``, ``similar`` and ``leaks``. A group has an
-        ``id`` and its ``images`` (``id``, ``name``, ``task``, ``role``, ``image_state``); a leak also names
-        its ``taught`` and ``measure`` ids.
-
-    Raises:
-        ProjectNotFound: if there is no such project.
-        TypeNotFound: if the project does not have the annotation type.
+        What the answer says of the stored groups (``ready``, ``extractor_fp``, ``at``, ``threshold``,
+        ``similar_ready``, ``similar_threshold``, ``similar_skipped``) and the groups of each check.
     """
     folder = images.projects.path_of(project_id)
     groups = load_groups(folder)
@@ -141,10 +141,7 @@ def build_report(
         tasks.membership(project_id),
     )
     duplicate = [] if groups is None else duplicate_groups(groups.by_image)
-    duplicates = _listing(context, duplicate)
-    similar = [] if findings is None else _listing(context, findings.similar)
-    leaks = _leak_list(context, duplicate)
-    return {
+    head: JsonObject = {
         "ready": groups is not None,
         "extractor_fp": None if groups is None else groups.extractor_fp,
         "at": None if groups is None else groups.at,
@@ -152,8 +149,95 @@ def build_report(
         "similar_ready": findings is not None,
         "similar_threshold": None if findings is None else findings.similar_threshold,
         "similar_skipped": 0 if findings is None else findings.similar_skipped,
-        "counts": {"duplicates": len(duplicates), "similar": len(similar), "leaks": len(leaks)},
-        "duplicates": duplicates,
-        "similar": similar,
-        "leaks": leaks,
     }
+    lists = {
+        "leaks": _leak_list(context, duplicate),
+        "duplicates": _listing(context, duplicate),
+        "similar": [] if findings is None else _listing(context, findings.similar),
+    }
+    return head, lists
+
+
+def in_scope(group: JsonObject, task: int | None) -> bool:
+    """Tell whether a group has an image in a scope.
+
+    Args:
+        group: the group (``images``, each with its ``task``).
+        task: the task of the scope, or None for the whole project.
+
+    Returns:
+        True when the scope is the whole project or an image of the group is in the task.
+    """
+    return task is None or any(image["task"] == task for image in group["images"])
+
+
+def build_report(
+    images: Images,
+    labels: Labels,
+    tasks: Tasks,
+    project_id: str,
+    annotation_type: str,
+    task: int | None = None,
+    page: tuple[str | None, int, int] = (None, 0, PAGE),
+) -> JsonObject:
+    """Count the findings of one annotation type in a scope, with a page of the groups of a check.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        tasks: the task store.
+        project_id: the project.
+        annotation_type: the annotation type whose roles (taught, kept to measure) are read.
+        task: the scope: only the groups with an image in this task; None for the whole project.
+        page: the check whose groups to give (None gives none), the offset and the number of groups.
+
+    Returns:
+        ``ready`` (the embeddings were grouped), ``extractor_fp``, ``at``, ``threshold``,
+        ``similar_threshold``, ``similar_ready`` and ``similar_skipped``, ``task``, and in the scope
+        ``counts`` (groups of ``duplicates``, ``similar`` and ``leaks``) and ``images`` (their images); the
+        page ``groups`` of the check and ``groups_total``. A group has an ``id`` and its ``images`` (``id``,
+        ``name``, ``task``, ``role``, ``image_state``); a leak also names its ``taught`` and ``measure`` ids.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        TypeNotFound: if the project does not have the annotation type.
+    """
+    head, lists = _lists(images, labels, tasks, project_id, annotation_type)
+    scoped = {check: [group for group in lists[check] if in_scope(group, task)] for check in CHECKS}
+    check, offset, limit = page
+    listed = [] if check is None else scoped[check]
+    return {
+        **head,
+        "task": task,
+        "counts": {check: len(groups) for check, groups in scoped.items()},
+        "images": {check: sum(len(group["images"]) for group in groups) for check, groups in scoped.items()},
+        "groups": listed[offset : offset + limit],
+        "groups_total": len(listed),
+    }
+
+
+def finding_flags(
+    images: Images, labels: Labels, tasks: Tasks, project_id: str, annotation_type: str, ids: Iterable[str]
+) -> dict[str, list[str]]:
+    """Give the findings a chip names for some images (the images a screen shows), in any task.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        tasks: the task store.
+        project_id: the project.
+        annotation_type: the annotation type whose roles are read.
+        ids: the images.
+
+    Returns:
+        Image id to its findings (``leak``, ``duplicate``, in that order); an image with none is left out.
+    """
+    wanted = set(ids)
+    _, lists = _lists(images, labels, tasks, project_id, annotation_type)
+    flagged: dict[str, list[str]] = {}
+    for check, name in (("leaks", LEAK), ("duplicates", DUPLICATE)):
+        for group in lists[check]:
+            for image in group["images"]:
+                if image["id"] in wanted and name not in flagged.setdefault(image["id"], []):
+                    flagged[image["id"]].append(name)
+    return flagged

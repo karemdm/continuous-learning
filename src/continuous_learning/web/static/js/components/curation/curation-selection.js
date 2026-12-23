@@ -5,7 +5,7 @@
  */
 
 import { ApiError } from "../../shell/api.js";
-import { readHealthFlags, readSelection } from "./curation-api.js";
+import { readFindingFlags, readHealthFlags, readSelection } from "./curation-api.js";
 import { SELECTION_GRID_MAX } from "./curation-state.js";
 
 /**
@@ -20,14 +20,18 @@ export function keptInOrder(asked, kept) {
 }
 
 /**
- * Read the health tiles of the images the grid can show (the chips of their findings), only those images.
- * @param {Object} s - the state of the tab (`ids`, `limits`, `parts.health`); `flagged` is set.
+ * Read the findings of the images the grid can show (the chips), only those images: their health tiles, and the
+ * leaks and duplicates they are part of.
+ * @param {Object} s - the state of the tab (`ids`, `limits`, `parts`); `flagged` and `groupFlags` are set.
  * @returns {Promise<void>} resolves when read.
  */
 export async function refreshFlags(s) {
   const ids = s.ids.slice(0, SELECTION_GRID_MAX);
-  const answer = ids.length > 0 && s.parts.health?.ready ? await readHealthFlags(s.project.id, s.limits, ids) : null;
-  s.flagged = answer?.flagged ?? {};
+  const health = ids.length > 0 && s.parts.health?.ready ? readHealthFlags(s.project.id, s.limits, ids) : null;
+  const groups = ids.length > 0 && s.parts.findings?.ready ? readFindingFlags(s.project.id, s.project.type, ids) : null;
+  const [healthAnswer, groupAnswer] = await Promise.all([health, groups]);
+  s.flagged = healthAnswer?.flagged ?? {};
+  s.groupFlags = groupAnswer?.flagged ?? {};
 }
 
 /**
@@ -40,6 +44,7 @@ export async function refreshSelection(s) {
   if (s.ids.length === 0) {
     s.summary = null;
     s.flagged = {};
+    s.groupFlags = {};
     s.gridHost.hidden = true;
     return;
   }
