@@ -7,7 +7,8 @@ MODULE = ("components", "label", "label-canvas.js")
 CANVAS = """
 globalThis.Image = class { addEventListener() {} };
 const zooms = [];
-const canvas = mod.createLabelCanvas({ onZoom: (zoom) => zooms.push(zoom), onSwipe() {} });
+const swipes = [];
+const canvas = mod.createLabelCanvas({ onZoom: (zoom) => zooms.push(zoom), onSwipe: (step) => swipes.push(step) });
 const frame = canvas.element.querySelector(".canvas-frame");
 const panel = (width, height) => { canvas.element.rect = { left: 0, top: 0, right: width, bottom: height, width, height, x: 0, y: 0 }; };
 const wait = async () => { for (let i = 0; i < 5; i += 1) await tick(); };
@@ -84,3 +85,24 @@ def test_the_stage_is_a_moving_layer_only_while_it_zooms_so_a_large_image_is_dra
     css = read_label_css()
     assert ".canvas-stage.is-moving { will-change: transform; }" in css
     assert "transform-origin: 0 0; will-change" not in css
+
+
+@needs_node
+def test_a_finger_or_a_pen_swipes_a_fitted_image_to_the_next_one_but_a_mouse_drag_does_nothing():
+    shown = dom_run(
+        MODULE,
+        CANVAS
+        + """
+        panel(400, 300);
+        canvas.show({ thumb: "t.jpg", src: "a.jpg", alt: "a", width: 400, height: 300 });
+        const press = (type, x, kind) => canvas.element.dispatchEvent(Object.assign(new Event(type, { bubbles: true }),
+          { clientX: x, clientY: 100, pointerId: 1, pointerType: kind }));
+        const drag = (kind, from, to) => { press("pointerdown", from, kind); press("pointermove", to, kind); press("pointerup", to, kind); };
+        drag("mouse", 300, 100);
+        const mouse = [...swipes];
+        drag("touch", 300, 100);
+        drag("pen", 100, 300);
+        return { mouse, all: swipes };
+        """,
+    )
+    assert shown["mouse"] == [] and shown["all"] == [1, -1]

@@ -37,7 +37,7 @@ let counter = 0;
  * Create the canvas.
  * @param {Object} options - how it works.
  * @param {Function} options.onZoom - called with the zoom (1 is "fit") whenever it changes.
- * @param {Function} options.onSwipe - called with -1 (previous) or 1 (next) after a swipe on a fitted image.
+ * @param {Function} options.onSwipe - called with -1 (previous) or 1 (next) after a finger or a pen swipes a fitted image.
  * @param {Function} [options.onDoubleTap] - called after two quick taps of a finger; it gives true when it used them
  *   (then the image does not zoom).
  * @returns {Object} the canvas: `element`, `show`, `zoomBy`, `fit`, `zoom`, `preload`, `layer(name)` and
@@ -74,7 +74,7 @@ export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }
  * Make the state of the canvas and its elements.
  * @param {string} filterId - the id of the SVG filter of the gamma.
  * @param {Function} onZoom - called with the zoom whenever it changes.
- * @param {Function} onSwipe - called with -1 or 1 after a swipe on a fitted image.
+ * @param {Function} onSwipe - called with -1 or 1 after a finger or a pen swipes a fitted image.
  * @param {Function} onDoubleTap - called after two quick taps of a finger.
  * @returns {Object} the state: `lastTap` is where and when the last tap of a finger ended, `placedFor` the panel
  *   size the frame was last placed for, `settling` the animation frame that checks the frame again and `sharpen`
@@ -312,14 +312,14 @@ function onFingerDown(s, event) {
 }
 
 /**
- * Start a drag with one pointer.
+ * Start a drag with one pointer (a finger or a pen may swipe to another image; a mouse only pans a zoomed image).
  * @param {Object} s - the state of the canvas.
  * @param {PointerEvent} event - the pointerdown.
  */
 function onPointerDown(s, event) {
   s.element.setPointerCapture(event.pointerId);
   if (s.pointers.size === 1) {
-    s.gesture = { kind: "drag", startX: event.clientX, startY: event.clientY, x: s.x, y: s.y };
+    s.gesture = { kind: "drag", startX: event.clientX, startY: event.clientY, x: s.x, y: s.y, swipes: event.pointerType !== "mouse" };
   }
 }
 
@@ -346,14 +346,14 @@ function onPointerMove(s, event) {
 }
 
 /**
- * End a pointer: a swipe on a fitted image changes the image, a tap is counted, and a finger left on the screen
- * carries on as a pan.
+ * End a pointer: a swipe of a finger or a pen on a fitted image changes the image, a tap is counted, and a
+ * finger left on the screen carries on as a pan.
  * @param {Object} s - the state of the canvas.
  * @param {PointerEvent} event - the pointerup or pointercancel.
  */
 function release(s, event) {
   const { gesture, pointers } = s;
-  if (gesture?.kind === "drag" && s.zoom === 1 && pointers.size === 1 && event.type === "pointerup") {
+  if (gesture?.kind === "drag" && gesture.swipes && s.zoom === 1 && pointers.size === 1 && event.type === "pointerup") {
     const dx = event.clientX - gesture.startX;
     const dy = event.clientY - gesture.startY;
     if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
@@ -367,7 +367,7 @@ function release(s, event) {
   // the finger left on the screen carries on as a pan from where it is, not from where the other one lifted
   const [left] = [...pointers.values()];
   const box = s.element.getBoundingClientRect();
-  s.gesture = left && pointers.size === 1 ? { kind: "drag", startX: left.x + box.left, startY: left.y + box.top, x: s.x, y: s.y } : null;
+  s.gesture = left && pointers.size === 1 ? { kind: "drag", startX: left.x + box.left, startY: left.y + box.top, x: s.x, y: s.y, swipes: true } : null;
 }
 
 /**
