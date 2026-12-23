@@ -1845,7 +1845,7 @@
   "ui.components.kind.interactive": "Clique para segmentar",
   "ui.components.details": "Detalhes",
   "ui.components.technical": "Nome técnico: {extra}",
-  "ui.components.shared": "Vem junto com {names}: para remover, remova-os primeiro.",
+  "ui.components.shared": "Compartilhado com {names}: para remover, remova esses primeiro.",
   "ui.components.remove.body": "Remover {name} remove só o que este componente instalou; o que outros componentes usam fica.",
   "ui.components.remove.curation": "Em Dados > Curadoria, os embeddings e a busca por conteúdo também param.",
   "ui.components.remove.again": "Você pode instalar de novo depois, nesta página.",
