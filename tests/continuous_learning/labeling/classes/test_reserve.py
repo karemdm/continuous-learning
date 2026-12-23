@@ -39,6 +39,7 @@ def test_images_without_a_class_are_drawn_together():
 
 def test_the_seed_of_a_project_is_stable_and_differs_between_projects():
     assert default_seed("p0001") == default_seed("p0001") != default_seed("p0002")
+    assert 0 <= default_seed("p0001") < 2**32
 
 
 def test_near_duplicate_groups_are_reserved_whole():

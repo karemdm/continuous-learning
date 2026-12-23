@@ -44,7 +44,7 @@ from dataclasses import replace
 from continuous_learning.core.errors_labels import AbsentHasBoxes, InvalidRequest
 from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.boxes import BOX, box_json, next_id
+from continuous_learning.labeling.boxes.boxes import BOX, box_json
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
     BATCH,
@@ -69,6 +69,7 @@ from continuous_learning.labeling.review import (
     suggestion_rank,
     withdraw_rejection,
 )
+from continuous_learning.projects.project_models import next_object_id
 
 KIND = "box"
 SUGGESTION_PREFIX = "s"
@@ -329,7 +330,7 @@ def review_boxes(
     if class_id in block.absent:
         raise AbsentHasBoxes(class_id)
     taken = {str(item["id"]) for item in block.objects if "id" in item}
-    added = box_json(next_id(taken), class_id, (bbox[0], bbox[1], bbox[2], bbox[3]), source, stamp)
+    added = box_json(next_object_id(taken), class_id, (bbox[0], bbox[1], bbox[2], bbox[3]), source, stamp)
     if batch:
         added["via"] = BATCH
         if use_as_example:

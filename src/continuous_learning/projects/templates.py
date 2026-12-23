@@ -34,6 +34,7 @@ from continuous_learning.projects.project_models import (
     NORMAL_NAME,
     Project,
     ProjectClass,
+    classes_of,
     clean_name,
     clean_text,
     clean_types,
@@ -89,17 +90,6 @@ class Template:
     created: str = ""
     instructions: str = ""
 
-    def classes_of(self, annotation_type: str) -> tuple[TemplateClass, ...]:
-        """Give the classes of one annotation type.
-
-        Args:
-            annotation_type: the annotation type id.
-
-        Returns:
-            Its classes in display order.
-        """
-        return tuple(item for item in self.classes if item.annotation_type == annotation_type)
-
 
 def template_classes(project: Project) -> tuple[TemplateClass, ...]:
     """Take the classes of a project as template classes (types in project order, classes in display order).
@@ -134,7 +124,7 @@ def project_classes(template: Template) -> tuple[tuple[ProjectClass, ...], int]:
     for annotation_type in template.types:
         given = [
             ProjectClass("", item.name, item.color, CLASSIFICATION, item.description)
-            for item in template.classes_of(annotation_type)
+            for item in classes_of(template.classes, annotation_type)
         ]
         typed = list(moved_classes(given, annotation_type))
         if annotation_type == ANOMALY and not any(item.reserved for item in typed):

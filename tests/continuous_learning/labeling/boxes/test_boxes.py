@@ -11,7 +11,6 @@ from continuous_learning.labeling.boxes.boxes import (
     dataset_item,
     flags_of,
     merge_boxes,
-    next_id,
     object_signature,
     reference_objects,
     same_boxes,
@@ -48,11 +47,6 @@ def test_degenerate_outside_or_malformed_boxes_are_refused_with_a_code(bbox, err
     with pytest.raises(error) as caught:
         clean_bbox(bbox, 3, 100, 100)
     assert caught.value.params == {"index": 3}
-
-
-def test_next_id_follows_the_largest_number():
-    assert next_id(set()) == "o1"
-    assert next_id({"o1", "o7", "x9", "oz"}) == "o8"
 
 
 def test_new_boxes_get_ids_the_provenance_sent_and_the_time():

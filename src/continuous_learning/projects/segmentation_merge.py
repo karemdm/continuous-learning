@@ -35,7 +35,7 @@ from continuous_learning.core.storage import (
     write_json,
 )
 from continuous_learning.projects.data_changes import LABELS_FOLDER, index_name
-from continuous_learning.projects.project_models import SEGMENTATION, name_key
+from continuous_learning.projects.project_models import SEGMENTATION, name_key, next_object_id
 
 LOGGER = logging.getLogger(__name__)
 
@@ -49,7 +49,6 @@ LABEL_FORMAT_VERSION = 2
 LABEL_NAME = re.compile(r"^[0-9a-f]+\.json$")  # ``<image id>.json``; the other files are not labels
 TYPES_KEY = "types"
 LOG_FILE = "project.log"
-ID_PREFIX = "o"
 LABELED = "labeled"
 UNLABELED = "unlabeled"
 
@@ -149,19 +148,6 @@ def mapped(item: JsonObject, mapping: Mapping[str, str]) -> JsonObject:
     return {**item, "class": mapping[class_id]}
 
 
-def next_free(taken: set[str]) -> str:
-    """Give the next free object id.
-
-    Args:
-        taken: the ids already used in the block.
-
-    Returns:
-        ``o<n>`` with ``n`` one more than the largest number taken.
-    """
-    numbers = [int(item[1:]) for item in taken if item.startswith(ID_PREFIX) and item[1:].isdigit()]
-    return f"{ID_PREFIX}{max(numbers, default=0) + 1}"
-
-
 def joined_objects(first: Sequence[JsonObject], second: Sequence[JsonObject]) -> list[JsonObject]:
     """Put the objects of two blocks in one list, giving an object of the second a free id when needed.
 
@@ -177,7 +163,7 @@ def joined_objects(first: Sequence[JsonObject], second: Sequence[JsonObject]) ->
     for item in second:
         object_id = str(item.get("id"))
         if object_id in taken:
-            object_id = next_free(taken)
+            object_id = next_object_id(taken)
             item = {**item, "id": object_id}
         taken.add(object_id)
         objects.append(item)

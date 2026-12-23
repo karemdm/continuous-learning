@@ -28,12 +28,12 @@ classes in the same proportion. The split is:
   same seed and the same labels always give the same split, whatever the order of the images.
 """
 
-import hashlib
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from continuous_learning.core.errors_data import SplitShares
+from continuous_learning.labeling.classes.reserve import rank
 
 TRAIN = "train"
 VAL = "val"
@@ -161,19 +161,6 @@ def check_shares(shares: Sequence[int]) -> tuple[int, int, int]:
     if len(values) != len(PARTS) or min(values) < 0 or sum(values) != SHARE_TOTAL or train == 0:
         raise SplitShares(train, val, test)
     return train, val, test
-
-
-def rank(seed: int, text: str) -> str:
-    """Rank a text for the order of a split (a hash, so it does not depend on the order of the images).
-
-    Args:
-        seed: the seed.
-        text: an image id.
-
-    Returns:
-        A hex digest to sort by.
-    """
-    return hashlib.sha256(f"{seed}:{text}".encode()).hexdigest()
 
 
 def class_counts(items: Iterable[SplitImage]) -> Counter[str]:

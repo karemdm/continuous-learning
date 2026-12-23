@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from continuous_learning.core.errors_data import TagNameEmpty, TagNameSeparator, TagNameTooLong, TagNotFound
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.media.side_files import SideFile, SideFormat
+from continuous_learning.data.media.side_files import SideFormat, SideStore
 from continuous_learning.projects.projects import Projects
 
 TAGS_FILE = "tags.json"
@@ -77,12 +77,11 @@ def tag_key(name: str) -> str:
     return name.casefold()
 
 
-class Tags:
+class Tags(SideStore[TagFile]):
     """The tags of the images of every project of a workspace; thread-safe, one small file per project."""
 
     def __init__(self, projects: Projects) -> None:
-        self.projects = projects
-        self._file = SideFile(projects, TAG_FORMAT)
+        super().__init__(projects, TAG_FORMAT)
 
     def counts(self, project_id: str) -> list[tuple[str, int]]:
         """List the tags of a project with how many images have each.
@@ -221,15 +220,6 @@ class Tags:
             found.names[new_key] = name
             self._file.save(project_id, found)
             return name, len(tagged)
-
-    def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
-        """Forget the tags of images deleted for good (the image store calls it as a removal listener).
-
-        Args:
-            project_id: the project id.
-            image_ids: the ids; ids without tags are ignored.
-        """
-        self._file.discard(project_id, image_ids)
 
 
 def _parse(data: JsonObject) -> TagFile:

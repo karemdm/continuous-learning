@@ -37,17 +37,17 @@ def default_seed(project_id: str) -> int:
     return int.from_bytes(hashlib.sha256(project_id.encode("utf-8")).digest()[:4], "big")
 
 
-def _rank(seed: int, image_id: str) -> str:
-    """Rank an image for the draw.
+def rank(seed: int, text: str) -> str:
+    """Rank a text for a draw or a split (a hash, so the order does not depend on the order of the files).
 
     Args:
         seed: the seed.
-        image_id: the image id.
+        text: an image id or a group name.
 
     Returns:
         A hex digest to sort by.
     """
-    return hashlib.sha256(f"{seed}:{image_id}".encode()).hexdigest()
+    return hashlib.sha256(f"{seed}:{text}".encode()).hexdigest()
 
 
 def share_count(size: int, percent: int) -> int:
@@ -106,8 +106,8 @@ def _group_chunks(members: Iterable[str], groups: Mapping[str, str], seed: int) 
     together: dict[str, list[str]] = defaultdict(list)
     for image_id in members:
         together[groups.get(image_id, image_id)].append(image_id)
-    chunks = [sorted(ids, key=lambda image_id: _rank(seed, image_id)) for ids in together.values()]
-    return sorted(chunks, key=lambda chunk: _rank(seed, chunk[0]))
+    chunks = [sorted(ids, key=lambda image_id: rank(seed, image_id)) for ids in together.values()]
+    return sorted(chunks, key=lambda chunk: rank(seed, chunk[0]))
 
 
 def choose_reserved(

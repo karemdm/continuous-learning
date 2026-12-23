@@ -14,12 +14,12 @@ Ids are sequential in the project and never reused. The file is written atomical
 trash keeps its notes, deleting it for good removes them (``discard``, a removal listener).
 """
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 
 from continuous_learning.core.errors_data import NoteEmpty, NoteNotFound, NoteTooLong
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.data.media.side_files import SideFile, SideFormat
+from continuous_learning.data.media.side_files import SideFormat, SideStore
 from continuous_learning.projects.projects import Projects
 
 NOTES_FILE = "notes.json"
@@ -105,12 +105,11 @@ def note_text(text: str) -> str:
     return clean
 
 
-class ImageNotes:
+class ImageNotes(SideStore[NoteFile]):
     """The notes of the images of every project of a workspace; one small file per project."""
 
     def __init__(self, projects: Projects) -> None:
-        self.projects = projects
-        self._file = SideFile(projects, NOTE_FORMAT)
+        super().__init__(projects, NOTE_FORMAT)
 
     def notes(
         self,
@@ -214,15 +213,6 @@ class ImageNotes:
             found.notes[found.notes.index(note)] = changed
             self._file.save(project_id, found)
             return changed
-
-    def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
-        """Forget the notes of images deleted for good (the image store calls it as a removal listener).
-
-        Args:
-            project_id: the project id.
-            image_ids: the ids; ids without notes are ignored.
-        """
-        self._file.discard(project_id, image_ids)
 
 
 def _parse(data: JsonObject) -> NoteFile:

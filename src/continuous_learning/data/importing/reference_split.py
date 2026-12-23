@@ -34,13 +34,12 @@ The draw is:
   choice. The seed is recorded in the result of the import.
 """
 
-import hashlib
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from continuous_learning.data.groups import NEAR_PREFIX
-from continuous_learning.labeling.classes.reserve import fill_whole
+from continuous_learning.labeling.classes.reserve import fill_whole, rank
 
 TEACH_SOME = "teach_some"  # N per class teach, the rest is kept to measure (the default)
 MEASURE_ALL = "measure_all"  # every label is kept to measure
@@ -50,7 +49,6 @@ DEFAULT_PER_CLASS = 10
 MEASURE_FLOOR = 10  # reference images per class below which a version is not measured (ml/measure)
 KEEP_TO_MEASURE = 13  # images per class kept to measure when the class can spare them: floor plus margin
 LEAST_EXAMPLES = 5  # the fewest examples per class the margin leaves
-SEED_BYTES = 4
 
 
 @dataclass(frozen=True)
@@ -85,31 +83,6 @@ def group_of(image_id: str, folder: str, near: Mapping[str, str] | None) -> str:
     return folder
 
 
-def default_seed(project_id: str) -> int:
-    """Give the seed of a project: the same for every import, so importing again keeps the choice.
-
-    Args:
-        project_id: the project id.
-
-    Returns:
-        A 32-bit number derived from the id.
-    """
-    return int.from_bytes(hashlib.sha256(project_id.encode("utf-8")).digest()[:SEED_BYTES], "big")
-
-
-def _rank(seed: int, text: str) -> str:
-    """Rank a text for a draw (a hash, so the order does not depend on the order of the files).
-
-    Args:
-        seed: the seed.
-        text: an image id or a group name.
-
-    Returns:
-        A hex digest to sort by.
-    """
-    return hashlib.sha256(f"{seed}:{text}".encode()).hexdigest()
-
-
 def _draw(items: list[Labelled], count: int, seed: int) -> list[str]:
     """Draw ``count`` images of one class: one chunk of each group in turn, near-duplicate groups whole.
 
@@ -125,8 +98,8 @@ def _draw(items: list[Labelled], count: int, seed: int) -> list[str]:
     for item in items:
         groups[item.group].append(item.image_id)
     queues: list[list[list[str]]] = []
-    for name, ids in sorted(groups.items(), key=lambda pair: _rank(seed, pair[0])):
-        ranked = sorted(ids, key=lambda image_id: _rank(seed, image_id))
+    for name, ids in sorted(groups.items(), key=lambda pair: rank(seed, pair[0])):
+        ranked = sorted(ids, key=lambda image_id: rank(seed, image_id))
         queues.append([ranked] if name.startswith(NEAR_PREFIX) else [[image_id] for image_id in ranked])
     depth = max((len(queue) for queue in queues), default=0)
     turns = [queue[step] for step in range(depth) for queue in queues if step < len(queue)]

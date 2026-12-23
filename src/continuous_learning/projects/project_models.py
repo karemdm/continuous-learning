@@ -2,8 +2,9 @@
 
 import re
 import unicodedata
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
+from typing import Protocol
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import (
@@ -67,6 +68,7 @@ ANOMALY = "anomaly"
 
 # One annotation type of polygons and masks, one object each; instance or semantic is the output of the model
 SEGMENTATION = "segmentation"
+OBJECT_ID_PREFIX = "o"  # the ids of the boxes, polygons and masks of a label: ``o1``, ``o2``, ...
 
 
 # The classes an anomaly type starts with: the reserved **Normal** (the images that look right; fixed name, it
@@ -162,7 +164,7 @@ class Project:
             The classes of the annotation type in display order (empty for an annotation type the project does
             not have).
         """
-        return tuple(item for item in self.classes if item.annotation_type == annotation_type)
+        return classes_of(self.classes, annotation_type)
 
 
 @dataclass(frozen=True)
@@ -192,6 +194,41 @@ class ProjectListing:
 
     projects: list[Project] = field(default_factory=list)
     damaged: list[DamagedProject] = field(default_factory=list)
+
+
+class Typed(Protocol):
+    """A class of a project or of a template: it belongs to one annotation type."""
+
+    @property
+    def annotation_type(self) -> str:
+        """The annotation type id."""
+        ...
+
+
+def classes_of[C: Typed](classes: Iterable[C], annotation_type: str) -> tuple[C, ...]:
+    """Give the classes of one annotation type.
+
+    Args:
+        classes: the classes of every type, each type's in display order.
+        annotation_type: the annotation type id.
+
+    Returns:
+        The classes of the annotation type in display order (empty for a type none of them has).
+    """
+    return tuple(item for item in classes if item.annotation_type == annotation_type)
+
+
+def next_object_id(taken: set[str]) -> str:
+    """Give the next free id of a box, polygon or mask of a label.
+
+    Args:
+        taken: the ids already used in the label.
+
+    Returns:
+        ``o<n>`` with ``n`` one more than the largest number taken.
+    """
+    numbers = [int(item[1:]) for item in taken if item.startswith(OBJECT_ID_PREFIX) and item[1:].isdigit()]
+    return f"{OBJECT_ID_PREFIX}{max(numbers, default=0) + 1}"
 
 
 def name_key(text: str) -> str:

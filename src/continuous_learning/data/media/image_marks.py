@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 from continuous_learning.core.errors_data import FlagNoteTooLong
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.data.media.side_files import SideFile, SideFormat
+from continuous_learning.data.media.side_files import SideFormat, SideStore
 from continuous_learning.projects.projects import Projects
 
 MARKS_FILE = "marks.json"
@@ -98,12 +98,11 @@ def current_checks(found: Mapping[str, Check], revisions: Mapping[str, int]) -> 
     return {image: check for image, check in found.items() if revisions.get(image) == check.rev}
 
 
-class ImageMarks:
+class ImageMarks(SideStore[MarkFile]):
     """The flags and checks of the images of every project of a workspace; one small file per project."""
 
     def __init__(self, projects: Projects) -> None:
-        self.projects = projects
-        self._file = SideFile(projects, MARK_FORMAT)
+        super().__init__(projects, MARK_FORMAT)
 
     def flags(self, project_id: str) -> dict[str, Flag]:
         """Give the flag of each flagged image.
@@ -221,15 +220,6 @@ class ImageMarks:
             if removed:
                 self._file.save(project_id, found)
             return removed
-
-    def discard(self, project_id: str, image_ids: Iterable[str]) -> None:
-        """Forget the marks of images deleted for good (the image store calls it as a removal listener).
-
-        Args:
-            project_id: the project id.
-            image_ids: the ids; ids without marks are ignored.
-        """
-        self._file.discard(project_id, image_ids)
 
 
 def _note_of(flags: Mapping[str, Flag], image: str) -> str | None:
