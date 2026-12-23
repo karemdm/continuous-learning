@@ -30,7 +30,8 @@ from continuous_learning.archive.manifest import CHUNK, PROJECT_PREFIX, Counter
 from continuous_learning.archive.media import IMAGES_PREFIX, MASKS_PREFIX, read_records
 from continuous_learning.archive.reader import ArchiveManifest, open_zip, safe_name, verify
 from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
-from continuous_learning.core.errors_archive import ArchiveDamaged
+from continuous_learning.core.disk_space import require_free_space
+from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid
 from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.scheduler import JOB_COUNTER
 from continuous_learning.core.storage import JsonObject, utc_now, write_bytes
@@ -44,6 +45,9 @@ from continuous_learning.projects.projects import Projects
 BUSY_REASON = "import_project"
 NAME_TRIES = 20  # attempts to create the project when other requests keep taking the chosen name
 TEXT_SUFFIXES = (".json", ".jsonl")
+# Largest JSON file of the project read whole into memory: far above the index of a project of a million
+# images, while a small archive whose JSON inflates to many gigabytes is refused before it is read.
+TEXT_MAX = 1024**3
 
 # (done, total, phase) after each file
 Progress = Callable[[int, int, str], None]
@@ -341,14 +345,55 @@ class ArchiveImport:
         for done, member in enumerate(names, start=1):
             if cancelled():
                 return False
-            file_name = member.rsplit("/", 1)[1]
-            folder = store / MASKS_FOLDER if member.startswith(MASKS_PREFIX) else store
-            target = folder / file_name[:2] / file_name
+            target = store_target(store, member)
             if not target.is_file():
                 copy_member(self.archive, member, target)
                 self.written.store_files.append(target)
             progress(done, len(names), "images")
         return True
+
+
+def store_target(store: Path, member: str) -> Path:
+    """Give where an image or a mask of the archive goes in the image store.
+
+    Args:
+        store: the image store.
+        member: its name in the archive (``images/<id><ext>`` or ``images/masks/<id><ext>``).
+
+    Returns:
+        ``<store>/<id[:2]>/<id><ext>``, or the same under ``masks/`` for a mask.
+    """
+    file_name = member.rsplit("/", 1)[1]
+    folder = store / MASKS_FOLDER if member.startswith(MASKS_PREFIX) else store
+    return folder / file_name[:2] / file_name
+
+
+def check_room(path: Path, workspace_root: Path, manifest: ArchiveManifest) -> None:
+    """Refuse an archive whose files would not fit, before anything is written.
+
+    The sizes are those of the manifest, which ``verify`` compared with the archive: a small archive that
+    inflates to more than the disk holds, or to a JSON file too large to read into memory, is refused at
+    once instead of filling the disk or the memory halfway through.
+
+    Args:
+        path: the ``.zip``, for the error.
+        workspace_root: the root of the workspace.
+        manifest: the verified manifest.
+
+    Raises:
+        ArchiveInvalid: if a JSON file of the project is larger than ``TEXT_MAX``.
+        DiskSpaceLow: if the drive of the workspace cannot hold the files not in the store yet.
+    """
+    store = workspace_root / STORE_FOLDER
+    needed = 0
+    for name, entry in manifest.files.items():
+        if name.startswith(PROJECT_PREFIX):
+            if name.endswith(TEXT_SUFFIXES) and entry.size > TEXT_MAX:
+                raise ArchiveInvalid(str(path))
+            needed += entry.size
+        elif name.startswith(IMAGES_PREFIX) and not store_target(store, name).is_file():
+            needed += entry.size
+    require_free_space(workspace_root, needed)
 
 
 def missing_weights(project_dir: Path) -> int:
@@ -429,15 +474,17 @@ def import_archive(
 
     Raises:
         FileNotFound: if there is no such file.
-        ArchiveInvalid: if it is not a project archive.
+        ArchiveInvalid: if it is not a project archive, or a JSON file of it is larger than ``TEXT_MAX``.
         ArchiveNewerFormat: if its format is newer than this version reads.
         ArchiveDamaged: if a file does not match the manifest.
+        DiskSpaceLow: if the drive of the workspace cannot hold the files of the archive.
         TypeNotAvailable: if the project has an annotation type this version does not have.
         AppError: if the imported project cannot be read back (nothing is kept).
     """
     manifest = verify(path, lambda done, total: progress(done, total, "check"), cancelled)
     if manifest is None:
         return None
+    check_room(path, projects.workspace.root, manifest)
     with open_zip(path) as archive:
         job = ArchiveImport(projects, archive, manifest)
         project_id, name = create_project(projects, manifest)
