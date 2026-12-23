@@ -7,16 +7,18 @@ from continuous_learning.archive import importer
 from continuous_learning.archive.importer import (
     NAME_TRIES,
     ArchiveImport,
+    check_room,
     create_project,
     free_name,
     import_archive,
     missing_images,
     missing_weights,
 )
-from continuous_learning.archive.reader import ArchiveManifest
+from continuous_learning.archive.reader import ArchiveManifest, read_manifest
 from continuous_learning.archive.writer import ArchiveOptions, write_archive
-from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveNewerFormat
-from continuous_learning.core.errors_projects import NameTaken
+from continuous_learning.core import disk_space
+from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid, ArchiveNewerFormat
+from continuous_learning.core.errors_projects import DiskSpaceLow, NameTaken
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects.image_records import Candidate
@@ -140,6 +142,38 @@ def test_a_refused_archive_changes_nothing(kit, tmp_path):
         with pytest.raises(ArchiveDamaged):
             import_archive(projects, tmp_path / "bad.zip", no_progress, never)
         assert projects.list_projects() == [] and store_files(workspace.root) == []
+
+
+def free_space(monkeypatch, free):
+    usage = lambda _: type("Usage", (), {"free": free})  # noqa: E731
+    monkeypatch.setattr(disk_space.shutil, "disk_usage", usage)
+
+
+def test_an_archive_larger_than_the_free_space_is_refused_before_it_writes(kit, tmp_path, monkeypatch):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(images=True))
+    free_space(monkeypatch, disk_space.MIN_FREE_BYTES + 10)
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        with pytest.raises(DiskSpaceLow):
+            import_archive(projects, tmp_path / "a.zip", no_progress, never)
+        assert projects.list_projects() == [] and store_files(workspace.root) == []
+
+
+def test_images_already_in_the_store_need_no_room(kit, tmp_path, monkeypatch):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(images=True))
+    manifest = read_manifest(tmp_path / "a.zip")
+    project = sum(entry.size for name, entry in manifest.files.items() if name.startswith("project/"))
+    free_space(monkeypatch, disk_space.MIN_FREE_BYTES + project)
+    check_room(tmp_path / "a.zip", kit.scheduler.workspace.root, manifest)  # the images are in this store
+    with pytest.raises(DiskSpaceLow):
+        check_room(tmp_path / "a.zip", tmp_path / "empty", manifest)
+
+
+def test_a_json_file_too_large_to_read_is_refused(kit, tmp_path, monkeypatch):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    monkeypatch.setattr(importer, "TEXT_MAX", 10)
+    with pytest.raises(ArchiveInvalid):
+        check_room(tmp_path / "a.zip", tmp_path / "empty", read_manifest(tmp_path / "a.zip"))
 
 
 def tamper_images(project_dir):
