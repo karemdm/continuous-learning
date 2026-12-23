@@ -88,8 +88,9 @@ def test_the_storage_report_names_the_folders_and_counts_their_files(client):
     assert set(data) == {"busy", "weights", "embeddings", "caches", "files", "paths"}
     assert set(data["files"]) == set(data["caches"])
     assert set(data["caches"]) == {"pip", "hub", "embeddings", "thumbs", "runs", "trash"}
-    assert set(data["paths"]) == {"weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"}
+    assert set(data["paths"]) == {"home", "weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"}
     root = str(client.app.state.workspace.root.resolve())
+    assert data["paths"]["home"] == [root]
     assert all(path.startswith(root) for paths in data["paths"].values() for path in paths)
 
 
