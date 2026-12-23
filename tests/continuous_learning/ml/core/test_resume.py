@@ -4,6 +4,7 @@ import os
 import shutil
 import sys
 import time
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,13 +19,19 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.core.resume import clean_interrupted, drop_finished_run, drop_run
+from continuous_learning.ml.core.resume import (
+    clean_interrupted,
+    close_ended_run,
+    drop_finished_run,
+    drop_run,
+    settle_all_runs,
+)
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation import segment
 from continuous_learning.ml.versions.models import numbers, read_card, reserve_number, version_dir, write_card
-from continuous_learning.ml.versions.versions import list_runs, read_answers, write_current
+from continuous_learning.ml.versions.versions import RunLog, list_runs, read_answers, write_current
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
@@ -265,3 +272,28 @@ def test_at_start_what_the_jobs_that_do_not_resume_left_is_removed_and_a_version
         assert sorted(path.name for path in (workspace.root / "runs").iterdir()) == ["j0002"]
         assert numbers(project_dir) == [2, 3] and len(removed) == 7
         assert read_card(project_dir, 3)["number"] == 3
+
+
+def test_at_start_the_runs_left_running_by_a_job_that_does_not_resume_end_and_a_resumed_one_stays(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        project_dir = projects.path_of(projects.create("Parts", types=[SEGMENTATION]).id)
+        for number in (1, 2):
+            RunLog(project_dir, f"j{number:04d}", {"type": SEGMENTATION, "state": "running"}).write()
+        stopped = replace(job_in("failed", 1, "interrupted"), finished="2026-01-01T01:00:00+00:00")
+        assert settle_all_runs(projects, [stopped, job_in("queued", 2)]) == 1
+        runs = {run["job"]: (run["state"], run.get("finished")) for run in list_runs(project_dir)}
+        assert runs["j0001"] == ("failed", "2026-01-01T01:00:00+00:00") and runs["j0002"][0] == "running"
+
+
+def test_a_job_that_ended_without_writing_the_end_of_its_run_gets_it(tmp_path):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        projects = Projects(workspace)
+        project_dir = projects.path_of(projects.create("Parts", types=[SEGMENTATION]).id)
+        RunLog(project_dir, "j0001", {"type": SEGMENTATION, "state": "running"}).write()
+        close_ended_run(projects, job_in("failed", 1, "unknown"))
+        close_ended_run(projects, replace(job_in("failed", 2), project=None))  # a job of no project
+        assert (list_runs(project_dir)[0]["state"], list_runs(project_dir)[0]["error"]) == (
+            "failed",
+            "unknown",
+        )

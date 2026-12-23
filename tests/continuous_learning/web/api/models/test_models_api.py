@@ -8,7 +8,7 @@ from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.versions.models import write_card
-from continuous_learning.ml.versions.versions import write_run
+from continuous_learning.ml.versions.versions import run_path, settle_runs, write_run
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import ANOMALY
 
@@ -446,6 +446,9 @@ def test_a_version_and_its_run_show_the_warnings_kept_and_an_old_card_reads_with
     assert listed[2]["warned"] == warned and listed[1]["warned"] == [] and listed[1]["params_used"] == {}
     one = client.get(f"{base}/runs/j2").json()
     assert one["warned"] == warned and one["params_used"] == {"batch_size": 2}
+    assert "j1" not in {row["job"] for row in client.get(f"{base}/runs").json()["runs"]}
+    assert not run_path(project_dir, "j1").exists()  # reading the runs never writes
+    settle_runs(project_dir, (), "2026-12-01T00:00:00+00:00")  # what the start of the app does
     rows = {row["job"]: row for row in client.get(f"{base}/runs").json()["runs"]}
     assert rows["j2"]["params_used"] == {"batch_size": 2} and rows["j1"]["warned"] == []  # j1 rebuilt
 

@@ -29,7 +29,7 @@ the step running.
 """
 
 import re
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Collection, Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -491,9 +491,10 @@ def reconcile_runs(
     active: Collection[str],
     finished: str,
     ends: Mapping[str, str] | None = None,
-    still_active: Callable[[str], bool] | None = None,
 ) -> int:
     """Mark as failed the runs still ``running`` whose job is no longer running (the app closed meanwhile).
+
+    The caller holds the project lock, or no job runs yet (the start of the app).
 
     Args:
         project_dir: the project folder.
@@ -501,8 +502,6 @@ def reconcile_runs(
         active: the ids of the jobs queued or running now (a job that resumes after a restart is queued).
         finished: the time written as the end of a run whose job is not in ``ends``.
         ends: job id to the time its job ended (an interrupted job: the last time it was written).
-        still_active: asked again, after the runs are read, about a job not in ``active`` (one submitted
-            since ``active`` was read has written its run by now); None asks nothing.
 
     Returns:
         How many runs were rewritten.
@@ -510,15 +509,71 @@ def reconcile_runs(
     stale = [
         run
         for run in list_runs(project_dir, annotation_type)
-        if run.get("state") == RUNNING
-        and str(run.get("job")) not in active
-        and not (still_active is not None and still_active(str(run.get("job"))))
+        if run.get("state") == RUNNING and str(run.get("job")) not in active
     ]
     for run in stale:
         job = str(run["job"])
         end = (ends or {}).get(job, finished)
         write_run(project_dir, job, {**run, "state": FAILED, "error": INTERRUPTED, "finished": end})
     return len(stale)
+
+
+def settle_runs(
+    project_dir: Path, active: Collection[str], finished: str, ends: Mapping[str, str] | None = None
+) -> int:
+    """Bring the runs of every type of a project up to date, so that reading them never writes.
+
+    Every version gets its run (``rebuild_runs``) and a run left ``running`` by a job that no longer runs is
+    marked interrupted (``reconcile_runs``). Called when the app starts, before any job runs, and when a
+    project is imported.
+
+    Args:
+        project_dir: the project folder.
+        active: the ids of the jobs queued or running now.
+        finished: the time written as the end of a run whose job is not in ``ends``.
+        ends: job id to the time its job ended.
+
+    Returns:
+        How many logs were written.
+    """
+    types = {str(card.get("type")) for card in list_cards(project_dir) if card.get("type")}
+    types |= {str(run.get("type")) for run in list_runs(project_dir) if run.get("type")}
+    written = 0
+    for annotation_type in sorted(types):
+        written += rebuild_runs(project_dir, annotation_type, active)
+        written += reconcile_runs(project_dir, annotation_type, active, finished, ends)
+    return written
+
+
+def close_run(project_dir: Path, job_id: str, state: str, error: str | None, finished: str) -> bool:
+    """End the run of a job that ended without writing its end (it stopped on an unexpected error).
+
+    Args:
+        project_dir: the project folder.
+        job_id: the job that ended.
+        state: the state of the job (``cancelled`` stays, any other becomes ``failed``).
+        error: the code of the error of the job, or None (``interrupted`` is written).
+        finished: when the job ended.
+
+    Returns:
+        True if the run was still ``running`` and was rewritten.
+    """
+    path = run_path(project_dir, job_id)
+    if not path.is_file():
+        return False
+    try:
+        run = read_json(path, FORMAT_VERSION)
+    except DamagedFile:
+        return False
+    if run.get("state") != RUNNING:
+        return False
+    if state == CANCELLED:
+        write_run(project_dir, job_id, {**run, "state": CANCELLED, "finished": finished})
+    else:
+        write_run(
+            project_dir, job_id, {**run, "state": FAILED, "error": error or INTERRUPTED, "finished": finished}
+        )
+    return True
 
 
 def best_of(history: list[JsonObject]) -> float | None:

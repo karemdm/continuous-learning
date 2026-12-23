@@ -1116,9 +1116,10 @@ resumes after a restart (5.1) asks for the same images and keeps the files it ha
 **Runs** (`models/runs/<job>.json`, `ml/versions/versions.py`): every learning of a type writes its log from the start through
 `RunLog`, a learning from examples (`kind: memory`) and a training (`kind: finetune`, with its history per epoch):
 `seq` (per type, from 1, never reused), `origin` (`train`, or `rebuilt` for a version made before runs were kept,
-whose run is rebuilt from its card on the first `GET .../runs`, key `m<N>` when the card has no job), `state`, `step`,
-`support`, `error` and `model`. A run left `running` by a closed app becomes `failed` with `interrupted`, its
-`finished` being the last time its job was written; a run whose job resumes (5.1) stays `running`: the job keeps its id,
+whose run is rebuilt from its card when the app starts or the project is imported, key `m<N>` when the card has no
+job), `state`, `step`, `support`, `error` and `model`. A run left `running` by a closed app becomes `failed` with
+`interrupted` when the app starts, its `finished` being the last time its job was written, and a run whose job ended
+without writing its end gets the state and error of the job (`close_ended_run`); `GET .../runs` only reads; a run whose job resumes (5.1) stays `running`: the job keeps its id,
 so it writes the same log, keeps its `seq` and replaces the epochs it logs again. The measure, the
 suggestions and the warnings (`warned`, `params_used`, 4.2) of a run are read from the card of its version, never copied.
 `GET .../runs?limit=&before=` pages by `seq` (`{runs, total, next}`), `GET .../runs/{job}` gives one run with its
@@ -1347,6 +1348,7 @@ with that code.
 - **Cleanup at start** (`clean_interrupted`, before any job runs): every folder of `runs/` that no job going back
   to the queue owns, and the version folders without a card whose job does not resume (4.1). A
   version with a card is never removed; when a folder does not say which job made it and holds files, it stays.
+  Then `settle_all_runs` brings the run logs of every project up to date (Runs, above).
 
 Jobs will carry a `group` (the user action) and `label_key`, so the UI shows **one row per user action**, not
 per internal job. ETA is computed by the server when a job is read (`eta_seconds`: only after 5 s and 5% of the

@@ -10,7 +10,8 @@ project folder and the images it added to the store), so a refused archive chang
    the new project id, run logs are renamed after their new job. Version, run and snapshot numbers and the
    retired numbers are kept.
 4. The images and masks of ``images/`` go into the image store when it does not hold them yet.
-5. ``project.json`` is written last, and the project is read back the way the app reads it.
+5. ``project.json`` is written last, the project is read back the way the app reads it and its run logs are
+   brought up to date (a version of an older archive gets its run, a run left ``running`` ends).
 
 The report says what was restored (the counts of the manifest, measured again on what was written) and what
 was not: the images neither in the archive nor in the store, the versions without the files of their model,
@@ -32,9 +33,10 @@ from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
 from continuous_learning.core.errors_archive import ArchiveDamaged
 from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.scheduler import JOB_COUNTER
-from continuous_learning.core.storage import JsonObject, write_bytes
+from continuous_learning.core.storage import JsonObject, utc_now, write_bytes
 from continuous_learning.data.media.image_trash_file import TRASH_FILE
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
+from continuous_learning.ml.versions.versions import settle_runs
 from continuous_learning.projects.image_records import IMAGES_FILE, MASKS_FOLDER, STORE_FOLDER, ImageRecord
 from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE, name_key
 from continuous_learning.projects.projects import Projects
@@ -449,6 +451,7 @@ def import_archive(
             projects.forget(project_id)  # project.json was written over the one ``create`` wrote
             if finished:
                 projects.get(project_id)  # read back as the app reads it
+                settle_runs(job.written.project_dir, (), utc_now())  # an older archive may lack runs
                 report = report_of(job, project_id, name)
         except BaseException:
             job.written.undo()

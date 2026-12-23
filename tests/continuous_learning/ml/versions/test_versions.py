@@ -9,6 +9,7 @@ from continuous_learning.ml.versions.versions import (
     RunLog,
     best_of,
     clear_deleted_runs,
+    close_run,
     current_path,
     list_runs,
     next_seq,
@@ -22,6 +23,7 @@ from continuous_learning.ml.versions.versions import (
     run_path,
     run_summary,
     runs_page,
+    settle_runs,
     started_before,
     suggesting_version,
     write_answers,
@@ -195,10 +197,33 @@ def test_a_run_left_running_when_the_app_closed_is_failed_once(tmp_path):
     assert reconcile_runs(tmp_path, "classification", {"j2"}, "later") == 0
 
 
-def test_a_run_whose_job_is_still_active_when_asked_again_stays_running(tmp_path):
+def test_settling_a_project_gives_every_type_its_runs_and_ends_the_runs_left_running(tmp_path):
+    write_card(
+        tmp_path, reserve_number(tmp_path), {"type": "detection", "created": "2026-11-01T10:00:00+00:00"}
+    )
+    RunLog(tmp_path, "j2", {"type": "classification", "state": "running"}).write()
     RunLog(tmp_path, "j3", {"type": "classification", "state": "running"}).write()
-    assert reconcile_runs(tmp_path, "classification", set(), "now", None, "j3".__eq__) == 0
-    assert list_runs(tmp_path, "classification")[0]["state"] == "running"
+    assert settle_runs(tmp_path, {"j3"}, "2026-12-01T00:00:00+00:00") == 2
+    states = {run["job"]: run["state"] for run in list_runs(tmp_path)}
+    assert states == {"m1": "done", "j2": "failed", "j3": "running"}
+    assert settle_runs(tmp_path, {"j3"}, "later") == 0
+
+
+@pytest.mark.parametrize(
+    ("state", "error", "expected"),
+    [
+        ("failed", "unknown", ("failed", "unknown")),
+        ("done", None, ("failed", "interrupted")),
+        ("cancelled", None, ("cancelled", None)),
+    ],
+)
+def test_a_run_whose_job_ended_without_writing_its_end_is_closed_once(tmp_path, state, error, expected):
+    RunLog(tmp_path, "j1", {"type": "classification", "state": "running"}).write()
+    assert close_run(tmp_path, "j1", state, error, "2026-12-01T00:00:00+00:00")
+    run = list_runs(tmp_path)[0]
+    assert (run["state"], run.get("error"), run["finished"]) == (*expected, "2026-12-01T00:00:00+00:00")
+    assert not close_run(tmp_path, "j1", state, error, "later")
+    assert not close_run(tmp_path, "j9", state, error, "later")  # a job without a run
 
 
 def test_an_interrupted_run_ends_when_its_job_was_last_written_not_when_it_is_read(tmp_path):
