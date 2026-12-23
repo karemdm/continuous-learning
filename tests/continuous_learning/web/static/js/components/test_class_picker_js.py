@@ -234,6 +234,7 @@ def test_a_class_row_toggles_not_here_and_shows_the_mark_without_picking_the_cla
     css = read_label_css()
     assert ".picker-option.is-absent > :not(.picker-absent) { opacity: 0.6; }" in css
     assert '.picker-absent:focus-visible, .picker-absent[aria-pressed="true"] { opacity: 1; }' in css
+    assert '.picker-absent:not([aria-pressed="true"]) { inline-size: 0; min-inline-size: 0;' in css
 
 
 @needs_node
