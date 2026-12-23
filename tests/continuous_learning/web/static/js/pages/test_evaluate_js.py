@@ -182,21 +182,40 @@ def test_a_version_short_only_by_near_duplicates_asks_to_keep_more_images_and_no
         assert "{classes}" in texts(language)["ui.evaluate.next.reserve_near"]
 
 
-@needs_node
-def test_a_headline_withheld_for_a_class_without_boxes_names_that_class_and_not_a_missing_number():
-    found = run("""
+HELD = """
     const held = { ...card(1), measure: { status: "not_enough_data", n: 8, floor: 10,
       classes: [{ class: "c1", n: 0, enough: false }, { class: "c2", n: 30, enough: true }] } };
     serve({ models: [held], suggesting: 1, total: 8 });
+    TYPE_SETUP
     const root = make();
     mod.showEvaluate(root, () => {});
     await settle();
-    const next = root.querySelector(".evaluate-next-host").textContent;
-    return next.includes("ui.evaluate.next.reserve_boxes");
-    """)
-    assert found is True
+    return root.querySelector(".evaluate-next-host").textContent;
+"""
+DETECTION = """
+    const D = "/api/projects/p1/types/detection";
+    reply("/api/projects/p1/types", { types: [{ id: "detection", classes: [{ id: "c1", name: "cat",
+      color: "#f00" }] }] });
+    reply("/api/families", { families: [{ ...FAMILY, functionality: "detection" }] });
+    for (const path of ["/models", "/models/current", "/labels/summary"]) {
+      answers[D + path] = answers[BASE + path];
+    }
+"""
+
+
+@needs_node
+def test_a_headline_withheld_for_a_class_without_boxes_names_that_class_and_not_a_missing_number():
+    found = run(HELD.replace("TYPE_SETUP", DETECTION))
+    assert "ui.evaluate.next.reserve_boxes" in found
     for language in ("pt", "en"):
         assert "{classes}" in texts(language)["ui.evaluate.next.reserve_boxes"]
+
+
+@needs_node
+def test_a_class_short_of_images_to_measure_in_a_classification_project_does_not_speak_of_boxes():
+    found = run(HELD.replace("TYPE_SETUP", ""))
+    assert "ui.evaluate.next.reserve_boxes" not in found
+    assert "ui.evaluate.next.reserve" in found
 
 
 @needs_node

@@ -114,13 +114,14 @@ function lackingClasses(measure) {
  * Pick the sentence of the step that asks for more images kept to measure.
  * @param {Object|undefined} measure - the measure of the version shown.
  * @param {string[]} short - the classes below the floor once the near-duplicates of an example are left out.
+ * @param {string} type - the annotation type (only the types of objects count reference boxes).
  * @returns {string} the i18n key.
  */
-function reserveKey(measure, short) {
+function reserveKey(measure, short, type) {
   if (allLeftOut(measure)) {
     return "ui.evaluate.next.reserve_other";
   }
-  if (short.length === 0 && lackingClasses(measure).length > 0) {
+  if (isObjectType(type) && short.length === 0 && lackingClasses(measure).length > 0) {
     return "ui.evaluate.next.reserve_boxes";
   }
   return short.length > 0 ? "ui.evaluate.next.reserve_near" : "ui.evaluate.next.reserve";
@@ -163,7 +164,7 @@ function drawNext(project, card, suggesting, cards, kept) {
   // the sentence, the address and the button of each step
   const target = {
     learn_again: ["ui.evaluate.next.learn_again", modelsHref(project.id, "train"), "ui.evaluate.next.open_train"],
-    reserve: [reserveKey(card.measure, short), reserveHref(), "ui.evaluate.next.open_data"],
+    reserve: [reserveKey(card.measure, short, project.type), reserveHref(), "ui.evaluate.next.open_data"],
     missed: ["ui.evaluate.next.missed", projectHref(project.id, "label"), "ui.next.open_label"],
     current: ["ui.evaluate.next.current", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
     label: ["ui.evaluate.next.label", projectHref(project.id, "label"), "ui.next.open_label"],
