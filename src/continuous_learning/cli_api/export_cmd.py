@@ -1,6 +1,7 @@
 """``continuous-learning export``: write a project, its training set or a version (ONNX) to a new folder."""
 
 import argparse
+import sys
 from pathlib import Path
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
@@ -8,6 +9,9 @@ from continuous_learning.cli_api.results_cmd import export_results, results_text
 from continuous_learning.cli_api.runner import project_options, run_command
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.data.export.held_back import LEFT_OUT_KEY
+
+# the options only one kind of export reads: the name of each in the parsed options, then of the one it needs
+NEEDS_ANOTHER = (("task", "results"), ("tag", "results"), ("output", "training_set"))
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -175,6 +179,21 @@ def export_text(job: object) -> str:
     return f"{line}\n{left_out} labeled images kept to measure were left out; --reference exports them too."
 
 
+def option_without_its_export(args: argparse.Namespace) -> str | None:
+    """Find an option that the kind of export asked does not read, so it is not dropped without a word.
+
+    Args:
+        args: the parsed options.
+
+    Returns:
+        What to tell the person (for example ``--task needs --results``), or None when every option is read.
+    """
+    for name, needs in NEEDS_ANOTHER:
+        if getattr(args, name) is not None and not getattr(args, needs):
+            return f"--{name.replace('_', '-')} needs --{needs.replace('_', '-')}"
+    return None
+
+
 def run(args: argparse.Namespace) -> int:
     """Run ``export``.
 
@@ -182,6 +201,10 @@ def run(args: argparse.Namespace) -> int:
         args: the parsed options.
 
     Returns:
-        The exit code.
+        The exit code; 2, as for a wrong option, when an option needs another one that was not given.
     """
+    misplaced = option_without_its_export(args)
+    if misplaced:
+        print(f"continuous-learning export: error: {misplaced}", file=sys.stderr)
+        return 2
     return run_command(args, export_project, export_text)
