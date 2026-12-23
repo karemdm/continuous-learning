@@ -121,6 +121,11 @@ def test_a_group_with_one_side_only_says_so_instead_of_the_floor_per_side():
         MODULE,
         "noteKey",
         "[noteKey({status: 'not_enough_data', one_side: true}, 'auroc'),"
-        " noteKey({status: 'not_enough_data', one_side: false}, 'auroc')]",
+        " noteKey({status: 'not_enough_data', one_side: false}, 'auroc'),"
+        " noteKey({status: 'measured', vs_normal: true}, 'auroc')]",
     )
-    assert found == ["ui.evaluate.groups.one_side", "ui.evaluate.groups.short_side"]
+    assert found == [
+        "ui.evaluate.groups.one_side",
+        "ui.evaluate.groups.short_side",
+        "ui.evaluate.groups.vs_normal",
+    ]

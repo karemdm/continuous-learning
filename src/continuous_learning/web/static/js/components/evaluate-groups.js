@@ -79,7 +79,7 @@ export function cutsText(sizes) {
 /**
  * Choose the note of a row: why it has no number (the group, or the whole measure, below its floor), or that it is
  * much worse than the rest.
- * @param {Object} row - a group (`status`, `reason`, `much_worse`, `one_side`).
+ * @param {Object} row - a group (`status`, `reason`, `much_worse`, `one_side`, `vs_normal`).
  * @param {string} metric - the metric of the answer (`auroc` has a floor per side, the others per class).
  * @returns {string|null} the key of the note, or null for a plain row.
  */
@@ -89,14 +89,17 @@ export function noteKey(row, metric) {
   }
   if (row.status === "not_enough_data") {
     if (row.one_side) {
-      return "ui.evaluate.groups.one_side";  // no size would give this group an AUROC
+      return "ui.evaluate.groups.one_side";  // no defect image to rank in this group
     }
     return metric === "auroc" ? "ui.evaluate.groups.short_side" : "ui.evaluate.groups.short";
   }
   if (row.status === "none") {
     return "ui.evaluate.groups.nothing";
   }
-  return row.much_worse ? "ui.evaluate.groups.much_worse" : null;
+  if (row.much_worse) {
+    return "ui.evaluate.groups.much_worse";
+  }
+  return row.vs_normal ? "ui.evaluate.groups.vs_normal" : null;
 }
 
 /**
