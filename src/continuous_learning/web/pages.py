@@ -15,7 +15,6 @@ from typing import Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.responses import Response
 from starlette.types import Scope
@@ -24,6 +23,7 @@ from continuous_learning import __version__
 from continuous_learning.core.errors import LANGUAGES, texts
 from continuous_learning.paths import WEB_DIR
 from continuous_learning.web.errors import request_language
+from continuous_learning.web.static_cache import CachedFiles
 
 STATIC_DIR = WEB_DIR / "static"
 VERSIONED_PREFIX = "/static/v"
@@ -78,7 +78,7 @@ def current_build() -> str:
     return static_build()
 
 
-class RevalidatedStaticFiles(StaticFiles):
+class RevalidatedStaticFiles(CachedFiles):
     """Static files at their plain address, which the browser must check again before using a copy it kept.
 
     ``no-cache`` keeps the copies but makes the browser ask first; an unchanged file costs a 304 answer (the
@@ -94,7 +94,7 @@ class RevalidatedStaticFiles(StaticFiles):
             scope: the ASGI scope of the request.
 
         Returns:
-            The response of :class:`StaticFiles` with the cache header added.
+            The response of :class:`CachedFiles` with the cache header added.
         """
         response = await super().get_response(path, scope)
         versioned = b"v=" in scope.get("query_string", b"")
@@ -102,7 +102,7 @@ class RevalidatedStaticFiles(StaticFiles):
         return response
 
 
-class VersionedStaticFiles(StaticFiles):
+class VersionedStaticFiles(CachedFiles):
     """Static files under ``/static/v/<build>/``: the modules of the page, kept by the browser for a year.
 
     The modules import each other by relative addresses, so once the page loads ``main.js`` from
@@ -130,7 +130,7 @@ class VersionedStaticFiles(StaticFiles):
             scope: the ASGI scope of the request.
 
         Returns:
-            The response of :class:`StaticFiles` with the cache header added.
+            The response of :class:`CachedFiles` with the cache header added.
         """
         response = await super().get_response(path, scope)
         if response.status_code == HTTP_OK:
