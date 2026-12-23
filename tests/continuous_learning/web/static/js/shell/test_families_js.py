@@ -1,4 +1,12 @@
-from tests.continuous_learning.web.page_helpers import NETWORKS, needs_node, node_json
+import json
+import re
+from pathlib import Path
+
+from tests.continuous_learning.web.page_helpers import NETWORKS, STATIC_DIR, needs_node, node_json
+
+import continuous_learning
+
+PACKAGE = Path(continuous_learning.__file__).parent
 
 
 @needs_node
@@ -243,3 +251,17 @@ def test_a_parameter_is_in_use_only_when_every_value_it_needs_is_chosen():
         " paramInUse({}, {})]"
     )
     assert node_json(("shell", "families.js"), "paramInUse", expression) == [False, True, True]
+
+
+def test_every_english_licence_phrase_is_in_the_catalogue_and_has_a_text_in_both_languages():
+    source = (STATIC_DIR / "js" / "shell" / "families.js").read_text(encoding="utf-8")
+    phrases = dict(re.findall(r'\["([^"]+)", "(\w+)"\],', source))
+    texts = {
+        lang: json.loads((PACKAGE / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        for lang in ("en", "pt")
+    }
+    for phrase, key in phrases.items():
+        assert texts["en"][f"ui.models.licence.text.{key}"] == phrase
+        assert texts["pt"][f"ui.models.licence.text.{key}"] != phrase
+    manifests = " ".join(path.read_text(encoding="utf-8") for path in (PACKAGE / "ml").rglob("*.json"))
+    assert [phrase for phrase in phrases if phrase not in manifests] == []

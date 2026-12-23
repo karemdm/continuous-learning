@@ -265,14 +265,32 @@ export function unavailableReason(family, state) {
   return { key: "few_examples", params: { per_class: needed, ready: classesWith(state.per_class, needed) } };
 }
 
+/** The English phrases of the manifests, longest first, with the key of their text (`ui.models.licence.text.<key>`). */
+const LICENCE_PHRASES = [
+  ["ImageNet terms of access (non-commercial research and educational use)", "imagenet_terms"],
+  ["research and other non-commercial use only", "research_only"],
+  ["research and other non-commercial use", "research"],
+  ["not stated by torchvision", "not_stated"],
+  ["penalty images:", "penalty_images"],
+  ["MIT / commercial", "mit_commercial"],
+];
+const LICENCE_ESCAPED = LICENCE_PHRASES.map(([phrase]) => phrase.replace(/[.*+?^$()|[\]/\\]/g, "\\$&"));
+const LICENCE_PATTERN = new RegExp(`${LICENCE_ESCAPED.join("|")}|[\\w.]+-license\\b`, "g");
+
 /**
- * Write a licence as a person reads it: the id of a manifest such as "dinov3-license" becomes "DINOv3 License" (the
- * texts `ui.models.licence.name.<id>`); a name that is already readable ("Apache-2.0") stays as it is.
+ * Write a licence as a person reads it, in the language of the interface: the id of a manifest such as
+ * "dinov3-license" becomes "DINOv3 License" (the texts `ui.models.licence.name.<id>`), and the English phrases of a
+ * manifest ("not stated by torchvision") become their texts `ui.models.licence.text.<key>`; a name that is already
+ * readable ("Apache-2.0") stays as it is.
  * @param {string|null|undefined} text - a licence, or a list of them, as the manifest or the server says it.
- * @returns {string} the same text with each raw id replaced by its readable name.
+ * @returns {string} the same text with each raw id or phrase replaced by its readable text.
  */
 export function licenceName(text) {
-  return String(text ?? "").replace(/[\w.]+-license\b/g, (id) => (hasText(`ui.models.licence.name.${id}`) ? t(`ui.models.licence.name.${id}`) : id));
+  return String(text ?? "").replace(LICENCE_PATTERN, (found) => {
+    const key = LICENCE_PHRASES.find(([phrase]) => phrase === found)?.[1];
+    const textKey = key ? `ui.models.licence.text.${key}` : `ui.models.licence.name.${found}`;
+    return hasText(textKey) ? t(textKey) : found;
+  });
 }
 
 /**
