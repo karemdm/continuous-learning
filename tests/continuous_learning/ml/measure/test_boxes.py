@@ -316,6 +316,16 @@ def test_the_precision_recall_curve_is_an_envelope_from_zero_to_full_recall():
     assert precision_recall_curve(match_dataset(images), np.zeros(len(images), dtype=bool)) is None
 
 
+def test_the_curve_reads_the_precision_at_the_exact_recall_points():
+    boxes = [[10.0 * number, 0.0, 5.0, 5.0] for number in range(101)]
+    hits = [Detection("a", boxes[number], 1.0 - number / 1000) for number in range(35)]
+    extra = [Detection("a", boxes[100], 0.6)]  # one false positive right after the 35th hit
+    rest = [Detection("a", boxes[number], 0.5 - number / 1000) for number in range(35, 100)]
+    image = ImageBoxes("i", [Reference("a", box) for box in boxes[:100]], hits + extra + rest)
+    curve = precision_recall_curve(match_dataset([image]), np.ones(1, dtype=bool))
+    assert curve is not None and curve["recall"][35] == 0.35 and curve["precision"][35] == 1.0
+
+
 def test_difficult_reference_boxes_are_left_out_and_counted():
     images = two_classes(found_a=10)
     hard = Reference("a", [200.0, 0.0, 20.0, 10.0], difficult=True)

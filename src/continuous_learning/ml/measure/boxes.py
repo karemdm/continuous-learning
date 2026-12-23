@@ -514,7 +514,7 @@ def precision_recall_curve(
     recall = true_positive / references
     precision = true_positive / np.maximum(np.cumsum(~ignored[order]), 1)
     envelope = np.maximum.accumulate(precision[::-1])[::-1] if len(order) else precision
-    grid = np.linspace(0.0, 1.0, points)
+    grid = np.arange(points) / (points - 1)  # not linspace: 0.35 must stay exactly 35/100
     spot = np.searchsorted(recall, grid, side="left")
     values = [float(envelope[index]) if index < len(envelope) else 0.0 for index in spot]
     return {"recall": [round(float(x), 4) for x in grid], "precision": [round(x, 4) for x in values]}
