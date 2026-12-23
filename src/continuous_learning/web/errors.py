@@ -192,6 +192,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "extra_install_failed": HTTPStatus.BAD_GATEWAY,
     "extra_install_offline": HTTPStatus.BAD_GATEWAY,
     "extra_install_git_missing": HTTPStatus.BAD_GATEWAY,
+    "extra_install_disk_full": HTTPStatus.INSUFFICIENT_STORAGE,
     "extra_install_timeout": HTTPStatus.BAD_GATEWAY,
     "ml_env_busy": HTTPStatus.CONFLICT,
     "ml_env_create_failed": HTTPStatus.BAD_GATEWAY,

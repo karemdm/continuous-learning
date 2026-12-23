@@ -43,6 +43,7 @@ PRIVATE_REASON_CODES: frozenset[str] = frozenset(
         "extra_install_failed",
         "extra_install_offline",
         "extra_install_git_missing",
+        "extra_install_disk_full",
         "extra_install_timeout",
     }
 )
@@ -300,6 +301,7 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "extra_install_failed",
         "extra_install_offline",
         "extra_install_git_missing",
+        "extra_install_disk_full",
         "extra_install_timeout",
         "ml_env_busy",
         "ml_env_create_failed",

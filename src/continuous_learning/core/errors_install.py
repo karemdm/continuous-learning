@@ -55,7 +55,8 @@ class ExtraInstallUnavailable(AppError):
 class ExtraInstallFailed(AppError):
     """Installing the extra failed; ``reason`` stays in the log (it can hold paths).
 
-    ``cause`` is the general kind of the failure when known (``offline``, ``git_missing``, ``timeout``); it
+    ``cause`` is the general kind of the failure when known (``offline``, ``git_missing``, ``disk_full``,
+    ``timeout``); it
     picks the code, so the text can say it without any detail. Empty is the generic failure.
     """
 
