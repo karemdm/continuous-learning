@@ -12,7 +12,7 @@ import { confirmOnEnter, openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { isBlankPath } from "../shell/field-rules.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
-import { localized } from "../shell/families.js";
+import { licenceName, localized } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { createPathPicker } from "./path-picker.js";
@@ -42,7 +42,7 @@ function checkField(id, label, help) {
  * @returns {HTMLElement} the list item.
  */
 function licenceItem(entry) {
-  const licences = entry.licences.length > 0 ? entry.licences.join(", ") : t("ui.archive.licence_unknown");
+  const licences = entry.licences.length > 0 ? entry.licences.map(licenceName).join(", ") : t("ui.archive.licence_unknown");
   const line = t("ui.archive.licence_line", { version: entry.version, family: localized(entry.name) || entry.family || "–", licences });
   return el("li", {}, el("span", { text: line }), entry.research_only ? el("span", { class: "badge badge-warn", text: t("ui.archive.research_only") }) : null);
 }

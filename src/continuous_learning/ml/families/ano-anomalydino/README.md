@@ -33,7 +33,7 @@ Parameters: `resolution` (224, 448 or 672), `foreground_mask` (`auto`, `on`, `of
 ## Sources and licence
 
 - Method: Damm et al., "AnomalyDINO: Boosting Patch-based Few-shot Anomaly Detection with DINOv2", WACV 2025,
-  <https://github.com/dammsimon/AnomalyDINO> (Apache-2.0).
+  <https://github.com/dammsi/AnomalyDINO> (Apache-2.0).
 - DINOv2: code and weights Apache-2.0, <https://github.com/facebookresearch/dinov2>.
 - This family: Apache-2.0.
 

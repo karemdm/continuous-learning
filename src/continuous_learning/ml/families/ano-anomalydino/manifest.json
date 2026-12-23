@@ -18,7 +18,7 @@
     "kind": "permissive",
     "gated": false,
     "research_only": false,
-    "source": "https://github.com/dammsimon/AnomalyDINO",
+    "source": "https://github.com/dammsi/AnomalyDINO",
     "verified": true
   },
   "devices": {"cuda": "good", "mps": "good", "cpu": "good"},

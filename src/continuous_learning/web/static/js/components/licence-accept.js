@@ -4,6 +4,7 @@
  * check box the person ticks before the download can start. Other licences add nothing.
  */
 import { el } from "../shell/dom.js";
+import { licenceName } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 
 const BOX_ID = "licence-accept";
@@ -47,7 +48,7 @@ export function licenceAcceptance(params) {
   const terms = el(
     "p",
     { class: "licence-terms" },
-    el("span", { text: t("ui.licence_accept.terms", { licence: params.licence ?? "" }) }),
+    el("span", { text: t("ui.licence_accept.terms", { licence: licenceName(params.licence ?? "") }) }),
     " ",
     el("a", { href: params.licence_url, target: "_blank", rel: "noopener noreferrer", text: t("ui.licence_accept.read") }),
   );
