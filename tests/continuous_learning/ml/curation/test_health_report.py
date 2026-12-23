@@ -1,7 +1,14 @@
+import os
 from types import SimpleNamespace
 
+from continuous_learning.ml.curation import health_report
 from continuous_learning.ml.curation.health import Thresholds, write_health
-from continuous_learning.ml.curation.health_report import build_health, health_flags, present_files
+from continuous_learning.ml.curation.health_report import (
+    build_health,
+    folder_files,
+    health_flags,
+    present_files,
+)
 
 GOOD = {
     "readable": True,
@@ -68,6 +75,19 @@ def test_present_files_lists_each_folder_once_and_skips_folders_and_missing_ones
     wanted = [tmp_path / "ab" / "ab1.jpg", tmp_path / "ab" / "ab2.jpg", tmp_path / "ab" / "ab3.jpg"]
     wanted.append(tmp_path / "cd" / "cd1.jpg")  # a folder that does not exist holds nothing
     assert present_files(str(path) for path in wanted) == {str(tmp_path / "ab" / "ab1.jpg")}
+
+
+def test_a_settled_folder_is_listed_once_until_a_file_comes_or_goes(tmp_path, monkeypatch):
+    (tmp_path / "a.jpg").write_bytes(b"x")
+    os.utime(tmp_path, ns=(0, 10**18))  # settled long ago
+    assert folder_files(str(tmp_path)) == {"a.jpg"}
+    monkeypatch.setattr(health_report.os, "scandir", None)  # a second listing would fail
+    assert folder_files(str(tmp_path)) == {"a.jpg"}
+    monkeypatch.undo()
+    (tmp_path / "a.jpg").unlink()  # the folder changes: listed again, and not kept while it is this recent
+    assert folder_files(str(tmp_path)) == frozenset()
+    (tmp_path / "b.jpg").write_bytes(b"x")
+    assert folder_files(str(tmp_path)) == {"b.jpg"}
 
 
 def test_the_scope_narrows_the_counts_and_tiles_while_the_chips_of_given_images_cover_any_task(tmp_path):
