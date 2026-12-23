@@ -9,7 +9,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN, ROLE_UNLABELED
-from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, FULL_ROW, SEPARATOR
+from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, SEPARATOR, SHAPED_ROW
 from continuous_learning.labeling.classes.review import is_pending
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.classes.summaries import (
@@ -169,12 +169,20 @@ def scanned_summary(labels, project_id, annotation_type):
 
 
 def strip_reference_classes(cache):
-    """Rewrite a saved index as an older version wrote it: no cell for the reference classes."""
+    """Rewrite a saved index as an older version wrote it: no cell for the reference classes and after it.
+
+    Returns:
+        The ids of the rows that lost cells.
+    """
     data = json.loads(cache.read_text(encoding="utf-8"))
+    stripped = set()
     for key, text in data["rows"].items():
         cells = text.split(SEPARATOR)
-        data["rows"][key] = SEPARATOR.join(cells[:-1] if len(cells) == FULL_ROW else cells)
+        if len(cells) >= SHAPED_ROW:
+            stripped.add(key)
+        data["rows"][key] = SEPARATOR.join(cells[: SHAPED_ROW - 1])
     cache.write_text(json.dumps(data), encoding="utf-8")
+    return stripped
 
 
 @pytest.fixture
@@ -216,14 +224,18 @@ def test_an_index_saved_without_the_reference_classes_reads_their_files_again(
     write_shapes(labels, pid, ids)
     labels.flush()
     folder = projects.path_of(pid)
-    for kind in (DETECTION, SEGMENTATION):
-        strip_reference_classes(folder / f"labels.{kind}.index.json")
+    stripped = {
+        kind: strip_reference_classes(folder / f"labels.{kind}.index.json")
+        for kind in (DETECTION, SEGMENTATION)
+    }
     older = Labels(projects, images)
-    held = {DETECTION: {ids[1], ids[2], ids[3], ids[7]}, SEGMENTATION: {ids[1], ids[2], ids[3]}}
+    assert {ids[1], ids[2], ids[3]} <= stripped[SEGMENTATION] and ids[7] in stripped[DETECTION]
     for kind in (DETECTION, SEGMENTATION):
         reads.reset_mock()
         summary = older.summary(pid, annotation_type=kind)
-        assert {call.args[1] for call in reads.call_args_list} == held[kind]  # only the rows of a reference
+        assert {call.args[1] for call in reads.call_args_list} == stripped[
+            kind
+        ]  # only the rows that lost cells
         assert summary == scanned_summary(labels, pid, kind), kind
         rows = json.loads((folder / f"labels.{kind}.index.json").read_text(encoding="utf-8"))["rows"]
-        assert len(rows[ids[1]].split(SEPARATOR)) == FULL_ROW  # saved again with the classes
+        assert len(rows[ids[1]].split(SEPARATOR)) >= SHAPED_ROW  # saved again with the classes

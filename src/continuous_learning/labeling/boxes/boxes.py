@@ -42,7 +42,13 @@ from dataclasses import dataclass, replace
 
 from continuous_learning.core.errors_labels import BoxDegenerate, BoxInvalid, BoxOutside
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, CONFIRMED, CORRECTED, DIGITS
+from continuous_learning.labeling.classes.constants import (
+    ACCEPTED_BATCH,
+    CONFIRMED,
+    CORRECTED,
+    DIGITS,
+    REVIEWED_SOURCES,
+)
 
 BOX = "box"
 ID_PREFIX = "o"
@@ -393,6 +399,24 @@ def box_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:
     counts: dict[str, int] = {}
     for item in objects:
         if item.get("kind") == BOX:
+            class_id = str(item.get("class"))
+            counts[class_id] = counts.get(class_id, 0) + 1
+    return tuple(counts.items())
+
+
+def held_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:
+    """Count, per class, the boxes that are not examples: a model made them and nobody chose them as one.
+
+    Args:
+        objects: the objects of a label.
+
+    Returns:
+        ``(class id, number of boxes)`` in the order the classes first appear; empty when every box is an
+        example (``dataset_item`` keeps the others).
+    """
+    counts: dict[str, int] = {}
+    for item in objects:
+        if item.get("kind") == BOX and item.get("source") not in REVIEWED_SOURCES and not opted_in(item):
             class_id = str(item.get("class"))
             counts[class_id] = counts.get(class_id, 0) + 1
     return tuple(counts.items())

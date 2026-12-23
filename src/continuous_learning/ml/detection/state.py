@@ -1,6 +1,5 @@
 """The boxes of a detection learning: what it can learn from, and the suggestions and checks it writes."""
 
-from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,6 +10,7 @@ from continuous_learning.core.errors_ml import (
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.review import contradicting
+from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import (
@@ -62,6 +62,8 @@ def box_support(labels: Labels, project_id: str, annotation_type: str, family: F
 def box_learn_state(images: Images, labels: Labels, project_id: str, annotation_type: str) -> LearnState:
     """Say whether a type of boxes can learn: its boxes per class and how far it is from its last version.
 
+    The counts come from the label index (``Labels.object_support``), so no label file is read.
+
     A class is ready with one box (the least of any detection family: each family asks for more with
     ``needs.min_per_class``, which the picker checks); one ready class is enough to learn.
 
@@ -80,21 +82,21 @@ def box_learn_state(images: Images, labels: Labels, project_id: str, annotation_
         TypeNotFound: if the project does not have the annotation type.
         TypeNotAvailable: if the label of the annotation type is not a set of boxes.
     """
-    view = labels.box_dataset(project_id, annotation_type=annotation_type)
+    ensure_box_type(annotation_type)
+    support, counts = labels.object_support(project_id, annotation_type)
     project = images.projects.get(project_id)
-    counts = Counter(str(item["class"]) for line in view for item in line["objects"])
     per_class = {item.id: counts.get(item.id, 0) for item in project.classes_of(annotation_type)}
     ready = sum(1 for count in per_class.values() if count > 0)
     cards = list_cards(images.projects.path_of(project_id), annotation_type)
     last = cards[-1] if cards else None
     learned = 0 if last is None else int(last["support"]["n"])
     return LearnState(
-        support=len(view),
+        support=support,
         per_class=per_class,
         classes_ready=ready,
         can_learn=ready >= MIN_CLASSES,
         latest=None if last is None else int(last["number"]),
-        new_since_last=0 if last is None else max(0, len(view) - learned),
+        new_since_last=0 if last is None else max(0, support - learned),
         unit=BOXES_UNIT,
         min_classes=MIN_CLASSES,
     )

@@ -592,12 +592,14 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   `labels.<type>.index.json` for another type (one row per file with its `(mtime, size)` stamp; a seventh cell,
   the number of objects, only when there are objects or a reference, then the class of the reference and `1`
   when a person has seen the image, the suggested class and level and, for boxes, the boxes per class
-  (`c001:2;c003:1`), `1` for complete and the absent classes, then the rejected classes and, for a reference
-  of objects, its classes (`c001;c002`), so the rows of classification without a reference are the released
-  rows)
+  (`c001:2;c003:1`), `1` for complete and the absent classes, then the rejected classes, for a reference
+  of objects its classes (`c001;c002`) and, for an image with objects, the boxes per class that are not examples
+  (bulk-accepted and not chosen as examples), so the rows of classification without a reference are the
+  released rows)
   after a scan, every
-  500 writes and on shutdown, so a restart re-reads only files that changed (and the files of a reference of
-  objects whose row an earlier version saved without its classes). The cache is disposable (delete it
+  500 writes and on shutdown, so a restart re-reads only files that changed (and the files whose row an earlier
+  version saved without the classes of a reference of objects or without the boxes that are not examples). The
+  learn state of a type of boxes or shapes (the Models page) counts its support from these rows. The cache is disposable (delete it
   and the next start scans). A file that cannot be read (damaged, or a newer `format_version`) is listed in
   `damaged` and counts as unlabelled; it never breaks a list.
 - **Review of suggestions** (`labeling/classes/review.py`, from the label index): an image is *pending review* when it

@@ -330,6 +330,36 @@ def derive_set_support(
     }
 
 
+def object_support(entries: Iterable[LabelEntry]) -> tuple[int, dict[str, int]]:
+    """Count the support of a type of objects (boxes, polygons, masks) from the index, reading no file.
+
+    It counts what the dataset view of the type holds (``Labels.box_dataset``, ``Labels.shape_dataset``):
+    only an image marked complete is an example, with its objects that are examples; one whose every object
+    is held back and that has no class marked absent is left out. A mask whose file is missing still counts
+    here (the dataset view leaves it out).
+
+    Args:
+        entries: the entries of the images.
+
+    Returns:
+        The number of images of the support and its objects per class id.
+    """
+    images = 0
+    per_class: dict[str, int] = {}
+    for entry in entries:
+        if not entry.complete:
+            continue
+        held = dict(entry.held)
+        kept = {class_id: count - held.get(class_id, 0) for class_id, count in entry.boxes}
+        if not any(kept.values()) and entry.held and not entry.absent:
+            continue
+        images += 1
+        for class_id, count in kept.items():
+            if count:
+                per_class[class_id] = per_class.get(class_id, 0) + count
+    return images, per_class
+
+
 def stratum(entry: LabelEntry, totals: Mapping[str, int]) -> str:
     """Give the class an image is drawn for when keeping images to measure.
 

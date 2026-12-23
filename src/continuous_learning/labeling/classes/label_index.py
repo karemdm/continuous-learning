@@ -2,17 +2,18 @@
 
 The truth is one JSON file per image (``labels/<image_id>.json``, see ``labels.py``). Reading 50,000 small
 files for every request would be slow, so each annotation type of a project keeps an index in memory with one
-small ``LabelEntry`` per file (revision, class, provenance, number of objects, boxes per class, the
-``complete`` mark and the classes marked absent, and the reference of that annotation type with the classes of
-its objects). The index is built on first use by scanning the folder and is then kept up to date by every
-write, so a count or a filter never touches the files.
+small ``LabelEntry`` per file (revision, class, provenance, number of objects, boxes per class and those of
+them that are not examples, the ``complete`` mark and the classes marked absent, and the reference of that
+annotation type with the classes of its objects). The index is built on first use by scanning the folder and
+is then kept up to date by every write, so a count or a filter never touches the files.
 
 The index is also saved to ``labels.index.json`` (``labels.<type>.index.json`` for a type other than
 classification) so a restart does not read every file again. That file is a cache and always disposable: each
 row carries the ``(mtime_ns, size)`` stamp of the label file it describes, and on the next start only the
 files whose stamp changed (or that are new) are read again; rows of files that no longer exist are dropped,
 and so is a row of a reference of objects that an older version saved without the classes of the reference
-(its file is read again). Deleting the cache only makes the next start slower.
+(its file is read again), as is a row with objects that an older version saved without the objects that are
+not examples. Deleting the cache only makes the next start slower.
 It is saved after a scan that read files, every ``SAVE_EVERY`` writes and when the server stops, never on each
 write (rewriting 50,000 rows for each click would cost more than the label itself).
 """
@@ -41,10 +42,13 @@ DAMAGED_FLAG = "d"
 # The cells of a row the released versions write; the number of objects, the class of the reference and
 # whether a person has seen the image are optional cells after them, then the suggestion (class and
 # level), for an annotation type of boxes the boxes per class, the ``complete`` mark and the absent
-# classes, then the rejected classes and, for a reference of objects, the classes of its objects.
+# classes, then the rejected classes, for a reference of objects the classes of its objects and, for an entry
+# with objects, the objects per class that are not examples.
 ROW_CELLS: tuple[str, ...] = ("mtime", "size", "rev", "class", "source", "flag")
-# The cells of a full row: ``ROW_CELLS`` and the ten optional ones.
-FULL_ROW = len(ROW_CELLS) + 10
+# The cells of a row with the classes of a reference of objects: ``ROW_CELLS`` and ten optional ones.
+SHAPED_ROW = len(ROW_CELLS) + 10
+# The cells of a full row: ``SHAPED_ROW`` and the objects that are not examples.
+FULL_ROW = SHAPED_ROW + 1
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,8 @@ class LabelEntry:
             the order they first appear; empty for a reference with a class or without objects.
         other_classes: the classes of the image after ``class_id`` when it can have several (a project with
             several classes per image); empty otherwise.
+        held: the boxes per class of ``boxes`` that are not examples (a model made them and nobody chose them
+            as one), in the order of the classes first seen (boxes only).
     """
 
     image_id: str
@@ -88,6 +94,7 @@ class LabelEntry:
     rejected: tuple[str, ...] = ()
     reference_classes: tuple[str, ...] = ()
     other_classes: tuple[str, ...] = ()
+    held: tuple[tuple[str, int], ...] = ()
 
     @property
     def class_ids(self) -> tuple[str, ...]:
@@ -191,16 +198,18 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
         plus ``|objects`` when the entry has objects, ``|reference|seen`` when it has a reference and
         ``|suggested|level`` when a model suggested a class and ``|boxes|complete|absent`` when the entry
         has boxes, the ``complete`` mark or absent classes (``c001:2;c003:1``, ``1``, ``c002;c004``), then
-        ``|rejected`` (``c002;c005``) when a person rejected classes and ``|reference classes``
-        (``c001;c002``, empty when it has no object) when the reference holds objects, so a row without any is
-        the row the released versions write and read.
+        ``|rejected`` (``c002;c005``) when a person rejected classes, ``|reference classes`` (``c001;c002``,
+        empty when it has no object) when the reference holds objects and ``|held`` (``c001:1``, the
+        objects that are not examples) when it has objects, so a row without any is the row the released
+        versions write and read.
     """
     if entry is None:
         return SEPARATOR.join((str(stamp[0]), str(stamp[1]), "0", "", "", DAMAGED_FLAG))
     classes = LIST_SEPARATOR.join(entry.class_ids)
     cells = [str(stamp[0]), str(stamp[1]), str(entry.rev), classes, entry.source or "", ""]
     # a reference of objects always writes its last cell, even empty: a row without it is of an older version
-    shaped = entry.reference == BOX_REFERENCE or bool(entry.reference_classes)
+    held = bool(entry.boxes)  # always written with objects: a row without it is of an older version
+    shaped = entry.reference == BOX_REFERENCE or bool(entry.reference_classes) or held
     rejected = bool(entry.rejected) or shaped
     boxes = bool(entry.boxes or entry.complete or entry.absent) or rejected
     suggestion = entry.suggested is not None or entry.level is not None or boxes
@@ -211,13 +220,28 @@ def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
     if suggestion:
         cells.extend((entry.suggested or "", entry.level or ""))
     if boxes:
-        counts = LIST_SEPARATOR.join(f"{class_id}{COUNT_SEPARATOR}{count}" for class_id, count in entry.boxes)
-        cells.extend((counts, "1" if entry.complete else "", LIST_SEPARATOR.join(entry.absent)))
+        cells.extend(
+            (encode_counts(entry.boxes), "1" if entry.complete else "", LIST_SEPARATOR.join(entry.absent))
+        )
     if rejected:
         cells.append(LIST_SEPARATOR.join(entry.rejected))
     if shaped:
         cells.append(LIST_SEPARATOR.join(entry.reference_classes))
+    if held:
+        cells.append(encode_counts(entry.held))
     return SEPARATOR.join(cells)
+
+
+def encode_counts(counts: tuple[tuple[str, int], ...]) -> str:
+    """Write a cell of objects per class.
+
+    Args:
+        counts: the number of objects per class id.
+
+    Returns:
+        ``c001:2;c003:1``, or empty.
+    """
+    return LIST_SEPARATOR.join(f"{class_id}{COUNT_SEPARATOR}{count}" for class_id, count in counts)
 
 
 def decode_boxes(text: str) -> tuple[tuple[str, int], ...]:
@@ -248,12 +272,14 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp] | No
 
     Returns:
         The entry (None for a damaged file) and the stamp; None for the row of a reference of objects that an
-        older version wrote without the classes of the reference, so the file is read again.
+        older version wrote without the classes of the reference, or of objects without the ones that are not
+        examples, so the file is read again.
 
     Raises:
         ValueError: if the row has not the expected shape.
     """
     cells = text.split(SEPARATOR)
+    shaped_row = len(cells) >= SHAPED_ROW
     full = len(cells) == FULL_ROW
     if len(cells) == len(ROW_CELLS):
         cells.append("0")
@@ -267,13 +293,15 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp] | No
         cells.append("")
     if len(cells) == len(ROW_CELLS) + 9:
         cells.append("")
+    if len(cells) == SHAPED_ROW:
+        cells.append("")
     mtime, size, rev, class_id, source, flag, objects, reference, seen, suggested, level, boxes = cells[:12]
-    complete, absent, rejected, shaped = cells[12:]
+    complete, absent, rejected, shaped, held = cells[12:]
     classes = class_id.split(LIST_SEPARATOR) if class_id else [""]
     stamp = (int(mtime), int(size))
     if flag == DAMAGED_FLAG:
         return None, stamp
-    if reference == BOX_REFERENCE and not full:
+    if (reference == BOX_REFERENCE and not shaped_row) or (boxes and not full):
         return None
     entry = LabelEntry(
         image_id,
@@ -291,6 +319,7 @@ def decode_row(image_id: str, text: str) -> tuple[LabelEntry | None, Stamp] | No
         tuple(rejected.split(LIST_SEPARATOR)) if rejected else (),
         tuple(shaped.split(LIST_SEPARATOR)) if shaped else (),
         tuple(classes[1:]),
+        decode_boxes(held),
     )
     return entry, stamp
 

@@ -200,14 +200,23 @@ def test_a_row_with_a_suggestion_has_two_more_cells_and_the_older_rows_still_rea
 def test_a_row_with_boxes_complete_or_absent_has_three_more_cells():
     entry = LabelEntry(A, 3, None, None, 3, boxes=(("c002", 2), ("c003", 1)), complete=True, absent=("c004",))
     text = encode_row(entry, (1, 2))
-    assert text == "1|2|3||||3|||||c002:2;c003:1|1|c004" and decode_row(A, text) == (entry, (1, 2))
+    assert text == "1|2|3||||3|||||c002:2;c003:1|1|c004|||" and decode_row(A, text) == (entry, (1, 2))
     empty_complete = LabelEntry(A, 1, None, None, complete=True)
     assert decode_row(A, encode_row(empty_complete, (5, 6))) == (empty_complete, (5, 6))
     only_absent = LabelEntry(A, 1, None, None, absent=("c001",))
     assert empty_complete.labeled and only_absent.started and not only_absent.labeled
     assert entry.boxes_of("c002") == 2 and entry.boxes_of("c009") == 0
     with pytest.raises(ValueError):
-        decode_row(A, "1|2|3||||3|||||c002|1|")
+        decode_row(A, "1|2|3||||3|||||c002|1||||")
+
+
+def test_a_row_with_objects_keeps_the_ones_that_are_not_examples_in_the_last_cell():
+    """The support counts leave out the boxes a model made that nobody chose as examples."""
+    entry = LabelEntry(A, 2, None, None, 3, boxes=(("c001", 3),), complete=True, held=(("c001", 1),))
+    text = encode_row(entry, (1, 2))
+    assert text == "1|2|2||||3|||||c001:3|1||||c001:1" and decode_row(A, text) == (entry, (1, 2))
+    assert decode_row(A, "1|2|2||||3|||||c001:3|1|") is None  # an older row with objects: read again
+    assert decode_row(A, "1|2|2||||0||||||1|") is not None  # no object: nothing to hold back
 
 
 def test_a_reference_of_objects_keeps_its_classes_in_the_last_cell():

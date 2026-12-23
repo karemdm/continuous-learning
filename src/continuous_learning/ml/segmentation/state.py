@@ -1,6 +1,5 @@
 """What a segmentation learning reads and writes: its inputs, its state, the outcomes and the suggestions."""
 
-from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,6 +11,7 @@ from numpy.typing import NDArray
 from continuous_learning.core.errors_ml import NotEnoughExamples
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask
@@ -258,7 +258,8 @@ def segment_learn_state(images: Images, labels: Labels, project_id: str, annotat
     """Say whether a segmentation type can learn: its objects per class and how far it is from its version.
 
     A class is ready with one object (the least of any segmentation family: each family asks for more with
-    ``needs.min_per_class``, which the picker checks); one ready class is enough to learn.
+    ``needs.min_per_class``, which the picker checks); one ready class is enough to learn. The counts come
+    from the label index (``Labels.object_support``), so no label file is read.
 
     Args:
         images: the image store (it knows the project folder).
@@ -275,21 +276,21 @@ def segment_learn_state(images: Images, labels: Labels, project_id: str, annotat
         TypeNotFound: if the project does not have the annotation type.
         TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
     """
-    view = labels.shape_dataset(project_id, annotation_type=annotation_type)
+    ensure_shape_type(annotation_type)
+    support, counts = labels.object_support(project_id, annotation_type)
     project = images.projects.get(project_id)
-    counts = Counter(str(item["class"]) for line in view for item in line["objects"])
     per_class = {item.id: counts.get(item.id, 0) for item in project.classes_of(annotation_type)}
     ready = sum(1 for count in per_class.values() if count > 0)
     cards = list_cards(images.projects.path_of(project_id), annotation_type)
     last = cards[-1] if cards else None
     learned = 0 if last is None else int(last["support"]["n"])
     return LearnState(
-        support=len(view),
+        support=support,
         per_class=per_class,
         classes_ready=ready,
         can_learn=ready >= MIN_CLASSES,
         latest=None if last is None else int(last["number"]),
-        new_since_last=0 if last is None else max(0, len(view) - learned),
+        new_since_last=0 if last is None else max(0, support - learned),
         unit=OBJECTS_UNIT,
         min_classes=MIN_CLASSES,
         detection_ready=source_ready(images, project_id),
