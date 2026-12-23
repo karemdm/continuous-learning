@@ -265,6 +265,22 @@ function setPair(s, against, judged) {
 }
 
 /**
+ * Pick the version to compare a version with: the preferred one, or the newest other one, among those that give the
+ * same kind of output (separate objects or the class of each pixel, which cannot be compared with each other); with
+ * none of the same kind, the newest other one (the panel then says why they cannot be compared).
+ * @param {Array<Object>} cards - the version cards, newest first.
+ * @param {number|undefined} number - the version to compare.
+ * @param {number|null} [preferred] - the version to choose when it can be compared (the current one).
+ * @returns {number|null} the number of the other version, or null when there is none.
+ */
+export function partnerOf(cards, number, preferred = null) {
+  const kind = cards.find((card) => card.number === number)?.measure?.output;
+  const others = cards.filter((card) => card.number !== number);
+  const same = others.filter((card) => card.measure?.output === kind);
+  return (same.find((card) => card.number === preferred) ?? same[0] ?? others[0])?.number ?? null;
+}
+
+/**
  * Draw the panel again after the versions changed, keeping the pair when both still exist.
  * @param {Object} s - the state of the panel.
  */
@@ -273,7 +289,7 @@ function repaint(s) {
   s.element.hidden = cards.length < 2;
   const numbers = new Set(cards.map((card) => card.number));
   if (!numbers.has(s.a) || !numbers.has(s.b) || s.a === s.b) {
-    [s.b, s.a] = [cards[0]?.number ?? null, cards[1]?.number ?? null];
+    [s.a, s.b] = [partnerOf(cards, cards[0]?.number), cards[0]?.number ?? null];
   }
   fill(s);
   if (!s.element.hidden) {

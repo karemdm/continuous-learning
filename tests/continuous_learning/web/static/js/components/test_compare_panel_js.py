@@ -43,6 +43,25 @@ def test_compare_does_not_send_the_same_pair_twice_in_a_row():
 
 
 @needs_node
+def test_compare_opens_with_two_versions_that_give_the_same_kind_of_output():
+    pair = dom_run(
+        MODULE,
+        PANEL
+        + """
+        await tick();
+        const regions = { status: "ok", n: { images: 10 }, output: "region_probs" };
+        const objects = { status: "ok", n: { images: 10 }, output: "instance_masks" };
+        const mixed = [3, 2, 1].map((number) => ({ number, type: "segmentation", measure: number === 2 ? objects : regions }));
+        const other = mod.createComparePanel({ ...ctx, info: () => ({ models: mixed }) });
+        document.body.append(other.element);
+        await tick();
+        return compares().at(-1);
+        """,
+    )
+    assert pair == "/api/projects/p1/models/compare?a=1&b=3"
+
+
+@needs_node
 def test_a_comparison_with_no_verdict_shows_one_empty_state_and_no_groups():
     shown = dom_run(
         MODULE,
