@@ -338,3 +338,18 @@ def test_the_suggestions_tile_of_a_version_of_boxes_counts_images_and_says_the_b
     assert "6" in shown[0] and "21 boxes on 6 images" in shown[0]
     assert "3 regions on 2 images" in shown[1]
     assert ENGLISH["ui.models.card.suggestions_images"] in shown[0]
+
+
+@needs_node
+def test_a_measured_multi_label_version_shows_its_plain_scores_and_does_not_fail_on_missing_intervals():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const card = { measure: { status: "measured", multi_label: true, n: 130, micro_f1: 0.94, macro_f1: 0.98,
+          mean_ap: 0.97, subset_accuracy: 0.87, hamming_loss: 0.02 } };
+        return [mod.measureTiles(card).textContent, mod.referenceCell(card)];
+        """,
+    )
+    assert "0.94" in shown[0] and "Hamming" in shown[0] and "NaN" not in shown[0]
+    assert shown[1] == words("ui.models.versions.measured_multi", value="0.94", n=130)

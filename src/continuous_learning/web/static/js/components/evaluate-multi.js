@@ -71,6 +71,28 @@ export function drawMultiPerClass(card, classes) {
 }
 
 /**
+ * Make one tile of the whole set: its label, the score and the number of images behind it.
+ * @param {Object} measure - the multi-label `measure`.
+ * @param {string} n - the text of the number of images.
+ * @param {string[]} spec - the i18n key of the label and the key of the score in the measure.
+ * @returns {HTMLElement} the tile.
+ */
+function multiTile(measure, n, [label, key]) {
+  return el("div", { class: "metric" }, el("span", { class: "metric-label", text: t(label) }), el("span", { class: "metric-value", text: plainScore(measure[key]) }), el("span", { class: "metric-note muted", text: n }));
+}
+
+/**
+ * Make the tiles of the whole set of a measured multi-label version (micro-F1, macro-F1, mAP, exact match and Hamming
+ * loss), each with the number of images behind it.
+ * @param {Object} measure - the multi-label `measure` of a card whose status is "measured".
+ * @returns {HTMLElement[]} the tiles.
+ */
+export function multiTiles(measure) {
+  const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
+  return TILES.map((spec) => multiTile(measure, n, spec));
+}
+
+/**
  * Draw the measure of a multi-label version: the sentence that says which classes are below the floor, or the tiles
  * of the whole set; then the per-class table.
  * @param {Object} card - the version card with a multi-label `measure`.
@@ -86,9 +108,7 @@ export function drawMultiMeasure(card, classes, extra = null) {
     const notice = el("p", { class: "notice-inline", role: "status", text: t("ui.evaluate.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor, classes: formatList(below) }) });
     return el("div", { class: "eval-measure" }, notice, extra, ...table);
   }
-  const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
-  const tile = ([label, key]) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: t(label) }), el("span", { class: "metric-value", text: plainScore(measure[key]) }), el("span", { class: "metric-note muted", text: n }));
-  return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, ...TILES.map(tile)), el("p", { class: "muted", text: t("ui.evaluate.multi.gloss") }), extra, ...table);
+  return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, ...multiTiles(measure)), el("p", { class: "muted", text: t("ui.evaluate.multi.gloss") }), extra, ...table);
 }
 
 /**
