@@ -126,3 +126,20 @@ def test_the_size_of_a_box_is_written_in_whole_pixels_for_the_language():
         """,
     )
     assert shown == [{"width": "4,500", "height": "1,500"}, "123 x 401 px"]
+
+
+@needs_node
+def test_a_date_follows_the_language_when_it_changes_back_and_forth_after_the_formatter_was_kept():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const when = "2026-11-28T12:00:00Z";
+        const write = async (code) => { await i18n.setLanguage(code, false); return mod.formatDay(when); };
+        const first = await write("en");
+        const other = await write("pt");
+        return { first, other, again: await write("en"), kept: mod.formatDay(when) };
+        """,
+    )
+    assert shown["first"] == shown["again"] == shown["kept"]
+    assert shown["other"] != shown["first"]
