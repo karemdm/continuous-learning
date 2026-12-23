@@ -46,6 +46,17 @@ def test_open_creates_the_files_and_the_lock(tmp_path):
     assert not (root / "workspace.lock").exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no owner-only mode bits")
+def test_a_new_folder_is_private_and_an_existing_one_keeps_its_mode(tmp_path):
+    with Workspace.open(tmp_path / "new"):
+        assert (tmp_path / "new").stat().st_mode & 0o777 == ws.PRIVATE_MODE
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o755)
+    with Workspace.open(shared):
+        assert shared.stat().st_mode & 0o777 == 0o755
+
+
 def test_a_second_open_is_refused_while_the_first_is_open(tmp_path):
     with Workspace.open(tmp_path):
         with pytest.raises(WorkspaceInUse) as caught:

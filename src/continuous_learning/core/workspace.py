@@ -28,6 +28,8 @@ TAKEOVER_FILE = "workspace.lock.takeover"
 TAKEOVER_TIMEOUT = 10.0  # seconds; an older takeover marker was left by a process that crashed
 FORMAT_VERSION = 1
 START_TOLERANCE = 2.0  # seconds; the process start time is read twice and may differ by rounding
+# A new workspace folder is for its owner only: it holds the images, labels and models of every project
+PRIVATE_MODE = 0o700
 
 
 def workspace_key(root: Path) -> str:
@@ -125,6 +127,8 @@ class Workspace:
     def open(cls, root: Path) -> "Workspace":
         """Open a workspace, creating the folder and ``workspace.json`` when they do not exist.
 
+        A folder it creates is private to its owner (``PRIVATE_MODE``, where the system has such permissions).
+
         Args:
             root: the workspace folder.
 
@@ -136,7 +140,7 @@ class Workspace:
             DamagedFile: if ``workspace.json`` cannot be read.
             UnsupportedFormatVersion: if ``workspace.json`` is newer than this version understands.
         """
-        root.mkdir(parents=True, exist_ok=True)
+        root.mkdir(mode=PRIVATE_MODE, parents=True, exist_ok=True)  # an existing folder keeps its permissions
         workspace = cls(root)
         workspace._acquire()
         try:
