@@ -457,3 +457,15 @@ def test_a_long_class_name_takes_two_lines_in_a_narrow_panel_instead_of_a_few_le
     panel = read_static("css", "label-panel.css")
     rule = next(line for line in panel.splitlines() if line.startswith(".label-classes .picker-name"))
     assert "-webkit-line-clamp: 2" in rule and "white-space: nowrap" not in rule
+
+
+def test_the_long_sentence_of_the_threshold_bar_wraps_beside_the_slider_instead_of_covering_it():
+    side = read_static("css", "label-side.css")
+    rule = next(line for line in side.splitlines() if line.startswith(".box-threshold { position: relative"))
+    assert "grid-template-columns: minmax(min(19rem, 100%), 1fr) fit-content(50%);" in rule
+
+
+def test_the_status_of_the_sam_bar_takes_two_lines_instead_of_a_few_letters():
+    shapes = read_static("css", "label-shapes.css")
+    rule = next(line for line in shapes.splitlines() if line.startswith(".sam-strip {"))
+    assert "-webkit-line-clamp: 2" in rule and "white-space: nowrap" not in rule

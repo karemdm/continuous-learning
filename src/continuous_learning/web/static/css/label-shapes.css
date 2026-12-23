@@ -103,7 +103,7 @@
 .label-next-mark { display: inline-flex; inline-size: 14px; block-size: 14px; }
 .label-next-mark svg { inline-size: 100%; block-size: 100%; }
 .sam-options[hidden], .sam-options [hidden] { display: none; }
-.sam-strip { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); font-size: var(--text-sm); }
+.sam-strip { flex: 1 1 8rem; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-clamp: 2; color: var(--text-2); font-size: var(--text-sm); }  /* a message takes two lines before it is cut */
 .sam-strip.is-error { color: var(--text); font-weight: var(--weight-strong); }
 @media (pointer: fine) and (min-width: 768px) { .sam-sign { display: none; } }
 
