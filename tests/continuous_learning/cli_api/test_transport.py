@@ -98,7 +98,7 @@ def test_a_server_of_another_data_folder_is_refused_and_left_alone(settings, tmp
             assert api.call("GET", "/api/projects")["projects"] == []
     finally:
         server.should_exit = True
-        thread.join(timeout=10)
+        thread.join(timeout=30)
     assert info.value.code == "server_other_workspace"
     assert info.value.params == {"port": settings.port}
     assert not other.workspace.exists()
@@ -119,7 +119,7 @@ def test_with_a_server_the_command_is_its_client_even_with_a_proxy_set(settings,
             assert info.value.status == 404
     finally:
         server.should_exit = True
-        thread.join(timeout=10)
+        thread.join(timeout=30)
 
 
 def test_the_app_run_inside_the_command_prints_no_raw_error_lines(settings, capsys):

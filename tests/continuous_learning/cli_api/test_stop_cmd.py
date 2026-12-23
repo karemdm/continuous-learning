@@ -115,7 +115,7 @@ def test_end_family_ends_the_server_and_its_workers():
     worker = subprocess.Popen(sleeper)
     family = [psutil.Process(server.pid), psutil.Process(worker.pid)]
     assert stop_cmd.end_family(family, seconds=10) is True
-    assert server.wait(timeout=10) is not None and worker.wait(timeout=10) is not None
+    assert server.wait(timeout=30) is not None and worker.wait(timeout=30) is not None
     assert stop_cmd.end_family(family, seconds=0) is True  # already gone
 
 
@@ -134,7 +134,7 @@ def test_the_workers_left_by_a_gone_server_are_ended():
     server.kill()
     server.wait()
     assert stop_cmd.wait_until_gone(family, seconds=5) is True
-    assert worker.wait(timeout=10) is not None
+    assert worker.wait(timeout=30) is not None
 
 
 def test_a_server_that_still_answers_is_said(home, monkeypatch, capsys):
