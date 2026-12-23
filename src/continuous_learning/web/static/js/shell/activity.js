@@ -48,6 +48,7 @@ const PAGES = {
   ml_embed: "curation",
   curation_map: "curation",
   curation_health: "curation",
+  curation_label_check: "curation",
   ml_sam_encode: "label",
   ml_measure: "evaluate",
   ml_compare: "evaluate",

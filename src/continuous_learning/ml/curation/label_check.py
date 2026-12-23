@@ -16,7 +16,7 @@ leads. It needs at least two classes with at least ``MIN_GROUPS`` near-duplicate
 check says so instead of guessing. Nothing is changed: relabelling or excluding is the person's action.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -126,7 +126,11 @@ def head_probabilities(x: np.ndarray, y: np.ndarray, classes: int, groups: Seque
 
 
 def neighbour_probabilities(
-    x: np.ndarray, y: np.ndarray, classes: int, groups: Sequence[str]
+    x: np.ndarray,
+    y: np.ndarray,
+    classes: int,
+    groups: Sequence[str],
+    report: Callable[[int, int], None] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Vote the class of every image from its labelled neighbours outside its own group.
 
@@ -140,6 +144,7 @@ def neighbour_probabilities(
         y: the class index of each image.
         classes: the number of classes.
         groups: the near-duplicate group of each image.
+        report: called after each block with the images done and the total; it may raise to stop.
 
     Returns:
         The vote shares ``(n, classes)``, whether each image has a neighbour to vote (``(n,)``), and the ``K``
@@ -169,12 +174,18 @@ def neighbour_probabilities(
         np.add.at(part, (np.repeat(np.arange(stop - start), k), y[order].ravel()), weights.ravel())
         votes[start:stop] = part / weights.sum(axis=1, keepdims=True)
         nearest[start:stop], near_sims[start:stop] = order, sims
+        if report is not None:
+            report(stop, count)
     has_neighbour = np.bincount(codes)[codes] < count
     return votes, has_neighbour, nearest, near_sims
 
 
 def check_labels(
-    ids: Sequence[str], vectors: np.ndarray, labels: Sequence[str], groups: Sequence[str]
+    ids: Sequence[str],
+    vectors: np.ndarray,
+    labels: Sequence[str],
+    groups: Sequence[str],
+    report: Callable[[int, int], None] | None = None,
 ) -> LabelCheck:
     """Find the labelled images whose class disagrees with a confident prediction.
 
@@ -183,6 +194,7 @@ def check_labels(
         vectors: float32 (n, dim) embeddings.
         labels: the class of each image.
         groups: the near-duplicate group of each image (an image alone is its own group).
+        report: called as the neighbours are voted with the images done and the total; it may raise to stop.
 
     Returns:
         The check; ``enough`` is false (and there are no suspects) below two classes with ``MIN_GROUPS``
@@ -194,7 +206,7 @@ def check_labels(
     names = sorted(counts)
     y = np.array([names.index(name) for name in labels], dtype=np.int64)
     x = unit_rows(np.asarray(vectors, dtype=np.float64))
-    votes, has_neighbour, nearest, near_sims = neighbour_probabilities(x, y, len(names), groups)
+    votes, has_neighbour, nearest, near_sims = neighbour_probabilities(x, y, len(names), groups, report)
     probability = 0.5 * votes + 0.5 * head_probabilities(x, y, len(names), groups)
     probability[~has_neighbour] = 1.0 / len(names)
     own = np.array(

@@ -7,8 +7,9 @@ map (UMAP when installed, else PCA) in a scope: all images or one task. ``PUT
 it found (unreadable, missing or changed files, tiny, odd shape, flat, dark, bright and blurry images) at
 thresholds the caller moves. ``GET /api/projects/{id}/curation/picks`` picks diverse images to label next
 (farthest-first on the stored embeddings; it works with no model). ``GET
-/api/projects/{id}/curation/label-check`` lists the labelled images whose class disagrees with a confident
-prediction from the embeddings (classification and anomaly).
+/api/projects/{id}/curation/label-check`` lists, a page at a time, the labelled images whose class
+disagrees with a confident prediction from the embeddings (classification and anomaly; a large type is checked
+by a light job), and ``.../label-check/flags`` the suspects among given images.
 
 ``GET /api/projects/{id}/curation/findings`` gives the duplicate groups, the similar groups and the leaks (a
 duplicate group that holds an image taught and an image kept to measure). The embeddings are grouped by the
@@ -28,7 +29,9 @@ from continuous_learning.ml.curation.health_job import submit_health
 from continuous_learning.ml.curation.health_report import PAGE as HEALTH_PAGE
 from continuous_learning.ml.curation.health_report import PAGE_MAX as HEALTH_PAGE_MAX
 from continuous_learning.ml.curation.health_report import build_health, health_flags
-from continuous_learning.ml.curation.label_report import build_label_check
+from continuous_learning.ml.curation.label_report import PAGE as CHECK_PAGE
+from continuous_learning.ml.curation.label_report import PAGE_MAX as CHECK_PAGE_MAX
+from continuous_learning.ml.curation.label_report import build_label_check, label_check_flags
 from continuous_learning.ml.curation.map_job import submit_map
 from continuous_learning.ml.curation.map_report import build_map
 from continuous_learning.ml.curation.picks_report import build_picks
@@ -86,10 +89,18 @@ class LabelCheckOut(BaseModel):
 
     supported: bool
     ready: bool
-    reason: str | None
+    reason: Literal["not_embedded", "not_enough", "checking"] | None
     checked: int
+    stale: bool
+    job: str | None
     count: int
     suspects: list[SuspectOut]
+
+
+class LabelCheckFlagsOut(BaseModel):
+    """Answer of ``GET .../curation/label-check/flags``."""
+
+    flagged: dict[str, ClassRefOut]
 
 
 class PickOut(BaseModel):
@@ -128,24 +139,63 @@ def curation_label_check(
     images: ImagesDep,
     labels: LabelsDep,
     tasks: TasksDep,
+    scheduler: SchedulerDep,
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
+    task: Annotated[int | None, Query(ge=1)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=CHECK_PAGE_MAX)] = CHECK_PAGE,
 ) -> LabelCheckOut:
-    """Give the possible mislabels of a project (classification and anomaly).
+    """Give the possible mislabels of a project (classification and anomaly), a page at a time.
+
+    A large type whose labels changed since its last check is checked again by a job (``job``).
 
     Args:
         project_id: the project id.
         images: the image store.
         labels: the label store.
         tasks: the task store.
+        scheduler: the job queue.
+        annotation_type: the annotation type (the default type of the project when not given).
+        task: count and list only the suspects of this task.
+        offset: the first suspect of the page.
+        limit: the suspects of the page.
+
+    Returns:
+        ``supported``, ``ready``, ``reason``, ``checked``, ``stale``, ``job``, ``count`` and the page of
+        ``suspects`` (see ``ml/curation/label_report.py``); 404 ``project_not_found``, ``type_not_found`` or
+        ``task_not_found``.
+    """
+    project = images.projects.get(project_id)
+    if task is not None:
+        tasks.get(project_id, task)
+    kind = annotation_type or default_type(project)
+    answer = build_label_check(images, labels, tasks, scheduler, project_id, kind, task, (offset, limit))
+    return LabelCheckOut.model_validate(answer)
+
+
+@router.get("/projects/{project_id}/curation/label-check/flags")
+def curation_label_check_flags(
+    project_id: str,
+    images: ImagesDep,
+    ids: Annotated[str, Query(max_length=IDS_QUERY_MAX)],
+    annotation_type: Annotated[str | None, Query(alias="type")] = None,
+) -> LabelCheckFlagsOut:
+    """Give the class the label check suggests for some images (the chips of the images a screen shows).
+
+    Args:
+        project_id: the project id.
+        images: the image store.
+        ids: the images, a comma list of at most ``IDS_MAX``.
         annotation_type: the annotation type (the default type of the project when not given).
 
     Returns:
-        ``supported``, ``ready``, ``reason``, ``checked``, ``count`` and the ``suspects`` (see
-        ``ml/curation/label_report.py``); 404 ``project_not_found`` or ``type_not_found``.
+        ``flagged``: image id to the suggested class (``id`` and ``name``); an image that is not a suspect is
+        left out. 404 ``project_not_found`` or ``type_not_found``; 422 ``invalid_request`` with more than
+        ``IDS_MAX`` ids.
     """
-    project = images.projects.get(project_id)
-    kind = annotation_type or default_type(project)
-    return LabelCheckOut.model_validate(build_label_check(images, labels, tasks, project_id, kind))
+    kind = annotation_type or default_type(images.projects.get(project_id))
+    flagged = label_check_flags(images, project_id, kind, parse_ids(ids) or [])
+    return LabelCheckFlagsOut.model_validate({"flagged": flagged})
 
 
 @router.post("/projects/{project_id}/curation/map", status_code=ACCEPTED)

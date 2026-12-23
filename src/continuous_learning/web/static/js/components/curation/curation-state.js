@@ -62,6 +62,9 @@ export function createState({ project, classes, getTasks, getTotal, onChanged = 
     findingCache: null,
     flagged: {},  // the health tiles of the images the grid can show (`refreshFlags`)
     groupFlags: {},  // the leaks and duplicates of the images the grid can show (`refreshFlags`)
+    checkFlags: {},  // the class the label check suggests for the images the grid can show (`refreshFlags`)
+    mislabelList: null,  // the suspects read so far (`labelCheck`, `rows`, `total`)
+    checkRun: null,  // the follow of the label check job that runs (`job`, `done`)
     groupList: null,  // the groups of the open check read so far (`check`, `findings`, `groups`, `total`)
     summary: null,
     gallery: null,
@@ -72,16 +75,6 @@ export function createState({ project, classes, getTasks, getTotal, onChanged = 
 }
 
 /**
- * Tell whether a row of a finding belongs to the scope.
- * @param {{task: number|null}} row - an image row with its task.
- * @param {number|null} task - the task of the scope, or null for all.
- * @returns {boolean} true when it is in scope.
- */
-export function inScope(row, task) {
-  return task === null || row.task === task;
-}
-
-/**
  * Count what each tile shows, in the scope. A part the server could not read, or a check that has not run yet (the
  * groups before the images are embedded), gives null.
  * @param {Object} s - the state.
@@ -89,12 +82,11 @@ export function inScope(row, task) {
  */
 export function countChecks(s) {
   const { findings, labelCheck, health, excluded } = s.parts;
-  const { task } = s;
   const counts = {
     leaks: findings?.ready ? findings.counts.leaks : null,  // counted by the server in the scope
     duplicates: findings?.ready ? findings.counts.duplicates : null,
     similar: findings?.ready && findings.similar_ready ? findings.counts.similar : null,
-    mislabels: labelCheck?.ready ? labelCheck.suspects.filter((row) => inScope(row, task)).length : null,
+    mislabels: labelCheck?.ready ? labelCheck.count : null,  // counted by the server in the scope
     picks: s.picks === null ? null : s.picks.picks.length,
     excluded: excluded === null ? null : excluded.total,  // read for the scope by the server
   };

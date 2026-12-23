@@ -28,20 +28,19 @@ function note(found, id, text) {
 }
 
 /**
- * Collect the findings of every image from the parts read (all tasks: the chip follows the image).
- * @param {Object} parts - the parts of the tab (`labelCheck`).
+ * Collect the findings of the images the grid can show (all tasks: the chip follows the image).
  * @param {Object<string, string[]>} groups - the leaks and duplicates of the images the grid can show.
+ * @param {Object<string, {name: string}>} suggested - the class the label check suggests for them.
  * @param {Object<string, string[]>} flagged - the health tiles of the images the grid can show.
  * @returns {Map<string, string[]>} the findings by image, in the order of the tiles.
  */
-function collect(parts, groups, flagged) {
+function collect(groups, suggested, flagged) {
   const found = new Map();
-  const { labelCheck } = parts;
   for (const [id, names] of Object.entries(groups)) {
     names.forEach((name) => note(found, id, t(FINDING_TEXT[name])));  // `leak` before `duplicate`
   }
-  for (const row of labelCheck?.ready ? labelCheck.suspects : []) {
-    note(found, row.id, t("ui.curation.finding.mislabel", { name: row.suggested.name }));
+  for (const [id, other] of Object.entries(suggested)) {
+    note(found, id, t("ui.curation.finding.mislabel", { name: other.name }));
   }
   for (const [id, tiles] of Object.entries(flagged)) {
     tiles.forEach((tile) => note(found, id, checkLabel(tile)));
@@ -50,7 +49,7 @@ function collect(parts, groups, flagged) {
 }
 
 /**
- * Give the findings of an image, reading the parts again only when they or the language changed.
+ * Give the findings of an image, collecting them again only when the chips read or the language changed.
  * @param {Object} s - the state of the tab.
  * @param {string} id - the image.
  * @returns {string[]} its findings.
@@ -58,8 +57,11 @@ function collect(parts, groups, flagged) {
 function findingsOf(s, id) {
   const language = currentLanguage();
   const cache = s.findingCache;
-  if (cache?.parts !== s.parts || cache.flagged !== s.flagged || cache.groups !== s.groupFlags || cache.language !== language) {
-    s.findingCache = { parts: s.parts, flagged: s.flagged, groups: s.groupFlags, language, found: collect(s.parts, s.groupFlags ?? {}, s.flagged ?? {}) };
+  const fresh = cache && cache.checked === s.checkFlags && cache.flagged === s.flagged
+    && cache.groups === s.groupFlags && cache.language === language;
+  if (!fresh) {
+    const found = collect(s.groupFlags ?? {}, s.checkFlags ?? {}, s.flagged ?? {});
+    s.findingCache = { checked: s.checkFlags, flagged: s.flagged, groups: s.groupFlags, language, found };
   }
   return s.findingCache.found.get(id) ?? [];
 }

@@ -33,21 +33,6 @@ def test_a_new_state_starts_on_leaks_with_default_limits_that_are_not_shared():
 
 
 @needs_node
-def test_scope_keeps_every_row_without_a_task_and_only_the_matching_ones_with_one():
-    shown = node_run(
-        MODULE,
-        """
-        return { all: mod.inScope({ task: 5 }, null), match: mod.inScope({ task: 5 }, 5),
-                 other: mod.inScope({ task: 4 }, 5), nothing: mod.inScope({ task: null }, 5) };
-        """,
-    )
-    assert shown["all"] is True
-    assert shown["match"] is True
-    assert shown["other"] is False
-    assert shown["nothing"] is False
-
-
-@needs_node
 def test_counts_are_null_for_parts_that_are_missing_or_not_ready():
     shown = node_run(
         MODULE,
@@ -83,14 +68,16 @@ def test_counts_follow_the_scope_and_wait_for_the_similar_check():
         + """
         const parts = {
           findings: { ready: true, similar_ready: false, counts: { leaks: 1, duplicates: 2, similar: 1 } },
-          labelCheck: { ready: true, suspects: [{ task: 1 }, { task: 2 }, { task: 2 }] },
+          labelCheck: { ready: true, count: 3 },  // counted by the server in the scope
           health: { ...health, tiles: { unusable: 0, odd: 3, exposure: 1, blurry: 0 } },  // by the server
           excluded: { total: 1, items: [{ task: 2 }] },  // the server reads the scope
         };
         const all = mod.countChecks({ parts, task: null, picks: { picks: [{}, {}] } });
         const findings = { ...parts.findings, counts: { leaks: 0, duplicates: 1, similar: 1 } };
         // read again for the task
-        const scoped = { ...parts, findings, health: { ...health, tiles: { odd: 1 } } };
+        const scoped = {
+          ...parts, findings, labelCheck: { ready: true, count: 2 }, health: { ...health, tiles: { odd: 1 } },
+        };
         const one = mod.countChecks({ parts: scoped, task: 2, picks: null });
         return { all, one };
         """,

@@ -7,13 +7,14 @@
 import { el } from "../../shell/dom.js";
 import { formatDecimal, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { pollJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
-import { readHealth } from "./curation-api.js";
+import { readHealth, readLabelCheck } from "./curation-api.js";
 import { embedNote } from "./curation-embed.js";
 import { healthProgressText } from "./curation-health.js";
 import { measureLabel } from "./curation-text.js";
 import { refreshFlags } from "./curation-selection.js";
-import { LIMIT_ISSUES, inScope } from "./curation-state.js";
+import { LIMIT_ISSUES } from "./curation-state.js";
 
 /**
  * Draw the thumbnail of a row.
@@ -54,9 +55,10 @@ function small(text, onClick) {
 }
 
 /**
- * Draw the possible mislabels.
+ * Draw the possible mislabels of the scope, read a page at a time; while more remain, a marker at the end reads the
+ * next page when it scrolls near. While the label check job runs, a line says so above the previous check.
  * @param {Object} s - the state of the tab.
- * @param {Object} act - the actions of the tab (`select`).
+ * @param {Object} act - the actions of the tab (`select`, `moreMislabels`).
  * @returns {HTMLElement} the list, or the sentence that says why there is none.
  */
 export function drawMislabels(s, act) {
@@ -68,17 +70,108 @@ export function drawMislabels(s, act) {
     return el("p", { class: "muted", text: t("ui.curation.mislabels_unsupported") });
   }
   if (!data.ready) {
-    return data.reason === "not_embedded" ? embedNote() : el("p", { class: "muted", text: t("ui.curation.mislabels_not_enough") });
+    if (data.reason === "not_embedded") {
+      return embedNote();
+    }
+    const text = data.reason === "checking" ? "ui.curation.mislabels_checking" : "ui.curation.mislabels_not_enough";
+    return el("p", { class: "muted", role: "status", text: t(text) });
   }
-  const rows = data.suspects.filter((item) => inScope(item, s.task));
-  if (rows.length === 0) {
-    return el("p", { class: "muted", text: t("ui.curation.none_found") });
+  const notes = data.stale ? [el("p", { class: "muted", role: "status", text: t("ui.curation.mislabels_stale") })] : [];
+  const listed = listedMislabels(s);
+  if (listed.rows.length === 0) {
+    return el("div", {}, ...notes, el("p", { class: "muted", text: t(listed.failed ? "ui.curation.unavailable" : "ui.curation.none_found") }));
   }
-  return el(
-    "ul",
-    { class: "cur-rows" },
-    ...rows.map((item) => row(item.id, item.name, t("ui.curation.mislabel_detail", { label: item.label.name, suggested: item.suggested.name }), small(t("ui.curation.select"), () => act.select([item.id])))),
-  );
+  const rows = listed.rows.map((item) => row(item.id, item.name, t("ui.curation.mislabel_detail", { label: item.label.name, suggested: item.suggested.name }), small(t("ui.curation.select"), () => act.select([item.id]))));
+  const list = el("ul", { class: "cur-rows" }, ...rows);
+  s.mislabelObserver?.disconnect();
+  if (listed.rows.length < listed.total && !listed.failed) {
+    const sentinel = el("li", { class: "cur-rows-more", "aria-hidden": "true" });
+    list.append(sentinel);
+    s.mislabelObserver = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && act.moreMislabels(), { rootMargin: "400px" });
+    s.mislabelObserver.observe(sentinel);
+  }
+  return el("div", {}, ...notes, list);
+}
+
+/**
+ * Give the suspects read so far for the answer of the label check, starting from its first page.
+ * @param {Object} s - the state of the tab (`mislabelList` is set).
+ * @returns {{labelCheck: Object, rows: Object[], total: number, failed: boolean, loading: boolean}} the list.
+ */
+function listedMislabels(s) {
+  const data = s.parts.labelCheck;
+  if (s.mislabelList?.labelCheck !== data) {
+    s.mislabelList = { labelCheck: data, rows: [...data.suspects], total: data.count, failed: false, loading: false };
+  }
+  return s.mislabelList;
+}
+
+/**
+ * Read the next page of the possible mislabels of the scope and draw.
+ * @param {Object} s - the state of the tab.
+ * @param {Function} paint - draws the panel again.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+export async function moreMislabels(s, paint) {
+  const data = s.parts.labelCheck;
+  const list = s.mislabelList;
+  if (!data?.ready || list?.labelCheck !== data || list.loading || list.failed || list.rows.length >= list.total) {
+    return;
+  }
+  list.loading = true;
+  const answer = await readLabelCheck(s.project.id, s.project.type, s.task, list.rows.length);
+  list.loading = false;
+  if (s.mislabelList !== list || s.parts.labelCheck !== data) {
+    return;  // another scope or answer meanwhile: its own reading draws
+  }
+  if (answer === null || !answer.ready) {
+    list.failed = true;
+  } else {
+    list.rows.push(...answer.suspects);
+    list.total = answer.count;
+  }
+  paint();
+}
+
+/**
+ * Read the label check of the scope again (its count, its first page and the chips) and draw.
+ * @param {Object} s - the state of the tab.
+ * @param {Function} paint - draws the tiles and the panel of the active check.
+ * @returns {Promise<void>} resolves when drawn.
+ */
+export async function reloadMislabels(s, paint) {
+  const { task } = s;
+  const labelCheck = await readLabelCheck(s.project.id, s.project.type, task);
+  if (task !== s.task || s.signal.aborted) {
+    return;  // the scope changed meanwhile: its own reading draws
+  }
+  s.parts = { ...s.parts, labelCheck };
+  await refreshFlags(s);
+  paint();
+  followCheck(s, paint);
+}
+
+/**
+ * Follow the label check job the last answer names, and read the check again when it is done.
+ * @param {Object} s - the state of the tab (`checkRun` is the job followed).
+ * @param {Function} paint - draws the tiles and the panel of the active check.
+ */
+export function followCheck(s, paint) {
+  const job = s.parts.labelCheck?.job ?? null;
+  if (job === null || s.checkRun === job || s.signal.aborted) {
+    return;
+  }
+  s.checkRun = job;
+  pollJob(job, () => null, s.signal)
+    .catch(() => null)
+    .then((ended) => {
+      if (s.checkRun === job) {
+        s.checkRun = null;
+      }
+      if (ended?.state === "done" && !s.signal.aborted) {
+        reloadMislabels(s, paint);  // a failed or cancelled job is not asked again until the next visit
+      }
+    });
 }
 
 /**
