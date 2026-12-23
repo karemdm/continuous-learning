@@ -29,6 +29,22 @@ const PHONE = "(max-width: 767px)";
 const EMPTY_TITLES = { review: "ui.boxes.empty.title.review", labeled: "ui.boxes.empty.title.labeled", status: "ui.boxes.empty.title.status" };
 const IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"];  // toasts that belong to the image they were raised on
 
+/** The buttons of the bar under the image: a click on one gives the keys back to the image. */
+const BAR_BUTTONS = "#label-first, #label-prev, #label-next, #label-last, #label-zoom-in, #label-zoom-out, #label-fit, #label-undo, #label-redo, #label-clear, #label-complete";
+
+/**
+ * A click on a button of the bar under the image: the focus goes to the image, so Enter (add a box) and Space (move
+ * the image) act on the image and do not press that button again, for example Mark complete on the next image. A
+ * press made with the keyboard (no click count) keeps the focus where the person put it.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {MouseEvent} event - the click, on the bar or inside it.
+ */
+export function keysBackToImage(s, event) {
+  if (event.detail > 0 && event.target.closest?.(BAR_BUTTONS)) {
+    s.canvas.element.focus({ preventScroll: true });
+  }
+}
+
 /**
  * Tell whether the person may move to another image: a polygon being drawn is kept, with a word on how to finish it.
  * @param {Object} s - the state of the screen (`createState`).

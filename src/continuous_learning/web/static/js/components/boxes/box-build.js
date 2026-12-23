@@ -49,7 +49,7 @@ import { buildCopyPick } from "./box-copy-pick.js";
 import { applyReview, createClass, maskUrl, openBatch, readSteps, refreshSummary, segmentService, showNewer } from "./box-data.js";
 import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, showEverything, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
 import { askConflict, changed, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
-import { canLeave, chooseClass, cycleFill, imageGone, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
+import { canLeave, chooseClass, cycleFill, imageGone, keysBackToImage, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
 import { announce, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom, placeActions } from "./box-paint.js";
 import { AUTO_KEY, HELP_NOTE, QUEUE_KEY } from "./box-state.js";
 import { paintCanvasKeys, paintStrip } from "./box-strip.js";
@@ -373,6 +373,7 @@ export function buildBar(s) {
   );
   s.q("#label-clear").after(s.completeButton);  // deleting every box is in the head of the Shapes tab
   anchorToasts(s.q(".label-toolbar"), s.signal, s.q(".label-classes"));
+  s.q(".label-toolbar").addEventListener("click", (event) => keysBackToImage(s, event), { signal: s.signal });
   s.q(".label-toolbar").after(s.threshold.element);
   s.wide.addEventListener("change", () => placeActions(s));
 }

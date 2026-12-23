@@ -258,6 +258,26 @@ def test_an_empty_to_label_list_with_held_images_names_them_and_offers_to_review
 
 
 @needs_node
+def test_a_click_on_the_bar_gives_the_keys_back_to_the_image_but_a_key_press_does_not():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        const complete = add(root, "button", { id: "label-complete" });
+        const other = add(root, "button", { id: "label-copy-pick" });
+        const where = () => (document.activeElement === s.canvas.element ? "image" : "button");
+        const press = (target, detail) => {
+          target.focus();
+          mod.keysBackToImage(s, { detail, target });
+          return where();
+        };
+        return { click: press(complete, 1), key: press(complete, 0), menu: press(other, 1) };
+        """,
+    )
+    assert shown == {"click": "image", "key": "button", "menu": "button"}
+
+
+@needs_node
 def test_an_image_gone_from_the_project_leaves_the_list_with_the_whole_message_and_the_next_one_opens():
     shown = dom_run(
         MODULE,
