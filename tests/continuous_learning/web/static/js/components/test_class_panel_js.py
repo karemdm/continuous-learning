@@ -158,3 +158,24 @@ def test_a_class_in_use_in_detection_counts_and_moves_its_boxes():
     )
     assert shown[0] == "ui.class.in_use_body_boxes"
     assert "ui.class.in_use_move_boxes" in shown[1]
+
+
+@needs_node
+def test_an_empty_class_name_is_refused_in_the_page_with_the_server_text():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const root = mount("classification");
+        await tick();
+        requests.length = 0;
+        const input = root.querySelector("#class-name");
+        input.value = "   ";
+        root.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true }));
+        await tick();
+        return [requests.filter(([method]) => method === "POST").length, root.querySelector("#class-name-error").textContent,
+          input.getAttribute("aria-invalid"), input.value];
+        """,
+    )
+    assert shown[0] == 0 and shown[1] != ""  # no request; the text of the code, as the server's answer
+    assert shown[2:] == ["true", "   "]

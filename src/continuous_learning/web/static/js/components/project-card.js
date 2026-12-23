@@ -120,7 +120,7 @@ function swatches(project) {
  * @param {Object} project - the project with its `typeList`.
  * @returns {HTMLElement[]} one tag per type.
  */
-export function typeTags(project) {
+function typeTags(project) {
   return project.typeList.map((type) =>
     el("span", { class: "type-tag", "data-type": type.id }, icon(TYPE_ICONS[type.id] ?? "layers"), el("span", { text: t(`ui.type.${type.id}.chip`) })),
   );

@@ -15,7 +15,7 @@ import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 
 /** The most images per job the server accepts. */
-export const JOB_SIZE_MAX = 100000;
+const JOB_SIZE_MAX = 100000;
 
 const KEY_PREFIX = "job_size_";
 const DEFAULT_NAME = /^Task (\d+)$/i;
