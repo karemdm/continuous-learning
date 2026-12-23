@@ -1,1 +1,0 @@
-- The version card of a detection or segmentation version counts the images with suggestions, as the labels summary does, and says how many boxes or regions they hold.

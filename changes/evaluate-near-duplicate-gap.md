@@ -1,1 +1,0 @@
-- Evaluate no longer asks to learn again when the gap is images left out as nearly the same as an example; it names the classes that are short because of them and asks to keep more images of those classes to measure.

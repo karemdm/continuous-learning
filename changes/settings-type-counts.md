@@ -1,1 +1,0 @@
-- Settings counts each annotation type out of its own images: the images kept to measure belong only to the type they were kept for.

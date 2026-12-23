@@ -1,1 +1,0 @@
-- Curation: the chips on the thumbnails and the labels of the scope and the checks follow the language when it changes.

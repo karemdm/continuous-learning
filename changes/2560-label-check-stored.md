@@ -1,1 +1,0 @@
-- Curation stores the label check and reads it again while the labels and the embeddings are unchanged, so a visit to a large project no longer checks every labelled image again; a large project is checked again by a light job (shown in the activity panel) while the list shows the previous check, and the possible mislabels load a page at a time as the list scrolls.

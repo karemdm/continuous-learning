@@ -1,1 +1,0 @@
-- The command line and the health check of the Docker image reach the local server directly, even when a proxy is set in the environment, so no request or answer goes to the proxy.

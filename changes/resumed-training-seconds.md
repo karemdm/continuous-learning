@@ -1,1 +1,0 @@
-- A fine-tune that resumes from its checkpoint keeps the training seconds done before the stop, so its card reports the whole training time.

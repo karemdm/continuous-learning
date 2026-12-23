@@ -1,1 +1,0 @@
-- Licence texts follow the language of the interface: the English phrases of the manifests ("not stated by torchvision", the DEIMv2 and ImageNet terms) are translated wherever a licence is shown, and the AnomalyDINO source link points to the live repository.

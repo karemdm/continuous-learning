@@ -1,1 +1,0 @@
-- The toasts that start the embedding of the images, the quality check, the map and the install of the layout library no longer open with "Done": they only say what started, and the embedding says it waits when another job runs first.

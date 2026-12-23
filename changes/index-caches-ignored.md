@@ -1,1 +1,0 @@
-- Opening a detection, segmentation or anomaly project no longer moves its "Updated" time when nothing changed.

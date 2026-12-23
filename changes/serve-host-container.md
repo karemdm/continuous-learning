@@ -1,1 +1,0 @@
-- `serve --host 0.0.0.0` is refused outside the Docker image (which sets `CONTINUOUS_LEARNING_CONTAINER=1`), and inside it the server warns at start that the API has no authentication and its port must be published on 127.0.0.1 of the host only.

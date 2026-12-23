@@ -1,1 +1,0 @@
-- The label check votes from the nearest images a block of rows at a time, so its memory no longer grows with the square of the labeled images.

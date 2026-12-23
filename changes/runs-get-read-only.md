@@ -1,1 +1,0 @@
-- Reading the runs of a type no longer writes: run logs are brought up to date when the app starts, when a project is imported and when a job ends.

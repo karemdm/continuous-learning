@@ -1,1 +1,0 @@
-- Evaluate shows the precision and F1 of each class, with their interval, next to its recall.

@@ -1,1 +1,0 @@
-- New project opens at once with the name field focused (keys typed right away are kept), "Start from" lists the projects newest first, a name another project has stays refused when a source is picked, and the type chips count only the projects the search finds.

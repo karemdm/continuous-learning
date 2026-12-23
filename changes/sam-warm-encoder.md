@@ -1,1 +1,0 @@
-- Click-to-segment keeps the SAM encoder loaded between images, so each new image costs only its encoding instead of reloading the network.

@@ -1,1 +1,0 @@
-- More browser end-to-end tests: Geometry issues and back, the lightbox arrows, Data and Curation "Open in Label" and back; the counts test waits for the page instead of a fixed time.

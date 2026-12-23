@@ -1,1 +1,0 @@
-- Export follow-ups: the ONNX export closes its dialog at Start and remembers its folder for each project, the folder picker buttons are styled like the others, a version data export no longer says it is working once for each time the Versions tab was opened, and the COCO and YOLO help says that images/ holds every image of the scope while the annotations list the labeled ones.

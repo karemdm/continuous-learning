@@ -1,1 +1,0 @@
-- While a version learns, the run card and the learn panel show the model weights download in MB and say the model is loading once the weights are in, instead of a count of images that stays put.

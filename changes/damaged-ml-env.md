@@ -1,1 +1,0 @@
-- A managed environment of the models that lost files it needs (its pip) no longer fails every installation with "try again": the installation says it is damaged and points to Rebuild, and making the environment makes it again.

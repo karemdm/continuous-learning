@@ -1,1 +1,0 @@
-- Importing a project archive is refused at once when its files would not fit on the disk, or when one of its JSON files is too large to read, instead of filling the disk or the memory halfway through.

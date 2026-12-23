@@ -1,1 +1,0 @@
-- `changelog.py preview` and `notes` write UTF-8 on Windows when the output is redirected, so the notes can be previewed and saved.

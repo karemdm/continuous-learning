@@ -1,1 +1,0 @@
-- Internal: the Data page test follows the tasks count that stays empty until the tasks are read.

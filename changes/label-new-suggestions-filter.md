@@ -1,1 +1,0 @@
-- Showing the new suggestions after learning opens Suggestions to review when no image is left to label, and an empty To label list points to the suggestions waiting for review.

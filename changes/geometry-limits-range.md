@@ -1,1 +1,0 @@
-- Geometry check thresholds edited by hand outside their range now fall back to the defaults.

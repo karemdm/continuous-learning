@@ -1,1 +1,0 @@
-- On Linux and macOS a data folder the app creates is private to its owner; a folder that already exists keeps its permissions.

@@ -1,1 +1,0 @@
-- The interface names the annotation types with the constants of one module instead of string literals.

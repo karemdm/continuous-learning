@@ -1,1 +1,0 @@
-- Anomaly Label: the goal line is the one number of Normal images to reach, Learn names no count at zero, the map says why a labeled image has none, the Defect region tool hides on an image with no mask, and a new version with nothing to suggest for is taken at once.

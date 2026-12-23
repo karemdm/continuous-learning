@@ -1,1 +1,0 @@
-- One name for the main learning button in every type: "Learn from N examples" (classification and fine-tuning), "Learn from N Normal images" (anomaly), "Learn from N boxes" (detection), with the same words in the shortcuts, links and notices that point to it (pt: "Aprender com N exemplos").

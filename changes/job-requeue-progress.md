@@ -1,1 +1,0 @@
-- A job that goes back to the queue when the app closes no longer shows the progress of its first run.

@@ -1,1 +1,0 @@
-- An installation of a component, or the rebuild of the environment, that stops because the disk is full says so and points to the caches that can be cleared; a rebuild that fails without a connection, without git or by taking too long says why too.

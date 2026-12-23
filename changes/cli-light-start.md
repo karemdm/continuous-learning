@@ -1,1 +1,0 @@
-- `continuous-learning --help`, `--version`, `stop` and the commands that ask a running server start without reading the web app: it is read only when a command has to run the app itself.

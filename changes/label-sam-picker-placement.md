@@ -1,1 +1,0 @@
-- Label: the SAM candidate list opens beside the whole object (right, left, below, above, else the bottom-right corner), points show no remove hint while it is open or right after a click, the pill says when the weights download, and the engine buttons have no licence tooltip.

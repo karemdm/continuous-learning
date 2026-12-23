@@ -1,1 +1,0 @@
-- Importing a project archive refuses image records and model cards that name files outside the image store or the version folder, so a crafted archive cannot make the app read, export or delete other files.

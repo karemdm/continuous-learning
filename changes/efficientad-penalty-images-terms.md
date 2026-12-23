@@ -1,1 +1,0 @@
-- EfficientAD is now shown as research-only: its penalty images (Imagenette, a subset of ImageNet) come under the ImageNet terms of non-commercial research, not Apache-2.0, and the consent shows them.

@@ -1,1 +1,0 @@
-- A tooltip goes away when its control is removed, hidden or covered by a dialog, and the box Label screen reads the class counts again after a conflict between two tabs is settled.

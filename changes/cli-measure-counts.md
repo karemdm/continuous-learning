@@ -1,1 +1,0 @@
-- The command line shows more: `versions` lists the measure of each version (value, interval and n), `suggest` says how many images got a suggestion (or that none was new), and the summary of a labeled import counts only the images newly kept to measure, so a repeated import no longer overcounts.

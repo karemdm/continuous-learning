@@ -1,1 +1,0 @@
-- Label, segmentation: a selected or hovered mask has no frame around its box any more (its own outline shows it), a geometry issue outlines a polygon along its contour and a mask with four corners instead of a box, and a polygon with many close vertices gets small handles, so the object stays visible.

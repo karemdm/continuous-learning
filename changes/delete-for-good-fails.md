@@ -1,1 +1,0 @@
-- Deleting a project or a trash copy for good now says when another program keeps a file open, instead of reporting success.

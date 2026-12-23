@@ -1,1 +1,0 @@
-- Internal: the similarity map, health, findings, regions and text search routes of Curation have response models; their answers are unchanged.

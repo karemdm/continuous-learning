@@ -1,1 +1,0 @@
-- The Activity panel and its button rewrite their texts when the language changes, without a reload.

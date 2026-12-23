@@ -1,1 +1,0 @@
-- The container image carries the project licence, NOTICE and the third-party notices, and the notices describe the base image.

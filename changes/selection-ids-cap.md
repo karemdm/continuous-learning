@@ -1,1 +1,0 @@
-- The ids that a selection of Curation gives stop at what the action routes accept, and the answer says when the selection holds more.

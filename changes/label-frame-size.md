@@ -1,1 +1,0 @@
-- Label keeps the image frame the same size from one image to the next: the notes, the copied-shapes bar and the geometry warning float over the top of the image, and the image takes the height the window leaves, so the bottom bar stays in view at 1366 x 768 in every type, with Check labels on too.

@@ -1,1 +1,0 @@
-- Label: on a thumbnail the class name of a label accepted in a batch shows in full (the tooltip says it), a box tag that would cover another box moves inside its box instead of hiding, the list heading names the list shown without repeating the number of its tab, and one class chip has only its x to clear it.

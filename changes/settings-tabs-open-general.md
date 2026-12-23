@@ -1,1 +1,0 @@
-- App settings opens General from its own address, and each tab reads its data the first time it is shown.

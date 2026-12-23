@@ -1,1 +1,0 @@
-- Importing YOLO boxes uses the folder of the images as importing shapes does, and an import that finds no image says why instead of adding nothing.

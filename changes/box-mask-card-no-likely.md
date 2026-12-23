@@ -1,1 +1,0 @@
-- The version card of boxes or masks says why no suggestion can be Likely yet and what would help.

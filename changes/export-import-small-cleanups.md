@@ -1,1 +1,0 @@
-- The ONNX export dialog has a Browse button, the model.json shapes name the batch dimension as the ONNX graph does, the labeled-folder path is selected on open, an import that already keeps images to measure teaches from all by default, and a LabelMe folder no longer lists the manifest of an export as unreadable.

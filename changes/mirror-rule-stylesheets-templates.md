@@ -1,1 +1,0 @@
-- Repository rules: every stylesheet and template needs its mirror test file (a list of the files without one can only shrink).

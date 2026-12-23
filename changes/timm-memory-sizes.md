@@ -1,1 +1,0 @@
-- Models: the notes of the ConvNeXt or EfficientNet memory family say why it offers two sizes and which families to use for a larger network.

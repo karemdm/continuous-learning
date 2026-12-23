@@ -1,1 +1,0 @@
-- The task or job shown in the Data grid is kept in the address (?task=2&job=3), so a reload or a copied link opens the same images.

@@ -1,1 +1,0 @@
-- Label: select several boxes with Shift or Ctrl + click (on the image or in the list) or Ctrl + A, then move, nudge, delete or change the class of all of them in one step.

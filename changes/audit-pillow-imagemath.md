@@ -1,1 +1,0 @@
-- The dependency audit skips a Pillow advisory about ImageMath, which the app does not use and which has no fixed release yet.

@@ -1,1 +1,0 @@
-- Overview Labels gets an Open notes row like Flagged, the Open notes chip sits next to Flagged in Data, and flag and note say how they differ.

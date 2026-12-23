@@ -1,1 +1,0 @@
-- Canceling a waiting job that was resumed after a restart now removes its leftover run folder.

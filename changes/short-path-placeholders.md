@@ -1,1 +1,0 @@
-- The placeholders of the labeled dataset path fields are short enough to show whole, and the VOC and LabelMe path examples no longer show doubled backslashes.

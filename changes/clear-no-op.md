@@ -1,1 +1,0 @@
-- Removing the label of an image that has none no longer raises its revision, so another tab stays up to date.

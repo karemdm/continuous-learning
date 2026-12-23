@@ -1,1 +1,0 @@
-- Opening Data, Label, Models or Evaluate on a large boxes, polygons or masks project no longer re-reads every label, and other requests and saves no longer wait for that read.

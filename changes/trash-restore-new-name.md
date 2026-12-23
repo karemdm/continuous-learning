@@ -1,1 +1,0 @@
-- Restoring a project from the Trash when another project has its name now asks for a new name (proposing "Name (2)") instead of refusing; the API takes an optional `name` and the CLI has `trash restore ID --name NAME`.

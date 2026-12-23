@@ -1,1 +1,0 @@
-- A class the person picks or corrects on the Label screen (for example "It is Defect" on an anomaly suggestion), or an image they mark complete, counts as checked by them, so it does not join Check labels; an accepted suggestion still waits.

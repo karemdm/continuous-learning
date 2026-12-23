@@ -1,1 +1,0 @@
-- Settings > Storage keeps the name of a weights file readable beside its long detail, and the dialog of a label saved in another tab offers only its two choices.

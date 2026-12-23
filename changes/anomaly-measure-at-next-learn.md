@@ -1,1 +1,0 @@
-- Evaluate of an anomaly version now says when images were kept to measure after it learned, and asks to learn again to measure a new version on them.

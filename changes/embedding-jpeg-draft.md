@@ -1,1 +1,0 @@
-- Embeddings read large JPEG photos at a reduced scale, so each image is decoded more than twice as fast.

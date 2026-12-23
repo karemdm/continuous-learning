@@ -1,1 +1,0 @@
-- Curation: **Open in Label** from the lightbox of a gallery now opens the Label screen; the gallery closes when the screen changes instead of staying over it.

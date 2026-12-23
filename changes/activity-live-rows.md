@@ -1,1 +1,0 @@
-- Activity page: the jobs that run or wait have their progress bar and Cancel, as in the top-bar panel, and the chip is named "Running and waiting" like the panel.

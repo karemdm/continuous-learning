@@ -1,1 +1,0 @@
-- In Label, Shift + M flags the image (or removes the flag) at once and says so with an Undo; the Info tab no longer repeats the heading above the Flag button.

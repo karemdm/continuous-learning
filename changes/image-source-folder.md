@@ -1,1 +1,0 @@
-- The Info tab of Label shows the folder a file came from (a subfolder of an upload, or the folder of an imported path), so files with the same name from different folders can be told apart.

@@ -1,1 +1,0 @@
-- Internal: the curation API tests wait longer for the map job on a loaded machine.

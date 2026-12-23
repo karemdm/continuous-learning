@@ -1,1 +1,0 @@
-- Label shows the image in a short window, such as a page zoomed to 200%: the class picker scrolls with the page instead of covering it.

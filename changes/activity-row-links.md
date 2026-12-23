@@ -1,1 +1,0 @@
-- Activity rows for learning and model exports now open their own run or version.

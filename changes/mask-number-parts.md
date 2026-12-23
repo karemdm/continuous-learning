@@ -1,1 +1,0 @@
-- Label (masks): the selected mask is named with its number in the Shapes list ("Crack #2"), and the size of a mask in several parts stays on one line.
