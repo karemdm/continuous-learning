@@ -91,15 +91,18 @@ def list_versions(transport: Transport, args: argparse.Namespace) -> object:
     return transport.call("GET", f"/api/projects/{args.project}/types/{args.type}/models")
 
 
-def estimate_text(estimate: dict[str, Any]) -> str:
+def estimate_text(estimate: dict[str, Any] | float) -> str:
     """Write a value with its interval.
 
     Args:
-        estimate: ``value``, ``low`` and ``high``.
+        estimate: ``value``, ``low`` and ``high``, or a plain number (a set with several classes
+            per image has no interval).
 
     Returns:
-        For example ``0.91 (0.86-0.94)``.
+        For example ``0.91 (0.86-0.94)``, or ``0.91`` for a plain number.
     """
+    if not isinstance(estimate, dict):
+        return f"{estimate:.2f}"
     return f"{estimate['value']:.2f} ({estimate['low']:.2f}-{estimate['high']:.2f})"
 
 
