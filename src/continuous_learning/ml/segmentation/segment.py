@@ -17,9 +17,8 @@ device; the server prepares the data, follows the protocol and keeps the results
    in ``weights/``; a family by example also writes ``support.<output>/``, each support image scored
    leaving itself out.
 4. **Files**: read one image at a time and checked by the core (``ml/segmentation/mask_predictions.py``):
-the score
-   threshold and the mask NMS per class for objects; the threshold per class and the stretch to the image for
-   regions (the pixels of a class become one region).
+   the score threshold and the mask NMS per class for objects; the threshold per class and the stretch to
+   the image for regions (the pixels of a class become one region).
 5. **Levels**: the score from which a suggestion is *Likely* is calibrated on the validation images and on
    the support images a family by example scored leaving each image out (``support.<output>/``) with the
    rule of ``ml/detection/box_levels.py`` (a mask is right when it overlaps a reference mask of its class by

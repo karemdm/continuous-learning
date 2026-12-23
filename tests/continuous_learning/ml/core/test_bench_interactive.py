@@ -125,3 +125,13 @@ def test_the_click_items_are_clicks_per_image_in_pixels(tmp_path):
     assert len(items) == CLICKS_PER_IMAGE and items[0]["embedding"] == "a.npz"
     x, y, positive = items[0]["prompt"]["points"][0]
     assert 0 <= x <= 40 and 0 <= y <= 20 and positive == 1
+
+
+def test_the_clicks_of_a_turned_photo_are_inside_the_picture_as_shown(tmp_path):
+    path = tmp_path / "turned.jpg"
+    exif = Image.Exif()
+    exif[0x0112] = 6  # stored 40 x 20, shown 20 x 40
+    Image.new("RGB", (40, 20)).save(path, exif=exif)
+    for item in click_items([{"id": "a", "path": str(path), "out": "a.npz"}], tmp_path / "masks"):
+        x, y, _ = item["prompt"]["points"][0]
+        assert 0 <= x <= 20 and 0 <= y <= 40
