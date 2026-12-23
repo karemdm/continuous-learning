@@ -66,14 +66,14 @@ def test_evaluate_and_compare_use_one_metric_face_and_see_errors_opens_the_error
         return {
           faces: [faces(drawn), faces(verdict)], mono: verdict.querySelectorAll(".mono").length,
           see: see.map((button) => button.textContent), opened, plain: plain.querySelectorAll("tbody button").length,
-          entry: drawn.querySelectorAll(".errors-entry").length, image: verdict.querySelectorAll("[role=img]").length > 0,
+          entry: drawn.querySelectorAll(".errors-entry").length, gloss: drawn.textContent.includes("ui.evaluate.box.gloss"), image: verdict.querySelectorAll("[role=img]").length > 0,
           note: verdict.querySelectorAll(".chip.chip-note").length > 0, warn: verdict.querySelectorAll(".chip-warn").length,
         };
         """,
     )
     assert shown["faces"] == [["metric-value"], ["metric-value"]] and shown["mono"] == 0
     assert shown["see"] == ["ui.evaluate.errors.see"] and shown["opened"] == ["c1"] and shown["plain"] == 0
-    assert shown["entry"] == 0
+    assert shown["entry"] == 0 and shown["gloss"] is True
     assert shown["image"] is True and shown["note"] is True and shown["warn"] == 0
 
 
