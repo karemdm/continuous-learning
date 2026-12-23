@@ -353,3 +353,25 @@ def test_a_measured_multi_label_version_shows_its_plain_scores_and_does_not_fail
     )
     assert "0.94" in shown[0] and "Hamming" in shown[0] and "NaN" not in shown[0]
     assert shown[1] == words("ui.models.versions.measured_multi", value="0.94", n=130)
+
+
+@needs_node
+def test_a_version_of_boxes_or_masks_says_why_no_suggestion_can_be_likely():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const levels = (likely) => ({ levels: { likely } });
+        const note = (card) => { const node = mod.likelyUsedNote({ number: 3, ...card }); return node === null ? null : node.textContent; };
+        const few = { status: "too_few_examples", more_images: null, images_left: 0 };
+        return [
+          note({ type: "detection", ...levels(few) }),
+          note({ type: "segmentation", ...levels({ status: "too_few_examples", more_images: 53, images_left: 42 }) }),
+          note({ type: "segmentation", ...levels({ status: "calibrated", more_images: null, images_left: 0 }) }),
+          note({ type: "segmentation" }),
+        ];
+        """,
+    )
+    assert shown[0] == ENGLISH["ui.boxreview.likely.too_few"]
+    assert shown[1] == ENGLISH["ui.maskreview.likely.more.other"].replace("{count}", "53")
+    assert shown[2:] == [None, None]
