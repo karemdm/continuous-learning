@@ -2,17 +2,17 @@
 
 The measures come from ``curation/health.json`` (the health job). Whether a file is still on disk is read now,
 so a file that vanished after the job is ``missing`` at once; the folders of the store are listed once each
-instead of asking for every file, which keeps a large project quick to open. The thresholds are the person's:
-each answer carries the count at the thresholds asked, so a slider can show how many images a value would
-flag, and nothing is applied or excluded automatically. The counts and the rows are those of a scope (one
-task, or the whole project); the tiles of the screen are counted here, each image once per tile. The rows
-of one tile come a page at a time, and the tiles of given images (``health_flags``, the chips of the images
-shown) are asked for those images only, so a large project never sends every finding at once.
+instead of asking for every file, and the paths are plain strings, which keeps a large project quick to open.
+The thresholds are the person's: each answer carries the count at the thresholds asked, so a slider can show
+how many images a value would flag, and nothing is applied or excluded automatically. The counts and the rows
+are those of a scope (one task, or the whole project); the tiles of the screen are counted here, each image
+once per tile. The rows of one tile come a page at a time, and the tiles of given images (``health_flags``,
+the chips of the images shown) are asked for those images only, so a large project never sends every finding
+at once.
 """
 
 import os
 from collections.abc import Iterable
-from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
@@ -31,8 +31,11 @@ TILES: dict[str, tuple[str, ...]] = {
 }
 
 
-def present_files(paths: Iterable[Path]) -> set[Path]:
+def present_files(paths: Iterable[str]) -> set[str]:
     """Tell which of some files are on disk, listing each folder once.
+
+    The paths are plain strings: on a large project, hashing and comparing ``Path`` objects costs more than
+    listing the folders.
 
     Args:
         paths: the files.
@@ -40,15 +43,19 @@ def present_files(paths: Iterable[Path]) -> set[Path]:
     Returns:
         The files of ``paths`` that exist as files (a folder that cannot be read holds none).
     """
-    wanted = set(paths)
-    found: set[Path] = set()
-    for folder in {path.parent for path in wanted}:
+    by_folder: dict[str, list[str]] = {}
+    for path in paths:
+        folder, name = os.path.split(path)
+        by_folder.setdefault(folder, []).append(name)
+    found: set[str] = set()
+    for folder, names in by_folder.items():
         try:
             with os.scandir(folder) as entries:
-                found.update(folder / entry.name for entry in entries if entry.is_file())
+                files = {entry.name for entry in entries if entry.is_file()}
         except OSError:
             continue
-    return wanted & found
+        found.update(os.path.join(folder, name) for name in names if name in files)
+    return found
 
 
 def build_health(
@@ -86,9 +93,7 @@ def build_health(
     records = images.load(project_id)
     hidden = images.exclusions.excluded_ids(project_id)
     member = tasks.membership(project_id)
-    originals = {
-        image_id: images.original_path(image_id, record.extension) for image_id, record in records.items()
-    }
+    originals = images.original_files({image_id: record.extension for image_id, record in records.items()})
     on_disk = present_files(originals.values())
     findings: dict[str, list[JsonObject]] = {name: [] for name in ISSUES}
     for image_id, record in records.items():
@@ -174,9 +179,7 @@ def health_flags(
     measures = read_health(images.projects.path_of(project_id))
     records = images.load(project_id)
     wanted = {image_id: records[image_id] for image_id in dict.fromkeys(ids) if image_id in records}
-    originals = {
-        image_id: images.original_path(image_id, record.extension) for image_id, record in wanted.items()
-    }
+    originals = images.original_files({image_id: record.extension for image_id, record in wanted.items()})
     on_disk = present_files(originals.values())
     flagged: dict[str, list[str]] = {}
     for image_id, path in originals.items():
