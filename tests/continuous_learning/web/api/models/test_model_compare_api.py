@@ -225,3 +225,20 @@ def test_anomaly_versions_are_compared_on_the_image_auroc(client, tmp_path, colo
     result = answer.json()
     assert result["primary"] == "auroc" and result["verdict"] == "better" and result["n"] == 24
     assert result["b"]["auroc"] == 1.0 and [side["n"] for side in result["sides"]] == [12, 12]
+
+
+def test_a_multi_label_version_is_never_compared_with_one_of_one_class_per_image(
+    client, tmp_path, fake_families, fake_components, colour_image
+):
+    pid = project(client, tmp_path, fake_families, fake_components, colour_image)
+    project_dir = client.app.state.projects.path_of(pid)
+    for multi in (False, True):
+        number = reserve_number(project_dir)
+        write_card(
+            project_dir,
+            number,
+            {"type": "classification", "family": "cls-memory-dinov2", "multi_label": multi},
+        )
+    answer = client.get(f"/api/projects/{pid}{TYPE}/models/compare", params={"a": 1, "b": 2})
+    assert answer.status_code == 409
+    assert answer.json()["params"]["reason"] == "different_labels"

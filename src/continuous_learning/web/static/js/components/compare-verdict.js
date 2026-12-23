@@ -12,6 +12,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { classesBelowFloor, differenceScale, leftOutText, placeOnScale, signedRange, signedValue, similarText } from "../shell/measure.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { plainScore } from "./evaluate-multi.js";
 import { reserveLink } from "./reserve-link.js";
 import { tile } from "./run-detail.js";
 import { versionName } from "./version-card.js";
@@ -138,7 +139,7 @@ function drawNoVerdict(result, help, table) {
 }
 
 /**
- * Draw the verdict of a comparison of classification.
+ * Draw the verdict of a comparison of classification, one class per image or several (`multi_label`).
  * @param {Object} result - the answer of `GET .../models/compare` (`primary` is `macro_f1`).
  * @param {Array<Object>} families - the family catalogue (names of the two sides).
  * @param {Array<Object>} cards - the version cards (names of the two sides).
@@ -152,9 +153,7 @@ function drawClassVerdict(result, families, cards, classes) {
   if (result.difference) {
     lines.unshift(el("p", { class: "compare-difference" }, el("strong", { text: t("ui.models.compare.difference", { b: `m${b}`, a: `m${a}` }) }), el("span", { text: ` ${signedRange(result.difference)}` })));
   }
-  const side = (item, card) => (item.macro_f1 === null || item.accuracy === null
-    ? tile(`m${item.model} · ${t("ui.evaluate.macro")}`, "–", versionName(card, families))
-    : tile(`m${item.model} · ${t("ui.evaluate.macro")}`, formatDecimal(item.macro_f1.value), `${t("ui.models.measure.interval", { low: formatDecimal(item.macro_f1.low), high: formatDecimal(item.macro_f1.high) })} · ${t("ui.evaluate.accuracy")} ${formatDecimal(item.accuracy.value)} · ${versionName(card, families)}`));
+  const side = (item, card) => classSide(result, item, versionName(card, families));
   const cardOf = (number) => cards.find((card) => card.number === number) ?? { family: "" };
   const tiles = el("div", { class: "metrics" }, side(result.a, cardOf(a)), side(result.b, cardOf(b)), tile(t("ui.models.compare.n"), formatNumber(result.n), groupsNote(result)));
   const names = new Map(classes.map((item) => [item.id, item.name]));
@@ -168,7 +167,28 @@ function drawClassVerdict(result, families, cards, classes) {
   if (result.verdict === "not_enough_data") {
     return drawNoVerdict(result, VERDICT_HELP.not_enough_data, table);
   }
-  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), similarLine(result), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
+  const multi = result.multi_label ? el("p", { class: "muted", text: t("ui.models.compare.multi_note") }) : null;
+  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), multi, similarLine(result), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
+}
+
+/**
+ * Draw the tile of one version in a comparison of classification: its macro-F1 with the interval and the accuracy,
+ * or, for a multi-label pair, its plain macro-F1 with the micro-F1 and the exact match (that measure has no
+ * intervals).
+ * @param {Object} result - the comparison (`multi_label` for a pair of multi-label versions).
+ * @param {Object} item - the side (`model`, `macro_f1`, `accuracy` or `micro_f1` and `subset_accuracy`).
+ * @param {string} name - the name of the version.
+ * @returns {HTMLElement} the tile.
+ */
+function classSide(result, item, name) {
+  const label = `m${item.model} · ${t("ui.evaluate.macro")}`;
+  if (result.multi_label) {
+    return tile(label, plainScore(item.macro_f1), `${t("ui.evaluate.multi.micro")} ${plainScore(item.micro_f1)} · ${t("ui.evaluate.multi.subset")} ${plainScore(item.subset_accuracy)} · ${name}`);
+  }
+  if (!item.macro_f1 || !item.accuracy) {
+    return tile(label, "–", name);
+  }
+  return tile(label, formatDecimal(item.macro_f1.value), `${t("ui.models.measure.interval", { low: formatDecimal(item.macro_f1.low), high: formatDecimal(item.macro_f1.high) })} · ${t("ui.evaluate.accuracy")} ${formatDecimal(item.accuracy.value)} · ${name}`);
 }
 
 /**
