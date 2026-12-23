@@ -89,9 +89,10 @@ function createTabs(project, panels, onSelect) {
     const button = el("button", { type: "button", class: "tab", role: "tab", id: `models-tab-${name}`, "aria-controls": `models-panel-${name}`, text: t(TAB_TEXT[name]), onclick: () => selectTab(s, name) });
     button.addEventListener("keydown", (event) => {
       const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-      if (step !== undefined) {
+      const edge = { Home: 0, End: names.length - 1 }[event.key];
+      if (step !== undefined || edge !== undefined) {
         event.preventDefault();
-        selectTab(s, names[(names.indexOf(name) + step + names.length) % names.length], true);
+        selectTab(s, names[edge ?? (names.indexOf(name) + step + names.length) % names.length], true);
       }
     });
     buttons.set(name, button);

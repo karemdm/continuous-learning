@@ -56,9 +56,10 @@ function walkTabs(s, event) {
   const order = [...s.root.querySelectorAll("[data-tab]")];
   const at = order.findIndex((button) => button.dataset.tab === s.tab);
   const move = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-  if (move !== undefined) {
+  const edge = { Home: 0, End: order.length - 1 }[event.key];
+  if (move !== undefined || edge !== undefined) {
     event.preventDefault();
-    const next = order[(at + move + order.length) % order.length];
+    const next = order[edge ?? (at + move + order.length) % order.length];
     showTab(s, next.dataset.tab);
     next.focus();
   }

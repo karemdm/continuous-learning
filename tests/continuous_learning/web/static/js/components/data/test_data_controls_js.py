@@ -142,7 +142,7 @@ def test_the_filters_button_opens_and_folds_the_filters_of_a_narrow_screen():
 
 
 @needs_node
-def test_a_tab_button_shows_its_tab_and_the_arrow_keys_walk_the_tabs_in_a_circle():
+def test_a_tab_button_shows_its_tab_and_the_arrow_home_and_end_keys_walk_the_tabs():
     shown = dom_run(
         MODULE,
         PAGE
@@ -161,13 +161,17 @@ def test_a_tab_button_shows_its_tab_and_the_arrow_keys_walk_the_tabs_in_a_circle
           focus: document.activeElement === buttons[0] };
         const left = { stopped: press("ArrowLeft"), tab: s.tab,
           focus: document.activeElement === buttons[1] };
-        const other = { stopped: press("Home"), tab: s.tab };
-        return { clicked, right, left, other };
+        const home = { stopped: press("Home"), tab: s.tab, focus: document.activeElement === buttons[0] };
+        const end = { stopped: press("End"), tab: s.tab, focus: document.activeElement === buttons[1] };
+        const other = { stopped: press("x"), tab: s.tab };
+        return { clicked, right, left, end, home, other };
         """,
     )
     assert shown["clicked"] == {"tab": "tasks", "saved": "tasks"}
     assert shown["right"] == {"stopped": True, "tab": "images", "focus": True}
     assert shown["left"] == {"stopped": True, "tab": "tasks", "focus": True}
+    assert shown["home"] == {"stopped": True, "tab": "images", "focus": True}
+    assert shown["end"] == {"stopped": True, "tab": "tasks", "focus": True}
     assert shown["other"] == {"stopped": False, "tab": "tasks"}
 
 
