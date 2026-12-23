@@ -176,7 +176,7 @@ def test_data_shows_no_lagging_counts_while_an_import_runs():
     assert "const importing = s.session !== null;" in library
     assert (
         't("ui.data.context.importing")' in library
-        and 'importing ? "" : formatNumber(s.tasks.length)' in library
+        and 'importing || !s.tasksKnown ? "" : formatNumber(s.tasks.length)' in library
     )
 
 
