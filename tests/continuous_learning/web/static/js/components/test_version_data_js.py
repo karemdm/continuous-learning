@@ -157,3 +157,24 @@ def test_after_a_reload_an_export_of_the_data_of_a_version_still_running_is_foll
     result = dom_run(MODULE, code)
     assert result["polled"] and all(path.startswith("/api/jobs/j7") for path in result["polled"])
     assert any("ui.versiondata.done" in text for text in result["toasts"])
+
+
+@needs_node
+def test_a_page_made_again_while_the_export_runs_does_not_say_the_same_thing_twice():
+    code = (
+        SETUP
+        + """
+        const result = { counts: { train: 4, test: 1 }, folder: "D:/out" };
+        routes["GET /api/jobs/j7"] = { id: "j7", state: "done", result };
+        const params = { version: 3, type: "detection" };
+        const running = [{ id: "j7", kind: "export_dataset", state: "running", params }];
+        mod.resumeVersionData(ctx(), running);
+        mod.resumeVersionData(ctx(), running);
+        await settle();
+        await settle();
+        return toastTexts();
+        """
+    )
+    texts = dom_run(MODULE, code)
+    assert [text for text in texts if "ui.versiondata.working" in text] == texts[:1]
+    assert len([text for text in texts if "ui.versiondata.done" in text]) == 1

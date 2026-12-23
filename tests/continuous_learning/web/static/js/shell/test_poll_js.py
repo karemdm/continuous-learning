@@ -258,3 +258,25 @@ def test_the_signal_helper_of_the_js_tests_gives_a_real_signal_that_is_not_abort
         " return [signal.aborted, signal instanceof AbortSignal, heard];",
     )
     assert found == [False, True, False]
+
+
+@needs_node
+def test_a_report_runs_once_for_a_job_until_it_ends_and_can_run_again_after():
+    seen = dom_run(
+        MODULE,
+        """
+const runs = [];
+let finish;
+const report = () => { runs.push("run"); return new Promise((done) => { finish = done; }); };
+const first = mod.reportOnce("j1", report);
+const second = await mod.reportOnce("j1", report);
+const other = mod.reportOnce("j2", () => Promise.resolve("other"));
+finish("first");
+const results = [await first, second, await other];
+const again = mod.reportOnce("j1", report);
+finish("again");
+await again;
+return { runs: runs.length, results };
+""",
+    )
+    assert seen == {"runs": 2, "results": ["first", None, "other"]}

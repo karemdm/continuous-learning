@@ -8,12 +8,12 @@
  */
 
 import { ApiError, api, codeText, errorText, report } from "../shell/api.js";
-import { openDialog } from "../shell/dialog.js";
+import { closeOpenDialog, openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { FINISHED_STATES, pollJob } from "../shell/poll.js";
+import { FINISHED_STATES, pollJob, reportOnce } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { busyText } from "./delete-impact.js";
@@ -21,6 +21,15 @@ import { createPathPicker } from "./path-picker.js";
 
 const FOLDER_KEY = "model_export_folder";
 const EXPORT_KIND = "ml_export_model";
+
+/**
+ * The preference that remembers the folder of the last ONNX export of a project.
+ * @param {string} projectId - the project id.
+ * @returns {string} the name of the preference.
+ */
+function folderKey(projectId) {
+  return `${FOLDER_KEY}:${projectId}`;
+}
 
 /**
  * Follow a job to its end and tell what happened.
@@ -188,9 +197,10 @@ export async function predictCurrent(ctx, number, onUpdate) {
 }
 
 /**
- * Ask the server to export; a refusal is written under the field and the dialog stays open.
+ * Ask the server to export; a refusal is written under the field and the dialog stays open, else the dialog closes
+ * and messages follow the job.
  * @param {{ctx: Object, number: number, folder: HTMLInputElement, error: HTMLElement, warning: Object, status: HTMLElement}} state
- *   - the dialog: what the page knows (`base`, `signal`), the version, the folder field, the paragraph for a
+ *   - the dialog: what the page knows (`base`, `project`, `signal`), the version, the folder field, the paragraph for a
  *   refusal, the folder warning and the status line.
  * @returns {Promise<boolean|undefined>} false keeps the dialog open.
  */
@@ -226,21 +236,9 @@ async function startExport(state) {
     folder.focus();
     return false;
   }
-  writeSetting(FOLDER_KEY, typed);
-  status.textContent = t("ui.models.export.working", { model: number });
-  const ended = await finishExport(ctx, job, number);
-  if (ended === null) {
-    return undefined;
-  }
-  if (ended.state === "done") {
-    status.textContent = exportedText(number, ended);
-    status.closest("dialog")?.querySelector(".dialog-foot .btn-primary")?.remove();
-  } else {
-    folder.disabled = false;
-    status.textContent = "";
-    error.textContent = ended.state === "failed" ? codeText(ended.error_code ?? "unknown", ended.error_params ?? {}) : t("ui.models.export.cancelled");
-  }
-  return false;
+  writeSetting(folderKey(ctx.project.id), typed);
+  finishExport(ctx, job, number);
+  return undefined;
 }
 
 /**
@@ -287,16 +285,18 @@ async function installAndExport(state, button) {
     error.textContent = ended.failure ? errorText(ended.failure) : failed;
     return;
   }
-  await startExport(state);
+  if ((await startExport(state)) === undefined) {
+    closeOpenDialog();
+  }
 }
 
 /**
  * Open the dialog that exports a version to ONNX.
- * @param {Object} ctx - what the page knows (`base`, `signal`).
+ * @param {Object} ctx - what the page knows (`base`, `project`, `signal`).
  * @param {number} number - the version.
  */
 export function openModelExport(ctx, number) {
-  const folder = el("input", { class: "input", id: "model-export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(FOLDER_KEY, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "model-export-help model-export-error" });
+  const folder = el("input", { class: "input", id: "model-export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(folderKey(ctx.project.id), ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "model-export-help model-export-error" });
   const picker = createPathPicker({ input: folder, id: "model-export-picker", create: true, needsEmpty: true });
   const error = el("p", { class: "field-error", id: "model-export-error", role: "alert" });
   const warning = createFolderWarning();
@@ -348,9 +348,22 @@ export function resumeModelExports(ctx, jobs) {
  * @param {Object} ctx - what the page knows (`signal`).
  * @param {Object} job - the queued job.
  * @param {number} number - the version.
+ * @returns {Promise<Object|null|undefined>} the finished job, null when the page was left, or undefined when another
+ *   report already follows the job.
+ */
+function finishExport(ctx, job, number) {
+  return reportOnce(job.id, () => reportExport(ctx, job, number));
+}
+
+/**
+ * Say that an export runs, follow it and tell how it ended.
+ * @param {Object} ctx - what the page knows (`signal`).
+ * @param {Object} job - the queued job.
+ * @param {number} number - the version.
  * @returns {Promise<Object|null>} the finished job, or null when the page was left.
  */
-async function finishExport(ctx, job, number) {
+async function reportExport(ctx, job, number) {
+  showToast(t("ui.models.export.working", { model: number }), { kind: "info" });
   const ended = await followJob(job, ctx.signal);
   if (ended === null) {
     return null;
@@ -359,6 +372,8 @@ async function finishExport(ctx, job, number) {
     showToast(exportedText(number, ended), { kind: ended.result?.check === "skipped" ? "warn" : "ok" });
   } else if (ended.state === "failed") {
     showToast(codeText(ended.error_code ?? "unknown", ended.error_params ?? {}), { kind: "error" });
+  } else {
+    showToast(t("ui.models.export.cancelled"), { kind: "info" });
   }
   return ended;
 }
