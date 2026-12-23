@@ -79,6 +79,13 @@ class MlEnvCreateFailed(AppError):
         super().__init__("ml_env_create_failed")
 
 
+class MlEnvDamaged(AppError):
+    """The managed ML environment lost files it needs (its pip); rebuilding it brings them back."""
+
+    def __init__(self) -> None:
+        super().__init__("ml_env_damaged")
+
+
 class MlEnvExternal(AppError):
     """The ML Python is an environment the application does not manage and cannot install packages in."""
 

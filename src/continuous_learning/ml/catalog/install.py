@@ -414,6 +414,7 @@ def submit_install(scheduler: Scheduler, devices: DeviceProbe, family: NeedsExtr
         InstallConsentRequired: if ``consent`` is false.
         MlPythonUnavailable: if the ML Python does not answer.
         ExtraInstallUnavailable: if the application does not list requirements for the extra.
+        MlEnvDamaged: if the ML Python is the managed environment and it lost its pip.
         MlEnvExternal: if the ML Python is not the managed environment nor a venv with pip.
     """
     if not consent:

@@ -305,6 +305,7 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "extra_install_timeout",
         "ml_env_busy",
         "ml_env_create_failed",
+        "ml_env_damaged",
         "ml_env_external",
         "uninstall_consent_required",
         "extra_in_use",

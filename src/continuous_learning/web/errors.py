@@ -196,6 +196,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "extra_install_timeout": HTTPStatus.BAD_GATEWAY,
     "ml_env_busy": HTTPStatus.CONFLICT,
     "ml_env_create_failed": HTTPStatus.BAD_GATEWAY,
+    "ml_env_damaged": HTTPStatus.CONFLICT,
     "ml_env_external": HTTPStatus.CONFLICT,
     "uninstall_consent_required": HTTPStatus.CONFLICT,
     "extra_in_use": HTTPStatus.CONFLICT,

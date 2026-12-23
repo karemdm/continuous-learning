@@ -12,6 +12,7 @@ from continuous_learning.core.errors_install import (
     ExtraInstallUnavailable,
     InstallConsentRequired,
     MlEnvBusy,
+    MlEnvDamaged,
     MlEnvExternal,
     component_names,
 )
@@ -428,6 +429,17 @@ def test_the_managed_environment_gets_the_torch_index_and_records_the_extra(queu
     assert command[command.index("--index-url") + 1] == "https://download.pytorch.org/whl/cpu"
     assert "--extra-index-url" not in command + rest and "--index-url" not in rest
     assert read_state(env_dir(queue.workspace.root)).extras == ("ml", "sam")
+
+
+def test_a_managed_environment_that_lost_its_pip_is_refused_and_nothing_runs(
+    queue, pip, matching, monkeypatch
+):
+    monkeypatch.setattr(envs, "can_receive_packages", lambda python: False)
+    devices = Probes()
+    devices.python = managed_env(queue.workspace.root)
+    with pytest.raises(MlEnvDamaged):
+        submit_install(queue, devices, matching, True)
+    assert pip.commands == [] and queue.list() == []
 
 
 CUDA = "https://download.pytorch.org/whl/cu126"

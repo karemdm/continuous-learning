@@ -185,6 +185,7 @@
   "error.extra_install_unavailable": "A instalação pela interface não está disponível nesta configuração; o guia de instalação (README, seção Install) explica como instalar os extras.",
   "error.ml_env_busy": "Há um job de aprendizado de máquina na fila ou em execução. Espere ele terminar, ou cancele, e tente de novo.",
   "error.ml_env_create_failed": "O ambiente dos modelos não pôde ser preparado. Nada mais é afetado. Tente de novo.",
+  "error.ml_env_damaged": "O ambiente dos modelos está danificado: faltam arquivos de que ele precisa. Reconstrua-o em Configurações do app > Componentes e tente de novo.",
   "error.ml_env_external": "O ambiente dos modelos foi definido fora do app, que não o altera. Instale os componentes nele por conta própria.",
   "error.extra_install_failed": "A instalação de {component} não terminou. Alguns pacotes podem já estar instalados; escolha Instalar de novo para continuar.",
   "error.extra_install_offline": "A instalação de {component} não terminou: não há conexão para baixar os pacotes. Verifique a conexão e escolha Instalar de novo.",
