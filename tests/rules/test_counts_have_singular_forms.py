@@ -60,3 +60,9 @@ def test_pt_counts_have_a_singular_form():
 
 def test_one_count_in_en_reads_singular():
     assert not re.search(r"\b1 (images|boxes|examples)\b", " ".join(load("en").values()))
+
+
+def test_the_size_of_a_job_in_the_plan_reads_singular_for_one_image():
+    # the form follows the number of jobs, so the size has its own choice
+    texts = load("en")
+    assert all("{size:image|images}" in texts[f"ui.tasks.plan.jobs.{form}"] for form in ("one", "other"))

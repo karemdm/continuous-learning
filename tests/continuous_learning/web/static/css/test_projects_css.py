@@ -85,3 +85,7 @@ def test_the_name_of_a_task_in_the_overview_wraps_even_with_no_space():
         ".tasks-table .cell-name { min-inline-size: 7rem; font-weight: var(--weight-medium);"
         " overflow-wrap: anywhere; white-space: normal; }" in css
     )
+
+
+def test_the_description_in_settings_keeps_the_line_breaks_that_were_typed():
+    assert "#project-facts dd { white-space: pre-line; }" in read_static("css", "projects.css")

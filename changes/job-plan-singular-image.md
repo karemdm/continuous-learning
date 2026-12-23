@@ -1,0 +1,1 @@
+- The plan of a new task reads "1 image" instead of "1 images" in English when a job holds one image.

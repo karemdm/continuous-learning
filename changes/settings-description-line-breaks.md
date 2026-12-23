@@ -1,0 +1,1 @@
+- The description of a project keeps its line breaks in Settings.
