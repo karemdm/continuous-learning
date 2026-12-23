@@ -10,7 +10,7 @@
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { classChip } from "./class-chip.js";
+import { classChip, classOf } from "./class-chip.js";
 
 /** The tiles of a measured multi-label version: the i18n key of the label and the key of the number in the measure. */
 const TILES = [
@@ -31,16 +31,6 @@ export function plainScore(value) {
 }
 
 /**
- * Find a class of the type by id.
- * @param {Array<{id: string, name: string, color: string}>} classes - the classes of the type.
- * @param {string} id - the class id.
- * @returns {{id: string, name: string, color: string}} the class, or a stand-in with the id as name.
- */
-function classItem(classes, id) {
-  return classes.find((item) => item.id === id) ?? { id, name: id, color: "#808080" };
-}
-
-/**
  * Draw one row of the per-class table: the scores only once the class reaches the floor.
  * @param {Object} item - a class of the measure (`class`, `n`, `enough`, `recall`, `precision`, `f1`, `ap`).
  * @param {Object} measure - the measure (`floor`).
@@ -52,7 +42,7 @@ function classRow(item, measure, classes, thresholds) {
   // a class below the floor shows only its count, never a number that looks like a measure; its threshold is the model's
   const cell = (value) => el("td", { class: "num", text: plainScore(item.enough ? value : null) });
   const note = item.enough ? "" : t("ui.evaluate.not_enough_class", { floor: measure.floor });
-  return el("tr", {}, el("td", {}, classChip(classItem(classes, item.class))), el("td", { class: "num", text: formatNumber(item.n) }), cell(item.recall), cell(item.precision), cell(item.f1), cell(item.ap), el("td", { class: "num", text: plainScore(thresholds[item.class]?.threshold) }), el("td", { text: note }));
+  return el("tr", {}, el("td", {}, classChip(classOf(classes, item.class))), el("td", { class: "num", text: formatNumber(item.n) }), cell(item.recall), cell(item.precision), cell(item.f1), cell(item.ap), el("td", { class: "num", text: plainScore(thresholds[item.class]?.threshold) }), el("td", { text: note }));
 }
 
 /**
@@ -104,7 +94,7 @@ export function drawMultiMeasure(card, classes, extra = null) {
   const { measure } = card;
   const table = [el("h3", { text: t("ui.evaluate.multi.title") }), el("p", { class: "muted", text: t("ui.evaluate.multi.gloss_classes") }), drawMultiPerClass(card, classes)];
   if (measure.status === "not_enough_data") {
-    const below = measure.classes.filter((item) => !item.enough).map((item) => classItem(classes, item.class).name);
+    const below = measure.classes.filter((item) => !item.enough).map((item) => classOf(classes, item.class).name);
     const notice = el("p", { class: "notice-inline", role: "status", text: t("ui.evaluate.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor, classes: formatList(below) }) });
     return el("div", { class: "eval-measure" }, notice, extra, ...table);
   }

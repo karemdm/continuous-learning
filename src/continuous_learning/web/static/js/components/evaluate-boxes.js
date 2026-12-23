@@ -13,8 +13,8 @@ import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { leftOutText, measureStatus, noMeasureText } from "../shell/measure.js";
-import { classChip } from "./class-chip.js";
-import { classOf, intervalHow } from "./evaluate-measure.js";
+import { classChip, classOf } from "./class-chip.js";
+import { intervalHow } from "./evaluate-measure.js";
 import { similarNote } from "./version-card.js";
 
 /** The size of the interval bar of a tile. */

@@ -10,21 +10,11 @@ import { el } from "../shell/dom.js";
 import { formatDecimal, formatList, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { cellText, confusionRows, measureN, measureStatus, noMeasureText, rangeText, suggestionsLine, usesWilson } from "../shell/measure.js";
-import { classChip, classSwatch } from "./class-chip.js";
+import { classChip, classOf, classSwatch } from "./class-chip.js";
 import { drawAnomalyMeasure } from "./evaluate-anomaly.js";
 import { drawMultiMeasure } from "./evaluate-multi.js";
 import { reserveLink } from "./reserve-link.js";
 import { similarNote } from "./version-card.js";
-
-/**
- * Find the name and colour of a class.
- * @param {Array<{id: string, name: string, color: string}>} classes - the classes of the type.
- * @param {string} id - the class id.
- * @returns {{id: string, name: string, color: string}} the class, or a stand-in with the id as name.
- */
-export function classOf(classes, id) {
-  return classes.find((item) => item.id === id) ?? { id, name: id, color: "#808080" };
-}
 
 /**
  * Draw the progress of a class to the floor of the measure: full once the class has `floor` images, in the warning
