@@ -22,7 +22,7 @@ import { cancelJob, keepBestEpoch, pollJob } from "../shell/poll.js";
 import { estimateSeconds, pastRate } from "../shell/train-estimate.js";
 import { readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
-import { SHAPE_TYPES, isObjectType, typePath } from "../shell/types.js";
+import { ANOMALY, CLASSIFICATION, SHAPE_TYPES, isObjectType, typePath } from "../shell/types.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { examplesList } from "./example-chips.js";
 import { createGoalLine } from "./goal-status.js";
@@ -65,7 +65,7 @@ function rememberRun(s) {
 function followChoice(s) {
   paint(s);
   const id = s.picker.family()?.id ?? null;
-  if (s.project.type === "anomaly" && s.learn && id !== s.asked) {
+  if (s.project.type === ANOMALY && s.learn && id !== s.asked) {
     s.asked = id;
     s.learn.refresh();
   }
@@ -135,7 +135,7 @@ function createState(ctx) {
 function learnOptions(s) {
   const choice = s.picker.choice();
   const values = Object.fromEntries(Object.entries({ ...choice.defaults, ...choice.params }).filter(([name]) => MEMORY_FIELDS.includes(name)));
-  return { family: choice.family ?? undefined, variant: choice.variant, device: s.device, params: s.project.type === "anomaly" ? choice.params : undefined, head: values.head ?? "auto", no_orientation: values.no_orientation ?? false, symmetries: values.symmetries ?? 4 };
+  return { family: choice.family ?? undefined, variant: choice.variant, device: s.device, params: s.project.type === ANOMALY ? choice.params : undefined, head: values.head ?? "auto", no_orientation: values.no_orientation ?? false, symmetries: values.symmetries ?? 4 };
 }
 
 /**
@@ -425,7 +425,7 @@ function paintWorking(s, found) {
   // once an epoch was checked, a fine-tuning of classes can end there and keep its best epoch
   const family = s.ctx.families.find((item) => item.id === found.family);
   const keeping = s.keptJob === found.job;
-  s.workingKeep.hidden = !(history.length > 0 && family?.functionality === "classification" && runsAsTraining(family));
+  s.workingKeep.hidden = !(history.length > 0 && family?.functionality === CLASSIFICATION && runsAsTraining(family));
   s.workingKeep.disabled = stopping || keeping;
   s.workingKeep.textContent = t(keeping ? "ui.models.run.stopping" : "ui.models.run.keep_best");
 }

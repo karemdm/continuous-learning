@@ -29,7 +29,7 @@ import { learnsKind, variantLabel } from "../shell/families.js";
 import { cancelJob, findActiveJob, pollJob } from "../shell/poll.js";
 import { writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
-import { typePath } from "../shell/types.js";
+import { ANOMALY, typePath } from "../shell/types.js";
 
 const LEARN = "learn_and_suggest";
 const TRAIN = "ml_train";  // a type of objects learns in a job of Models > Train
@@ -43,7 +43,7 @@ const AUTO_POLL = 3000;  // ms between two reads of the state while a learning t
  * @returns {string} the query string (empty for another type or when no family is chosen yet).
  */
 function modelsQuery(type, options) {
-  const chosen = type === "anomaly" ? options.family : undefined;
+  const chosen = type === ANOMALY ? options.family : undefined;
   return chosen ? `?family=${encodeURIComponent(chosen)}` : "";
 }
 
@@ -133,7 +133,7 @@ function buildElements(s, primary, autoLearn) {
   s.line = el("p", { class: "learn-line" });
   s.hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
   s.live = el("p", { class: "sr-only", role: "status" });
-  s.autoRow = autoLearn ? createAutoLearnRow({ base: s.base, signal: s.signal, normal: s.type === "anomaly", onSaved: () => refresh(s), onOpenVersions: (number) => openVersion(s, number), onLearnOnce: () => act(s) }) : null;
+  s.autoRow = autoLearn ? createAutoLearnRow({ base: s.base, signal: s.signal, normal: s.type === ANOMALY, onSaved: () => refresh(s), onOpenVersions: (number) => openVersion(s, number), onLearnOnce: () => act(s) }) : null;
   s.failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
   s.working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, s.title, s.cancel), s.bar, s.numbers);
   s.summary = el("summary", { class: "learn-summary" }, el("span", { class: "learn-summary-text" }), el("span", { class: "learn-summary-more" }));
@@ -342,7 +342,7 @@ async function refresh(s) {
       s.learnable = learnsKind(answer.families, type);
     }
     s.info = s.learnable ? await api(`${base}/models${modelsQuery(type, panelOptions(s))}`, { quiet: true }) : { models: [], state: null };
-    if (type === "anomaly" && s.learnable) {
+    if (type === ANOMALY && s.learnable) {
       s.normalId = (await api(`${base}/classes`, { quiet: true })).classes.find((item) => item.reserved === true)?.id ?? null;
     }
   } catch (error) {

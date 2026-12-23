@@ -13,6 +13,7 @@ import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { isUnscored, leftOutText, measureStatus, noMeasureText } from "../shell/measure.js";
+import { DETECTION } from "../shell/types.js";
 import { boxRange, referenceLeft } from "./evaluate-boxes.js";
 import { classChip } from "./class-chip.js";
 import { classOf, intervalHow } from "./evaluate-measure.js";
@@ -319,7 +320,7 @@ export function drawMaskMeasure(card, classes, { base, dataHref, reference = nul
   const source = t(subset.used < subset.total ? "ui.evaluate.mask.source_sample" : "ui.evaluate.mask.source", { total: formatNumber(subset.total), used: formatNumber(subset.used) });
   const chips = el("div", { class: "box-chips" }, el("span", { class: "badge", text: source }), el("span", { class: "badge", text: t(isRegions(measure) ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }), measure.left_out > 0 ? el("span", { class: "badge", text: leftOutText(measure, "ui.evaluate.left_out_shapes") }) : null, measure.without_answer > 0 ? el("span", { class: "badge badge-warn", text: t("ui.evaluate.mask.without_answer", { count: measure.without_answer }) }) : null);
   // a version made from the boxes of a detection version gets no mask where that version gave no boxes
-  const derived = card.source?.type === "detection" && measure.without_answer > 0 ? el("p", { class: "muted", text: t("ui.evaluate.mask.without_answer_derived", { count: measure.without_answer, n: formatNumber(measure.without_answer), model: card.source.version }) }) : null;
+  const derived = card.source?.type === DETECTION && measure.without_answer > 0 ? el("p", { class: "muted", text: t("ui.evaluate.mask.without_answer_derived", { count: measure.without_answer, n: formatNumber(measure.without_answer), model: card.source.version }) }) : null;
   const help = el("div", {}, el("p", { class: "muted", text: t("ui.evaluate.box.range_help") }), intervalHow(measure));
   const left = referenceLeft(measure, reference);
   const changed = left ? el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t("ui.evaluate.box.changed", { n: formatNumber(left.made), m: formatNumber(left.left) }) }), el("span", { class: "badge", text: t("ui.evaluate.box.as_measured") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null) : null;

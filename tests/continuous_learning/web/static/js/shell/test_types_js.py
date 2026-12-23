@@ -57,3 +57,12 @@ def test_the_traits_of_the_types_are_the_table_of_the_server():
     )
     kept = [sorted(kind for kind, spec in TYPE_SPECS.items() if test(spec)) for test in TRAITS]
     assert traits == [list(KNOWN_TYPES), *kept]
+
+
+@needs_node
+def test_the_type_constants_are_the_ids_of_the_server():
+    names = dom_run(
+        MODULE,
+        "return [mod.CLASSIFICATION, mod.DETECTION, mod.SEGMENTATION, mod.ANOMALY];",
+    )
+    assert names == list(KNOWN_TYPES)

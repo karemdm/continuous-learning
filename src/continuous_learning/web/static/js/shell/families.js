@@ -6,7 +6,7 @@
  */
 
 import { currentLanguage, hasText, t } from "./i18n.js";
-import { ANOMALY } from "./types.js";
+import { ANOMALY, DETECTION } from "./types.js";
 
 /** The families that fine-tune a network (the others learn from the examples at once). */
 export const FINETUNE = "finetune";
@@ -249,7 +249,7 @@ export function unavailableReason(family, state) {
   if (family.licence?.verified === false) {
     return { key: "not_verified", params: {} };
   }
-  if (family.needs?.source === "detection" && state && !state.detection_ready) {
+  if (family.needs?.source === DETECTION && state && !state.detection_ready) {
     return { key: "no_detection", params: {} };
   }
   if (family.approach === "derived" && state?.derived?.available === false) {

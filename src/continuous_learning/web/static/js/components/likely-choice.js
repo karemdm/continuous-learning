@@ -11,6 +11,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { projectHref } from "../shell/routes.js";
+import { ANOMALY } from "../shell/types.js";
 
 /**
  * Write a share rounded down to a whole percent, so 99.6% right never reads as 100%.
@@ -73,7 +74,7 @@ export function choiceText(model, choice, type, short = false) {
     return t("ui.likely.chosen_short", { model, right: rightText(choice.accuracy) });
   }
   const words = { model, cover: coverText(choice, choice.measured), right: rightText(choice.accuracy) };
-  const key = type === "anomaly" ? "ui.likely.chosen_anomaly" : "ui.likely.chosen";
+  const key = type === ANOMALY ? "ui.likely.chosen_anomaly" : "ui.likely.chosen";
   const target = choice.target ? ` ${t("ui.likely.chosen_target", { target: targetPercent(choice.target) })}` : "";
   return t(key, words) + target;
 }
@@ -112,11 +113,11 @@ export function usedText(model, used, type, own = null) {
   const words = { model, from: used.from_model, target: targetPercent(used.target) };
   const apart = used.cross_fitted;
   if (used.source === "target" && apart?.accuracy) {
-    const key = type === "anomaly" ? "ui.likely.used_target_cross_fitted_anomaly" : "ui.likely.used_target_cross_fitted";
+    const key = type === ANOMALY ? "ui.likely.used_target_cross_fitted_anomaly" : "ui.likely.used_target_cross_fitted";
     return t(key, { ...words, cover: coverText(apart, used.measured), right: rightText(apart.accuracy) });
   }
   if (used.source === "target" && used.accuracy) {
-    const key = type === "anomaly" ? "ui.likely.used_target_anomaly" : "ui.likely.used_target";
+    const key = type === ANOMALY ? "ui.likely.used_target_anomaly" : "ui.likely.used_target";
     const same = apart ? ` ${t("ui.likely.same_images")}` : "";  // too few answers to count apart: said plainly
     return t(key, { ...words, cover: coverText(used, used.measured), right: rightText(used.accuracy) }) + same;
   }

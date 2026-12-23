@@ -9,6 +9,7 @@
 import { el, svg } from "../shell/dom.js";
 import { formatDecimal } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { SEGMENTATION } from "../shell/types.js";
 
 /** The validation measure each kind of run writes per epoch, the first one a run has is the one it is judged by. */
 const METRICS = [
@@ -55,7 +56,7 @@ export function chartLayout(points, epochs, domain, box = BOX) {
 export function metricOf(history, type = "") {
   const rows = history ?? [];
   const found = METRICS.find((metric) => rows.some((row) => row[metric.key] !== undefined)) ?? METRICS[METRICS.length - 1];
-  return type === "segmentation" && found.key === "val_map50" ? { key: found.key, title: METRICS[1].title, best: METRICS[1].best } : found;
+  return type === SEGMENTATION && found.key === "val_map50" ? { key: found.key, title: METRICS[1].title, best: METRICS[1].best } : found;
 }
 
 /**
