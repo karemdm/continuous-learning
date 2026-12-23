@@ -59,6 +59,11 @@ def test_below_900_px_the_tabs_go_under_the_image_and_the_page_scrolls_so_the_ca
     assert "(min-height: 760px)" not in block  # upright or sideways, the same stacked layout
     assert "grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto;" in block
     assert ".label-classes { grid-column: 1; grid-row: 3;" in css
+    panel = read_static("css", "label-panel.css")
+    stacked = panel[panel.index("@media (min-width: 768px) and (max-width: 899px)") :]
+    assert "block-size" not in stacked.split("}")[0]  # as tall as its content: the list keeps its rows
+    assert ".label-classes :is(.picker-scroll, .shape-list, .label-info) {" in stacked
+    assert "flex: 0 1 auto; max-block-size: 40dvh; }" in stacked
     assert (
         "body[data-workspace] .page { overflow-y: auto; }" in block
     )  # the page scrolls, the image is not squeezed
