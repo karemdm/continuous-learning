@@ -8,8 +8,10 @@ from PIL import Image
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.ml.curation.health import (
     HEALTH_FILE,
+    MEASURE_VERSION,
     Thresholds,
     file_matches_id,
+    is_current,
     issues_of,
     laplacian_variance,
     measure_image,
@@ -35,6 +37,24 @@ def test_a_sharp_picture_measures_higher_than_a_flat_one(tmp_path):
     assert a["readable"] and a["intact"] and (a["width"], a["height"]) == (160, 120)
     assert a["sharpness"] > 1000 > b["sharpness"] == 0 and b["contrast"] == 0
     assert 0.4 < a["brightness"] < 0.6 and a["aspect"] == pytest.approx(1.333, abs=0.001)
+
+
+def test_a_wide_or_transparent_picture_is_measured_as_it_is_shown(tmp_path):
+    grey = np.random.default_rng(0).integers(0, 64, (120, 160)) * 50 + 1000  # a 12-bit sensor range
+    Image.fromarray(grey.astype(np.uint16)).save(tmp_path / "deep.png")
+    deep = measure_image(tmp_path / "deep.png", "x")
+    assert Thresholds().min_contrast < deep["contrast"] and 0.2 < deep["brightness"] < 0.8
+    assert issues_of(deep, True, Thresholds()) == ["changed"]
+    clear = np.zeros((120, 160, 4), dtype=np.uint8)  # black under fully transparent pixels: grey as shown
+    Image.fromarray(clear, "RGBA").save(tmp_path / "clear.png")
+    assert measure_image(tmp_path / "clear.png", "x")["brightness"] == pytest.approx(128 / 255, abs=0.01)
+
+
+def test_only_a_readable_image_measured_by_an_older_rule_is_out_of_date(tmp_path):
+    path, image_id = save(tmp_path, noise(), "a.png")
+    measured = measure_image(path, image_id)
+    assert measured["version"] == MEASURE_VERSION and is_current(measured)
+    assert not is_current({**measured, "version": None}) and is_current({"readable": False, "intact": True})
 
 
 def test_a_broken_or_changed_file_is_told_from_a_good_one(tmp_path):

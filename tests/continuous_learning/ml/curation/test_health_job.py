@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import numpy as np
 from PIL import Image
 
-from continuous_learning.ml.curation.health import read_health
+from continuous_learning.ml.curation.health import read_health, write_health
 from continuous_learning.ml.curation.health_job import HEALTH_JOB, run_health, submit_health
 
 
@@ -44,6 +44,11 @@ def test_the_job_measures_each_new_image_once(tmp_path):
     assert context.seen[-1] == (3, 3, "images") and set(read_health(folder)) == {"id0", "id1", "id2"}
     again = run_health(images, "p1", Context())
     assert again["measured"] == 0
+    older = read_health(folder)
+    older["id1"].pop("version")  # measured by an older rule: measured again, once
+    write_health(folder, older)
+    assert run_health(images, "p1", Context())["measured"] == 1
+    assert run_health(images, "p1", Context())["measured"] == 0
 
 
 def test_a_cancelled_run_keeps_what_it_measured_and_the_rerun_finishes(tmp_path):

@@ -6,10 +6,11 @@ the 0.5 and 99.5 percentiles (a few hot or dead pixels do not set the contrast),
 those are equal, and the full range of the format for a flat picture. Values that already fit in 0 to 255
 in a 32-bit integer or float picture are kept as they are.
 
-The same rule is used for the thumbnail, for the picture in Label and for the input of the models
-(``ml/workers/_embedding.py`` has a copy, because the workers do not import the program).
+The same rule is used for the thumbnail, for the picture in Label, for the health measures of Curation and
+for the input of the models (``ml/workers/_embedding.py`` has a copy, because the workers do not import the
+program).
 
-A picture with transparency is laid on one fixed grey (``BACKGROUND``, ``flatten``) in the same three places,
+A picture with transparency is laid on one fixed grey (``BACKGROUND``, ``flatten``) in the same places,
 so the colour a file keeps under its transparent pixels is never what a person or a model sees.
 """
 
