@@ -15,12 +15,12 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PIL import Image
 
 from continuous_learning.core.errors_ml import ComponentNotFound
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.masks import find_pairs
+from continuous_learning.data.media.thumbnails import read_image
 from continuous_learning.ml.catalog.components import Components, check_installed
 from continuous_learning.ml.catalog.weights import ensure_weights, require_consent
 from continuous_learning.ml.core.bench import (
@@ -70,16 +70,16 @@ def bench_masks(folder: Path | None, images: list[dict[str, str]]) -> dict[str, 
 
 
 def image_size(path: str) -> tuple[int, int]:
-    """Read the size of an image.
+    """Read the size of an image as the encoder sees it (EXIF orientation applied), from its header.
 
     Args:
         path: the file.
 
     Returns:
-        Its width and height in pixels.
+        Its width and height in pixels, as shown.
     """
-    with Image.open(path) as picture:
-        return picture.size
+    info = read_image(Path(path))
+    return info.width, info.height
 
 
 def click_prompts(count: int, seed: int = 0) -> list[list[float]]:
