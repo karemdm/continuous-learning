@@ -1,11 +1,14 @@
 import numpy as np
 
+from continuous_learning.ml.curation import label_check
 from continuous_learning.ml.curation.label_check import (
     check_labels,
     folds_of,
     groups_per_class,
     head_probabilities,
+    neighbour_probabilities,
 )
+from continuous_learning.ml.embeddings.heads import knn_scores, unit_rows
 
 
 def two_clusters(per_class=8, seed=0):
@@ -67,3 +70,17 @@ def test_the_head_gives_shares_that_sum_to_one():
     shares = head_probabilities(vectors.astype(np.float64), y, 2, groups)
     assert shares.shape == (16, 2) and np.allclose(shares.sum(axis=1), 1.0)
     assert (shares.argmax(axis=1) == y).mean() > 0.9
+
+
+def test_the_vote_in_blocks_matches_the_vote_over_every_pair(monkeypatch):
+    rng = np.random.default_rng(3)
+    x = unit_rows(rng.normal(size=(23, 6)))
+    y = rng.integers(0, 3, 23)
+    groups = [f"g{n // 2}" for n in range(23)]  # pairs: a twin never votes
+    monkeypatch.setattr(label_check, "BLOCK", 4)
+    votes, has_neighbour, nearest, sims = neighbour_probabilities(x, y, 3, groups)
+    full = x @ x.T
+    full[np.array(groups)[:, None] == np.array(groups)[None, :]] = -np.inf
+    assert np.allclose(votes, knn_scores(full, y, 3, label_check.K)) and has_neighbour.all()
+    expected = np.argsort(-full, axis=1, kind="stable")[:, : label_check.K]
+    assert (nearest == expected).all() and np.allclose(sims, np.take_along_axis(full, expected, axis=1))
