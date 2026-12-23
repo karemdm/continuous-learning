@@ -555,3 +555,4 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 .np-multi-label .check { min-block-size: var(--control-sm); }
 .np-multi-label p { margin: 0 0 0 calc(16px + var(--space-2)); font-size: var(--text-sm); }
 .type-multi { min-block-size: var(--hit-min); margin-block-start: var(--space-1); font-weight: var(--weight-regular); font-size: var(--text-sm); color: var(--text-2); }
+#project-facts dd { white-space: pre-line; }  /* the description keeps the line breaks that were typed */
