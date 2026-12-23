@@ -1,0 +1,1 @@
+- Tests: the first version of the auto-learning and archive test kit is built once per process and copied for each test, so each of those tests no longer runs its own learning job.

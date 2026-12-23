@@ -286,7 +286,24 @@ class TrainKit:
     """A workspace with a project of coloured images, the fake trainer as ``cls-finetune-timm`` and the fake
     backbone as its component, so a training runs end to end without torch."""
 
-    def __init__(self, workspace, components, folder):
+    def __init__(self, root, components, folder, templates=None):
+        self.templates = templates
+        self.components = components
+        self.folder = folder
+        self.moment = datetime(2026, 1, 1, tzinfo=UTC)
+        self.devices = DeviceProbe(Path(sys.executable), [])
+        self.memory = AutoMemory()
+        self.root = root
+        self._open()
+        self.pid = self.projects.create("Flowers").id
+        self.class_ids = [self.classes.add(self.pid, name).id for name in self.NAMES]
+        self.pool = []
+        self.seed = 0
+
+    def _open(self):
+        """Open the workspace and the stores on it."""
+        workspace = Workspace.open(self.root)
+        self.workspace = workspace
         self.projects = Projects(workspace)
         self.images = Images(self.projects)
         self.labels = Labels(self.projects, self.images)
@@ -344,7 +361,24 @@ class AutoKit:
     DIM = 48
     NAMES = ("Rose", "Tulip", "Daisy")
 
-    def __init__(self, workspace, components, folder):
+    def __init__(self, root, components, folder, templates=None):
+        self.templates = templates
+        self.components = components
+        self.folder = folder
+        self.moment = datetime(2026, 1, 1, tzinfo=UTC)
+        self.devices = DeviceProbe(Path(sys.executable), [])
+        self.memory = AutoMemory()
+        self.root = root
+        self._open()
+        self.pid = self.projects.create("Flowers").id
+        self.class_ids = [self.classes.add(self.pid, name).id for name in self.NAMES]
+        self.pool = []
+        self.seed = 0
+
+    def _open(self):
+        """Open the workspace and the stores on it."""
+        workspace = Workspace.open(self.root)
+        self.workspace = workspace
         self.projects = Projects(workspace)
         self.images = Images(self.projects)
         self.labels = Labels(self.projects, self.images)
@@ -352,15 +386,11 @@ class AutoKit:
         self.classes = Classes(self.projects, self.labels.count_class)
         self.scheduler = Scheduler(workspace)
         self.scheduler.start()
-        self.components = components
-        self.devices = DeviceProbe(Path(sys.executable), [])
-        self.memory = AutoMemory()
-        self.folder = folder
-        self.moment = datetime(2026, 1, 1, tzinfo=UTC)
-        self.pid = self.projects.create("Flowers").id
-        self.class_ids = [self.classes.add(self.pid, name).id for name in self.NAMES]
-        self.pool = []
-        self.seed = 0
+
+    def close(self):
+        """Stop the scheduler and release the workspace."""
+        self.scheduler.shutdown()
+        self.workspace.close()
 
     @property
     def project_dir(self):
@@ -440,19 +470,74 @@ class AutoKit:
 
     def ready(self, every=5, support=36):
         """A first version a person made from ``support`` examples, the setting on and the images embedded."""
-        per_class = support // len(self.NAMES)
-        self.add(per_class + 10)
+        if self.templates is None:
+            self.build_ready(support)
+        else:
+            self.templates.restore(self, support)
+        self.enable(every)
+
+    def build_ready(self, support):
+        """Add, label and learn the images of the first version (the slow part of ``ready``)."""
+        self.add(support // len(self.NAMES) + 10)
         self.label(support)
         assert self.learn().state == "done"
-        self.enable(every)
+
+
+class ReadyTemplates:
+    """The workspaces ``AutoKit.ready`` would build, built once per process and copied for each test.
+
+    The only absolute path a workspace keeps is the source folder of the images in ``images.json``; a copy
+    gets the images copied to the folder of its kit and that path rewritten.
+    """
+
+    def __init__(self, root: Path, components: Components) -> None:
+        self.root = root
+        self.components = components
+        self.built: dict[int, tuple[AutoKit, dict]] = {}
+
+    def restore(self, kit: AutoKit, support: int) -> None:
+        """Turn the empty ``kit`` into one with the first version learned, as ``ready`` builds it."""
+        if support not in self.built:
+            self.built[support] = self._build(support)
+        template, state = self.built[support]
+        kit.close()
+        shutil.rmtree(kit.root)
+        shutil.copytree(template.root, kit.root)
+        if kit.folder.exists():
+            shutil.rmtree(kit.folder)
+        shutil.copytree(template.folder, kit.folder)
+        self._rewrite(kit.root, template.folder, kit.folder)
+        kit._open()
+        kit.pid, kit.class_ids, kit.seed = state["pid"], state["class_ids"], state["seed"]
+        kit.pool = list(state["pool"])
+
+    def _build(self, support: int) -> tuple["AutoKit", dict]:
+        base = self.root / f"support-{support}"
+        kit = AutoKit(base / "ws", self.components, base / "src")
+        kit.build_ready(support)
+        kit.close()
+        state = {"pid": kit.pid, "class_ids": kit.class_ids, "seed": kit.seed, "pool": list(kit.pool)}
+        return kit, state
+
+    @staticmethod
+    def _rewrite(root: Path, old: Path, new: Path) -> None:
+        for path in root.rglob("images.json"):
+            text = path.read_text(encoding="utf-8")
+            path.write_text(text.replace(json.dumps(str(old))[1:-1], json.dumps(str(new))[1:-1]), "utf-8")
+
+
+@pytest.fixture(scope="session")
+def ready_templates(tmp_path_factory):
+    """The templates of ``AutoKit.ready`` of this process, with a fake component catalogue of their own."""
+    root = tmp_path_factory.mktemp("ready-templates")
+    return ReadyTemplates(root, Components((write_fake_component(root / "components"),)))
 
 
 @pytest.fixture
-def auto_kit(tmp_path, fake_components):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        kit = AutoKit(workspace, fake_components, tmp_path / "src")
-        yield kit
-        kit.scheduler.shutdown()
+def auto_kit(tmp_path, fake_components, ready_templates):
+    kit = AutoKit(tmp_path / "ws", fake_components, tmp_path / "src", ready_templates)
+    yield kit
+    kit.close()
 
 
 @pytest.fixture
