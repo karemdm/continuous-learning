@@ -15,8 +15,8 @@ globalThis.fetch = async (url, init = {}) => {
   const body = path.includes("version-history") ? { notes: {} } : path.includes("/rounds") ? { rounds: [] } : null;
   return { ok: body !== null, status: body ? 200 : 404, headers: new Headers(), json: async () => body ?? { code: "not_found" } };
 };
-const versions = async (type, current = 2) => {
-  const models = [1, 2].map((number) => ({ number, family: "f", type, approach: "memory", created: "2026-01-0" + number, ...(type === "segmentation" ? { output: "region_probs" } : {}) }));
+const versions = async (type, current = 2, extra = {}) => {
+  const models = [1, 2].map((number) => ({ number, family: "f", type, approach: "memory", created: "2026-01-0" + number, ...(type === "segmentation" ? { output: "region_probs" } : {}), ...extra }));
   const ctx = { project: { id: "p1", type, classes: [] }, base: `/api/projects/p1/types/${type}`, families: [], info: () => ({ models }), current: () => current, openTrain() {}, openRun() {}, reload() {} };
   const list = mod.createVersionList(ctx);
   document.body.replaceChildren(list.element);
@@ -93,3 +93,16 @@ def test_only_classification_asks_for_the_report_of_dont_know_images():
         """,
     )
     assert shown == [True, False, False, False]
+
+
+@needs_node
+def test_the_header_of_the_measure_of_several_classes_per_image_names_its_plain_micro_f1():
+    heads = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const head = async (extra) => [...(await versions("classification", 2, extra)).querySelectorAll("thead th")].map((cell) => cell.textContent).find((text) => text.includes("col_reference"));
+        return [await head({}), await head({ measure: { status: "measured", multi_label: true, micro_f1: 0.9, n: 9 } })];
+        """,
+    )
+    assert heads == ["ui.models.versions.col_reference", "ui.models.versions.col_reference_multi"]

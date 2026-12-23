@@ -2015,6 +2015,7 @@
   "ui.models.versions.col_examples": "Examples",
   "ui.models.versions.col_created": "Created",
   "ui.models.versions.col_reference": "macro-F1 on kept images (interval, n)",
+  "ui.models.versions.col_reference_multi": "micro-F1 on kept images (n)",
   "ui.models.versions.col_current": "Current",
   "ui.models.versions.card_measure": "Measure",
   "ui.models.run.version_deleted": "m{model} (deleted)",

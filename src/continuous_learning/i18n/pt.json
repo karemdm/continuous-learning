@@ -2015,6 +2015,7 @@
   "ui.models.versions.col_examples": "Exemplos",
   "ui.models.versions.col_created": "Criada em",
   "ui.models.versions.col_reference": "macro-F1 nas imagens reservadas (intervalo, n)",
+  "ui.models.versions.col_reference_multi": "micro-F1 nas imagens reservadas (n)",
   "ui.models.versions.col_current": "Atual",
   "ui.models.versions.card_measure": "Medida",
   "ui.models.run.version_deleted": "m{model} (apagada)",
