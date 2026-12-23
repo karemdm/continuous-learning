@@ -35,11 +35,7 @@ def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_prog
     assert "showLabel(page, () => renderRoute(false), route.scope)" in router
     assert "#/p/<id>/<section>" in read_static("js", "shell", "routes.js")
     screen = read_label_screen()
-    assert (
-        "scope: s.queueScope" in screen
-        and "readSummary(" in screen
-        and "ui.label.end.job_done" in screen
-    )
+    assert "scope: s.queueScope" in screen and "readSummary(" in screen and "ui.label.end.job_done" in screen
     scope = read_static("js", "components", "label", "label-scope.js")
     assert (
         "ui.label.scope.finish" in scope
