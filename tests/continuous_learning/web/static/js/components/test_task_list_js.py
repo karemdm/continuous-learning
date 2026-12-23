@@ -71,7 +71,8 @@ def test_the_images_kept_to_measure_are_said_apart_and_a_task_made_of_them_is_no
     shown = dom_run(
         MODULE,
         SETUP.replace("labeled: 4, created", "labeled: 3, references: 4, created").replace(
-            "const job = (n, more) => ({ n, images: 5,", "const job = (n, more) => ({ n, images: 5, references: 5,"
+            "const job = (n, more) => ({ n, images: 5,",
+            "const job = (n, more) => ({ n, images: 5, references: 5,",
         )
         + """
         const cell = (row) => row.querySelector(".progress-text").textContent;
