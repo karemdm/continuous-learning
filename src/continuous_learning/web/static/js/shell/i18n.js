@@ -44,6 +44,16 @@ export function currentLocale() {
 }
 
 /**
+ * Write a number with the separators of the language now in use (the formatter is made once per language, as a
+ * screen of hundreds of boxes writes thousands of numbers).
+ * @param {number} value - the number.
+ * @returns {string} for example "5,000" in en and "5.000" in pt.
+ */
+export function formatCount(value) {
+  return numbers.format(value);
+}
+
+/**
  * Tell whether a text key exists in the loaded language.
  * @param {string} key - the text key.
  * @returns {boolean} true if there is a text for it.

@@ -179,6 +179,11 @@ def test_the_strip_over_the_image_keeps_one_height_and_one_line():
         "@container (max-width: 900px) {\n  .current-how { display: none; }" in css
         and ".current-how.current-editing, .current-how.current-selected { display: inline; }" in css
     )
+    # the class of the next box sits in a flex row with a gap beside its words, at every width
+    new_box_class = (
+        "\n.current-how.current-new { display: inline-flex; align-items: center; gap: var(--space-1_5); }"
+    )
+    assert new_box_class in css
     assert ".label-nothing" not in css  # Mark complete is the one button for an image with nothing to find
     box = read_box_screen()
     # the how-to stops once the first box of the project is drawn

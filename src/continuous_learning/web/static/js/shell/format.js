@@ -3,7 +3,7 @@
  * @module shell/format
  */
 
-import { currentLocale, t } from "./i18n.js";
+import { currentLocale, formatCount, t } from "./i18n.js";
 
 /**
  * Format a timestamp of the API (ISO 8601, UTC) for the person reading it.
@@ -38,7 +38,7 @@ export function formatDay(iso) {
  * @returns {string} for example "5,000" in en and "5.000" in pt.
  */
 export function formatNumber(value) {
-  return new Intl.NumberFormat(currentLocale()).format(value);
+  return formatCount(value);
 }
 
 /**
