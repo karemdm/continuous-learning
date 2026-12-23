@@ -131,15 +131,20 @@ export function notesChip(count) {
 }
 
 /**
- * Build the progress cell: a thin bar and the number written next to it.
+ * Build the progress cell: a thin bar and the number written next to it. The images kept to measure are not work to
+ * label, so they are said on a line of their own (a task made only of them says only that, with an empty bar).
  * @param {number} done - the images with a label.
- * @param {number} total - the images.
- * @param {Node|string} text - what to write next to the bar.
+ * @param {number} images - the images of the task or the job.
+ * @param {number} references - the images kept to measure.
  * @param {string} name - what the bar measures (the task or the job).
  * @returns {HTMLElement} the cell.
  */
-function progressCell(done, total, text, name) {
-  return el("td", { class: "cell-progress" }, progressBar(done, total, name), el("span", { class: "progress-text" }, text));
+function progressCell(done, images, references, name) {
+  const total = labelableImages(images, references);
+  const counted = total > 0 || references === 0;
+  const text = counted ? t("ui.tasks.job.count", { labeled: formatNumber(done), total: formatNumber(total) }) : null;
+  const kept = references > 0 ? el("span", { class: "progress-kept", text: t("ui.data.count.references", { number: formatNumber(references) }) }) : null;
+  return el("td", { class: "cell-progress" }, progressBar(done, total, name), el("span", { class: "progress-text" }, text, kept));
 }
 
 const JOB_STATES = ["new", "in_progress", "done"];
@@ -192,16 +197,14 @@ function stateSelect(s, task, job) {
  * @returns {HTMLElement} the `<tr>`.
  */
 function jobRow(s, task, job) {
-  const work = Math.max(0, job.images - (job.references ?? 0));  // the images a person can label (as in Overview)
   const viewingThis = s.viewing.task === task.id && s.viewing.job === job.n;
-  const text = t("ui.tasks.job.count", { labeled: formatNumber(job.labeled), total: formatNumber(work) });
   return el(
     "tr",
     { class: `job-row${viewingThis ? " is-viewing" : ""}`, "data-job": String(job.n) },
     el("th", { scope: "row", class: "job-cell" }, el("span", { class: "job-name", text: t("ui.tasks.job.name", { n: job.n }) }), " ", el("span", { class: "muted job-range", text: t("ui.tasks.job.range", { first: formatNumber(job.first), last: formatNumber(job.last) }) }), job.notes ? " " : null, notesChip(job.notes ?? 0)),
     el("td", { class: "num", text: formatNumber(job.images) }),
     el("td", {}),
-    progressCell(job.labeled, work, text, `${task.name}, ${t("ui.tasks.job.name", { n: job.n })}`),
+    progressCell(job.labeled, job.images, job.references ?? 0, `${task.name}, ${t("ui.tasks.job.name", { n: job.n })}`),
     el("td", {}, stateSelect(s, task, job)),
     el(
       "td",
@@ -320,7 +323,6 @@ function taskRow(s, task) {
       { label: t("ui.tasks.menu.delete"), icon: "trash", danger: true, onSelect: () => deleteTaskDialog({ projectId: s.project.id, task, onDeleted: () => changed(s) }) },
     ],
   });
-  const work = labelableImages(task.images, task.references ?? 0);  // not the images kept to measure, as the jobs
   const size = task.job_size ? ` · ${t("ui.tasks.per_job", { size: task.job_size })}` : "";
   return el(
     "tr",
@@ -328,7 +330,7 @@ function taskRow(s, task) {
     el("th", { scope: "row", class: "task-cell" }, toggle, ...badgesOf(task)),
     el("td", { class: "num", text: formatNumber(task.images) }),
     el("td", { class: "num", title: size.slice(3) || null, text: formatNumber(task.jobs) }),
-    progressCell(task.labeled, work, t("ui.tasks.job.count", { labeled: formatNumber(task.labeled), total: formatNumber(work) }), task.name),
+    progressCell(task.labeled, task.images, task.references ?? 0, task.name),
     el("td", { class: "muted", text: formatDate(task.created) }),
     el(
       "td",

@@ -1,0 +1,1 @@
+- The task name no longer wraps one letter per line in Data > Tasks, and a task or job made of images kept to measure says so instead of "0 of 0 labeled".
