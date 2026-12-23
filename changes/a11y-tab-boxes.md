@@ -1,0 +1,1 @@
+- In Label with boxes, Tab walks the boxes only from the image; from the page it moves to the next control.
