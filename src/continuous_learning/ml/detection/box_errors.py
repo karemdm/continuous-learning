@@ -36,7 +36,6 @@ FIT_IOU = 0.1
 WORST = "worst"
 MOST_MISSED = "missed"
 MOST_EXTRA = "extra"
-SORTS = (WORST, MOST_MISSED, MOST_EXTRA)
 
 
 def overlaps(image: ImageBoxes, prediction: int) -> np.ndarray:

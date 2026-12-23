@@ -18,10 +18,10 @@ from continuous_learning.ml.core.cleanup import (
     clear_embeddings,
     clear_weights,
     idle,
-    networks_in_use,
     project_vectors,
     report,
     verify_weights,
+    versions_by_network,
     weights_files,
 )
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
@@ -105,7 +105,7 @@ def test_a_job_submitted_while_clearing_waits_until_the_clearing_ends(tmp_path):
 
 def test_a_network_is_in_use_when_any_card_names_it(world):
     _, images = world
-    assert networks_in_use(images, FAMILIES) == {"dinov2-vits14", "timm-small"}
+    assert set(versions_by_network(images, FAMILIES)) == {"dinov2-vits14", "timm-small"}
 
 
 def test_a_family_version_uses_the_networks_its_variant_runs(tmp_path):
@@ -121,7 +121,7 @@ def test_a_family_version_uses_the_networks_its_variant_runs(tmp_path):
             path_of=lambda pid: projects[pid],
         ),
     )
-    assert networks_in_use(images, FAMILIES) == {"dinov2-vits14", "dinov2-vitb14", "sam21-tiny"}
+    assert set(versions_by_network(images, FAMILIES)) == {"dinov2-vits14", "dinov2-vitb14", "sam21-tiny"}
 
 
 def test_a_card_of_an_unknown_family_or_variant_names_no_network(tmp_path):
@@ -134,7 +134,7 @@ def test_a_card_of_an_unknown_family_or_variant_names_no_network(tmp_path):
             list_projects=lambda: [SimpleNamespace(id="p1", name="p1")], path_of=lambda pid: one
         ),
     )
-    assert networks_in_use(images, FAMILIES) == set()
+    assert set(versions_by_network(images, FAMILIES)) == set()
 
 
 def test_weights_are_sorted_into_used_and_unused(world):
@@ -254,7 +254,7 @@ def test_a_finetuned_version_does_not_pin_its_pretrained_weights(tmp_path):
             path_of=lambda pid: projects[pid],
         ),
     )
-    assert networks_in_use(images, FAMILIES) == {"timm-base"}
+    assert set(versions_by_network(images, FAMILIES)) == {"timm-base"}
 
 
 def test_verify_hashes_every_downloaded_file_and_deletes_the_damaged_ones(tmp_path, component_kit):

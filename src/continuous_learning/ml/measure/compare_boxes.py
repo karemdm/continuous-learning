@@ -53,10 +53,10 @@ from continuous_learning.ml.measure.boxes import (
     resampled_ap,
 )
 from continuous_learning.ml.measure.compare import (
-    BETTER,
-    NO_CLEAR_DIFFERENCE,
+    DISCORDANT_FLOOR,
     NOT_ENOUGH_DATA,
     WORSE,
+    guarded,
     verdict_of,
 )
 from continuous_learning.ml.measure.measure import (
@@ -69,7 +69,6 @@ from continuous_learning.ml.measure.measure import (
 )
 
 IOU = 0.5
-DISCORDANT_FLOOR = 6  # reference boxes found by one version only, needed for a verdict that is not "no clear"
 APPROXIMATE_BELOW = 30  # fewer images or groups than this: the percentile bootstrap is optimistic
 # changes when the numbers of a comparison change (the cache key holds it); 2: near-copies of examples out
 METHOD = 2
@@ -280,23 +279,6 @@ def recall_of(
     with np.errstate(divide="ignore", invalid="ignore"):
         sampled = np.where(drawn > 0, (weights @ true_positive) / drawn, np.nan)
     return float(true_positive.sum() / references.sum()), sampled
-
-
-def guarded(verdict: str, discordant: JsonObject) -> tuple[str, bool]:
-    """Hold back a verdict that too few discordant reference boxes support.
-
-    Args:
-        verdict: the verdict of the interval.
-        discordant: ``{b_only, a_only}``, the reference boxes found by one version only.
-
-    Returns:
-        The verdict (``no_clear_difference`` when held back) and whether it was held back.
-    """
-    if verdict == BETTER and int(discordant["b_only"]) < DISCORDANT_FLOOR:
-        return NO_CLEAR_DIFFERENCE, True
-    if verdict == WORSE and int(discordant["a_only"]) < DISCORDANT_FLOOR:
-        return NO_CLEAR_DIFFERENCE, True
-    return verdict, False
 
 
 def side_summary(side: BoxSide, map50: float | None, recall: float) -> JsonObject:

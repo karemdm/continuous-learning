@@ -216,20 +216,6 @@ def versions_by_network(
     return found
 
 
-def networks_in_use(images: Images, families: Families, skip: str | None = None) -> set[str]:
-    """List the networks (``<component>-<variant>``) that a version of any project names.
-
-    Args:
-        images: the image store (it reaches the projects).
-        families: the family catalogue (a version of a family names its variant, not its networks).
-        skip: a project whose versions are not counted (the one that is about to be deleted).
-
-    Returns:
-        The names.
-    """
-    return set(versions_by_network(images, families, skip))
-
-
 def revisions(workspace_root: Path, components: Components) -> dict[str, str]:
     """Give the pinned revision of every weights file the catalogue names, by its file name in the cache.
 

@@ -63,7 +63,6 @@ REDUCE_FROM = 40  # beyond this many matches only the better half stays
 EMD_POINTS = 256  # the most patches of each side of the EMD
 SINKHORN_REG = 0.05
 SINKHORN_ITERATIONS = 100
-INF = 1e9
 
 
 @dataclass(frozen=True)

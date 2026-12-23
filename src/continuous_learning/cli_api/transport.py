@@ -268,18 +268,6 @@ def health_of(settings: Settings) -> JsonObject | None:
     return data if isinstance(data, dict) and data.get("status") == "ok" else None
 
 
-def server_runs(settings: Settings) -> bool:
-    """Tell whether this application answers on the port of the settings.
-
-    Args:
-        settings: the host and the port.
-
-    Returns:
-        True if ``/api/health`` answers ``ok``.
-    """
-    return health_of(settings) is not None
-
-
 def build_app(settings: Settings, *, warm_probe: bool = False) -> "FastAPI":
     """Build the web application, reading its modules only now.
 

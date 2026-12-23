@@ -12,8 +12,8 @@ from continuous_learning.cli_api.transport import (
     ApiError,
     HttpTransport,
     connect,
+    health_of,
     reply_or_error,
-    server_runs,
 )
 from continuous_learning.core.config import Settings
 from continuous_learning.core.errors import AppError
@@ -52,7 +52,7 @@ def test_a_good_status_gives_the_json_or_none():
 
 
 def test_no_server_means_not_running(settings):
-    assert server_runs(settings) is False
+    assert health_of(settings) is None
 
 
 def test_without_a_server_the_app_runs_inside_the_command(settings):
@@ -82,7 +82,7 @@ def start_server(settings: Settings) -> tuple[uvicorn.Server, threading.Thread]:
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     for _ in range(100):
-        if server_runs(settings):
+        if health_of(settings) is not None:
             break
         time.sleep(0.1)
     return server, thread
