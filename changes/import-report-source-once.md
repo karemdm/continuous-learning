@@ -1,0 +1,1 @@
+- The details of an import report from a folder no longer name the folder above the Source line that gives its whole path; the line keeps the date and the task.
