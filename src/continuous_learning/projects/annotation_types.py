@@ -62,6 +62,21 @@ class TypeInfo:
     multi_label: bool = False
 
 
+@dataclass(frozen=True)
+class TypeFacts:
+    """What the labels of an annotation type say of it, counted together.
+
+    Attributes:
+        labeled: the images with a label in the type, as Label counts them (none waiting for an answer).
+        references: the images kept to measure in the type (they are not work to label).
+        in_use: True when any image, in the trash too, holds a label, a reference or a suggestion in the type.
+    """
+
+    labeled: int
+    references: int
+    in_use: bool
+
+
 def no_versions(project_id: str, annotation_type: str) -> int:
     """Count no model version (the counter of a store that does not learn, as in tests).
 
@@ -91,16 +106,8 @@ class TypeLabels(Protocol):
         """Give how many images of a project hold work of an annotation type, in progress too."""
         ...
 
-    def count_settled(self, project_id: str, annotation_type: str) -> int:
-        """Give how many images of a project are labeled in an annotation type, as Label counts them."""
-        ...
-
-    def reference_ids(self, project_id: str, annotation_type: str) -> set[str]:
-        """Give the ids of the images of a project kept to measure in an annotation type."""
-        ...
-
-    def type_in_use(self, project_id: str, annotation_type: str) -> bool:
-        """Tell whether an annotation type of a project holds a label, a reference or a suggestion."""
+    def type_facts(self, project_id: str, annotation_type: str) -> TypeFacts:
+        """Give the labeled images, the images kept to measure and the use of an annotation type."""
         ...
 
     def clear_type(self, project_id: str, annotation_type: str) -> int:
@@ -157,13 +164,14 @@ class AnnotationTypes:
         """
         project = self.projects.get(project_id)
         require_type(project, annotation_type)
+        facts = self.labels.type_facts(project_id, annotation_type)
         return TypeInfo(
             annotation_type,
             annotation_type in KNOWN_TYPES,
             project.classes_of(annotation_type),
-            self.labels.count_settled(project_id, annotation_type),
-            not self.in_use(project_id, annotation_type),
-            len(self.labels.reference_ids(project_id, annotation_type)),
+            facts.labeled,
+            not (facts.in_use or self.versions(project_id, annotation_type) > 0),
+            facts.references,
             annotation_type == CLASSIFICATION and project.multi_label,
         )
 
@@ -181,9 +189,10 @@ class AnnotationTypes:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
         """
-        if self.labels.type_in_use(project_id, annotation_type):
-            return True
-        return self.versions(project_id, annotation_type) > 0
+        return (
+            self.labels.type_facts(project_id, annotation_type).in_use
+            or self.versions(project_id, annotation_type) > 0
+        )
 
     def change(self, project_id: str, old: str, new: str, defect_name: str = DEFECT_NAME) -> TypeInfo:
         """Put another annotation type in the place of one that holds no work, keeping its classes.
