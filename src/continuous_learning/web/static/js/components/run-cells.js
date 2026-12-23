@@ -37,26 +37,35 @@ const PRIMARY_KEYS = { macro_f1: "ui.evaluate.macro", map50: "ui.evaluate.box.ma
 
 /**
  * Pick the primary number of a measure: the value its `primary` names (macro-F1, mAP50 of boxes or masks, mIoU or
- * the image AUROC); a run with no measure yet is named by what its family answers with.
+ * the image AUROC); a run with no measure yet is named by what its family answers with. A multi-label measure gives
+ * its micro-F1, as its version card does, as a plain value (`plain`): that measure has no intervals.
  * @param {Object|null} measure - the measure of the version of a run.
  * @param {Array<string>} [produces] - what the family of the run answers with (`region_probs`, `instance_masks`...).
- * @returns {{estimate: Object|null, n: number, key: string}} the value with its interval, its n (images) and the key
- *   of its name.
+ * @returns {{estimate: Object|null, n: number, key: string, plain: boolean}} the value with its interval (only
+ *   `value` when `plain`), its n (images) and the key of its name.
  */
 export function primaryOf(measure, produces = []) {
+  if (measure?.multi_label) {
+    const value = measure.micro_f1;
+    return { estimate: typeof value === "number" ? { value } : null, n: measureN(measure), key: "ui.evaluate.multi.micro", plain: true };
+  }
   const output = measure?.output ?? ["region_probs", "instance_masks"].find((name) => produces.includes(name));
   const guessed = output === "region_probs" ? "miou" : output === "instance_masks" || produces.includes("boxes") ? "map50" : produces.includes("anomaly_maps") ? "auroc" : "macro_f1";
   const primary = measure?.primary ?? guessed;
   const key = primary === "map50" && output === "instance_masks" ? "ui.evaluate.mask.map" : (PRIMARY_KEYS[primary] ?? "ui.evaluate.macro");
-  return { estimate: measure?.[primary] ?? null, n: measureN(measure), key };
+  return { estimate: measure?.[primary] ?? null, n: measureN(measure), key, plain: false };
 }
 
 /**
- * Pick the footnote that says what the measure column is: mIoU, mAP50, the image AUROC of the anomaly type or macro-F1.
+ * Pick the footnote that says what the measure column is: mIoU, mAP50, the image AUROC of the anomaly type, the
+ * micro-F1 of several classes per image or macro-F1.
  * @param {Array<Object>} runs - the runs of the list.
  * @returns {string} the key of the text.
  */
 export function measureNoteKey(runs) {
+  if (runs.some((run) => run.measure?.multi_label)) {
+    return "ui.models.runs.measure_note_multi";
+  }
   const primaries = new Set(runs.map((run) => run.measure?.primary));
   if (primaries.has("miou")) {
     return "ui.models.runs.measure_note_miou";
@@ -105,6 +114,9 @@ export function measureCell(run) {
     return t("ui.models.runs.not_measured");
   }
   const { value, low, high } = primary.estimate;
+  if (primary.plain) {
+    return t("ui.models.runs.measure_cell_plain", { value: formatDecimal(value), n: formatNumber(primary.n) });
+  }
   return t("ui.models.runs.measure_cell", { value: formatDecimal(value), low: formatDecimal(low), high: formatDecimal(high), n: formatNumber(primary.n) });
 }
 
@@ -124,6 +136,9 @@ export function measureNote(run) {
     return text;
   }
   const { low, high } = primary.estimate;
+  if (primary.plain) {
+    return t("ui.models.runs.plain_note", { n: formatNumber(primary.n) });
+  }
   return t("ui.models.runs.interval_note", { low: formatDecimal(low), high: formatDecimal(high), n: formatNumber(primary.n) });
 }
 

@@ -131,3 +131,20 @@ def test_the_note_under_a_measure_tile_gives_the_interval_and_n_without_the_valu
     assert (
         interval == "ui.models.runs.interval_note" and short == "ui.models.runs.not_enough" and nothing == ""
     )
+
+
+@needs_node
+def test_a_multi_label_run_shows_its_plain_micro_f1_without_an_interval():
+    sets = "{state: 'done', model: 3, measure: {status: 'measured', primary: 'macro_f1', multi_label: true, n: 40, micro_f1: 0.77, macro_f1: 0.7}}"
+    expression = (
+        f"[primaryOf({sets}.measure), measureCell({sets}), measureNote({sets}), measureNoteKey([{sets}])]"
+    )
+    primary, cell, note, key = node_json(
+        MODULE, "primaryOf, measureCell, measureNote, measureNoteKey", expression
+    )
+    assert primary == {"estimate": {"value": 0.77}, "n": 40, "key": "ui.evaluate.multi.micro", "plain": True}
+    assert (cell, note, key) == (
+        "ui.models.runs.measure_cell_plain",
+        "ui.models.runs.plain_note",
+        "ui.models.runs.measure_note_multi",
+    )
