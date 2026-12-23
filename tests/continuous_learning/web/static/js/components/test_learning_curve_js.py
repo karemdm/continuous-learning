@@ -187,3 +187,18 @@ def test_a_curve_of_shapes_follows_the_output_of_the_current_version():
     assert shown[0] == [[2, 3], "ui.evaluate.curve.region_title"]  # the newest measured version is of regions
     assert shown[1] == [[1], "ui.evaluate.curve.mask_title"]
     assert shown[2] == [[2, 3], "ui.evaluate.curve.region_title"]
+
+
+@needs_node
+def test_versions_drawn_on_the_same_spot_are_named_once_and_the_table_keeps_every_name():
+    shown = dom_run(
+        MODULE,
+        """
+        const same = (number) => ({ number, family: "f", familyName: "F", x: 8, value: 1, low: 0.9, high: 1, basis: "36:0", n: 36 });
+        const drawn = mod.drawLearningCurve([same(1), same(2), same(3), { ...same(4), x: 12, value: 0.5, low: 0.3, high: 0.7 }]);
+        document.body.append(drawn);
+        const names = [...drawn.querySelectorAll("svg text")].map((node) => node.textContent).filter((text) => /^m\\d$/.test(text));
+        return [names, drawn.querySelectorAll("tbody tr").length];
+        """,
+    )
+    assert shown == [["m1", "m4"], 4]

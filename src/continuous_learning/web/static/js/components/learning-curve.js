@@ -33,6 +33,8 @@ export const ANOMALY_CURVE = { title: "ui.evaluate.curve.anomaly_title", axis: "
 export const REGION_CURVE = { title: "ui.evaluate.curve.region_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.region.miou" };
 /** The texts of the curve of masks (mask mAP50 against objects per class). */
 export const MASK_CURVE = { title: "ui.evaluate.curve.mask_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.mask.map" };
+/** The least distance, in pixels, between two version names on the chart so that they do not overlap. */
+const NAME_GAP = { x: 26, y: 12 };
 /** About how many whole numbers of examples the x axis labels. */
 const X_TICKS = 6;
 
@@ -244,6 +246,7 @@ function paintCurve(curve, width) {
     label.textContent = formatDecimal(tick.value, tick.value % 1 === 0 ? 0 : 1);
     parts.push(label);
   }
+  const named = [];  // where the version names are written: a name that would sit on another is left off (the table has every one)
   for (const line of layout.series) {
     const group = svg("g", { class: `curve-tone-${line.tone}` });
     for (const segment of line.segments) {
@@ -253,7 +256,12 @@ function paintCurve(curve, width) {
     }
     for (const point of line.points) {
       group.append(marker(line.shape, point.px, point.py, point.current ? 6 : 4));
-      const name = svg("text", { class: "chart-tick", x: point.px, y: Math.max(10, point.py - 9), "text-anchor": "middle" });
+      const at = { x: point.px, y: Math.max(10, point.py - 9) };
+      if (named.some((other) => Math.abs(other.x - at.x) < NAME_GAP.x && Math.abs(other.y - at.y) < NAME_GAP.y)) {
+        continue;
+      }
+      named.push(at);
+      const name = svg("text", { class: "chart-tick", ...at, "text-anchor": "middle" });
       name.textContent = `m${point.number}`;
       group.append(name);
     }
