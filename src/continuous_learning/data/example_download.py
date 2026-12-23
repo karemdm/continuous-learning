@@ -17,14 +17,14 @@ import zipfile
 from functools import partial
 from pathlib import Path, PurePosixPath
 
-from continuous_learning.core.download import Cancelled, DownloadCancelled, Progress, stream_download
+from continuous_learning.core.download import DownloadCancelled, stream_download
 from continuous_learning.core.errors_install import (
     ExampleConsentRequired,
     ExampleDownloadFailed,
     ExampleInvalid,
 )
 from continuous_learning.core.job import Job
-from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.job_entry import Cancelled, JobContext, Progress
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, replace_file
 from continuous_learning.data.examples import Example, ExampleError

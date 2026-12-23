@@ -23,6 +23,10 @@ ETA_AFTER_FRACTION = 0.05  # ...and has done this fraction of its work
 
 # A step of a job as the ETA tells them apart: its phase, its unit and its total.
 StepKey = tuple[str | None, str, int]
+# (done, total) after each file
+Progress = Callable[[int, int], None]
+# True when the job should stop (asked between two files)
+Cancelled = Callable[[], bool]
 # Called once when the job is over or was cancelled before it started (remove temporary files).
 Cleanup = Callable[[], None]
 

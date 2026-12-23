@@ -19,7 +19,6 @@ import hashlib
 import json
 import re
 import zipfile
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -34,6 +33,7 @@ from continuous_learning.archive.manifest import (
 from continuous_learning.archive.media import IMAGES_PREFIX
 from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid, ArchiveNewerFormat
 from continuous_learning.core.errors_data import FileNotFound
+from continuous_learning.core.job_entry import Cancelled, Progress
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.projects.image_records import ID_LENGTH
 
@@ -42,12 +42,6 @@ _UNSAFE_PART = re.compile(r"^\.{1,2}$|[:\\]")
 # Largest manifest read, in bytes: about 150 bytes per listed file, room for hundreds of thousands of files,
 # while a tiny archive whose manifest inflates to gigabytes is refused before it is read.
 MANIFEST_MAX = 64 * 1024 * 1024
-
-# True when the check should stop (between files)
-Cancelled = Callable[[], bool]
-
-# (done, total) after each file
-Progress = Callable[[int, int], None]
 
 
 @dataclass(frozen=True)

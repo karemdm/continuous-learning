@@ -33,6 +33,7 @@ from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
 from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid
 from continuous_learning.core.errors_projects import NameTaken
+from continuous_learning.core.job_entry import Cancelled
 from continuous_learning.core.scheduler import JOB_COUNTER
 from continuous_learning.core.storage import JsonObject, utc_now, write_bytes
 from continuous_learning.data.media.image_trash_file import TRASH_FILE
@@ -51,9 +52,6 @@ TEXT_MAX = 1024**3
 
 # (done, total, phase) after each file
 Progress = Callable[[int, int, str], None]
-
-# True when the import should stop (between files)
-Cancelled = Callable[[], bool]
 
 
 @dataclass

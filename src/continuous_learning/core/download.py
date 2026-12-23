@@ -11,11 +11,12 @@ import hashlib
 import os
 import urllib.error
 import urllib.request
-from collections.abc import Callable
 from http.client import HTTPMessage
 from pathlib import Path
 from typing import IO
 from urllib.parse import urlsplit
+
+from continuous_learning.core.job_entry import Cancelled, Progress
 
 CHUNK = 1024 * 1024
 TIMEOUT = 60.0  # seconds without data before the download fails
@@ -32,9 +33,6 @@ ALLOWED_DOMAINS = (  # a redirect may lead to these hosts or their subdomains, o
     "data.mendeley.com",
 )
 HTTPS = "https"
-
-Progress = Callable[[int, int], None]
-Cancelled = Callable[[], bool]
 
 
 class DownloadCancelled(Exception):

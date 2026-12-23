@@ -15,6 +15,7 @@ from typing import BinaryIO
 
 from continuous_learning.core.errors_data import ImageRefused
 from continuous_learning.core.errors_projects import DiskFull, ProjectBusy
+from continuous_learning.core.job_entry import Cancelled, Progress
 from continuous_learning.core.storage import replace_file, utc_now
 from continuous_learning.data.media.image_collect import (
     batch_size,
@@ -36,7 +37,6 @@ from continuous_learning.projects.image_records import (
     SUFFIX,
     UPLOAD_FOLDER,
     Added,
-    Cancelled,
     Candidate,
     Duplicate,
     Finished,
@@ -44,7 +44,6 @@ from continuous_learning.projects.image_records import (
     ImportReport,
     ImportRun,
     MaskRef,
-    Progress,
     Refusal,
     Spooled,
 )
