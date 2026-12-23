@@ -4,7 +4,7 @@
  */
 
 import { el } from "../../shell/dom.js";
-import { formatNumber } from "../../shell/format.js";
+import { boxSizeText, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { drawOrder } from "./box-pick.js";
 import { fitChips, keepChipsInside, tickCrowdedChips } from "../chip-fit.js";
@@ -62,7 +62,7 @@ export function detailText(s, box) {
  * @returns {string} for example "142 × 96 px".
  */
 export function sizeText(s, box) {
-  return t("ui.boxes.size", { width: formatNumber(Math.round(box.bbox[2] * s.size.width)), height: formatNumber(Math.round(box.bbox[3] * s.size.height)) });
+  return boxSizeText(box.bbox, s.size);
 }
 
 /**

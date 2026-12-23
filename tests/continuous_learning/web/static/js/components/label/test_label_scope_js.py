@@ -115,7 +115,8 @@ def test_a_project_whose_images_are_all_kept_to_measure_does_not_say_it_has_no_i
 def test_the_other_screens_count_their_progress_against_the_images_a_person_can_label():
     # the Label header, Overview, Data, the task rows and the jobs: whole screens that do not run in Node
     for name in ("box-screen.js", "label-screen.js"):
-        assert "readProjectSummary(" in read_component(name)
+        assert "readSummary(" in read_component(name)
+    assert "readProjectSummary(s.base)" in read_static("js", "components", "label", "label-scope.js")
     for name in ("task-list.js", "project-summary.js"):
         assert "labelableImages(task.images, task.references ?? 0)" in read_static("js", "components", name)
     assert "labelableImages(s.projectImages," in read_data_page()

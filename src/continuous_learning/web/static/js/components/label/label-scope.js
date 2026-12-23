@@ -171,6 +171,16 @@ export async function readScopeSummary(base, scope) {
 }
 
 /**
+ * Read the numbers a Label screen works on: those of the job (or task) it is scoped to, else of the whole project.
+ * @param {{base: string, scope: ({task: number, job: number|null}|null)}} s - the state of the screen.
+ * @returns {Promise<{total_images: number, labeled: number, unlabeled: number, per_class: Object<string, number>}>}
+ *   the summary.
+ */
+export function readSummary(s) {
+  return s.scope ? readScopeSummary(s.base, s.scope) : readProjectSummary(s.base);
+}
+
+/**
  * Count the scope of an answer of the labels summary like the whole project: against the images a person can label.
  * @param {Object} answer - the answer of `GET .../labels/summary` asked with a task (and a job).
  * @returns {{total_images: number, labeled: number, unlabeled: number, per_class: Object<string, number>, kept: number}}

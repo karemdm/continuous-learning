@@ -3,7 +3,7 @@
  * @module shell/format
  */
 
-import { currentLocale } from "./i18n.js";
+import { currentLocale, t } from "./i18n.js";
 
 /**
  * Format a timestamp of the API (ISO 8601, UTC) for the person reading it.
@@ -39,6 +39,26 @@ export function formatDay(iso) {
  */
 export function formatNumber(value) {
   return new Intl.NumberFormat(currentLocale()).format(value);
+}
+
+/**
+ * Give the size in pixels of the box around a shape, for a row, a tooltip or a screen reader.
+ * @param {number[]} bbox - the box, relative to the image: `[x, y, width, height]`.
+ * @param {{width: number, height: number}} size - the size of the image in pixels.
+ * @returns {{width: string, height: string}} the whole pixels, written for the language.
+ */
+export function boxPixels(bbox, size) {
+  return { width: formatNumber(Math.round(bbox[2] * size.width)), height: formatNumber(Math.round(bbox[3] * size.height)) };
+}
+
+/**
+ * Write the size of a box in pixels of the image.
+ * @param {number[]} bbox - the box, relative to the image: `[x, y, width, height]`.
+ * @param {{width: number, height: number}} size - the size of the image in pixels.
+ * @returns {string} for example "142 × 96 px".
+ */
+export function boxSizeText(bbox, size) {
+  return t("ui.boxes.size", boxPixels(bbox, size));
 }
 
 /**

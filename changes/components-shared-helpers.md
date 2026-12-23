@@ -1,0 +1,1 @@
+- The box size text and the summary of a Label screen scope each have one shared helper (`boxSizeText` and `boxPixels` in `shell/format.js`, `readSummary` in `components/label/label-scope.js`) instead of copies in the box, polygon and label modules.

@@ -4,7 +4,7 @@
  */
 
 import { el } from "../../shell/dom.js";
-import { formatNumber } from "../../shell/format.js";
+import { boxPixels, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { DENSE_FROM } from "../label/label-config.js";
 import { HANDLES, place } from "./box-geometry.js";
@@ -28,8 +28,7 @@ export function describe(s, item) {
     level: levelText(item.level),
     index: formatNumber(Math.max(1, waiting(s).indexOf(item) + 1)),
     total: formatNumber(waiting(s).length),
-    width: formatNumber(Math.round(bbox[2] * s.size.width)),
-    height: formatNumber(Math.round(bbox[3] * s.size.height)),
+    ...boxPixels(bbox, s.size),
   });
 }
 

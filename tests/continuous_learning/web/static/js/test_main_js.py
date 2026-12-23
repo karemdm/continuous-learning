@@ -37,7 +37,7 @@ def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_prog
     screen = read_label_screen()
     assert (
         "scope: s.queueScope" in screen
-        and "readScopeSummary(" in screen
+        and "readSummary(" in screen
         and "ui.label.end.job_done" in screen
     )
     scope = read_static("js", "components", "label", "label-scope.js")
