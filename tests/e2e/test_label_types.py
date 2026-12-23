@@ -84,5 +84,4 @@ def test_anomaly_images_are_normal_or_defect(page, server, tmp_path):
     page.get_by_text("1 of 4 labeled").wait_for()
     page.keyboard.press("2")
     page.get_by_text("2 of 4 labeled").wait_for()
-    counts = summary(server, project, "anomaly")["per_class"]
-    assert sorted(counts.values()) == [1, 1]
+    eventually(lambda: sorted(summary(server, project, "anomaly")["per_class"].values()) == [1, 1])
