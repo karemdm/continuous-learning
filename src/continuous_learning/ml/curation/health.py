@@ -14,7 +14,8 @@ grey background), so a 12-bit sensor picture is not read as a white frame:
 
 The results are kept in ``<project>/curation/health.json`` by image id, so a rerun measures only the new
 images (an image is named by its content, so its numbers never go stale) and the ones measured by an older
-rule (``MEASURE_VERSION``). Nothing is decided here: the
+rule (``MEASURE_VERSION``). The file is read once and kept in memory while it is unchanged, so the Curation
+screen does not parse a hundred thousand measures at each call. Nothing is decided here: the
 filters of ``find_issues`` take thresholds that the person moves, with a conservative default, and no image
 is ever excluded by itself.
 """
@@ -29,6 +30,7 @@ import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.media.display import flatten, to_eight_bits
 
@@ -38,6 +40,7 @@ SIDE = 512
 ID_LENGTH = 16
 CHUNK = 1 << 20
 MEASURE_VERSION = 2  # 2: a wide or transparent picture is measured as it is shown
+MEASURES: StampCache[str, Mapping[str, JsonObject]] = StampCache()  # the files read, while unchanged
 
 TINY = "tiny"
 ODD_SHAPE = "odd_shape"
@@ -158,27 +161,36 @@ def is_current(measure: JsonObject) -> bool:
     return not measure.get("readable") or measure.get("version") == MEASURE_VERSION
 
 
-def read_health(project_dir: Path) -> dict[str, JsonObject]:
-    """Read the measures of a project.
+def read_health(project_dir: Path) -> Mapping[str, JsonObject]:
+    """Read the measures of a project, from memory while the file is unchanged.
 
     Args:
         project_dir: the project folder.
 
     Returns:
-        The measures by image id; empty when the job never ran.
+        The measures by image id; empty when the job never ran. The mapping is shared by every caller: copy
+        it before changing it.
 
     Raises:
         DamagedFile: if the file cannot be read or has not the expected shape.
         UnsupportedFormatVersion: if it is newer than this version understands.
     """
     path = project_dir / HEALTH_FILE
-    if not path.is_file():
+    try:
+        stamp = file_stamp(path.stat())
+    except OSError:
         return {}
+    kept = MEASURES.get(str(path), stamp)
+    if kept is not None:
+        return kept
+    token = MEASURES.token()
     data = read_json(path, FORMAT_VERSION)
     found = data.get("images")
     if not isinstance(found, dict) or not all(isinstance(item, dict) for item in found.values()):
         raise DamagedFile(path)
-    return {str(key): dict(value) for key, value in found.items()}
+    measures = {str(key): dict(value) for key, value in found.items()}
+    MEASURES.put_read(str(path), stamp, token, measures)
+    return measures
 
 
 def write_health(project_dir: Path, measures: Mapping[str, JsonObject]) -> None:
@@ -188,7 +200,9 @@ def write_health(project_dir: Path, measures: Mapping[str, JsonObject]) -> None:
         project_dir: the project folder.
         measures: the measures by image id.
     """
-    write_json(project_dir / HEALTH_FILE, {"format_version": FORMAT_VERSION, "images": dict(measures)})
+    path = project_dir / HEALTH_FILE
+    write_json(path, {"format_version": FORMAT_VERSION, "images": dict(measures)})
+    MEASURES.drop(str(path))
 
 
 def issues_of(measure: JsonObject, present: bool, limits: Thresholds) -> list[str]:

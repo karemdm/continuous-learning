@@ -104,7 +104,10 @@ def test_the_issues_follow_the_thresholds():
 def test_the_measures_are_written_and_read_back_and_a_bad_file_is_damaged(tmp_path):
     assert read_health(tmp_path) == {}
     write_health(tmp_path, {"a": {"readable": True}})
-    assert read_health(tmp_path) == {"a": {"readable": True}}
+    first = read_health(tmp_path)
+    assert first == {"a": {"readable": True}} and read_health(tmp_path) is first  # kept while unchanged
+    write_health(tmp_path, {"a": {"readable": True}, "b": {"readable": False}})
+    assert set(read_health(tmp_path)) == {"a", "b"}  # a write of this process is read again at once
     (tmp_path / HEALTH_FILE).write_text(json.dumps({"format_version": 1, "images": [1]}))
     with pytest.raises(DamagedFile):
         read_health(tmp_path)

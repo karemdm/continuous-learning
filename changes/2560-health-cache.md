@@ -1,0 +1,1 @@
+- The Curation screen opens faster on a large project: the image health measures and the listing of the image folders are read again only when they change.

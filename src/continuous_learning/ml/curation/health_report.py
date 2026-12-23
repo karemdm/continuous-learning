@@ -2,7 +2,9 @@
 
 The measures come from ``curation/health.json`` (the health job). Whether a file is still on disk is read now,
 so a file that vanished after the job is ``missing`` at once; the folders of the store are listed once each
-instead of asking for every file, and the paths are plain strings, which keeps a large project quick to open.
+instead of asking for every file, and a listing is kept while the folder is unchanged (adding or removing a
+file changes the modification time of its folder), so a visit asks only the stamps of the folders. The paths
+are plain strings, which keeps a large project quick to open.
 The thresholds are the person's: each answer carries the count at the thresholds asked, so a slider can show
 how many images a value would flag, and nothing is applied or excluded automatically. The counts and the rows
 are those of a scope (one task, or the whole project); the tiles of the screen are counted here, each image
@@ -12,8 +14,10 @@ at once.
 """
 
 import os
+import time
 from collections.abc import Iterable
 
+from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.curation.health import ISSUES, Thresholds, issues_of, read_health
@@ -22,6 +26,8 @@ from continuous_learning.projects.tasks import Tasks
 SHOWN = ("width", "height", "aspect", "brightness", "contrast", "sharpness")
 PAGE = 100  # rows of a tile in one answer
 PAGE_MAX = 500
+SETTLED_NS = 2_000_000_000  # a folder changed more recently than this is listed again (one clock tick)
+LISTINGS: StampCache[str, frozenset[str]] = StampCache()  # the files of each folder, while unchanged
 # the tiles of the Curation screen and the issues each one gathers, in the order the chips name them
 TILES: dict[str, tuple[str, ...]] = {
     "unusable": ("unreadable", "missing", "changed"),
@@ -31,11 +37,41 @@ TILES: dict[str, tuple[str, ...]] = {
 }
 
 
+def folder_files(folder: str) -> frozenset[str]:
+    """List the names of the files of a folder, from memory while the folder is unchanged.
+
+    A listing is kept only once its folder has not changed for ``SETTLED_NS``: a file added or removed within
+    the same tick of the file system clock would leave the stamp of the folder as it was.
+
+    Args:
+        folder: the folder.
+
+    Returns:
+        The names of its files (not of its folders); empty when it cannot be read.
+    """
+    try:
+        stamp = file_stamp(os.stat(folder))
+    except OSError:
+        return frozenset()
+    kept = LISTINGS.get(folder, stamp)
+    if kept is not None:
+        return kept
+    token = LISTINGS.token()
+    try:
+        with os.scandir(folder) as entries:
+            files = frozenset(entry.name for entry in entries if entry.is_file())
+    except OSError:
+        return frozenset()
+    if time.time_ns() - stamp[0] > SETTLED_NS:
+        LISTINGS.put_read(folder, stamp, token, files)
+    return files
+
+
 def present_files(paths: Iterable[str]) -> set[str]:
     """Tell which of some files are on disk, listing each folder once.
 
-    The paths are plain strings: on a large project, hashing and comparing ``Path`` objects costs more than
-    listing the folders.
+    The paths are plain strings, split at the last separator of the system as ``original_files`` writes
+    them: on a large project, hashing and comparing ``Path`` objects costs more than listing the folders.
 
     Args:
         paths: the files.
@@ -43,18 +79,14 @@ def present_files(paths: Iterable[str]) -> set[str]:
     Returns:
         The files of ``paths`` that exist as files (a folder that cannot be read holds none).
     """
-    by_folder: dict[str, list[str]] = {}
+    by_folder: dict[str, list[tuple[str, str]]] = {}
     for path in paths:
-        folder, name = os.path.split(path)
-        by_folder.setdefault(folder, []).append(name)
+        folder, _, name = path.rpartition(os.sep)
+        by_folder.setdefault(folder, []).append((name, path))
     found: set[str] = set()
     for folder, names in by_folder.items():
-        try:
-            with os.scandir(folder) as entries:
-                files = {entry.name for entry in entries if entry.is_file()}
-        except OSError:
-            continue
-        found.update(os.path.join(folder, name) for name in names if name in files)
+        files = folder_files(folder)
+        found.update(path for name, path in names if name in files)
     return found
 
 
@@ -102,7 +134,7 @@ def build_health(
         if measure is None and present:
             continue
         found = issues_of(measure or {}, present, limits)
-        if task is not None and member.get(image_id) != task:
+        if not found or (task is not None and member.get(image_id) != task):
             continue
         item: JsonObject = {
             "id": image_id,
@@ -129,7 +161,7 @@ def build_health(
             "min_sharpness": limits.min_sharpness,
         },
         "counts": {name: len(found) for name, found in findings.items()},
-        "tiles": {tile: len(tile_rows(findings, issues)) for tile, issues in TILES.items()},
+        "tiles": {tile: tile_count(findings, issues) for tile, issues in TILES.items()},
         "rows": rows[offset : offset + limit],
         "rows_total": len(rows),
     }
@@ -137,6 +169,19 @@ def build_health(
         answer["ids"] = [row["id"] for row in rows[:ids_max]]
         answer["ids_complete"] = len(rows) <= ids_max
     return answer
+
+
+def tile_count(findings: dict[str, list[JsonObject]], issues: Iterable[str]) -> int:
+    """Count the images of a tile, each once, without building its rows.
+
+    Args:
+        findings: the images of each issue.
+        issues: the issues of the tile.
+
+    Returns:
+        How many images the tile holds.
+    """
+    return len({item["id"] for issue in issues for item in findings[issue]})
 
 
 def tile_rows(findings: dict[str, list[JsonObject]], issues: Iterable[str]) -> list[JsonObject]:

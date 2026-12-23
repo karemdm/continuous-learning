@@ -30,7 +30,7 @@ def run_health(images: Images, project_id: str, context: JobContext) -> JsonObje
         ``measured`` (this run), ``total`` (images of the project) and ``cancelled``.
     """
     folder = images.projects.path_of(project_id)
-    measures = read_health(folder)
+    measures = dict(read_health(folder))  # the read is shared: this run adds to a copy
     records = images.load(project_id)
     todo = [item for item in records if item not in measures or not is_current(measures[item])]
     done = 0
