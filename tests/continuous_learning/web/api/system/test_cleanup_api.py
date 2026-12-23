@@ -219,3 +219,14 @@ def test_every_storage_route_has_a_response_model_in_the_schema(client):
     for (path, method), model in wanted.items():
         answer = paths[path][method]["responses"]["200"]["content"]["application/json"]["schema"]
         assert answer.get("$ref", "").endswith(f"/{model}"), (path, method)
+
+
+def test_emptying_the_trash_counts_the_image_files_it_frees(client, tmp_path, make_image):
+    project, _ = project_with_vectors(client, tmp_path, make_image)
+    store = client.app.state.images.store
+    original = sum(item.stat().st_size for item in store.rglob("*") if item.is_file())
+    assert original > 0
+    assert client.delete(f"/api/projects/{project}").status_code == 204
+    freed = client.post("/api/storage/trash/clear").json()["bytes"]
+    assert not any(item.is_file() for item in store.rglob("*"))
+    assert freed >= original
