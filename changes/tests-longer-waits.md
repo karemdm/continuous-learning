@@ -1,0 +1,1 @@
+- The job, stop and transport tests wait up to 30 seconds instead of 10, so a loaded runner no longer fails them.

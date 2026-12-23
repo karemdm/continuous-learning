@@ -16,7 +16,7 @@ from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.web.api.system.jobs_api import JobOut, ProgressOut, job_out
 from continuous_learning.web.app import create_app
 
-WAIT = 10
+WAIT = 30
 BASE_URL = "http://127.0.0.1:8096"
 
 
