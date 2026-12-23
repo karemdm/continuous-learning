@@ -110,3 +110,19 @@ def test_a_time_of_day_and_a_percentage_with_a_tenth_follow_the_language_of_the_
     )
     assert shown["en"][0].startswith("3:04:05") and shown["en"][1:] == ["99.5%", "100%"]
     assert shown["pt"][0] == "15:04:05" and shown["pt"][1].startswith("99,5")
+
+
+@needs_node
+def test_the_size_of_a_box_is_written_in_whole_pixels_for_the_language():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const texts = { "ui.boxes.size": "{width} x {height} px" };
+        globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => texts });
+        await i18n.setLanguage("en", false);
+        return [mod.boxPixels([0.1, 0.2, 0.5, 0.25], { width: 9000, height: 6000 }),
+          mod.boxSizeText([0, 0, 0.1234, 0.5], { width: 1000, height: 801 })];
+        """,
+    )
+    assert shown == [{"width": "4,500", "height": "1,500"}, "123 x 401 px"]

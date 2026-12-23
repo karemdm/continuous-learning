@@ -11,7 +11,7 @@ import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { openBoxBatch } from "./box-batch.js";
 import { readCheckCounts } from "../label/label-check.js";
-import { readProjectSummary, readScopeSummary, syncJobFinish } from "../label/label-scope.js";
+import { readSummary, syncJobFinish } from "../label/label-scope.js";
 import { showLabelEmpty } from "../label/label-empty.js";
 import { askConsent } from "../learn-consent.js";
 import { readLabelSummary, showSegment } from "../review/review-scope.js";
@@ -32,15 +32,6 @@ const SAM_NAMES = { mobilesam: "MobileSAM", samhq: "SAM-HQ" };
  */
 export function showEmpty(s, textKey, linkKey, href) {
   showLabelEmpty(s.root, s.signal, textKey, linkKey, href);
-}
-
-/**
- * Read the numbers of the scope (job or task) or of the whole project.
- * @param {Object} s - the state of the screen (`createState`).
- * @returns {Promise<Object>} the summary.
- */
-export function readSummary(s) {
-  return s.scope ? readScopeSummary(s.base, s.scope) : readProjectSummary(s.base);
 }
 
 /**

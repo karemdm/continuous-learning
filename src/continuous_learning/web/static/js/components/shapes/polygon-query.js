@@ -5,7 +5,7 @@
  */
 
 import { toImage as imagePoint } from "../../shell/dom.js";
-import { formatNumber } from "../../shell/format.js";
+import { boxPixels, boxSizeText } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { TOUCH_HIT_PX } from "../boxes/box-editor.js";
 import { sourceOfShape } from "./shape-words.js";
@@ -114,7 +114,7 @@ export function describe(s, shape) {
   if (shape.kind === "polygon") {
     return t("ui.shapes.describe.polygon", { name, source, count: shape.points.length });
   }
-  return t("ui.shapes.describe.mask", { name, source, width: formatNumber(Math.round(shape.bbox[2] * s.size.width)), height: formatNumber(Math.round(shape.bbox[3] * s.size.height)) });
+  return t("ui.shapes.describe.mask", { name, source, ...boxPixels(shape.bbox, s.size) });
 }
 
 /**
@@ -124,7 +124,7 @@ export function describe(s, shape) {
  * @returns {string} for example "142 × 96 px", or "142 × 96 px, 2 pieces" for a mask of separate regions.
  */
 export function sizeText(s, shape) {
-  const size = t("ui.boxes.size", { width: formatNumber(Math.round(shape.bbox[2] * s.size.width)), height: formatNumber(Math.round(shape.bbox[3] * s.size.height)) });
+  const size = boxSizeText(shape.bbox, s.size);
   const pieces = shape.kind === "mask" ? pieceCount(s.layer.stored(shape, s.maskUrl(shape.id))) : 0;
   return pieces > 1 ? t("ui.shapes.size.pieces", { count: pieces, size }) : size;
 }

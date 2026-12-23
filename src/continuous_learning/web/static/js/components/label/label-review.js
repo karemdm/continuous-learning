@@ -9,21 +9,12 @@ import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { batchDoneText, openBoxBatch, undoneText } from "../boxes/box-batch.js";
 import { readCheckCounts } from "./label-check.js";
-import { readProjectSummary, readScopeSummary, syncJobFinish } from "./label-scope.js";
+import { readSummary, syncJobFinish } from "./label-scope.js";
 import { readLabelSummary, showSegment } from "../review/review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
 import { SUMMARY_DELAY_MS } from "./label-config.js";
 import { loadSuggestion } from "./label-nav.js";
 import { paintCurrent, paintLegend, paintQueueCount, showEnd } from "./label-paint.js";
-
-/**
- * Read the numbers the screen works on: those of the job (or task) it is scoped to, else of the whole project.
- * @param {Object} s - the state of the editor.
- * @returns {Promise<Object>} `{total_images, labeled, unlabeled, per_class}`.
- */
-export function readSummary(s) {
-  return s.scope ? readScopeSummary(s.base, s.scope) : readProjectSummary(s.base);
-}
 
 /**
  * Read the three buckets of the scope and the suggestions per level (`suggestions` of the summary).
