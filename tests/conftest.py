@@ -286,24 +286,7 @@ class TrainKit:
     """A workspace with a project of coloured images, the fake trainer as ``cls-finetune-timm`` and the fake
     backbone as its component, so a training runs end to end without torch."""
 
-    def __init__(self, root, components, folder, templates=None):
-        self.templates = templates
-        self.components = components
-        self.folder = folder
-        self.moment = datetime(2026, 1, 1, tzinfo=UTC)
-        self.devices = DeviceProbe(Path(sys.executable), [])
-        self.memory = AutoMemory()
-        self.root = root
-        self._open()
-        self.pid = self.projects.create("Flowers").id
-        self.class_ids = [self.classes.add(self.pid, name).id for name in self.NAMES]
-        self.pool = []
-        self.seed = 0
-
-    def _open(self):
-        """Open the workspace and the stores on it."""
-        workspace = Workspace.open(self.root)
-        self.workspace = workspace
+    def __init__(self, workspace, components, folder):
         self.projects = Projects(workspace)
         self.images = Images(self.projects)
         self.labels = Labels(self.projects, self.images)
