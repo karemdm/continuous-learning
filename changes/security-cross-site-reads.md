@@ -1,0 +1,1 @@
+- The server now refuses a read of its API that the browser marks as made by a page of another site, so such a page cannot make it list a network folder through an image.

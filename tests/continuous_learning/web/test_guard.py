@@ -124,3 +124,26 @@ def test_the_port_of_the_settings_is_the_port_of_the_guard(settings):
     with TestClient(create_app(other), base_url="http://127.0.0.1:9123") as client:
         assert client.get("/api/health").status_code == 200
         assert client.get("/api/health", headers={"Host": f"127.0.0.1:{PORT}"}).status_code == 403
+
+
+@pytest.mark.parametrize("site", ["cross-site", "same-site", "Cross-Site"])
+def test_a_read_of_the_api_from_another_page_is_refused(client, site):
+    response = client.get("/api/browse", headers={"Sec-Fetch-Site": site})
+    assert response.status_code == 403
+    assert response.json()["code"] == "origin_not_allowed"
+    assert response.json()["params"] == {"origin": site}
+
+
+def test_the_refusal_names_the_referer_of_the_other_page(client):
+    headers = {"Sec-Fetch-Site": "cross-site", "Referer": FOREIGN + "/attack.html"}
+    response = client.get("/api/health", headers=headers)
+    assert response.json()["params"] == {"origin": FOREIGN + "/attack.html"}
+
+
+@pytest.mark.parametrize("site", ["same-origin", "none"])
+def test_the_own_pages_and_a_typed_address_read_the_api(client, site):
+    assert client.get("/api/health", headers={"Sec-Fetch-Site": site}).status_code == 200
+
+
+def test_a_link_from_another_site_still_opens_the_page(client):
+    assert client.get("/", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 200

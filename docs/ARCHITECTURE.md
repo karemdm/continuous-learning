@@ -68,7 +68,8 @@ Arrows mean "calls or uses". Rules that shape the design:
 - Workers are never launched directly by a route. Everything goes through the queue.
 - One instance per workspace: `workspace.lock` (PID + start time, orphan lock detected with `psutil`). The server
   listens on `127.0.0.1` only; `LocalOnly` rejects foreign `Host` and `Origin` (403 `host_not_allowed` /
-  `origin_not_allowed`).
+  `origin_not_allowed`), and any request to `/api/` that the browser marks as cross-site or same-site
+  (`Sec-Fetch-Site`), so another page cannot make the server read through an `<img>`.
 - Every answer carries the security headers of `web/headers.py`: a Content-Security-Policy that allows scripts,
   styles and requests only from the server (images also from `data:` and `blob:`) and no framing, `X-Frame-Options:
   DENY`, `nosniff`, `Referrer-Policy: same-origin` (`no-referrer` would send `Origin: null` on the app's own

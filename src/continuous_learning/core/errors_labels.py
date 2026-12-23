@@ -126,7 +126,7 @@ class HostNotAllowed(AppError):
 
 
 class OriginNotAllowed(AppError):
-    """A request that changes data comes from a page of another site."""
+    """A request that changes data, or reads the API, comes from a page of another site."""
 
     def __init__(self, origin: str) -> None:
         super().__init__("origin_not_allowed", {"origin": origin})
