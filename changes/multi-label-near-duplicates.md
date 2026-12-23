@@ -1,0 +1,1 @@
+- The measure of a multi-label version leaves out the images kept to measure that are nearly the same as one of its examples and counts them, as the measure of one class per image already did, so a near copy of an example no longer makes the scores look better.

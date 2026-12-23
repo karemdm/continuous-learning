@@ -11,7 +11,8 @@ It follows the same steps as one class per image (``learn.py``), with a head of 
    them).
 3. **Measure.** The images kept to measure are answered with thresholds chosen on the other folds only, then
    compared with their reference classes: precision, recall, F1 and average precision per class, and the
-   micro and macro averages (``ml/measure/multi_measure.py``).
+   micro and macro averages (``ml/measure/multi_measure.py``). An image kept to measure in the near-duplicate
+   group of an example is left out and counted in ``similar_to_example``, as for one class per image.
 4. **Suggestions.** Every image nobody labelled gets the classes whose probability reaches their threshold
    (``classes``, empty for "none of these"), with ``class`` the most probable one so that the lists and
    filters of one class per image keep working. Its level is Likely when every class is far from its
@@ -26,7 +27,7 @@ import numpy as np
 from continuous_learning.core.errors_ml import NotEnoughExamples
 from continuous_learning.core.phases import MEASURE, WRITE, announce
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import kept_apart, load_groups
 from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LIST_SEPARATOR, LabelEntry
 from continuous_learning.ml.core.review_counts import held_back
@@ -137,7 +138,7 @@ def guess_of(model: MultiModel, probability: np.ndarray, number: int, run: str) 
 
 def fit_multi(
     run: LearnRun, sets: dict[str, tuple[str, ...]]
-) -> tuple[MultiModel, np.ndarray, np.ndarray, list[str]]:
+) -> tuple[MultiModel, np.ndarray, np.ndarray, list[str], int]:
     """Read the examples that are embedded, fit the head and answer for the images nobody labelled.
 
     Args:
@@ -147,7 +148,8 @@ def fit_multi(
 
     Returns:
         The head (with the thresholds chosen on the support), the probabilities of the images kept to
-        measure, their reference classes as a matrix and their groups.
+        measure, their reference classes as a matrix, their groups, and how many images kept to measure were
+        left out as nearly the same as an example (``data/groups.kept_apart``).
 
     Raises:
         NotEnoughExamples: if fewer than two classes show on two examples and miss on two others.
@@ -173,16 +175,21 @@ def fit_multi(
     run.entries = {record.id: entry for record, entry in page}
     todo = [image_id for image_id, entry in run.entries.items() if entry is None or not entry.labeled]
     run.ids, run.targets = run.store.load(todo)
-    kept = [
-        row for row, image_id in enumerate(run.ids) if reference_of(run.entries.get(image_id)) is not None
-    ]
+    measured, left_out = kept_apart(run.entries, run.support_ids, run.by_image)
+    kept = [row for row, image_id in enumerate(run.ids) if reference_of(measured.get(image_id)) is not None]
     reference = targets_of([reference_of(run.entries[run.ids[row]]) or () for row in kept], classes)
     probability = model.probabilities(run.targets[kept]) if kept else np.zeros((0, len(classes)))
-    return model, probability, reference, [run.by_image.get(run.ids[row], run.ids[row]) for row in kept]
+    groups = [run.by_image.get(run.ids[row], run.ids[row]) for row in kept]
+    return model, probability, reference, groups, left_out
 
 
 def measure_multi(
-    run: LearnRun, model: MultiModel, probability: np.ndarray, reference: np.ndarray, groups: list[str]
+    run: LearnRun,
+    model: MultiModel,
+    probability: np.ndarray,
+    reference: np.ndarray,
+    groups: list[str],
+    left_out: int = 0,
 ) -> MultiModel:
     """Choose the thresholds on the images kept to measure and measure the head on them.
 
@@ -192,6 +199,7 @@ def measure_multi(
         probability: the probabilities of the images kept to measure.
         reference: their reference classes, ``(n, classes)`` booleans.
         groups: their near-duplicate groups.
+        left_out: the images kept to measure left out as nearly the same as an example.
 
     Returns:
         The head with its thresholds: the ones chosen on the images kept to measure where they could be.
@@ -207,7 +215,10 @@ def measure_multi(
     )
     answers = crossfit_answers(reference, probability, groups, model.thresholds)
     run.likely_level = None
-    run.measured = multi_measure(model.classes, reference, answers, probability)
+    run.measured = {
+        **multi_measure(model.classes, reference, answers, probability),
+        "similar_to_example": left_out,
+    }
     return replace(model, thresholds=thresholds, threshold_source=named)
 
 
@@ -274,8 +285,8 @@ def multi_steps(run: LearnRun) -> JsonObject:
         NotEnoughExamples: if fewer than two classes show on two examples and miss on two others.
     """
     sets = run.labels.support_sets(run.project_id, annotation_type=run.annotation_type)
-    model, probability, reference, groups = fit_multi(run, sets)
-    model = measure_multi(run, model, probability, reference, groups)
+    model, probability, reference, groups, left_out = fit_multi(run, sets)
+    model = measure_multi(run, model, probability, reference, groups, left_out)
     if run.context.cancelled():
         return {"cancelled": True}
     multi_guesses(run, model)
