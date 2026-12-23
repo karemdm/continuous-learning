@@ -1,1 +1,0 @@
-- Train and Evaluate of boxes: when the family asks for a minimum of boxes per class, the Train button and its count show only the boxes that will train, a line says how many classes are below the minimum and left out, and Evaluate shows Not trained for those classes instead of a zero AP50 and recall.

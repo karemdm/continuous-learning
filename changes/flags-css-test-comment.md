@@ -1,1 +1,0 @@
-- Internal: a comment of the Check labels button test fits the line length.

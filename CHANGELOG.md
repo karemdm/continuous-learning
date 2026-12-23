@@ -11,6 +11,30 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.5 - 2026-12-23
+
+- Command line: `import csv` reads the classes of a CSV (also several per image), `archive export` and `archive import` move a whole project through one `.zip`, `learn --epochs N` caps the epochs of a training, and the weights a suggesting run downloads are counted in MB, not in images.
+- Train and Evaluate of boxes: when the family asks for a minimum of boxes per class, the Train button and its count show only the boxes that will train, a line says how many classes are below the minimum and left out, and Evaluate shows Not trained for those classes instead of a zero AP50 and recall.
+- Projects that allow several classes per image: a version is measured by micro-F1 with no interval (table header, cells and command line), `versions` lists it instead of failing with a traceback, and images imported with a class and kept to measure keep that class, so a version no longer says there are no images kept to measure.
+- Activity: a done job reads as done ("Model trained"), and a failed or canceled job names the action without claiming it happened. The consent message to create, rebuild or delete the ML environment names that action, and a pip left running by a killed server is stopped at the next start, with the empty wheels it left.
+- The first next step of a classification project points to the labeled-dataset import, and the dialog that says nothing new was learned tells where to get suggestions for the images added since.
+- CI: a burst of merges to main no longer queues one full run per commit; only the run in progress and the newest one wait, on Linux, Windows and macOS.
+- Command line: `continuous-learning jobs` alone lists the jobs, the server options (`--port`, `--home`, `--json`) are accepted before the action of every command group, and importing a YOLO or mask folder with no class names warns that the classes get numbers. `#/settings?tab=<tab>` opens that settings tab.
+- Detection by example (SAM 2.1 + DINOv2) is the recommended detection family on every device, the Install buttons name the component they install, and a non-commercial licence accepted once for a family is not asked again for its other sizes.
+- Internal: a comment of the Check labels button test fits the line length.
+- Internal: the exports mark their project busy with one context manager, unused constants and test-only helpers are removed, the scripts share one helper for the class of an id and one for reduced motion, the SegGPT region worker reuses the shared example-region worker, and the row scaling of the embedding heads is typed as an array for mypy on newer numpy.
+- The Check labels button stays on the first row of the queue bar at about 1300 px instead of wrapping and moving the content down.
+- Label: after a mouse click on Complete, Undo, the arrows or the zoom buttons, Enter and Space act on the image instead of pressing that button again, and a side tab opened by a shortcut (Shift + T opens Notes) is scrolled into view.
+- Label: the sentence under the sensitivity slider of the mask suggestions no longer covers the slider in a narrow window, the status of click to segment (loading the network, an error) takes two lines instead of being cut, and a class name keeps its room because the Not here button takes none until the row is hovered or focused.
+- The label counts every screen asks for are kept until a label, the images or the classes change, instead of being counted again on each call.
+- Rebuilding the ML environment is refused with the plain low-space message when the drive is short, like installing, and a rebuild that fails or is canceled keeps the extras it had, so pressing Rebuild again installs them.
+- The Models page reads only the downloaded weights (a new light answer) instead of the full storage report, which counted the thumbnails of every image.
+- Short explanations on hover for the network and its size, macro-F1, Export and Check labels, and a help line under the Likely levels; the training line says "Finishing" on the last epoch, and the learning card no longer announces "Waiting for its turn" after the job ended.
+- Internal: the test of the Projects list sorting no longer repeats four cases.
+- Static files (the modules, styles and icons of the page) are served from memory, and the text ones compressed, so a cold page loads in less than half the time with a third of the bytes.
+- A running training shows the time left, measured from its epochs, why it runs more epochs than asked on a small project, and how to finish sooner. Evaluate names its import buttons as Data does.
+- Removing an extra from the ML environment also removes the dependencies only that extra needed, so the disk space comes back.
+
 ## 0.5.4 - 2026-12-23
 
 - Evaluate, By group of an anomaly version: a group of defect images only (a tag of one defect type) now gets an AUROC, ranked against every Normal image kept to measure, with the same bootstrap by physical part as the whole measure and a note saying so; a group of Normal images only says it has no defect image to rank.

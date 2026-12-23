@@ -1,1 +1,0 @@
-- Detection by example (SAM 2.1 + DINOv2) is the recommended detection family on every device, the Install buttons name the component they install, and a non-commercial licence accepted once for a family is not asked again for its other sizes.

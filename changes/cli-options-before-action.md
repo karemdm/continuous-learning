@@ -1,1 +1,0 @@
-- Command line: `continuous-learning jobs` alone lists the jobs, the server options (`--port`, `--home`, `--json`) are accepted before the action of every command group, and importing a YOLO or mask folder with no class names warns that the classes get numbers. `#/settings?tab=<tab>` opens that settings tab.

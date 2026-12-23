@@ -1,1 +1,0 @@
-- Label: after a mouse click on Complete, Undo, the arrows or the zoom buttons, Enter and Space act on the image instead of pressing that button again, and a side tab opened by a shortcut (Shift + T opens Notes) is scrolled into view.

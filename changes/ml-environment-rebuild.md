@@ -1,1 +1,0 @@
-- Rebuilding the ML environment is refused with the plain low-space message when the drive is short, like installing, and a rebuild that fails or is canceled keeps the extras it had, so pressing Rebuild again installs them.
