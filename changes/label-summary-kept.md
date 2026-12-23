@@ -1,0 +1,1 @@
+- The counts of labels that every screen asks for are kept until a label, the images or the classes change, instead of being counted again on each call.

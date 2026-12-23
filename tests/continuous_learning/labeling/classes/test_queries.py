@@ -140,6 +140,25 @@ def test_a_summary_of_some_images_counts_only_those(labels, pid, ids):
     assert summary.per_class == {"c001": 1, "c002": 0} and summary.reference.total == 1
 
 
+def test_the_summary_of_the_project_is_kept_until_a_label_the_images_or_the_classes_change(
+    labels, images, classes, pid, ids
+):
+    labels.bulk_set(pid, ids[:2], "c001")
+    first = labels.summary(pid)
+    assert labels.summary(pid) is first and labels.summary(pid, only=ids[:2]) is not first
+    labels.set_class(pid, ids[2], "c002", 0)
+    second = labels.summary(pid)
+    assert second is not first and (second.labeled, second.per_class["c002"]) == (3, 1)
+    assert labels.summary(pid) is second
+    labels.clear(pid, ids[2], 1)
+    assert labels.summary(pid).labeled == 2
+    images.remove(pid, [ids[0]])
+    assert labels.summary(pid).total_images == 5
+    kept = labels.summary(pid)
+    classes.add(pid, "New")
+    assert labels.summary(pid) is not kept and len(labels.summary(pid).per_class) == 3
+
+
 def test_removing_images_removes_their_labels(labels, images, pid, ids):
     labels.bulk_set(pid, ids, "c001")
     assert images.remove(pid, [ids[0], ids[1]]) == [ids[0], ids[1]]
