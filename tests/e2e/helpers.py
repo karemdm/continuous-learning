@@ -79,6 +79,23 @@ def api_project(server: ServerInfo, name: str, classes: dict[str, list[str]], im
     return str(project)
 
 
+def api_box(server: ServerInfo, project: str, image: str, bbox: list[float]) -> None:
+    """Give an image of a detection project one complete box, through the API.
+
+    Args:
+        server: where the application listens.
+        project: the project id (its detection type has a class).
+        image: the file name of the image.
+        bbox: the box as ``[x, y, width, height]``, relative to the picture.
+    """
+    base = f"{server.base}/api/projects/{project}"
+    class_id = httpx.get(f"{base}/types/detection/classes").json()["classes"][0]["id"]
+    images = httpx.get(f"{base}/images", params={"type": "detection"}).json()["items"]
+    image_id = next(item["id"] for item in images if item["name"] == image)
+    body = {"rev": 0, "boxes": [{"class_id": class_id, "bbox": bbox}], "complete": True}
+    httpx.put(f"{base}/types/detection/labels/{image_id}/boxes", json=body).raise_for_status()
+
+
 def wait_for_job(client: httpx.Client, job_id: str) -> None:
     """Poll a job until it ends.
 

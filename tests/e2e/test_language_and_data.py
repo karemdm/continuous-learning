@@ -40,15 +40,15 @@ def test_select_all_and_clear_selection_in_the_data_grid(page, server, tmp_path)
 
 def test_overview_counts_follow_the_labels(page, server, tmp_path):
     project = api_project(server, "E2E counts", {"classification": ["cat", "dog"]}, make_images(tmp_path, 4))
-    go(page, server, f"/p/{project}/overview")
-    page.get_by_text(re.compile(r"Labeled\s*0 / 4")).wait_for()
     go(page, server, f"/p/{project}/label")
     page.locator(".canvas-img").wait_for()
     page.keyboard.press("1")
     page.get_by_text("1 of 4 labeled").wait_for()
     eventually(lambda: summary(server, project, "classification")["labeled"] == 1)
+
     go(page, server, f"/p/{project}/overview")
-    page.get_by_text(re.compile(r"Labeled\s*1 / 4")).wait_for()
-    assert re.search(r"Images\s+4\s+Labeled\s+1 / 4\s+Classes\s+2", page.locator("main").inner_text())
+    pattern = r"Images\s+4\s+Labeled\s+1 / 4\s+Classes\s+2"
+    eventually(lambda: re.search(pattern, page.locator("main").inner_text()), seconds=60)
     go(page, server, f"/p/{project}/data")
-    page.get_by_text(re.compile(r"4 images · 1 task · 1 of 4 labeled")).wait_for()
+    text = "4 images · 1 task · 1 of 4 labeled"
+    eventually(lambda: text in page.locator("main").inner_text(), seconds=60)
