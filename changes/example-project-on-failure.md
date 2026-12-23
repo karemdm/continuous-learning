@@ -1,1 +1,0 @@
-- A project made from an example is removed again when its import cannot start, so no empty project is left.

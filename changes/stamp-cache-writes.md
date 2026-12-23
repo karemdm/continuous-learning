@@ -1,1 +1,0 @@
-- A project, its labels and its other files are always shown as last saved, even right after a quick edit, and a project's "Updated" time no longer jumps one second ahead of its edit.

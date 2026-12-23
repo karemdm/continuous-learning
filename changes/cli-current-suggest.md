@@ -1,1 +1,0 @@
-- The terminal can make a version current (`versions --current N`) and write suggestions for the images added since with `suggest`, and the "nothing new" hint points to them instead of a copy of the version.

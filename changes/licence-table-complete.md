@@ -1,1 +1,0 @@
-- The licence table lists every shipped model family, the fridge example names the repository as the source of its licence, and the test environment declares PyYAML.

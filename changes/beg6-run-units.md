@@ -1,1 +1,0 @@
-- The card of a running training counts batches (not images) and the download of the weights stays in MB after the training starts.

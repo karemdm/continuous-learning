@@ -1,1 +1,0 @@
-- Every answer now tells the browser that only the application's own pages may load its images and API answers, and that another site keeps no handle on a window of the application.

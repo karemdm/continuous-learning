@@ -1,1 +1,0 @@
-- Selecting a cluster of the similarity map reads only the layout of the map, not the labels, groups and tasks of every image, so it stays quick on large projects.

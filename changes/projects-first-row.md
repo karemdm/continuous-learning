@@ -1,1 +1,0 @@
-- Projects: the table head stays at the top of its frame, so it no longer covers the first row.

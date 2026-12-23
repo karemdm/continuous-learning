@@ -1,1 +1,0 @@
-- Curation: Check the images shows its progress (waiting, then images done of total) with the button off and the tiles marked Running, also after a reload or a visit to another screen.

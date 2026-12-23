@@ -1,1 +1,0 @@
-- In Label, the Labeled list (and any list opened right after labeling) waits for the labels being saved, so it lists every image just labeled instead of only the first.

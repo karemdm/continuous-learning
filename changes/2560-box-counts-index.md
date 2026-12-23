@@ -1,1 +1,0 @@
-- The Models page of a detection or segmentation type opens at once on a large project: the boxes and shapes per class of the learn state come from the label index instead of reading every label file. The first start after the update reads the label files with objects once to add the boxes that are not examples to the index.

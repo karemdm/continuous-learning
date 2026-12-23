@@ -1,1 +1,0 @@
-- Models, Evaluate and the project Settings no longer repeat the project name under the title (the breadcrumb names it), the short start of Train counts the examples once and says the weights are downloaded the first time without repeating it, and the family column of Runs and Versions reads whole on a normal width.

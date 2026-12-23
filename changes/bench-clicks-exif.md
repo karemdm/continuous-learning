@@ -1,1 +1,0 @@
-- The click-to-segment bench places its clicks inside a photo turned by its EXIF orientation, as the encoder sees it.

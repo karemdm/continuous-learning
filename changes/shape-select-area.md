@@ -1,1 +1,0 @@
-- Label: Shift and a drag on empty space also selects the polygons and masks inside the area (Select tool).

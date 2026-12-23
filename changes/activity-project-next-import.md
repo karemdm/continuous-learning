@@ -1,1 +1,0 @@
-- The Activity panel names the project an import of a project made once it is done, and the Classes section of Settings says "Next: Import images" once the project has classes and no images.

@@ -1,1 +1,0 @@
-- Label (SAM): the network picker shows a licence chip only for research-only weights (the licence stays in the tooltip), and the progress pill shows its whole sentence with Cancel on one line.

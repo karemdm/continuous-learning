@@ -1,1 +1,0 @@
-- After "Select all", Set class, Tags, Flag and Keep to measure now reach every selected image, not only the ones already loaded in the grid; selections above 10,000 images are sent in pieces.

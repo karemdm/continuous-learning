@@ -1,1 +1,0 @@
-- Every typed folder or file (imports, exports, archives, the CSV of a labeled import) must be a full path: a relative one is refused with `folder_not_absolute` instead of being read from, or written to, where the app runs. The folder of the images of a box or shape import now asks for the same confirmation as the source when it is a system folder or a drive root.

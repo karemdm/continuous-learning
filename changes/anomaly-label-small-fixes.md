@@ -1,1 +1,0 @@
-- Label: an imported label says "imported" in Info, the size under the file name and the reason on the map button follow a live language switch, the map and mask buttons expose their keys, and Enter or A pressed while the next suggestion loads says to wait instead of doing nothing.

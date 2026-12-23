@@ -1,1 +1,0 @@
-- Label keeps the geometry strip's room while the next image is read, so the image no longer grows and shrinks back on each image change, and it never shows the issues of the image before.

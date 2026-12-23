@@ -1,1 +1,0 @@
-- In Check labels, Ctrl+Z now takes back the last confirm in its turn among the other changes: the image comes back into the list, opens, and the progress goes down. Undoing a class change made while checking also brings its image back.

@@ -1,1 +1,0 @@
-- The annotation types of `GET /api/types` and of a project carry their traits: the shape of the label (`class`, `boxes` or `shapes`), whether they work with masks, and whether a model learns or is trained.

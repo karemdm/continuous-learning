@@ -1,1 +1,0 @@
-- Curation counts the duplicates, similar images and leaks on the server and reads their groups a page at a time, so a large project no longer sends every group at once.

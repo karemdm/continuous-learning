@@ -1,1 +1,0 @@
-- Label (detection and segmentation): the shortcuts list says that Tab goes to the next suggestion first, and [ and ] keep moving the suggestion slider; the Check labels tooltip says what it is for (labels nobody has confirmed yet).

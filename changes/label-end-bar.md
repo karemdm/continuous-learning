@@ -1,1 +1,0 @@
-- Label: after a learning the end-of-list note offers the suggestions on their own segment; Data's "Review these in Label" with Show everything opens every image; the anomaly Normal-image messages name one number for suggestions and say that learning before it suggests nothing.

@@ -1,1 +1,0 @@
-- The first page answers fast after the app starts: the routes, the template, the static build and the texts are prepared while the app starts, not by the first visit.

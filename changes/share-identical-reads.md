@@ -1,1 +1,0 @@
-- Screens ask the server once when several parts of a page read the same data at the same time.

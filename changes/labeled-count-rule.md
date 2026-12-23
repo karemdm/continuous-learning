@@ -1,1 +1,0 @@
-- Settings counts the labeled images of a type by the same rule as Label: an image with only a class marked absent, or boxes not marked complete, is in progress.

@@ -1,1 +1,0 @@
-- The Data lightbox shows a very large image at the size of a screen: the server makes a 2560 px JPEG of it once and keeps it in the cache (freed with the image), so the picture appears quickly and is never sent whole; a smaller image is shown as before.

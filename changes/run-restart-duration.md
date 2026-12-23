@@ -1,1 +1,0 @@
-- A job sent back to the queue when the app closes is now marked as started again.

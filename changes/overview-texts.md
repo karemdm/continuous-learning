@@ -1,1 +1,0 @@
-- Overview: "Import images" is the name of the action everywhere, the next step ends at adding the classes when the project already has images, a project with no images shows no Labels card or 0 / 0 bar, "Complete images" has a short explanation, and the long help of the goal is now a tooltip on "Goal per class" with one short sentence above the table.

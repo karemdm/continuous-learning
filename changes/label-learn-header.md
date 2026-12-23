@@ -1,1 +1,0 @@
-- Label: Learn ends the first row of the header in every state, its reason shows whole on up to two lines, the button says "Learn again" or "Learn again · N new" without a version name, and the folded version line no longer repeats the examples of the details.

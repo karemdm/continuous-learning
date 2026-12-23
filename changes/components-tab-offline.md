@@ -1,1 +1,0 @@
-- App settings: the Components tab shows the same "could not reach the app" line as Storage, with Try again, when the app cannot be read; Storage has Try again too.

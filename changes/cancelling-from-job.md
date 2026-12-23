@@ -1,1 +1,0 @@
-- A job you asked to cancel says Canceling in Activity and on the export, archive, example download, comparison, measure, learning and training cards (the Runs list says Stopping) until it stops, also after the page is reloaded, and it does not run again when the application starts after closing while it was stopping.

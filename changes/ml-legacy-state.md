@@ -1,1 +1,0 @@
-- A managed ML environment whose `state.json` predates the format version is read without a warning and rewritten once in the current format.

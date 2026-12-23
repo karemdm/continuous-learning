@@ -1,1 +1,0 @@
-- Importing a project archive no longer hangs when its project name differs from an existing one only by Unicode composition; the import picks the next free name.

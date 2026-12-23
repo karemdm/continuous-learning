@@ -1,1 +1,0 @@
-- The goal card reads the pace of labeling without opening every label of a recent import on each call.

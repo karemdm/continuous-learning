@@ -1,1 +1,0 @@
-- Open in Label from Data opens the image on the whole project and leaves the task chosen in Label as it is; Label without a task in the address goes back to the chosen task only while it has images to label, and a link with a segment keeps the whole project.

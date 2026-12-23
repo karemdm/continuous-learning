@@ -1,1 +1,0 @@
-- Deleting a project now shows a toast with Undo that puts it back, the Projects page has a "Trash (n)" link while the trash holds projects, "Project not found" offers the trash for a deleted project, the focus moves to the next project after a delete, and the Delete dialog counts only the model suggestions waiting for review (those on images kept to measure are not counted).

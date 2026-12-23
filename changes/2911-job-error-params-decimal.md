@@ -1,1 +1,0 @@
-- A failed job with a decimal number in its error details no longer makes the job list answer 500.

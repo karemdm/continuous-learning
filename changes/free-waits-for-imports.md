@@ -1,1 +1,0 @@
-- Removing images for good while another project imports the same pictures no longer deletes the files that import reuses; they are freed by the next store clean.

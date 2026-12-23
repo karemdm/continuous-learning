@@ -1,1 +1,0 @@
-- Emptying the trash from Storage now counts the original images and thumbnails it frees, so the size shown matches what left the disk.

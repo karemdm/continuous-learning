@@ -1,1 +1,0 @@
-- Move to trash no longer waits for a quality check of the images, and the reason shown for a busy project is a sentence for the quality check, the map, the text search and the click-to-segment preparation.

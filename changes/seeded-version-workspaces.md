@@ -1,1 +1,0 @@
-- Test: the version setups of the models API and segmentation measure tests are built once per process and copied for each test.

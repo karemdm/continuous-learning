@@ -1,1 +1,0 @@
-- An imported project that never had images no longer says the app already had them.

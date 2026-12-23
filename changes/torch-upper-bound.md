@@ -1,1 +1,0 @@
-- The ML extras install torch within a tested range (up to 2.15) and torchvision within its matching range, so a new torch release no longer breaks a model family; the weekly job checks the newest torch against that range.

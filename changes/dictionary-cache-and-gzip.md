@@ -1,1 +1,0 @@
-- The dictionary of texts is kept by the browser (an `ETag` answers 304 with no body when it did not change) and the JSON answers of the API are sent compressed, so a reload no longer downloads 357 KB of text each time.

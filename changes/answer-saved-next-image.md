@@ -1,1 +1,0 @@
-- Answering a suggestion on the Label screen no longer shows "Saved" on the next image that opens.

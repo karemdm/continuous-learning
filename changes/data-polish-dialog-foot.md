@@ -1,1 +1,0 @@
-- A dialog whose buttons sit in its body (the class picker) no longer ends with an empty strip.

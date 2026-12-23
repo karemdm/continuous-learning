@@ -1,1 +1,0 @@
-- A damaged tags, notes, marks, exclusions, views or ignores file, or one written by a newer version, is no longer replaced on the next change; the change is refused and the file is kept.

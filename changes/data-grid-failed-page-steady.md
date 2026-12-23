@@ -1,1 +1,0 @@
-- Data: a page of images that failed waits for Try again instead of being asked again at every scroll, so the message no longer flashes; the message says when the app cannot be reached, and Try again also loads the thumbnails that did not come.

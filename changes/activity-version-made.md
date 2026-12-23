@@ -1,1 +1,0 @@
-- Activity rows of a finished learning or training say the version it made, and a finished row that was resumed after a restart keeps the note.

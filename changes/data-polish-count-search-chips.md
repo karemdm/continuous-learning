@@ -1,1 +1,0 @@
-- The Data header no longer says "No images" while the first page loads, the search box keeps its placeholder with a filter chip, and the open filter panel is the only place showing the class chip.

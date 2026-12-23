@@ -1,1 +1,0 @@
-- Evaluate: a class short of images to measure in a classification project no longer speaks of reference boxes.
