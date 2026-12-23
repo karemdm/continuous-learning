@@ -1,0 +1,1 @@
+- Data and Curation draw less in passing: the Tasks tab shows no "0" while its tasks load, the Curation map card appears once the map is read (no toolbar over an empty frame first), the empty state before the embeddings is left aligned like the others, the Regions panel no longer says twice what a region is, and the import report names the refused files ("2 files refused").

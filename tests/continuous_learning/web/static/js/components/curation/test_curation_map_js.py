@@ -79,12 +79,15 @@ def test_before_the_images_are_embedded_the_map_shows_one_empty_state_and_hides_
         SETUP
         + """
         const made = section();
+        const before = made.element.hidden;
         await made.load();
         const { element } = made;
         const block = element.querySelector(".cur-embed-block");
         block.querySelector("button").click();
         await tick();
         return {
+          before,
+          after: element.hidden,
           lead: block.querySelector("p").textContent,
           toolbarHidden: element.querySelector(".cur-map-tools").hidden,
           frameHidden: element.querySelector(".cur-map-frame").hidden,
@@ -93,6 +96,7 @@ def test_before_the_images_are_embedded_the_map_shows_one_empty_state_and_hides_
         };
         """,
     )
+    assert shown["before"] is True and shown["after"] is False  # no empty frame before the map is read
     assert shown["lead"] == "ui.curation.map.empty_lead"
     assert shown["toolbarHidden"] is True and shown["frameHidden"] is True
     assert shown["messageHidden"] is False and shown["events"] == ["embed"]

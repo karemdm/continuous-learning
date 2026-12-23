@@ -98,8 +98,9 @@
 .cur-side[hidden] { display: none; }
 .cur-maprow:has(> .cur-side[hidden]) { grid-template-columns: 1fr; }
 .cur-head .text-search[hidden] { display: none; }
-.cur-embed-block { justify-items: center; text-align: center; background: var(--surface-2); border: none; }
+.cur-embed-block { background: var(--surface-2); border: none; }
 .cur-embed-block p { max-inline-size: 36rem; }
+.cur-map[hidden] { display: none; }
 .cur-map { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 /* the toolbar of the map: tools | view | map, on one row */
 .cur-map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }

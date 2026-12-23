@@ -113,7 +113,8 @@ function buildParts(m) {
   m.clusterList = el("ul", { class: "cur-clusters" });
   m.message = el("div", { class: "muted cur-map-message", hidden: true });
   m.clustersNote = el("p", { class: "muted cur-clusters-note", hidden: true });
-  m.element = el("section", { class: "cur-map" }, m.toolbar, m.message, m.frame, m.clustersNote, m.legendList);
+  // hidden until the map is read: no toolbar over an empty frame first
+  m.element = el("section", { class: "cur-map", hidden: true }, m.toolbar, m.message, m.frame, m.clustersNote, m.legendList);
   paintTexts(m);
   m.canvas.addEventListener("keydown", (event) => (event.key === "Escape" ? escape(m) : mapKeyDown(m, event)));
   m.canvas.addEventListener("keyup", (event) => mapKeyUp(m, event));
@@ -218,6 +219,7 @@ function repaint(m) {
     m.tool = "click";
   }
   m.canvas.style.touchAction = m.tool === "click" ? "pan-y" : "none";
+  m.element.hidden = !m.data;  // nothing until the first answer
   m.frame.hidden = !ready;
   m.toolbar.hidden = !ready;  // the tools work on points: none before the map is read
   m.message.hidden = ready;
