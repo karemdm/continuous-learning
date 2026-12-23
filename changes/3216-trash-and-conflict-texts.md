@@ -1,0 +1,1 @@
+- The delete-project texts point to Trash on the Projects page, and the two-tab conflict text no longer reads oddly when both counts are equal.
