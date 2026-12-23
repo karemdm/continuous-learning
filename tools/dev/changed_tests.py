@@ -1,13 +1,12 @@
-"""Run only the tests of the files a commit changes (the pytest hook of pre-commit).
+"""Run only the tests of the files a change touches (a quick check before a push; CI runs the whole suite).
 
 The tests mirror the source (``src/continuous_learning/x/y.py`` is tested by
 ``tests/continuous_learning/x/test_y.py``), so a changed module maps to its test file and a changed test file
 runs itself. The rules in ``tests/rules`` always run: they are fast and check the whole repository. A change
 to the interface (templates, scripts, styles, texts) runs the page tests
 (``tests/continuous_learning/web``); a change to the configuration runs every test.
-CI always runs the whole suite.
 
-Usage (pre-commit passes the staged files): ``python tools/dev/changed_tests.py FILE...``
+Usage: ``python -m tools.dev.changed_tests FILE...``
 """
 
 import subprocess
