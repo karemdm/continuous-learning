@@ -1,3 +1,4 @@
+import subprocess
 import threading
 from pathlib import Path
 
@@ -309,3 +310,40 @@ def test_the_removal_is_refused_while_an_ml_job_runs(queue):
     finally:
         release.set()
     queue.wait(busy.id, WAIT)
+
+
+def answer(stdout, code=0):
+    def run(command, **options):
+        run.command = command
+        return subprocess.CompletedProcess(command, code, stdout.encode(), b"")
+
+    return run
+
+
+def test_the_dependencies_only_the_extra_needed_go_with_it(tmp_path, managed, monkeypatch):
+    follow = FollowPip(ok())
+    monkeypatch.setattr(uninstall, "follow_pip", follow)
+    search = answer('["hydra-core", "iopath", "omegaconf", "sam-2"]')
+    monkeypatch.setattr(uninstall.subprocess, "run", search)
+    result = run_uninstall(tmp_path, Devices(managed), "sam", Context())
+    assert result["removed"] == 4 and follow.commands[0][-4:] == [
+        "hydra-core",
+        "iopath",
+        "omegaconf",
+        "sam-2",
+    ]
+    assert search.command[1] == "-I" and "torch" in search.command[3].split(",")
+
+
+@pytest.mark.parametrize("run", [answer("[]", 1), answer("not json"), answer('{"a": 1}'), answer("[1, 2]")])
+def test_a_search_that_does_not_answer_removes_just_the_packages_of_the_extra(managed, monkeypatch, run):
+    monkeypatch.setattr(uninstall.subprocess, "run", run)
+    assert uninstall.with_dependencies(managed, ["sam-2", "iopath"], {"torch"}) == ["sam-2", "iopath"]
+
+
+def test_a_search_that_cannot_run_removes_just_the_packages_of_the_extra(managed, monkeypatch):
+    def refuse(command, **options):
+        raise subprocess.TimeoutExpired(command, 1)
+
+    monkeypatch.setattr(uninstall.subprocess, "run", refuse)
+    assert uninstall.with_dependencies(managed, ["sam-2"], set()) == ["sam-2"]

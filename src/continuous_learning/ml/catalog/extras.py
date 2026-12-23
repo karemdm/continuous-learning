@@ -173,6 +173,23 @@ def protected_packages() -> frozenset[str]:
     return frozenset({requirement_name(APP_PACKAGE), *(requirement_name(line) for line in CORE_REQUIREMENTS)})
 
 
+def kept_packages(extra: str, remaining: Iterable[str]) -> set[str]:
+    """Give the packages that stay when an extra is removed: the core, the application and the other extras.
+
+    Args:
+        extra: the extra to remove (``ml``).
+        remaining: the extras that stay installed.
+
+    Returns:
+        Their normalized names.
+    """
+    kept = set(protected_packages())
+    for other in remaining:
+        if other != extra:
+            kept.update(requirement_name(line) for line in EXTRA_REQUIREMENTS.get(other, ()))
+    return kept
+
+
 def removable_packages(extra: str, remaining: Iterable[str]) -> list[str]:
     """Give the packages removing an extra uninstalls: those only it needs.
 
@@ -184,10 +201,7 @@ def removable_packages(extra: str, remaining: Iterable[str]) -> list[str]:
         The normalized names of its requirements that no remaining extra, no core requirement and not the
         application itself name, sorted; empty for an unknown extra.
     """
-    kept = set(protected_packages())
-    for other in remaining:
-        if other != extra:
-            kept.update(requirement_name(line) for line in EXTRA_REQUIREMENTS.get(other, ()))
+    kept = kept_packages(extra, remaining)
     names = {requirement_name(line) for line in EXTRA_REQUIREMENTS.get(extra, ())}
     return sorted(name for name in names if name and name not in kept)
 

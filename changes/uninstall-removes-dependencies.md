@@ -1,0 +1,1 @@
+- Removing an extra from the ML environment also removes the dependencies only it needed, so the space comes back.
