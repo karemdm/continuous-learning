@@ -211,9 +211,10 @@ def group_rows[Part](
         One row per group: ``{group, n, images, status, much_worse}`` (``one_side`` when a group of
         the anomaly type holds Normal images only, ``vs_normal`` when it holds defect images only) and the
         metric ``{value, low, high}`` when measured (``value_of`` ``recall`` for a group of one class). The
-        rest is measured only for a group with a number; a much worse group adds ``rest`` (the metric of the rest) and, with ``wrong``,
-        ``errors`` and ``error_ids`` (``ERRORS_SHOWN`` at most). Below the floor of ``whole`` every row says
-        ``not_enough_data`` with ``reason`` ``whole``, as when the headline is withheld.
+        rest is measured only for a group with a number; a much worse group adds ``rest`` (the metric of the
+        rest) and, with ``wrong``, ``errors`` and ``error_ids`` (``ERRORS_SHOWN`` at most). Below the floor of
+        ``whole`` every row says ``not_enough_data`` with ``reason`` ``whole``, as when the headline is
+        withheld.
     """
     blocked = withheld or (whole is not None and score(whole).value is None)
     rows: list[JsonObject] = []
