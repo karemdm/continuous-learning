@@ -207,6 +207,9 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 }
 
 .field-label { margin-block: var(--space-4) var(--space-1); font-size: var(--text-base); font-weight: var(--weight-medium); }
+/* a field of a settings card: its label is a block (an inline one ignores its margins) and its help keeps a gap */
+.card > label.field-label { display: block; }
+#pace-card .muted { margin-block-start: var(--space-2); }
 
 /* ---------- chips, badges and counts: three different things ---------- */
 
