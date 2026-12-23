@@ -1,0 +1,1 @@
+- The Portuguese overview and label texts call the images kept to measure reservadas para medir, as every other screen does.
