@@ -115,14 +115,14 @@ function componentParams(job) {
 }
 
 /**
- * Give the name of the job as the person knows it: in the present while it waits or runs, in the past once it ended
- * (done, failed or cancelled), so a finished job never reads as running.
+ * Give the name of the job as the person knows it: in the present while it waits or runs, in the past only once it is
+ * done; a failed or cancelled job keeps the name of the action, so it never claims it happened.
  * @param {{kind: string, state?: string, params?: Object}} job - the job of the API.
  * @returns {string} the translated kind ("Installing SAM 2.1" names the component), or the kind itself when it has no
  *   text.
  */
 function jobName(job) {
-  const ended = job.state !== undefined && !ACTIVE.includes(job.state) && hasText(`ui.activity.kind.${nameKindOf(job)}.ended`);
+  const ended = job.state === "done" && hasText(`ui.activity.kind.${nameKindOf(job)}.ended`);
   const kindKey = `ui.activity.kind.${nameKindOf(job)}${ended ? ".ended" : ""}`;
   const kindText = t(kindKey, componentParams(job));
   return kindText === kindKey ? nameKindOf(job) : kindText;

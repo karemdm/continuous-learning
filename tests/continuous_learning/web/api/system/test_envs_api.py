@@ -150,7 +150,7 @@ def test_an_external_environment_is_named_as_such(client):
 
 def test_the_create_needs_consent(client):
     response = client.post("/api/envs/ml/create", json={})
-    assert (response.status_code, response.json()["code"]) == (409, "install_consent_required")
+    assert (response.status_code, response.json()["code"]) == (409, "ml_env_create_consent_required")
     assert client.get("/api/jobs").json()["jobs"] == []
 
 
@@ -251,10 +251,16 @@ def test_a_server_python_offers_no_removal(client):
     assert not any(item["can_remove"] for item in families)
 
 
-@pytest.mark.parametrize(("method", "url"), [("POST", "/api/envs/ml/rebuild"), ("DELETE", "/api/envs/ml")])
-def test_rebuild_and_delete_need_consent(client, method, url):
+@pytest.mark.parametrize(
+    ("method", "url", "code"),
+    [
+        ("POST", "/api/envs/ml/rebuild", "ml_env_rebuild_consent_required"),
+        ("DELETE", "/api/envs/ml", "ml_env_delete_consent_required"),
+    ],
+)
+def test_rebuild_and_delete_need_consent(client, method, url, code):
     response = client.request(method, url, json={})
-    assert (response.status_code, response.json()["code"]) == (409, "uninstall_consent_required")
+    assert (response.status_code, response.json()["code"]) == (409, code)
     assert client.get("/api/jobs").json()["jobs"] == []
 
 

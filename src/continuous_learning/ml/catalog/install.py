@@ -49,6 +49,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.extras import extra_requirements
 from continuous_learning.ml.catalog.families import Family
+from continuous_learning.ml.catalog.pip_orphans import marker_path, track, untrack
 from continuous_learning.ml.core.runner import CREATION_FLAGS, kill_tree, mask_secrets
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
 from continuous_learning.ml.envs.envs import env_dir, install_target, record_extra
@@ -200,6 +201,7 @@ def follow_pip(
     steps: int,
     timeout: float | None = None,
     phase: str | None = DOWNLOAD_PHASE,
+    marker: Path | None = None,
 ) -> PipRun:
     """Run a pip command, report its step and stop it on a cancel or after ``timeout``.
 
@@ -213,6 +215,8 @@ def follow_pip(
         steps: the steps counted first; each ``Collecting`` line adds one.
         timeout: the seconds pip may run; None gives ``INSTALL_TIMEOUT``.
         phase: the step reported while pip collects; None for a pip command that installs nothing (a removal).
+        marker: where the running pip is recorded (``pip_orphans``), so a later start can stop it if the
+            server is killed hard; None records nothing.
 
     Returns:
         How it ended.
@@ -236,6 +240,8 @@ def follow_pip(
         env=pip_environment(os.environ),
         creationflags=CREATION_FLAGS,
     )
+    if marker is not None:
+        track(marker, process.pid)
     reader = threading.Thread(target=read_output, args=(process, tail, collected, installing), daemon=True)
     reader.start()
     cancelled = timed_out = False
@@ -258,6 +264,8 @@ def follow_pip(
             kill_tree(process.pid, KILL_WAIT)
             process.wait()
     reader.join(KILL_WAIT)
+    if marker is not None:
+        untrack(marker)
     return PipRun(process.returncode, cancelled, timed_out, "\n".join(tail), total)
 
 
@@ -372,8 +380,9 @@ def run_install(
     """
     cache = ["--cache-dir", str(cache_dir)] if cache_dir is not None else []
     commands = pip_commands(python, cache, index_url, requirements)
+    run_pip = partial(follow_pip, marker=marker_path(cache_dir.parent.parent) if cache_dir else None)
     try:
-        ran = run_pip_commands(commands, context, len(requirements) + 1, follow_pip)
+        ran = run_pip_commands(commands, context, len(requirements) + 1, run_pip)
     except OSError as error:
         LOGGER.error("could not start pip for the extra %s: %s", family.extra, error)
         raise ExtraInstallFailed(family.extra, "pip did not start") from error

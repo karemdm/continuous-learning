@@ -8,7 +8,8 @@ cancel or a failure leaves the new venv with the extras recorded only once they 
 labels and images are never touched. Both delete only that folder (``ml/envs/files.py``: resolved inside
 the home, never a symbolic link or a junction), stop its idle processes first and are refused when
 ``CONTINUOUS_LEARNING_ML_PYTHON`` names another environment (``ml_env_external``), without consent
-(``uninstall_consent_required``) and while any machine-learning job is waiting or running (``ml_env_busy``).
+(``ml_env_rebuild_consent_required``, ``ml_env_delete_consent_required``) and while any machine-learning
+job is waiting or running (``ml_env_busy``).
 The device probe runs again at the end.
 """
 
@@ -20,9 +21,9 @@ from pathlib import Path
 
 from continuous_learning.core.errors_install import (
     ExtraInstallFailed,
+    MlEnvConsentRequired,
     MlEnvCreateFailed,
     MlEnvExternal,
-    UninstallConsentRequired,
 )
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
@@ -36,6 +37,7 @@ from continuous_learning.ml.catalog.install import (
     pip_commands,
     run_pip_commands,
 )
+from continuous_learning.ml.catalog.pip_orphans import marker_path
 from continuous_learning.ml.core.runner import mask_secrets
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
 from continuous_learning.ml.envs.envs import (
@@ -80,7 +82,9 @@ def reinstall(python: Path, root: Path, state: EnvState, context: JobContext) ->
     commands = pip_commands(python, cache, url, requirements)
     extras = ", ".join(state.extras)
     try:
-        ran = run_pip_commands(commands, context, len(requirements) + 1, follow_pip)
+        ran = run_pip_commands(
+            commands, context, len(requirements) + 1, partial(follow_pip, marker=marker_path(root))
+        )
     except OSError as error:
         LOGGER.error("could not start pip to install the extras again: %s", error)
         raise ExtraInstallFailed(extras, "pip did not start") from error
@@ -191,14 +195,14 @@ def submit_change(
         The queued job, or the one of the same kind already waiting or running.
 
     Raises:
-        UninstallConsentRequired: if ``consent`` is false.
+        MlEnvConsentRequired: if ``consent`` is false.
         MlEnvExternal: if the setting names another ML Python, or the folder is not safe to delete.
         MlEnvBusy: if any machine-learning job is waiting or running.
     """
     if setting is not None:
         raise MlEnvExternal
     if not consent:
-        raise UninstallConsentRequired("")
+        raise MlEnvConsentRequired("rebuild" if kind == REBUILD else "delete")
     root = scheduler.workspace.root
     safe_env_dir(root)
     action = run_rebuild if kind == REBUILD else run_delete

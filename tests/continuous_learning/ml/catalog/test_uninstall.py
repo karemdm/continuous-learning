@@ -74,7 +74,7 @@ class FollowPip:
         self.runs = list(runs)
         self.commands = []
 
-    def __call__(self, command, context, steps, timeout=0, phase="pip_download"):
+    def __call__(self, command, context, steps, timeout=0, phase="pip_download", marker=None):
         self.commands.append(list(command))
         found = self.runs.pop(0)
         if isinstance(found, Exception):

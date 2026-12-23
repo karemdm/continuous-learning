@@ -221,8 +221,9 @@ def create_ml_env(request: Request, body: CreateIn, scheduler: SchedulerDep, dev
 
     Returns:
         202 with the queued ``ml_env_create`` job (the one already waiting or running, if any); 409
-        ``install_consent_required``, ``ml_env_external`` (``CONTINUOUS_LEARNING_ML_PYTHON`` names another
-        environment) or ``ml_env_busy`` (another ML job is waiting or running).
+        ``ml_env_create_consent_required``, ``ml_env_external``
+        (``CONTINUOUS_LEARNING_ML_PYTHON`` names another environment) or
+        ``ml_env_busy`` (another ML job is waiting or running).
     """
     settings: Settings = request.app.state.settings
     return job_out(submit_create(scheduler, devices, settings.ml_python, body.consent))
@@ -239,8 +240,8 @@ def rebuild_ml_env(request: Request, body: ChangeIn, scheduler: SchedulerDep, de
         devices: the device probe.
 
     Returns:
-        202 with the queued ``ml_env_rebuild`` job; 409 ``uninstall_consent_required``, ``ml_env_external`` or
-        ``ml_env_busy``.
+        202 with the queued ``ml_env_rebuild`` job; 409 ``ml_env_rebuild_consent_required``,
+        ``ml_env_external`` or ``ml_env_busy``.
     """
     settings: Settings = request.app.state.settings
     return job_out(submit_change(scheduler, devices, settings.ml_python, body.consent, REBUILD))
@@ -259,8 +260,8 @@ def delete_ml_env(request: Request, body: ChangeIn, scheduler: SchedulerDep, dev
         devices: the device probe.
 
     Returns:
-        202 with the queued ``ml_env_delete`` job; 409 ``uninstall_consent_required``, ``ml_env_external`` or
-        ``ml_env_busy``.
+        202 with the queued ``ml_env_delete`` job; 409 ``ml_env_delete_consent_required``,
+        ``ml_env_external`` or ``ml_env_busy``.
     """
     settings: Settings = request.app.state.settings
     return job_out(submit_change(scheduler, devices, settings.ml_python, body.consent, DELETE))

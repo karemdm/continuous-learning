@@ -23,6 +23,7 @@ from continuous_learning.ml.anomaly import learn as anomaly_learn
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.extras import standalone_modules
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.catalog.pip_orphans import sweep as sweep_pip
 from continuous_learning.ml.core.auto_clear import clear_after_learning
 from continuous_learning.ml.core.resume import (
     clean_interrupted,
@@ -218,7 +219,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ``auto_memory`` (what learning again on its own remembers), ``sam_helpers`` (the warm workers of
     click-to-segment, stopped on shutdown), ``devices`` (the probe of the ML Python,
     run on first use, or at start when the server is served) and ``scheduler``. Before the queue starts,
-    what the interrupted jobs that do not resume left is removed (``clean_interrupted``), the run logs are
+    what the interrupted jobs that do not resume left is removed (``clean_interrupted``), a pip a
+    killed server left running is stopped with its empty wheels (``sweep_pip``), the run logs are
     brought up to date (``settle_all_runs``) and the queue learns
     how to make again the ones that do (``add_remakes``). On shutdown the running job is asked to cancel (a
     job that can resume goes back to the queue), the queue and the warm workers stop together within
@@ -283,6 +285,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             scheduler.busy_reasons
         )  # a queued or running job keeps its project from being emptied
         check_projects(projects, labels)
+        for leftover in sweep_pip(workspace.root):
+            LOGGER.info("removed %s, left by a pip that was killed", leftover.name)
         for removed in clean_interrupted(workspace.root, projects, scheduler.list()):
             LOGGER.info("removed %s, left by a job that does not resume", removed)
         settle_all_runs(projects, scheduler.list())  # the Runs screen only reads

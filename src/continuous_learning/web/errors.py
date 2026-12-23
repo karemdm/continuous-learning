@@ -195,6 +195,9 @@ STATUS_BY_CODE: dict[str, int] = {
     "extra_install_disk_full": HTTPStatus.INSUFFICIENT_STORAGE,
     "extra_install_timeout": HTTPStatus.BAD_GATEWAY,
     "ml_env_busy": HTTPStatus.CONFLICT,
+    "ml_env_create_consent_required": HTTPStatus.CONFLICT,
+    "ml_env_rebuild_consent_required": HTTPStatus.CONFLICT,
+    "ml_env_delete_consent_required": HTTPStatus.CONFLICT,
     "ml_env_create_failed": HTTPStatus.BAD_GATEWAY,
     "ml_env_damaged": HTTPStatus.CONFLICT,
     "ml_env_external": HTTPStatus.CONFLICT,
@@ -218,6 +221,9 @@ CONSENT_CODES: frozenset[str] = frozenset(
         "example_consent_required",
         "install_consent_required",
         "uninstall_consent_required",
+        "ml_env_create_consent_required",
+        "ml_env_rebuild_consent_required",
+        "ml_env_delete_consent_required",
     }
 )
 CONSENT_PROBE_HEADER = "x-consent-probe"

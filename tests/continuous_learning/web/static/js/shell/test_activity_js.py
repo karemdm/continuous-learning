@@ -123,7 +123,7 @@ def test_learning_by_examples_is_not_called_training_but_a_fine_tuning_is():
 
 
 @needs_node
-def test_a_job_that_ended_is_named_in_the_past_and_one_that_waits_or_runs_in_the_present():
+def test_a_done_job_is_named_in_the_past_and_one_that_waits_runs_failed_or_canceled_names_the_action():
     names = dom_run(
         MODULE,
         SETUP
@@ -136,7 +136,7 @@ def test_a_job_that_ended_is_named_in_the_past_and_one_that_waits_or_runs_in_the
         """,
     )
     assert names[:2] == ["Import", "Import"]
-    assert names[2:5] == ["Imported", "Imported", "Imported"]
+    assert names[2:5] == ["Imported", "Import", "Import"]  # failed and canceled do not claim it happened
     assert names[5] == "Reading"  # a kind with no past title keeps its only one
 
 
