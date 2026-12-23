@@ -4,13 +4,12 @@
  */
 
 import { api } from "../../shell/api.js";
-import { t } from "../../shell/i18n.js";
 import { withClassIds, statusSegment } from "../../shell/image-filter.js";
 import { cancelJob } from "../../shell/poll.js";
 import { writeSetting } from "../../shell/store.js";
-import { showToast } from "../../shell/toast.js";
 import { openBoxBatch } from "./box-batch.js";
 import { readCheckCounts } from "../label/label-check.js";
+import { addClass } from "../label/label-classes.js";
 import { readSummary, syncJobFinish } from "../label/label-scope.js";
 import { showLabelEmpty } from "../label/label-empty.js";
 import { askConsent } from "../learn-consent.js";
@@ -195,15 +194,7 @@ export function openBatch(s) {
  * @returns {Promise<void>} resolves when the class exists; rejects with the refusal of the API.
  */
 export async function createClass(s, name) {
-  const made = await api(`${s.base}/classes`, { method: "POST", body: { name }, quiet: true });
-  s.classes.push(made);
-  s.byId.set(made.id, made);
-  s.picker.setClasses([...s.classes]);
-  s.queue.setClasses(s.classes);
-  s.filters.setClasses(s.classes);
-  s.progress.setClasses(s.classes);
-  showToast(t("ui.label.class_created", { name: made.name }), { kind: "ok" });
-  chooseClass(s, made);
+  chooseClass(s, await addClass(s, name));
 }
 
 /**

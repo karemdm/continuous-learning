@@ -3,7 +3,7 @@
  * @module components/label/label-answer
  */
 
-import { api, errorText } from "../../shell/api.js";
+import { errorText } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
 import { pushRecent } from "../../shell/recent-classes.js";
 import { showToast } from "../../shell/toast.js";
@@ -12,6 +12,7 @@ import { openConflict } from "../conflict-dialog.js";
 import { DONT_KNOW } from "../provenance-chip.js";
 import { bringBack, checkChanged, confirmCheck, isChecking, undoConfirm } from "./label-check.js";
 import { reviewSegment } from "../review/review-scope.js";
+import { addClass } from "./label-classes.js";
 import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js";
 import { acceptSet, commitSet, setRedrawn, takeSet, toggleClass } from "./label-multi.js";
 import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
@@ -643,13 +644,5 @@ function apply(s, image, classId, source = "human") {
  * @returns {Promise<void>} resolves when the class exists; rejects with the refusal of the API.
  */
 export async function createClass(s, name) {
-  const made = await api(`${s.base}/classes`, { method: "POST", body: { name }, quiet: true });
-  s.classes.push(made);
-  s.byId.set(made.id, made);
-  s.picker.setClasses([...s.classes]);
-  s.queue.setClasses(s.classes);
-  s.filters.setClasses(s.classes);
-  s.progress.setClasses(s.classes);
-  showToast(t("ui.label.class_created", { name: made.name }), { kind: "ok" });
-  assign(s, made, "key");
+  assign(s, await addClass(s, name), "key");
 }
