@@ -1,0 +1,1 @@
+- Undo in the toast after deleting a project works like Restore in the Trash: when another project took the name meanwhile, a dialog proposes another name instead of an error.

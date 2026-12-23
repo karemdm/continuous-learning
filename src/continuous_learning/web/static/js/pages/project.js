@@ -13,7 +13,8 @@
 import { mountCurationLink } from "../components/curation/curation-link.js";
 import { mountCheckSettings } from "../components/check-settings.js";
 import { mountClassPanel } from "../components/class-panel.js";
-import { deleteProjectDialog, editProjectDialog } from "../components/project-dialogs.js";
+import { deleteProjectDialog } from "../components/project-delete.js";
+import { editProjectDialog } from "../components/project-dialogs.js";
 import { mountProjectInstructions } from "../components/project-instructions.js";
 import { mountProjectSummary } from "../components/project-summary.js";
 import { api, errorText } from "../shell/api.js";

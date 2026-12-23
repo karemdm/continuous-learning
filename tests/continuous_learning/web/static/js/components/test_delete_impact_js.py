@@ -37,7 +37,7 @@ def test_a_task_delete_is_refused_up_front_with_the_reason_while_a_job_uses_the_
 @needs_node
 def test_a_project_delete_stays_off_while_a_job_uses_it_even_with_the_name_typed():
     shown = dom_run(
-        ("components", "project-dialogs.js"),
+        ("components", "project-delete.js"),
         IMPACT
         + """
         const typeName = (value) => {
