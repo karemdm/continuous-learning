@@ -3,6 +3,7 @@
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from itertools import islice
+from typing import cast
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
@@ -187,6 +188,45 @@ def _page(
     return len(chosen), [(item, entries.get(item.id)) for item in page]
 
 
+def summarize(
+    annotation_type: str,
+    known: Mapping[str, ImageRecord],
+    found: Sequence[LabelEntry],
+    damaged: tuple[str, ...],
+    class_ids: Sequence[str],
+) -> LabelSummary:
+    """Count the entries of the images a summary covers.
+
+    Args:
+        annotation_type: the annotation type.
+        known: the images the summary covers.
+        found: the entries of those images.
+        damaged: the ids of the covered images whose label file is damaged.
+        class_ids: the classes of the annotation type.
+
+    Returns:
+        The totals, the count per class, the reference labels and the damaged label files.
+    """
+    counts = Counter(class_id for entry in found for class_id in entry.class_ids)
+    boxes: Counter[str] = Counter()
+    for entry in found:
+        counts.update(class_id for class_id, _ in entry.boxes)
+        boxes.update(dict(entry.boxes))
+    # an image whose suggestions wait for an answer is in review, not labeled (as in ``review_counts``)
+    labeled = sum(1 for entry in found if entry.labeled and not is_pending(entry))
+    return LabelSummary(
+        annotation_type=annotation_type,
+        total_images=len(known),
+        labeled=labeled,
+        unlabeled=len(known) - labeled,
+        per_class={class_id: counts.get(class_id, 0) for class_id in class_ids},
+        damaged=damaged,
+        reference=reference_summary(found, class_ids),
+        boxes_per_class={class_id: boxes.get(class_id, 0) for class_id in class_ids},
+        complete=sum(1 for entry in found if entry.complete),
+    )
+
+
 class LabelQueries(BoxLabels):
     """Listing, counting and summarising the labels of a project."""
 
@@ -213,29 +253,19 @@ class LabelQueries(BoxLabels):
         known = self.images.active(project_id)
         if only is not None:
             known = {image_id: known[image_id] for image_id in only if image_id in known}
+        class_ids = [item.id for item in project.classes_of(annotation_type)]
         with self.projects.lock(project_id):
             index = self._index(project_id, annotation_type)
+            key = (annotation_type, *class_ids)
+            kept = index.summaries.get(key) if only is None else None
+            if kept is not None and kept[0] is known:  # the same images and no write since
+                return cast(LabelSummary, kept[1])
             found = [entry for image_id, entry in index.entries.items() if image_id in known]
             damaged = tuple(sorted(image_id for image_id in index.damaged if image_id in known))
-        counts = Counter(class_id for entry in found for class_id in entry.class_ids)
-        boxes: Counter[str] = Counter()
-        for entry in found:
-            counts.update(class_id for class_id, _ in entry.boxes)
-            boxes.update(dict(entry.boxes))
-        # an image whose suggestions wait for an answer is in review, not labeled (as in ``review_counts``)
-        labeled = sum(1 for entry in found if entry.labeled and not is_pending(entry))
-        class_ids = [item.id for item in project.classes_of(annotation_type)]
-        return LabelSummary(
-            annotation_type=annotation_type,
-            total_images=len(known),
-            labeled=labeled,
-            unlabeled=len(known) - labeled,
-            per_class={class_id: counts.get(class_id, 0) for class_id in class_ids},
-            damaged=damaged,
-            reference=reference_summary(found, class_ids),
-            boxes_per_class={class_id: boxes.get(class_id, 0) for class_id in class_ids},
-            complete=sum(1 for entry in found if entry.complete),
-        )
+            summary = summarize(annotation_type, known, found, damaged, class_ids)
+            if only is None:
+                index.summaries[key] = (known, summary)
+            return summary
 
     def recent_label_times(
         self, project_id: str, since_ns: int, *, annotation_type: str = CLASSIFICATION

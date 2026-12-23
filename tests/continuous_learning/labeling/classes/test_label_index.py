@@ -98,6 +98,16 @@ def test_cache_with_one_bad_row_is_ignored_whole(tmp_path):
     assert load_cache(cache) == {}
 
 
+def test_a_write_empties_the_summaries_kept():
+    index = LabelIndex()
+    index.summaries[("classification",)] = (object(), object())
+    index.put(LabelEntry(A, 1, "c001", "human"), (1, 1))
+    assert index.summaries == {}
+    index.summaries[("classification",)] = (object(), object())
+    index.drop(A)
+    assert index.summaries == {}
+
+
 def test_put_and_drop_track_unsaved_writes():
     index = LabelIndex()
     index.damaged.add(A)

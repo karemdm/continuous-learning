@@ -154,12 +154,15 @@ class LabelIndex:
         stamps: the stamp of the file of every entry and every damaged file.
         damaged: ids whose file is damaged or has a format this version does not understand.
         unsaved: writes since the cache file was last saved.
+        summaries: the counts of the whole project already made, by what they were made for; every write
+            empties it (the owner of the index puts and reads it under the lock of the project).
     """
 
     entries: dict[str, LabelEntry] = field(default_factory=dict)
     stamps: dict[str, Stamp] = field(default_factory=dict)
     damaged: set[str] = field(default_factory=set)
     unsaved: int = 0
+    summaries: dict[tuple[str, ...], tuple[object, object]] = field(default_factory=dict)
 
     def put(self, entry: LabelEntry, stamp: Stamp) -> None:
         """Record a label that was read or written.
@@ -172,6 +175,7 @@ class LabelIndex:
         self.stamps[entry.image_id] = stamp
         self.damaged.discard(entry.image_id)
         self.unsaved += 1
+        self.summaries.clear()
 
     def drop(self, image_id: str) -> None:
         """Forget a label whose file was removed.
@@ -183,6 +187,7 @@ class LabelIndex:
         self.stamps.pop(image_id, None)
         self.damaged.discard(image_id)
         self.unsaved += 1
+        self.summaries.clear()
 
 
 def encode_row(entry: LabelEntry | None, stamp: Stamp) -> str:
