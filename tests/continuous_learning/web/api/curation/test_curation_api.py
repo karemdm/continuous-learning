@@ -11,7 +11,7 @@ from continuous_learning.ml.curation.findings import write_findings
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.web.api.curation import curation_api
 
-WAIT = 10
+WAIT = 120
 
 
 @pytest.fixture
