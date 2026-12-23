@@ -14,8 +14,10 @@ permissions:
 env:
   CL_REQUIRE_NODE: "1"
 
+# One run in progress and at most one waiting: a push to main replaces the run still queued, so macOS runners that
+# are slow to be granted do not pile up a run per commit. A manual run has a group of its own commit.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && 'main' || github.sha }}
   cancel-in-progress: false
 
 jobs:
