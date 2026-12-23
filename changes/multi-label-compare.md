@@ -1,0 +1,1 @@
+- Compare on Models weighs two multi-label versions on their own scores: the macro-F1 of the sets with a paired interval of the difference, plain micro-F1 and exact match on each side, and an image counted as right for the McNemar test only when all its classes are right. A multi-label version and one of one class per image are not compared.

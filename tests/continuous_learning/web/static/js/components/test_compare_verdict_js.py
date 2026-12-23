@@ -137,3 +137,21 @@ def test_compare_never_counts_groups_when_the_near_duplicate_groups_were_not_com
     assert any("ui.models.compare.groups_each_image" in text for text in shown["off"])
     assert not any(text.endswith("ui.models.compare.groups") for text in shown["off"])
     assert any(text.endswith("ui.models.compare.groups") for text in shown["on"])
+
+
+@needs_node
+def test_a_multi_label_pair_shows_plain_scores_and_says_what_counts_as_right():
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + """
+        const pair = { ...classes("better"), multi_label: true, difference: { value: 0.1, low: 0.02, high: 0.2 },
+          a: side(1, { macro_f1: 0.7, micro_f1: 0.75, subset_accuracy: 0.5 }),
+          b: side(2, { macro_f1: 0.8, micro_f1: null, subset_accuracy: 0.6 }) };
+        const node = mod.drawVerdict(pair, [], [], []);
+        return { ...read(node), values: node.querySelectorAll(".metric-value").map((v) => v.textContent),
+          notes: node.querySelectorAll("p.muted").map((p) => p.textContent) };
+        """,
+    )
+    assert shown["strip"] == "better" and shown["values"][:2] == ["0.70", "0.80"]
+    assert "ui.models.compare.multi_note" in shown["notes"]

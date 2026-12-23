@@ -13,6 +13,7 @@ from continuous_learning.ml.anomaly.parts import measured_parts
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.measure.compare import compare_versions
 from continuous_learning.ml.measure.compare_boxes_cache import compare_boxes_answer
+from continuous_learning.ml.measure.compare_multi import compare_multi, is_multi_pair
 from continuous_learning.ml.measure.compare_segment import compare_segment
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, SchedulerDep
@@ -52,12 +53,14 @@ def compare(
 
     Returns:
         Both versions, ``primary`` (``macro_f1`` for classification, ``map50`` for boxes, ``auroc`` for the
-        anomaly type, ``ml/anomaly/compare_anomaly.py``, ``mask_map50`` or ``miou`` for segmentation,
+        anomaly type, ``ml/anomaly/compare_anomaly.py``; ``multi_label`` true with plain scores for two
+        multi-label versions, ``ml/measure/compare_multi.py``; ``mask_map50`` or ``miou`` for segmentation,
         ``ml/measure/compare_segment.py``), the difference of
         the primary metric (B - A) with its paired group-bootstrap interval, the ``verdict`` (``better``,
         ``no_clear_difference``, ``worse`` or ``not_enough_data``), ``n`` and ``groups``
         (``ml/measure/compare.py``, ``ml/measure/compare_boxes.py``); 202 ``{job}`` while a comparison of
-        boxes runs; 404 ``model_not_found``; 409 ``models_not_comparable``.
+        boxes runs; 404 ``model_not_found``; 409 ``models_not_comparable`` (``different_labels`` when only one
+        of them is multi-label).
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
@@ -86,4 +89,6 @@ def compare(
         normal = normal_class(images.projects.get(project_id), annotation_type)
         parts = measured_parts(project_dir, annotation_type, [a, b], entries, images.load(project_id), groups)
         return compare_anomaly(project_dir, annotation_type, a, b, entries, parts, normal, groups)
+    if is_multi_pair(project_dir, annotation_type, a, b):
+        return compare_multi(project_dir, annotation_type, a, b, entries, groups)
     return compare_versions(project_dir, annotation_type, a, b, entries, groups)

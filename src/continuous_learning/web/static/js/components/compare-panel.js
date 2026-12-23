@@ -238,7 +238,7 @@ async function compare(s, mine) {
     }
     if (mine === s.token && answer && !answer.job) {
       s.result.replaceChildren(drawVerdict(answer, ctx.families, ctx.info().models, ctx.project.classes, ctx.project.id));
-      if (answer.verdict !== "not_enough_data") {  // with no verdict the groups have nothing to weigh either
+      if (answer.verdict !== "not_enough_data" && !answer.multi_label) {  // nothing to weigh, or sets of classes
         showCompareGroups(s.groups, s.a, s.b, s.asked);
       }
     }
