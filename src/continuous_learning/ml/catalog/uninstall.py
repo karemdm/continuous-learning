@@ -5,7 +5,8 @@ the server is refused with ``ml_env_external`` and nothing runs. The extra must 
 recorded in its ``state.json`` and must have a package of its own: one whose packages all serve other recorded
 extras would remove nothing, so it is refused too. Its **exclusive** packages are removed
 (``removable_packages`` of ``ml/catalog/extras.py``): never torch while another extra still needs it, never a
-core package nor the application itself.
+core package nor the application itself. So are the dependencies those packages brought and that no package
+staying needs (``ml/envs/orphans.py`` reads them in the environment), so the space comes back.
 
 Nothing of the projects is touched: labels, images and trained versions stay. A version whose family needs
 the removed extra shows "needs reinstall" and cannot suggest (``family_not_installed``) until the extra is
@@ -20,9 +21,11 @@ runs ``pip uninstall`` and tries again once the processes are stopped when pip f
 end, after a cancel or a failure too.
 """
 
+import json
 import logging
+import subprocess
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -39,10 +42,10 @@ from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.catalog.extras import EXTRA_REQUIREMENTS, removable_packages
+from continuous_learning.ml.catalog.extras import EXTRA_REQUIREMENTS, kept_packages, removable_packages
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.install import follow_pip
-from continuous_learning.ml.core.runner import mask_secrets
+from continuous_learning.ml.core.runner import CREATION_FLAGS, mask_secrets
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
 from continuous_learning.ml.envs.envs import env_dir, forget_extra, managed_python, read_state, same_python
 from continuous_learning.ml.envs.files import safe_env_dir, stop_env_processes
@@ -56,6 +59,8 @@ UNINSTALL = "ml_uninstall_extra"
 ATTEMPTS = 2  # pip runs again once the processes of the environment are stopped
 RETRY_WAIT = 1.0  # seconds between two tries
 UNINSTALL_TIMEOUT = 900.0  # seconds pip may run
+ORPHANS_SCRIPT = Path(__file__).resolve().parent.parent / "envs" / "orphans.py"
+ORPHANS_TIMEOUT = 120.0  # seconds the search for the dependencies may take
 PIP_UNINSTALL: tuple[str, ...] = (
     "-m",
     "pip",
@@ -112,6 +117,31 @@ def extra_impact(projects: Projects, families: Families, extra: str) -> ExtraImp
     return ExtraImpact(versions, current, tuple(sorted(names, key=str.casefold)))
 
 
+def with_dependencies(python: Path, names: Sequence[str], keep: Iterable[str]) -> list[str]:
+    """Add the dependencies only the packages needed, so removing an extra frees what it brought.
+
+    Args:
+        python: the Python of the environment (it reads the metadata of what is installed).
+        names: the packages of the extra.
+        keep: the packages that stay (core, the application, the other extras).
+
+    Returns:
+        The packages to remove; just ``names`` when the search does not answer, so a failure never blocks
+        the removal.
+    """
+    command = [str(python), "-I", str(ORPHANS_SCRIPT), ",".join(sorted(keep)), *names]
+    try:
+        done = subprocess.run(
+            command, capture_output=True, timeout=ORPHANS_TIMEOUT, check=False, creationflags=CREATION_FLAGS
+        )
+        found = json.loads(done.stdout.decode("utf-8", errors="replace"))
+        if done.returncode == 0 and isinstance(found, list) and all(isinstance(item, str) for item in found):
+            return list(found)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        LOGGER.warning("could not look for the dependencies of the extra: %s", error)
+    return list(names)
+
+
 def uninstall_packages(python: Path, folder: Path, names: Sequence[str], context: JobContext) -> bool:
     """Run ``pip uninstall`` in the environment, stopping its processes first and trying again once.
 
@@ -144,7 +174,7 @@ def uninstall_packages(python: Path, folder: Path, names: Sequence[str], context
 
 
 def run_uninstall(root: Path, devices: DeviceProbe, extra: str, context: JobContext) -> JsonObject:
-    """Run the job: remove the exclusive packages of the extra, forget it in the state, ask the probe again.
+    """Run the job: remove the packages of the extra and the dependencies only they needed, then forget it.
 
     Args:
         root: the home of the application.
@@ -153,7 +183,8 @@ def run_uninstall(root: Path, devices: DeviceProbe, extra: str, context: JobCont
         context: the job context (progress and cancel).
 
     Returns:
-        ``{extra, cancelled, removed}``; ``removed`` counts the packages pip was asked to remove.
+        ``{extra, cancelled, removed}``; ``removed`` counts the packages pip was asked to remove: those of
+        the extra and the dependencies only they needed.
 
     Raises:
         ExtraUninstallFailed: if pip does not start or still fails; the detail goes to the log.
@@ -163,7 +194,10 @@ def run_uninstall(root: Path, devices: DeviceProbe, extra: str, context: JobCont
     if python is None:
         raise MlEnvExternal
     folder = safe_env_dir(root)
-    names = removable_packages(extra, read_state(folder).extras)
+    recorded = read_state(folder).extras
+    names = removable_packages(extra, recorded)
+    if names:
+        names = with_dependencies(python, names, kept_packages(extra, recorded))
     try:
         cancelled = uninstall_packages(python, folder, names, context) if names else False
     except OSError as error:
