@@ -13,7 +13,7 @@
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { sectionHref } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
-import { BOXES_UNIT, OBJECTS_UNIT, deviceKind, licenceName, runsAsTraining, variantLabel } from "../shell/families.js";
+import { BOXES_UNIT, OBJECTS_UNIT, deviceKind, licenceName, runsAsTraining, secondsLeft, variantLabel } from "../shell/families.js";
 import { formatDuration, formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -156,9 +156,10 @@ function buildElements(s) {
   s.start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", onclick: () => train(s, false) }, icon("sparkle"), el("span"));
   s.error = el("p", { class: "field-error", role: "alert" });
   s.workingText = el("p", { class: "muted", role: "status" });
+  s.workingHint = el("p", { class: "muted", hidden: true });
   s.workingCancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => s.workingJob && cancel(s, s.workingJob) });
   s.workingKeep = el("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => s.workingJob && keepBest(s, s.workingJob) });
-  s.working = el("div", { class: "train-working", hidden: true }, s.workingText, s.workingCancel, s.workingKeep);
+  s.working = el("div", { class: "train-working", hidden: true }, s.workingText, s.workingHint, s.workingCancel, s.workingKeep);
   s.problem = el("div", { class: "notice notice-warn", hidden: true }, el("p", { role: "alert" }));
   s.examplesTitle = el("h3", { class: "side-label", text: t("ui.models.train.examples") });
   // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
@@ -415,6 +416,35 @@ function emptyRun(s) {
 }
 
 /**
+ * Write how far a running training is and how to make it end sooner: after the first epoch, the time left measured
+ * from the epochs done, and why it runs more epochs than asked when a small project needs more steps.
+ * @param {Object} run - the running run (`history`, `epochs`, `params`, `started`, `step`).
+ * @param {number} now - the time now in milliseconds.
+ * @param {boolean} canKeep - the run offers "Stop and keep the best epoch".
+ * @returns {{status: string, hint: string}} the status line and the hint ("" before the first epoch).
+ */
+export function workingWords(run, now, canKeep) {
+  const history = run.history ?? [];
+  if (typeof run.step === "string" && history.length === 0) {
+    return { status: stepStatus(run), hint: "" };
+  }
+  if (history.length === 0) {
+    return { status: t("ui.models.run.preparing"), hint: "" };
+  }
+  const total = Number(run.epochs ?? run.params?.epochs ?? 0) || history.length;
+  const asked = Number(run.params?.epochs ?? 0);
+  const extended = asked > 0 && total > asked;
+  const left = secondsLeft(run, now);
+  const status = [
+    t("ui.models.train.working", { done: history.length, total }),
+    extended ? t("ui.models.train.working_asked", { asked }) : "",
+    left !== null && left > 0 ? t("ui.models.train.working_left", { time: formatDuration(left) }) : "",
+  ].filter(Boolean).join(" ");
+  const hint = canKeep ? "ui.models.train.sooner_keep" : extended ? "ui.models.train.sooner_size" : "ui.models.train.sooner";
+  return { status, hint: t(hint) };
+}
+
+/**
  * Say, next to the Train button, that a training goes on, how far it is and offer Cancel there (the card with the
  * curves is further down the page); while it waits in the queue, offer Remove from queue.
  * @param {Object} s - the state of the panel.
@@ -429,15 +459,13 @@ function paintWorking(s, found) {
   s.workingCancel.hidden = s.workingJob === null;
   s.workingCancel.disabled = false;
   s.workingKeep.hidden = true;
+  s.workingHint.hidden = true;
   if (!running) {
     s.workingText.textContent = t("ui.models.train.queued");
     s.workingCancel.textContent = t("ui.models.run.remove_queue");
     return;
   }
   const history = found.history ?? [];
-  const total = Number(found.epochs ?? found.params?.epochs ?? 0);
-  const noEpoch = typeof found.step === "string" && history.length === 0;
-  s.workingText.textContent = noEpoch ? stepStatus(found) : history.length === 0 ? t("ui.models.run.preparing") : t("ui.models.train.working", { done: history.length, total: total > 0 ? total : history.length });
   const stopping = found.cancel_requested === true;
   s.workingCancel.disabled = stopping;
   s.workingCancel.textContent = t(stopping ? "ui.models.run.stopping" : "ui.models.run.cancel");
@@ -445,6 +473,10 @@ function paintWorking(s, found) {
   const family = s.ctx.families.find((item) => item.id === found.family);
   const keeping = s.keptJob === found.job;
   s.workingKeep.hidden = !(history.length > 0 && family?.functionality === CLASSIFICATION && runsAsTraining(family));
+  const words = workingWords(found, Date.now(), !s.workingKeep.hidden);
+  s.workingText.textContent = words.status;
+  s.workingHint.textContent = stopping ? "" : words.hint;
+  s.workingHint.hidden = s.workingHint.textContent === "";
   s.workingKeep.disabled = stopping || keeping;
   s.workingKeep.textContent = t(keeping ? "ui.models.run.stopping" : "ui.models.run.keep_best");
 }
