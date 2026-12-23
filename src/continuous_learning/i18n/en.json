@@ -1901,7 +1901,7 @@
   "ui.models.warning.warm_start_classes": "The training started again from the pretrained weights: the version to start from has other classes.",
   "ui.models.warning.warm_start_unreadable": "The training started again from the pretrained weights: the version to start from could not be read.",
   "ui.models.warning.bank_sampled": "The bank keeps {kept} of the {patches} {patches:patch|patches} of the examples; a larger Bank size keeps more.",
-  "ui.models.warning.epochs_extended": "{asked} {asked:epoch was|epochs were} asked and the training ran {epochs}: a small project makes few steps per epoch, and a fine-tune needs at least {steps} optimiser steps.",
+  "ui.models.warning.epochs_extended": "{asked} {asked:epoch was|epochs were} asked and the training ran {epochs}: a small project makes few steps per epoch, and a fine-tune needs at least {steps} optimizer steps.",
   "ui.models.train.more_classes.one": "Show {count} more class",
   "ui.models.train.more_classes.other": "Show {count} more classes",
   "ui.models.train.this_run": "This run",

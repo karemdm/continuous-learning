@@ -2,6 +2,7 @@ import json
 import re
 from pathlib import Path
 
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import NETWORKS, STATIC_DIR, needs_node, node_json
 
 import continuous_learning
@@ -226,6 +227,21 @@ def test_a_choice_of_a_family_shows_the_text_its_manifest_gives_it():
     expression = f"[optionLabel({spec}, 4), optionLabel({spec}, 8), optionLabel({{enum: ['a']}}, 'a')]"
     labels = node_json(("shell", "families.js"), "optionLabel", expression)
     assert labels == ["four", "8", "a"]
+
+
+@needs_node
+def test_a_fraction_of_a_choice_is_written_as_the_language_writes_it_and_a_whole_number_is_left_alone():
+    shown = dom_run(
+        ("shell", "families.js"),
+        f"""
+        const i18n = await import({json.dumps((STATIC_DIR / "js" / "shell" / "i18n.js").as_uri())});
+        globalThis.fetch = async () => ({{ ok: true, status: 200, json: async () => ({{}}) }});
+        const spec = {{ enum: [0.3, 1024] }};
+        await i18n.setLanguage("pt", false);
+        return [mod.optionLabel(spec, 0.3), mod.optionLabel(spec, 1024)];
+        """,
+    )
+    assert shown == ["0,3", "1024"]
 
 
 @needs_node

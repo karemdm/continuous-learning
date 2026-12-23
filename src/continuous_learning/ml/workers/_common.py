@@ -134,7 +134,7 @@ def kept_outputs(folder: Path, ids: Iterable[str]) -> set[str]:
     return kept
 
 
-EPOCHS_EXTENDED = "epochs_extended"  # the warning of a training lengthened to its minimum of optimiser steps
+EPOCHS_EXTENDED = "epochs_extended"  # the warning of a training lengthened to its minimum of optimizer steps
 
 
 def tell_extended(session: Any, asked: int, epochs: int, min_steps: int) -> None:

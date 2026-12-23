@@ -175,3 +175,23 @@ def test_an_unreadable_app_shows_the_error_and_try_again_in_both_the_storage_and
         """,
     )
     assert shown == [[[True, 1], [True, 1]], True]
+
+
+@needs_node
+def test_both_bodies_say_loading_until_the_first_read_of_the_folders_ends():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const second = [document.createElement("div"), document.createElement("div")];
+        second[0].setAttribute("data-storage-body", "");
+        const part = document.createElement("section");
+        part.append(second[0]);
+        document.body.append(part);
+        const pending = mod.showStorage(part, second[1], leave.signal);
+        const waiting = second.map((body) => body.textContent);
+        await pending;
+        return [waiting, second[1].textContent !== "ui.loading"];
+        """,
+    )
+    assert shown == [["ui.loading", "ui.loading"], True]

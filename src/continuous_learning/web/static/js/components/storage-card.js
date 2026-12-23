@@ -440,5 +440,8 @@ export async function showStorage(card, componentsBody, signal) {
   document.addEventListener("cl:language", state.reload, { signal });
   card.closest("[data-settings-panel]")?.addEventListener(SHOWN_EVENT, state.reload, { signal });  // a restore in Trash changes the numbers
   signal.addEventListener("abort", () => state.aborter.abort());
+  for (const place of [state.body, componentsBody]) {
+    place?.replaceChildren(el("p", { class: "muted", role: "status", text: t("ui.loading") }));  // the first read scans the folders
+  }
   await state.reload();
 }
