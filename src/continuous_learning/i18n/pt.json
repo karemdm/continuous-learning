@@ -3320,6 +3320,8 @@
   "ui.models.train.again_images.other": "{count} imagens rotuladas desde a m{model}.",
   "ui.models.train.start_boxes.one": "Aprender com {shown} caixa",
   "ui.models.train.start_boxes.other": "Aprender com {shown} caixas",
+  "ui.models.train.below_minimum.one": "{shown} classe tem menos de {minimum} caixas e não é treinada. Desenhe mais caixas dela, ou aprenda com uma família que peça menos.",
+  "ui.models.train.below_minimum.other": "{shown} classes têm menos de {minimum} caixas e não são treinadas. Desenhe mais caixas delas, ou aprenda com uma família que peça menos.",
   "ui.models.train.again_none_images": "Nenhuma imagem rotulada desde a m{model}.",
   "ui.models.boxrun.steps": "Etapas do treinamento",
   "ui.models.boxrun.step.reading": "Lendo as imagens",
