@@ -212,7 +212,10 @@ def test_the_reason_no_suggestion_can_be_likely_follows_the_calibration_of_the_v
     found = run("""
     tally(2, 3, 0);
     const why = () => bar.element.querySelector(".threshold-why");
-    const say = (likely) => { bar.setBatch(0, likely); return [why().textContent, why().classList.contains("is-reason")]; };
+    const say = (likely) => {
+      bar.setBatch(0, likely);
+      return [why().textContent, why().classList.contains("is-reason")];
+    };
     return [
       say(null),
       say({ status: "calibrated" }),
