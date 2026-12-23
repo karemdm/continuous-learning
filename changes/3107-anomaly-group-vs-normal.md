@@ -1,0 +1,1 @@
+- Evaluate, By group of an anomaly version: a group of defect images only (a tag of one defect type) now gets an AUROC, ranked against every Normal image kept to measure, with the same bootstrap by physical part as the whole measure and a note saying so; a group of Normal images only says it has no defect image to rank.

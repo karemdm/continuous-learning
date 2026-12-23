@@ -3,7 +3,10 @@
 Every learning of the anomaly type keeps the image score of each image kept to measure it scored
 (``ml/anomaly/compare_anomaly.py``). A group is measured by the metric of the whole measure: the image AUROC
 (Normal against every defect class) with its group-bootstrap interval over the physical parts and its floor
-(``FLOOR_PER_SIDE`` images on each side), by ``ml/anomaly/anomaly.measure_auroc``. An image of a group is
+(``FLOOR_PER_SIDE`` images on each side), by ``ml/anomaly/anomaly.measure_auroc``. A group of defect images
+only (a tag of one defect type) has no Normal side of its own, so it is ranked against every Normal image kept
+to measure: the AUROC of that defect type, resampled by physical part like the whole measure. A group of
+Normal images only has nothing to rank and says so. An image of a group is
 wrong when the version is wrong at its threshold: a defect image at or below it, or a Normal image above it.
 """
 
@@ -82,9 +85,17 @@ def anomaly_measured(
 
     Returns:
         The image AUROC with its interval; ``not_enough_data`` when a side has fewer than ``FLOOR_PER_SIDE``
-        (``one_side`` when the group holds one side only).
+        (``one_side`` when the group holds Normal images only). A group of defect images only is ranked
+        against every Normal image of ``images`` (``vs_normal``); its ``n`` counts its own images.
     """
     picked = [images[position] for position in chosen]
+    own = len(picked)
+    vs_normal = bool(picked) and all(image.abnormal for image in picked)
+    if vs_normal:
+        inside = set(chosen)
+        picked += [
+            image for position, image in enumerate(images) if not image.abnormal and position not in inside
+        ]
     found = measure_auroc(
         [image.score for image in picked],
         [image.abnormal for image in picked],
@@ -94,8 +105,8 @@ def anomaly_measured(
     )
     status = str(found["status"])
     value = found.get("auroc") if status == MEASURED else None
-    one_side = status != MEASURED and len({image.abnormal for image in picked}) == 1
-    return Measured(len(picked), len(picked), status, value, one_side=one_side)
+    one_side = status != MEASURED and bool(picked) and not any(image.abnormal for image in picked)
+    return Measured(own, own, status, value, one_side=one_side, vs_normal=vs_normal)
 
 
 def anomaly_threshold(card: JsonObject) -> float | None:

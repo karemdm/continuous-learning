@@ -60,6 +60,17 @@ def test_a_group_gives_the_image_auroc_of_the_whole_measure_and_its_floor_per_si
     assert ba.anomaly_measured(images, [], RESAMPLES).status == NO_REFERENCE
 
 
+def test_a_group_of_one_defect_type_is_ranked_against_every_normal_image():
+    images = scored(FLOOR_PER_SIDE)
+    defects = [position for position, image in enumerate(images) if image.abnormal]
+    found = ba.anomaly_measured(images, defects, RESAMPLES)
+    assert found.status == MEASURED and found.vs_normal and not found.one_side
+    assert found.n == found.images == FLOOR_PER_SIDE
+    assert found.value is not None and found.value["value"] == 1.0
+    few = ba.anomaly_measured(images, defects[: FLOOR_PER_SIDE - 1], RESAMPLES)
+    assert few.status == NOT_ENOUGH_DATA and few.vs_normal and not few.one_side
+
+
 def test_a_group_ranked_backwards_is_much_worse_than_the_rest():
     images = scored(12, prefix="g") + scored(12, swapped=True, prefix="b")
     keys = [["good"]] * 24 + [["glare"]] * 24
