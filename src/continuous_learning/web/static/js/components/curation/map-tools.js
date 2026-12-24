@@ -33,7 +33,7 @@ function canvasPoint(canvas, event) {
  * @param {number} py - canvas y.
  * @returns {number} the index of the point, or -1.
  */
-export function nearestPoint(m, px, py) {
+function nearestPoint(m, px, py) {
   let best = -1;
   let bestDistance = HIT_PX * HIT_PX;
   for (let i = 0; i < m.data.ids.length; i += 1) {

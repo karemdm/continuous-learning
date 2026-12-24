@@ -10,7 +10,7 @@ import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 
 /** The methods, in the order of the list. */
-export const METHODS = ["auto", "kmeans", "hdbscan", "ward"];
+const METHODS = ["auto", "kmeans", "hdbscan", "ward"];
 const WITH_K = new Set(["kmeans", "ward"]);
 const NEEDS_SKLEARN = new Set(["hdbscan", "ward"]);
 const K_LOW = 2;

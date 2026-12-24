@@ -3,7 +3,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json
 MODULE = ("components", "curation", "map-geometry.js")
 NAMES = (
     "homeView, baseScale, toScreen, toWorld, zoomAt, pointInPolygon, boxPolygon, "
-    "pointsInside, convexHull, simplify, centre, MAX_ZOOM, MIN_ZOOM, LASSO_POINTS"
+    "pointsInside, convexHull, simplify, centre, MAX_ZOOM, MIN_ZOOM"
 )
 SIZE = "{ width: 440, height: 220 }"
 
@@ -109,7 +109,6 @@ def test_a_long_outline_is_thinned_evenly_and_a_short_one_is_kept_whole():
             const thin = simplify(long);
             return {
               count: thin.length,
-              limit: LASSO_POINTS,
               first: thin[0],
               second: thin[1],
               short: simplify([[0, 0], [1, 1]]),
@@ -117,7 +116,7 @@ def test_a_long_outline_is_thinned_evenly_and_a_short_one_is_kept_whole():
             };
         })()"""
     )
-    assert shown["count"] == shown["limit"] == 24
+    assert shown["count"] == 24
     assert shown["first"] == [0, 0]
     assert shown["second"] == [20, 0]
     assert shown["short"] == [[0, 0], [1, 1]]

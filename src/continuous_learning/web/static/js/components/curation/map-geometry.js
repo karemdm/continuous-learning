@@ -4,10 +4,10 @@
  * @module components/curation/map-geometry
  */
 
-export const WORLD = 2.2;  // the box of the map plus a margin, in map units
+const WORLD = 2.2;  // the box of the map plus a margin, in map units
 export const MAX_ZOOM = 40;
 export const MIN_ZOOM = 0.5;
-export const LASSO_POINTS = 24;  // the most points a saved lasso keeps
+const LASSO_POINTS = 24;  // the most points a saved lasso keeps
 
 /**
  * Make the view of a map that shows everything.

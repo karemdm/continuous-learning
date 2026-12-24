@@ -18,7 +18,7 @@ import { decorateFinding } from "./curation-findings-view.js";
 import { viewImage } from "./curation-viewer.js";
 
 /** The sizes of the thumbnails (rem): S, M and L; L is the default. */
-export const GALLERY_SIZES = { s: 7, m: 10, l: 14 };
+const GALLERY_SIZES = { s: 7, m: 10, l: 14 };
 
 /** The texts of the size buttons: the letter shown and the name read. */
 const SIZE_TEXTS = {

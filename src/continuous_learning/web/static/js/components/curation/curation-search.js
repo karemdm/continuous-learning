@@ -11,7 +11,7 @@ import { t } from "../../shell/i18n.js";
 import { createTextSearch } from "../text-search.js";
 
 /** How many of the ranked images become the selection. */
-export const TOP_MATCHES = 20;
+const TOP_MATCHES = 20;
 
 /**
  * Create the search of the tab.
