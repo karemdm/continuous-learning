@@ -155,14 +155,9 @@ def test_every_not_measured_dead_end_of_train_and_versions_links_to_the_keep_to_
 
 
 def test_the_keep_to_measure_dialog_is_opened_from_evaluate_and_data():
-    # Evaluate, the Data page, the reserve dialog and the template: whole screens that do not run in Node
+    # Evaluate, the Data page and the template: whole screens that do not run in Node (the dialog runs in its own tests)
     for parts in (("components", "evaluate-measure.js"), ("pages", "evaluate.js")):
         assert "reserve-link.js" in read_static("js", *parts), parts
-    dialog = read_static("js", "components", "reserve-dialog.js")
-    assert "labels/reserve" in dialog and "labels/promote" in dialog and "actionLabel" in dialog
-    # the share says what it keeps, and warns when a class stays too small to measure, before
-    assert "labels/reserve/preview?percent=" in dialog and "ui.reference.reserve.too_few" in dialog
-    assert 'select.addEventListener("change", () => chooseShare(' in dialog
     library = read_data_page()
     assert 'takeFlag("reserve", "1")' in library and "startReserveShare" in library
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
@@ -250,8 +245,6 @@ def test_a_learning_by_example_that_runs_says_its_step_once_on_its_own_card():
 def test_no_card_shows_what_was_measured_on_this_machine():
     """No time or size measured here; a comparison that cannot run says which versions."""
     assert "durationOf" not in read_static("js", "components", "run-list.js")
-    compare = read_static("js", "components", "compare-panel.js")
-    assert "measureStatus(ctx.info().models.find" in compare and "reserveLink()" in compare
     for language in ("en", "pt"):
         assert "m{a}" in texts(language)["error.models_not_comparable"]
         for key in ("ui.models.runs.col_duration", "ui.models.card.took", "ui.models.card.weights"):

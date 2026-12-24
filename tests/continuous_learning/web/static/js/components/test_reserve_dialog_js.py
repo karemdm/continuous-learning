@@ -86,3 +86,71 @@ def test_the_dialog_offers_the_shares_and_a_typed_one_that_is_checked_before_any
         ["POST", "/api/projects/p1/types/classification/labels/reserve", {"percent": 30}]
     ]
     assert shown["done"] == [["i1", "i2"]]
+
+
+RESERVE_PAGE = """
+const region = document.createElement("div");
+region.setAttribute("id", "toasts");
+document.body.append(region);
+Element.prototype.close = function () { this.open = false; };
+const asked = [];
+let preview = { images: 5, per_class: { c1: 3, c2: 2 }, kept: { c1: 3, c2: 2 }, floor: 2 };
+globalThis.fetch = async (url, init) => {
+  const body = init?.body ? JSON.parse(init.body) : null;
+  asked.push([init?.method ?? "GET", String(url), body]);
+  const answer = String(url).includes("/preview") ? preview : { updated: body?.image_ids ?? ["i1"] };
+  return { ok: true, status: 200, headers: new Headers(), json: async () => answer };
+};
+const project = { id: "p1", type: "classification", classes: [{ id: "c1", name: "cat" }, { id: "c2", name: "dog" }] };
+const dialog = () => document.body.querySelector("dialog, .dialog") ?? document.body.lastElementChild;
+const confirm = () => dialog().querySelector(".dialog-foot").querySelector(".btn-primary").click();
+"""
+
+
+@needs_node
+def test_the_share_dialog_reads_what_each_share_keeps_and_warns_before_a_class_stays_too_small():
+    shown = dom_run(
+        ("components", "reserve-dialog.js"),
+        RESERVE_PAGE
+        + """
+        mod.startReserveShare({ project, onDone() {} });
+        await tick();
+        const note = () => dialog().querySelector("#reserve-preview").querySelectorAll("p").map((line) => line.textContent);
+        const enough = note();
+        preview = { images: 4, per_class: { c1: 3, c2: 1 }, kept: { c1: 3, c2: 1 }, floor: 2 };
+        const select = dialog().querySelector("#reserve-share");
+        select.value = "40";
+        select.dispatchEvent(new Event("change"));
+        await tick();
+        return { enough, short: note(), previews: asked.map((call) => call[1]).filter((url) => url.includes("/preview")) };
+        """,
+    )
+    assert shown["enough"][-1] == "ui.reference.reserve.enough"
+    assert shown["short"][-1] == "ui.reference.reserve.too_few"
+    base = "/api/projects/p1/types/classification/labels/reserve/preview?percent="
+    assert shown["previews"] == [base + "20", base + "40"]
+
+
+@needs_node
+def test_keeping_the_selected_images_sends_their_ids_and_the_toast_undoes_it():
+    shown = dom_run(
+        ("components", "reserve-dialog.js"),
+        RESERVE_PAGE
+        + """
+        const kept = [];
+        const images = [{ id: "i1", label: { class_id: "c1" } }, { id: "i2", label: { class_id: "c2" } }];
+        mod.startReserveSelected({ project, images, onDone: (ids) => kept.push(ids) });
+        confirm();
+        await tick();
+        await tick();
+        const action = [...document.querySelectorAll("button")].find((button) => button.textContent === "ui.reference.reserve.undo");
+        action.click();
+        await tick();
+        await tick();
+        return { posts: asked.filter(([method]) => method === "POST"), kept, undo: action !== undefined };
+        """,
+    )
+    root = "/api/projects/p1/types/classification/labels/"
+    assert [post[1] for post in shown["posts"]] == [root + "reserve", root + "promote"]
+    assert all(post[2] == {"image_ids": ["i1", "i2"]} for post in shown["posts"])
+    assert shown["kept"] == [["i1", "i2"], ["i1", "i2"]]
