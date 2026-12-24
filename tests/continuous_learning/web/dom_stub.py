@@ -3,8 +3,9 @@
 ``dom_run`` runs a script as ``node_run`` does, with ``document``, ``localStorage``, ``matchMedia``,
 ``requestAnimationFrame`` and ``fakeClock()`` (timers that run only when the test advances them) defined
 first. The elements keep their tag, classes, attributes, data, style, children, text and listeners;
-``querySelector`` understands tags, ``.class``, ``#id`` and ``[attr]`` or ``[attr="value"]`` joined in one
-compound, and several compounds split by spaces or commas.
+``querySelector`` understands tags, ``.class``, ``#id`` and ``[attr]`` or ``[attr="value"]`` (also with
+``^=``, ``$=``, ``*=``, ``~=``, ``|=``) joined in one compound, and several compounds split by spaces or
+commas.
 """
 
 import json
@@ -194,8 +195,17 @@ class StubElement extends StubNode {
       if (part.startsWith("#")) return this.getAttribute("id") === part.slice(1);
       if (part.startsWith(":")) return part === ":checked" ? this.checked : true;
       if (part.startsWith("[")) {
-        const [, name, value] = part.match(/^\[([\w-]+)(?:[~|^$*]?="?([^"\]]*)"?)?\]$/);
-        return value === undefined ? this.hasAttribute(name) : this.getAttribute(name) === value;
+        const [, name, op = "", value] = part.match(/^\[([\w-]+)(?:([~|^$*]?)=["']?([^"'\]]*)["']?)?\]$/);
+        const have = this.getAttribute(name);
+        if (value === undefined || have === null) return value === undefined && have !== null;
+        const test = {
+          "^": () => have.startsWith(value),
+          $: () => have.endsWith(value),
+          "*": () => have.includes(value),
+          "~": () => have.split(/\s+/).includes(value),
+          "|": () => have === value || have.startsWith(`${value}-`),
+        };
+        return (test[op] ?? (() => have === value))();
       }
       return this.localName === part.toLowerCase();
     });
@@ -297,6 +307,12 @@ globalThis.requestAnimationFrame = (fn) => realSetTimeout(() => fn(Date.now()), 
 globalThis.cancelAnimationFrame = (id) => realClearTimeout(id);
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+globalThis.getComputedStyle = (node) => new Proxy(node.style, {  // the inline style; "" for what is not set
+  get: (style, key) => {
+    if (!(key in style)) return "";
+    return typeof style[key] === "function" ? style[key].bind(style) : style[key];
+  },
+});
 globalThis.MutationObserver = class { observe() {} disconnect() {} takeRecords() { return []; } };
 globalThis.Image = class extends StubElement { constructor() { super("img"); } };
 const windowEvents = new StubNode();  // the listeners of window (resize, hashchange, keydown, ...)

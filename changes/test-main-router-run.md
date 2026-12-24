@@ -1,0 +1,1 @@
+- Internal: the router tests boot the application on an address and check the page, the title and the retry instead of reading its source.
