@@ -7,11 +7,12 @@ import { api, errorText } from "../../shell/api.js";
 import { sectionHref } from "../../shell/current-project.js";
 import { takeRequestedReview } from "../../shell/image-filter.js";
 import { readSetting } from "../../shell/store.js";
-import { noWorkKey, readOpening, reopenScope, showLabelError } from "../label/label-scope.js";
+import { showNoWork } from "../label/label-empty.js";
+import { readOpening, reopenScope, showLabelError } from "../label/label-scope.js";
 import { readScope } from "../label/label-screen.js";
 import { placeFromRoute } from "../label/label-place.js";
 import { askedFilter, segmentFilter } from "../review/review-scope.js";
-import { reviewOf, showEmpty } from "./box-data.js";
+import { reviewOf } from "./box-data.js";
 import { AUTO_KEY, startSegment } from "./box-state.js";
 
 /**
@@ -56,16 +57,7 @@ export async function openScope(s) {
   if (s.signal.aborted) {
     return false;
   }
-  if (s.classes.length === 0) {
-    const bare = s.summary.total_images === 0;  // no classes and no images: both steps at once
-    showEmpty(s, bare ? "ui.label.nothing_yet" : "ui.label.no_classes", "ui.label.go_project", sectionHref("settings", null, null, { focus: "classes" }));
-    return false;
-  }
-  if (s.summary.total_images === 0) {
-    showEmpty(s, noWorkKey(s.summary), "ui.label.go_data", sectionHref("data"));
-    return false;
-  }
-  return true;
+  return !showNoWork(s.root, s.signal, s.summary, s.classes);
 }
 
 /**

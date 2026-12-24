@@ -571,6 +571,18 @@ def test_add_prompt_prepares_an_image_that_is_idle_or_failed():
 
 
 @needs_node
+def test_add_prompt_adds_nothing_while_the_network_is_not_installed():
+    found = run("""
+    const s = ready(await build());
+    s.status = "missing";
+    mod.addPrompt(s, { point: [0.1, 0.2], positive: true });
+    mod.addPrompt(s, { box: [0, 0, 0.5, 0.5] });
+    return [s.points.length, s.box, s.markers.children.length, log.decodes.length];
+    """)
+    assert found == [0, None, 0, 0]
+
+
+@needs_node
 def test_a_missing_component_is_named_with_its_install_button_and_no_try_again():
     found = run("""
     const answer = (body) => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => body });

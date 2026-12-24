@@ -3,8 +3,7 @@
  * @module components/boxes/box-paint
  */
 
-import { canRetry, errorText } from "../../shell/api.js";
-import { sectionHref, setCurrentProject } from "../../shell/current-project.js";
+import { sectionHref } from "../../shell/current-project.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber, formatZoom } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
@@ -13,6 +12,7 @@ import { paintIssuesFilter } from "../geometry-filter.js";
 import { paintGeometry } from "../geometry-strip.js";
 import { paintCheck } from "../label/label-check.js";
 import { paintGoto } from "../label/label-goto.js";
+import { saveErrorNodes } from "../label/label-save-error.js";
 import { positionText, queueTitle } from "../label/label-queue.js";
 import { canFinishJob, createScopeStrip, finishJob } from "../label/label-scope.js";
 import { saved } from "./box-marks.js";
@@ -80,15 +80,8 @@ export function paintSave(s, state, error) {
   holder.dataset.state = state;
   if (state === "error") {
     holder.hidden = false;  // a failed write shows even before an image is on screen
-    const text = error?.status === 0 ? t("ui.label.save.offline") : t("ui.label.save.failed", { reason: error ? errorText(error) : "" });
-    const gone = error?.code === "project_not_found";
-    const action = canRetry(error)
-      ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.retry"), onclick: () => s.retryLast?.() })
-      : gone
-        ? el("a", { class: "btn btn-secondary", href: "#/projects", text: t("ui.nav.go_projects"), onclick: () => setCurrentProject(null) })
-        : null;
     s.retryLast = () => s.session.flush();
-    holder.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text }), ...(action ? [action] : []));
+    holder.replaceChildren(...saveErrorNodes(error, () => s.retryLast?.()));
     s.draw?.save.replaceChildren(icon("warning"));  // Draw mode has room for the sign only; its top bar is not hidden from the live strip
     s.draw?.save.setAttribute("data-state", "error");
     return;

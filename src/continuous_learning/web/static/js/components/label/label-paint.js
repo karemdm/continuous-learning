@@ -3,16 +3,15 @@
  * @module components/label/label-paint
  */
 
-import { canRetry, errorText } from "../../shell/api.js";
-import { sectionHref, setCurrentProject } from "../../shell/current-project.js";
+import { sectionHref } from "../../shell/current-project.js";
 import { el } from "../../shell/dom.js";
 import { formatDate, formatNumber, formatZoom } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { keepClassesInRoute, withClassIds } from "../../shell/image-filter.js";
 import { ANOMALY } from "../../shell/types.js";
-import { showLabelEmpty } from "./label-empty.js";
 import { paintGoto } from "./label-goto.js";
+import { saveErrorNodes } from "./label-save-error.js";
 import { positionText, queueTitle } from "./label-queue.js";
 import { historyLines } from "./label-history.js";
 import { canFinishJob, createScopeStrip, finishJob } from "./label-scope.js";
@@ -58,14 +57,7 @@ export function paintSave(s, state, error) {
   box.dataset.state = state;
   if (state === "error") {
     box.hidden = false;  // a failed write shows even before an image is on screen
-    const text = error?.status === 0 ? t("ui.label.save.offline") : t("ui.label.save.failed", { reason: error ? errorText(error) : "" });
-    const gone = error?.code === "project_not_found";
-    const action = canRetry(error)
-      ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.retry"), onclick: () => s.retryLast?.() })
-      : gone
-        ? el("a", { class: "btn btn-secondary", href: "#/projects", text: t("ui.nav.go_projects"), onclick: () => setCurrentProject(null) })
-        : null;
-    box.replaceChildren(el("span", { class: "save-icon", "aria-hidden": "true" }, icon("warning")), el("span", { text }), ...(action ? [action] : []));
+    box.replaceChildren(...saveErrorNodes(error, () => s.retryLast?.()));
   } else {
     s.retryLast = null;
     if (state !== "saved") {
@@ -373,17 +365,6 @@ function answerButtons(s, guessed) {
     other ? null : pick,
     ...rejecting,
   );
-}
-
-/**
- * Show a sentence and a link instead of the screen (no classes yet, no images yet).
- * @param {Object} s - the state of the editor.
- * @param {string} textKey - the text.
- * @param {string} linkKey - the text of the link.
- * @param {string} href - where the link goes.
- */
-export function showEmpty(s, textKey, linkKey, href) {
-  showLabelEmpty(s.root, s.signal, textKey, linkKey, href);
 }
 
 /**

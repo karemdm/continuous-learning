@@ -288,11 +288,14 @@ export function discard(s) {
 }
 
 /**
- * Add a prompt and decode again.
+ * Add a prompt and decode again (none while the network is not installed: the strip says so and offers Install).
  * @param {Object} s - the state of the editor.
  * @param {Object} change - `{point, positive}` or `{box}`.
  */
 export function addPrompt(s, change) {
+  if (s.status === "missing") {
+    return;
+  }
   if (change.box) {
     s.box = change.box;
   } else {

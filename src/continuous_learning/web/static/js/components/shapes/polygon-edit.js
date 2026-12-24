@@ -25,7 +25,7 @@ import {
   withRings,
 } from "./polygon-geometry.js";
 import { polygonClick } from "./polygon-helpers.js";
-import { coarse, reach, say, scale, selectedIds, selectedPolygon, visible } from "./polygon-query.js";
+import { coarse, reach, say, scale, selectedIds, selectedPolygon, unsay, visible } from "./polygon-query.js";
 import { drawDraft, drawHandles, paintHud, render, showSnap } from "./polygon-view.js";
 
 /**
@@ -162,6 +162,7 @@ export function removeLastPoint(s) {
     return false;
   }
   s.draft.points.pop();
+  unsay(s);
   if (s.draft.points.length === 0) {
     s.draft = null;
   }
@@ -199,6 +200,7 @@ export function tap(s, point, event) {
     s.draft = { points: [], cursor: null };
     s.edgeHover = null;
   }
+  unsay(s);
   s.draft.points.push(place(s, point, event.ctrlKey || event.metaKey));
   s.draft.cursor = s.draft.points[s.draft.points.length - 1];
   drawHandles(s);
