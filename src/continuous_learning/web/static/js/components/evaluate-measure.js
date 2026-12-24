@@ -12,6 +12,7 @@ import { t } from "../shell/i18n.js";
 import { cellText, confusionRows, measureN, measureStatus, noMeasureText, rangeText, suggestionsLine, usesWilson } from "../shell/measure.js";
 import { classChip, classOf, classSwatch } from "./class-chip.js";
 import { drawAnomalyMeasure } from "./evaluate-anomaly.js";
+import { glossNote } from "./evaluate-gloss.js";
 import { drawMultiMeasure } from "./evaluate-multi.js";
 import { reserveLink } from "./reserve-link.js";
 import { hiddenHead } from "./table-head.js";
@@ -222,5 +223,5 @@ export function drawMeasure(card, classes, view, redraw) {
   const kept = likely && likely.n === 0 ? t("ui.evaluate.measure.no_likely", { dont: formatNumber(measure.dont_know?.n ?? 0) }) : sentence ? t(sentence.key, sentence.params) : "";
   // the counts of the images kept to measure, and apart the suggestions counted as Runs and Versions count them
   const levels = [likely ? kept : "", card.suggested ? suggestionsLine(card.suggested) : ""].filter(Boolean).map((text) => el("p", { class: "muted", text }));
-  return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, tile(t("ui.evaluate.macro"), "macro_f1"), tile(t("ui.evaluate.accuracy"), "accuracy"), tile(t("ui.evaluate.balanced"), "balanced_accuracy")), el("p", { class: "muted", text: t("ui.evaluate.gloss.metrics") }), ...levels, intervalHow(measure), similarNote(measure), el("h3", { text: t("ui.evaluate.perclass.title") }), el("p", { class: "muted", text: t("ui.evaluate.gloss.recall") }), drawPerClass(measure, classes), el("h3", { text: t("ui.evaluate.matrix.title") }), drawConfusion(measure.confusion, classes, view, redraw));
+  return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, tile(t("ui.evaluate.macro"), "macro_f1"), tile(t("ui.evaluate.accuracy"), "accuracy"), tile(t("ui.evaluate.balanced"), "balanced_accuracy")), ...levels, glossNote("ui.evaluate.gloss.metrics", intervalHow(measure)), similarNote(measure), el("h3", { text: t("ui.evaluate.perclass.title") }), el("p", { class: "muted", text: t("ui.evaluate.gloss.recall") }), drawPerClass(measure, classes), el("h3", { text: t("ui.evaluate.matrix.title") }), drawConfusion(measure.confusion, classes, view, redraw));
 }

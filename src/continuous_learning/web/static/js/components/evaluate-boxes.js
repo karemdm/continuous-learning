@@ -14,6 +14,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { leftOutText, measureStatus, noMeasureText } from "../shell/measure.js";
 import { classChip, classOf } from "./class-chip.js";
+import { glossNote } from "./evaluate-gloss.js";
 import { intervalHow } from "./evaluate-measure.js";
 import { similarNote } from "./version-card.js";
 
@@ -235,8 +236,7 @@ export function drawBoxMeasure(card, classes, { reference, dataHref, onErrors = 
   const changed = left ? el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t("ui.evaluate.box.changed", { n: formatNumber(left.made), m: formatNumber(left.left) }) }), el("span", { class: "badge", text: t("ui.evaluate.box.as_measured") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null) : null;
   const stale = (measure.leave_out_difficult ?? false) === leaveOut ? null : el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t(leaveOut ? "ui.evaluate.options.stale_on" : "ui.evaluate.options.stale_off") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null);
   const tiles = drawTiles(measure, classes, dataHref);
-  const gloss = el("p", { class: "muted", text: t("ui.evaluate.box.gloss") });
-  const threshold = shortClass(measure) ? null : el("p", { class: "muted", text: t("ui.evaluate.box.threshold_note") });
+  const gloss = glossNote("ui.evaluate.box.gloss", ...(shortClass(measure) ? [] : ["ui.evaluate.box.threshold_note"]));
   const body = el("div", { class: "box-classes" }, el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawBoxClasses(measure, classes, onErrors, Array.isArray(card.classes) ? card.classes : null)), drawCurve(measure));
-  return el("div", { class: "eval-measure" }, drawSource(measure), changed, stale, similarNote(measure), tiles, gloss, threshold, body);
+  return el("div", { class: "eval-measure" }, drawSource(measure), changed, stale, similarNote(measure), tiles, gloss, body);
 }

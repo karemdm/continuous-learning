@@ -17,6 +17,7 @@ import { isUnscored, leftOutText, measureStatus, noMeasureText } from "../shell/
 import { DETECTION } from "../shell/types.js";
 import { boxRange, completeWord, referenceLeft } from "./evaluate-boxes.js";
 import { classChip, classOf } from "./class-chip.js";
+import { glossNote } from "./evaluate-gloss.js";
 import { intervalHow } from "./evaluate-measure.js";
 import { similarNote } from "./version-card.js";
 
@@ -355,5 +356,5 @@ export function drawMaskMeasure(card, classes, { base, dataHref, reference = nul
   const left = referenceLeft(measure, reference);
   const changed = left ? el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t("ui.evaluate.box.changed", { n: formatNumber(left.made), m: formatNumber(left.left) }) }), el("span", { class: "badge", text: t("ui.evaluate.box.as_measured") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null) : null;
   const stale = (measure.leave_out_difficult ?? false) === leaveOut ? null : el("div", { class: "notice notice-info", role: "status" }, el("p", { text: t(leaveOut ? "ui.evaluate.options.stale_on_shapes" : "ui.evaluate.options.stale_off_shapes") }), onMeasure ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_again"), onclick: onMeasure }) : null);
-  return el("div", { class: "eval-measure" }, chips, derived, changed, stale, help, similarNote(measure), drawTiles(measure), el("p", { class: "muted", text: t(isRegions(measure) ? "ui.evaluate.region.gloss" : "ui.evaluate.mask.gloss") }), el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawClasses(measure, classes)), drawWorst({ base, number: card.number, regions: isRegions(measure) }));
+  return el("div", { class: "eval-measure" }, chips, derived, changed, stale, help, similarNote(measure), drawTiles(measure), glossNote(isRegions(measure) ? "ui.evaluate.region.gloss" : "ui.evaluate.mask.gloss"), el("div", { class: "box-classes-table" }, el("h3", { text: t("ui.evaluate.box.classes_title") }), drawClasses(measure, classes)), drawWorst({ base, number: card.number, regions: isRegions(measure) }));
 }

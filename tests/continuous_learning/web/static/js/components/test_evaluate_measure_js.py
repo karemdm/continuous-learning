@@ -182,7 +182,7 @@ def test_the_likely_counts_of_the_measure_and_the_suggestions_are_two_sentences(
         return drawn.querySelectorAll("p.muted").map((p) => p.textContent);
         """,
     )
-    assert shown[1:3] == ["ui.evaluate.measure.no_likely", "ui.models.runs.levels"]
+    assert shown[:2] == ["ui.evaluate.measure.no_likely", "ui.models.runs.levels"]
 
 
 @needs_node

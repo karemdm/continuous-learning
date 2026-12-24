@@ -2286,6 +2286,7 @@
   "ui.evaluate.f_score": "F1",
   "ui.evaluate.gloss.metrics": "macro-F1: a score from 0 to 1 that gives every class the same weight. Accuracy: the share of images the model got right. Balanced accuracy: the average hit rate of each class. n: the number of images measured.",
   "ui.evaluate.gloss.recall": "Recall: of the images of a class, the share the model got right. Precision: of the images the model gave a class, the share that are of it. F1 joins the two.",
+  "ui.evaluate.gloss.title": "What the numbers mean",
   "ui.evaluate.class": "Class",
   "ui.evaluate.images": "Images",
   "ui.evaluate.model": "Version",
