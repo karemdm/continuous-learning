@@ -68,6 +68,8 @@ class MlEnvOut(BaseModel):
     ``CONTINUOUS_LEARNING_ML_PYTHON``; the application informs and never removes anything from it) or
     ``server`` (the Python of the server). ``can_install`` tells whether the application can add packages to
     it (a venv with pip). ``components`` describes every extra the application can install, installed or not.
+    ``pending`` lists the extras of the managed environment that a canceled or failed rebuild did not install
+    again: the next rebuild installs them.
     """
 
     kind: str
@@ -75,6 +77,7 @@ class MlEnvOut(BaseModel):
     can_install: bool
     extras: list[ExtraOut]
     components: list[ComponentOut] = []
+    pending: list[str] = []
 
 
 class EnvsOut(BaseModel):
@@ -189,7 +192,8 @@ def list_envs(request: Request, devices: DevicesDep, families: FamiliesDep) -> E
     probe = devices.get()
     kind = env_kind(devices.python, settings.ml_python, root)
     users = families_by_extra(families)
-    recorded = read_state(env_dir(root)).extras if kind == MANAGED else ()
+    state = read_state(env_dir(root)) if kind == MANAGED else None
+    recorded = state.extras if state else ()
     extras = sorted({*recorded, *found_extras(users, probe)})
     removable = removable_extras(settings.ml_python, root, devices.python)
     return EnvsOut(
@@ -198,6 +202,7 @@ def list_envs(request: Request, devices: DevicesDep, families: FamiliesDep) -> E
             python=probe.python_version,
             can_install=can_receive_packages(devices.python),
             extras=extras_out(extras, users, recorded, removable),
+            pending=list(state.pending) if state else [],
             components=[
                 ComponentOut(id=extra, licences=extra_licences(extra), source=EXTRA_SOURCES.get(extra, ""))
                 for extra in sorted(EXTRA_REQUIREMENTS)

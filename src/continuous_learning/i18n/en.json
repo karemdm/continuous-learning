@@ -1810,6 +1810,7 @@
   "ui.components.env.note.server_filled": "This environment already has components added outside the app: new ones are installed here too, and none can be removed here.",
   "ui.components.env.kept": "Labels, versions and images are not deleted.",
   "ui.components.env.again": "You can install the components again later, on this page.",
+  "ui.components.env.pending": "A rebuild that was canceled left out {names}: the next rebuild installs them again.",
   "ui.components.env.cancelled": "The change was canceled.",
   "ui.components.env.rebuild.button": "Rebuild",
   "ui.components.env.rebuild.title": "Rebuild the environment?",

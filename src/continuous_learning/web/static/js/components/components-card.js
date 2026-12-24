@@ -264,6 +264,9 @@ function envBlock(env, { reload, signal, onBusy = () => undefined }) {
       el("dd", { text: env.python || t("ui.components.env.unknown") }),
     ),
     managed ? null : el("p", { class: "muted", "data-env-note": "", text: t(envNoteKey(env)) }),
+    (env.pending ?? []).length === 0
+      ? null
+      : el("p", { class: "muted", "data-env-pending": "", text: t("ui.components.env.pending", { names: formatList(env.pending.map(componentName)) }) }),
     el("div", { class: "env-status" }, status, s.cancel),
   );
 }

@@ -134,6 +134,22 @@ def test_an_environment_that_runs_with_the_app_gives_its_own_reason_for_no_remov
 
 
 @needs_node
+def test_a_managed_environment_names_the_components_a_canceled_rebuild_left_out():
+    script = (
+        SETUP
+        + """
+    ml = { kind: "managed", python: "3", extras: [], pending: ["ml"] };
+    const { env } = await load();
+    const note = env.querySelector("[data-env-pending]");
+    ml = { kind: "managed", python: "3", extras: [], pending: [] };
+    const none = await load();
+    return [note.textContent, none.env.querySelector("[data-env-pending]")];
+    """
+    )
+    assert dom_run(MODULE, script) == ["ui.components.env.pending", None]
+
+
+@needs_node
 def test_each_component_row_names_the_families_that_use_it_sorted_by_name_and_unknown_extras_show_their_id():
     script = (
         SETUP

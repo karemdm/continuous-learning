@@ -1810,6 +1810,7 @@
   "ui.components.env.note.server_filled": "Este ambiente já tem componentes adicionados fora do app: os novos também são instalados aqui, e nenhum pode ser removido aqui.",
   "ui.components.env.kept": "Rótulos, versões e imagens não são apagados.",
   "ui.components.env.again": "Você pode instalar os componentes de novo depois, nesta página.",
+  "ui.components.env.pending": "Uma reconstrução cancelada deixou {names} de fora: a próxima reconstrução os instala de novo.",
   "ui.components.env.cancelled": "A mudança foi cancelada.",
   "ui.components.env.rebuild.button": "Reconstruir",
   "ui.components.env.rebuild.title": "Reconstruir o ambiente?",
