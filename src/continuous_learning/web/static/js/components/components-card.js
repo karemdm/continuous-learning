@@ -7,7 +7,7 @@
  */
 
 import { ApiError, api, codeText, errorText } from "../shell/api.js";
-import { openDialog } from "../shell/dialog.js";
+import { askDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { localized } from "../shell/families.js";
 import { formatList } from "../shell/format.js";
@@ -93,48 +93,16 @@ function envDialogBody(action) {
 }
 
 /**
- * Agree to the change: the dialog closes after this answer.
- * @param {{answered: boolean}} s - the answer so far.
- * @param {Function} resolve - settles the question.
- */
-function acceptEnvChange(s, resolve) {
-  s.answered = true;
-  resolve(true);
-}
-
-/**
- * Settle the question as refused when the dialog closes without the agreement.
- * @param {{answered: boolean}} s - the answer so far.
- * @param {Function} resolve - settles the question.
- */
-function closeEnvDialog(s, resolve) {
-  if (!s.answered) {
-    resolve(false);
-  }
-}
-
-/**
- * Open the question about the environment.
- * @param {string} action - `rebuild` or `delete`.
- * @param {Function} resolve - settles the question with true when the person agreed.
- */
-function openEnvDialog(action, resolve) {
-  const s = { answered: false };
-  openDialog({
-    title: t(`ui.components.env.${action}.title`),
-    body: envDialogBody(action),
-    actions: [{ label: t(`ui.components.env.${action}.accept`), kind: "danger", onClick: () => acceptEnvChange(s, resolve) }],
-    onClose: () => closeEnvDialog(s, resolve),
-  });
-}
-
-/**
  * Ask before rebuilding or deleting the environment, saying what stops working.
  * @param {string} action - `rebuild` or `delete`.
  * @returns {Promise<boolean>} true when the person agreed.
  */
 function askEnvChange(action) {
-  return new Promise((resolve) => openEnvDialog(action, resolve));
+  return askDialog({
+    title: t(`ui.components.env.${action}.title`),
+    body: envDialogBody(action),
+    action: { label: t(`ui.components.env.${action}.accept`), kind: "danger" },
+  });
 }
 
 /**

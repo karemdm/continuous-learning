@@ -13,7 +13,7 @@
  */
 
 import { api, codeText } from "../shell/api.js";
-import { openDialog } from "../shell/dialog.js";
+import { askDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { extraName, licenceName, localized } from "../shell/families.js";
 import { formatList } from "../shell/format.js";
@@ -72,16 +72,15 @@ function installWords(family, component) {
 }
 
 /**
- * Open the consent dialog of an installation.
+ * Ask whether the additional components may be installed (the package names stay in the details).
  * @param {Object} family - a family of the catalogue (`needs_extra`).
- * @param {boolean} makeEnv - the application makes its own ML environment first; the consent says so.
- * @param {Function} resolve - called with true when the person agreed, false when the dialog closed without it.
+ * @param {boolean} [makeEnv=false] - the application makes its own ML environment first; the consent says so.
  * @param {Object|null} [component=null] - `{name, licences, families}` when the install starts from a component row.
+ * @returns {Promise<boolean>} true when the person agreed.
  */
-function openInstallDialog(family, makeEnv, resolve, component = null) {
-  const s = { answered: false };
+function askInstall(family, makeEnv = false, component = null) {
   const words = installWords(family, component);
-  openDialog({
+  return askDialog({
     title: words.title,
     body: el(
       "div",
@@ -96,42 +95,8 @@ function openInstallDialog(family, makeEnv, resolve, component = null) {
       ),
       el("details", { class: "muted" }, el("summary", { text: t("ui.models.install.details") }), el("p", { text: t("ui.models.install.details_body", { missing: formatList(family.missing), extra: family.extra }) })),
     ),
-    actions: [{ label: t("ui.models.install.accept"), kind: "primary", onClick: () => agreeInstall(s, resolve) }],
-    onClose: () => closeAsking(s, resolve, false),
+    action: { label: t("ui.models.install.accept"), kind: "primary" },
   });
-}
-
-/**
- * Record that the person agreed to the installation.
- * @param {{answered: boolean}} s - the state of the dialog.
- * @param {Function} resolve - the answer of the dialog.
- */
-function agreeInstall(s, resolve) {
-  s.answered = true;
-  resolve(true);
-}
-
-/**
- * Give the answer of a dialog that closed without one.
- * @param {{answered: boolean}} s - the state of the dialog.
- * @param {Function} resolve - the answer of the dialog.
- * @param {*} none - the answer meaning "no".
- */
-function closeAsking(s, resolve, none) {
-  if (!s.answered) {
-    resolve(none);
-  }
-}
-
-/**
- * Ask whether the additional components may be installed (the package names stay in the details).
- * @param {Object} family - a family of the catalogue (`needs_extra`).
- * @param {boolean} [makeEnv=false] - the application makes its own ML environment first; the consent says so.
- * @param {Object|null} [component=null] - `{name, licences, families}` when the install starts from a component row.
- * @returns {Promise<boolean>} true when the person agreed.
- */
-function askInstall(family, makeEnv = false, component = null) {
-  return new Promise((resolve) => openInstallDialog(family, makeEnv, resolve, component));
 }
 
 /**
@@ -286,33 +251,32 @@ export function createInstallBox({ family, onInstalled, signal = new AbortContro
 
 /**
  * Take the answer of the Remove button: the current versions must be accepted first when there are any.
- * @param {Object} s - the state of the dialog: `{answered, current, help}`.
- * @param {Function} resolve - the answer of the dialog.
- * @returns {boolean} true when the dialog may close.
+ * @param {{current: HTMLInputElement|null, help: HTMLElement}} s - the box of the current versions and its help.
+ * @returns {{force: boolean}|false} the answer (`force` when the current versions were accepted too), or false
+ *   while their box is not ticked.
  */
-function agreeRemove(s, resolve) {
+function agreeRemove(s) {
   if (s.current && !s.current.checked) {
     s.help.textContent = t("ui.models.remove.current_needed");
     s.current.focus();
     return false;
   }
-  s.answered = true;
-  resolve({ force: s.current !== null });
-  return true;
+  return { force: s.current !== null };
 }
 
 /**
- * Open the confirmation dialog of a removal.
- * @param {{name: string, extra: string, families: Array<Object>, component: boolean}} s - see `askRemove`.
- * @param {Object} impact - the versions that use the extra.
- * @param {Function} resolve - called with the answer, or null when the dialog closed without one.
+ * Ask whether an extra may be removed, saying what stops working and what is kept.
+ * @param {{name: string, extra: string, families: Array<Object>, component: boolean}} s - the remover: what the
+ *   person sees (a family, or the name of the component), the extra (shown in the details only), the catalogue (the
+ *   families that share the extra are named) and whether the removal starts from a component (its own wording).
+ * @param {{versions: number, current: number, projects: Array<string>}} impact - the versions that use the extra.
+ * @returns {Promise<{force: boolean}|null>} the answer (`force` when the current versions were accepted too), or null.
  */
-function openRemoveDialog({ name, extra, families, component }, impact, resolve) {
+function askRemove({ name, extra, families, component }, impact) {
   const users = families.filter((item) => item.extra === extra).map((item) => localized(item.name));
   const current = impact.current > 0 ? el("input", { type: "checkbox", id: "remove-current", "aria-describedby": "remove-current-help" }) : null;
   const help = el("p", { class: "muted", id: "remove-current-help", role: "status" });
-  const s = { answered: false, current, help };
-  openDialog({
+  return askDialog({
     title: t("ui.models.remove.title", { name }),
     body: el(
       "div",
@@ -331,21 +295,10 @@ function openRemoveDialog({ name, extra, families, component }, impact, resolve)
       current ? el("label", { class: "check", for: "remove-current" }, current, el("span", { text: t("ui.models.remove.current", { count: impact.current }) })) : null,
       current ? help : null,
     ),
-    actions: [{ label: t("ui.models.remove.accept"), kind: "danger", onClick: () => agreeRemove(s, resolve) }],
-    onClose: () => closeAsking(s, resolve, null),
+    action: { label: t("ui.models.remove.accept"), kind: "danger" },
+    answer: () => agreeRemove({ current, help }),
+    none: null,
   });
-}
-
-/**
- * Ask whether an extra may be removed, saying what stops working and what is kept.
- * @param {{name: string, extra: string, families: Array<Object>, component: boolean}} s - the remover: what the
- *   person sees (a family, or the name of the component), the extra (shown in the details only), the catalogue (the
- *   families that share the extra are named) and whether the removal starts from a component (its own wording).
- * @param {{versions: number, current: number, projects: Array<string>}} impact - the versions that use the extra.
- * @returns {Promise<{force: boolean}|null>} the answer (`force` when the current versions were accepted too), or null.
- */
-function askRemove(s, impact) {
-  return new Promise((resolve) => openRemoveDialog(s, impact, resolve));
 }
 
 /**

@@ -8,7 +8,7 @@
  */
 
 import { ApiError, api, codeText, errorText, report } from "../shell/api.js";
-import { closeOpenDialog, openDialog } from "../shell/dialog.js";
+import { askDialog, closeOpenDialog, openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
@@ -44,25 +44,6 @@ function followJob(job, signal, onUpdate = () => undefined) {
 }
 
 /**
- * Record that the person confirmed making a version current.
- * @param {{answered: boolean, resolve: Function}} state - the question: whether it was answered, and how to answer it.
- */
-function confirmCurrent(state) {
-  state.answered = true;
-  state.resolve(true);
-}
-
-/**
- * Answer "no" when the dialog closed without a confirmation.
- * @param {{answered: boolean, resolve: Function}} state - the question (see `confirmCurrent`).
- */
-function closeCurrent(state) {
-  if (!state.answered) {
-    state.resolve(false);
-  }
-}
-
-/**
  * Ask whether a version becomes the current one, and say what that does.
  * @param {Object} options - what to show.
  * @param {number} options.number - the version.
@@ -71,14 +52,18 @@ function closeCurrent(state) {
  * @returns {Promise<boolean>} true when the person confirmed.
  */
 export function confirmMakeCurrent({ number, current, answers }) {
-  return new Promise((resolve) => {
-    const state = { answered: false, resolve };
-    openDialog({
-      title: t("ui.models.current.title", { model: number }),
-      body: el("div", { class: "form" }, el("p", { text: t("ui.models.current.body", { model: number }) }), el("ul", { class: "learn-consent-facts" }, el("li", { text: current === null ? t("ui.models.current.from_none") : t("ui.models.current.from", { model: current }) }), el("li", { text: answers ? t("ui.models.current.writes") : t("ui.models.current.writes_none") }), el("li", { text: t("ui.models.current.labels") }))),
-      actions: [{ label: t("ui.models.current.confirm", { model: number }), kind: "primary", onClick: () => confirmCurrent(state) }],
-      onClose: () => closeCurrent(state),
-    });
+  const from = current === null ? t("ui.models.current.from_none") : t("ui.models.current.from", { model: current });
+  const facts = el(
+    "ul",
+    { class: "learn-consent-facts" },
+    el("li", { text: from }),
+    el("li", { text: answers ? t("ui.models.current.writes") : t("ui.models.current.writes_none") }),
+    el("li", { text: t("ui.models.current.labels") }),
+  );
+  return askDialog({
+    title: t("ui.models.current.title", { model: number }),
+    body: el("div", { class: "form" }, el("p", { text: t("ui.models.current.body", { model: number }) }), facts),
+    action: { label: t("ui.models.current.confirm", { model: number }), kind: "primary" },
   });
 }
 

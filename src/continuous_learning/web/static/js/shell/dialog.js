@@ -191,3 +191,35 @@ export function openDialog({ title, body, actions = [], initialFocus, onClose, c
   active = { element: dialog, close };
   return active;
 }
+
+/**
+ * Keep the answer of the action of a question (see `askDialog`).
+ * @param {{answer: *}} state - the question: the answer so far.
+ * @param {Function} answer - gives the answer; `false` means there is none yet.
+ * @returns {false|undefined} false keeps the dialog open.
+ */
+function takeAnswer(state, answer) {
+  const value = answer();
+  if (value === false) {
+    return false;
+  }
+  state.answer = value;
+  return undefined;
+}
+
+/**
+ * Ask a question in a dialog with one action, and give the answer once the dialog has closed.
+ * @param {Object} options - `title`, `body` and `initialFocus` as in `openDialog`, and:
+ * @param {{label: string, kind?: string}} options.action - the button that answers.
+ * @param {Function} [options.answer] - gives the answer when the button is pressed (true by default); `false` keeps
+ *   the dialog open (a box still to tick, for example).
+ * @param {*} [options.none=false] - the answer when the dialog closes without the button.
+ * @returns {Promise<*>} the answer.
+ */
+export function askDialog({ action, answer = () => true, none = false, ...options }) {
+  const state = { answer: none };
+  return new Promise((resolve) => {
+    const actions = [{ ...action, onClick: () => takeAnswer(state, answer) }];
+    openDialog({ ...options, actions, onClose: () => resolve(state.answer) });
+  });
+}
