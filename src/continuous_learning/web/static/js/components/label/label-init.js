@@ -187,7 +187,7 @@ export function buildFilters(s) {
     classes: s.classes,
     kinds: false,
     after: queueTagFilter(s, s.queueScope),
-    onChange: (...args) => buildFiltersOnChange(s, ...args),
+    onChange: (...args) => filterChosen(s, ...args),
   });
   s.filters.set(s.filter);
   q(s, "#label-filters").append(s.filters.element);
@@ -198,7 +198,7 @@ export function buildFilters(s) {
     onShow: (...args) => showNewer(s, ...args),
     onClear: (count) => clearOrphans(s.base, count, () => showNewer(s, null)),
     onBatch: () => openBatch(s),
-    onEverything: () => buildFiltersOnEverything(s),
+    onEverything: () => showEverything(s),
   });
   s.reviewFilter.set({ segment: reviewSegment(s.filter), level: s.filter.level ?? null, includeReference: s.includeHeld, order: s.order });
   s.reviewFilter.setCounts(s.review, s.loadedModel);
@@ -209,11 +209,11 @@ export function buildFilters(s) {
 }
 
 /**
- * The `onChange` callback of `buildFilters`.
+ * Another filter was chosen: keep its classes in the address and read the list and the counts again.
  * @param {Object} s - the state of the screen.
  * @param {Object} next - the filter chosen.
  */
-function buildFiltersOnChange(s, next) {
+function filterChosen(s, next) {
   s.filter = next;
   s.classIds = next.classIds ?? [];
   keepClassesInRoute(s.filter, s.classes);
@@ -228,10 +228,10 @@ function buildFiltersOnChange(s, next) {
 }
 
 /**
- * The `onEverything` callback of `buildFilters`.
+ * "Show everything" of the review filter: every image, with the classes chosen.
  * @param {Object} s - the state of the screen.
  */
-function buildFiltersOnEverything(s) {
+function showEverything(s) {
   s.filter = withClassIds(ALL, s.classIds);
   s.reviewFilter.set({ segment: null, level: null });
   s.filters.set(s.filter);
@@ -269,7 +269,7 @@ export function buildStage(s) {
       projectId: s.project.id,
       base: s.base,
       layer: s.canvas.layer("heatmap"),
-      onChange: (...args) => buildStageOnChange(s, ...args),
+      onChange: (...args) => whereChanged(s, ...args),
       onBlocked: (text) => showToast(text, { plain: true }),
       hasVersion: () => s.loadedModel !== null,
     })
@@ -279,7 +279,7 @@ export function buildStage(s) {
     ? createAnomalyRegion({
       projectId: s.project.id,
       layer: s.canvas.layer("labels"),
-      onChange: (...args) => buildStageOnChange2(s, ...args),
+      onChange: (...args) => regionChanged(s, ...args),
       onBlocked: (text) => showToast(text, { plain: true }),
     })
     : null;
@@ -288,40 +288,40 @@ export function buildStage(s) {
   }
   s.tune = createImageTune({
     projectId: s.project.id,
-    onChange: (...args) => buildStageOnChange3(s, ...args),
+    onChange: (...args) => tuneChanged(s, ...args),
     onToggle: (open) => s.rail.setPressed("tune", open),
   });
   q(s, "#label-work").append(s.tune.element, s.tune.badge);
 }
 
 /**
- * The `onChange` callback of `buildStage`.
+ * The Where layer changed: press or turn off its tool, saying why it cannot be used.
  * @param {Object} s - the state of the screen.
  * @param {{on: boolean, reason: string|null}} where - whether Where is on and why it cannot be.
  */
-function buildStageOnChange(s, { on, reason }) {
+function whereChanged(s, { on, reason }) {
   s.rail.setPressed("where", on && reason === null);
   s.rail.setDisabled("where", reason !== null, reason === null ? "" : s.where.reasonKey(reason));
 }
 
 /**
- * The `onChange` callback of `buildStage`.
+ * The region tool changed: press, show or rename its tool.
  * @param {Object} s - the state of the screen.
  * @param {{on: boolean, available: boolean, empty?: boolean}} region - whether the region tool is on, can be used,
  *   and whether the mask of the image marks nothing (its name says so).
  */
-function buildStageOnChange2(s, { on, available, empty = false }) {
+function regionChanged(s, { on, available, empty = false }) {
   s.rail.setPressed("region", on && available);
   s.rail.setHidden("region", !available);
   s.rail.setLabel("region", empty ? "ui.anomaly.region.empty_label" : "ui.anomaly.region.label");
 }
 
 /**
- * The `onChange` callback of `buildStage`.
+ * The image adjustments changed: apply them to the canvas and mark the tool.
  * @param {Object} s - the state of the screen.
  * @param {Object|null} values - the tuning of the image (null: none).
  */
-function buildStageOnChange3(s, values) {
+function tuneChanged(s, values) {
   s.canvas.setTune(values);
   s.rail.setMarked("tune", values !== null);
 }
@@ -380,7 +380,7 @@ export function buildPanels(s) {
     goalLine: true,  // the goal line of the header says how many Normal images to label
     signal: s.signal,
     onLearned: () => refreshSummary(s),  // a new version is offered with Show (see `checkVersion`), never swapped in
-    onState: (...args) => buildPanelsOnState(s, ...args),
+    onState: (...args) => versionsRead(s, ...args),
   });
   q(s, "#label-learn").append(s.learn.button);
   q(s, "#label-auto").append(s.learn.autoBar);  // fold + autoLearn always draw the bar
@@ -412,11 +412,11 @@ export function buildPanels(s) {
 }
 
 /**
- * The `onState` callback of `buildPanels`.
+ * The panels read the versions: offer what needs one ("Show suggestion", the empty list) once one exists.
  * @param {Object} s - the state of the screen.
  * @param {{models: Array}} data - what the panels read (the versions).
  */
-function buildPanelsOnState(s, data) {
+function versionsRead(s, data) {
   const had = s.hasModel;
   s.hasModel = data.models.length > 0;
   s.reviewFilter.setModel(s.hasModel);
