@@ -49,8 +49,8 @@ function ignoreChange() {}
  * @param {HTMLElement} root - the element to fill (it is emptied first).
  * @param {{id: string, type: string, classes: Array<{id: string, name: string, color: string}>}} project - the project, with
  *   the annotation type shown and its classes (see `withTypes`).
- * @param {Function} [onChange] - called with the list of classes after each change, for the page to redraw
- *   what depends on it.
+ * @param {Function} [onChange] - called with the list of classes after each change (not on the first draw), for
+ *   the page to redraw what depends on it.
  */
 export function mountClassPanel(root, project, onChange = ignoreChange) {
   const s = createState(project, onChange);
@@ -215,7 +215,16 @@ function draw(s, keep = {}) {
     const wanted = row?.querySelector(`[data-move="${keep.move}"]`);
     (wanted && !wanted.disabled ? wanted : row?.querySelector(".class-actions .btn:not(:disabled)"))?.focus();
   }
-  s.onChange(classes);
+}
+
+/**
+ * Draw the list after the classes changed and tell the page, which redraws what depends on them.
+ * @param {Object} s - the state of the panel.
+ * @param {{focus?: string, move?: string}} [keep] - the button to focus again (see `draw`).
+ */
+function drawChanged(s, keep = {}) {
+  draw(s, keep);
+  s.onChange(s.classes);
 }
 
 /**
@@ -225,7 +234,7 @@ function draw(s, keep = {}) {
  */
 function replaceClass(s, saved) {
   s.classes = s.classes.map((entry) => (entry.id === saved.id ? saved : entry));
-  draw(s);
+  drawChanged(s);
 }
 
 /**
@@ -279,7 +288,7 @@ async function recolor(s, item) {
 async function reorder(s, order, keep = {}) {
   try {
     s.classes = await api(`${s.base}/order`, { method: "PUT", quiet: true, body: { order } });
-    draw(s, keep);
+    drawChanged(s, keep);
     return true;
   } catch (error) {
     draw(s, keep);
@@ -408,7 +417,7 @@ async function deleteClass(s, item, dialog) {
   }
   dialog.deleted = true;
   s.classes = s.classes.filter((entry) => entry.id !== item.id);
-  draw(s);
+  drawChanged(s);
   s.live.textContent = t("ui.class.deleted", { name: item.name });
   return undefined;
 }
@@ -476,7 +485,7 @@ async function save(s, name, color) {
     s.classes = [...s.classes, created];
     s.counts = s.counts === null ? null : { ...s.counts, [created.id]: 0 };
     s.highlight = created.id;
-    draw(s);
+    drawChanged(s);
     s.live.textContent = t("ui.class.added", { name: created.name });
   } catch (error) {
     if (!s.nameInput.value) s.nameInput.value = name; // give the refused name back to fix it

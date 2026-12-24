@@ -179,3 +179,27 @@ def test_an_empty_class_name_is_refused_in_the_page_with_the_server_text():
     )
     assert shown[0] == 0 and shown[1] != ""  # no request; the text of the code, as the server's answer
     assert shown[2:] == ["true", "   "]
+
+
+@needs_node
+def test_the_page_hears_of_the_classes_only_when_they_change():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const heard = [];
+        const root = document.createElement("div");
+        document.body.append(root);
+        mod.mountClassPanel(root, { id: "p1", type: "classification", classes: [{ id: "c1", name: "cat", color: "#ff0000" }] }, (classes) => heard.push(classes.length));
+        await tick();
+        await tick();
+        const before = heard.length;  // the first draw and the class counts change nothing
+        root.querySelector('.class-list [aria-label="ui.class.describe"]').click();
+        document.querySelector("#class-description").value = "a pet";
+        document.querySelectorAll("dialog").at(-1).querySelector(".dialog-foot .btn-primary").click();
+        await tick();
+        await tick();
+        return [before, heard];
+        """,
+    )
+    assert shown == [0, [1]]
