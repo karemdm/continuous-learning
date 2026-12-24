@@ -86,3 +86,44 @@ def test_a_comparison_with_no_verdict_shows_one_empty_state_and_no_groups():
 
 def test_the_empty_state_of_a_comparison_is_as_wide_as_the_row():
     assert ".compare-result { inline-size: 100%; }" in read_static("css", "models.css")
+
+
+@needs_node
+def test_a_pair_with_an_unmeasured_version_asks_for_nothing_and_links_to_keeping_images_to_measure():
+    shown = dom_run(
+        MODULE,
+        PANEL.replace('measure: { status: "ok", n: { images: 10 } }', "measure: null")
+        + """
+        await tick();
+        const link = panel.element.querySelector(".reserve-link");
+        return [compares().length, link?.textContent, panel.element.textContent.includes("ui.models.compare.not_measured")];
+        """,
+    )
+    assert shown[0] == 0 and shown[2] is True
+    assert shown[1] == "ui.models.boxrun.reserve"
+
+
+@needs_node
+def test_a_comparison_with_no_common_reference_offers_to_keep_images_to_measure_and_another_failure_does_not():
+    shown = dom_run(
+        MODULE,
+        PANEL.replace(
+            "return { ok: true, status: 200, json: async () => answer, headers: new Headers() };",
+            "return { ok: false, status: 422, json: async () => globalThis.failure, headers: new Headers() };",
+        ).replace(
+            "const panel =",
+            "globalThis.failure = { code: 'models_not_comparable', params: { reason: 'no_common_reference' } };\nconst panel =",
+        )
+        + """
+        await tick();
+        await tick();
+        const reserve = panel.element.querySelectorAll(".compare-failed .reserve-link").length;
+        failure = { code: 'models_not_comparable', params: { reason: 'other' } };
+        panel.element.querySelector(".compare-swap").click();
+        await tick();
+        await tick();
+        return [reserve, panel.element.querySelectorAll(".compare-failed .reserve-link").length,
+          panel.element.querySelectorAll(".compare-failed").length];
+        """,
+    )
+    assert shown == [1, 0, 1]

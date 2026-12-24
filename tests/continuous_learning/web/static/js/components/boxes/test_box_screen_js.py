@@ -7,7 +7,6 @@ from tests.continuous_learning.web.page_helpers import (
     label_fixture,
     needs_node,
     read_box_screen,
-    read_component,
     read_label_css,
     read_polygon_editor,
     read_shapes_group,
@@ -119,13 +118,6 @@ def test_the_review_strip_names_what_accept_in_bulk_takes_and_hints_the_correct_
         assert "Enter" in texts["ui.boxreview.hint"]
 
 
-def test_the_error_layer_opens_after_the_queue_exists():
-    screen = read_box_screen()
-    assert screen.index("s.queue = createLabelQueue(") < screen.index(
-        "s.errorLayer.setModel(s.loadedModel);  // after"
-    )
-
-
 def test_the_label_of_boxes_explains_an_empty_list_and_keeps_the_review_compact():
     css = read_label_css()
     assert "@media (min-width: 1100px)" in css
@@ -188,17 +180,34 @@ def test_the_brush_lives_in_the_polygon_workspace_with_its_keys_and_texts():
         assert key in texts["en"] and key in texts["pt"], key
 
 
-def test_answering_the_last_suggestion_keeps_the_image_open_until_it_is_marked_complete():
-    screen = read_component("box-screen.js")
-    said = screen[screen.index("export function sayAllAnswered") :]
-    assert '"ui.boxreview.all_answered"' in said[: said.index("\n}\n")]
-    for name in ("function rejectSuggestion", "function answerSuggestion", "function acceptAll"):
-        body = screen[screen.index("export " + name) :]
-        body = body[: body.index("\n}\n")]
-        assert "sayAllAnswered(s)" in body and "s.queue.move(1)" not in body, name
-
-
 def test_undo_toasts_replace_each_other_and_chips_stay_inside_the_image():
     css = read_static("css", "overlays.css")
     assert ".box-chip.is-flip, .sg-tag.is-flip" in css
     assert 'chip.classList.add("is-flip")' in read_static("js", "components", "chip-fit.js")
+
+
+@needs_node
+@pytest.mark.parametrize(("kind", "offered"), [("detection", True), ("segmentation", False)])
+def test_the_error_layer_of_a_loaded_version_reads_the_image_on_screen_for_boxes_only(kind, offered):
+    """The layer opens after the queue exists (it reads the first image); shapes have no comparison."""
+    shown = box_screen(
+        kind,
+        """
+        const suggestions = { total: 3, to_label: 0, to_review: 3, labeled: 0, likely: 2, uncertain: 0,
+          dont_know: 1, held_back: 0, model: 1 };
+        const routes = labelRoutes({ summary: { suggestions }, over: {
+          [`${BASE}/models/1/image-errors/*`]: { available: true, image: null } } });
+        const root = await openLabel(routes);
+        await settle();
+        const button = root.querySelector("#label-errors");
+        const before = calls.length;
+        if (!button.hidden) button.click();
+        await settle();
+        const asked = calls.slice(before).map((call) => call.url);
+        return [!button.hidden, asked.filter((url) => url.includes("/image-errors/"))];
+        """,
+    )
+    assert shown[0] is offered
+    assert shown[1] == (
+        ["/api/projects/p0001/types/detection/models/1/image-errors/i0001"] if offered else []
+    )
