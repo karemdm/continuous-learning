@@ -1,0 +1,1 @@
+- Internal: the mask review bar of the segmentation Label screen is run in tests (scores or no scores) instead of read as source.
