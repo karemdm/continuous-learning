@@ -67,14 +67,6 @@ def test_a_training_calls_the_routes_of_the_type_asks_before_a_download_and_neve
     assert asked is True  # the first download asks first
 
 
-def test_the_models_page_reads_the_versions_and_the_devices():
-    # the whole Models page, which does not run in Node
-    page = read_static("js", "pages", "models.js")
-    for route in ("/models", "/api/devices"):
-        assert route in page, route
-    assert "/labels" not in page.replace("/labels/summary", "")
-
-
 @needs_node
 def test_the_train_card_follows_the_next_training_after_one_is_cancelled():
     runs = (

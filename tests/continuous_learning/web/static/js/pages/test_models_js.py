@@ -100,6 +100,19 @@ def test_models_is_drawn_at_once_with_a_skeleton_and_reads_the_project_and_its_t
 
 
 @needs_node
+def test_the_models_page_reads_the_versions_and_the_devices_and_no_label():
+    called = run("""
+    const root = make();
+    const stop = mod.showModels(root, () => {});
+    await settle();
+    stop();
+    return calls;
+    """)
+    assert "/api/devices" in called and "/api/projects/p1/types/classification/models" in called
+    assert not [path for path in called if "/labels" in path.replace("/labels/summary", "")]
+
+
+@needs_node
 def test_models_loading_has_the_shape_of_the_tab_that_opens():
     found = run("""
     const shapes = [];

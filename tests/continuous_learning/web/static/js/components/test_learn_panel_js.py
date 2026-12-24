@@ -1,13 +1,13 @@
 # ruff: noqa: E501 (lines of JavaScript)
 import json
 
-from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.dom_stub import dom_run, page_script
 from tests.continuous_learning.web.page_helpers import (
+    LABEL_FIXTURE,
     STATIC_DIR,
     needs_node,
     read_data_page,
     read_label_css,
-    read_label_screen,
     read_static,
 )
 
@@ -81,10 +81,29 @@ def test_label_folds_the_model_banner_into_one_line_with_details():
     assert shown == [True, True, "ui.learn.fold.details", True]
 
 
-def test_label_asks_for_the_folded_panel_and_the_answer_strip_sits_under_the_image_on_a_phone():
-    # the options of a whole screen and the style sheet: no runtime equivalent in Node
-    assert "fold: true" in read_label_screen()
-    assert "ui.review.segment_short.review" in read_static("js", "components", "review", "review-filter.js")
+def label_screen(script):
+    """Run a script with the Label screen of a classification project ready to open (``openLabel``)."""
+    return dom_run(("components", "label", "label-screen.js"), page_script() + LABEL_FIXTURE + script)
+
+
+FAMILIES = '{ "/api/families": { families: [{ id: "f", functionality: "classification", approach: "memory", variants: [{ id: "s" }] }] } }'
+
+
+@needs_node
+def test_label_asks_for_the_folded_panel_with_the_short_names_of_the_segments():
+    shown = label_screen(
+        """
+        const root = await openLabel(labelRoutes());
+        const card = root.querySelector(".learn-card, .is-folded");
+        return [Boolean(root.querySelector("details.learn-fold")), Boolean(card?.classList.contains("is-folded")),
+          root.textContent.includes("ui.review.segment_short.review")];
+        """
+    )
+    assert shown == [True, True, True]
+
+
+def test_the_answer_strip_sits_under_the_image_on_a_phone():
+    """A stylesheet contract: no script run shows the layout of a phone."""
     css = read_label_css()
     phone = css[
         css.index("/* phones: a level chip shows its icon") : css.index(
@@ -160,7 +179,15 @@ def test_the_learn_panel_reads_the_models_state_when_it_is_created_so_the_button
         """,
     )
     assert shown == ["ui.learn.button_again", False, True]
-    assert "createLearnPanel(" in read_label_screen()  # Label relies on the panel's own first read
+
+
+@needs_node
+def test_label_relies_on_the_first_read_of_its_learn_panel():
+    models = label_screen(
+        f"await openLabel(labelRoutes({{ over: {FAMILIES} }}));\n"
+        "return calls.filter((call) => call.url.endsWith('/types/classification/models')).length;"
+    )
+    assert models == 1
 
 
 @needs_node
