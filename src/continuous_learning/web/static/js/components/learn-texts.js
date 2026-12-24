@@ -136,7 +136,7 @@ export function learnLabel(s, newest, state) {
   if (newest) {
     const fresh = state?.new_since_last ?? 0;
     if (fresh > 0) {
-      return t("ui.learn.button_again_new", { shown: formatNumber(fresh) });
+      return t("ui.learn.button_again_new", { count: fresh, shown: formatNumber(fresh) });
     }
     const prompts = s.type === ANOMALY && state && state.min_classes === 0 && (s.normalId === null || !state.per_class[s.normalId]);
     return t(prompts ? "ui.learn.button_again_prompts" : "ui.learn.button_again");

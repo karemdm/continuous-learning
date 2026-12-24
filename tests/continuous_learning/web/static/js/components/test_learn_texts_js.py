@@ -250,3 +250,28 @@ def test_the_result_of_a_multi_label_version_names_its_micro_and_macro_f1():
         """,
     )
     assert "micro-F1 0.94, macro-F1 0.98" in shown and "130 images" in shown
+
+
+@needs_node
+def test_the_learn_button_in_portuguese_agrees_with_the_count_of_new_examples():
+    pt = json.dumps({key: text for key, text in texts("pt").items() if key.startswith("ui.learn.")})
+    setup = (
+        "globalThis.fetch = async () => ({ ok: true, json: async () => ("
+        + pt
+        + ") });\nawait (await import("
+        + I18N_URL
+        + ')).setLanguage("pt", false);\n'
+    )
+    shown = dom_run(
+        MODULE,
+        setup
+        + """
+        const s = { type: "classification" };
+        return [1, 2, 1500].map((n) => mod.learnLabel(s, { number: 2 }, { new_since_last: n }));
+        """,
+    )
+    assert shown == [
+        "Aprender de novo · 1 novo",
+        "Aprender de novo · 2 novos",
+        "Aprender de novo · 1.500 novos",
+    ]

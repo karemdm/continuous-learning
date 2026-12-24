@@ -2331,7 +2331,7 @@
   "ui.evaluate.multi.ap": "AP",
   "ui.evaluate.multi.threshold": "Threshold",
   "ui.evaluate.multi.gloss": "Micro-F1: every class answer of every image counted together. Macro-F1: every class with the same weight. mAP: how well the scores of each class rank its images, averaged. Exact match: the share of images whose classes are all right. Hamming loss: the share of class answers that are wrong (lower is better).",
-  "ui.evaluate.multi.gloss_classes": "Recall: of the images that have a class, the share the model gave it to. Precision: of the images the model gave a class to, the share that have it. AP: how well the scores of the class rank its images. Threshold: the score from which the model gives the class, set from its examples or 0.5 by default.",
+  "ui.evaluate.multi.gloss_classes": "Recall: of the images that have a class, the share the model gave it to. Precision: of the images the model gave a class to, the share that have it. AP: how well the scores of the class rank its images. Threshold: the score from which the model gives the class, chosen on the images kept to measure, else on the examples of the class, else 0.5.",
   "ui.evaluate.multi.title": "Recall, precision, F1 and AP per class",
   "ui.evaluate.multi.caption": "Recall, precision, F1, AP and threshold of each class with its number of images",
   "ui.evaluate.multi.curve_title": "Micro-F1 by examples",
