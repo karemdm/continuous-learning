@@ -1,0 +1,1 @@
+- Internal: the Projects page is tested by running it on its real template (search, sort, view, type, scroll, create and edit), not by reading its source.
