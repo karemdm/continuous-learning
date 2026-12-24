@@ -76,7 +76,7 @@ def test_only_the_best_matches_of_a_search_become_the_selection():
         const s = { ids: ranked, search: fake("").search };
         const chosen = [];
         await mod.showResults(s, async (ids) => chosen.push(...ids), ranked, "red flower");
-        return { count: chosen.length, first: chosen[0], last: chosen.at(-1), top: mod.TOP_MATCHES };
+        return { count: chosen.length, first: chosen[0], last: chosen.at(-1) };
         """,
     )
-    assert shown == {"count": 20, "first": "i0", "last": "i19", "top": 20}
+    assert shown == {"count": 20, "first": "i0", "last": "i19"}

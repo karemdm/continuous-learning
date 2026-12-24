@@ -124,7 +124,7 @@ export function clustersShown(projectId) {
  * picks points only and a picked cluster is let go.
  * @param {Object} m - the map state.
  */
-export function toggleClusters(m) {
+function toggleClusters(m) {
   m.showClusters = !m.showClusters;
   writeSetting(clustersKey(m.project.id), m.showClusters ? "on" : "off");
   if (!m.showClusters) {
@@ -237,7 +237,7 @@ export function setTool(m, tool) {
  * Come back to the whole map.
  * @param {Object} m - the map state.
  */
-export function fitView(m) {
+function fitView(m) {
   m.view = homeView();
   m.hooks.repaint();
 }

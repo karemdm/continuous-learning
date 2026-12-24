@@ -35,7 +35,7 @@ def test_the_clustering_options_give_one_line_of_help_per_method_and_disable_wha
         const select = part.querySelector("select");
         const help = part.querySelector(".cur-options-help");
         const helpOf = [];
-        for (const method of mod.METHODS) {
+        for (const method of ["auto", "kmeans", "hdbscan", "ward"]) {
           select.value = method;
           select.dispatchEvent(new Event("change"));
           helpOf.push([help.textContent, part.querySelector(".cur-cluster-count").hidden]);

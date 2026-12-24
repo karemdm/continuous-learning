@@ -19,7 +19,7 @@ def test_a_new_state_starts_on_leaks_with_default_limits_that_are_not_shared():
           signal: null });
         a.limits.min_side = 999;
         return { check: a.check, task: a.task, ids: a.ids, project: a.project.id, total: a.getTotal(),
-                 own: b.limits.min_side, defaults: mod.DEFAULT_LIMITS.min_side, parts: a.parts,
+                 own: b.limits.min_side, parts: a.parts,
                  excluded: [a.excludedView.offset, a.excludedView.chosen.size, a.excludedView.every] };
         """,
     )
@@ -27,7 +27,7 @@ def test_a_new_state_starts_on_leaks_with_default_limits_that_are_not_shared():
     assert shown["task"] is None
     assert shown["ids"] == []
     assert shown["total"] == 3
-    assert shown["own"] == shown["defaults"] == 64
+    assert shown["own"] == 64
     assert shown["parts"] == {"findings": None, "labelCheck": None, "health": None, "excluded": None}
     assert shown["excluded"] == [0, 0, False]  # the first page of the excluded images, nothing ticked
 

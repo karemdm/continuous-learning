@@ -88,7 +88,7 @@ async function startEmbed(parts, run) {
  * @param {string} projectId - the project.
  * @returns {Promise<Object|null>} the job, or null when none is queued or runs (or the queue cannot be read).
  */
-export async function findEmbedJob(projectId) {
+async function findEmbedJob(projectId) {
   const query = `project=${encodeURIComponent(projectId)}&kind=${EMBED_KIND}&state=queued&state=running`;
   try {
     const { jobs } = await api(`/api/jobs?${query}`, { quiet: true });

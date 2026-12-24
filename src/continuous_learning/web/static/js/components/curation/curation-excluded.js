@@ -13,7 +13,7 @@ import { createPager } from "../../shell/pager.js";
 import { readExcludedPage } from "./curation-api.js";
 
 /** The excluded images of a page. */
-export const EXCLUDED_PAGE = 50;
+const EXCLUDED_PAGE = 50;
 
 /**
  * Read the page of the excluded images shown (the last page when this one is now empty).
