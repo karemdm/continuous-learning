@@ -1,4 +1,5 @@
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -147,6 +148,58 @@ def test_warm_runs_the_probe_in_a_thread_and_a_later_get_reads_the_cache(monkeyp
     cached.warm().join(timeout=10)
     assert cached.get().ok is True
     assert calls == [("numpy",)]
+
+
+def probe_with(*items, ok=True):
+    return Probe(python=str(PYTHON), ok=ok, devices=(*items, devices.core_cpu()))
+
+
+def test_a_good_answer_is_kept_for_the_next_start_but_only_for_the_same_python_and_modules(
+    monkeypatch, tmp_path
+):
+    calls = []
+
+    def fake(python, modules, timeout):
+        calls.append(modules)
+        return probe_with(Device("cuda:0", "cuda", "RTX"))
+
+    monkeypatch.setattr(devices, "run_probe", fake)
+    cache = tmp_path / "cache" / "probe.json"
+    first = DeviceProbe(PYTHON, ["numpy"], cache=cache).get()
+    assert DeviceProbe(PYTHON, ["numpy"], cache=cache).get() == first
+    assert calls == [("numpy",)]  # the second start read the file
+    DeviceProbe(PYTHON, ["timm"], cache=cache).get()
+    DeviceProbe(PYTHON.parent, ["numpy"], cache=cache).get()
+    cache.write_text("{damaged", encoding="utf-8")
+    DeviceProbe(PYTHON, ["numpy"], cache=cache).get()
+    assert len(calls) == 4
+
+
+def test_a_failed_probe_is_not_kept(monkeypatch, tmp_path):
+    monkeypatch.setattr(devices, "run_probe", lambda python, modules, timeout: probe_with(ok=False))
+    cache = tmp_path / "probe.json"
+    DeviceProbe(PYTHON, cache=cache).get()
+    assert not cache.exists()
+
+
+def test_warm_with_a_kept_answer_serves_it_while_the_python_answers_again(monkeypatch, tmp_path):
+    release = threading.Event()
+    fresh = probe_with(Device("cuda:1", "cuda", "New"))
+
+    def fake(python, modules, timeout):
+        release.wait(timeout=10)
+        return fresh
+
+    cache = tmp_path / "probe.json"
+    monkeypatch.setattr(devices, "run_probe", lambda python, modules, timeout: probe_with())
+    kept = DeviceProbe(PYTHON, cache=cache).get()
+    monkeypatch.setattr(devices, "run_probe", fake)
+    restarted = DeviceProbe(PYTHON, cache=cache)
+    thread = restarted.warm()
+    assert restarted.get() == kept  # no wait for the probe that still runs
+    release.set()
+    thread.join(timeout=10)
+    assert restarted.get() == fresh
 
 
 @pytest.mark.parametrize(
