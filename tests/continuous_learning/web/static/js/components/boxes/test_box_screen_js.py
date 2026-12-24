@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 import re
 
@@ -92,12 +93,32 @@ def test_a_segmentation_screen_lists_the_keys_of_the_brush_and_the_polygon_and_a
     assert shown == [True, True]
 
 
-def test_the_segmentation_screen_reviews_masks_with_a_bar_that_needs_real_scores():
-    screen = read_box_screen()
-    assert "shaped ? createMaskReview : createBoxReview" in screen
-    assert "shaped ? createMaskThreshold : createBoxThreshold" in screen
-    review = read_shapes_group("review")
-    assert "provides_scores === true" in review and "/suggestions/${id}/review" in review
+@needs_node
+@pytest.mark.parametrize("scored", [False, True])
+def test_the_segmentation_screen_reviews_masks_with_a_bar_that_needs_real_scores(scored):
+    shown = box_screen(
+        "segmentation",
+        """
+        const scored = %s;
+        const sum = { total: 3, to_label: 0, to_review: 3, labeled: 0, likely: 2, uncertain: 0, dont_know: 1,
+          held_back: 0, model: 1, provides_scores: scored };
+        const mask = { id: "m1", class_id: "c1", score: 0.9, level: "likely", kind: "region", bbox: [1, 1, 5, 5] };
+        const root = await openLabel(labelRoutes({ summary: { suggestions: sum }, over: {
+          [`${BASE}/suggestions/summary`]: sum,
+          [`${BASE}/models/1`]: { id: 1, provides_scores: scored },
+          [`GET ${BASE}/suggestions/*`]: { image_id: "i0001", has_suggestion: true, model: 1, boxes: [],
+            masks: [mask], provides_scores: scored, rev: 0 },
+        } }));
+        await settle();
+        const bar = root.querySelector(".box-threshold");
+        return { mask: bar.className.includes("mask-threshold"), rows: root.querySelectorAll(".shape-row").length,
+          note: bar.textContent.includes("ui.maskreview.no_scores"),
+          slider: !root.querySelector(".threshold-range").parentNode.hidden };
+        """
+        % ("true" if scored else "false"),
+    )
+    assert shown["mask"] and shown["rows"] == 1  # the review of masks, with the suggestion on the list
+    assert shown["slider"] is scored and shown["note"] is not scored  # no scores: no slider, and it says why
 
 
 def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
