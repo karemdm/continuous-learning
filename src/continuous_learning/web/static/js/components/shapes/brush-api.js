@@ -33,6 +33,7 @@ function brushHud(s, focused) {
 
 /**
  * Lower or lift the keyboard pen (Enter): down then up without moving is one stamp; up ends the stroke.
+ * Lowering it is said, since the counter is not read out; the end of the stroke is said by what it makes.
  * @param {Object} s - the state of the brush.
  */
 function penToggle(s) {
@@ -44,6 +45,7 @@ function penToggle(s) {
     s.cursor ??= [0.5, 0.5];
     s.showRing = true;
     s.pen = begin(s, s.tool === "eraser" ? "eraser" : "brush", s.cursor, { id: "keyboard", touch: false, keyboard: true });
+    s.host.say("ui.brush.pen_down");
   }
   placeRing(s);
   s.host.paintHud();
