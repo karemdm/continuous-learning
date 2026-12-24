@@ -14,8 +14,9 @@ files whose stamp changed (or that are new) are read again; rows of files that n
 and so is a row of a reference of objects that an older version saved without the classes of the reference
 (its file is read again), as is a row with objects that an older version saved without the objects that are
 not examples. Deleting the cache only makes the next start slower.
-It is saved after a scan that read files, every ``SAVE_EVERY`` writes and when the server stops, never on each
-write (rewriting 50,000 rows for each click would cost more than the label itself).
+It is saved after a scan that read files, every ``SAVE_EVERY`` writes (or a ``SAVE_SHARE`` of its rows, when
+that is more) and when the server stops, never on each write (rewriting 50,000 rows for each click would cost
+more than the label itself, and an import of 100,000 labels would rewrite the whole file 200 times).
 """
 
 import json
@@ -33,7 +34,8 @@ LOGGER = logging.getLogger(__name__)
 
 INDEX_VERSION = 1
 LABEL_SUFFIX = ".json"
-SAVE_EVERY = 500  # writes between two saves of the cache file
+SAVE_EVERY = 500  # writes between two saves of the cache file, at least
+SAVE_SHARE = 4  # or a quarter of its rows, so a large import rewrites the file a bounded number of times
 SEPARATOR = "|"
 BOX_REFERENCE = "boxes"  # the ``reference`` of an entry whose reference holds objects (no class id)
 LIST_SEPARATOR = ";"  # between the items of a list cell (boxes per class, absent classes)
@@ -176,6 +178,14 @@ class LabelIndex:
         self.damaged.discard(entry.image_id)
         self.unsaved += 1
         self.summaries.clear()
+
+    def save_due(self) -> bool:
+        """Tell whether enough changed since the cache file was saved to save it again.
+
+        Returns:
+            True after ``SAVE_EVERY`` writes, or a ``SAVE_SHARE`` of the rows when that is more.
+        """
+        return self.unsaved >= max(SAVE_EVERY, len(self.stamps) // SAVE_SHARE)
 
     def drop(self, image_id: str) -> None:
         """Forget a label whose file was removed.

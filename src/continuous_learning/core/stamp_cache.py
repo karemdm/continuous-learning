@@ -9,7 +9,6 @@ does not put a value that may be the older one back.
 
 import os
 import threading
-from collections.abc import Callable
 
 from continuous_learning.core.storage import Stamp
 
@@ -82,21 +81,13 @@ class StampCache[K, V]:
             self._generation += 1
             self._entries[key] = (stamp, value)
 
-    def drop(self, key: K) -> None:
-        """Forget the value of a key, after this process wrote, moved or removed its file.
+    def drop(self, *keys: K) -> None:
+        """Forget the values of keys, after this process wrote, moved or removed their files.
 
         Args:
-            key: the key.
-        """
-        self.drop_where(lambda each: each == key)
-
-    def drop_where(self, matches: Callable[[K], bool]) -> None:
-        """Forget the values of every key that matches, after this process changed their files.
-
-        Args:
-            matches: tells whether a key is dropped.
+            keys: the keys; a key without a value is ignored.
         """
         with self._lock:
             self._generation += 1
-            for key in [key for key in self._entries if matches(key)]:
-                del self._entries[key]
+            for key in keys:
+                self._entries.pop(key, None)

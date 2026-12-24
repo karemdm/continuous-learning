@@ -16,7 +16,6 @@ from continuous_learning.labeling.classes.constants import FORMAT_VERSION, HUMAN
 from continuous_learning.labeling.classes.filters import file_masks
 from continuous_learning.labeling.classes.label_index import (
     LABEL_SUFFIX,
-    SAVE_EVERY,
     LabelEntry,
     LabelIndex,
     save_cache,
@@ -36,7 +35,7 @@ from continuous_learning.labeling.classes.summaries import is_image_id
 from continuous_learning.labeling.shapes.mask_files import prune, remove_image
 from continuous_learning.projects.data_changes import index_name
 from continuous_learning.projects.image_records import ImageRecord
-from continuous_learning.projects.project_models import CLASSIFICATION, require_type
+from continuous_learning.projects.project_models import CLASSIFICATION, KNOWN_TYPES, require_type
 from continuous_learning.projects.projects import Projects
 
 
@@ -373,7 +372,7 @@ class LabelStore:
             if owner != project_id:
                 continue
             index.put(stored.record(other_type).entry(), stamp)
-            if index.unsaved >= SAVE_EVERY:
+            if index.save_due():
                 save_cache(index, self._cache_path(project_id, other_type))
 
     @staticmethod
@@ -515,4 +514,4 @@ class LabelStore:
             project_id: the project id.
             image_ids: the image ids.
         """
-        self._stamped.drop_where(lambda key: key[0] == project_id and key[2] in image_ids)
+        self._stamped.drop(*((project_id, kind, image) for kind in KNOWN_TYPES for image in image_ids))

@@ -7,6 +7,8 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.labeling.classes import label_index
 from continuous_learning.labeling.classes.label_index import (
     BOX_REFERENCE,
+    SAVE_EVERY,
+    SAVE_SHARE,
     SEPARATOR,
     LabelEntry,
     LabelIndex,
@@ -116,6 +118,18 @@ def test_put_and_drop_track_unsaved_writes():
     index.drop(A)
     index.drop(B)  # unknown ids are ignored
     assert index.entries == {} and index.stamps == {} and index.unsaved == 3
+
+
+def test_a_save_is_due_after_save_every_writes_or_a_share_of_the_rows_when_that_is_more():
+    index = LabelIndex(unsaved=SAVE_EVERY - 1)
+    assert not index.save_due()
+    index.unsaved = SAVE_EVERY
+    assert index.save_due()
+    rows = SAVE_EVERY * SAVE_SHARE * 2  # a large index: saving every SAVE_EVERY writes would rewrite it often
+    index.stamps = {f"{n:016x}": (1, 1) for n in range(rows)}
+    assert not index.save_due()
+    index.unsaved = rows // SAVE_SHARE
+    assert index.save_due()
 
 
 def test_scan_reads_files_skips_strangers_and_lists_damaged_ones(tmp_path):
