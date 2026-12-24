@@ -86,8 +86,10 @@ from continuous_learning.data.export.plan import (
     MANIFEST_FILE,
     ExportItem,
     ExportOptions,
+    ExportPick,
     ExportPlan,
-    plan_export,
+    pick_export,
+    plan_picked,
 )
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
@@ -121,6 +123,34 @@ def run_export(images: Images, plan: ExportPlan, folder: Path, context: JobConte
         WriteFailed: if a file cannot be written.
     """
     with images.projects.busy(plan.project.id, BUSY_REASON):
+        return _export(plan, folder, context)
+
+
+def run_picked(
+    stores: tuple[Images, Labels, Tasks | None, Tags | None],
+    picked: ExportPick,
+    options: ExportOptions,
+    folder: Path,
+    context: JobContext,
+) -> JsonObject:
+    """Plan the export of the images picked when it was queued, then do it (see ``run_export``).
+
+    The boxes and shapes of each image are read here, in the job, not in the request that queued it.
+
+    Args:
+        stores: the image, label, task and tag stores (the last two may be None).
+        picked: what ``pick_export`` gave.
+        options: what to export.
+        folder: the export folder, as returned by ``check_export_folder``.
+        context: the context of the job.
+
+    Returns:
+        The result of ``run_export``.
+    """
+    images, labels, tasks, tags = stores
+    with images.projects.busy(picked.project.id, BUSY_REASON):
+        context.progress(0, len(picked.chosen))
+        plan = plan_picked(images, labels, picked, options, tasks, tags)
         return _export(plan, folder, context)
 
 
@@ -241,7 +271,7 @@ def submit_export(
     tasks: Tasks | None = None,
     tags: Tags | None = None,
 ) -> Job:
-    """Plan an export and queue it.
+    """Check an export, fix its images and queue it (the job plans the rest).
 
     Args:
         scheduler: the job queue.
@@ -264,15 +294,15 @@ def submit_export(
         TypeNotAvailable: if the label of the annotation type is not the class of the whole image.
         NothingToExport: if no image matches.
     """
-    plan = plan_export(images, labels, project_id, options, tasks, tags)
-    run = partial(run_export, images, plan, folder)
+    picked = pick_export(images, labels, project_id, options, tasks)
+    run = partial(run_picked, (images, labels, tasks, tags), picked, options, folder)
     params: dict[str, str | int] = {
         "folder": str(folder),
         "scope": options.scope,
         "layout": options.layout,
         "masks": int(options.include_masks),
         "type": options.annotation_type,
-        "images": len(plan.items),
+        "images": len(picked.chosen),
     }
     if options.format:
         params["format"] = options.format
