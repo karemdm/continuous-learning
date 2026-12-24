@@ -10,10 +10,13 @@ compound, and several compounds split by spaces or commas.
 import json
 import re
 from html.parser import HTMLParser
+from types import SimpleNamespace
 
 from tests.continuous_learning.web.page_helpers import node_run
 
-from continuous_learning.web.pages import STATIC_DIR
+from continuous_learning import __version__
+from continuous_learning.core.errors import texts
+from continuous_learning.web.pages import PROJECT_SECTIONS, STATIC_DIR, TEMPLATES, VERSIONED_PREFIX
 
 DOM_STUB = r"""
 const camel = (name) => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -84,6 +87,8 @@ class StubNode {
     for (let at = this; at; at = event.bubbles ? at.parentNode : null) {
       Object.defineProperty(event, "currentTarget", { value: at, configurable: true });
       (at.listeners[event.type] ?? []).slice().forEach((fn) => fn.call(at, event));
+      const handler = at[`on${event.type}`];  // a handler set as a property (button.onclick = ...)
+      if (typeof handler === "function") handler.call(at, event);
       if (event.cancelBubble) break;
     }
     return !event.defaultPrevented;
@@ -94,12 +99,19 @@ class StubNode {
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   getElementById(id) { return this.querySelector(`#${id}`); }
+  cloneNode(deep = false) {
+    const copy = this.copy();
+    if (deep) copy.append(...this.childNodes.map((c) => c.cloneNode(true)));
+    return copy;
+  }
+  copy() { return new this.constructor(); }
 }
 class StubText extends StubNode {
   constructor(text) { super(); this.data = text; }
   get textContent() { return this.data; }
   set textContent(value) { this.data = String(value); }
   get nodeValue() { return this.data; }
+  copy() { return new StubText(this.data); }
 }
 class StubFragment extends StubNode {}
 const PROPS = ["id", "type", "name", "href", "src", "title", "role", "placeholder", "for", "alt",
@@ -110,7 +122,6 @@ class StubElement extends StubNode {
     this.tagName = tag.toUpperCase();
     this.attributes = new Map();
     this.style = new StubStyle();
-    this.value = "";
     this.checked = false;
     this.scrollTop = 0;
     this.scrollLeft = 0;
@@ -121,7 +132,7 @@ class StubElement extends StubNode {
         node.attributes.set(`data-${kebab(String(key))}`, String(value));
         return true;
       },
-      deleteProperty: (_, key) => node.attributes.delete(`data-${kebab(String(key))}`),
+      deleteProperty: (_, key) => { node.attributes.delete(`data-${kebab(String(key))}`); return true; },
       has: (_, key) => node.attributes.has(`data-${kebab(String(key))}`),
       ownKeys: () => [...node.attributes.keys()]
         .filter((k) => k.startsWith("data-"))
@@ -147,6 +158,18 @@ class StubElement extends StubNode {
     };
   }
   get localName() { return this.tagName.toLowerCase(); }
+  // what was typed or set; else an option's value or text, the chosen option of a select, the attribute
+  get value() {
+    if (this.typed !== undefined) return this.typed;
+    if (this.localName === "option") return this.getAttribute("value") ?? this.textContent;
+    if (this.localName === "select") {
+      return (this.options.find((o) => o.selected) ?? this.options[0])?.value ?? "";
+    }
+    return this.getAttribute("value") ?? "";
+  }
+  set value(text) {  // a number in a progress bar, text elsewhere
+    this.typed = ["progress", "meter"].includes(this.localName) ? Number(text) : String(text ?? "");
+  }
   get className() { return this.attributes.get("class") ?? ""; }
   set className(value) { this.attributes.set("class", String(value)); }
   get hidden() { return this.attributes.has("hidden"); }
@@ -215,6 +238,14 @@ class StubElement extends StubNode {
   get offsetWidth() { return this.getBoundingClientRect().width; }
   get offsetHeight() { return this.getBoundingClientRect().height; }
   getContext() { return null; }
+  copy() {
+    const node = new StubElement(this.localName);
+    this.attributes.forEach((value, name) => node.attributes.set(name, value));
+    if (this.content) node.content = this.content.cloneNode(true);
+    return node;
+  }
+  get options() { return this.querySelectorAll("option"); }
+  get selectedIndex() { return this.options.findIndex((o) => o.value === this.value); }
 }
 for (const prop of PROPS) {
   Object.defineProperty(StubElement.prototype, camel(prop === "for" ? "html-for" : prop), {
@@ -266,6 +297,67 @@ globalThis.requestAnimationFrame = (fn) => realSetTimeout(() => fn(Date.now()), 
 globalThis.cancelAnimationFrame = (id) => realClearTimeout(id);
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+globalThis.MutationObserver = class { observe() {} disconnect() {} takeRecords() { return []; } };
+globalThis.Image = class extends StubElement { constructor() { super("img"); } };
+const windowEvents = new StubNode();  // the listeners of window (resize, hashchange, keydown, ...)
+for (const name of ["addEventListener", "removeEventListener", "dispatchEvent"]) {
+  globalThis[name] = windowEvents[name].bind(windowEvents);
+}
+globalThis.location = {  // setting the hash fires "hashchange" afterwards, as a browser does
+  at: "",
+  replaced: [],
+  get hash() { return this.at; },
+  set hash(value) {
+    const next = value === "" || String(value).startsWith("#") ? String(value) : `#${value}`;
+    const changed = next !== this.at;
+    this.at = next;
+    if (changed) realSetTimeout(() => dispatchEvent(new Event("hashchange")), 0);
+  },
+  get href() { return `http://localhost/${this.at}`; },
+  pathname: "/",
+  search: "",
+  origin: "http://localhost",
+  replace(url) { this.replaced.push(String(url)); },
+  assign(url) { this.replaced.push(String(url)); },
+  reload() {},
+};
+globalThis.history = {  // a new address of the same page only changes the hash, without "hashchange"
+  state: null,
+  pushState(state, _, url) { if (url) location.at = String(url).slice(String(url).indexOf("#")); },
+  replaceState(state, _, url) { if (url) location.at = String(url).slice(String(url).indexOf("#")); },
+  back() {},
+};
+globalThis.pressKey = (code, extra = {}) => {  // a key pressed where the focus is (or on extra.target)
+  const event = new Event("keydown", { bubbles: true, cancelable: true });
+  const { target = document.activeElement ?? document.body, ...keys } = extra;
+  const none = { key: "", shiftKey: false, ctrlKey: false, metaKey: false, altKey: false };
+  Object.assign(event, { code, ...none, ...keys });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+globalThis.calls = [];
+globalThis.mockApi = (routes) => {  // fetch answered from routes by URL; every call is kept in `calls`
+  // a route is the JSON, {status, json}, or a function of {method, url, body} that gives one of them
+  globalThis.fetch = async (url, init = {}) => {
+    const method = init.method ?? "GET";
+    const body = init.body === undefined ? undefined : JSON.parse(init.body);
+    calls.push({ method, url: String(url), body });
+    const path = String(url).split("?")[0];
+    const tried = [`${method} ${url}`, `${method} ${path}`, String(url), path];
+    const starts = (k) => k.endsWith("*") && tried.some((one) => one.startsWith(k.slice(0, -1)));
+    // the route of the address, else the longest "<start>*" key that the address starts with
+    const key = tried.find((k) => k in routes)
+      ?? Object.keys(routes).filter(starts)
+        .sort((a, b) => b.length - a.length)[0];
+    const route = key === undefined ? { status: 404, json: { code: "not_found" } } : routes[key];
+    const answer = typeof route === "function" ? await route({ method, url: String(url), body }) : route;
+    const full = answer !== null && typeof answer === "object" && "status" in answer && "json" in answer;
+    const status = full ? answer.status : 200;
+    return {
+      status, ok: status < 400, headers: { get: () => null }, json: async () => (full ? answer.json : answer),
+    };
+  };
+};
 globalThis.innerWidth = 1280;
 globalThis.innerHeight = 800;
 globalThis.tick = () => new Promise((done) => realSetTimeout(done, 0));
@@ -307,6 +399,18 @@ globalThis.jobOut = (over = {}) => ({  // a job as GET /api/jobs/{id} answers: e
 """
 
 
+def js_url(*parts: str) -> str:
+    """The address of a module under ``static/js`` as a JavaScript string, for an ``import()`` in a script.
+
+    Args:
+        parts: the path of the module, for example ``("shell", "hotkeys.js")``.
+
+    Returns:
+        The quoted ``file:`` address.
+    """
+    return json.dumps(STATIC_DIR.joinpath("js", *parts).as_uri())
+
+
 def dom_run(module: tuple[str, ...], script: str, late: bool = False) -> object:
     """Run a script that imports a module of the interface in Node, with the small DOM defined first.
 
@@ -326,7 +430,11 @@ VOID = {"input", "br", "img", "hr", "meta", "link", "source"}
 
 
 class TemplateTree(HTMLParser):
-    """The elements of a piece of HTML as ``[tag, attributes, children]`` (text is left out)."""
+    """The elements of a piece of HTML as ``[tag, attributes, children]`` (text is left out).
+
+    The elements of a ``<template>`` are its children, as in the source; ``page_script`` puts them in its
+    ``content``.
+    """
 
     def __init__(self):
         super().__init__()
@@ -373,4 +481,55 @@ def template_script(template_id: str) -> str:
         "  return node;\n"
         "};\n"
         "const fromTemplate = () => build(TREE);\n"
+    )
+
+
+PAGE_BUILDER = (
+    "const build = ([tag, attributes, kids]) => {\n"
+    "  const node = document.createElement(tag);\n"
+    "  Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value));\n"
+    "  const into = tag === 'template' ? (node.content = document.createDocumentFragment()) : node;\n"
+    "  kids.forEach((kid) => into.append(build(kid)));\n"
+    "  return node;\n"
+    "};\n"
+)
+
+
+def page_script() -> str:
+    """JavaScript that defines ``buildPage()`` and ``openView(id)``: the browser page in the small DOM.
+
+    ``buildPage()`` fills ``<body>`` with the elements of the page the server writes (the shell, ``#view``,
+    the ``<template>`` of every screen with its ``content``, ``#toasts``); ``openView(id)`` puts a copy of a
+    template in
+    ``#view`` as the router does and gives it. Texts are left out: the scripts write them as keys.
+
+    Returns:
+        The script to put before the body of ``dom_run``.
+    """
+    request = SimpleNamespace(base_url="http://localhost/")
+    html = TEMPLATES.get_template("index.html").render(
+        request=request,
+        lang="en",
+        t=texts("en"),
+        sections=PROJECT_SECTIONS,
+        version=__version__,
+        build="test",
+        versioned=VERSIONED_PREFIX,
+    )
+    body = html[html.index("<body") : html.rindex("</body>")]
+    parser = TemplateTree()
+    parser.feed(body)
+    page = parser.root[2][0]
+    return (
+        f"const PAGE = {json.dumps(page)};\n" + PAGE_BUILDER + "const buildPage = () => {\n"
+        "  Object.entries(PAGE[1]).forEach(([name, value]) => document.body.setAttribute(name, value));\n"
+        "  document.body.replaceChildren(...PAGE[2].map(build));\n"
+        "};\n"
+        "const openView = (id) => {\n"
+        "  const page = document.createElement('div');\n"
+        "  page.className = 'view-page';\n"
+        "  page.append(document.getElementById(id).content.cloneNode(true));\n"
+        "  document.getElementById('view').replaceChildren(page);\n"
+        "  return page;\n"
+        "};\n"
     )
