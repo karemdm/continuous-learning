@@ -38,7 +38,7 @@ from continuous_learning.ml.segmentation.state import segment_learn_state
 from continuous_learning.ml.versions.card_warnings import shown_warnings
 from continuous_learning.ml.versions.data_state import data_changed, labels_fingerprint
 from continuous_learning.ml.versions.model_export import is_exportable
-from continuous_learning.ml.versions.models import list_cards, read_support
+from continuous_learning.ml.versions.models import list_cards, support_missing
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_of, suggesting_version
 from continuous_learning.projects.project_models import ANOMALY, DETECTION
 from continuous_learning.web.api.deps import (
@@ -290,12 +290,10 @@ def shown_cards(
     now = labels_fingerprint(entries, excluded_in(project_dir))
     cards = []
     for card in stored:
-        support = read_support(project_dir, int(card["number"]))
-        gone = None if support is None else sum(1 for image_id in support if image_id not in known)
         cards.append(
             {
                 **card,
-                "support_missing": gone,
+                "support_missing": support_missing(project_dir, int(card["number"]), known),
                 "data_changed": data_changed(card, now),
                 "run": made_by.get(int(card["number"])),
                 "needs_reinstall": card.get("family") in reinstall,

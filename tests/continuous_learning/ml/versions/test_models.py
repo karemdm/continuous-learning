@@ -10,6 +10,7 @@ from continuous_learning.data.groups import save_groups
 from continuous_learning.data.media.exclusions import Exclusions
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation.roles import record_role_change
+from continuous_learning.ml.versions import models
 from continuous_learning.ml.versions.data_state import labels_fingerprint
 from continuous_learning.ml.versions.models import (
     RESERVED_FILE,
@@ -29,6 +30,7 @@ from continuous_learning.ml.versions.models import (
     retire_number,
     retired_highest,
     retired_types,
+    support_missing,
     version_card,
     version_dir,
     write_card,
@@ -103,6 +105,37 @@ def test_the_images_a_version_learned_from_are_kept_next_to_its_card(tmp_path):
     assert read_support(tmp_path, 9) is None
     (version_dir(tmp_path, 1) / "support.json").write_text("{not json", encoding="utf-8")
     assert read_support(tmp_path, 1) is None
+
+
+def test_the_missing_support_is_counted_once_and_again_when_the_list_or_the_images_change(
+    tmp_path, monkeypatch
+):
+    write_card(tmp_path, 1, {"type": "classification"}, ["a" * 16, "b" * 16, "c" * 16])
+    known = {"a" * 16: 1, "b" * 16: 1}
+    assert support_missing(tmp_path, 1, known) == 1
+    monkeypatch.setattr(models, "read_ids", lambda path: pytest.fail("read again"))
+    assert support_missing(tmp_path, 1, known) == 1  # the same images and the same file: kept
+    monkeypatch.undo()
+    assert (
+        support_missing(tmp_path, 1, {"a" * 16: 1}) == 2
+    )  # an image was excluded: the mapping is another one
+    assert support_missing(tmp_path, 1, {"a" * 16: 1, "b" * 16: 1, "c" * 16: 1}) == 0  # restored
+    support = version_dir(tmp_path, 1) / "support.json"
+    support.write_text('{"format_version": 1, "ids": ["z"]}', encoding="utf-8")
+    assert support_missing(tmp_path, 1, known) == 1  # the file changed by another program
+    support.unlink()
+    assert support_missing(tmp_path, 1, known) is None  # deleted
+
+
+def test_a_new_version_does_not_count_with_the_list_of_the_one_it_replaces(tmp_path):
+    write_card(tmp_path, 1, {"type": "classification"}, ["a" * 16])
+    known = {"b" * 16: 1}
+    assert support_missing(tmp_path, 1, known) == 1
+    folder = version_dir(tmp_path, 1)
+    for item in folder.iterdir():
+        item.unlink()
+    write_card(tmp_path, 1, {"type": "classification"}, ["b" * 16])  # the same number and the same size
+    assert support_missing(tmp_path, 1, known) == 0
 
 
 def test_the_images_kept_to_measure_are_kept_next_to_the_card_to_export_its_data(tmp_path):
