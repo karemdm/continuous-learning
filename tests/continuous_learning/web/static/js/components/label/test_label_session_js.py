@@ -208,3 +208,24 @@ def test_a_set_of_classes_is_sent_whole_with_its_rev_and_undo_and_redo_give_each
     assert shown["sent"][3][0:2] == ["DELETE", "/labels/a?rev=4"]  # back to no label
     assert shown["same"] == [True, False, True]
     assert shown["setOf"] == [[], None]
+
+
+@needs_node
+def test_a_conflict_without_the_current_label_reads_it_again_instead_of_offering_the_old_rev_again():
+    shown = dom_run(
+        MODULE,
+        """
+        const calls = [];
+        globalThis.fetch = async (url, init = {}) => {
+          const method = init.method ?? "GET";
+          calls.push(method);
+          if (method === "PUT") return { ok: false, status: 409, json: async () => ({ code: "label_conflict", params: {} }), headers: new Headers() };
+          return { ok: true, status: 200, json: async () => ({ rev: 7, class_id: "c2", image_classes: [{ class_id: "c2", source: "human" }] }), headers: new Headers() };
+        };
+        const session = mod.createLabelSession({ projectId: "p1", onSave() {}, onSettled() {} });
+        session.remember("a", { rev: 1, classId: null });
+        const outcome = await session.write("a", "c1");
+        return { status: outcome.status, classId: outcome.current?.classId, rev: session.cached("a").rev, calls };
+        """,
+    )
+    assert shown == {"status": "conflict", "classId": "c2", "rev": 7, "calls": ["PUT", "GET"]}

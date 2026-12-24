@@ -1,0 +1,1 @@
+- Try again after a failed save works on the box and shape Label screens, and a save conflict always shows what is saved now.
