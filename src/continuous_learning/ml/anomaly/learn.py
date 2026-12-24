@@ -77,7 +77,6 @@ from continuous_learning.ml.anomaly.scores import (
     guess_of,
     keep_maps,
     kept_ids,
-    kept_to_measure,
     measure_kept,
     nearest_defects,
     order_of,
@@ -95,6 +94,7 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import ensure_weights, require_consent_all
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.operation import operation_spec
+from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
@@ -351,7 +351,7 @@ def calibrate_and_measure(run: AnomalyRun) -> None:
     announce(run.context, MEASURE)
     scores, entries = run.scores, run.entries
     run.to_predict = [
-        image_id for image_id in run.todo if not kept_to_measure(entries.get(image_id)) and image_id in scores
+        image_id for image_id in run.todo if not held_back(entries.get(image_id)) and image_id in scores
     ]
     kept, left_out = kept_apart(entries, run.support, run.near)  # nearly the same as an example: not measured
     run.measured_ids = kept_ids(kept, run.todo, scores)

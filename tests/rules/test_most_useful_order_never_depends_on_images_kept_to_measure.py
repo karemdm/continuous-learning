@@ -13,7 +13,8 @@ import numpy as np
 
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.anomaly import Levels, Threshold
-from continuous_learning.ml.anomaly.scores import kept_to_measure, order_of
+from continuous_learning.ml.anomaly.scores import order_of
+from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.embeddings.head_fit import fit
 from continuous_learning.ml.learning.learn_answers import useful_order
 from continuous_learning.web.api.images.images_views import reason_out
@@ -65,7 +66,7 @@ def anomaly_order_with(held_seed):
     found[20:] = vectors(6, held_seed)
     by_id = dict(zip(ids + held, found, strict=True))
     entries = {image_id: LabelEntry(image_id, 0, None, None, reference="n") for image_id in held}
-    candidates = [image_id for image_id in ids + held if not kept_to_measure(entries.get(image_id))]
+    candidates = [image_id for image_id in ids + held if not held_back(entries.get(image_id))]
     scores = {image_id: float(index) / 25 for index, image_id in enumerate(ids + held)}
     levels = Levels(Threshold(0.4, 0.2, 10), 0.8, 0.1, {}, {}, None, None)
     guesses = {image_id: {"level": "uncertain"} for image_id in candidates}
