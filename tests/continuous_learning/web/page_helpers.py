@@ -486,3 +486,29 @@ const reviewRoutes = (over = {}) => labelRoutes({
   },
 });
 """
+
+
+# The Data page of a project mounted as the router does (after ``page_script()``): ``mountData(project, hash,
+# routes)`` gives the page, ``imageCalls()`` the queries of the image lists read and ``tabState(root)`` the
+# open tab.
+DATA_PAGE = r"""
+const mountData = async (project = {}, hash = "", over = {}) => {
+  const shape = { id: "p0001", name: "P", type: "classification", typeList: [{ id: "classification" }],
+    classes: [{ id: "c1", name: "cat", color: "#ff0000" }], ...project };
+  mockApi({
+    "/api/projects/p0001/tasks": { tasks: [] },
+    "/api/projects/p0001/images": { total: 0, offset: 0, items: [] },
+    "/api/projects/p0001/tags": { tags: [] },
+    ...over,
+  });
+  location.at = hash;
+  buildPage();
+  const root = openView("view-data");
+  await mod.mountLibrary(root, shape, new AbortController().signal);
+  await tick();
+  return root;
+};
+const imageCalls = () => calls.filter((c) => c.url.includes("/images?")).map((c) => c.url.split("?")[1]);
+const tabState = (root) => [...root.querySelectorAll("[data-tab]")]
+  .filter((b) => b.getAttribute("aria-selected") === "true").map((b) => b.dataset.tab);
+"""

@@ -11,7 +11,7 @@ import { showToast } from "../../shell/toast.js";
 import { BOX_TYPES, SHAPE_TYPES, isObjectType } from "../../shell/types.js";
 import { createFilterBar } from "../filter-bar.js";
 import { createIdsChip, idsQuery } from "../ids-chip.js";
-import { createImageSearch } from "../image-search.js";
+import { createImageSearch, searchQuery } from "../image-search.js";
 import { createTextSearch } from "../text-search.js";
 import { createExportCard } from "../export-card.js";
 import { createImageGrid } from "../image-grid.js";
@@ -57,7 +57,7 @@ export function buildTop(s) {
   q("#data-progress").append(s.progress.element);
   s.grid = createImageGrid({
     projectId: project.id,
-    scope: { type: project.type, ...orderQuery(s.order), ...referenceQuery(s), ...markQuery(s.marks), ...idsQuery(s.ids) },  // a count of Overview may ask for a mark; a link of Evaluate or a version card for ids; the address an order
+    scope: { type: project.type, ...searchQuery(s.nameText), ...orderQuery(s.order), ...referenceQuery(s), ...markQuery(s.marks), ...idsQuery(s.ids) },  // a count of Overview may ask for a mark; a link of Evaluate or a version card for ids; the address an order
     classes: s.classes,
     signal,
     onChange: (next) => onGridChange(s, next),
