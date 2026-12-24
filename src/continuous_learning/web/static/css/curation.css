@@ -212,6 +212,8 @@
   .cur-bar-host { grid-area: bar; }
   .cur-grid-line { grid-area: line; }
   .cur-grid { grid-area: grid; }
+  /* no cluster buttons (too few images, or the switch is off): the regions start at the top of the map, with no empty row above them */
+  .curation:not(:has(.cur-side[hidden])):has(.cur-side > .cur-clusters:is(:empty, [hidden])) { grid-template-rows: repeat(4, auto) 1fr; grid-template-areas: "head head" "tiles tiles" "map regions" "map summary" "map ." "panel panel" "bar bar" "line line" "grid grid"; }
   .curation:has(.cur-side[hidden]) { grid-template-rows: none; grid-template-areas: "head head" "tiles tiles" "map map" "summary summary" "panel panel" "bar bar" "line line" "grid grid"; }
 }
 

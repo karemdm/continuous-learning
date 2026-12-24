@@ -66,3 +66,10 @@ def test_the_map_card_hides_until_read_and_its_empty_state_is_left_aligned_like_
     css = read_static("css", "curation.css")
     assert [body.strip() for body in css_rules(css, ".cur-map[hidden]")] == ["display: none;"]
     assert not any("center" in body for body in css_rules(css, ".cur-embed-block"))
+
+
+def test_the_regions_start_at_the_top_of_the_map_when_there_are_no_cluster_buttons():
+    css = read_static("css", "curation.css")
+    rule = ".curation:not(:has(.cur-side[hidden])):has(.cur-side > .cur-clusters:is(:empty, [hidden])) {"
+    assert rule in css
+    assert '"head head" "tiles tiles" "map regions" "map summary" "map ."' in css.split(rule)[1].split("}")[0]
