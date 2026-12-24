@@ -1,0 +1,1 @@
+- Internal: the walk of Check labels is run on the Label screens of classes and boxes (bar, end of the walk, language change) in tests instead of read as source.

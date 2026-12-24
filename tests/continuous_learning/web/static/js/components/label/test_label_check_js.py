@@ -1,12 +1,17 @@
 # ruff: noqa: E501 (lines of JavaScript)
 import json
 
+import pytest
 from tests.continuous_learning.web.dom_stub import dom_run, page_script
 from tests.continuous_learning.web.page_helpers import label_fixture, needs_node, read_static
 
 from continuous_learning.web.pages import STATIC_DIR
 
 MODULE = ("components", "label", "label-check.js")
+SCREENS = {
+    "classification": ("components", "label", "label-screen.js"),
+    "detection": ("components", "boxes", "box-screen.js"),
+}
 JS = STATIC_DIR / "js"
 URLS = {
     name: json.dumps(JS.joinpath(*path).as_uri())
@@ -213,17 +218,59 @@ def test_the_screen_of_boxes_polygons_and_masks_walks_the_labels_with_the_same_m
     assert "i0001" not in last  # the next image opened
 
 
-def test_the_screen_of_boxes_keeps_the_walk_in_step_with_its_list_and_its_marks():
-    # the paths inside the screen of shapes the run above does not take
-    assert "return openNear(s, index, showImage);" in read_static("js", "components", "label", "label-nav.js")
-    nav = read_static("js", "components", "boxes", "box-nav.js")
-    assert "if (isChecking(s)) {\n    showCheckEnd(s);" in nav
-    paint = read_static("js", "components", "boxes", "box-paint.js")
-    assert "export function paintQueue(s) {\n  paintCheck(s);" in paint
+@needs_node
+@pytest.mark.parametrize("kind", ["classification", "detection"])
+def test_both_screens_walk_the_labels_to_the_end_and_say_so(kind):
+    """The bar follows the queue (a checked image leaves it), the walk ends in the empty state, a new language repaints it."""
+    shown = dom_run(
+        SCREENS[kind],
+        page_script()
+        + label_fixture(kind)
+        + """
+        const checked = new Set();
+        const labeled = (image) => ({ ...image, boxes: 1, complete: true, label: { class_id: "c1" }, class_id: "c1" });
+        const box = { id: "b1", class_id: "c1", x: 1, y: 1, w: 10, h: 10, source: "human" };
+        const root = await openLabel(labelRoutes({
+          pictures: PICTURES.map(labeled),
+          summary: { labeled: 3, unlabeled: 0, complete: 3 },
+          over: {
+            [`${BASE}/marks`]: { not_checked: 3, flagged: 0, marks: [] },
+            [`POST ${BASE}/checked/add`]: ({ body }) => { body.ids.forEach((id) => checked.add(id)); return {}; },
+            "/api/projects/p0001/images": ({ url }) => {
+              const left = url.includes("checked=false") ? PICTURES.filter((p) => !checked.has(p.id)) : PICTURES;
+              return { total: left.length, offset: 0, items: left.map(labeled) };
+            },
+            [`GET ${BASE}/labels/*`]: { rev: 1, boxes: [box], complete: true, absent: [], class_id: "c1" },
+          },
+        }));
+        const q = (selector) => root.querySelector(selector);
+        const fill = () => q(".label-check-fill").style.width;
+        q(".label-check-open").click();
+        await settle();
+        const walked = [fill()];
+        q(".label-check-confirm").click();
+        await settle();
+        walked.push(fill());
+        const title = q(".label-check-title");
+        title.textContent = "";
+        document.dispatchEvent(new Event("cl:language"));
+        const repainted = title.textContent;
+        for (let k = 0; k < 2; k++) {
+          q(".label-check-confirm").click();
+          await settle();
+        }
+        return { walked, repainted, end: [q("#label-empty-state").hidden, q("#label-empty-state-text").textContent, fill()] };
+        """,
+    )
+    assert shown["walked"] == ["0%", "33%"]  # each confirmed image moves the bar
+    assert shown["repainted"] == "ui.check.title"
+    assert shown["end"] == [False, "ui.check.end", "100%"]
+
+
+def test_the_screen_of_boxes_keeps_the_walk_in_step_with_its_marks():
+    # the paths inside the screen of shapes the runs above do not take
     hooks = read_static("js", "components", "boxes", "box-hooks.js")
     assert 'checkScopeChanged(s);  // "Check labels" walks the classes chosen now' in hooks
-    build = read_static("js", "components", "boxes", "box-build.js")
-    assert "paintWhich(s);\n  paintCheck(s);" in build  # the language change
     # a change to the label takes Checked off at once, before the save (the server drops it with the new rev)
     marks = read_static("js", "components", "boxes", "box-marks.js")
     assert marks.count("uncheck(s, image.id);") == 3 and "if (uncheck(s, imageId) &&" in marks
