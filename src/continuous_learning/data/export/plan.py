@@ -383,6 +383,21 @@ def _class_sets(entry: LabelEntry) -> dict[str, Any]:
     }
 
 
+@dataclass(frozen=True)
+class ExportPick:
+    """The images an export picked when it was asked for, before their boxes or shapes are read.
+
+    Attributes:
+        project: the project.
+        chosen: the images with their label index entry (None without a label file), in import order.
+        held_back: the images kept to measure that were left out (see ``held_back.labeled_rows``).
+    """
+
+    project: Project
+    chosen: list[tuple[ImageRecord, LabelEntry | None]]
+    held_back: int
+
+
 def _select(
     images: Images, labels: Labels, project_id: str, options: ExportOptions, only: Sequence[str] | None = None
 ) -> tuple[list[tuple[ImageRecord, LabelEntry | None]], int]:
@@ -416,28 +431,21 @@ def _select(
     return chosen, left_out
 
 
-def plan_export(
-    images: Images,
-    labels: Labels,
-    project_id: str,
-    options: ExportOptions,
-    tasks: Tasks | None = None,
-    tags: Tags | None = None,
-) -> ExportPlan:
-    """Decide which files go where, without writing anything.
+def pick_export(
+    images: Images, labels: Labels, project_id: str, options: ExportOptions, tasks: Tasks | None = None
+) -> ExportPick:
+    """Check what an export asks for and fix its images, without reading their boxes or shapes.
 
     Args:
         images: the image store.
         labels: the label store.
         project_id: the project id.
         options: what to export.
-        tasks: the task store; with it the manifest records the tasks, and ``options.task`` can limit the
-            export to one task.
-        tags: the tag store; with it the CSV of ``labels.csv`` gets a column of the tags of each image (COCO,
-            YOLO and CVAT ignore tags).
+        tasks: the task store; with it ``options.task`` can limit the export to one task.
 
     Returns:
-        The plan.
+        The project, the images picked with their label index entry, in import order, and the images kept to
+        measure that were left out.
 
     Raises:
         ProjectNotFound: if there is no such project.
@@ -471,10 +479,36 @@ def plan_export(
     chosen, held_back = _select(images, labels, project_id, options, only)
     if not chosen:
         raise NothingToExport
-    if boxes or shapes:
+    return ExportPick(project, chosen, held_back)
+
+
+def plan_picked(
+    images: Images,
+    labels: Labels,
+    picked: ExportPick,
+    options: ExportOptions,
+    tasks: Tasks | None = None,
+    tags: Tags | None = None,
+) -> ExportPlan:
+    """Decide which files go where for the images an export picked, without writing anything.
+
+    Args:
+        images: the image store.
+        labels: the label store (the boxes and shapes of each image are read here).
+        picked: what ``pick_export`` gave.
+        options: what to export.
+        tasks: the task store; with it the manifest records the tasks.
+        tags: the tag store; with it the CSV of ``labels.csv`` gets a column of the tags of each image (COCO,
+            YOLO and CVAT ignore tags).
+
+    Returns:
+        The plan.
+    """
+    project, chosen, held_back = picked.project, picked.chosen, picked.held_back
+    if options.annotation_type in BOX_TYPES | SHAPE_TYPES:
         return plan_objects(images, labels, project, options, chosen, tasks)
-    member = {} if tasks is None else tasks.membership(project_id)
-    tagged = {} if tags is None else tags.of_images(project_id)
+    member = {} if tasks is None else tasks.membership(project.id)
+    tagged = {} if tags is None else tags.of_images(project.id)
     namer = Namer()
     folders: dict[str | None, str] = {}
     items: list[ExportItem] = []
@@ -511,9 +545,40 @@ def plan_export(
             )
         )
     used = {item.task for item in items}
-    listed = () if tasks is None else tuple(t for t in tasks.load(project_id) if t.id in used)
+    listed = () if tasks is None else tuple(t for t in tasks.load(project.id) if t.id in used)
     listed_tasks = tuple(ExportTask(t.id, t.name, t.job_size) for t in listed)
     return ExportPlan(project, options, items, listed_tasks, held_back)
+
+
+def plan_export(
+    images: Images,
+    labels: Labels,
+    project_id: str,
+    options: ExportOptions,
+    tasks: Tasks | None = None,
+    tags: Tags | None = None,
+) -> ExportPlan:
+    """Decide which files go where, without writing anything (``pick_export`` then ``plan_picked``).
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project id.
+        options: what to export.
+        tasks: the task store; with it the manifest records the tasks, and ``options.task`` can limit the
+            export to one task.
+        tags: the tag store; with it the CSV of ``labels.csv`` gets a column of the tags of each image (COCO,
+            YOLO and CVAT ignore tags).
+
+    Returns:
+        The plan.
+
+    Raises:
+        ProjectNotFound, TaskNotFound, TypeNotFound, TypeNotAvailable, BoxFormatUnknown, ExportOutputFormat,
+        NothingToExport: see ``pick_export``.
+    """
+    picked = pick_export(images, labels, project_id, options, tasks)
+    return plan_picked(images, labels, picked, options, tasks, tags)
 
 
 def _shape_item(

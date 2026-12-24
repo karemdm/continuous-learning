@@ -590,6 +590,37 @@ def test_exporting_boxes_and_importing_them_again_gives_the_same_boxes(
     assert sum(item["boxes"] for item in stored["classes"]) == stored["counts"]["boxes"]
 
 
+class ReadsByThread:
+    """Wrap ``Labels.get``: count the reads of the main thread (a request) and of the others (a job)."""
+
+    def __init__(self, read):
+        self.read, self.in_main, self.elsewhere = read, 0, 0
+
+    def __call__(self, *args, **kwargs):
+        if threading.current_thread() is threading.main_thread():
+            self.in_main += 1
+        else:
+            self.elsewhere += 1
+        return self.read(*args, **kwargs)
+
+
+def test_the_request_queues_the_export_of_boxes_without_reading_them(
+    stack, tmp_path, boxes_source, monkeypatch
+):
+    pid, expected = boxes_source
+    _, images, labels, _, scheduler = stack
+    counted = ReadsByThread(labels.get)
+    monkeypatch.setattr(labels, "get", counted)
+    options = ExportOptions(annotation_type="detection", format="coco")
+    job = submit_export(scheduler, images, labels, pid, tmp_path / "out", options)
+    assert job.params["images"] == 6
+    done = scheduler.wait(job.id, WAIT)
+    assert done.state == "done" and done.result["counts"]["boxes"] == sum(map(len, expected.values()))
+    assert (
+        counted.in_main == 0 and counted.elsewhere > 0
+    )  # every label was read by the job, none by the request
+
+
 def flagged_boxes(stack, pid):
     """``{file name: sorted [(class name, bbox, flags)]}`` of the labelled images."""
     projects, images, labels, _, _ = stack

@@ -1,0 +1,1 @@
+- Exporting a large project of boxes or of polygons and masks starts at once: the boxes and shapes are read by the export itself, which shows its progress, instead of keeping the Export button waiting for minutes.
