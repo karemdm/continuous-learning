@@ -184,7 +184,8 @@ textarea.input { resize: vertical; }
 .project-row-desc { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-regular); font-size: var(--text-sm); }
 .project-row-summary { display: none; }
 .projects-table td { white-space: nowrap; }
-.projects-table td.cell-labeled { white-space: normal; min-inline-size: 11rem; }
+/* the progress stays on one line while the table has room for it; below that it wraps */
+@media (max-width: 1399px) { .projects-table td.cell-labeled { white-space: normal; min-inline-size: 11rem; } }
 .projects-table .col-actions { inline-size: 1%; text-align: end; }
 .table .menu .btn-icon, .project-card .menu .btn-icon { min-block-size: var(--control-sm); min-inline-size: var(--control-sm); border-color: transparent; background: transparent; }
 .table .menu .btn-icon:hover, .project-card .menu .btn-icon:hover { background: var(--surface-3); }

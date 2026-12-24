@@ -21,7 +21,7 @@ import { deleteJobDialog, deleteTaskDialog, renameTaskDialog } from "./task-dial
 import { sectionHref } from "../shell/current-project.js";
 
 const JOBS_SHOWN = 30;
-const AUTO_OPEN_UP_TO = 3;  // with up to this many tasks a new task shows its jobs at once
+const AUTO_OPEN_UP_TO = 3;  // with up to this many tasks a new task of several jobs shows its jobs at once
 
 /**
  * Build a thin progress bar with its numbers.
@@ -394,8 +394,8 @@ async function keepTasks(s, tasks) {
   const before = new Set(s.tasks.map((task) => task.id));
   s.tasks = tasks;
   for (const task of tasks) {
-    if (!before.has(task.id) && tasks.length <= AUTO_OPEN_UP_TO) {
-      s.open.add(task.id);  // a few tasks: the jobs of a new one are what the person came for
+    if (!before.has(task.id) && tasks.length <= AUTO_OPEN_UP_TO && task.jobs > 1) {
+      s.open.add(task.id);  // a few tasks: the jobs of a new one are what the person came for (a single job repeats its task)
     }
   }
   s.loaded = true;
