@@ -12,6 +12,7 @@ import { el, flipDetails } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { FINISHED_STATES } from "../shell/poll.js";
+import { paintJob } from "./job-card.js";
 
 /** The kinds of job this card follows. */
 const ARCHIVE_KINDS = ["export_project", "import_project"];
@@ -166,8 +167,6 @@ function endedLine(s, job) {
  * @returns {HTMLElement[]} the content.
  */
 function paintEnded(s, job) {
-  s.liveBar = null;
-  s.liveLine = null;
   const { failed, cancelled, exported } = outcome(job);
   const plain = !(failed || cancelled);
   const more = endedDetails(job);
@@ -186,59 +185,27 @@ function paintEnded(s, job) {
 }
 
 /**
- * Pick the title of a running job.
+ * Say what a running job is doing, for the shared running view.
  * @param {Object} job - the job.
- * @returns {string} the translated title.
+ * @returns {import("./job-card.js").RunningView} the texts.
  */
-function runningTitle(job) {
+function runningView(job) {
   const exported = job.kind === "export_project";
-  if (job.cancel_requested === true) {
-    return t("ui.archive.card.cancelling");
-  }
-  if (job.state === "queued") {
-    return t(exported ? "ui.archive.card.export_queued" : "ui.archive.card.import_queued");
-  }
-  return exported ? t("ui.archive.card.export_running") : t(PHASE_TEXT[job.progress?.phase] ?? PHASE_TEXT.check);
-}
-
-/**
- * Move the bar, the numbers and the title of a running job.
- * @param {Object} s - the state of the card.
- * @param {Object} job - the job.
- */
-function showNumbers(s, job) {
-  const { done = 0, total = 0 } = job.progress ?? {};
-  if (total > 0) {
-    s.liveBar.value = Math.round((done / total) * 100);
-  } else {
-    s.liveBar.removeAttribute("value");
-  }
-  s.liveLine.textContent = total > 0 ? t("ui.archive.card.progress", { done, total, count: total }) : "";
-  s.liveTitle.textContent = runningTitle(job);
-}
-
-/**
- * Draw a running or waiting job.
- * @param {Object} s - the state of the card.
- * @param {Object} job - the job.
- * @returns {HTMLElement[]} the content.
- */
-function paintRunning(s, job) {
-  const exported = job.kind === "export_project";
-  s.liveBar = el("progress", { class: "import-bar", max: "100", "aria-labelledby": "archive-card-title" });
-  s.liveLine = el("span", { class: "import-line" });
-  s.liveTitle = el("h2", { class: "import-title", id: "archive-card-title" });
-  showNumbers(s, job);
   const cancelling = job.cancel_requested === true;
-  const label = cancelling ? t("ui.archive.card.cancelling") : t(exported ? "ui.archive.card.cancel_export" : "ui.archive.card.cancel_import");
-  const cancel = el("button", { type: "button", class: "btn btn-secondary", disabled: cancelling, onclick: () => s.onCancel(job.id) }, icon("stop"), el("span", { text: label }));
-  const source = t(exported ? "ui.archive.card.to" : "ui.archive.card.from", { file: job.params.file ?? "" });
-  return [
-    el("div", { class: "import-head" }, el("span", { class: "import-icon", "aria-hidden": "true" }, icon(exported ? "download" : "upload")), el("div", { class: "import-text" }, s.liveTitle, el("p", { class: "muted import-source", text: source })), cancel),
-    s.liveBar,
-    el("div", { class: "import-numbers" }, s.liveLine),
-    el("p", { class: "muted import-note", text: t(exported ? "ui.archive.card.cancel_export_note" : "ui.archive.card.cancel_import_note") }),
-  ];
+  let title = t(exported ? "ui.archive.card.export_running" : PHASE_TEXT[job.progress?.phase] ?? PHASE_TEXT.check);
+  if (cancelling) {
+    title = t("ui.archive.card.cancelling");
+  } else if (job.state === "queued") {
+    title = t(exported ? "ui.archive.card.export_queued" : "ui.archive.card.import_queued");
+  }
+  return {
+    icon: exported ? "download" : "upload",
+    title,
+    source: t(exported ? "ui.archive.card.to" : "ui.archive.card.from", { file: job.params.file ?? "" }),
+    cancel: cancelling ? t("ui.archive.card.cancelling") : t(exported ? "ui.archive.card.cancel_export" : "ui.archive.card.cancel_import"),
+    note: t(exported ? "ui.archive.card.cancel_export_note" : "ui.archive.card.cancel_import_note"),
+    progress: "ui.archive.card.progress",
+  };
 }
 
 /**
@@ -256,21 +223,7 @@ function toneOf(job) {
  * @param {Object} s - the state of the card.
  */
 function paint(s) {
-  const { job, element } = s;
-  element.hidden = job === null;
-  if (job === null) {
-    element.replaceChildren();
-    return;
-  }
-  const ended = FINISHED_STATES.includes(job.state);
-  const shown = `${ended}:${job.state}:${job.cancel_requested === true}:${job.id}`;
-  if (!ended && shown === s.signature && s.liveBar !== null) {  // only the numbers moved: keep Cancel (and its focus)
-    showNumbers(s, job);
-    return;
-  }
-  s.signature = shown;
-  element.className = ended ? `report report-compact report-${toneOf(job)} archive-card` : "import-card archive-card";
-  element.replaceChildren(...(ended ? paintEnded(s, job) : paintRunning(s, job)));
+  paintJob(s, { tone: toneOf, ended: paintEnded, running: runningView });
 }
 
 /**
@@ -295,6 +248,6 @@ function update(s, next) {
  */
 export function createArchiveCard({ onCancel, onDismiss, onOpen, folder }) {
   const element = el("section", { class: "import-card archive-card", id: "archive-card", hidden: true, "aria-live": "polite" });
-  const s = { onCancel, onDismiss, onOpen, folder, job: null, signature: "", liveBar: null, liveLine: null, liveTitle: null, element };
+  const s = { name: "archive", onCancel, onDismiss, onOpen, folder, job: null, signature: "", liveBar: null, liveLine: null, liveTitle: null, element };
   return { element, update: (next) => update(s, next) };
 }

@@ -125,22 +125,6 @@ def test_a_running_export_shows_its_title_target_progress_and_a_cancel_button():
 
 
 @needs_node
-def test_progress_updates_move_the_bar_without_rebuilding_the_cancel_button():
-    script = (
-        SETUP
-        + """
-    const card = make();
-    card.update(running());
-    const button = card.element.querySelector("button");
-    card.update(running({ progress: { done: 3, total: 4 } }));
-    return { same: card.element.querySelector("button") === button,
-      bar: card.element.querySelector("progress").value };
-    """
-    )
-    assert dom_run(MODULE, script) == {"same": True, "bar": 75}
-
-
-@needs_node
 def test_a_job_whose_cancel_was_asked_shows_cancelling_even_on_a_new_card_and_a_new_job_clears_that():
     script = (
         SETUP

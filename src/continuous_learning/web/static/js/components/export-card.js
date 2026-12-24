@@ -12,6 +12,7 @@ import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { FINISHED_STATES, pollJob } from "../shell/poll.js";
+import { paintJob } from "./job-card.js";
 import { pathLine } from "./path-line.js";
 
 /** The kind of job this card follows. */
@@ -202,8 +203,6 @@ function endedNotes(more, result, layout) {
  * @returns {HTMLElement[]} the content.
  */
 function paintEnded(s, ended) {
-  s.liveBar = null;
-  s.liveLine = null;
   const result = ended.result ?? {};
   const cancelled = ended.state === "cancelled" || result.cancelled === true;
   const failed = ended.state === "failed";
@@ -223,39 +222,20 @@ function paintEnded(s, ended) {
 }
 
 /**
- * Move the bar and the numbers of a running export.
- * @param {Object} s - the state of the card.
+ * Say what a running export is doing, for the shared running view.
  * @param {Object} current - the job.
+ * @returns {import("./job-card.js").RunningView} the texts.
  */
-function showNumbers(s, current) {
-  const { done, total } = current.progress;
-  if (total > 0) {
-    s.liveBar.value = Math.round((done / total) * 100);
-  }
-  s.liveLine.textContent = total > 0 ? t("ui.data.import.progress", { done, total, count: total }) : "";
-}
-
-/**
- * Draw a running or waiting export.
- * @param {Object} s - the state of the card.
- * @param {Object} current - the job.
- * @returns {HTMLElement[]} the content.
- */
-function paintRunning(s, current) {
+function runningView(current) {
   const cancelling = current.cancel_requested === true;
-  const bar = el("progress", { class: "import-bar", max: "100", "aria-labelledby": "export-card-title" });
-  const line = el("span", { class: "import-line" });
-  s.liveBar = bar;
-  s.liveLine = line;
-  showNumbers(s, current);
-  const title = cancelling ? t("ui.export.card.cancelling") : current.state === "queued" ? t("ui.export.card.queued") : t("ui.export.card.running");
-  const cancel = el("button", { type: "button", class: "btn btn-secondary", disabled: cancelling, onclick: () => s.onCancel(current.id) }, icon("stop"), el("span", { text: cancelling ? t("ui.export.card.cancelling") : t("ui.export.card.cancel") }));
-  return [
-    el("div", { class: "import-head" }, el("span", { class: "import-icon", "aria-hidden": "true" }, icon("upload")), el("div", { class: "import-text" }, el("h2", { class: "import-title", id: "export-card-title", text: title }), el("p", { class: "muted import-source", text: t("ui.export.card.to", { folder: current.params.folder ?? "" }) })), cancel),
-    bar,
-    el("div", { class: "import-numbers" }, line),
-    el("p", { class: "muted import-note", text: t("ui.export.card.cancel_note") }),
-  ];
+  return {
+    icon: "upload",
+    title: cancelling ? t("ui.export.card.cancelling") : current.state === "queued" ? t("ui.export.card.queued") : t("ui.export.card.running"),
+    source: t("ui.export.card.to", { folder: current.params.folder ?? "" }),
+    cancel: cancelling ? t("ui.export.card.cancelling") : t("ui.export.card.cancel"),
+    note: t("ui.export.card.cancel_note"),
+    progress: "ui.data.import.progress",
+  };
 }
 
 /**
@@ -263,22 +243,7 @@ function paintRunning(s, current) {
  * @param {Object} s - the state of the card.
  */
 function paint(s) {
-  const { job, element } = s;
-  if (job === null) {
-    element.hidden = true;
-    element.replaceChildren();
-    return;
-  }
-  element.hidden = false;
-  const ended = FINISHED_STATES.includes(job.state);
-  const shown = `${ended}:${job.state}:${job.cancel_requested === true}:${job.id}`;
-  if (!ended && shown === s.signature && s.liveBar !== null) {  // only the numbers moved: keep the Cancel button (and its focus)
-    showNumbers(s, job);
-    return;
-  }
-  s.signature = shown;
-  element.className = ended ? `report report-compact report-${toneOf(job)} export-card` : "import-card export-card";
-  element.replaceChildren(...(ended ? paintEnded(s, job) : paintRunning(s, job)));
+  paintJob(s, { tone: toneOf, ended: paintEnded, running: runningView });
 }
 
 /**
@@ -320,7 +285,7 @@ function hide(s) {
  */
 export function createExportCard({ onCancel, onDismiss }) {
   const element = el("section", { class: "import-card export-card", hidden: true, "aria-live": "polite" });
-  const s = { onCancel, onDismiss, job: null, signature: "", liveBar: null, liveLine: null, element };
+  const s = { name: "export", onCancel, onDismiss, job: null, signature: "", liveBar: null, liveLine: null, liveTitle: null, element };
   return {
     element,
     update: (next) => update(s, next),

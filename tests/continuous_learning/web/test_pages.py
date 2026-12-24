@@ -234,7 +234,7 @@ def test_task_and_job_are_the_words_in_both_languages_and_the_type_is_tipo():
 
 def test_every_progress_bar_is_named_by_the_line_that_says_what_it_shows():
     """A `<progress>` needs a name (ARIA 1.2): each one points at its title or status line."""
-    for name in ("learn-panel", "example-dialog", "export-card", "import-card", "archive-card"):
+    for name in ("learn-panel", "example-dialog", "job-card", "import-card"):
         source = read_static("js", "components", f"{name}.js")
         assert (
             "aria-labelledby" in source[source.index('el("progress"') :][:200]
