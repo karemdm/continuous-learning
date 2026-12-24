@@ -258,6 +258,28 @@ def test_measuring_again_takes_the_set_of_that_moment_as_its_basis(tmp_path):
     assert "measure_not_comparable" not in read_card(tmp_path, 1)
 
 
+def test_a_card_is_read_once_while_its_file_keeps_its_stamp(tmp_path, monkeypatch):
+    write_card(tmp_path, 1, {"type": "classification", "head": {"head": "knn"}})
+    first = read_card(tmp_path, 1)
+    first["head"]["head"] = "changed by a caller"
+    monkeypatch.setattr(models, "read_json", lambda *args: pytest.fail("read again"))
+    assert read_card(tmp_path, 1)["head"] == {"head": "knn"}  # kept, and a copy each time
+    monkeypatch.undo()
+    card_path(tmp_path, 1).write_text(
+        json.dumps({"format_version": 1, "number": 1, "type": "detection"}), encoding="utf-8"
+    )
+    assert read_card(tmp_path, 1)["type"] == "detection"  # the file changed by another program
+
+
+def test_the_list_reads_the_excluded_images_and_the_roles_once(tmp_path, monkeypatch):
+    for number in (1, 2, 3):
+        write_card(tmp_path, number, {"type": "classification"})
+    calls = []
+    real = models.measure_basis
+    monkeypatch.setattr(models, "measure_basis", lambda folder: calls.append(folder) or real(folder))
+    assert [card["number"] for card in list_cards(tmp_path)] == [1, 2, 3] and calls == [tmp_path]
+
+
 def test_a_version_keeps_the_near_duplicate_groups_of_its_examples_and_images_kept_to_measure(tmp_path):
     save_groups(tmp_path, "fp", 0.95, {"a" * 16: "g1", "c" * 16: "g1", "z" * 16: "g2"})
     write_card(tmp_path, 1, {"type": "classification"}, ["a" * 16], ["c" * 16, "d" * 16])

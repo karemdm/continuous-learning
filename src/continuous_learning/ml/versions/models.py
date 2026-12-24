@@ -26,6 +26,8 @@ numbers only (family, head or network, examples per class, the fingerprint of th
 what was measured), never the embeddings or the images.
 """
 
+import copy
+import os
 import re
 import shutil
 from collections.abc import Collection, Container, Mapping, Sequence
@@ -65,6 +67,8 @@ RESERVED_FILE = (
 FOLDER_PATTERN = re.compile(r"^m(\d+)$")
 # per support file: the images the project listed and how many of the support were not among them
 SUPPORT_MISSING: StampCache[str, tuple[Container[str], int]] = StampCache()
+# per card file: the card as written (a card is never replaced, so Models does not read every card each call)
+CARDS: StampCache[str, JsonObject] = StampCache()
 
 
 def models_dir(project_dir: Path) -> Path:
@@ -101,10 +105,11 @@ def numbers(project_dir: Path) -> list[int]:
     Returns:
         The numbers in ascending order (empty before the first learning).
     """
-    folder = models_dir(project_dir)
-    if not folder.is_dir():
+    try:
+        with os.scandir(models_dir(project_dir)) as items:
+            found = [FOLDER_PATTERN.match(item.name) for item in items if item.is_dir()]
+    except OSError:  # no models folder yet (or it cannot be listed)
         return []
-    found = [FOLDER_PATTERN.match(item.name) for item in folder.iterdir() if item.is_dir()]
     return sorted(int(match.group(1)) for match in found if match is not None)
 
 
@@ -361,6 +366,7 @@ def write_card(
     if entries is not None:
         kept["data"] = data_block(entries, excluded)
     write_json(path, {"format_version": FORMAT_VERSION, "number": number, **kept, **card})
+    CARDS.drop(str(path))
     if support_ids is not None:
         support = path.with_name(SUPPORT_FILE)
         write_json(support, {"format_version": FORMAT_VERSION, "ids": sorted(support_ids)})
@@ -472,6 +478,61 @@ def read_ids(path: Path) -> list[str] | None:
         return None
 
 
+def files_in(folder: Path) -> dict[str, os.DirEntry[str]]:
+    """List the files of a folder in one listing (in place of a ``stat`` per name).
+
+    Args:
+        folder: the folder.
+
+    Returns:
+        Name to entry; empty when the folder is missing or cannot be listed.
+    """
+    try:
+        with os.scandir(folder) as items:
+            return {item.name: item for item in items if item.is_file()}
+    except OSError:
+        return {}
+
+
+def stored_card(path: Path, entry: os.DirEntry[str]) -> JsonObject:
+    """Read a card as written, kept while the file keeps its stamp.
+
+    Args:
+        path: the card file.
+        entry: its entry in the listing of the version folder.
+
+    Returns:
+        A copy of the card, so a caller that changes it does not change the one kept.
+
+    Raises:
+        DamagedFile: if the file is gone, cannot be read or is not a card.
+        UnsupportedFormatVersion: if it is newer than this version understands.
+    """
+    try:
+        stamp = file_stamp(entry.stat())
+    except OSError as error:
+        raise DamagedFile(path) from error
+    key = str(path)
+    kept = CARDS.get(key, stamp)
+    if kept is None:
+        token = CARDS.token()
+        kept = read_json(path, FORMAT_VERSION)
+        CARDS.put_read(key, stamp, token, kept)
+    return copy.deepcopy(kept)
+
+
+def measure_basis(project_dir: Path) -> tuple[str, str | None]:
+    """Read what tells whether a measure still grades the images kept to measure, once for many cards.
+
+    Args:
+        project_dir: the project folder.
+
+    Returns:
+        The fingerprint of the excluded images now and when the roles last changed (None for never).
+    """
+    return exclusion_fingerprint(excluded_in(project_dir)), role_changed_at(project_dir)
+
+
 def read_card(project_dir: Path, number: int) -> JsonObject:
     """Read the card of a model.
 
@@ -488,44 +549,65 @@ def read_card(project_dir: Path, number: int) -> JsonObject:
         DamagedFile: if the file is missing, cannot be read or has no ``number``.
         UnsupportedFormatVersion: if it is newer than this version understands.
     """
-    path = card_path(project_dir, number)
-    if not path.is_file():
-        raise DamagedFile(path)
-    card = read_json(path, FORMAT_VERSION)
-    if card.get("number") != number:
-        raise DamagedFile(path)
-    again = path.with_name(MEASURE_FILE)
-    recorded = str(card.get("exclusions", {}).get("fingerprint", ""))
-    basis = str(card.get("created", ""))
-    if again.is_file():
-        newest = read_json(again, FORMAT_VERSION)
-        card = {**card, "measure": newest["measure"], "measured_again": newest["measured_at"]}
-        recorded, basis = str(newest.get("exclusions", "")), str(newest["measured_at"])
-    chosen = path.with_name(LIKELY_FILE)
-    if chosen.is_file():
-        card = {**card, "likely_choice": read_json(chosen, FORMAT_VERSION)["choice"]}
-    threshold = path.with_name(THRESHOLD_FILE)
-    if threshold.is_file():
-        card = {**card, "threshold_choice": read_json(threshold, FORMAT_VERSION)["choice"]}
-    return with_primary({**card, **not_comparable(project_dir, recorded, basis)})
+    present = files_in(version_dir(project_dir, number))
+    return card_from(project_dir, number, present, measure_basis(project_dir))
 
 
-def not_comparable(project_dir: Path, recorded: str, basis: str) -> JsonObject:
-    """Say whether the measure of a version still grades the images the project keeps to measure.
+def card_from(
+    project_dir: Path,
+    number: int,
+    present: Mapping[str, os.DirEntry[str]],
+    basis_now: tuple[str, str | None],
+) -> JsonObject:
+    """Read the card of a model from the listing of its folder (``read_card``, for a caller that reads many).
 
     Args:
         project_dir: the project folder.
+        number: the model number.
+        present: what ``files_in`` gives for the folder of the model.
+        basis_now: what ``measure_basis`` gives now.
+
+    Returns:
+        What ``read_card`` returns.
+
+    Raises:
+        DamagedFile: if the file is missing, cannot be read or has no ``number``.
+        UnsupportedFormatVersion: if it is newer than this version understands.
+    """
+    path = card_path(project_dir, number)
+    if CARD_FILE not in present:
+        raise DamagedFile(path)
+    card = stored_card(path, present[CARD_FILE])
+    if card.get("number") != number:
+        raise DamagedFile(path)
+    recorded = str(card.get("exclusions", {}).get("fingerprint", ""))
+    basis = str(card.get("created", ""))
+    if MEASURE_FILE in present:
+        newest = read_json(path.with_name(MEASURE_FILE), FORMAT_VERSION)
+        card = {**card, "measure": newest["measure"], "measured_again": newest["measured_at"]}
+        recorded, basis = str(newest.get("exclusions", "")), str(newest["measured_at"])
+    for name, key in ((LIKELY_FILE, "likely_choice"), (THRESHOLD_FILE, "threshold_choice")):
+        if name in present:
+            card = {**card, key: read_json(path.with_name(name), FORMAT_VERSION)["choice"]}
+    return with_primary({**card, **not_comparable(recorded, basis, basis_now)})
+
+
+def not_comparable(recorded: str, basis: str, basis_now: tuple[str, str | None]) -> JsonObject:
+    """Say whether the measure of a version still grades the images the project keeps to measure.
+
+    Args:
         recorded: the fingerprint of the excluded images when the measure was made.
         basis: when the measure was made (ISO 8601 UTC).
+        basis_now: what ``measure_basis`` gives now.
 
     Returns:
         ``{"measure_not_comparable": [...]}`` with ``exclusions`` (the excluded images changed since) and
         ``roles`` (images changed role since); empty when the measure still holds.
     """
     reasons = []
-    if recorded != exclusion_fingerprint(excluded_in(project_dir)):
+    excluded_now, changed = basis_now
+    if recorded != excluded_now:
         reasons.append("exclusions")
-    changed = role_changed_at(project_dir)
     if changed is not None and basis and basis < changed:
         reasons.append("roles")
     return {"measure_not_comparable": reasons} if reasons else {}
@@ -564,11 +646,13 @@ def list_cards(project_dir: Path, annotation_type: str | None = None) -> list[Js
         The cards.
     """
     cards: list[JsonObject] = []
+    basis_now = measure_basis(project_dir)
     for number in numbers(project_dir):
-        if not card_path(project_dir, number).is_file():
+        present = files_in(version_dir(project_dir, number))
+        if CARD_FILE not in present:  # a version still being written
             continue
         try:
-            card = read_card(project_dir, number)
+            card = card_from(project_dir, number, present, basis_now)
         except DamagedFile:
             continue
         if annotation_type is None or card.get("type") == annotation_type:
