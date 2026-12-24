@@ -1,20 +1,47 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import json
 
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
 
 from continuous_learning.web.pages import STATIC_DIR
 
 
-def test_the_help_button_opens_help_about_the_screen_and_not_only_the_shortcuts(client):
+@needs_node
+def test_the_help_button_opens_the_help_of_the_screen_on_display():
+    shown = dom_run(
+        ("shell", "topbar.js"),
+        """
+        const make = (tag, id, parent = document.body) => {
+          const node = document.createElement(tag);
+          node.setAttribute("id", id);
+          parent.append(node);
+          return node;
+        };
+        const menu = make("div", "app-menu");
+        make("button", "app-menu-button", menu);
+        make("div", "app-menu-panel", menu);
+        make("button", "theme-button");
+        const help = make("button", "help-button");
+        make("button", "palette-button");
+        globalThis.location = { hash: "#/p/p0001/data" };
+        mod.initTopbar();
+        help.click();
+        const dialog = document.body.lastElementChild;
+        const text = dialog.textContent;
+        return { what: text.includes("ui.help.screen.data.what"),
+          todo: text.includes("ui.help.screen.data.do"), shortcuts: dialog.querySelector(".dialog-foot").textContent.includes("ui.hotkeys.title") };
+        """,
+    )
+    assert shown["what"] is True and shown["todo"] is True  # what the screen is and what to do there
+    assert shown["shortcuts"] is True  # the shortcuts are one step further, not the help itself
+
+
+def test_the_help_button_is_named_help_in_the_page_and_the_texts_exist(client):
     # "?" only listed the shortcuts, so a first-time user found no help
     page = client.get("/").text
     button = page[page.index('id="help-button"') : page.index("</button>", page.index('id="help-button"'))]
     assert "ui.help.title" in button and "ui.hotkeys.title" not in button
-    topbar = read_static("js", "shell", "topbar.js")
-    assert 'getElementById("help-button").addEventListener("click", showHelp)' in topbar
-    help_dialog = read_static("js", "shell", "help-dialog.js")
-    assert "ui.help.screen.${texts}.what" in help_dialog and "ui.help.screen.${texts}.do" in help_dialog
-    assert "showShortcuts()" in help_dialog and 'addEventListener("cl:language"' in help_dialog
     assert ".topbar-help { display: none; }" not in read_static("css", "shell.css")  # phones get help too
     screens = ("projects", "app_settings", "overview", "data", "label", "models", "evaluate", "settings")
     steps = ("data", "label", "learn", "review", "evaluate")

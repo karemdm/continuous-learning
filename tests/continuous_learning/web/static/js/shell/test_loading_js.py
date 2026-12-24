@@ -1,16 +1,58 @@
+# ruff: noqa: E501 (lines of JavaScript)
 import re
 
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
 
 
-def test_every_page_draws_its_loading_shape_after_150_ms_and_offers_a_retry_after_8_s(client):
-    loading = read_static("js", "shell", "loading.js")
-    assert "SHOW_AFTER_MS = 150" in loading and "SLOW_AFTER_MS = 8000" in loading
-    assert "ui.loading.slow" in loading and "ui.retry" in loading
+@needs_node
+def test_a_loading_shape_shows_after_150_ms_and_offers_a_retry_after_8_s():
+    shown = dom_run(
+        ("shell", "loading.js"),
+        """
+        const clock = fakeClock();
+        const host = document.createElement("div");
+        const retried = [];
+        const stop = mod.startLoading(host, "tiles", () => retried.push(1));
+        const busy = host.getAttribute("aria-busy");
+        await clock.advance(149);
+        const early = host.querySelectorAll(".skeleton-tile").length;
+        await clock.advance(1);
+        const shown = host.querySelectorAll(".skeleton-tile").length;
+        await clock.advance(7849);
+        const before = host.querySelectorAll(".skeleton-slow").length;
+        await clock.advance(1);
+        const slow = host.querySelector(".skeleton-slow");
+        const words = slow.querySelector("span").textContent;
+        slow.querySelector("button").click();
+        stop();
+        const hidden = document.createElement("div");
+        hidden.hidden = true;
+        mod.startLoading(hidden, "rows", () => {});
+        await clock.advance(200);
+        const now = document.createElement("div");
+        mod.startLoading(now, "cards", () => {}, 0);
+        const shapes = {};
+        for (const shape of mod.SHAPES) {
+          const place = document.createElement("div");
+          mod.startLoading(place, shape, () => {}, 0);
+          shapes[shape] = place.querySelectorAll(".skeleton").length > 0;
+        }
+        return { busy, early, shown, before, words, retried, after: [host.getAttribute("aria-busy"), host.children.length],
+          hidden: hidden.children.length, now: now.querySelectorAll(".skeleton-block").length, shapes };
+        """,
+    )
+    assert shown["busy"] == "true" and shown["early"] == 0 and shown["shown"] == 12
+    assert shown["before"] == 0 and shown["words"] == "ui.loading.slow" and shown["retried"] == [1]
+    assert shown["after"] == [None, 0]  # stopped: the shape and the busy mark are gone
+    assert shown["hidden"] == 0  # a hidden host is never drawn on
+    assert shown["now"] == 2  # a page that was just drawn empty shows its shape at once
+    assert all(shown["shapes"].values()) and len(shown["shapes"]) == 5
+
+
+def test_every_page_draws_its_loading_shape_and_the_templates_have_its_host(client):
     for page, shape in (("data", "tiles"), ("label", "stage"), ("evaluate", "cards"), ("models", "rows")):
         assert f'"{shape}"' in read_static("js", "pages", f"{page}.js")
-    # a page that was just drawn empty shows its shape at once, so it is never a title on a blank page
-    assert "delay = SHOW_AFTER_MS" in loading and "if (delay <= 0) {" in loading
     for page in ("data", "label", "evaluate", "models", "project"):
         assert re.search(r"startLoading\(.*, 0\);", read_static("js", "pages", f"{page}.js")), page
     page = client.get("/").text
