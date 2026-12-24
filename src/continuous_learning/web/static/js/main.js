@@ -187,6 +187,7 @@ async function renderRoute(moveFocus) {
   normalizeAddress();
   route = parseHash(window.location.hash);
   let failure = null;
+  let opened = null;  // what `openProject` gave, for a page of a project
   if (route.kind === "project") {
     PAGE_MODULES[SECTION_VIEWS[route.section]]?.().catch(() => undefined);  // read along with the project
     // a project that is not the current one is read first: the title is already the new section's, and the page shows
@@ -195,7 +196,7 @@ async function renderRoute(moveFocus) {
     if (waiting !== null) {
       updateTitle();
     }
-    const opened = await openProject(route.projectId);
+    opened = await openProject(route.projectId);
     waiting?.();
     if (turn !== renderCount) {
       return;  // the person went elsewhere while the project was read
@@ -227,7 +228,7 @@ async function renderRoute(moveFocus) {
   if (module === null) {
     return;  // the person went elsewhere while the page was read, or it could not be read (said on the page)
   }
-  startPage(id, page, module);
+  startPage(id, page, module, opened?.project ?? null);
   syncControls();
   if (moveFocus) {
     view.querySelector("h1")?.focus();
@@ -265,12 +266,13 @@ async function readPage(id, turn) {
  * @param {string} id - the id of the template of the page.
  * @param {HTMLElement} page - the page, a copy of the template.
  * @param {Object} module - the module of the page (see `readPage`).
+ * @param {Object|null} project - the project as the API gave it just now, for the Overview and Settings (or null).
  */
-function startPage(id, page, module) {
+function startPage(id, page, module, project) {
   if (id === "view-projects") {
     showProjects(page).then(updateTitle);
   } else if (id === "view-project") {
-    module.showProject(page, route.projectId, route.section);
+    module.showProject(page, route.projectId, route.section, project);
   } else if (id === "view-data") {
     leavePage = module.showData(page, () => renderRoute(false));
   } else if (id === "view-label") {
