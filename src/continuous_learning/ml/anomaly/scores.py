@@ -17,6 +17,7 @@ from continuous_learning.ml.anomaly.anomaly import (
     measure_auroc,
 )
 from continuous_learning.ml.anomaly.order import anomaly_order
+from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.embeddings.heads import UNCERTAIN, wilson_lower
 from continuous_learning.ml.embeddings.ranking import pool_of
 from continuous_learning.ml.measure.measure import MEASURED
@@ -195,18 +196,6 @@ def guess_of(
     }
 
 
-def kept_to_measure(entry: LabelEntry | None) -> bool:
-    """Tell whether an image is kept to measure.
-
-    Args:
-        entry: its label index entry.
-
-    Returns:
-        True when it is in the evaluation.
-    """
-    return entry is not None and entry.in_evaluation
-
-
 def read_scores(folder: Path, scores_file: str, ids_file: str) -> dict[str, float]:
     """Read the scores a worker wrote, with the ids they belong to.
 
@@ -323,7 +312,7 @@ def kept_ids(
     Returns:
         Their ids, in the order of ``todo``.
     """
-    return [image_id for image_id in todo if kept_to_measure(entries.get(image_id)) and image_id in scores]
+    return [image_id for image_id in todo if held_back(entries.get(image_id)) and image_id in scores]
 
 
 def measure_kept(
@@ -354,7 +343,7 @@ def measure_kept(
         [groups.get(image_id, image_id) for image_id in ids],
         threshold,
     )
-    measured["without_score"] = sum(1 for entry in entries.values() if kept_to_measure(entry)) - len(ids)
+    measured["without_score"] = sum(1 for entry in entries.values() if held_back(entry)) - len(ids)
     return measured
 
 
