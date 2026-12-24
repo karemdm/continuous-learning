@@ -159,10 +159,11 @@ def test_a_change_reads_the_count_again_once_after_a_short_delay():
         const s = makeState();
         mod.buildIssuesFilter(s);
         await tick(); await tick();
+        const clock = fakeClock();
         reply = { status: 200, data: { image_count: 1 } };
         mod.countLater(s); mod.countLater(s);
         const immediate = requests.length;
-        await new Promise((done) => setTimeout(done, 1000));
+        await clock.advance(1000);
         return { immediate, total: requests.length, count: s.issuesFilter.count };
         """,
     )

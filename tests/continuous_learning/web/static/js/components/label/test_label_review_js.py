@@ -223,12 +223,15 @@ def test_schedule_summary_waits_and_a_second_call_restarts_the_wait():
         SCREEN
         + """
 routes = { "labels/summary": { total_images: 2, labeled: 1, per_class: {} } };
+const clock = fakeClock();
+const asked = () => requests.filter((u) => u.endsWith("/labels/summary")).length;
 mod.scheduleSummary(s);
-await tick();
-mod.scheduleSummary(s);
-const early = requests.length;
-await new Promise((done) => setTimeout(done, 700));
-return { early, late: requests.filter((u) => u.endsWith("/labels/summary")).length };
+await clock.advance(300);
+mod.scheduleSummary(s);  // the wait starts again from here
+await clock.advance(300);
+const early = asked();
+await clock.advance(200);
+return { early, late: asked() };
 """,
     )
 

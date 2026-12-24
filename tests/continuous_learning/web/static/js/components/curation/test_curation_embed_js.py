@@ -244,12 +244,14 @@ def test_leaving_the_screen_stops_the_wait_for_the_embed_job_and_does_not_read_t
         const controller = new AbortController();
         const s = { project: { id: "p1" }, embedding: null, embedProgress: null, signal: controller.signal };
         let reloads = 0;
+        const clock = fakeClock();
         const run = mod.joinEmbed(s, () => {}, async () => { reloads += 1; });
         await tick();
         controller.abort();
+        await clock.advance(1200);
         await run;
         const polls = asked.filter((line) => line.startsWith("GET /api/jobs/j1")).length;
-        await new Promise((done) => setTimeout(done, 1200));
+        await clock.advance(1200);
         return { reloads, later: asked.filter((line) => line.startsWith("GET /api/jobs/j1")).length - polls };
         """,
     )

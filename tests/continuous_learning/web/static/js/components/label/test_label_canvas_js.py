@@ -75,9 +75,10 @@ def test_the_stage_is_a_moving_layer_only_while_it_zooms_so_a_large_image_is_dra
         panel(400, 300);
         canvas.show({ thumb: "t.jpg", src: "a.jpg", alt: "a", width: 5120, height: 5120 });
         const stage = canvas.element.querySelector(".canvas-stage");
+        const clock = fakeClock();
         canvas.zoomBy(1);
         const moving = stage.classList.contains("is-moving");
-        await new Promise((done) => setTimeout(done, 400));
+        await clock.advance(400);
         return { moving, still: stage.classList.contains("is-moving"), zoom: canvas.zoom() > 1 };
         """,
     )
