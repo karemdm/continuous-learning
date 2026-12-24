@@ -2300,6 +2300,8 @@
   "ui.evaluate.reference.total.one": "{shown} image kept to measure: a labeled image the models never learned from.",
   "ui.evaluate.reference.total.other": "{shown} images kept to measure: labeled images the models never learned from.",
   "ui.evaluate.reference.caption": "Images kept to measure per class",
+  "ui.table.note": "Note",
+  "ui.table.bar": "Progress",
   "ui.evaluate.reference.below": "Below {floor}: not measured",
   "ui.evaluate.reference.agree": "Your labels agree with the dataset's on {percent} of {n} {n:image|images}.",
   "ui.evaluate.measure.title": "Measure",

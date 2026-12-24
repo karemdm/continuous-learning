@@ -14,6 +14,7 @@ import { classChip, classOf, classSwatch } from "./class-chip.js";
 import { drawAnomalyMeasure } from "./evaluate-anomaly.js";
 import { drawMultiMeasure } from "./evaluate-multi.js";
 import { reserveLink } from "./reserve-link.js";
+import { hiddenHead } from "./table-head.js";
 import { similarNote } from "./version-card.js";
 
 /**
@@ -45,7 +46,7 @@ export function drawReferenceSet(reference, classes) {
     const count = reference.per_class[item.id] ?? 0;
     return el("tr", {}, el("td", {}, classChip(item)), el("td", { class: "num", text: formatNumber(count) }), el("td", { class: "bar-cell" }, floorBar(count, floor, item.name)), el("td", { text: count < floor ? t("ui.evaluate.reference.below", { floor }) : "" }));
   });
-  const table = el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.reference.caption") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), el("th", { scope: "col", text: "" }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
+  const table = el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.reference.caption") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), hiddenHead("ui.table.bar"), hiddenHead())), el("tbody", {}, ...rows)));
   const agree = reference.paired > 0 ? el("p", { class: "muted", text: t("ui.evaluate.reference.agree", { percent: formatPercent(reference.agree / reference.paired), n: formatNumber(reference.paired) }) }) : null;
   return el("div", { class: "eval-reference" }, el("p", { text: t("ui.evaluate.reference.total", { count: reference.total, shown: formatNumber(reference.total) }) }), table, agree);
 }
@@ -69,7 +70,7 @@ function scoreCell(estimate) {
 function drawPerClass(measure, classes) {
   const rows = measure.classes.map((item) => el("tr", {}, el("td", {}, classChip(classOf(classes, item.class))), el("td", { class: "num", text: formatNumber(item.n) }), scoreCell(item.recall), scoreCell(item.precision), scoreCell(item.f1), el("td", { text: item.enough ? "" : t("ui.evaluate.not_enough_class", { floor: measure.floor }) })));
   const heads = [t("ui.evaluate.recall"), t("ui.evaluate.precision"), t("ui.evaluate.f_score")].map((text) => el("th", { scope: "col", class: "num", text }));
-  return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.perclass.caption") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), ...heads, el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
+  return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.perclass.caption") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), ...heads, hiddenHead())), el("tbody", {}, ...rows)));
 }
 
 /**
