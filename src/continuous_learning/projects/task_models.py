@@ -1,7 +1,7 @@
 """The models of a task and its jobs, the sizes of a job and the names tasks get."""
 
 import re
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -487,9 +487,22 @@ class TaskState:
     Attributes:
         next_id: the id the next task gets.
         tasks: the tasks in creation order.
-        placed: every image id that is in a task.
+        placed: the task id of every image that is in a task. Do not change it.
     """
 
     next_id: int
     tasks: tuple[Task, ...]
-    placed: frozenset[str]
+    placed: Mapping[str, int]
+
+    @classmethod
+    def of(cls, next_id: int, tasks: tuple[Task, ...]) -> "TaskState":
+        """Make the state of some tasks, with the task of each of their images.
+
+        Args:
+            next_id: the id the next task gets.
+            tasks: the tasks in creation order.
+
+        Returns:
+            The state.
+        """
+        return cls(next_id, tasks, {item: task.id for task in tasks for item in task.images})

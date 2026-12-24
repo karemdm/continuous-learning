@@ -139,6 +139,14 @@ def test_images_found_in_no_task_go_to_a_new_task_when_the_project_is_free(proje
     assert (second.id, second.name, second.images) == (2, "Task 2", (image_id(4), image_id(5)))
 
 
+def test_the_task_of_each_image_is_kept_until_the_images_change(projects, tasks, pid):
+    import_into(projects, tasks, pid, 1, 3)
+    kept = tasks.membership(pid)
+    assert tasks.membership(pid) is kept  # nothing changed: no image is walked again
+    fake_images(projects, pid, 1, 4)
+    assert tasks.membership(pid) == {**kept, image_id(4): 2}  # the new image was adopted
+
+
 def test_nothing_is_adopted_while_a_job_uses_the_project(projects, tasks, pid):
     import_into(projects, tasks, pid, 1, 3)
     fake_images(projects, pid, 1, 5)
