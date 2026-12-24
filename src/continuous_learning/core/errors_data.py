@@ -28,6 +28,13 @@ class FolderNotFound(AppError):
         super().__init__("folder_not_found", {"path": path})
 
 
+class FolderHasNoImage(AppError):
+    """The folder was imported and nothing came of it: no image, and no file refused or ignored."""
+
+    def __init__(self) -> None:
+        super().__init__("folder_has_no_image")
+
+
 class FolderNotReadable(AppError):
     """The folder to import exists but this program may not read it."""
 

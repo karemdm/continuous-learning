@@ -34,6 +34,15 @@ def settings(tmp_path):
     return Settings(workspace=tmp_path / "home", port=free_port())
 
 
+@pytest.fixture
+def quiet(tmp_path):
+    """Settings whose port is held, so nothing listens on it and no other test can be given it (a port from
+    ``free_port`` may be taken by a server of a test running beside this one, and would then answer)."""
+    with socket.socket() as held:
+        held.bind(("127.0.0.1", 0))
+        yield Settings(workspace=tmp_path / "home", port=held.getsockname()[1])
+
+
 def test_an_error_status_becomes_an_api_error():
     raw = json.dumps({"detail": "Not here", "code": "project_not_found", "params": {"id": "x"}}).encode()
     with pytest.raises(ApiError) as info:
@@ -53,8 +62,8 @@ def test_a_good_status_gives_the_json_or_none():
     assert reply_or_error(204, b"") is None
 
 
-def test_no_server_means_not_running(settings):
-    assert health_of(settings) is None
+def test_no_server_means_not_running(quiet):
+    assert health_of(quiet) is None
 
 
 def test_waiting_for_a_server_that_never_starts_gives_up(settings):
@@ -95,8 +104,8 @@ def test_a_busy_server_that_answers_late_is_still_a_running_server(settings):
         server.server_close()
 
 
-def test_without_a_server_the_app_runs_inside_the_command(settings):
-    with connect(settings) as api:
+def test_without_a_server_the_app_runs_inside_the_command(quiet):
+    with connect(quiet) as api:
         created = api.call("POST", "/api/projects", {"name": "Demo"})
         listing = api.call("GET", "/api/projects")
         with pytest.raises(ApiError) as info:
@@ -106,10 +115,10 @@ def test_without_a_server_the_app_runs_inside_the_command(settings):
     assert info.value.code
 
 
-def test_only_one_instance_holds_the_workspace(settings):
-    held = Workspace.open(settings.workspace)
+def test_only_one_instance_holds_the_workspace(quiet):
+    held = Workspace.open(quiet.workspace)
     try:
-        with pytest.raises(AppError) as info, connect(settings):
+        with pytest.raises(AppError) as info, connect(quiet):
             pass
     finally:
         held.close()

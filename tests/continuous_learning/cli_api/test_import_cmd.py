@@ -56,6 +56,13 @@ def test_import_images_without_labels(capsys, dataset):
     assert "Importing images: done" in capsys.readouterr().out
 
 
+def test_importing_a_folder_with_no_image_is_an_error(capsys, tmp_path):
+    project = make_project(capsys)
+    (tmp_path / "empty").mkdir()
+    assert main(["import", "images", "--project", project, str(tmp_path / "empty"), "--json"]) == 1
+    assert json.loads(capsys.readouterr().err.splitlines()[-1])["error"]["code"] == "folder_has_no_image"
+
+
 def test_an_export_never_overwrites_a_folder(capsys, dataset, tmp_path):
     project = make_project(capsys)
     out = tmp_path / "out"

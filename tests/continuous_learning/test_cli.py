@@ -8,6 +8,7 @@ import pytest
 from continuous_learning import __version__, cli
 from continuous_learning.cli import build_parser, main
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.ml.core import bench, bench_interactive
 
 OPTIONS: list[dict] = []
 FAMILY_CALLS: list[tuple] = []
@@ -59,6 +60,23 @@ def test_the_command_line_starts_without_reading_the_web_app():
     script = "import sys, continuous_learning.cli; print('continuous_learning.web.app' in sys.modules)"
     done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True)
     assert done.stdout.strip() == "False"
+
+
+def test_help_and_stop_do_not_load_numpy(tmp_path):
+    # only the command that measures (bench) needs the ML code; --help and stop answer without it
+    script = (
+        "import sys, continuous_learning.cli as cli\n"
+        "for argv in (['--help'], ['stop', '--port', '1', '--home', sys.argv[1]]):\n"
+        "    try:\n"
+        "        cli.main(argv)\n"
+        "    except SystemExit:\n"
+        "        pass\n"
+        "print('numpy' in sys.modules)"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path)], capture_output=True, encoding="utf-8", check=True
+    )
+    assert done.stdout.strip().splitlines()[-1] == "False"
 
 
 class FakeTimer:
@@ -296,7 +314,7 @@ def test_bench_of_a_family_prints_its_result(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
     monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
     FAMILY_CALLS.clear()
-    monkeypatch.setattr(cli, "run_family_bench", measured_family)
+    monkeypatch.setattr(bench, "run_family_bench", measured_family)
     assert main(["bench", "--family", "det-matching-ntt", "--device", "cpu"]) == 0
     assert "1.50 images/s (20 images, generated), peak RAM 900 MB" in capsys.readouterr().out
     assert FAMILY_CALLS[0][4:7] == ("det-matching-ntt", "cpu", 20)
@@ -322,7 +340,7 @@ def test_bench_of_click_to_segment_prints_the_encoder_and_the_decoder(tmp_path, 
     monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
     FAMILY_CALLS.clear()
     OPTIONS.clear()
-    monkeypatch.setattr(cli, "run_interactive_bench", measured_clicks)
+    monkeypatch.setattr(bench_interactive, "run_interactive_bench", measured_clicks)
     assert main(["bench", "--family", "int-sam21", "--device", "cpu"]) == 0
     out = capsys.readouterr().out
     assert "encoder 1.25 s/image (20 images, generated), decoder 50 ms/click, peak RAM 800 MB" in out
@@ -333,7 +351,7 @@ def test_bench_of_the_fine_edges_family_names_its_family(tmp_path, monkeypatch, 
     monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
     monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
     OPTIONS.clear()
-    monkeypatch.setattr(cli, "run_interactive_bench", measured_clicks)
+    monkeypatch.setattr(bench_interactive, "run_interactive_bench", measured_clicks)
     assert main(["bench", "--family", "int-samhq", "--device", "cpu"]) == 0
     assert OPTIONS[0] == {"family": "int-samhq"}
 
@@ -342,7 +360,7 @@ def test_bench_of_the_fast_mode_names_its_family(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
     monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
     OPTIONS.clear()
-    monkeypatch.setattr(cli, "run_interactive_bench", measured_clicks)
+    monkeypatch.setattr(bench_interactive, "run_interactive_bench", measured_clicks)
     assert main(["bench", "--family", "int-mobilesam", "--device", "cpu"]) == 0
     assert OPTIONS[0] == {"family": "int-mobilesam"}
 

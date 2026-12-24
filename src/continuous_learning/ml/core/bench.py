@@ -44,6 +44,7 @@ from continuous_learning.data.media.masks import find_pairs
 from continuous_learning.ml.catalog.components import Components, check_installed
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import ensure_weights, require_consent, require_consent_all
+from continuous_learning.ml.core.bench_defaults import DEFAULT_COMPONENT, DEFAULT_FAMILY_N, DEFAULT_N
 from continuous_learning.ml.core.operation import operation_spec
 from continuous_learning.ml.core.protocol import HELLO, SEGMENT, Message
 from continuous_learning.ml.core.runner import Limits, run_worker
@@ -54,9 +55,6 @@ from continuous_learning.ml.envs.devices import DeviceProbe, resolve_device
 FORMAT_VERSION = 1
 BENCH_FILE = "bench.json"
 BENCH_RUN = "bench"
-DEFAULT_N = 200
-DEFAULT_COMPONENT = "dinov2-s"
-DEFAULT_FAMILY_N = 20  # a detection family segments every image: fewer images by default
 BENCH_CLASS = "object"
 REFERENCES = "references/references.json"
 SAMPLE_SECONDS = 0.1
