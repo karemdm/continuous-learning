@@ -1,1 +1,0 @@
-- A project name the server refuses for its characters (for example an invisible one) is now written under the name field of New project and Edit project, and the focus goes to it, instead of in the line below the types.

@@ -1,1 +1,0 @@
-- `continuous-learning import images` on a folder with no image now exits with an error and a message, and the job lines say "canceled" as the app does.

@@ -1,1 +1,0 @@
-- Opening a project screen is faster with tens of thousands of images: the types are counted once, not six times.

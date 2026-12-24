@@ -1,1 +1,0 @@
-- The Labeled column of the Projects list stays on one line on wide screens.

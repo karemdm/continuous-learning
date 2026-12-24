@@ -1,1 +1,0 @@
-- Screen readers name the columns of the Evaluate and compare tables that had no visible title.

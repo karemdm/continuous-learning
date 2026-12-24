@@ -1,1 +1,0 @@
-- The Components and Storage tabs of the settings say "Loading…" while the folders are read, a fraction in a choice list is written with the comma in Portuguese, and the warning of a lengthened training spells "optimizer".

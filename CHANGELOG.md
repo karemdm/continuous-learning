@@ -11,6 +11,96 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.6 - 2026-12-24
+
+- The Overview opens with fewer requests: the project and its types are read once for the page.
+- Label: the line with the image position and size is no longer cut on a wide screen.
+- Lists of images, the counts of the tasks and the learning state answer faster in a very large project, and the task of each image is kept between pages.
+- Evaluate explains mAP50, IoU, Dice and recall in one short line each, and folds the definitions under the metric cards into one closed "What the numbers mean" disclosure for every type.
+- Curation: the Regions card starts at the top of the map when there are no cluster buttons.
+- Models opens faster in a project with many versions, and its cards read each version folder once.
+- The Tasks tab no longer opens the only job of a new task, which repeated the row of its task.
+- The Labeled column of the Projects list stays on one line on wide screens.
+- Importing a large labeled dataset no longer slows down label after label.
+- Adding a class with an empty name says so at once, and saving a project deleted in another tab closes the dialog and says the project no longer exists.
+- The environment of the models has one name in Activity, in the export window and in the errors, as in App settings.
+- Compare opens on the newest version against the newest other one that can be compared with it, in a segmentation project with both kinds of version.
+- On an upright tablet the panel under the Label image is as tall as its content, so the list of classes shows its rows instead of one or two.
+- The versions command refuses --no-wait without --current, instead of ignoring it.
+- Components in App settings that cannot be removed now say which components they are shared with, instead of "Comes with".
+- The delete-project texts point to Trash on the Projects page, and the two-tab conflict text no longer reads oddly when both counts are equal.
+- A mouse drag on the image of the Label screen no longer opens the next or the previous image; only a finger or a pen swipes.
+- The image health check no longer slows down on big projects: it saves its progress about twenty times a run instead of every 50 images.
+- The command line waits for an app that is still starting or busy, for example importing a big dataset, instead of saying nothing answers on the port.
+- App settings > Storage shows the data folder, with what it holds and a Copy path button.
+- The export command refuses --task, --tag and --output when the kind of export that reads them was not asked, instead of ignoring them.
+- Importing a folder, or reading a source of boxes or shapes, from the data folder of the app is refused, as an export into it is.
+- The learning curve of Evaluate no longer writes version names on top of each other when several versions share the same point.
+- Settings: the label of the job time limit, its help lines and the Change keys heading no longer touch their neighbours.
+- The Components and Storage tabs of the settings say "Loading…" while the folders are read, a fraction in a choice list is written with the comma in Portuguese, and the warning of a lengthened training spells "optimizer".
+- Moving between hundreds of boxes in Label is faster.
+- In Label with boxes, Tab walks the boxes only from the image; from the page it moves to the next control.
+- The tabs of Models and Data take Home and End, like the other tab strips.
+- With the brush or the eraser, a screen reader says when the keyboard pen goes down and hears the keys of the pen for the image.
+- `continuous-learning import images` on a folder with no image now exits with an error and a message, and the job lines say "canceled" as the app does.
+- The Delete project dialog quotes the label of its option exactly, in English and in Portuguese.
+- Components names the components that wait for the next rebuild after a rebuild was canceled.
+- Exporting a large project of boxes or of polygons and masks starts at once: the boxes and shapes are read by the export itself, which shows its progress, instead of keeping the Export button waiting for minutes.
+- Lists with hundreds of rows draw faster: dates and numbers no longer rebuild their formatter on every row.
+- The install dialogs of components and model families no longer say that nothing else changes, since they also prepare the models environment.
+- The plan of a new task reads "1 image" instead of "1 images" in English when a job holds one image.
+- The Label header says once that everything is labeled.
+- On a narrow Label review bar every "Not <class>" button of a suggested set stays in view; long names end in an ellipsis.
+- The message "A polygon needs 3 points" goes away when a point is added or removed, and a click in Click to segment adds no point while the network is not installed.
+- Try again after a failed save works on the box and shape Label screens, and a save conflict always shows what is saved now.
+- Models: the licence a research-only family asks you to accept no longer says the code and the weights are both non-commercial.
+- The first similarity map of a project with thousands of images opens several times faster: the layout and the clusters are the same as before.
+- The mean average precision of a multi-label version no longer depends on the order of images with the same probability.
+- With several classes per image, the Likely level is now chosen for each version on the images kept to measure (on the examples when too few are kept), so Likely suggestions appear even when the scores of the model sit close together.
+- In Evaluate, the note on the thresholds of a multi-label version says where they are chosen: on the images kept to measure, else on the examples, else 0.5.
+- In Portuguese, the Learn button says "1 novo" after one new label instead of "1 novos".
+- Models: the MuSc licence reads MIT, as its authors state, instead of "MIT / commercial".
+- The words "Automatic" and "Automático" are gone from the model options and helps: they say what the app does by default, and a choice left to the model reads "Set by the model".
+- The precision-recall curve of a detector now reads the precision at each exact recall point.
+- The first visit to Models or Components right after the app starts no longer waits for the ML Python: the last answer is kept and used while it is checked again.
+- A project name the server refuses for its characters (for example an invisible one) is now written under the name field of New project and Edit project, and the focus goes to it, instead of in the line below the types.
+- The Projects page opens faster with hundreds of projects: each project costs a third of the file reads.
+- The search of the Projects page ignores accents as well as case (`cafe` finds `Café`), like the search of classes.
+- The description of a class and the licence of the example are worded better in Portuguese.
+- Models: the Learn bar of the This run card no longer covers the bottom of the auto-learn block.
+- Evaluate and Curation: paragraphs sit closer together.
+- Links without a style of their own (job names in Activity, Source in Components) use the brand colour in both themes.
+- Data on a phone: Select all and the count start at the left edge.
+- The runs table in Models shows all its columns on a wide screen, with the run card beside it on a wider one.
+- The description of a project keeps its line breaks in Settings.
+- Opening a project's Settings reads its summary once instead of three times.
+- A box outline now carries a black ring between its class colour and the white halo, as a polygon does, so it keeps 3:1 against any part of a photo; a class tag shows its whole name instead of "blow..." and keeps to the width of its shape only when it sits inside it.
+- Fine-tuning keeps an image of every class for training even when a group of near-copies holds several classes.
+- Screen readers name the columns of the Evaluate and compare tables that had no visible title.
+- A task name with no spaces wraps in its cell in Data and in the Overview, so the buttons of the row stay in view.
+- Opening a project screen is faster with tens of thousands of images: the types are counted once, not six times.
+- Undo in the toast after deleting a project works like Restore in the Trash: when another project took the name meanwhile, a dialog proposes another name instead of an error.
+- Internal: one shared function each for the classes of a type, the seeded rank of a draw, the next object id and forgetting deleted images in the side files.
+- Internal: the --type, --device and --no-wait options of the CLI commands are defined once.
+- Internal: The layers guard also fails on a relative import.
+- Internal: the class made in the class picker of the Label screen is created by one function, shared by the classification and the boxes screens.
+- Internal: a project with excluded images now uses the saved label counts, so the summaries of Data, Label and Overview are no longer rebuilt on every call.
+- Internal: the yes/no questions of the web pages share one dialog helper.
+- Internal: the example-region worker no longer has a prompt chooser that only a test called.
+- Internal: `--help` and `stop` no longer load numpy; `wait_for_job` is typed; a CLI test no longer depends on a free port.
+- Internal: the progress and cancel callback types of a job are defined once in core; the changed-tests helper docstring no longer names a missing hook; the class picker test reads the module that sends the request.
+- Internal: names of the Curation screens used only inside their own module are private.
+- Internal: the empty-state check and the failed-save notice of the Label screens are written once.
+- Internal: Curation and Data share one memory of the place an image was opened from in Label.
+- Internal: tests of the Label, Data, Projects, Models, Evaluate and settings screens, the router, dialogs, sidebar and geometry checks now run the code on the rendered page, with a fake clock for timers, instead of reading the source; the DOM stub is covered by those tests.
+- Internal: the callbacks of the Label screen are named after what they do.
+- Internal: one helper tells whether an image is kept to measure; anomaly used a copy of it under another name.
+- Internal: installing reads the package name of a requirement with the one helper the extras use.
+- Internal: the fine-tuning workers share one lookup of the version a warm start begins from.
+- Internal: helpers of the web pages that only their own module uses are no longer exported.
+- Internal: plural texts no longer repeat their plural form for zero.
+- Internal: the task summary accepts any collection of image ids, so the type check passes again.
+
 ## 0.5.5 - 2026-12-23
 
 - Command line: `import csv` reads the classes of a CSV (also several per image), `archive export` and `archive import` move a whole project through one `.zip`, `learn --epochs N` caps the epochs of a training, and the weights a suggesting run downloads are counted in MB, not in images.

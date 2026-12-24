@@ -1,1 +1,0 @@
-- Internal: one shared function each for the classes of a type, the seeded rank of a draw, the next object id and forgetting deleted images in the side files.

@@ -1,1 +1,0 @@
-- Moving between hundreds of boxes in Label is faster.

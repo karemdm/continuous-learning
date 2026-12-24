@@ -1,1 +1,0 @@
-- Adding a class with an empty name says so at once, and saving a project deleted in another tab closes the dialog and says the project no longer exists.

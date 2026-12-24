@@ -1,1 +1,0 @@
-- Internal: the progress and cancel callback types of a job are defined once in core; the changed-tests helper docstring no longer names a missing hook; the class picker test reads the module that sends the request.

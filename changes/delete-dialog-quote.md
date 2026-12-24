@@ -1,1 +1,0 @@
-- The Delete project dialog quotes the label of its option exactly, in English and in Portuguese.

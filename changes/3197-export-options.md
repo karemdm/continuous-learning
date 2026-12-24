@@ -1,1 +1,0 @@
-- The export command refuses --task, --tag and --output when the kind of export that reads them was not asked, instead of ignoring them.

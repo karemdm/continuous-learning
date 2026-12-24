@@ -1,1 +1,0 @@
-- The words "Automatic" and "Automático" are gone from the model options and helps: they say what the app does by default, and a choice left to the model reads "Set by the model".

@@ -1,1 +1,0 @@
-- Internal: `--help` and `stop` no longer load numpy; `wait_for_job` is typed; a CLI test no longer depends on a free port.

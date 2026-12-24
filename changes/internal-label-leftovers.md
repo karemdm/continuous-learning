@@ -1,1 +1,0 @@
-- Internal: the empty-state check and the failed-save notice of the Label screens are written once.

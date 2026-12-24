@@ -1,4 +1,0 @@
-- Models: the Learn bar of the This run card no longer covers the bottom of the auto-learn block.
-- Evaluate and Curation: paragraphs sit closer together.
-- Links without a style of their own (job names in Activity, Source in Components) use the brand colour in both themes.
-- Data on a phone: Select all and the count start at the left edge.

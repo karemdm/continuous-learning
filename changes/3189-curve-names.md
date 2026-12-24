@@ -1,1 +1,0 @@
-- The learning curve of Evaluate no longer writes version names on top of each other when several versions share the same point.

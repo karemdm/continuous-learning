@@ -1,1 +1,0 @@
-- The command line waits for an app that is still starting or busy, for example importing a big dataset, instead of saying nothing answers on the port.

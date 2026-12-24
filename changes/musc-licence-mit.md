@@ -1,1 +1,0 @@
-- Models: the MuSc licence reads MIT, as its authors state, instead of "MIT / commercial".

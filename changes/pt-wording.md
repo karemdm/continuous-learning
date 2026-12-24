@@ -1,1 +1,0 @@
-- The description of a class and the licence of the example are worded better in Portuguese.
