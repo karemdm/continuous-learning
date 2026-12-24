@@ -5,7 +5,7 @@
  */
 
 import { licenceAcceptance } from "./licence-accept.js";
-import { openDialog } from "../shell/dialog.js";
+import { askDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { licenceName } from "../shell/families.js";
@@ -41,51 +41,8 @@ function consentFacts(params, what) {
 }
 
 /**
- * The button that agrees: a non-commercial licence needs its box ticked first.
- * @param {{answered: boolean, licence: Object, resolve: Function}} state - the question being asked.
- * @returns {boolean} the result of resolving, or false while the licence is not accepted.
- */
-function agree(state) {
-  state.answered = state.licence.accepted();
-  return state.answered ? state.resolve(true) : false;
-}
-
-/**
- * Answer "no" when the dialog was closed without agreeing.
- * @param {{answered: boolean, resolve: Function}} state - the question being asked.
- */
-function declineIfOpen(state) {
-  if (!state.answered) {
-    state.resolve(false);
-  }
-}
-
-/**
- * Open the consent dialog of a question.
- * @param {Object} params - the parameters of `askConsent`.
- * @param {string} accept - the text key of the button that agrees.
- * @param {string} name - the name of what is downloaded.
- * @param {string} what - what is downloaded.
- * @param {Function} resolve - settles the promise of the question.
- */
-function openConsent(params, accept, name, what, resolve) {
-  const state = { answered: false, licence: licenceAcceptance(params), resolve };
-  openDialog({
-    title: consentText(what, "title"),
-    body: el(
-      "div",
-      { class: "form" },
-      el("p", { text: consentText(what, "body", { name: name || params.label || `${params.component} ${params.variant}` }) }),
-      el("ul", { class: "learn-consent-facts" }, ...consentFacts(params, what)),
-      ...state.licence.nodes,
-    ),
-    actions: [{ label: t(accept), kind: "primary", onClick: () => agree(state) }],
-    onClose: () => declineIfOpen(state),
-  });
-}
-
-/**
  * Ask whether something may be downloaded (the weights of a model, or an example project); the texts come from `what`.
+ * A non-commercial licence needs its box ticked before the button agrees.
  * @param {Object} params - `{licence}` and, for the weights, `{component, variant}` of `weights_consent_required` (with
  *   `non_commercial`, the licence must be accepted: `licence-accept.js`) or, for an example, `{source}`.
  * @param {string} [accept] - the text key of the button that agrees ("Download and learn" by default).
@@ -96,5 +53,17 @@ function openConsent(params, accept, name, what, resolve) {
  * @returns {Promise<boolean>} true when the person agreed.
  */
 export function askConsent(params, accept = "ui.learn.consent.accept", name = "", what = "weights") {
-  return new Promise((resolve) => openConsent(params, accept, name, what, resolve));
+  const licence = licenceAcceptance(params);
+  return askDialog({
+    title: consentText(what, "title"),
+    body: el(
+      "div",
+      { class: "form" },
+      el("p", { text: consentText(what, "body", { name: name || params.label || `${params.component} ${params.variant}` }) }),
+      el("ul", { class: "learn-consent-facts" }, ...consentFacts(params, what)),
+      ...licence.nodes,
+    ),
+    action: { label: t(accept), kind: "primary" },
+    answer: () => licence.accepted(),
+  });
 }

@@ -176,3 +176,26 @@ def test_the_focus_goes_to_the_first_control_stays_inside_and_returns_to_the_ope
     assert shown["focused"] is True
     assert shown["wrapped"] == {"prevented": True, "onFirst": True}
     assert shown["inPage"] is False and shown["back"] is True
+
+
+@needs_node
+def test_a_question_answers_with_its_action_waits_while_the_action_says_no_and_gives_none_when_closed():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        let ready = false;
+        const asked = mod.askDialog({ title: "T", body: "b", action: { label: "Go" }, answer: () => (ready ? { go: 1 } : false), none: null });
+        const dialog = document.querySelector("dialog");
+        footButtons(dialog).at(-1).click();
+        await new Promise((done) => setTimeout(done, 0));
+        const openWhileNo = document.body.contains(dialog);
+        ready = true;
+        footButtons(dialog).at(-1).click();
+        const yes = await asked;
+        const closed = mod.askDialog({ title: "U", body: "b", action: { label: "Go" }, none: null });
+        footButtons(document.querySelector("dialog"))[0].click();
+        return { openWhileNo, yes, no: await closed };
+        """,
+    )
+    assert shown["openWhileNo"] is True and shown["yes"] == {"go": 1} and shown["no"] is None
