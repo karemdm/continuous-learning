@@ -1,0 +1,1 @@
+- Internal: the example-region worker no longer has a prompt chooser that only a test called.

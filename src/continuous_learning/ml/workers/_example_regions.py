@@ -185,19 +185,6 @@ class Family:
             session.progress("prompts", number + 1, len(lines))
         return found
 
-    def choose_prompts(self, lines: list[dict[str, Any]], session: Any) -> Prompts:
-        """Choose the prompts of every class from the support.
-
-        Args:
-            lines: the dataset view.
-            session: the protocol session.
-
-        Returns:
-            Class position to its ``[(image, mask)]`` prompts (a class without a mask has none).
-        """
-        prompts: Prompts = _shots.pick_prompts(self.candidates(lines, session), self.shots)
-        return prompts
-
     def save_prompts(self, prompts: Prompts) -> None:
         """Write the prompts, the artefact of a version.
 
