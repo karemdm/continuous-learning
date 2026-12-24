@@ -218,10 +218,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ``tasks``, ``types``, ``families`` (the model family catalogue), ``components`` (the shared networks),
     ``auto_memory`` (what learning again on its own remembers), ``sam_helpers`` (the warm workers of
     click-to-segment, stopped on shutdown), ``devices`` (the probe of the ML Python,
-    run on first use, or at start when the server is served) and ``scheduler``. Before the queue starts,
-    what the interrupted jobs that do not resume left is removed (``clean_interrupted``), a pip a
-    killed server left running is stopped with its empty wheels (``sweep_pip``), the run logs are
-    brought up to date (``settle_all_runs``) and the queue learns
+    run on first use, or at start when the server is served; its last answer is kept in ``cache``) and
+    ``scheduler``. Before the queue starts, what the interrupted jobs that do not resume left is removed
+    (``clean_interrupted``), a pip a killed server left running is stopped with its empty wheels
+    (``sweep_pip``), the run logs are brought up to date (``settle_all_runs``) and the queue learns
     how to make again the ones that do (``add_remakes``). On shutdown the running job is asked to cancel (a
     job that can resume goes back to the queue), the queue and the warm workers stop together within
     ``CLOSE_SECONDS``, and the label index is saved before the lock is released.
@@ -267,7 +267,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.examples = Examples()
         modules = [*families.requires(), *components.requires(), *EXPORT_MODULES, *standalone_modules()]
         python = resolve_ml_python(settings.ml_python, workspace.root, default_ml_python())
-        probe = DeviceProbe(python, modules)
+        probe = DeviceProbe(python, modules, cache=workspace.root / "cache" / "device-probe.json")
         app.state.devices = probe
         if app.state.warm_probe:
             probe.warm()  # the cold import of torch must not be paid by the first visit to Models

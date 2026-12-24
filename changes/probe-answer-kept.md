@@ -1,0 +1,1 @@
+- The first visit to Models or Components right after the app starts no longer waits for the ML Python: the last answer is kept and used while it is checked again.

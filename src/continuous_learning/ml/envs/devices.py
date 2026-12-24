@@ -18,12 +18,13 @@ import subprocess
 import sys
 import threading
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import DeviceUnavailable, MlPythonUnavailable
+from continuous_learning.core.storage import write_bytes
 from continuous_learning.ml.core.runner import CREATION_FLAGS, mask_secrets
 from continuous_learning.paths import WORKERS_DIR
 
@@ -347,18 +348,61 @@ def run_probe(python: Path, modules: Sequence[str] = (), timeout: float = PROBE_
 class DeviceProbe:
     """The cached probe of the ML Python. Thread-safe.
 
+    The last answer is kept in a file, so a server that starts again answers at once with it while ``warm``
+    asks the ML Python again in the background (importing torch takes seconds).
+
     Args:
         python: the ML Python.
         modules: the import names to look for.
         timeout: seconds the probe may take.
+        cache: the file that keeps the last answer, or None to keep none.
     """
 
-    def __init__(self, python: Path, modules: Sequence[str] = (), timeout: float = PROBE_TIMEOUT) -> None:
+    def __init__(
+        self,
+        python: Path,
+        modules: Sequence[str] = (),
+        timeout: float = PROBE_TIMEOUT,
+        cache: Path | None = None,
+    ) -> None:
         self.python = python
         self.modules = tuple(sorted(set(modules)))
         self._timeout = timeout
+        self._cache = cache
         self._lock = threading.Lock()
-        self._cached: Probe | None = None
+        self._cached: Probe | None = self._remembered()
+
+    def _remembered(self) -> Probe | None:
+        """Read the answer kept in the file, when it is of this ML Python and these modules.
+
+        Returns:
+            The answer, or None when there is no file, it is damaged or it was made for something else.
+        """
+        try:
+            if self._cache is None:
+                return None
+            kept = json.loads(self._cache.read_text(encoding="utf-8"))
+            if kept["python"] != str(self.python) or kept["modules"] != list(self.modules):
+                return None
+            probe = kept["probe"]
+            return Probe(**{**probe, "devices": tuple(Device(**device) for device in probe["devices"])})
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def _run(self) -> Probe:
+        """Run the probe and keep a good answer in the file.
+
+        Returns:
+            The answer.
+        """
+        probe = run_probe(self.python, self.modules, self._timeout)
+        if probe.ok and self._cache is not None:
+            kept = {"python": str(self.python), "modules": list(self.modules), "probe": asdict(probe)}
+            try:
+                write_bytes(self._cache, json.dumps(kept).encode("utf-8"))
+            except (OSError, AppError):
+                pass  # the file only saves a wait: a disk that refuses it costs nothing else
+        return probe
 
     def get(self, refresh: bool = False) -> Probe:
         """Give the probe answer, running the probe the first time or when asked.
@@ -371,7 +415,7 @@ class DeviceProbe:
         """
         with self._lock:
             if self._cached is None or refresh:
-                self._cached = run_probe(self.python, self.modules, self._timeout)
+                self._cached = self._run()
             return self._cached
 
     def use(self, python: Path) -> None:
@@ -386,15 +430,25 @@ class DeviceProbe:
             self.python = python
             self._cached = None
 
+    def _renew(self) -> None:
+        """Ask the ML Python again while ``get`` keeps giving the answer kept, then give the new one."""
+        python = self.python
+        fresh = self._run()
+        with self._lock:
+            if self.python == python:
+                self._cached = fresh
+
     def warm(self) -> threading.Thread:
         """Run the probe in a background thread so the first request does not wait for it.
 
-        Importing torch in the ML Python takes 10 to 20 seconds on a cold disk. A request that comes while the
-        probe still runs waits for the same run (the lock), and later ones read the cache.
+        Importing torch in the ML Python takes 10 to 20 seconds on a cold disk. With an answer kept from the
+        last run, requests use it meanwhile; without one, a request that comes while the probe still runs
+        waits for the same run (the lock), and later ones read the cache.
 
         Returns:
             The daemon thread, already started.
         """
-        thread = threading.Thread(target=self.get, name="device-probe", daemon=True)
+        target = self.get if self._cached is None else self._renew
+        thread = threading.Thread(target=target, name="device-probe", daemon=True)
         thread.start()
         return thread
