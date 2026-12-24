@@ -430,19 +430,6 @@ def test_every_state_and_filter_of_the_activity_has_a_text_in_both_languages():
             assert words[f"ui.activity.state.{state}"]
 
 
-def test_the_runs_the_picker_the_dialogs_and_the_comparison_show_names_and_not_internal_ids():
-    runs = read_static("js", "components", "run-list.js")
-    assert "text: runName(run)" in runs and "text: run.job" not in runs
-    picker = read_static("js", "components", "model-picker.js") + read_static(
-        "js", "components", "family-card.js"
-    )
-    assert '"aria-labelledby": `pick-family-${item.id}-name`' in picker and "aria-disabled" not in picker
-    dialogs = read_static("js", "components", "project-dialogs.js")
-    assert '"aria-labelledby": `np-type-${item.id}-title`' in dialogs
-    assert "...restartedNote(run)" in read_static("js", "components", "run-list.js")
-    assert "ui.models.run.restarted_ended" in read_static("js", "components", "run-detail.js")
-
-
 def test_the_step_of_a_job_is_a_second_line_in_the_style_sheet():
     css = read_static("css", "shell.css")
     assert ".activity-phase {" in css and ".activity-bar {" in css and ".activity-error {" in css

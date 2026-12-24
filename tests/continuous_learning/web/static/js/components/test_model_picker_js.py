@@ -102,6 +102,24 @@ def test_the_folder_dialog_and_the_compare_panel_keep_their_detection_fixes():
 
 
 @needs_node
+def test_every_radio_of_the_picker_is_named_by_a_label_that_exists_and_none_is_only_aria_disabled():
+    shown = dom_run(
+        MODULE,
+        PICKER
+        + """
+        const picker = build("classification", [fam("a", "dino"), fam("b", "clip")]);
+        document.body.append(picker.element);
+        const radios = [...picker.element.querySelectorAll("input[type=radio]")];
+        return { count: radios.length,
+          named: radios.map((radio) => picker.element.querySelector(`#${radio.getAttribute("aria-labelledby")}`) !== null),
+          aria: picker.element.querySelectorAll("[aria-disabled]").length };
+        """,
+    )
+    assert shown["count"] == 4  # two families and the two sizes of the first
+    assert shown["named"] == [True] * 4 and shown["aria"] == 0
+
+
+@needs_node
 def test_reset_to_defaults_shows_only_when_the_choice_differs_and_says_it_restored_them():
     expression = (
         "[atDefaults({ variant: 'a', params: {} }, 'a'), atDefaults({ variant: 'b', params: {} }, 'a'),"
