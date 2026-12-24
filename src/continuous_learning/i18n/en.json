@@ -1423,7 +1423,6 @@
   "ui.label.progress.hint_image": "Images that have their class and no suggestion left to answer: the same images as the Labeled tab. An image whose suggestion still waits for an answer stays under Suggestions to review.",
   "ui.label.progress.text.one": "{labeled} of {total} labeled ({percent})",
   "ui.label.progress.text.other": "{labeled} of {total} labeled ({percent})",
-  "ui.label.progress.done": "Everything that can be labeled is labeled.",
   "ui.label.progress.unlabeled.zero": "No image left to label",
   "ui.label.progress.unlabeled.one": "{count} image not labeled yet",
   "ui.label.progress.unlabeled.other": "{count} images not labeled yet",
