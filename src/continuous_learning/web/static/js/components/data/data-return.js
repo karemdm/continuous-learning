@@ -7,17 +7,14 @@
  */
 
 import { keepClassesInRoute, keepSegmentInRoute } from "../../shell/image-filter.js";
+import { placeMemory } from "../../shell/place-memory.js";
 import { marksChosen } from "../image-flags.js";
 import { setMarks } from "./data-flags.js";
 import { gridScope } from "./data-state.js";
 import { filterOfPage, putView } from "./data-views.js";
 
-/**
- * The place kept, until the next Data page of its project takes it.
- * @type {{projectId: string, filter: Object, viewId: string|null, marks: Object, scope: Object,
- *   imageId: string, index: number}|null}
- */
-let kept = null;
+/** The place kept, until the next Data page of its project takes it. */
+const memory = placeMemory();
 
 /**
  * Remember where the grid stands before an image is opened in Label.
@@ -25,7 +22,7 @@ let kept = null;
  * @param {{id: string}} image - the image opened.
  */
 export function keepPlace(s, image) {
-  kept = {
+  memory.keep({
     projectId: s.project.id,
     filter: filterOfPage(s),
     viewId: s.viewId,
@@ -33,7 +30,7 @@ export function keepPlace(s, image) {
     scope: { ...s.scope },
     imageId: image.id,
     index: s.grid.indexOf(image.id),
-  };
+  });
 }
 
 /**
@@ -42,9 +39,7 @@ export function keepPlace(s, image) {
  * @returns {Object|null} the place, or null.
  */
 export function takePlace(projectId) {
-  const found = kept;
-  kept = null;
-  return found !== null && found.projectId === projectId ? found : null;
+  return memory.take(projectId);
 }
 
 /**
