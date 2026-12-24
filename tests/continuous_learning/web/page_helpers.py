@@ -347,14 +347,16 @@ def node_run(module: tuple[str, ...], script: str, late: bool = False) -> object
         + f"const result = await (async () => {{ {script} }})();\n"
         "console.log(JSON.stringify(result));\nprocess.exit(0);"
     )
-    done = subprocess.run(
-        [NODE, "--input-type=module", "-e", code],
+    done = subprocess.run(  # the script goes on stdin: a whole page is longer than a command line may be
+        [NODE, "--input-type=module"],
+        input=code,
         capture_output=True,
         text=True,
         encoding="utf-8",
-        check=True,
+        check=False,
         timeout=60,
     )
+    assert done.returncode == 0, done.stderr[-4000:]  # the error of the script, not only its exit status
     return json.loads(done.stdout)
 
 
@@ -390,3 +392,76 @@ def run_node(script: str):
         timeout=60,
     )
     return json.loads(done.stdout)
+
+
+# A classification project on the Label screen (with `page_script` of the DOM stub): `labelRoutes(over)`
+# answers the calls of the screen and `openLabel(routes, project, scope)` builds the page and mounts the
+# screen in it.
+LABEL_FIXTURE = r"""
+const PROJECT = { id: "p0001", name: "P", type: "classification", classes: [
+  { id: "c1", name: "cat", color: "#ff0000" }, { id: "c2", name: "dog", color: "#00aa00" }] };
+const BASE = "/api/projects/p0001/types/classification";
+const picture = (i, over = {}) => ({ id: `i000${i}`, name: `img${i}.jpg`, aliases: [], width: 64, height: 48,
+  bytes: 10, added: "2026-01-01T00:00:00+00:00", group: "train", tags: [], ready: true, label: null,
+  ...over });
+const PICTURES = [1, 2, 3].map((i) => picture(i));
+// over: routes added or replaced
+const labelRoutes = ({ pictures = PICTURES, summary = {}, over = {} } = {}) => ({
+  "/api/projects/p0001/tasks": { tasks: [] },
+  [`${BASE}/labels/summary`]: {
+    type: "classification", total_images: pictures.length, labeled: 0, unlabeled: pictures.length,
+    per_class: {}, reference: { total: 0, per_class: {}, seen: 0, paired: 0, agree: 0, floor: 0 },
+    damaged: [],
+    suggestions: null, ...summary },
+  [`${BASE}/goal`]: {},
+  [`${BASE}/pace`]: {},
+  [`${BASE}/marks`]: { marks: [] },
+  [`${BASE}/notes`]: { notes: [] },
+  "/api/families": { families: [] },
+  "/api/jobs": { jobs: [] },
+  "/api/projects/p0001/tags": { tags: [] },
+  "/api/projects/p0001/images": { total: pictures.length, offset: 0, items: pictures },
+  [`GET ${BASE}/labels/*`]: { rev: 0, class_id: null },
+  [`PUT ${BASE}/labels/*`]: ({ body }) => ({
+    rev: body.rev + 1, class_id: body.class_id, source: body.source }),
+  ...over,
+});
+let leaveLabel = null;
+const openLabel = async (routes = labelRoutes(), project = PROJECT, scope = null) => {
+  leaveLabel?.abort();  // the screen opened before is left, as the router does
+  leaveLabel = new AbortController();
+  mockApi(routes);
+  localStorage.setItem("cl.project", project.id);  // the project opened last, as the router leaves it
+  buildPage();
+  const root = openView("view-label");
+  await mod.mountLabel(root, project, leaveLabel.signal, scope);
+  await tick();
+  return root;
+};
+const shown = (root) => root.querySelector("#label-goto").value;  // the position written in the toolbar
+const settle = async () => { for (let k = 0; k < 8; k++) await tick(); };  // the calls of one answer are in
+"""
+
+
+# Suggestions of a version on the three images of `LABEL_FIXTURE`: a Likely cat, a "don't know", a Likely dog.
+REVIEW_FIXTURE = r"""
+const SUG = { total: 3, to_label: 0, to_review: 3, labeled: 0, likely: 2, uncertain: 0, dont_know: 1,
+  held_back: 0, model: 1 };
+const guess = (id, class_id, level) => ({ image_id: id, has_suggestion: true, model: 1, class_id, level,
+  top: class_id ? [{ class_id, score: 0.9 }] : [], near: [], rev: 0 });
+const GUESSES = { i0001: guess("i0001", "c1", "likely"), i0002: guess("i0002", null, "dont_know"),
+  i0003: guess("i0003", "c2", "likely") };
+const reviewRoutes = (over = {}) => labelRoutes({
+  pictures: PICTURES.map((p) => ({ ...p,
+    suggestion: { class_id: GUESSES[p.id].class_id, level: GUESSES[p.id].level } })),
+  summary: { suggestions: SUG },
+  over: {
+    [`${BASE}/suggestions/summary`]: SUG,
+    [`${BASE}/models/1`]: { id: 1 },
+    [`GET ${BASE}/suggestions/*`]: ({ url }) => GUESSES[url.split("/").at(-1).split("?")[0]],
+    [`POST ${BASE}/suggestions/*`]: ({ url, body }) => ({
+      rev: (body?.rev ?? 0) + 1, class_id: url.includes("/undo") ? null : "c1", source: "confirmed" }),
+    ...over,
+  },
+});
+"""
