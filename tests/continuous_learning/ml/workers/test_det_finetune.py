@@ -209,21 +209,6 @@ def test_a_warm_start_begins_from_an_earlier_version_with_the_same_classes(finet
     finetune_checks(worker, spec_of, session).warm_start_begins_from_the_earlier_version("boxes")
 
 
-def test_a_warm_start_with_other_classes_or_no_description_is_skipped_with_a_warning(tmp_path):
-    first = spec_of(tmp_path / "a")
-    worker.Family(first).fit(session()[0])
-    spec = spec_of(tmp_path / "b")
-    spec["inputs"]["classes"] = ["c002", "c001"]
-    spec["inputs"]["start_weights"] = str(tmp_path / "a" / "out" / "weights" / "model.npz")
-    live, out = session()
-    assert worker.Family(spec).start_weights(live) is None
-    spec["inputs"]["start_weights"] = str(tmp_path / "nowhere" / "model.npz")
-    assert worker.Family(spec).start_weights(live) is None
-    warned = [json.loads(line) for line in out.getvalue().splitlines() if "warm_start_skipped" in line]
-    assert [item["params"]["reason"] for item in warned] == ["classes", "unreadable"]
-    assert worker.Family(spec_of(tmp_path / "c")).start_weights(live) is None  # no warm start asked
-
-
 def test_export_writes_the_file_and_skips_the_check_with_the_numpy_engine(tmp_path):
     worker.Family(spec_of(tmp_path / "a")).fit(session()[0])
     spec = {

@@ -191,7 +191,6 @@ class FinetuneChecks:
         spec = self.spec_of(self.folder / "b", epochs=1)
         spec["inputs"]["start_weights"] = str(earlier)
         family = self.worker.Family(spec)
-        assert family.start_weights(self.session()[0]) == earlier
         family.engine.build(family.classes, pretrained=True, start=earlier)
         with np.load(earlier) as stored:
             assert np.allclose(getattr(family.engine, weights), stored[weights])

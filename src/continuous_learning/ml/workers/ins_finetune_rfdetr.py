@@ -384,7 +384,7 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
         patience = int(self.params.get("patience", 0))
         epochs, floor = det_finetune.planned_epochs(asked, len(samples), self.batch_size, self.min_steps)
         self.engine.plan(det_finetune.accumulation(len(samples), self.batch_size), epochs)
-        start = self.start_weights(session)
+        start = _common.warm_start_weights(self.inputs.get("start_weights"), self.classes, session)
         examples = self.row_examples(samples) if start is None else []
         self.engine.build(self.classes, pretrained=True, start=start, examples=examples)
         resumable = _checkpoint.Resumable(

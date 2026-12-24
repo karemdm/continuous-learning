@@ -7,6 +7,10 @@ imports ``_protocol``, because workers run as scripts in the ML Python.
 (``save_npz``: a ``.part`` file renamed into place), and before a folder it calls ``kept_outputs``: a job
 that resumes after a restart finds the files of the images an earlier attempt finished and does not predict
 them again (it still counts them in its progress), so a file cut by a crash is never taken as done.
+
+**Warm start.** A fine-tuning starts from an earlier version (``warm_start_weights``) only when its
+``weights/model.json`` reads and names the classes of the job; otherwise it warns and starts from the
+pretrained weights.
 """
 
 import json
@@ -154,3 +158,33 @@ def tell_extended(session: Any, asked: int, epochs: int, min_steps: int) -> None
     message = f"{asked} epochs asked, {epochs} run: at least {min_steps} optimiser steps"
     session.log(message)
     session.warning(EPOCHS_EXTENDED, message, {"asked": asked, "epochs": epochs, "steps": min_steps})
+
+
+MODEL_JSON = "weights/model.json"  # a fine-tuned version: its classes, its input size and its weights file
+
+
+def warm_start_weights(given: Any, classes: list[str], session: Any) -> Path | None:
+    """Find the weights of a warm start: the fine-tuned version named by ``inputs.start_weights``.
+
+    Args:
+        given: ``inputs.start_weights`` (either file of the version), or None when no warm start is asked.
+        classes: the classes of the job; the version must have the same, in the same order.
+        session: the worker session (a ``warm_start_skipped`` warning when the version does not fit).
+
+    Returns:
+        The weights file, or None to start from the pretrained weights.
+    """
+    if not given:
+        return None
+    folder = Path(str(given)).parent
+    try:
+        description = json.loads((folder / Path(MODEL_JSON).name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        message = f"cannot read the version to start from: {folder}"
+        session.warning("warm_start_skipped", message, {"reason": "unreadable"})
+        return None
+    if [str(name) for name in description.get("classes") or []] != classes:
+        message = "the version to start from has other classes; starting from the pretrained weights"
+        session.warning("warm_start_skipped", message, {"reason": "classes"})
+        return None
+    return folder / str(description["file"])
