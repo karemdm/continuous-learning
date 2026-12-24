@@ -89,3 +89,9 @@ def test_the_name_of_a_task_in_the_overview_wraps_even_with_no_space():
 
 def test_the_description_in_settings_keeps_the_line_breaks_that_were_typed():
     assert "#project-facts dd { white-space: pre-line; }" in read_static("css", "projects.css")
+
+
+def test_the_progress_of_the_projects_table_wraps_only_below_a_wide_screen():
+    css = read_static("css", "projects.css")
+    assert ".projects-table td { white-space: nowrap; }" in css
+    assert "@media (max-width: 1399px) { .projects-table td.cell-labeled { white-space: normal;" in css

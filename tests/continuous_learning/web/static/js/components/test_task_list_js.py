@@ -67,6 +67,21 @@ def test_the_tasks_panel_lists_tasks_with_their_jobs_and_labels_a_job():
 
 
 @needs_node
+def test_a_new_task_of_a_single_job_stays_closed_and_opens_with_its_toggle():
+    shown = dom_run(
+        MODULE,
+        SETUP.replace("jobs: 2,", "jobs: 1,")
+        + """
+        const before = rows().length;
+        list.element.querySelector('[data-key="toggle-4"]').click();
+        await tick(); await tick();
+        return { before, after: rows().length };
+        """,
+    )
+    assert shown == {"before": 0, "after": 2}  # the stub answers two jobs: only the opening shows them
+
+
+@needs_node
 def test_the_images_kept_to_measure_are_said_apart_and_a_task_made_of_them_is_not_zero_of_zero():
     shown = dom_run(
         MODULE,
