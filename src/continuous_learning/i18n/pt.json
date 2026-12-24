@@ -2276,7 +2276,7 @@
   "ui.evaluate.multi.title": "Recall, precision, F1 e AP por classe",
   "ui.evaluate.multi.caption": "Recall, precision, F1, AP e limiar de cada classe com o número de imagens",
   "ui.evaluate.multi.curve_title": "micro-F1 por exemplos",
-  "ui.evaluate.multi.likely_none": "As respostas Prováveis pedem uma classe por imagem. Com várias classes por imagem o modelo dá cada classe a partir do próprio limiar, na tabela acima.",
+  "ui.evaluate.multi.likely_rule": "Com várias classes por imagem, uma sugestão é Provável quando cada classe está longe o bastante do seu limiar. Essa distância é escolhida em cada versão nas imagens reservadas para medir (nos exemplos, quando há poucas), para que cerca de 9 em 10 sugestões Prováveis tenham todas as classes certas. Quando nenhuma distância chega a isso, toda sugestão fica Incerta.",
   "ui.evaluate.multi.groups_none": "As notas acima cobrem todas as imagens reservadas para medir; com várias classes por imagem elas não são divididas por grupo.",
   "ui.evaluate.matrix.title": "Matriz de confusão",
   "ui.evaluate.matrix.caption": "Matriz de confusão: as linhas são a classe de referência, as colunas a resposta do modelo",

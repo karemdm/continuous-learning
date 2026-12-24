@@ -1,0 +1,1 @@
+- With several classes per image, the Likely level is now chosen for each version on the images kept to measure (on the examples when too few are kept), so Likely suggestions appear even when the scores of the model sit close together.

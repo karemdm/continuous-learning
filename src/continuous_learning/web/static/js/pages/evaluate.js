@@ -310,9 +310,9 @@ function mountEvaluate(root, project, data, signal) {
   const points = curvePoints(shape ? shape.cards : cards, data.current, data.families);
   const texts = shape ? shape.texts : boxes ? BOX_CURVE : project.type === ANOMALY ? ANOMALY_CURVE : project.multi_label ? MULTI_CURVE : undefined;
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, texts) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
-  // several classes per image: the groups and the Likely level do not apply, each says so
+  // several classes per image: the groups do not apply and the Likely level follows its own rule, each says so
   const groupsCard = project.multi_label ? drawMultiNote("evaluate-groups-title", "ui.evaluate.groups.title", "ui.evaluate.multi.groups_none") : groups.element;
-  const likelyCard = project.multi_label ? drawMultiNote("evaluate-likely-title", "ui.likely.title", "ui.evaluate.multi.likely_none") : likely?.element;
+  const likelyCard = project.multi_label ? drawMultiNote("evaluate-likely-title", "ui.likely.title", "ui.evaluate.multi.likely_rule") : likely?.element;
   body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, ...(threshold ? [threshold.element] : []), errorsHost, groupsCard, ...(likely ? [likelyCard] : []), curveSection, nextHost);
   paintMeasure(s);
 }

@@ -10,6 +10,7 @@ from continuous_learning.ml.embeddings.multi_head import (
     best_threshold,
     choose_thresholds,
     crossfit_answers,
+    crossfit_thresholds,
     fit_logistic,
     fold_of,
     out_of_fold,
@@ -77,3 +78,13 @@ def test_an_image_kept_to_measure_is_answered_with_thresholds_of_the_other_folds
     answers = crossfit_answers(truth, probability, [str(n) for n in range(20)], np.array([0.99]))
     assert (answers == truth).all()  # each fold has enough images in the others to choose its threshold
     assert not crossfit_answers(truth, probability, ["one"] * 20, np.array([0.99])).any()
+
+
+def test_each_image_gets_the_thresholds_of_the_other_folds_or_the_fallback():
+    truth = np.array([[True, False], [False, False]] * 10)
+    probability = np.array([[0.8, 0.3], [0.2, 0.1]] * 10)
+    cuts = crossfit_thresholds(truth, probability, [str(n) for n in range(20)], np.array([0.99, 0.7]))
+    assert cuts.shape == (20, 2) and (cuts[:, 0] < 0.8).all() and (cuts[:, 0] > 0.2).all()
+    assert (cuts[:, 1] == 0.7).all()  # no image shows the second class: the fallback
+    alone = crossfit_thresholds(truth, probability, ["one"] * 20, np.array([0.99, 0.7]))
+    assert (alone == np.array([0.99, 0.7])).all()
