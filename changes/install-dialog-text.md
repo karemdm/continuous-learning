@@ -1,0 +1,1 @@
+- The install dialogs of components and model families no longer say that nothing else changes, since they also prepare the models environment.
