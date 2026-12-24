@@ -208,16 +208,10 @@ async function writeLabel(state, imageId, classId, record, source = "human", how
     }
     return { status: "ok", label, before: before.classId };
   } catch (error) {
-    if (error instanceof ApiError && error.status === 409 && error.params?.current) {
-      const current = fromStored(error.params.current);
-      current.rev = error.params.current_rev ?? current.rev;
-      known.set(imageId, current);
-      return { status: "conflict", current };
-    }
     if (source !== "human" && error instanceof ApiError && (error.code === "no_suggestion" || error.code === "invalid_request")) {
       return writeLabel(state, imageId, classId, record, "human", how);  // the suggestion is gone: it is a plain label by the person
     }
-    return { status: "error", error };
+    return refusedWrite(state, imageId, error);
   }
 }
 
@@ -279,16 +273,27 @@ async function writeSet(state, imageId, classes, record, how = null) {
  * @param {SessionState} state - the session.
  * @param {string} imageId - the image id.
  * @param {Error} error - what the API answered.
- * @returns {Object} `{status: "conflict", current}` for an old `rev`, else `{status: "error", error}`.
+ * @returns {Promise<Object>} `{status: "conflict", current}` for an old `rev` (the label that is there now, read again
+ *   when the answer does not carry it, so the old `rev` is never sent twice), else `{status: "error", error}`.
  */
-function refusedWrite(state, imageId, error) {
-  if (error instanceof ApiError && error.status === 409 && error.params?.current) {
-    const current = fromStored(error.params.current);
-    current.rev = error.params.current_rev ?? current.rev;
-    state.known.set(imageId, current);
-    return { status: "conflict", current };
+async function refusedWrite(state, imageId, error) {
+  if (!(error instanceof ApiError && error.status === 409 && (error.params?.current || error.code === "label_conflict"))) {
+    return { status: "error", error };
   }
-  return { status: "error", error };
+  let current;
+  if (error.params?.current) {
+    current = fromStored(error.params.current);
+    current.rev = error.params.current_rev ?? current.rev;
+  } else {
+    state.known.delete(imageId);
+    try {
+      current = await loadLabel(state, imageId);
+    } catch (readError) {
+      return { status: "error", error: readError };
+    }
+  }
+  state.known.set(imageId, current);
+  return { status: "conflict", current };
 }
 
 /**

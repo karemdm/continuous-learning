@@ -143,7 +143,7 @@ function read(s, out) {
 function record(s, imageId, state) {
   let found = s.images.get(imageId);
   if (!found) {
-    found = { saved: state, current: state, past: [], future: [], seen: new Set(state.boxes.map((box) => box.id)), timer: null, writing: null, held: false, run: null, runAt: 0 };
+    found = { saved: state, current: state, past: [], future: [], seen: new Set(state.boxes.map((box) => box.id)), timer: null, writing: null, failed: false, held: false, run: null, runAt: 0 };
     s.images.set(imageId, found);
   }
   return found;
@@ -210,12 +210,16 @@ function written(s, imageId, sending, out) {
  * @param {Object} sending - the state that was sent.
  * @param {Error} error - why it failed.
  */
-function notWritten(s, imageId, sending, error) {
-  s.images.get(imageId).writing = null;
+async function notWritten(s, imageId, sending, error) {
+  const item = s.images.get(imageId);
+  item.writing = null;
   if (error instanceof ApiError && error.code === "label_conflict") {
-    s.onSave("saved");
-    s.onConflict(imageId, read(s, error.params.current ?? {}), sending);
-    return;
+    const theirs = error.params?.current ?? (await latest(s, imageId));  // without it a retry would send the old `rev` again
+    if (theirs) {
+      s.onSave("saved");
+      s.onConflict(imageId, read(s, theirs), sending);
+      return;
+    }
   }
   if (error instanceof ApiError && error.code === "image_not_found") {
     s.images.delete(imageId);  // the image left the project (the trash, another tab): nothing of it can be written
@@ -223,7 +227,22 @@ function notWritten(s, imageId, sending, error) {
     s.onGone(imageId, error);
     return;
   }
+  item.failed = true;  // Try again saves it, though no change is waiting
   s.onSave("error", error);
+}
+
+/**
+ * Read the label of an image as the server has it now.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @returns {Promise<Object|null>} the label, or null when it cannot be read.
+ */
+async function latest(s, imageId) {
+  try {
+    return await api(`${s.base}/labels/${imageId}`, { quiet: true });
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -236,6 +255,7 @@ async function write(s, imageId) {
   const item = s.images.get(imageId);
   window.clearTimeout(item.timer);
   item.timer = null;
+  item.failed = false;
   if (item.writing) {
     await item.writing;
   }
@@ -483,7 +503,7 @@ function keepMine(s, imageId, theirs, mine) {
  * @returns {Promise<void>} resolves when the writes ended.
  */
 async function flush(s) {
-  await Promise.all([...s.images.keys()].filter((id) => s.images.get(id).timer !== null).map((id) => write(s, id)));
+  await Promise.all([...s.images.keys()].filter((id) => s.images.get(id).timer !== null || s.images.get(id).failed).map((id) => write(s, id)));
 }
 
 /**
@@ -506,7 +526,7 @@ async function flush(s) {
  *   `pending`.
  */
 export function createBoxSession({ projectId, type, shapes = false, onSave, onSaved, onConflict, onGone = () => undefined, maskPng = null, delay = SAVE_DELAY_MS }) {
-  /** @type {{images: Map<string, {saved: Object, current: Object, past: Object[], future: Object[], seen: Set<string>, timer: number|null, writing: Promise|null}>}} */
+  /** @type {{images: Map<string, {saved: Object, current: Object, past: Object[], future: Object[], seen: Set<string>, timer: number|null, writing: Promise|null, failed: boolean}>}} */
   const s = { base: typePath(projectId, type), shapes, onSave, onSaved, onConflict, onGone, maskPng, delay, images: new Map() };
   return {
     load: (imageId) => load(s, imageId),

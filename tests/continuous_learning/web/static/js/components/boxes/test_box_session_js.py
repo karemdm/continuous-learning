@@ -241,3 +241,35 @@ def test_presses_of_the_arrow_keys_on_the_same_objects_are_one_undo_step():
     return out;
     """
     assert node_run(MODULE, script) == {"joined": [0.1, False], "apart": 0.14}
+
+
+@needs_node
+def test_try_again_saves_an_image_whose_write_failed_and_a_conflict_without_the_label_reads_it():
+    shown = node_run(
+        MODULE,
+        SERVER.replace(
+            "if (conflict) {",
+            """if (init.method === "GET") return { ok: true, status: 200, json: async () => ({ rev: 9, objects: [] }), headers: new Headers() };
+  if (failing) return { ok: false, status: 500, json: async () => ({ code: "internal", params: {} }), headers: new Headers() };
+  if (bare) return { ok: false, status: 409, json: async () => ({ code: "label_conflict", params: {} }), headers: new Headers() };
+  if (conflict) {""",
+        )
+        .replace("let conflict = false;", "let conflict = false, failing = true, bare = false;")
+        .replace(
+            "const body = JSON.parse(init.body);", "const body = init.body ? JSON.parse(init.body) : {};"
+        )
+        + """
+        session.adopt("i1", { rev: 4, complete: false, absent: [], objects: [] });
+        session.change("i1", { ...session.state("i1"), complete: true });
+        await session.flush();
+        failing = false;
+        await session.flush();  // Try again
+        bare = true;
+        session.change("i1", { ...session.state("i1"), complete: false });
+        await session.flush();
+        return { puts: requests.filter((r) => r[0] === "PUT").length, events };
+        """,
+    )
+    assert shown["puts"] == 3
+    assert ["saved", "i1", 5] in shown["events"]
+    assert ["conflict", "i1", 9] in shown["events"]
