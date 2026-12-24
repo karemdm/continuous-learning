@@ -15,6 +15,7 @@ from continuous_learning.cli_api.transport import (
     connect,
     health_of,
     reply_or_error,
+    wait_for_server,
 )
 from continuous_learning.core.config import Settings
 from continuous_learning.core.errors import AppError
@@ -54,6 +55,23 @@ def test_a_good_status_gives_the_json_or_none():
 
 def test_no_server_means_not_running(settings):
     assert health_of(settings) is None
+
+
+def test_waiting_for_a_server_that_never_starts_gives_up(settings):
+    assert wait_for_server(settings, seconds=0.2) is False
+
+
+def test_waiting_for_a_server_that_starts_late_returns_as_soon_as_it_answers(settings):
+    started = []
+    timer = threading.Timer(1.0, lambda: started.append(start_server(settings)))
+    timer.start()
+    try:
+        assert wait_for_server(settings, seconds=30) is True
+    finally:
+        timer.join()
+        server, thread = started[0]
+        server.should_exit = True
+        thread.join(timeout=30)
 
 
 def test_a_busy_server_that_answers_late_is_still_a_running_server(settings):

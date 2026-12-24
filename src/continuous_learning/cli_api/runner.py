@@ -13,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from continuous_learning.cli_api.jobs import job_failed
-from continuous_learning.cli_api.transport import ApiError, Transport, connect
+from continuous_learning.cli_api.transport import ApiError, Transport, connect, wait_for_server
 from continuous_learning.core.config import load_settings, parse_port, parse_workspace
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import ServerNotListening, WorkspaceInUse
@@ -235,7 +235,8 @@ def run_command(args: argparse.Namespace, action: Action, formatter: Formatter) 
         with connect(settings) as transport:
             result = action(transport, args)
     except WorkspaceInUse as error:
-        # no server on the port, so the app could not run here either: say that nothing answers there
+        if wait_for_server(settings):  # the app that holds the workspace was only starting
+            return run_command(args, action, formatter)
         held = ServerNotListening(settings.port, error.params["pid"], error.params["host"])
         return fail(held, settings.language, args.json)
     except (ApiError, AppError) as error:
