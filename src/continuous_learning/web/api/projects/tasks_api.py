@@ -177,8 +177,8 @@ def impact_out(project_id: str, image_ids: Collection[str], labels: Labels, proj
 
 def task_out(
     task: Task,
-    labeled: set[str],
-    references: set[str] | None = None,
+    labeled: Collection[str],
+    references: Collection[str] | None = None,
     notes: Mapping[str, int] | None = None,
 ) -> TaskOut:
     """Turn a task of the domain into its JSON shape.
