@@ -282,7 +282,9 @@
 /* "Not Tree" under a suggested set: one class leaves the suggestion, the others stay to accept */
 .suggest-drops { display: inline-flex; gap: var(--space-1); min-inline-size: 0; overflow-x: auto; scrollbar-width: none; }
 .label-current > .suggest-drops { flex: 0 1 auto; }
-.suggest-drop { flex: none; gap: var(--space-1); white-space: nowrap; }
+.suggest-drop { flex: 0 1 auto; gap: var(--space-1); min-inline-size: 0; white-space: nowrap; }
+/* on a narrow strip every "Not Tree" stays in view: the names shorten, the full text is the tooltip */
+.suggest-drop > :last-child { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 /* the class picker beside the image already adds a class to the set: the room goes to "Not Tree" */
 .label-current:has(.suggest-drops) .answer-pick { display: none; }
 /* Correct on a suggested mask or region: the brush, the eraser, the size and the way back; the hint of the

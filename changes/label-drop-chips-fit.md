@@ -1,0 +1,1 @@
+- On a narrow Label review bar every "Not <class>" button of a suggested set stays in view; long names end in an ellipsis.
