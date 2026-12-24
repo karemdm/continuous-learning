@@ -1,1 +1,0 @@
-- The Tasks tab no longer opens the only job of a new task, which repeated the row of its task.

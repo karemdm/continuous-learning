@@ -1,1 +1,0 @@
-- App settings > Storage shows the data folder, with what it holds and a Copy path button.

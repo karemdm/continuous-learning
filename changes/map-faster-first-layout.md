@@ -1,1 +1,0 @@
-- The first similarity map of a project with thousands of images opens several times faster: the layout and the clusters are the same as before.

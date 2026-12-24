@@ -1,1 +1,0 @@
-- Curation: the Regions card starts at the top of the map when there are no cluster buttons.

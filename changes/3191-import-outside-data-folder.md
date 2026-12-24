@@ -1,1 +1,0 @@
-- Importing a folder, or reading a source of boxes or shapes, from the data folder of the app is refused, as an export into it is.

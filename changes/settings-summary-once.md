@@ -1,1 +1,0 @@
-- Opening a project's Settings reads its summary once instead of three times.

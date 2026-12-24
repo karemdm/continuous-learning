@@ -1,1 +1,0 @@
-- The tabs of Models and Data take Home and End, like the other tab strips.

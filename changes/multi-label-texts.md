@@ -1,2 +1,0 @@
-- In Evaluate, the note on the thresholds of a multi-label version says where they are chosen: on the images kept to measure, else on the examples, else 0.5.
-- In Portuguese, the Learn button says "1 novo" after one new label instead of "1 novos".

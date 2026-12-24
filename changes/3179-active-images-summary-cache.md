@@ -1,1 +1,0 @@
-- Internal: a project with excluded images now uses the saved label counts, so the summaries of Data, Label and Overview are no longer rebuilt on every call.

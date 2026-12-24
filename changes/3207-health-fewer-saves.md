@@ -1,1 +1,0 @@
-- The image health check no longer slows down on big projects: it saves its progress about twenty times a run instead of every 50 images.

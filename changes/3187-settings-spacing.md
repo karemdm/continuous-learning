@@ -1,1 +1,0 @@
-- Settings: the label of the job time limit, its help lines and the Change keys heading no longer touch their neighbours.

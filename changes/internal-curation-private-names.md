@@ -1,1 +1,0 @@
-- Internal: names of the Curation screens used only inside their own module are private.

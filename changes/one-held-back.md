@@ -1,1 +1,0 @@
-- Internal: one helper tells whether an image is kept to measure; anomaly used a copy of it under another name.

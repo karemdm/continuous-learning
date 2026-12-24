@@ -1,1 +1,0 @@
-- Internal: the task summary accepts any collection of image ids, so the type check passes again.

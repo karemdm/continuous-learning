@@ -1,1 +1,0 @@
-- Internal: the class made in the class picker of the Label screen is created by one function, shared by the classification and the boxes screens.

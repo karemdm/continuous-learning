@@ -1,1 +1,0 @@
-- Internal: the yes/no questions of the web pages share one dialog helper.

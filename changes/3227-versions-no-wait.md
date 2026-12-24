@@ -1,1 +1,0 @@
-- The versions command refuses --no-wait without --current, instead of ignoring it.

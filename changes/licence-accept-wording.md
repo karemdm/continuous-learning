@@ -1,1 +1,0 @@
-- Models: the licence a research-only family asks you to accept no longer says the code and the weights are both non-commercial.

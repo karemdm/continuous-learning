@@ -1,1 +1,0 @@
-- Internal: the --type, --device and --no-wait options of the CLI commands are defined once.

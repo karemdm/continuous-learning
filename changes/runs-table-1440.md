@@ -1,1 +1,0 @@
-- The runs table in Models shows all its columns on a wide screen, with the run card beside it on a wider one.

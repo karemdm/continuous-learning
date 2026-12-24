@@ -1,1 +1,0 @@
-- The message "A polygon needs 3 points" goes away when a point is added or removed, and a click in Click to segment adds no point while the network is not installed.
