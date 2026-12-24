@@ -1,0 +1,1 @@
+- Internal: plural texts no longer repeat their plural form for zero.
