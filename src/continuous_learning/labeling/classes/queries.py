@@ -655,7 +655,7 @@ class LabelQueries(BoxLabels):
         entries = self._active_entries(project_id, annotation_type)
         return {image_id for image_id, entry in entries.items() if has_any_class(entry, class_ids)}
 
-    def revisions(self, project_id: str, annotation_type: str, started: bool = False) -> dict[str, int]:
+    def revisions(self, project_id: str, annotation_type: str, started: bool = False) -> Mapping[str, int]:
         """Give the ``rev`` of the label of every labelled image in an annotation type (from the index).
 
         Args:
@@ -665,19 +665,23 @@ class LabelQueries(BoxLabels):
 
         Returns:
             The revision, by id, of the labeled (or, with ``started``, started) images of the project in the
-            annotation type.
+            annotation type; kept until a label is written or the images change. Do not change it.
 
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
-        entries = self._active_entries(project_id, annotation_type)
-        return {
-            image_id: entry.rev
-            for image_id, entry in entries.items()
-            if (entry.started if started else entry.labeled)
-        }
+        return self._from_active(
+            project_id,
+            annotation_type,
+            ("revisions", str(started)),
+            lambda _, entries: {
+                image_id: entry.rev
+                for image_id, entry in entries.items()
+                if (entry.started if started else entry.labeled)
+            },
+        )
 
     def reviewed_origins(self, project_id: str, annotation_type: str) -> list[tuple[str, JsonObject]]:
         """Give the origin of every label a person made from a suggestion, one by one (the review of a round).

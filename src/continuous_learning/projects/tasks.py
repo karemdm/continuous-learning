@@ -119,6 +119,7 @@ class Tasks:
         self.projects = projects
         self.images = images
         self._cache: StampCache[str, TaskState] = StampCache()
+        self._settled: dict[str, tuple[TaskState, Collection[str]]] = {}  # seen with no orphan
 
     # -- reading ----------------------------------------------------------------------------------
     def load(self, project_id: str) -> list[Task]:
@@ -157,19 +158,21 @@ class Tasks:
                 return task
         raise TaskNotFound(task_id)
 
-    def membership(self, project_id: str) -> dict[str, int]:
-        """Map every image of the project to the id of its task (one pass, for a whole page of images).
+    def membership(self, project_id: str) -> Mapping[str, int]:
+        """Map every image of the project to the id of its task (kept with the tasks until they change).
 
         Args:
             project_id: the project id.
 
         Returns:
-            The task id by image id.
+            The task id by image id. Do not change it.
 
         Raises:
             ProjectNotFound: if there is no such project.
         """
-        return {item: task.id for task in self.load(project_id) for item in task.images}
+        self.projects.get(project_id)
+        with self.projects.lock(project_id):
+            return self.state(project_id).placed
 
     def image_ids(self, project_id: str, task_id: int, job: int | None = None) -> tuple[str, ...]:
         """Give the images of a task, or of one of its jobs, in order.
@@ -460,7 +463,7 @@ class Tasks:
                 return
             state = self.state(project_id)
             kept = without_images(state.tasks, gone)
-            if len(kept) != len(state.tasks) or gone & state.placed:
+            if len(kept) != len(state.tasks) or gone & state.placed.keys():
                 self.save(project_id, state.next_id, tuple(kept))
 
     def places(self, project_id: str, image_ids: Collection[str]) -> dict[str, tuple[int, str]]:
@@ -605,10 +608,14 @@ class Tasks:
         if not adopt_busy and self.projects.busy_reason(project_id) is not None:
             return state
         skip = set(registering)
-        orphans = [
-            item for item in self.images.load(project_id) if item not in state.placed and item not in skip
-        ]
+        known = self.images.load(project_id)
+        settled = self._settled.get(project_id)
+        if not skip and settled is not None and settled[0] is state and settled[1] is known:
+            return state  # the same objects: each store keeps its copy until its file changes
+        orphans = [item for item in known if item not in state.placed and item not in skip]
         if not orphans:
+            if not skip:
+                self._settled[project_id] = (state, known)
             return state
         name = default_name(state.tasks)
         task = Task(state.next_id, name, utc_now(), None, tuple(orphans))
@@ -633,7 +640,7 @@ class Tasks:
             info = path.stat()
         except OSError:
             self._cache.drop(project_id)
-            return TaskState(1, (), frozenset())
+            return TaskState(1, (), {})
         stamp = file_stamp(info)
         cached = self._cache.get(project_id, stamp)
         if cached is not None:
@@ -642,9 +649,7 @@ class Tasks:
         data = read_json(path, FORMAT_VERSION, backup=True)
         try:
             tasks = tuple(Task.from_json(item) for item in data["tasks"])
-            state = TaskState(
-                int(data["next_id"]), tasks, frozenset(i for task in tasks for i in task.images)
-            )
+            state = TaskState.of(int(data["next_id"]), tasks)
         except (KeyError, TypeError, ValueError, AttributeError) as error:
             raise DamagedFile(path) from error
         self._cache.put_read(project_id, stamp, token, state)
@@ -665,5 +670,4 @@ class Tasks:
             "tasks": [task.to_json() for task in tasks],
         }
         write_json(path, data, backup=True)
-        placed = frozenset(item for task in tasks for item in task.images)
-        self._cache.put_written(project_id, file_stamp(path.stat()), TaskState(next_id, tasks, placed))
+        self._cache.put_written(project_id, file_stamp(path.stat()), TaskState.of(next_id, tasks))
