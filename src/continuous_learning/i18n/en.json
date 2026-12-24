@@ -2814,6 +2814,7 @@
   "ui.shapes.done.polygon": "Polygon added.",
   "ui.shapes.canvas": "Image and its shapes",
   "ui.shapes.canvas_keys": "Keys: Enter adds a square polygon in the middle (Polygon tool), the arrows move the selected shape or the picked points of a polygon (Shift: 10 pixels), Tab selects the next shape and Delete deletes it. Esc lets go of the shape; then ← and → change image.",
+  "ui.shapes.pen_keys": "Keys: Enter lowers or lifts the pen, the arrows move it and paint while it is down, Esc lifts it; then ← and → change image.",
   "ui.shapes.count.zero": "No shapes",
   "ui.shapes.count.one": "{count} shape",
   "ui.shapes.count.other": "{count} shapes",

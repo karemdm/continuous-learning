@@ -2814,6 +2814,7 @@
   "ui.shapes.done.polygon": "Polígono adicionado.",
   "ui.shapes.canvas": "Imagem e suas formas",
   "ui.shapes.canvas_keys": "Teclas: Enter adiciona um polígono quadrado no meio (ferramenta Polígono), as setas movem a forma selecionada ou os pontos escolhidos de um polígono (Shift: 10 pixels), Tab seleciona a próxima forma e Delete apaga a forma. Esc solta a forma; depois ← e → mudam de imagem.",
+  "ui.shapes.pen_keys": "Teclas: Enter abaixa ou levanta a caneta, as setas a movem e pintam enquanto ela está abaixada, Esc a levanta; depois ← e → mudam de imagem.",
   "ui.shapes.count.zero": "Nenhuma forma",
   "ui.shapes.count.one": "{count} forma",
   "ui.shapes.count.other": "{count} formas",

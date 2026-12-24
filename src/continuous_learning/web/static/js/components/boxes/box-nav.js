@@ -20,6 +20,7 @@ import { nextOpacity } from "./box-editor.js";
 import { dropPendingCopies } from "./box-copy.js";
 import { chooseReview, refreshSummary, showAllClasses } from "./box-data.js";
 import { announce, goTo, paintButtons, paintCurrent, paintQueue, paintSave, paintShapes } from "./box-paint.js";
+import { paintCanvasKeys } from "./box-strip.js";
 import { DRAW_HINT, QUEUE_KEY } from "./box-state.js";
 
 const PRELOAD_AHEAD = 2;
@@ -172,6 +173,7 @@ export function setTool(s, tool) {
     s.rail.setPressed(item.id, item.id === tool);
   }
   s.canvas.element.dataset.tool = tool;
+  paintCanvasKeys(s);  // the keys of the image depend on the tool
 }
 
 /**

@@ -96,10 +96,23 @@ def test_the_keys_line_of_the_image_follows_the_mode():
         const early = make({ canvasKeys: document.createElement("p"), review: null });
         mod.paintCanvasKeys(early);
         lines.push(early.canvasKeys.textContent);
+        // painting with the pen has its own keys, but only in a segmentation type
+        for (const shaped of [true, false]) {
+          const pen = make({ shaped, canvasKeys: document.createElement("p"), review: null,
+            editor: { brush: { active: () => true } } });
+          mod.paintCanvasKeys(pen);
+          lines.push(pen.canvasKeys.textContent);
+        }
         return lines;
         """,
     )
-    assert shown == ["ui.boxes.canvas_keys", "ui.boxes.review_keys", "ui.boxes.canvas_keys"]
+    assert shown == [
+        "ui.boxes.canvas_keys",
+        "ui.boxes.review_keys",
+        "ui.boxes.canvas_keys",
+        "ui.shapes.pen_keys",
+        "ui.boxes.canvas_keys",
+    ]
 
 
 @needs_node
