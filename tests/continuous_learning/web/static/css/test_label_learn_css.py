@@ -35,3 +35,14 @@ def test_clear_suggestions_stays_on_one_line_on_a_phone():
     assert "-webkit-line-clamp: 2;" in text and "min-inline-size: 0;" in text
     orphans = read_static("js", "components", "review", "review-orphans.js")
     assert 'title: t("ui.review.orphaned.text")' in orphans
+
+
+def test_every_not_class_button_stays_in_view_on_a_narrow_strip():
+    """The third "Not ..." was cut at 1200 px; the buttons shrink and their names end in an ellipsis."""
+    css = read_static("css", "label-learn.css")
+    drop = css[css.index(".suggest-drop {") :].split("}")[0]
+    assert "flex: 0 1 auto;" in drop and "min-inline-size: 0;" in drop
+    name = css[css.index(".suggest-drop > :last-child {") :].split("}")[0]
+    assert "overflow: hidden;" in name and "text-overflow: ellipsis;" in name
+    paint = read_static("js", "components", "label", "label-paint.js")
+    assert 'title: t("ui.review.not_class_title", { name: item.name })' in paint  # the whole name
