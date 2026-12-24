@@ -97,8 +97,8 @@ const again = await mod.openProject("p7");
 return { first, again, urls, current: mod.currentProject(), events };
 """,
     )
-    assert seen["first"] == {"found": True, "error": None}
-    assert seen["again"] == {"found": True, "error": None}
+    assert seen["first"] == {"found": True, "error": None, "project": {"id": "p7", "name": "Seven"}}
+    assert seen["again"] == {"found": True, "error": None, "project": None}  # the page reads it when needed
     assert seen["urls"] == ["/api/projects/p7"]
     assert seen["current"] == {"id": "p7", "name": "Seven"}
     assert seen["events"] == ["project"]
@@ -119,9 +119,9 @@ const other = await mod.openProject("p9");
 return { gone, stored: kept1, other, kept: localStorage.getItem("cl.project") };
 """,
     )
-    assert seen["gone"] == {"found": False, "error": None}
+    assert seen["gone"] == {"found": False, "error": None, "project": None}
     assert seen["stored"] == ""
-    assert seen["other"] == {"found": False, "error": None}
+    assert seen["other"] == {"found": False, "error": None, "project": None}
     assert seen["kept"] == "p1"
 
 

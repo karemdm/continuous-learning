@@ -65,19 +65,28 @@ function focusClassField(root) {
 }
 
 /**
- * Read the counts again and draw the next step, the types and the tasks.
+ * Draw the next step, the types and the tasks of the project as it is in `s.project`.
  * @param {Object} s - the state of the page: `{root, section, project}`.
  * @returns {Promise<void>} resolves when they are drawn.
  */
 async function showSummary(s) {
   const q = (selector) => s.root.querySelector(selector);
-  s.project = await withTypes(s.project);
   mountCurationLink(q("#curation-link"), s.project);  // one line, only when a leak is found
   await mountProjectSummary(
     { nextStep: q("#next-step"), metrics: q("#project-metrics"), labels: q("#project-labels"), progress: q("#project-progress"), types: q("#project-types"), tasks: q("#project-tasks"), classes: q("#project-classes") },
     s.project,
     { onAddClasses: () => addClasses(s), onTypeAdded: () => typeAdded(s) },
   );
+}
+
+/**
+ * Read the types and their counts again and draw the summary.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when it is drawn.
+ */
+async function refreshSummary(s) {
+  s.project = await withTypes(s.project);
+  return showSummary(s);
 }
 
 /**
@@ -128,7 +137,7 @@ async function draw(s) {
   }
   q("#project-danger").hidden = false;
   panel.hidden = false;
-  mountClassPanel(panel, s.project, () => showSummary(s));
+  mountClassPanel(panel, s.project, () => refreshSummary(s));
   mountProjectInstructions(q("#project-instructions"), s.project);
   mountCheckSettings(q("#project-checks"), s.project);  // the thresholds of the geometry checks, with a type of shapes
   if (first && readQuery(window.location.hash).focus === "classes") {  // "Add classes" of the Overview, once
@@ -162,9 +171,10 @@ function leaveProject() {
  * @param {HTMLElement} root - the element that holds the cloned `view-project` template.
  * @param {string} id - the project id taken from the address.
  * @param {string} section - "overview" or "settings".
+ * @param {Object|null} opened - the project as the API gave it just now (`openProject`), or null to read it.
  * @returns {Promise<void>} resolves when the page shows the project (or the reason it cannot).
  */
-export async function showProject(root, id, section) {
+export async function showProject(root, id, section, opened) {
   root.dataset.section = section;
   // the name of the project is known when it is the current one: the title is there at once, the cards come after
   const known = currentProject()?.id === id ? currentProject().name : "";
@@ -173,7 +183,7 @@ export async function showProject(root, id, section) {
   const stopLoading = startLoading(root.querySelector("#project-loading"), "cards", () => window.location.reload(), 0);
   let project;
   try {
-    project = await withTypes(await api(`/api/projects/${id}`, { quiet: true }));
+    project = await withTypes(opened ?? (await api(`/api/projects/${id}`, { quiet: true })));
     if (!root.isConnected) {
       stopLoading();
       return;  // the person already went elsewhere

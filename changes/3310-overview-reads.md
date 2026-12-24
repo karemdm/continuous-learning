@@ -1,0 +1,1 @@
+- The Overview opens with fewer requests: the project and its types are read once for the page.

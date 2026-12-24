@@ -58,24 +58,26 @@ export function setCurrentProject(project) {
 /**
  * Make the project of the address the current one, reading it from the API when it is not yet.
  * @param {string} id - the project id of the address.
- * @returns {Promise<{found: boolean, error: Error|null}>} `found` is false when the project does not exist (and the
- *   remembered one is forgotten if it was this id); `error` is set when the project could not be read for another
- *   reason (the server is busy, the network blinked).
+ * @returns {Promise<{found: boolean, error: Error|null, project: Object|null}>} `found` is false when the project does
+ *   not exist (and the remembered one is forgotten if it was this id); `error` is set when the project could not be
+ *   read for another reason (the server is busy, the network blinked); `project` is what the API gave, so the page
+ *   need not read it again (null when it was already the current one).
  */
 export async function openProject(id) {
   if (current?.id === id) {
-    return { found: true, error: null };
+    return { found: true, error: null, project: null };
   }
   try {
-    setCurrentProject(await api(`/api/projects/${id}`, { quiet: true }));
-    return { found: true, error: null };
+    const project = await api(`/api/projects/${id}`, { quiet: true });
+    setCurrentProject(project);
+    return { found: true, error: null, project };
   } catch (error) {
     if (error.status === 404) {
       if (lastProjectId() === id) {
         setCurrentProject(null);
       }
-      return { found: false, error: null };
+      return { found: false, error: null, project: null };
     }
-    return { found: false, error };
+    return { found: false, error, project: null };
   }
 }

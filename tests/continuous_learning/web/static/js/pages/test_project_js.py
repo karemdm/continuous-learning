@@ -39,12 +39,13 @@ globalThis.fetch = async (path) => {
 };
 window.location = { hash: "#/p/p1/settings" };
 window.history = { replaceState: (state, title, hash) => { window.location.hash = hash; } };
+const TYPES = "/api/projects/p1/types";
 const PROJECT = { id: "p1", name: "Demo", description: "", created: "2026-01-01T00:00:00Z",
   updated: "2026-01-02T00:00:00Z" };
 answers["/api/projects/p1"] = { status: 200, body: PROJECT };
-answers["/api/projects/p1/types"] = { status: 200, body: { types: [{ id: "classification",
+answers[TYPES] = { status: 200, body: { types: [{ id: "classification",
   classes: [{ id: "c1", name: "cat", color: "#ff0000" }] }] } };
-const TYPE = "/api/projects/p1/types/classification";
+const TYPE = TYPES + "/classification";
 answers["/api/projects/p1/tasks?type=classification"] = { status: 200, body: { tasks: [] } };
 answers["/api/types"] = { status: 200, body: { types: [] } };
 answers[TYPE + "/labels/summary"] = { status: 200, body: { per_class: {}, reference: { total: 0 } } };
@@ -121,6 +122,21 @@ def test_the_overview_has_no_classes_panel_and_keeps_the_page_in_place():
       q(root, "project-context").textContent.includes("ui.project.no_description")];
     """)
     assert found == [True, False, "overview", "Demo", False, False]  # no placeholder for no description
+
+
+@needs_node
+def test_the_overview_reads_the_types_once_and_the_project_only_when_it_was_not_just_read():
+    found = run("""
+    const root = make();
+    await mod.showProject(root, "p1", "overview", PROJECT);
+    await settle();
+    const given = calls.filter((path) => path === TYPES || path === "/api/projects/p1");
+    calls.length = 0;
+    await mod.showProject(make(), "p1", "overview", null);
+    await settle();
+    return [given, calls.filter((path) => path === "/api/projects/p1")];
+    """)
+    assert found == [["/api/projects/p1/types"], ["/api/projects/p1"]]
 
 
 @needs_node
