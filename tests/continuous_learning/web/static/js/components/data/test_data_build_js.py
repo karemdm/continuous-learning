@@ -1,4 +1,5 @@
-from tests.continuous_learning.web.page_helpers import read_static
+from tests.continuous_learning.web.dom_stub import dom_run, page_script
+from tests.continuous_learning.web.page_helpers import DATA_PAGE, needs_node, read_static
 
 from continuous_learning.core.errors import texts
 
@@ -31,7 +32,18 @@ def test_the_search_by_text_is_a_filter_of_images_and_a_selection_of_curation(cl
         assert "{name}" in words["ui.text_search.note"] and "{query}" in words["ui.text_search.source"]
 
 
+@needs_node
 def test_only_classes_have_the_learn_button_in_data():
     # for boxes, polygons and masks the button only opened Models > Train, which Label and Overview offer
-    build = read_static("js", "components", "data", "data-build.js")
-    assert 'if (!isObjectType(project.type)) {\n    q("#data-learn").append(s.learn.button);' in build
+    shown = dom_run(
+        ("components", "data-library.js"),
+        page_script()
+        + DATA_PAGE
+        + """
+        const classes = await mountData();
+        const boxes = await mountData({ type: "detection", typeList: [{ id: "detection" }] });
+        const learn = (root) => root.querySelector("#data-learn").children.length;
+        return [learn(classes), learn(boxes)];
+        """,
+    )
+    assert shown == [1, 0]

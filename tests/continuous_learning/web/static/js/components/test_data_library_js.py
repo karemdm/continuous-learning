@@ -1,11 +1,15 @@
 # ruff: noqa: E501 (lines of JavaScript)
 import re
 
-from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node, read_data_page, read_static
+from tests.continuous_learning.web.dom_stub import dom_run, page_script
+from tests.continuous_learning.web.page_helpers import DATA_PAGE, needs_node, read_data_page
 
 from continuous_learning.core.errors import texts
-from continuous_learning.web.pages import STATIC_DIR
+
+
+def data_run(script):
+    """Run a script with the Data page ready to mount (``mountData``)."""
+    return dom_run(("components", "data-library.js"), page_script() + DATA_PAGE + script)
 
 
 def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client):
@@ -55,19 +59,24 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
     assert page.count("data-add-menu") == 1 and page.count('class="add-buttons"') == 1
 
 
+@needs_node
 def test_the_data_page_remembers_its_tab_and_size_and_draws_its_menus_again_on_a_language_change():
-    library = read_data_page()
-    assert (
-        'tabFromRoute(window.location.hash, readSetting(tabKey(project.id), ""), scope.task !== null)'
-        in library
+    shown = data_run(
+        """
+        const first = await mountData();
+        const opened = tabState(first);
+        first.querySelector('[data-tab="curation"]').click();
+        first.querySelectorAll("#thumb-size button")[2].click();
+        const again = await mountData();
+        const sizes = [...again.querySelectorAll("#thumb-size button")].map((b) => b.getAttribute("aria-pressed"));
+        const menus = again.querySelectorAll("[data-import-menu], [data-export-menu]");
+        menus.forEach((holder) => holder.replaceChildren());
+        document.dispatchEvent(new Event("cl:language"));
+        return { opened, kept: tabState(again), sizes, redrawn: menus.map((holder) => holder.children.length) };
+        """
     )
-    assert "writeSetting(tabKey(s.project.id), next)" in library
-    assert "SIZES = [6, 8, 12]" in library and 'showTab(s, "images")' in library
-    # one function builds the Import, Add images and Export menus; it also runs on a language change
-    assert 'document.addEventListener("cl:language", () => paintLanguage(s)' in library
-    controls = read_static("js", "components", "data", "data-controls.js")
-    assert "paintMenus(s);" in controls[controls.index("export function paintLanguage(") :]
-    assert "[data-export-menu]" in library and "[data-import-menu]" in library
+    assert shown["opened"] == ["images"] and shown["kept"] == ["curation"]
+    assert shown["sizes"] == ["false", "false", "true"] and all(shown["redrawn"])
 
 
 @needs_node
@@ -100,14 +109,25 @@ def test_the_tasks_panel_is_a_table_with_a_row_for_each_job_of_an_open_task():
     assert shown == ["table tasks-table", ["1", "2"]]
 
 
-def test_the_data_page_searches_by_file_name_next_to_the_scope_and_composes_it_with_the_filters():
-    page = read_data_page()
-    assert "createImageSearch(" in page and "...searchQuery(s.nameText)" in page
-    assert page.count("grid.setScope(gridScope(s, ") >= 4 and 'q("#data-search")' in page
-    assert (
-        "imageSearch.refresh()" in page and "ui.data.search_empty" in page and "imageSearch.clear()" in page
+@needs_node
+def test_the_data_page_searches_by_file_name_and_the_address_keeps_the_search():
+    shown = data_run(
+        """
+        const root = await mountData({}, "#/data?q=red");
+        const opened = [root.querySelector("#data-search input").value, imageCalls().at(-1)];
+        const input = root.querySelector("#data-search input");
+        input.value = "cat";
+        input.dispatchEvent(new Event("input"));
+        await new Promise((done) => setTimeout(done, 600));
+        const typed = [imageCalls().at(-1), location.at];
+        input.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape" }));
+        await tick();
+        return { opened, typed, cleared: [imageCalls().at(-1), location.at] };
+        """
     )
-    assert 'id="data-search"' in (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert shown["opened"] == ["red", "offset=0&limit=120&state=all&type=classification&q=red"]
+    assert shown["typed"] == ["offset=0&limit=120&state=all&type=classification&q=cat", "#/data?q=cat"]
+    assert shown["cleared"] == ["offset=0&limit=120&state=all&type=classification", "#/data"]
 
 
 @needs_node
@@ -132,11 +152,20 @@ def test_the_file_name_search_waits_for_the_typing_to_stop_and_escape_clears_it(
     assert shown == {"type": "search", "typing": 0, "asked": ["cat", ""], "label": "ui.data.search"}
 
 
-def test_the_data_page_shows_the_ids_of_a_link_as_a_chip_that_composes_with_the_filters():
-    page = read_data_page()
-    assert "createIdsChip(" in page and "...idsQuery(s.ids)" in page and 'q("#data-ids")' in page
-    assert "setIds(s, [])" in page and "idsEmptyText(s.idsText)" in page and "idsChip.refresh()" in page
-    assert 'id="data-ids"' in (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+@needs_node
+def test_the_data_page_shows_the_ids_of_a_link_as_a_chip_that_clears_the_filter():
+    shown = data_run(
+        """
+        const root = await mountData({}, "#/data?ids=i1,i2");
+        const chip = root.querySelector(".ids-chip");
+        const opened = [chip.hidden, imageCalls().at(-1)];
+        chip.querySelector("button").click();
+        await tick();
+        return { opened, cleared: [chip.hidden, imageCalls().at(-1), location.at] };
+        """
+    )
+    assert shown["opened"] == [False, "offset=0&limit=120&state=all&type=classification&ids=i1%2Ci2"]
+    assert shown["cleared"] == [True, "offset=0&limit=120&state=all&type=classification", "#/data"]
 
 
 @needs_node
@@ -191,12 +220,17 @@ def test_files_with_no_possible_mask_are_not_asked_about_masks_and_the_option_sp
         assert len(help_text) < 160 and "_mask" not in help_text and "PNG" not in help_text, language
 
 
+@needs_node
 def test_the_data_page_draws_the_views_after_the_tag_filter_and_opens_the_view_of_the_address():
-    library = read_static("js", "components", "data-library.js")
-    assert library.index("buildTags(s);") < library.index("buildViews(s);")
-    assert "await restoreView(s);" in library
-    assert library.index("restoreView(s)") < library.index("openPage(s)")
-    views = read_static("js", "components", "data", "data-views.js")
-    assert "s.tagFilter.element.after(element);" in views
-    paint = read_static("js", "components", "data", "data-paint.js").replace("\r\n", "\n")
-    assert "paintViews(s);\n}" in paint
+    shown = data_run(
+        """
+        const view = { id: "v001", name: "Reds", filter: { kind: "all", class_ids: [], level: null,
+          include_reference: false, tags: [], tag_mode: "any", search: "red" } };
+        const root = await mountData({}, "#/data?view=v001", { "/api/projects/p0001/views": { views: [view] } });
+        const views = root.querySelector(".data-views");
+        return { first: imageCalls()[0], before: views.parentNode.children.at(views.parentNode.children.indexOf(views) - 1).className, label: views.textContent,
+          at: location.at };
+        """
+    )
+    assert shown["first"].endswith("&q=red")  # the first list is read with the filters of the view
+    assert "tag" in shown["before"] and "ui.views.applied" in shown["label"] and "view=v001" in shown["at"]
