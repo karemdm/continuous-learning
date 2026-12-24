@@ -307,17 +307,19 @@ globalThis.jobOut = (over = {}) => ({  // a job as GET /api/jobs/{id} answers: e
 """
 
 
-def dom_run(module: tuple[str, ...], script: str) -> object:
+def dom_run(module: tuple[str, ...], script: str, late: bool = False) -> object:
     """Run a script that imports a module of the interface in Node, with the small DOM defined first.
 
     Args:
         module: the module under ``static/js`` to import as ``mod``.
         script: the body of an async function whose returned value is printed as JSON.
+        late: leave the import to the script (``const mod = await load();``), after it has built the page the
+            module reads when it loads.
 
     Returns:
         The value the script returned.
     """
-    return node_run(module, DOM_STUB + script)
+    return node_run(module, DOM_STUB + script, late)
 
 
 VOID = {"input", "br", "img", "hr", "meta", "link", "source"}
