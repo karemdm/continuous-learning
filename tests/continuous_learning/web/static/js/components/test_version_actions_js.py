@@ -98,6 +98,20 @@ def test_no_other_script_makes_a_version_current():
 
 
 @needs_node
+def test_the_model_export_folder_can_be_browsed_and_made_where_it_is_chosen():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.openModelExport(ctx, 2);
+        const dialog = document.querySelector("dialog");
+        return [dialog.querySelector("#model-export-picker-browse") !== null, dialog.querySelector("#model-export-picker-new").hidden];
+        """,
+    )
+    assert shown == [True, False]
+
+
+@needs_node
 def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_the_field():
     shown = dom_run(
         MODULE,

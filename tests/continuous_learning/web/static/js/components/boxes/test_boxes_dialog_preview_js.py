@@ -1,6 +1,8 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
+from continuous_learning.data.importing.reference_split import KEEP_TO_MEASURE, examples_of
+
 MODULE = ("components", "boxes", "boxes-dialog-preview.js")
 
 SETUP = """
@@ -221,3 +223,19 @@ def test_back_reopens_the_first_dialog_with_the_source_and_without_the_prefix_st
         """,
     )
     assert shown == {"title": "ui.boximport.title", "reopened": True, "format": True}
+
+
+@needs_node
+def test_the_purpose_counts_keep_the_margin_to_measure_of_the_apply():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const cat = { ...FOUND.groups[0], images: 20 };
+        const d = open({ ...FOUND, images: 20, groups: [cat], sets: [{ names: ["cat"], images: 20 }] });
+        const cells = (row) => row.querySelectorAll(".map-num").map((c) => c.textContent);
+        return d.querySelectorAll(".purpose-table tbody tr").map(cells);
+        """,
+    )
+    taught = examples_of(20, 10, KEEP_TO_MEASURE)
+    assert shown == [[str(taught), str(20 - taught)]] and taught < 10

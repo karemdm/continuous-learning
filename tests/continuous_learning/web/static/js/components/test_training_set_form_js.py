@@ -107,10 +107,12 @@ def test_an_empty_folder_is_refused_in_the_field_without_calling_the_server():
         field.input.value = "   ";
         const job = await mod.sendToFolder(field, "/api/x", { format: "coco" });
         const browse = field.element.querySelector("#out-picker-browse")?.textContent;
-        return [job, calls.length, field.error.textContent, field.input.getAttribute("aria-invalid"), browse];
+        const newFolder = field.element.querySelector("#out-picker-new").hidden;
+        const invalid = field.input.getAttribute("aria-invalid");
+        return [job, calls.length, field.error.textContent, invalid, browse, newFolder];
         """
     )
-    assert dom_run(MODULE, code) == [None, 0, "ui.export.folder.empty", "true", "ui.browse.button"]
+    assert dom_run(MODULE, code) == [None, 0, "ui.export.folder.empty", "true", "ui.browse.button", False]
 
 
 @needs_node

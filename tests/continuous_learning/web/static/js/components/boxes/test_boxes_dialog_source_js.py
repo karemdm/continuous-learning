@@ -72,6 +72,40 @@ def test_the_shapes_dialog_offers_the_formats_of_polygons_and_masks():
 
 
 @needs_node
+def test_the_browse_list_chooses_the_kind_of_path_each_format_reads():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const urls = [];
+        globalThis.fetch = async (url) => {
+          urls.push(String(url));
+          const listing = { path: "/x", parent: null, home: "/h", drives: [], truncated: false, entries: [] };
+          return { ok: true, status: 200, headers: new Headers(), json: async () => listing };
+        };
+        mod.openSource("boxes", PROJECT, () => 1, null, []);
+        const d = dialog();
+        const typedFor = [["coco", "/data/a.json"], ["cvat", "/data/a.xml"], ["yolo", "/data"]];
+        for (const [format, typed] of typedFor) {
+          const radio = d.querySelector(`#boxes-format-${format}`);
+          radio.checked = true;
+          change(radio);
+          await tick();
+          d.querySelector("#boxes-path").value = typed;
+          d.querySelector("#boxes-picker-browse").click();
+          await tick();
+        }
+        return urls;
+        """,
+    )
+    assert shown == [
+        "/api/browse?path=%2Fdata%2F&drives=false&files=json",
+        "/api/browse?path=%2Fdata%2F&drives=false&files=xml",
+        "/api/browse?path=%2Fdata&drives=false",
+    ]
+
+
+@needs_node
 def test_choosing_another_format_changes_the_texts_and_keeps_the_path_typed_for_the_old_one():
     shown = dom_run(
         MODULE,

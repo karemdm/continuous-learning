@@ -125,6 +125,20 @@ def test_a_consented_download_is_verified_cached_and_not_repeated(tmp_path, comp
     )
 
 
+def test_the_licence_of_a_research_only_family_is_asked_before_the_download_and_not_again_after_it(
+    tmp_path, component_kit, hub
+):
+    component, variant = catalogue(tmp_path, component_kit)
+    terms = "https://example.org/licence"
+    with pytest.raises(WeightsConsentRequired) as raised:
+        require_consent_all(tmp_path / "ws", [(component, variant)], False, terms)
+    assert raised.value.params["licence_url"] == terms
+    ensure_weights(tmp_path / "ws", component, variant, True, lambda *_: None, lambda: False, hub)
+    require_consent_all(
+        tmp_path / "ws", [(component, variant)], False, terms
+    )  # accepted once: nothing to ask
+
+
 def test_a_file_that_is_not_the_pinned_one_is_deleted(tmp_path, component_kit, hub):
     component, variant = catalogue(tmp_path, component_kit, sha="c" * 64)
     with pytest.raises(WeightsChecksumMismatch):
