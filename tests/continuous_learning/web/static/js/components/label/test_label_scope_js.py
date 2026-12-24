@@ -1,6 +1,8 @@
 # ruff: noqa: E501 (lines of JavaScript)
-from tests.continuous_learning.web.dom_stub import dom_run
+import pytest
+from tests.continuous_learning.web.dom_stub import dom_run, page_script
 from tests.continuous_learning.web.page_helpers import (
+    label_fixture,
     needs_node,
     node_json,
     read_component,
@@ -8,9 +10,18 @@ from tests.continuous_learning.web.page_helpers import (
     read_static,
 )
 
-from continuous_learning.web.pages import STATIC_DIR
-
 MODULE = ("components", "label", "label-scope.js")
+
+SCREENS = {
+    "classification": ("components", "label", "label-screen.js"),
+    "detection": ("components", "boxes", "box-screen.js"),
+}
+
+
+def screen_run(kind, script):
+    """Run a script with the Label screen of a project of ``kind`` ready to open (``openLabel``)."""
+    return dom_run(SCREENS[kind], page_script() + label_fixture(kind) + script)
+
 
 # the server: the labels summary of the project and, asked with a task, of a task of three images, one kept to measure
 SERVER = """
@@ -52,13 +63,22 @@ def test_a_label_address_with_no_such_task_or_job_links_back_to_the_label_of_the
     assert project[2:] == ["", ""]  # the whole project: no link back to itself
 
 
-def test_both_label_screens_show_the_error_of_a_scope_that_does_not_exist():
-    # the wiring of the whole screens and the page: no runtime equivalent in Node
-    for name in ("label-screen.js", "box-open.js"):
-        screen = read_component(name)
-        assert "s.project.id, s.scope !== null);" in screen and "showLabelError" in screen, name
-    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
-    assert 'id="label-error-link"' in page
+@pytest.mark.parametrize("kind", ["classification", "detection"])
+def test_both_label_screens_link_back_from_a_job_that_does_not_exist(kind):
+    """Opened on a job the task does not have, the screen shows the error and a link to the project's Label."""
+    shown = screen_run(
+        kind,
+        """
+        const routes = labelRoutes({ over: {
+          "/api/projects/p0001/tasks/5": { id: 5, name: "T" },
+          "/api/projects/p0001/tasks/5/jobs": { jobs: [{ n: 1 }] } } });
+        const root = await openLabel(routes, PROJECT, { task: 5, job: 9 });
+        const link = root.querySelector("#label-error-link");
+        return [root.querySelector("#label-error").hidden, root.querySelector("#label-error-text").textContent,
+          link.href, link.textContent, root.querySelector("#label-loading").hidden];
+        """,
+    )
+    assert shown == [False, "task_job_not_found", "#/p/p0001/label", "ui.next.open_label", True]
 
 
 @needs_node
@@ -151,32 +171,28 @@ def test_a_label_screen_asks_for_the_summary_once_while_it_opens():
     assert shown["jobTotal"] == 2
 
 
-def test_both_label_screens_open_with_one_reading_of_the_summary():
-    # the opening of the whole screens, which do not run in Node
-    boxes = read_component("box-open.js")
-    open_scope = boxes.split("export async function openScope(s)")[1].split("export function initReview(s)")[
-        0
-    ]
-    assert "readOpening(s.base, s.project, s.scope, s.classIds, s.includeHeld)" in open_scope
-    assert "s.counts = reviewOf(opening.review);" in open_scope
-    assert "readReview(" not in boxes and "readSummary(" not in boxes
-    assert "await" not in boxes.split("export function initReview(s)")[1]
-    assert (
-        "  initReview(s);\n" in read_component("box-screen.js").split("export async function mountBoxes")[1]
+@pytest.mark.parametrize("kind", ["classification", "detection"])
+def test_both_label_screens_open_with_one_reading_of_the_summary(kind):
+    """The numbers and the review buckets come from one opening read, with no separate review call."""
+    reads = screen_run(
+        kind,
+        """
+        await openLabel();
+        await settle();
+        const asked = calls.map((call) => call.url);
+        return [asked.filter((url) => url.includes("/labels/summary?")).length,
+          asked.filter((url) => url.includes("/suggestions/summary")).length];
+        """,
     )
-    classes = read_static("js", "components", "label", "label-init.js")
-    load = classes.split("export async function loadSummary(s)")[1].split("\n}\n")[0]
-    assert (
-        "readOpening(s.base, s.project, s.scope, s.classIds, false)" in load
-    )  # this review never counts held
-    assert "s.review = opening.review?.suggestions ?? null;" in load
-    assert "loadReview" not in classes and "readReview(" not in classes and "readSummary(" not in classes
+    assert reads == [1, 0]
+
+
+def test_label_opens_the_classes_of_the_route_before_it_reads_the_summary():
+    # the order of two calls inside the opening: the summary read asks for the classes of the route
     mount = read_static("js", "components", "label", "label-screen.js").split(
         "export async function mountLabel"
     )[1]
-    assert mount.index("initReview(s);") < mount.index(
-        "await loadSummary(s)"
-    )  # the classes of the route first
+    assert mount.index("initReview(s);") < mount.index("await loadSummary(s)")
 
 
 @needs_node
