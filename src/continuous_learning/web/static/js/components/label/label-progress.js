@@ -49,7 +49,7 @@ function paintProgress(p) {
   element.setAttribute("aria-label", t("ui.label.progress.title"));
   const sentence = progressSentence(labeled, total);
   text.title = words(hint);
-  text.replaceChildren(...[done ? el("span", { class: "progress-done" }, icon("check"), t("ui.label.progress.done")) : null, sentence].filter(Boolean));
+  text.replaceChildren(done ? el("span", { class: "progress-done" }, icon("check"), sentence) : sentence);  // the check and the count say it once
   bar.setAttribute("aria-label", t("ui.label.progress.title"));
   bar.setAttribute("aria-valuemax", String(total));
   bar.setAttribute("aria-valuenow", String(labeled));

@@ -1423,7 +1423,6 @@
   "ui.progress.named": "Progresso do rótulo: {name}",
   "ui.label.progress.text.one": "{labeled} de {total} rotulada ({percent})",
   "ui.label.progress.text.other": "{labeled} de {total} rotuladas ({percent})",
-  "ui.label.progress.done": "Tudo o que dá para rotular está rotulado.",
   "ui.label.progress.unlabeled.zero": "Nenhuma imagem falta rotular",
   "ui.label.progress.unlabeled.one": "{count} imagem ainda sem rótulo",
   "ui.label.progress.unlabeled.other": "{count} imagens ainda sem rótulo",
