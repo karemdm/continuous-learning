@@ -329,20 +329,22 @@ COPY_KEYS = (
 )
 
 
-def node_run(module: tuple[str, ...], script: str) -> object:
+def node_run(module: tuple[str, ...], script: str, late: bool = False) -> object:
     """Run a script that imports a module of the interface in Node.
 
     Args:
         module: the module to import as ``mod``.
         script: the body of an async function whose returned value is printed as JSON.
+        late: leave the import to the script (``mod = await load()``), for a module that reads the page.
 
     Returns:
         The value the script returned.
     """
+    uri = STATIC_DIR.joinpath("js", *module).as_uri()
     code = (
         "globalThis.window = globalThis;\n"
-        f'const mod = await import("{STATIC_DIR.joinpath("js", *module).as_uri()}");\n'
-        f"const result = await (async () => {{ {script} }})();\n"
+        + (f'const load = () => import("{uri}");\n' if late else f'const mod = await import("{uri}");\n')
+        + f"const result = await (async () => {{ {script} }})();\n"
         "console.log(JSON.stringify(result));\nprocess.exit(0);"
     )
     done = subprocess.run(

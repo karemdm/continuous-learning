@@ -93,13 +93,11 @@ def test_ignore_this_has_undo_and_never_writes_a_label():
 
 
 def test_the_geometry_checks_reach_label_data_and_settings():
-    """The strip in Label, the chip and filter in Data and the thresholds in Settings are wired in whole screens."""
+    """The strip in Label, the chip in Data, the report and the Settings section are wired in whole screens; the parts are run above."""
     screen = read_static("js", "components", "boxes", "box-screen.js")
     assert "buildGeometryStrip(s);" in screen and "buildIssuesFilter(s);" in screen
     assert 'setTool(s, "select");' in screen and "s.editor.select(id);" in screen
     assert "readIssues(s, imageId);" in read_static("js", "components", "boxes", "box-marks.js")
-    assert "state=all&geometry_issues=true" in read_static("js", "shell", "image-filter.js")
-    assert '"ui.checks.filter"' in read_static("js", "components", "geometry-filter.js")
     flags = read_static("js", "components", "data", "data-flags.js")
     assert "isObjectType(s.project.type)" in flags and '"ui.checks.chip"' in flags
     assert '{ geometry_issues: "true" }' in read_static("js", "components", "image-flags.js")
@@ -108,11 +106,6 @@ def test_the_geometry_checks_reach_label_data_and_settings():
         'withQueryKey(window.location.hash, "issues", "1")' in report
         and "geometryFigure(labels.geometry)" in report
     )
-    settings = read_static("js", "components", "check-settings.js")
-    assert "/geometry-checks" in settings and "row.field.hint" in settings
-    assert (
-        "for: [BOX_TYPES]" in settings and "for: [SHAPE_TYPES]" in settings
-    )  # each type shows its own fields
     assert "readCounts(s);" in read_static(
         "js", "components", "data", "data-import.js"
     )  # the chip counts an import

@@ -17,6 +17,7 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
     filterQuery({ kind: "level", classIds: ["c002"], level: "likely" }),
     filterQuery({ kind: "reference", classIds: ["c001"] }),
     filterQuery({ kind: "unlabeled" }),
+    filterQuery({ kind: "issues", classIds: ["c001"] }),
     filterQuery({ kind: "to_label", classIds: [], order: "useful" }),
     filterQuery({ kind: "review", classIds: [], level: "likely", order: "useful" }),
     filterQuery({ kind: "review", classIds: [], order: "different" }),
@@ -34,6 +35,7 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
         "state=all&level=likely&class_id=c002",
         "role=reference",
         "state=unlabeled",
+        "state=all&geometry_issues=true&class_id=c001",  # the images whose objects the geometry checks flag
         "suggested=false&sort=useful",
         "suggested=true&sort=useful&level=likely",
         "suggested=true&sort=different",
