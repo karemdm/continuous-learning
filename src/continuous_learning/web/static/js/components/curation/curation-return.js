@@ -5,11 +5,10 @@
  * @module components/curation/curation-return
  */
 
-/**
- * The place kept, until the next Curation tab of its project takes it.
- * @type {Object|null}
- */
-let kept = null;
+import { placeMemory } from "../../shell/place-memory.js";
+
+/** The place kept, until the next Curation tab of its project takes it. */
+const memory = placeMemory();
 
 /**
  * Remember where Curation stands before an image is opened in Label.
@@ -18,7 +17,7 @@ let kept = null;
  * @param {{id: string}} image - the image opened.
  */
 export function keepCurationPlace(s, grid, image) {
-  kept = {
+  memory.keep({
     projectId: s.project.id,
     check: s.check,
     task: s.task,
@@ -29,7 +28,7 @@ export function keepCurationPlace(s, grid, image) {
     group: s.gallery?.group ?? null,
     imageId: image.id,
     index: grid.indexOf(image.id),
-  };
+  });
 }
 
 /**
@@ -38,7 +37,5 @@ export function keepCurationPlace(s, grid, image) {
  * @returns {Object|null} the place, or null.
  */
 export function takeCurationPlace(projectId) {
-  const found = kept;
-  kept = null;
-  return found !== null && found.projectId === projectId ? found : null;
+  return memory.take(projectId);
 }

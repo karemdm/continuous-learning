@@ -1,0 +1,1 @@
+- Internal: Curation and Data share one memory of the place an image was opened from in Label.

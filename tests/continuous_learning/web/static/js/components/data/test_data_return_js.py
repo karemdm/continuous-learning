@@ -36,22 +36,18 @@ const state = () => ({
 
 
 @needs_node
-def test_the_place_is_taken_once_and_only_for_its_project() -> None:
+def test_the_place_keeps_the_filters_the_scope_and_the_image() -> None:
     shown = dom_run(
         MODULE,
         PAGE
         + """
         mod.keepPlace(state(), images[2]);
-        const other = mod.takePlace("p2");
-        mod.keepPlace(state(), images[2]);
         const first = mod.takePlace("p1");
-        return { other, again: mod.takePlace("p1"), index: first.index, image: first.imageId,
+        return { index: first.index, image: first.imageId,
                  kind: first.filter.kind, search: first.filter.search, scope: first.scope };
         """,
     )
     assert shown == {
-        "other": None,
-        "again": None,
         "index": 2,
         "image": "i2",
         "kind": "labeled",
