@@ -28,8 +28,6 @@ export const NEW_SHARE = 0.2;
 
 export const DUPLICATE_SHIFT = 0.02;
 
-export const CHIP_MIN_WIDTH = 48;
-
 /** The room a chip needs above its shape (16 px of tag on the 3 px outline of a selected shape); with less, it sits inside. */
 export const CHIP_ROOM = 19;
 

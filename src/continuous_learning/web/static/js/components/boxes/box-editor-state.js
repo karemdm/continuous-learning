@@ -6,7 +6,6 @@
 import { el } from "../../shell/dom.js";
 
 export const COARSE = "(pointer: coarse), (max-width: 767px)";
-export const CHIP_MIN_WIDTH = 48;
 export const CHIP_ROOM = 19;  // 16 px of tag on the 3 px outline of a selected box; with less room it sits inside
 export const NEW_BOX_SHARE = 0.2;
 export const DUPLICATE_SHIFT = 0.02;  // a copy sits 2 % of the image right and down, so it does not hide the original

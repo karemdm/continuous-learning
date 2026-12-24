@@ -9,7 +9,6 @@ import { t } from "../../shell/i18n.js";
 import { fitChips } from "../chip-fit.js";
 import { shapeChip } from "./shape-chip.js";
 import {
-  CHIP_MIN_WIDTH,
   CHIP_ROOM,
   DIM,
   EDGE_ALPHA,
@@ -314,9 +313,6 @@ function chipAnchor(s, shape, shown) {
   anchor.style.height = `${h * 100}%`;
   const label = shapeChip(item, shape, s.shapes.indexOf(shape) + 1);
   label.classList.toggle("is-inside", y * shown.height < CHIP_ROOM);
-  if (!selected && !hovered) {
-    label.style.maxWidth = `${Math.max(w * shown.width, CHIP_MIN_WIDTH)}px`;
-  }
   anchor.append(label);
   return anchor;
 }

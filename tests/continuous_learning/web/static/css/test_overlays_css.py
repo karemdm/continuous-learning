@@ -35,13 +35,22 @@ def test_boxes_shapes_and_suggestions_share_one_flush_square_tag_of_12_px_on_16_
     assert "--tag-h: 16px;" in tokens and "--tag-size: 12px;" in tokens
 
 
-def test_outlines_are_2_px_3_px_when_hovered_and_a_selected_one_has_a_white_halo():
+def test_outlines_are_2_px_3_px_when_hovered_and_a_selected_one_has_a_black_ring_and_a_white_halo():
     tokens = read_static("css", "tokens.css")
-    for token in ("--box-outline-px: 2;", "--box-outline-strong-px: 3;", "--box-halo-strong-px: 1.5;"):
+    for token in (
+        "--box-outline-px: 2;",
+        "--box-outline-strong-px: 3;",
+        "--box-halo-strong-px: 1.5;",
+        "--box-ring-px: 1;",
+    ):
         assert token in tokens, token
     css = read_static("css", "overlays.css")
     selected = css[css.index(".box-shape.is-selected {") :].split("}")[0]
-    assert "var(--box-halo-strong-px))) var(--handle-fill);" in selected
+    assert (
+        "--halo: var(--box-halo-strong-px);" in selected and "--halo-color: var(--handle-fill);" in selected
+    )
+    rings = css[css.index(".box-shape {\n  --width") :].split("}")[0]
+    assert "var(--box-ring-px))) var(--handle-ring)," in rings
     assert ".poly-line { stroke: var(--c); stroke-width: calc(var(--u) * 2); }" in css
     assert ".poly-shape:is(.is-hovered, .is-selected) .poly-line { stroke-width: calc(var(--u) * 3); }" in css
 
@@ -51,3 +60,11 @@ def test_a_crowded_tag_folds_into_a_tick_and_comes_back_on_hover():
     assert ".box-chip.is-tick > * { display: none; }" in css
     assert ".sg-tag.is-tick + .sg-tick { display: block; }" in css
     assert ".sg-box:is(:hover, .is-hovered) > .sg-tag.is-tick { display: flex; }" in css
+
+
+def test_a_tag_shows_its_whole_name_and_keeps_to_its_shape_only_when_it_sits_inside_it():
+    css = read_static("css", "overlays.css")
+    chip = css[css.index("\n.box-chip {") :].split("}")[0]
+    assert "inline-size: max-content;" in chip and "max-inline-size: 16rem;" in chip
+    assert ".box-chip.is-inside { max-inline-size: max(calc(100% * var(--zoom, 1)), 3rem); }" in css
+    assert ".is-hovered) > .box-chip { max-inline-size: none; }" in css

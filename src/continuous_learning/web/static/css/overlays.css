@@ -49,23 +49,24 @@
 .canvas-layer.is-peek .box-surface > * { visibility: hidden; }
 
 .box-shape {
+  --width: var(--box-outline-px);
+  --halo: var(--box-halo-px);
+  --halo-color: var(--halo-outer);
   position: absolute;
   box-sizing: border-box;
   background: color-mix(in srgb, var(--c) calc(var(--box-fill, 0) * 1%), transparent);
+  /* the class colour, a black ring and a white halo: one of the two rings reads against any pixel (as a polygon) */
   box-shadow:
-    0 0 0 calc(var(--k) * var(--box-outline-px)) var(--c),
-    0 0 0 calc(var(--k) * (var(--box-outline-px) + var(--box-halo-px))) var(--halo-outer);
+    0 0 0 calc(var(--k) * var(--width)) var(--c),
+    0 0 0 calc(var(--k) * (var(--width) + var(--box-ring-px))) var(--handle-ring),
+    0 0 0 calc(var(--k) * (var(--width) + var(--box-ring-px) + var(--halo))) var(--halo-color);
   cursor: move;
 }
-.box-shape.is-hovered {
-  box-shadow:
-    0 0 0 calc(var(--k) * var(--box-outline-strong-px)) var(--c),
-    0 0 0 calc(var(--k) * (var(--box-outline-strong-px) + var(--box-halo-px))) var(--halo-outer);
-}
+.box-shape.is-hovered { --width: var(--box-outline-strong-px); }
 .box-shape.is-selected {
-  box-shadow:
-    0 0 0 calc(var(--k) * var(--box-outline-strong-px)) var(--c),
-    0 0 0 calc(var(--k) * (var(--box-outline-strong-px) + var(--box-halo-strong-px))) var(--handle-fill);
+  --width: var(--box-outline-strong-px);
+  --halo: var(--box-halo-strong-px);
+  --halo-color: var(--handle-fill);
 }
 .box-shape.is-dimmed { opacity: var(--overlay-dim); }
 .box-shape.is-dimmed .box-chip { display: none; }
@@ -104,8 +105,10 @@
 /* the tag of a box, a shape or a suggestion: flush on the top-left corner of the outline (inside when there is no room
    above), square, class colour, black or white text; 12 px semibold, 16 px high at any zoom. --edge is the width of
    the outline it sits on. The place in the list and the source only show on the selected or hovered shape. */
-.box-shape, .poly-anchor, .sg-box { --edge: 2; }
-.box-shape:is(.is-selected, .is-hovered), .sg-box:is(.is-selected, .is-hovered, :hover) { --edge: 3; }
+.sg-box { --edge: 2; }
+.box-shape { --edge: 3; }
+.sg-box:is(.is-selected, .is-hovered, :hover) { --edge: 3; }
+.box-shape:is(.is-selected, .is-hovered) { --edge: 4; }
 .poly-anchor { --edge: 0; }
 .box-chip, .sg-tag {
   position: absolute;
@@ -121,6 +124,7 @@
   align-items: center;
   gap: 4px;
   block-size: var(--tag-h);
+  inline-size: max-content;
   max-inline-size: 16rem;
   padding: 0 4px;
   background: var(--c);
@@ -140,6 +144,9 @@
 .box-chip.is-tick > * { display: none; }
 .box-chip-number { font-variant-numeric: tabular-nums; }
 .box-chip-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the name is read in full (16 rem at most); a chip inside its box, where it would hide the shape, keeps to the width of the shape (3 rem at least); the hovered or selected shape shows the whole name */
+.box-chip.is-inside { max-inline-size: max(calc(100% * var(--zoom, 1)), 3rem); }
+:is(.box-shape, .poly-anchor):is(.is-selected, .is-hovered) > .box-chip { max-inline-size: none; }
 .box-chip-source { display: inline-flex; }
 .box-chip-source .icon { inline-size: var(--icon-xs); block-size: var(--icon-xs); }
 

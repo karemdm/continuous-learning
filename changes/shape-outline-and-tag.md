@@ -1,0 +1,1 @@
+- A box outline now carries a black ring between its class colour and the white halo, as a polygon does, so it keeps 3:1 against any part of a photo; a class tag shows its whole name instead of "blow..." and keeps to the width of its shape only when it sits inside it.
