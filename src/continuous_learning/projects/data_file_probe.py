@@ -7,6 +7,7 @@ changes (its modification time and size), so listing the projects again does not
 """
 
 import json
+import os
 import threading
 from pathlib import Path
 
@@ -39,11 +40,12 @@ class DataFileProbe:
         self._lock = threading.Lock()
         self._answers: dict[Path, tuple[tuple[int, int], bool]] = {}
 
-    def first_damaged(self, folder: Path) -> str | None:
+    def first_damaged(self, folder: Path, entries: dict[str, os.DirEntry[str]]) -> str | None:
         """Name the first data file of a project folder that is not valid JSON.
 
         Args:
             folder: the project folder.
+            entries: its entries by name (``data_changes.folder_entries``), which give the stamps.
 
         Returns:
             ``tasks.json`` or ``images.json``; None when every one that exists can be read.
@@ -51,8 +53,8 @@ class DataFileProbe:
         for name in DATA_FILES:
             path = folder / name
             try:
-                info = path.stat()
-            except OSError:
+                info = entries[name].stat()
+            except (KeyError, OSError):
                 continue  # a file not written yet: the store starts empty
             stamp = (info.st_mtime_ns, info.st_size)
             with self._lock:

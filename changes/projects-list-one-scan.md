@@ -1,0 +1,1 @@
+- The Projects list opens faster with hundreds of projects.

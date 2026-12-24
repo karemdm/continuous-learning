@@ -1,3 +1,4 @@
+from continuous_learning.projects.data_changes import folder_entries
 from continuous_learning.projects.data_file_probe import DataFileProbe, readable
 
 
@@ -14,9 +15,9 @@ def test_readable_needs_a_json_object(tmp_path):
 
 def test_first_damaged_names_the_file_and_skips_the_missing_ones(tmp_path):
     probe = DataFileProbe()
-    assert probe.first_damaged(tmp_path) is None
+    assert probe.first_damaged(tmp_path, folder_entries(tmp_path)) is None
     (tmp_path / "tasks.json").write_text("{}", encoding="utf-8")
     (tmp_path / "images.json").write_text("{trunc", encoding="utf-8")
-    assert probe.first_damaged(tmp_path) == "images.json"
+    assert probe.first_damaged(tmp_path, folder_entries(tmp_path)) == "images.json"
     (tmp_path / "tasks.json").write_text("{trunc", encoding="utf-8")
-    assert probe.first_damaged(tmp_path) == "tasks.json"
+    assert probe.first_damaged(tmp_path, folder_entries(tmp_path)) == "tasks.json"
