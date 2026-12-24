@@ -1,6 +1,7 @@
 """Command line: ``continuous-learning`` (also ``cl``)."""
 
 import argparse
+import importlib
 import logging
 import os
 import sys
@@ -36,14 +37,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.core.bench import (
-    DEFAULT_COMPONENT,
-    DEFAULT_FAMILY_N,
-    DEFAULT_N,
-    run_bench,
-    run_family_bench,
-)
-from continuous_learning.ml.core.bench_interactive import INTERACTIVE_FAMILIES, run_interactive_bench
+from continuous_learning.ml.core.bench_defaults import DEFAULT_COMPONENT, DEFAULT_FAMILY_N, DEFAULT_N
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 
 OPEN_DELAY = 1.0  # seconds to let the server start before the browser is opened
@@ -241,13 +235,16 @@ def bench(args: argparse.Namespace) -> int:
     Returns:
         The exit code: 0 after a measure, 1 when it could not run (the reason is printed).
     """
+    # the benchmarks load numpy and the ML code: only the command that measures reads them
+    bench_module = importlib.import_module("continuous_learning.ml.core.bench")
+    interactive = importlib.import_module("continuous_learning.ml.core.bench_interactive")
     try:
         settings = load_settings()
         components = Components()
         with Workspace.open(settings.workspace) as workspace:
             devices = DeviceProbe(settings.ml_python_path(), components.requires())
-            if args.family in INTERACTIVE_FAMILIES:
-                result = run_interactive_bench(
+            if args.family in interactive.INTERACTIVE_FAMILIES:
+                result = interactive.run_interactive_bench(
                     workspace.root,
                     components,
                     devices,
@@ -262,7 +259,7 @@ def bench(args: argparse.Namespace) -> int:
                 devices = DeviceProbe(
                     settings.ml_python_path(), [*families.requires(), *components.requires()]
                 )
-                result = run_family_bench(
+                result = bench_module.run_family_bench(
                     workspace.root,
                     families,
                     components,
@@ -274,7 +271,7 @@ def bench(args: argparse.Namespace) -> int:
                     args.download,
                 )
             else:
-                result = run_bench(
+                result = bench_module.run_bench(
                     workspace.root,
                     components,
                     devices,
@@ -287,7 +284,7 @@ def bench(args: argparse.Namespace) -> int:
     except AppError as error:
         print(error.translate(), file=sys.stderr)
         return 1
-    if args.family in INTERACTIVE_FAMILIES:
+    if args.family in interactive.INTERACTIVE_FAMILIES:
         print(interactive_line(result))
         return 0
     if args.family:

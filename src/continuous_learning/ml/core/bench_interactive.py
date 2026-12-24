@@ -25,7 +25,6 @@ from continuous_learning.ml.catalog.components import Components, check_installe
 from continuous_learning.ml.catalog.weights import ensure_weights, require_consent
 from continuous_learning.ml.core.bench import (
     BENCH_RUN,
-    DEFAULT_FAMILY_N,
     MIB,
     BenchContext,
     BenchMessages,
@@ -34,6 +33,7 @@ from continuous_learning.ml.core.bench import (
     bench_images,
     record,
 )
+from continuous_learning.ml.core.bench_defaults import DEFAULT_FAMILY_N
 from continuous_learning.ml.core.runner import Limits, Outcome, run_worker
 from continuous_learning.ml.envs.devices import DeviceProbe, resolve_device
 from continuous_learning.ml.segmentation.sam import DEFAULT_COMPONENT as SAM_COMPONENT

@@ -77,6 +77,7 @@
   "error.invalid_request": "The request is not valid. Check: {fields}.",
   "error.image_not_found": "This image was not found. It may have been removed.",
   "error.folder_not_found": "The folder does not exist or is not a folder.",
+  "error.folder_has_no_image": "No image was found in the folder, so nothing was imported.",
   "error.folder_not_absolute": "Type the full path, from the start of the drive (for example C:\\Photos or /home/me/photos).",
   "error.folder_not_readable": "The folder cannot be read. Check its permissions.",
   "error.folder_is_system": "The folder belongs to the operating system or is inside it. Importing or exporting there is rarely what you want: it can take very long, mix in files that are not yours or fail. To go on anyway, press the button again.",

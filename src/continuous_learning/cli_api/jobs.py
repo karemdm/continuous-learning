@@ -9,7 +9,7 @@ from continuous_learning.core.errors import message, texts
 
 POLL_SECONDS = 0.5
 FINISHED = ("done", "failed", "cancelled")
-STATE_WORDS = {"queued": "waiting", "done": "done", "failed": "failed", "cancelled": "cancelled"}
+STATE_WORDS = {"queued": "waiting", "done": "done", "failed": "failed", "cancelled": "canceled"}
 
 
 def kind_name(kind: str, params: dict[str, Any] | None = None) -> str:
@@ -79,6 +79,7 @@ def wait_for_job(transport: Transport, job: dict[str, Any]) -> dict[str, Any]:
     shown = ""
     while True:
         job = transport.call("GET", f"/api/jobs/{job['id']}")
+        assert isinstance(job, dict)
         following = (job.get("result") or {}).get("next_job") if job["state"] == "done" else None
         line = progress_line(job)
         if line != shown and (job["state"] not in FINISHED or following):  # the last end is the final line
@@ -154,6 +155,22 @@ def import_counts(result: dict[str, Any]) -> list[str]:
         ]
     )
     return parts
+
+
+def imported_nothing(job: dict[str, Any]) -> bool:
+    """Tell whether an import ended without a single image, file or label to report.
+
+    Args:
+        job: a job as ``GET /api/jobs/{id}`` gives it.
+
+    Returns:
+        True for an ``import_images`` job that is done and whose counts are all zero.
+    """
+    return (
+        job.get("kind") == "import_images"
+        and job.get("state") == "done"
+        and import_counts(job.get("result") or {}) == ["0 added"]
+    )
 
 
 def export_counts(result: dict[str, Any]) -> list[str]:

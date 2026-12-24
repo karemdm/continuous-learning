@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from continuous_learning.cli_api.jobs import job_text, wait_for_job
+from continuous_learning.cli_api.jobs import imported_nothing, job_text, wait_for_job
 from continuous_learning.cli_api.runner import (
     add_no_wait_option,
     common_options,
@@ -13,6 +13,7 @@ from continuous_learning.cli_api.runner import (
     run_command,
 )
 from continuous_learning.cli_api.transport import Transport
+from continuous_learning.core.errors_data import FolderHasNoImage
 
 KINDS = {
     "images": "/images/import-folder",
@@ -166,6 +167,10 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
 
     Returns:
         The job when it ended, or as queued with ``--no-wait``.
+
+    Raises:
+        FolderHasNoImage: if the import of a folder ended with nothing to report (no image, no duplicate, no
+            refused or ignored file).
     """
     base = f"/api/projects/{args.project}"
     body = body_of(args)
@@ -178,7 +183,12 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
         if preview.get("format") in FOLDER_FORMATS and preview.get("names_file") is None:
             print(NO_NAMES, file=sys.stderr)
     job = transport.call("POST", base + route, body)
-    return job if args.no_wait else wait_for_job(transport, job)
+    if args.no_wait:
+        return job
+    job = wait_for_job(transport, job)
+    if args.kind == "images" and imported_nothing(job):
+        raise FolderHasNoImage()  # an error, as in the app when nothing dropped is an image
+    return job
 
 
 def run(args: argparse.Namespace) -> int:

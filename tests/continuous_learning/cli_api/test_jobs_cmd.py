@@ -75,7 +75,7 @@ def test_cancel_asks_the_api_and_a_running_job_says_it_stops_later():
     result = cancel_job(transport, args)
     assert transport.calls == [("POST", "/api/jobs/j0007/cancel")]
     assert cancel_text(result).endswith("It stops at its next check.")
-    assert "cancelled" in cancel_text({"job": job("j0007", "cancelled")})
+    assert "canceled" in cancel_text({"job": job("j0007", "cancelled")})
 
 
 def test_wait_follows_the_job_until_it_ends(capsys):

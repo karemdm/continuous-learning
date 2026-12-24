@@ -1,5 +1,11 @@
 from continuous_learning.cli_api import jobs
-from continuous_learning.cli_api.jobs import job_failed, job_text, progress_line, wait_for_job
+from continuous_learning.cli_api.jobs import (
+    imported_nothing,
+    job_failed,
+    job_text,
+    progress_line,
+    wait_for_job,
+)
 
 
 def job(id, state, result=None, done=0, total=0, error=None, kind="ml_embed", phase=None, unit="images"):
@@ -76,6 +82,21 @@ def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypat
     )
     shapes = {"counts": {"added": 8}, "labels": {"objects": 1, "boxes": 0}}
     assert job_text(job("j3", "done", shapes, kind="import_images")).endswith(": 8 added, 1 shape")
+
+
+def test_an_import_that_found_nothing_is_told_from_one_with_duplicates_or_labels():
+    nothing = job(
+        "j1", "done", {"counts": {"added": 0, "duplicates": 0}, "labels": {"set": 0}}, kind="import_images"
+    )
+    again = job("j2", "done", {"counts": {"added": 0, "duplicates": 3}}, kind="import_images")
+    only_labels = job("j3", "done", {"counts": {"added": 0}, "labels": {"set": 2}}, kind="import_images")
+    queued = job("j4", "queued", kind="import_images")
+    assert [imported_nothing(item) for item in (nothing, again, only_labels, queued)] == [
+        True,
+        False,
+        False,
+        False,
+    ]
 
 
 def test_the_end_of_a_prediction_says_how_many_images_got_a_suggestion():
