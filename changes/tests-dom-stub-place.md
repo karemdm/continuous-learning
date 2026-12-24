@@ -1,0 +1,1 @@
+- Internal: the test of the DOM stub moves out of the mirrored tree.
