@@ -502,7 +502,7 @@
 
 .run-history { display: grid; gap: var(--space-4); }
 .run-history-body { display: grid; gap: var(--space-4); align-items: start; }
-@media (min-width: 1440px) {
+@media (min-width: 1680px) {
   .run-history-body { grid-template-columns: minmax(0, 64fr) minmax(0, 36fr); }
   .run-history-detail { position: sticky; inset-block-start: var(--space-4); }
 }
