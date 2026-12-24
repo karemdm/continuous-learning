@@ -53,7 +53,6 @@ from _instances import mask_iou
 from PIL import Image
 from sem_finetune import planned_epochs
 
-MODEL_JSON = "weights/model.json"
 INSTANCES = "instances"
 VALIDATION = "validation.instances"
 PHASE_TRAIN = "train"
@@ -344,7 +343,8 @@ class Family:
         patience = int(self.params.get("patience", 0))
         epochs, floor = planned_epochs(asked, len(lines), self.batch_size, self.min_steps)
         self.engine.plan(epochs)
-        self.engine.build(self.classes, pretrained=True, start=self.start_weights(session))
+        start = _common.warm_start_weights(self.inputs.get("start_weights"), self.classes, session)
+        self.engine.build(self.classes, pretrained=True, start=start)
         resumable = _checkpoint.Resumable(
             self.out_dir, engine=self.engine, batches=self.batches, inputs=self.inputs
         )
@@ -411,7 +411,7 @@ class Family:
 
     def write_model(self) -> None:
         """Write the weights and ``weights/model.json`` (what a prediction reads)."""
-        target = self.out_dir / MODEL_JSON
+        target = self.out_dir / _common.MODEL_JSON
         target.parent.mkdir(parents=True, exist_ok=True)
         file = self.engine.save(target.parent)
         description = {"classes": self.classes, "size": self.engine.size, "file": file}
@@ -420,35 +420,10 @@ class Family:
     def load_model(self) -> None:
         """Load the version named by ``inputs.weights`` (either file of the artefact)."""
         folder = Path(str(self.inputs["weights"])).parent
-        description = json.loads((folder / Path(MODEL_JSON).name).read_text(encoding="utf-8"))
+        description = json.loads((folder / Path(_common.MODEL_JSON).name).read_text(encoding="utf-8"))
         self.classes = [str(name) for name in description["classes"]]
         self.engine.size = int(description["size"])
         self.engine.load(folder, self.classes, str(description["file"]))
-
-    def start_weights(self, session: Any) -> Path | None:
-        """Find the weights of a warm start: the version of ``inputs.start_weights``, with the same classes.
-
-        Args:
-            session: the protocol session (a ``warm_start_skipped`` warning when the version does not fit).
-
-        Returns:
-            The weights file, or None to start from the pretrained weights.
-        """
-        given = self.inputs.get("start_weights")
-        if not given:
-            return None
-        folder = Path(str(given)).parent
-        try:
-            description = json.loads((folder / Path(MODEL_JSON).name).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            message = f"cannot read the version to start from: {folder}"
-            session.warning("warm_start_skipped", message, {"reason": "unreadable"})
-            return None
-        if [str(name) for name in description.get("classes") or []] != self.classes:
-            message = "the version to start from has other classes; starting from the pretrained weights"
-            session.warning("warm_start_skipped", message, {"reason": "classes"})
-            return None
-        return folder / str(description["file"])
 
     def predict(self, session: Any) -> dict[str, Any]:
         """Predict ``inputs.predict`` with the version of ``inputs.weights``.

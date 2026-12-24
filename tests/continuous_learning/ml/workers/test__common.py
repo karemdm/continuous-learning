@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 
 from continuous_learning.ml.versions.card_warnings import KEPT
@@ -87,3 +89,16 @@ def test_a_training_lengthened_past_the_epochs_asked_says_it_in_the_log_and_on_t
     quiet = Said()
     _common.tell_extended(quiet, 20, 20, 300)
     assert quiet.logs == [] and quiet.warnings == []
+
+
+def test_a_warm_start_takes_a_version_with_the_same_classes_and_skips_any_other_with_a_warning(tmp_path):
+    folder = tmp_path / "weights"
+    folder.mkdir()
+    description = {"classes": ["a", "b"], "file": "model.npz"}
+    (folder / "model.json").write_text(json.dumps(description), encoding="utf-8")
+    said = Said()
+    assert _common.warm_start_weights(str(folder / "model.npz"), ["a", "b"], said) == folder / "model.npz"
+    assert _common.warm_start_weights(str(folder / "model.npz"), ["b", "a"], said) is None
+    assert _common.warm_start_weights(str(tmp_path / "nowhere" / "model.npz"), ["a", "b"], said) is None
+    assert [params["reason"] for _, params in said.warnings] == ["classes", "unreadable"]
+    assert _common.warm_start_weights(None, ["a", "b"], said) is None and len(said.warnings) == 2
