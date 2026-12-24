@@ -1,0 +1,1 @@
+- Internal: installing reads the package name of a requirement with the one helper the extras use.

@@ -27,7 +27,6 @@ goes to the log only.
 
 import logging
 import os
-import re
 import subprocess
 import threading
 from collections import deque
@@ -47,7 +46,7 @@ from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.catalog.extras import extra_requirements
+from continuous_learning.ml.catalog.extras import extra_requirements, requirement_name
 from continuous_learning.ml.catalog.families import Family
 from continuous_learning.ml.catalog.pip_orphans import marker_path, track, untrack
 from continuous_learning.ml.core.runner import CREATION_FLAGS, kill_tree, mask_secrets
@@ -270,19 +269,6 @@ def follow_pip(
 
 
 TORCH_PINS = {"torch": "torch>=2.8,<2.16", "torchvision": "torchvision>=0.23,<0.30"}  # built together
-
-
-def requirement_name(line: str) -> str:
-    """Give the package name of a requirement.
-
-    Args:
-        line: a requirement (``torch>=2.8``).
-
-    Returns:
-        The name in lower case with ``-`` (``torch``), or an empty text when there is none.
-    """
-    found = re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", line)
-    return found.group(0).lower().replace("_", "-") if found else ""
 
 
 def pip_commands(
