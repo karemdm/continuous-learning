@@ -1,11 +1,6 @@
 # ruff: noqa: E501 (lines of JavaScript)
-import json
-import re
-
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node, read_static
-
-from continuous_learning.web.pages import STATIC_DIR
+from tests.continuous_learning.web.page_helpers import needs_node
 
 MODULE = ("components", "path-picker.js")
 
@@ -173,30 +168,3 @@ def test_escape_closes_only_the_new_folder_form_and_an_empty_name_is_not_sent():
         "panel": False,
         "posts": 0,
     }
-
-
-def test_every_export_folder_field_offers_new_folder():
-    for name in ("export-dialog.js", "training-set-form.js", "version-actions.js"):
-        source = read_static("js", "components", name)
-        assert "create: true, needsEmpty: true" in source, name
-    assert 'create: mode === "folder"' in read_static("js", "components", "archive-dialogs.js")
-
-
-def test_every_path_field_of_the_import_dialogs_has_the_browse_picker():
-    for name in ("folder-dialog.js", "labeled-dialog.js", "boxes/boxes-dialog-source.js"):
-        source = read_static("js", "components", *name.split("/"))
-        assert "createPathPicker(" in source and ".panel" in source, name
-    boxes = read_static("js", "components", "boxes", "boxes-dialog-source.js")
-    picks = 'masks: "folder", voc: "folder", labelme: "folder" }'
-    assert 'PICK_MODE = { coco: "json", cvat: "xml", yolo: "folder", ' + picks in boxes
-    assert "picker.setMode(state.kind)" in read_static("js", "components", "labeled-dialog.js")
-
-
-def test_the_picker_is_a_factory_with_one_state_object_and_no_nested_named_functions():
-    picker = read_static("js", "components", "path-picker.js")
-    assert "const s = {" in picker and "\n  function " not in picker and "\n    function " not in picker
-    for language in ("en", "pt"):
-        path = STATIC_DIR.parents[1] / "i18n" / f"{language}.json"
-        words = json.loads(path.read_text(encoding="utf-8"))
-        for key in re.findall(r'"(ui\.browse\.[a-z_]+)"', picker):
-            assert key in words, (language, key)

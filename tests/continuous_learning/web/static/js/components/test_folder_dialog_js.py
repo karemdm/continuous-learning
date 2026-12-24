@@ -26,6 +26,23 @@ const press = async () => {
 
 
 @needs_node
+def test_the_path_can_be_browsed_for_a_folder_but_not_made_there():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        reply = { ok: true, status: 200, data: { path: "/data", parent: "/", home: "/h", drives: [], truncated: false, entries: [] } };
+        open();
+        field().value = "/data";
+        document.querySelector("#folder-picker-browse").click();
+        await tick();
+        return [requests.at(-1).url, document.querySelector("#folder-picker-new").hidden];
+        """,
+    )
+    assert shown == ["/api/browse?path=%2Fdata&drives=false", True]
+
+
+@needs_node
 def test_an_empty_path_is_refused_without_calling_the_server():
     shown = dom_run(
         MODULE,

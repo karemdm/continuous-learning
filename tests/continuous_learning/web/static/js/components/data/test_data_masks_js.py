@@ -1,6 +1,8 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
+from continuous_learning.data.importing.reference_split import KEEP_TO_MEASURE, examples_of
+
 MODULE = ("components", "data", "data-masks.js")
 
 PAGE = """
@@ -171,3 +173,19 @@ def test_confirming_creates_each_new_class_once_and_queues_the_job_with_the_clas
         {"value": 300, "class_id": "new1"},
     ]
     assert shown["jobs"] == [{"id": "j1", "kind": "paired_masks"}]
+
+
+@needs_node
+def test_the_purpose_counts_keep_the_margin_to_measure_of_the_apply():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        found = [{ value: 0, images: 5 }, { value: 1, images: 20 }];
+        await mod.offerPairedMasks(project, () => {});
+        const cells = (row) => row.querySelectorAll(".map-num").map((c) => c.textContent);
+        return dialog().querySelectorAll(".purpose-table tbody tr").map(cells);
+        """,
+    )
+    taught = examples_of(20, 10, KEEP_TO_MEASURE)
+    assert shown == [[str(taught), str(20 - taught)]] and taught < 10

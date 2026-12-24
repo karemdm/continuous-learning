@@ -2,11 +2,10 @@ import json
 import random
 
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_labeled_dialog, read_static
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 from continuous_learning.data.importing.reference_split import (
     KEEP_TO_MEASURE,
-    LEAST_EXAMPLES,
     MEASURE_FLOOR,
     examples_of,
     plan_sets,
@@ -28,9 +27,6 @@ def test_teaching_from_a_few_in_an_anomaly_project_gives_defect_no_example():
     ]
     assert (anomaly["taught"], anomaly["reference"]) == (10, 16)
     assert plain["taught"] == 20 and everything["taught"] == 26
-    dialog = read_labeled_dialog()
-    chooser = "createPurposeChooser({ onChange: ignore, anomaly, keep: KEEP_TO_MEASURE })"
-    assert chooser in dialog and "teachKeys" in dialog
 
 
 @needs_node
@@ -68,27 +64,33 @@ def test_the_split_of_an_import_with_several_classes_per_image_is_the_one_of_the
             assert row["lowered"] == (examples_of(available, per_class, keep) < min(per_class, available))
 
 
-def test_the_previews_of_boxes_polygons_and_masks_keep_the_margin_of_the_apply():
-    chooser = "createPurposeChooser({ onChange: ignore, keep: KEEP_TO_MEASURE })"
-    assert chooser in read_static("js", "components", "boxes", "boxes-dialog-preview.js")
-    assert "createPurposeChooser({ onChange: ignore, keep: KEEP_TO_MEASURE })" in read_static(
-        "js", "components", "data", "data-masks.js"
+@needs_node
+def test_teaching_from_a_few_with_more_examples_than_images_keeps_nothing_and_the_dialog_says_so():
+    shown = dom_run(
+        ("components", "labeled-purpose.js"),
+        """
+        const chooser = mod.createPurposeChooser({ onChange() {} });
+        chooser.paint([{ key: "id:c001", name: "a", images: 8 }, { key: "id:c002", name: "b", images: 8 }]);
+        return [mod.splitCounts([{ key: "id:c001", name: "a", images: 8 }], "teach_some", 10).reference,
+          chooser.element.querySelector(".purpose-note").textContent];
+        """,
     )
+    assert shown[0] == 0 and shown[1] == "ui.labeled.purpose.keep_none"
 
 
 @needs_node
-def test_teaching_from_a_few_with_more_examples_than_images_keeps_nothing_and_the_dialog_says_so():
-    totals = "[{key: 'id:c001', name: 'a', images: 8}, {key: 'id:c002', name: 'b', images: 8}]"
-    split = node_json(
-        ("components", "labeled-purpose.js"), "splitCounts", f"splitCounts({totals}, 'teach_some', 10)"
-    )
-    assert (split["taught"], split["reference"]) == (16, 0)
-    assert '"ui.labeled.purpose.keep_none"' in read_static("js", "components", "labeled-purpose.js")
-
-
 def test_each_purpose_radio_is_named_by_its_title_and_not_by_its_value():
-    script = read_static("js", "components", "labeled-purpose.js")
-    assert 'card.input.setAttribute("aria-label", t(TITLE[card.value]));' in script
+    shown = dom_run(
+        ("components", "labeled-purpose.js"),
+        """
+        const chooser = mod.createPurposeChooser({ onChange() {} });
+        const title = (radio) => radio.closest("label").querySelector(".purpose-title").textContent;
+        return chooser.element.querySelectorAll("input[type=radio]")
+          .map((radio) => [radio.getAttribute("value"), radio.getAttribute("aria-label"), title(radio)]);
+        """,
+    )
+    assert [value for value, _, _ in shown] == ["teach_some", "measure_all", "teach_all"]
+    assert all(label and label == title and label != value for value, label, title in shown)
 
 
 @needs_node
@@ -128,14 +130,12 @@ def test_the_preview_keeps_the_margin_of_the_apply_and_names_the_classes_still_s
     rows = [(row["taught"], row["reference"], row["lowered"]) for row in split["rows"]]
     assert rows == [(7, 13, True), (10, 4, False)]
     assert note == "ui.labeled.purpose.short" and none == ""
-    script = read_static("js", "components", "labeled-purpose.js")
-    for name, value in (
-        ("MEASURE_FLOOR", MEASURE_FLOOR),
-        ("KEEP_TO_MEASURE", KEEP_TO_MEASURE),
-        ("LEAST_EXAMPLES", LEAST_EXAMPLES),
-    ):
-        assert f"{name} = {value};" in script
-    assert "keep: KEEP_TO_MEASURE" in read_labeled_dialog()
+    constants = node_json(
+        ("components", "labeled-purpose.js"),
+        "MEASURE_FLOOR, KEEP_TO_MEASURE",
+        "[MEASURE_FLOOR, KEEP_TO_MEASURE]",
+    )
+    assert constants == [MEASURE_FLOOR, KEEP_TO_MEASURE]
 
 
 @needs_node

@@ -341,17 +341,19 @@ def test_the_queue_is_read_every_few_seconds_only_while_the_panel_is_open_and_th
 
 
 @needs_node
-def test_a_running_job_with_an_estimate_says_the_time_left_and_a_waiting_one_does_not():
+def test_a_running_job_with_an_estimate_says_the_time_left_and_one_without_it_or_waiting_does_not():
     shown = dom_run(
         MODULE,
         SETUP
         + """
-        await start([job({ id: "r", state: "running", progress: { done: 1, total: 4 }, eta_seconds: 90 }),
+        const running = { state: "running", progress: { done: 1, total: 4 } };
+        await start([job({ id: "r", ...running, eta_seconds: 90 }), job({ id: "n", ...running, eta_seconds: null }),
           job({ id: "w", state: "queued", eta_seconds: 90 })]);
-        return rows().map((row) => row.text);
+        return list.querySelectorAll(".activity-row")
+          .map((row) => row.querySelector(".activity-phase")?.textContent ?? null);
         """,
     )
-    assert "about" in shown[0] and "left" in shown[0] and "left" not in shown[1]
+    assert shown == ["about 2 min left", None, None]
 
 
 @needs_node

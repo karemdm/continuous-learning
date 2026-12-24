@@ -78,6 +78,21 @@ def test_the_export_sends_the_boxes_and_repeats_the_warning_about_a_system_folde
 
 
 @needs_node
+def test_only_the_folder_picker_of_the_archive_can_make_a_folder():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        mod.openArchiveExportDialog({ id: "p1", name: "Cats" }, () => {});
+        const exporting = document.querySelector("#archive-folder-picker-new").hidden;
+        mod.openArchiveImportDialog(() => {});
+        return [exporting, document.querySelector("#archive-file-picker-new").hidden];
+        """,
+    )
+    assert shown == [False, True]
+
+
+@needs_node
 def test_the_pickers_choose_a_folder_to_export_and_a_zip_file_to_import():
     shown = dom_run(
         MODULE,

@@ -2,6 +2,8 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
+from continuous_learning.data.importing.reference_split import KEEP_TO_MEASURE, examples_of
+
 MODULE = ("components", "labeled-preview.js")
 
 PAGE = """
@@ -246,3 +248,60 @@ def test_a_class_folder_preview_says_masks_only_when_the_folder_has_some():
         """,
     )
     assert shown == ["ui.labeled.facts.plain", "ui.labeled.facts.folder"]
+
+
+TAUGHT = """
+const counts = () => document.querySelectorAll(".purpose-table tbody tr").map((row) => row.querySelectorAll(".map-num").map((cell) => cell.textContent));
+"""
+
+
+@needs_node
+def test_the_purpose_counts_keep_the_margin_to_measure_of_the_apply():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + TAUGHT
+        + """
+        open(folderState(), folder({ groups: [group("hail", 20)], total_images: 20 }));
+        return counts();
+        """,
+    )
+    taught = examples_of(20, 10, KEEP_TO_MEASURE)
+    assert shown == [[str(taught), str(20 - taught)]] and taught < 10
+
+
+@needs_node
+def test_the_anomaly_preview_teaches_from_normal_only_so_defect_has_no_example():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + TAUGHT
+        + """
+        const existing = (name, images, id) => ({ ...group(name, images), suggestion: { action: "existing", class_id: id, name } });
+        const anomaly = { id: "p1", name: "P", type: "anomaly",
+          classes: [{ id: "c001", name: "Normal", reserved: true }, { id: "c002", name: "Defect" }] };
+        mod.openPreview(anomaly, folderState(), folder({ groups: [existing("Normal", 14, "c001"), existing("Defect", 12, "c002")],
+          total_images: 26 }), () => {}, []);
+        return counts();
+        """,
+    )
+    taught = examples_of(14, 10, KEEP_TO_MEASURE)
+    assert shown == [[str(taught), str(14 - taught)], ["0", "12"]]
+
+
+@needs_node
+def test_the_preview_of_a_folder_asks_about_masks_only_with_segmentation():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const ask = (type) => {
+          mod.openPreview({ ...project, type }, folderState(), folder(), () => {}, []);
+          const found = document.querySelector("#labeled-masks2") !== null;
+          document.querySelectorAll("dialog").forEach((dialog) => dialog.remove());
+          return found;
+        };
+        return [ask("classification"), ask("segmentation")];
+        """,
+    )
+    assert shown == [False, True]

@@ -2,7 +2,7 @@
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, read_static
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 
 MODULE = ("components", "labeled-dialog.js")
 EXPORT_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "export-dialog.js").as_uri())
@@ -69,10 +69,35 @@ def test_a_project_without_segmentation_exports_no_masks():
     assert shown == [[True, False], [False, True]]
 
 
-def test_the_preview_of_a_labeled_import_asks_about_masks_only_with_segmentation():
-    # the second dialog needs a whole preview of a folder to draw; its settings row is checked on the source
-    preview = read_static("js", "components", "labeled-preview.js")
-    assert "const masksRow2 = offersMasks(s.project) ?" in preview
+@needs_node
+def test_the_browse_list_of_the_labeled_import_follows_the_kind_of_source():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        const urls = [];
+        globalThis.fetch = async (url) => {
+          urls.push(String(url));
+          return { ok: true, status: 200, headers: new Headers(), json: async () => ({ path: "/x", parent: null, home: "/h", drives: [], truncated: false, entries: [] }) };
+        };
+        mod.openLabeledImport({ id: "p1", type: "classification" }, () => {});
+        const path = document.querySelector("#labeled-path");
+        path.value = "/data";
+        document.querySelector("#labeled-picker-browse").click();
+        await tick();
+        const csv = document.querySelector("#labeled-kind-csv");
+        csv.checked = true;
+        csv.dispatchEvent(new Event("change", { bubbles: true }));
+        path.value = "/data/labels.csv";
+        document.querySelector("#labeled-picker-browse").click();
+        await tick();
+        return urls;
+        """,
+    )
+    assert shown == [
+        "/api/browse?path=%2Fdata&drives=false",
+        "/api/browse?path=%2Fdata%2F&drives=false&files=csv",
+    ]
 
 
 @needs_node
