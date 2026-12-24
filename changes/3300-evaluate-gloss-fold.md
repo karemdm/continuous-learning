@@ -1,0 +1,1 @@
+- Evaluate folds the definitions under the metric cards in one closed "What the numbers mean" disclosure for every type.

@@ -2286,6 +2286,7 @@
   "ui.evaluate.f_score": "F1",
   "ui.evaluate.gloss.metrics": "macro-F1: nota de 0 a 1 que dá o mesmo peso a cada classe. Acurácia: parte das imagens que o modelo acertou. Acurácia balanceada: média do acerto de cada classe. n: número de imagens medidas.",
   "ui.evaluate.gloss.recall": "Recall: das imagens de uma classe, a parte que o modelo acertou. Precision: das imagens a que o modelo deu uma classe, a parte que é dela. O F1 junta os dois.",
+  "ui.evaluate.gloss.title": "O que os números significam",
   "ui.evaluate.class": "Classe",
   "ui.evaluate.images": "Imagens",
   "ui.evaluate.model": "Versão",

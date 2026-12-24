@@ -11,6 +11,7 @@ import { el } from "../shell/dom.js";
 import { formatDecimal, formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { classChip, classOf } from "./class-chip.js";
+import { glossNote } from "./evaluate-gloss.js";
 import { hiddenHead } from "./table-head.js";
 
 /** The tiles of a measured multi-label version: the i18n key of the label and the key of the number in the measure. */
@@ -99,7 +100,7 @@ export function drawMultiMeasure(card, classes, extra = null) {
     const notice = el("p", { class: "notice-inline", role: "status", text: t("ui.evaluate.measure.not_enough", { n: formatNumber(measure.n), floor: measure.floor, classes: formatList(below) }) });
     return el("div", { class: "eval-measure" }, notice, extra, ...table);
   }
-  return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, ...multiTiles(measure)), el("p", { class: "muted", text: t("ui.evaluate.multi.gloss") }), extra, ...table);
+  return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, ...multiTiles(measure)), glossNote("ui.evaluate.multi.gloss"), extra, ...table);
 }
 
 /**

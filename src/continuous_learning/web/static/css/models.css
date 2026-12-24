@@ -307,6 +307,8 @@
 .eval-pick { min-inline-size: min(100%, 18rem); }
 .eval-measure { display: grid; gap: var(--space-3); }
 .eval-measure h3 { margin-block-start: var(--space-2); }
+.eval-gloss summary { cursor: pointer; font-weight: var(--weight-medium); font-size: var(--text-sm); color: var(--text-2); }
+.eval-gloss p { margin-block-start: var(--space-2); }
 .eval-reference { display: grid; gap: var(--space-3); max-inline-size: 48rem; }
 .bar-cell { inline-size: 40%; }
 .mini-bar { inline-size: 100%; block-size: 6px; border: 0; border-radius: 3px; background: var(--surface-3); accent-color: var(--brand); }
