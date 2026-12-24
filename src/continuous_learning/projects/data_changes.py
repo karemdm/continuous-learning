@@ -67,21 +67,36 @@ def _counts(name: str, is_file: bool) -> bool:
     return name == LABELS_FOLDER
 
 
-def last_data_change(folder: Path) -> str | None:
+def folder_entries(folder: Path) -> dict[str, os.DirEntry[str]]:
+    """Read a folder once, by name; on Windows the entries already carry their time and size, so no ``stat``.
+
+    Args:
+        folder: the folder.
+
+    Returns:
+        Its entries by name; empty when it cannot be read.
+    """
+    try:
+        with os.scandir(folder) as entries:
+            return {entry.name: entry for entry in entries}
+    except OSError:
+        return {}
+
+
+def last_data_change(entries: dict[str, os.DirEntry[str]]) -> str | None:
     """Give the time of the newest write among the data files of a project folder.
 
     Args:
-        folder: the folder of the project.
+        entries: the entries of the project folder (``folder_entries``).
 
     Returns:
         The time in ISO 8601 UTC, to the second (as ``utc_now`` writes it), or None when nothing can be read.
     """
     newest = 0.0
     try:
-        with os.scandir(folder) as entries:
-            for entry in entries:
-                if _counts(entry.name, entry.is_file()):
-                    newest = max(newest, entry.stat().st_mtime)
+        for entry in entries.values():
+            if _counts(entry.name, entry.is_file()):
+                newest = max(newest, entry.stat().st_mtime)
     except OSError:
         return None
     return datetime.fromtimestamp(newest, UTC).isoformat(timespec="seconds") if newest else None

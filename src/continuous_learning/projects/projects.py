@@ -48,7 +48,7 @@ from continuous_learning.core.errors_projects import (
 from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.projects.data_changes import last_data_change
+from continuous_learning.projects.data_changes import folder_entries, last_data_change
 from continuous_learning.projects.data_file_probe import DataFileProbe
 from continuous_learning.projects.project_models import (
     CLASSIFICATION,
@@ -206,24 +206,25 @@ class Projects:
             The good projects and the damaged folders, both ordered by id.
         """
         listing = ProjectListing()
-        if not self.folder.is_dir():
-            return listing
-        for path in sorted(self.folder.iterdir()):
-            if not path.is_dir():
+        for name, folder in sorted(folder_entries(self.folder).items()):
+            if not folder.is_dir():
                 continue
+            path = Path(folder.path)
+            entries = folder_entries(path)
             try:
-                project = self.get(path.name)
+                self.path_of(name)
+                project = self._read_project(name, entries.get(PROJECT_FILE))
             except ProjectNotFound:
-                listing.damaged.append(DamagedProject(path.name, DamagedFile(path).code))
+                listing.damaged.append(DamagedProject(name, DamagedFile(path).code))
                 continue
             except AppError as error:
-                listing.damaged.append(DamagedProject(path.name, error.code))
+                listing.damaged.append(DamagedProject(name, error.code))
                 continue
-            broken = self._probe.first_damaged(path)
+            broken = self._probe.first_damaged(path, entries)
             if broken is None:
-                listing.projects.append(self.with_data_changes(project))
+                listing.projects.append(self._later_update(project, entries))
             else:
-                listing.damaged.append(DamagedProject(path.name, "damaged_file", broken))
+                listing.damaged.append(DamagedProject(name, "damaged_file", broken))
         return listing
 
     def with_data_changes(self, project: Project) -> Project:
@@ -238,7 +239,20 @@ class Projects:
         Returns:
             The same project with the later time as ``updated``.
         """
-        changed = last_data_change(self.path_of(project.id))
+        return self._later_update(project, folder_entries(self.path_of(project.id)))
+
+    @staticmethod
+    def _later_update(project: Project, entries: dict[str, os.DirEntry[str]]) -> Project:
+        """Give the project with ``updated`` moved to the last data change, when that is later.
+
+        Args:
+            project: the project.
+            entries: the entries of its folder (``folder_entries``).
+
+        Returns:
+            The project, changed or not.
+        """
+        changed = last_data_change(entries)
         return replace(project, updated=changed) if changed and changed > project.updated else project
 
     def get(self, project_id: str) -> Project:
@@ -259,8 +273,29 @@ class Projects:
             info = path.stat()
         except OSError:
             info = None
+        return self._read_project(project_id, info)
+
+    def _read_project(self, project_id: str, info: os.stat_result | os.DirEntry[str] | None) -> Project:
+        """Read a project whose ``project.json`` was already looked up; parse it only when its stamp changed.
+
+        Args:
+            project_id: the project id (already checked by ``path_of``).
+            info: the ``stat`` of its ``project.json``, or its directory entry; None when it is missing.
+
+        Returns:
+            The project.
+
+        Raises:
+            ProjectNotFound: if the file is missing or not a regular file.
+            DamagedFile: if it cannot be read or has not the expected shape.
+        """
+        try:
+            info = info.stat() if isinstance(info, os.DirEntry) else info
+        except OSError:
+            info = None
         if info is None or not stat.S_ISREG(info.st_mode):
             raise ProjectNotFound(project_id)
+        path = self.path_of(project_id) / PROJECT_FILE
         stamp = file_stamp(info)
         kept = self._read.get(project_id, stamp)
         if kept is not None:
