@@ -234,17 +234,20 @@ def test_removing_the_last_point_shrinks_the_draft_until_it_is_gone():
         const none = mod.removeLastPoint(s);
         tap(s, 0.2, 0.2, 1000);
         tap(s, 0.6, 0.2, 3000);
+        mod.close(s);
+        const said = s.message?.key;
         const first = mod.removeLastPoint(s);
-        const left = { points: s.draft.points.length, vertices: handles(s) };
+        const left = { points: s.draft.points.length, vertices: handles(s), message: s.message };
         const second = mod.removeLastPoint(s);
-        return { none, first, second, left, draft: s.draft, vertices: handles(s),
+        return { none, said, first, second, left, draft: s.draft, vertices: handles(s),
           band: s.draftGroup.children.length };
         """,
     )
     assert shown["none"] is False
     assert shown["first"] is True
     assert shown["second"] is True
-    assert shown["left"] == {"points": 1, "vertices": 1}
+    assert shown["said"] == "ui.shapes.needs_three"
+    assert shown["left"] == {"points": 1, "vertices": 1, "message": None}
     assert shown["draft"] is None
     assert shown["vertices"] == 0
     assert shown["band"] == 0

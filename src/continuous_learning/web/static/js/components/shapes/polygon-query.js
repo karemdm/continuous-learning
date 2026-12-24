@@ -102,6 +102,15 @@ export function say(s, key, params = {}) {
 }
 
 /**
+ * Take the sentence off the HUD (the drawing it was about has changed); the HUD is painted by the caller.
+ * @param {Object} s - the state of the editor.
+ */
+export function unsay(s) {
+  s.message = null;
+  window.clearTimeout(s.messageTimer);
+}
+
+/**
  * Say what a shape is, for a screen reader, a tooltip and the Shapes list.
  * @param {Object} s - the state of the editor.
  * @param {Object} shape - the polygon or mask.

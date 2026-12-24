@@ -25,6 +25,7 @@ import { createClassPicker } from "../class-picker.js";
 import { createFilterBar } from "../filter-bar.js";
 import { createImageTune } from "../image-tune.js";
 import { createLabelCanvas } from "./label-canvas.js";
+import { showNoWork } from "./label-empty.js";
 import { labelFlagSection } from "./label-flags.js";
 import { labelNotes, notesTab } from "./label-notes.js";
 import { createLabelInfo } from "./label-info.js";
@@ -32,7 +33,7 @@ import { createGoalLine } from "../goal-status.js";
 import { createLabelProgress } from "./label-progress.js";
 import { keepPlace, placeFromRoute } from "./label-place.js";
 import { createLabelQueue } from "./label-queue.js";
-import { noWorkKey, readOpening, reopenScope, showLabelError } from "./label-scope.js";
+import { readOpening, reopenScope, showLabelError } from "./label-scope.js";
 import { createLabelSession } from "./label-session.js";
 import { createSuggestionOutline, createSuggestions } from "./label-suggestion.js";
 import { labelTagSection, queueTagFilter } from "./label-tags.js";
@@ -51,7 +52,7 @@ import { AUTO_KEY, ORDER_KEY, QUEUE_KEY, QUEUE_OPEN_FROM, TAB_KEY } from "./labe
 import { readScope } from "./label-helpers.js";
 import { isMultiLabel, markNone, queueAdapter } from "./label-multi.js";
 import { changeScope, setQueueOpen, showImage } from "./label-nav.js";
-import { describeClass, paintCurrent, paintLegend, paintQueue, paintSave, paintZoom, showEmpty, showListEmpty, showNewer } from "./label-paint.js";
+import { describeClass, paintCurrent, paintLegend, paintQueue, paintSave, paintZoom, showListEmpty, showNewer } from "./label-paint.js";
 import {
   applyReview,
   forget,
@@ -130,16 +131,7 @@ export async function loadSummary(s) {
   if (s.signal.aborted) {
     return false;
   }
-  if (s.classes.length === 0) {
-    const bare = s.summary.total_images === 0;  // no classes and no images: both steps at once
-    showEmpty(s, bare ? "ui.label.nothing_yet" : "ui.label.no_classes", "ui.label.go_project", sectionHref("settings", null, null, { focus: "classes" }));
-    return false;
-  }
-  if (s.summary.total_images === 0) {
-    showEmpty(s, noWorkKey(s.summary), "ui.label.go_data", sectionHref("data"));
-    return false;
-  }
-  return true;
+  return !showNoWork(s.root, s.signal, s.summary, s.classes);
 }
 
 /**

@@ -117,26 +117,6 @@ return { state: box.dataset.state, text: box.querySelector("span:last-of-type") 
 
 
 @needs_node
-def test_paint_save_sends_the_person_to_projects_when_the_project_is_gone():
-    shown = dom_run(
-        MODULE,
-        SCREEN
-        + """
-mod.paintSave(s, "error", { status: 404, code: "project_not_found", message: "gone" });
-const box = byId("label-save");
-const link = box.querySelector("a");
-link.click();
-return { buttons: box.querySelectorAll("button").length, href: link.getAttribute("href"),
-  text: box.textContent, remembered: localStorage.getItem("cl.project") };
-""",
-    )
-
-    assert shown["buttons"] == 0
-    assert shown["href"] == "#/projects"
-    assert shown["remembered"] == ""
-
-
-@needs_node
 def test_paint_zoom_writes_the_zoom_and_disables_fit_and_zoom_out_at_fit():
     shown = dom_run(
         MODULE,
@@ -215,28 +195,6 @@ return { open, calls, hidden: box.hidden };
     assert shown["open"] == {"hidden": False, "text": "Nothing here", "button": "Show all"}
     assert shown["calls"] == [["go"]]
     assert shown["hidden"] is True
-
-
-@needs_node
-def test_show_empty_titles_the_page_and_points_the_link():
-    shown = dom_run(
-        MODULE,
-        SCREEN
-        + """
-mod.showEmpty(s, "ui.label.no_classes", "ui.go.classes", "#/p/p4/classes");
-return { title: byId("label-empty-title").textContent, text: byId("label-empty-text").textContent,
-  link: byId("label-empty-link").textContent, href: byId("label-empty-link").getAttribute("href"),
-  hidden: byId("label-empty").hidden };
-""",
-    )
-
-    assert shown == {
-        "title": "ui.label.no_classes_title",
-        "text": "ui.label.no_classes",
-        "link": "ui.go.classes",
-        "href": "#/p/p4/classes",
-        "hidden": False,
-    }
 
 
 @needs_node

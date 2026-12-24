@@ -11,7 +11,6 @@ import { openBoxBatch } from "./box-batch.js";
 import { readCheckCounts } from "../label/label-check.js";
 import { addClass } from "../label/label-classes.js";
 import { readSummary, syncJobFinish } from "../label/label-scope.js";
-import { showLabelEmpty } from "../label/label-empty.js";
 import { askConsent } from "../learn-consent.js";
 import { readLabelSummary, showSegment } from "../review/review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
@@ -21,17 +20,6 @@ import { SUMMARY_DELAY_MS } from "./box-state.js";
 
 /** The name the consent of the weights gives to each click-to-segment network (SAM 2.1 when the component is not here). */
 const SAM_NAMES = { mobilesam: "MobileSAM", samhq: "SAM-HQ" };
-
-/**
- * Show a sentence and a link instead of the screen.
- * @param {Object} s - the state of the screen (`createState`).
- * @param {string} textKey - the text.
- * @param {string} linkKey - the text of the link.
- * @param {string} href - where the link goes.
- */
-export function showEmpty(s, textKey, linkKey, href) {
-  showLabelEmpty(s.root, s.signal, textKey, linkKey, href);
-}
 
 /**
  * Read the three buckets of the scope (to label, to review, labeled), the states and the suggestions per level.

@@ -1,7 +1,9 @@
 // The empty state that takes the place of the Label screen (no classes yet, no images yet, all kept).
 // It is written again when the language changes, from the keys it was shown with, until the person leaves the page.
 
+import { sectionHref } from "../../shell/current-project.js";
 import { t } from "../../shell/i18n.js";
+import { noWorkKey } from "./label-scope.js";
 
 /** The title of each empty state of the screen, by the key of its sentence. */
 const EMPTY_TITLES = {
@@ -42,4 +44,26 @@ export function showLabelEmpty(root, signal, textKey, linkKey, href) {
   root.querySelector("#label-empty-link").setAttribute("href", href);
   box.hidden = false;
   document.addEventListener("cl:language", () => paintLabelEmpty(root), { signal });
+}
+
+/**
+ * Show why there is nothing to label when that is so: no classes (and maybe no images either), or no images to label.
+ * @param {Element} root - the root of the screen.
+ * @param {AbortSignal} signal - aborted when the person leaves the page.
+ * @param {{total_images: number, kept?: number}} summary - the numbers of the screen (`readOpening`).
+ * @param {Array} classes - the classes of the project.
+ * @returns {boolean} true when an empty state was shown in place of the screen.
+ */
+export function showNoWork(root, signal, summary, classes) {
+  if (classes.length === 0) {
+    // no classes and no images: both steps at once
+    const key = summary.total_images === 0 ? "ui.label.nothing_yet" : "ui.label.no_classes";
+    showLabelEmpty(root, signal, key, "ui.label.go_project", sectionHref("settings", null, null, { focus: "classes" }));
+    return true;
+  }
+  if (summary.total_images === 0) {
+    showLabelEmpty(root, signal, noWorkKey(summary), "ui.label.go_data", sectionHref("data"));
+    return true;
+  }
+  return false;
 }
