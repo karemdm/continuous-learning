@@ -1,0 +1,1 @@
+- A screen reader says when the keyboard pen goes down in Paint a mask.

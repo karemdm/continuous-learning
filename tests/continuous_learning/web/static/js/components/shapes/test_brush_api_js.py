@@ -176,9 +176,13 @@ def test_the_keyboard_pen_stamps_and_the_arrows_move_the_ring_inside_the_image()
     api.penMove(-9999, 9999);
     const clamped = s.cursor;
     api.penToggle();
-    return [down, moved, clamped, api.penDown(), api.painting(), log.commits.length, log.commits[0].kind];
+    return [down, moved, clamped, api.penDown(), api.painting(), log.commits.length, log.commits[0].kind,
+      log.says];
     """)
-    assert found == [[True, True, [0.5, 0.5]], [0.6, 0.6], [0, 1], False, False, 1, "mask"]
+    # lowering the pen is said once; lifting it is said by the mask it makes
+    held, moved, clamped, *rest = found
+    assert [held, moved, clamped] == [[True, True, [0.5, 0.5]], [0.6, 0.6], [0, 1]]
+    assert rest == [False, False, 1, "mask", ["ui.brush.pen_down"]]
 
 
 @needs_node
