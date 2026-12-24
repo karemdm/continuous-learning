@@ -264,6 +264,13 @@ def test_a_version_says_how_many_of_its_training_images_no_longer_exist(client, 
     assert gone.status_code == 200
     (card,) = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
     assert card["support"]["n"] == 6 and card["support_missing"] == 2  # ids[11] was not in the support
+    kept = client.post(f"/api/projects/{project}/images/exclude", json={"ids": [ids[3]]})
+    assert kept.status_code == 200
+    (card,) = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
+    assert card["support_missing"] == 3  # an excluded image is not listed
+    client.post(f"/api/projects/{project}/images/restore", json={"ids": [ids[3]]})
+    (card,) = client.get(f"/api/projects/{project}/{TYPE}/models").json()["models"]
+    assert card["support_missing"] == 2
 
 
 def test_a_version_says_when_the_labels_changed_since_it_learned(client, project, ids, tmp_path):

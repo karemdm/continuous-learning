@@ -28,7 +28,7 @@ what was measured), never the embeddings or the images.
 
 import re
 import shutil
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Container, Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +36,7 @@ import numpy as np
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject, read_json, write_bytes, write_json
 from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.exclusions import excluded_in, exclusion_fingerprint
@@ -62,6 +63,8 @@ RESERVED_FILE = (
     "reserved.json"  # in the folder of a version whose card is not written yet: the job holding it
 )
 FOLDER_PATTERN = re.compile(r"^m(\d+)$")
+# per support file: the images the project listed and how many of the support were not among them
+SUPPORT_MISSING: StampCache[str, tuple[Container[str], int]] = StampCache()
 
 
 def models_dir(project_dir: Path) -> Path:
@@ -359,9 +362,9 @@ def write_card(
         kept["data"] = data_block(entries, excluded)
     write_json(path, {"format_version": FORMAT_VERSION, "number": number, **kept, **card})
     if support_ids is not None:
-        write_json(
-            path.with_name(SUPPORT_FILE), {"format_version": FORMAT_VERSION, "ids": sorted(support_ids)}
-        )
+        support = path.with_name(SUPPORT_FILE)
+        write_json(support, {"format_version": FORMAT_VERSION, "ids": sorted(support_ids)})
+        SUPPORT_MISSING.drop(str(support))
     if check is not None:
         write_json(path.with_name(CHECK_FILE), {"format_version": FORMAT_VERSION, "ids": sorted(check)})
         write_near(path.with_name(NEAR_FILE), project_dir, [*check, *(support_ids or [])])
@@ -393,6 +396,38 @@ def read_support(project_dir: Path, number: int) -> list[str] | None:
         The ids, or None when the model has no list (made before it was kept) or the file cannot be read.
     """
     return read_ids(version_dir(project_dir, number) / SUPPORT_FILE)
+
+
+def support_missing(project_dir: Path, number: int, known: Container[str]) -> int | None:
+    """Count the images a model learned from that the project no longer lists.
+
+    The count is kept while ``support.json`` and ``known`` (the mapping the image store gives, the same object
+    until the images change) stay the same, so Models does not read every list on each call.
+
+    Args:
+        project_dir: the project folder.
+        number: the model number.
+        known: the images the project lists now.
+
+    Returns:
+        The count, or None when the model has no list (made before it was kept) or the file cannot be read.
+    """
+    path = version_dir(project_dir, number) / SUPPORT_FILE
+    try:
+        stamp = file_stamp(path.stat())
+    except OSError:
+        return None
+    key = str(path)
+    kept = SUPPORT_MISSING.get(key, stamp)
+    if kept is not None and kept[0] is known:
+        return kept[1]
+    token = SUPPORT_MISSING.token()
+    ids = read_ids(path)
+    if ids is None:
+        return None
+    gone = sum(1 for image_id in ids if image_id not in known)
+    SUPPORT_MISSING.put_read(key, stamp, token, (known, gone))
+    return gone
 
 
 def read_check(project_dir: Path, number: int) -> list[str] | None:
