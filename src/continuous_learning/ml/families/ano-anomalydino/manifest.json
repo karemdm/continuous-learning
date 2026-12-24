@@ -49,8 +49,8 @@
         "type": "string", "enum": ["auto", "on", "off"], "default": "auto",
         "x-label": {"pt": "Só o objeto", "en": "Object only"},
         "x-help": {
-          "pt": "Ignora o fundo e olha só o objeto. Automático: usa quando as imagens Normal mostram um objeto no meio; numa textura (tecido, madeira) olha a imagem inteira.",
-          "en": "Ignores the background and looks at the object only. Automatic: used when the Normal images show an object in the middle; on a texture (fabric, wood) it looks at the whole image."
+          "pt": "Ignora o fundo e olha só o objeto. Por padrão, só quando as imagens Normal mostram um objeto no meio; numa textura (tecido, madeira) olha a imagem inteira.",
+          "en": "Ignores the background and looks at the object only. By default, only when the Normal images show an object in the middle; on a texture (fabric, wood) it looks at the whole image."
         },
         "x-advanced": true
       },

@@ -1886,6 +1886,7 @@
   "ui.models.reason.derived_no_common_class": "Needs a class of the region model, or a defect class of the anomaly model, with the same name as a class of the boxes.",
   "ui.models.param.more": "More options",
   "ui.models.param.default": "Default: {value}",
+  "ui.models.param.auto": "Set by the model",
   "ui.models.param.required": "Enter a number.",
   "ui.models.param.whole": "Use a whole number.",
   "ui.models.param.min": "At least {min}.",

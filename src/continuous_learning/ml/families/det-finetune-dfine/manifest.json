@@ -75,7 +75,7 @@
       "resolution": {
         "type": "string", "enum": ["auto", "480", "512", "576", "640", "704", "768"], "default": "auto",
         "x-label": {"pt": "Resolução", "en": "Resolution"},
-        "x-help": {"pt": "O lado da imagem na entrada da rede. Automática: a da variante. Maior ajuda objetos pequenos e é mais lenta.", "en": "The side of the image at the input of the network. Automatic: the one of the variant. Larger helps small objects and is slower."},
+        "x-help": {"pt": "O lado da imagem na entrada da rede. Por padrão, a da variante. Maior ajuda objetos pequenos e é mais lenta.", "en": "The side of the image at the input of the network. By default, the one of the variant. Larger helps small objects and is slower."},
         "x-advanced": true
       },
       "augmentation": {

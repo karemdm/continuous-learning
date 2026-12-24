@@ -79,13 +79,18 @@
           "anomaly"
         ],
         "default": "auto",
+        "x-enum-labels": {
+          "auto": {"pt": "Regiões, senão anomalia", "en": "Regions, else anomaly"},
+          "regions": {"pt": "Modelo de regiões", "en": "Region model"},
+          "anomaly": {"pt": "Modelo de anomalia", "en": "Anomaly model"}
+        },
         "x-label": {
           "pt": "De onde vêm os mapas",
           "en": "Where the maps come from"
         },
         "x-help": {
-          "pt": "Automático: o modelo de regiões, se o projeto tem um, senão o de anomalia. Num modelo de anomalia, só uma classe de defeito com o mesmo nome de uma classe de caixas dá caixas.",
-          "en": "Automatic: the region model if the project has one, else the anomaly model. With an anomaly model, only a defect class with the same name as a class of the boxes gives boxes."
+          "pt": "Por padrão, o modelo de regiões, se o projeto tem um, senão o de anomalia. Num modelo de anomalia, só uma classe de defeito com o mesmo nome de uma classe de caixas dá caixas.",
+          "en": "By default, the region model if the project has one, else the anomaly model. With an anomaly model, only a defect class with the same name as a class of the boxes gives boxes."
         }
       },
       "region_threshold": {

@@ -110,7 +110,8 @@ function show(s, name) {
   error.textContent = problem ? t(PROBLEM_TEXT[problem.code], problem.params) : "";
   input.toggleAttribute("aria-invalid", problem !== null);
   const standard = s.current[name] ?? spec.default;
-  note.textContent = String(raw(input)) !== String(standard) && spec.type !== "boolean" ? t("ui.models.param.default", { value: String(standard) }) : "";
+  const differs = String(raw(input)) !== String(standard) && spec.type !== "boolean";
+  note.textContent = differs ? t("ui.models.param.default", { value: optionLabel(spec, standard) }) : "";
   return problem === null;
 }
 
