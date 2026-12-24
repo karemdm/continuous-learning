@@ -34,7 +34,7 @@ export function writtenKey(type) {
  * @param {Object} s - the state of the dialog.
  * @returns {Object} `scope`, `ids` for the selection, `type`, and `task` when the dialog was opened for one.
  */
-export function resultsBody(s) {
+function resultsBody(s) {
   const body = { scope: s.scope, type: s.project.type };
   if (s.scope === "selected") {
     body.ids = s.selected;

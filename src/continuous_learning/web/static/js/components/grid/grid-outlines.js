@@ -24,7 +24,7 @@ const HIDDEN = "hide-outlines";
  * @param {string} projectId - the project.
  * @returns {string} the preference name.
  */
-export function outlinesKey(projectId) {
+function outlinesKey(projectId) {
   return `outlines_${projectId}`;
 }
 

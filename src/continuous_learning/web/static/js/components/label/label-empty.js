@@ -17,7 +17,7 @@ const EMPTY_TITLES = {
  * Write the texts of the empty state from the keys it carries.
  * @param {Element} root - the root of the screen.
  */
-export function paintLabelEmpty(root) {
+function paintLabelEmpty(root) {
   const box = root.querySelector("#label-empty");
   const { textKey, linkKey } = box?.dataset ?? {};
   if (!textKey) {

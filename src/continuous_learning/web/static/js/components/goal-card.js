@@ -18,8 +18,8 @@ import { ANOMALY, typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
 import { daysLeftText, paceText, readPace } from "./goal-status.js";
 
-export const GOAL_MIN = 1;
-export const GOAL_MAX = 10000;
+const GOAL_MIN = 1;
+const GOAL_MAX = 10000;
 
 /**
  * Work out the progress of every class and of the project.
@@ -30,7 +30,7 @@ export const GOAL_MAX = 10000;
  *   the rows (an image counts only up to the goal), what the classes reach together, what they want together and
  *   what is missing.
  */
-export function goalProgress(classes, counts, goal) {
+function goalProgress(classes, counts, goal) {
   const rows = classes.map((item) => {
     const count = counts[item.id] ?? 0;
     return { item, count, missing: Math.max(0, goal - count) };

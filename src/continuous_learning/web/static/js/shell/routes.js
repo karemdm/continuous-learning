@@ -13,9 +13,9 @@
 /** The sections of a project, in the order of the navigation. */
 const SECTIONS = ["overview", "data", "label", "models", "evaluate", "settings"];
 /** The pages under `#/settings/`, given as the `tab` of the settings route. */
-export const SETTINGS_PAGES = ["trash"];
+const SETTINGS_PAGES = ["trash"];
 /** The tabs of the application settings, in order: `#/settings/<tab>` opens one of them (General is `#/settings`). */
-export const SETTINGS_TABS = ["general", "shortcuts", "templates", "components", "storage"];
+const SETTINGS_TABS = ["general", "shortcuts", "templates", "components", "storage"];
 /** The tabs of Models, in order: the address `#/p/<id>/models/<tab>` opens one of them. */
 export const MODELS_TABS = ["train", "runs", "versions"];
 

@@ -26,7 +26,7 @@ export const NO_MARKS = Object.freeze({ flagged: false, checked: null, issues: f
  * @param {string} note - the note as typed ("" for none).
  * @returns {Promise<string[]>} the ids flagged now or whose note changed.
  */
-export async function addFlag(projectId, ids, note) {
+async function addFlag(projectId, ids, note) {
   return sendInPieces(ids, async (piece) => (await api(`/api/projects/${projectId}/flags/add`, { method: "POST", body: { ids: piece, note }, quiet: true })).ids);
 }
 
@@ -36,7 +36,7 @@ export async function addFlag(projectId, ids, note) {
  * @param {string[]} ids - the images.
  * @returns {Promise<string[]>} the ids that had a flag.
  */
-export async function removeFlag(projectId, ids) {
+async function removeFlag(projectId, ids) {
   return sendInPieces(ids, async (piece) => (await api(`/api/projects/${projectId}/flags/remove`, { method: "POST", body: { ids: piece }, quiet: true })).ids);
 }
 

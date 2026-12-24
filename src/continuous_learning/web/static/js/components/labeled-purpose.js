@@ -24,11 +24,11 @@ import { formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 
 /** The purposes, in the order of the cards; the first is the default. */
-export const PURPOSES = ["teach_some", "measure_all", "teach_all"];
+const PURPOSES = ["teach_some", "measure_all", "teach_all"];
 /** The numbers of images per class the person can pick. */
 const PER_CLASS_CHOICES = [1, 3, 5, 10, 20, 50];
 /** The default number of images per class that teach. */
-export const DEFAULT_PER_CLASS = 10;
+const DEFAULT_PER_CLASS = 10;
 /** The reference images per class below which a version is not measured (`reference_split.MEASURE_FLOOR`). */
 export const MEASURE_FLOOR = 10;
 /** The images per class kept to measure when the class can spare them (`reference_split.KEEP_TO_MEASURE`). */
@@ -87,7 +87,7 @@ function compareTexts(a, b) {
  * @returns {{taken: number[], have: Map<string, number>, target: Map<string, number>}} the images of each set that
  *   teach (in the order of `sets`), the examples of each class and the number each class was to get.
  */
-export function planSets(sets, perClass, names, keep = 0) {
+function planSets(sets, perClass, names, keep = 0) {
   const total = new Map();
   for (const item of sets) {
     for (const key of item.keys) {

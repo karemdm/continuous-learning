@@ -20,7 +20,7 @@ import { applyFlagChange, flagTitle, sendFlag } from "../image-flags.js";
  * @param {{note: string, at: string}} flag - the flag.
  * @returns {string} for example "Flagged 13 Dec 2026, 22:10: check the class".
  */
-export function flagState(flag) {
+function flagState(flag) {
   const when = formatDate(flag.at);
   return flag.note ? t("ui.flags.flagged_at_note", { when, note: flag.note }) : t("ui.flags.flagged_at", { when });
 }
@@ -30,7 +30,7 @@ export function flagState(flag) {
  * @param {HTMLElement} badge - the badge.
  * @param {{flag?: {note: string}|null}|null} image - the image on screen.
  */
-export function paintFlagBadge(badge, image) {
+function paintFlagBadge(badge, image) {
   const flag = image?.flag ?? null;
   badge.hidden = !flag;
   if (!flag) {

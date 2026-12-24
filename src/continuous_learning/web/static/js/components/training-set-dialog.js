@@ -21,8 +21,8 @@ import { CLASSIFICATION } from "../shell/types.js";
 import { createFolderField, createFormatChoice, formatBody, rememberFormat, sendToFolder } from "./training-set-form.js";
 
 /** The parts, in the order of the table and of the request. */
-export const PARTS = ["train", "val", "test"];
-export const DEFAULT_SHARES = { train: 70, val: 15, test: 15 };
+const PARTS = ["train", "val", "test"];
+const DEFAULT_SHARES = { train: 70, val: 15, test: 15 };
 const PART_TEXT = { train: "ui.trainset.part.train", val: "ui.trainset.part.val", test: "ui.trainset.part.test" };
 const SEED_MAX = 2 ** 32 - 1;
 const PREVIEW_DELAY_MS = 250;
@@ -35,7 +35,7 @@ const FEW_SHOWN = 4;
  * @returns {{shares: Object<string, number>|null, total: number}} the shares (null when one is not a whole number
  *   from 0 to 100) and their total.
  */
-export function readShares(inputs) {
+function readShares(inputs) {
   const shares = {};
   let total = 0;
   for (const part of PARTS) {
@@ -54,7 +54,7 @@ export function readShares(inputs) {
  * @param {{shares: Object<string, number>|null, total: number}} read - what `readShares` gave.
  * @returns {string} the sentence, or "" when they are good.
  */
-export function sharesProblem(read) {
+function sharesProblem(read) {
   if (read.shares === null) {
     return t("ui.trainset.shares.whole");
   }

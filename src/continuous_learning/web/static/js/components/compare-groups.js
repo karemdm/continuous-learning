@@ -119,7 +119,7 @@ function summaryLine(answer) {
  * @param {Object} answer - `GET .../models/compare/groups`.
  * @returns {Array<HTMLElement>} the line with n and the metric, the cut-offs, the table and the summary.
  */
-export function drawCompareGroups(answer) {
+function drawCompareGroups(answer) {
   const words = { count: answer.measured, shown: formatNumber(answer.measured), metric: t(METRICS[answer.metric]) };
   const measured = el("p", { class: "muted", text: t("ui.models.compare.groups.measured", words) });
   if (answer.groups.length === 0) {

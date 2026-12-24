@@ -46,7 +46,7 @@ function rowKey(id, guess) {
  * @param {Iterable<string>} keys - the keys (`rowKey`).
  * @returns {{boxes: Set<string>, guesses: Set<string>}} the two sets of ids.
  */
-export function splitKeys(keys) {
+function splitKeys(keys) {
   const boxes = new Set();
   const guesses = new Set();
   for (const key of keys) {

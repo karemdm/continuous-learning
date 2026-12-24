@@ -16,7 +16,7 @@ import { createPager } from "../../shell/pager.js";
 import { showToast } from "../../shell/toast.js";
 
 /** The images of a page of the trash. */
-export const TRASH_PAGE = 100;
+const TRASH_PAGE = 100;
 
 /**
  * Open the Trash dialog.

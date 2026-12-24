@@ -63,7 +63,7 @@ function refused(fields, failure, error) {
  * @param {{target: HTMLSelectElement, fields: Object, failure: HTMLElement}} parts - the controls of the dialog.
  * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when a field is wrong or the API refused.
  */
-export async function moveSelected(s, ids, { target, fields, failure }) {
+async function moveSelected(s, ids, { target, fields, failure }) {
   failure.textContent = "";
   const type = encodeURIComponent(s.project.type);
   try {

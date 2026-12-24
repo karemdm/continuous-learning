@@ -12,7 +12,7 @@ import { showToast } from "../shell/toast.js";
  * Copy a path and say so.
  * @param {string} path - the path.
  */
-export function copyPath(path) {
+function copyPath(path) {
   navigator.clipboard?.writeText(path).then(() => showToast(t("ui.export.card.copied"), { kind: "ok" }), () => undefined);
 }
 

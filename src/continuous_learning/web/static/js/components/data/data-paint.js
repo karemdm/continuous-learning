@@ -144,7 +144,7 @@ export function allShownSelected(s) {
  * @param {Object} s - the state of the page.
  * @returns {boolean} true when "Select all N" takes more than the images read.
  */
-export function canSelectMatching(s) {
+function canSelectMatching(s) {
   return s.info.hasMore && s.info.selected < s.info.total;
 }
 

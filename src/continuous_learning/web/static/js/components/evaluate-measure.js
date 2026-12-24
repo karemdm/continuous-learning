@@ -26,7 +26,7 @@ import { similarNote } from "./version-card.js";
  * @param {string} name - the class name, the label of the bar.
  * @returns {HTMLElement} the `progress` element.
  */
-export function floorBar(count, floor, name) {
+function floorBar(count, floor, name) {
   const below = count < floor;
   return el("progress", { class: `mini-bar${below ? " is-below" : ""}`, max: String(floor), value: String(Math.min(count, floor)), "aria-label": name, "aria-valuetext": t("ui.goal.of", { count: formatNumber(count), goal: formatNumber(floor) }) });
 }

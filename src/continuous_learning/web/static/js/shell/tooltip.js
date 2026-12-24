@@ -13,7 +13,7 @@
  */
 
 /** A title of at least this many words gets the tooltip on a mouse hover (a shorter one keeps the native one). */
-export const HOVER_MIN_WORDS = 4;
+const HOVER_MIN_WORDS = 4;
 const HOVER_DELAY_MS = 450;
 const HIDE_GRACE_MS = 150;  // time for the pointer to move from the control onto the tooltip
 const LONG_PRESS_MS = 500;

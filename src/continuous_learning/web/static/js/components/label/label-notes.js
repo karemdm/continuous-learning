@@ -34,7 +34,7 @@ function notesUrl(n, query = {}) {
  * @param {{author: string, created: string}} note - the note.
  * @returns {string} for example "You, 15 Dec 2026, 10:12".
  */
-export function noteMeta(note) {
+function noteMeta(note) {
   const author = note.author === "you" ? t("ui.notes.you") : note.author;
   return t("ui.notes.meta", { author, when: formatDate(note.created) });
 }
@@ -45,7 +45,7 @@ export function noteMeta(note) {
  * @param {{shape: string|null}} note - the note.
  * @returns {string} for example "Whole image" or "On Car 2".
  */
-export function noteTarget(n, note) {
+function noteTarget(n, note) {
   if (!note.shape) {
     return t("ui.notes.on_image");
   }
@@ -270,7 +270,7 @@ function none() {
  *   reads the notes of a new image, `open()` shows the tab with the focus in the box, `refresh()` draws the texts again
  *   and `count()` gives the open notes of the image.
  */
-export function createLabelNotes({ projectId, type, scope, selected = null, describeShape = null, onOpen, onOpenImage, onCount = null, onLeave = null }) {
+function createLabelNotes({ projectId, type, scope, selected = null, describeShape = null, onOpen, onOpenImage, onCount = null, onLeave = null }) {
   const n = { projectId, type, scope, selected: selected ?? none, describeShape: describeShape ?? none, onOpenImage, onCount: onCount ?? none, onLeave: onLeave ?? none, image: null, notes: [], others: [], key: "Shift + T" };
   build(n);
   n.button.addEventListener("click", () => openNotes(n, onOpen));

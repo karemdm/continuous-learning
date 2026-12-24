@@ -288,7 +288,7 @@ export function keepCopy(s) {
  * Keep the copy as it is (the Keep button).
  * @param {Object} s - the state of the screen (`createState`).
  */
-export function confirmCopy(s) {
+function confirmCopy(s) {
   if (keepCopy(s)) {
     paintShapes(s);
     paintCurrent(s);

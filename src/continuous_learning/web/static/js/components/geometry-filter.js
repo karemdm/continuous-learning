@@ -66,7 +66,7 @@ export function paintIssuesFilter(s) {
  * @param {Object} s - the state of the screen.
  * @returns {Promise<void>} resolves when the count is drawn (a failed read keeps the chip without it).
  */
-export async function readIssueCount(s) {
+async function readIssueCount(s) {
   try {
     const query = new URLSearchParams({ ...(s.scope ? scopeQuery(s.scope) : {}), limit: "0" }).toString();
     s.issuesFilter.count = (await api(`${s.base}/geometry-issues?${query}`, { quiet: true })).image_count;

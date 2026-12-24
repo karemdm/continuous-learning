@@ -79,7 +79,7 @@ export function enterFull(button) {
  * Show the bars again and leave the full screen of the browser.
  * @param {HTMLButtonElement|null} button - the button to draw again.
  */
-export function leaveFull(button) {
+function leaveFull(button) {
   const was = isFull();
   document.body.removeAttribute(FULL_ATTRIBUTE);
   paintButton(button);

@@ -14,7 +14,7 @@ import { icon } from "../shell/icons.js";
 import { FINISHED_STATES } from "../shell/poll.js";
 
 /** The kinds of job this card follows. */
-export const ARCHIVE_KINDS = ["export_project", "import_project"];
+const ARCHIVE_KINDS = ["export_project", "import_project"];
 /** The text of each count of the manifest, in the order they are written. */
 const COUNT_TEXT = {
   images: "ui.archive.count.images",

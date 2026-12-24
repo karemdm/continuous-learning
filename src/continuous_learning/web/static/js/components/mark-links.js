@@ -18,7 +18,7 @@ import { requestFilter, requestReview } from "../shell/image-filter.js";
  * @param {"all"|"labeled"} kind - the images of the list.
  * @param {{flagged?: boolean, checked?: boolean|null}} marks - the chips to press.
  */
-export function openMarkedData(projectId, kind, marks) {
+function openMarkedData(projectId, kind, marks) {
   requestFilter(projectId, { kind, classIds: [], marks });
   window.location.hash = sectionHref("data");
 }
@@ -27,7 +27,7 @@ export function openMarkedData(projectId, kind, marks) {
  * Open the Label screen in "Check labels" on every labeled image not checked yet.
  * @param {string} projectId - the project.
  */
-export function openCheck(projectId) {
+function openCheck(projectId) {
   requestReview(projectId, { segment: null, level: null, includeReference: false, check: "all" });
   window.location.hash = sectionHref("label");
 }
@@ -66,7 +66,7 @@ export function markRows(marks, project, row) {
  * @param {{id: string, type: string}} project - the project and the type on screen.
  * @returns {Promise<number>} the count (0 when it could not be read).
  */
-export async function countFlaggedReference(project) {
+async function countFlaggedReference(project) {
   try {
     const data = await api(`/api/projects/${project.id}/images?role=reference&flagged=true&limit=1&type=${encodeURIComponent(project.type)}`, { quiet: true });
     return data.total ?? 0;

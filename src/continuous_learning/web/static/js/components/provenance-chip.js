@@ -42,7 +42,7 @@ export function levelText(level) {
  * @param {boolean} anomaly - the suggestion is of the anomaly type.
  * @returns {string} the class name, or "Abnormal · name" for a defect class of the anomaly type.
  */
-export function suggestedName(item, anomaly) {
+function suggestedName(item, anomaly) {
   return anomaly && !item.reserved ? t("ui.learn.suggestion.abnormal", { name: item.name }) : item.name;
 }
 

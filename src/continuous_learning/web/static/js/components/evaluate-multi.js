@@ -53,7 +53,7 @@ function classRow(item, measure, classes, thresholds) {
  * @param {Array<Object>} classes - the classes of the type.
  * @returns {HTMLElement} the table.
  */
-export function drawMultiPerClass(card, classes) {
+function drawMultiPerClass(card, classes) {
   const thresholds = card.head?.thresholds ?? {};
   const rows = card.measure.classes.map((item) => classRow(item, card.measure, classes, thresholds));
   const keys = ["ui.evaluate.recall", "ui.evaluate.precision", "ui.evaluate.f_score", "ui.evaluate.multi.ap", "ui.evaluate.multi.threshold"];

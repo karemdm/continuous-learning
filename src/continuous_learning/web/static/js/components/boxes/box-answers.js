@@ -78,7 +78,7 @@ export function answerSuggestion(s, reject) {
  * marked complete teaches the model (Mark complete then opens the next image when auto-advance is on).
  * @param {Object} s - the state of the screen (`createState`).
  */
-export function sayAllAnswered(s) {
+function sayAllAnswered(s) {
   if (currentState(s)?.complete) {
     return;
   }
