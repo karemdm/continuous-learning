@@ -37,9 +37,9 @@ def test_a_read_that_started_before_a_write_is_not_kept():
     assert cache.get("p2", (1, 10)) is None
 
 
-def test_drop_where_forgets_only_the_keys_that_match():
+def test_drop_forgets_only_the_keys_it_names():
     cache = StampCache()
     for key in ("a1", "a2", "b1"):
         cache.put_written(key, (1, 1), key)
-    cache.drop_where(lambda key: key.startswith("a"))
+    cache.drop("a1", "a2", "c1")
     assert [cache.get(key, (1, 1)) for key in ("a1", "a2", "b1")] == [None, None, "b1"]
