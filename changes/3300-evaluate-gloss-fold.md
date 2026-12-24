@@ -1,1 +1,1 @@
-- Evaluate folds the definitions under the metric cards in one closed "What the numbers mean" disclosure for every type.
+- Evaluate explains mAP50, IoU, Dice and recall in one short line each, and folds the definitions under the metric cards into one closed "What the numbers mean" disclosure for every type.

@@ -1,1 +1,0 @@
-- Internal: tests of timers that wait for a delay use a fake clock instead of sleeping, and the DOM stub has its own test.

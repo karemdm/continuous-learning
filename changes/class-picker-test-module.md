@@ -1,1 +1,0 @@
-- Internal: the class picker test reads the class request from the module that now sends it.

@@ -1,1 +1,0 @@
-- Internal: the tests of the shapes Label screen run the screen (learn slots, first tool, Check labels) instead of reading its source.

@@ -189,3 +189,10 @@ def test_long_notes_keep_whole_entries_and_say_how_many_more():
 def test_the_notes_of_the_repository_fit_in_a_github_release(capsys):
     assert changelog.main(["notes", "0.5.2"]) == 0
     assert len(capsys.readouterr().out) <= 125_000
+
+
+def test_user_facing_entries_come_before_internal_and_ci_ones(repo):
+    fragment(repo, "9-a.md", "- Internal: nine\n")
+    fragment(repo, "8-b.md", "- CI: eight\n")
+    fragment(repo, "7-c.md", "- seven\n")
+    assert changelog.read_entries(repo / "changes") == ["- seven", "- Internal: nine", "- CI: eight"]

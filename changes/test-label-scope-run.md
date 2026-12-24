@@ -1,1 +1,0 @@
-- Internal: the label scope tests open both Label screens on a missing job and count the opening reads instead of reading the source.

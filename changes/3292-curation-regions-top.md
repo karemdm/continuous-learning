@@ -1,1 +1,1 @@
-- Curation at 1440 px: the Regions card starts at the top of the map when there are no cluster buttons.
+- Curation: the Regions card starts at the top of the map when there are no cluster buttons.

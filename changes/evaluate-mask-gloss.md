@@ -1,1 +1,0 @@
-- The explanation of mask mAP50 on Evaluate stands on its own and uses the name of the tile.

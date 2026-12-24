@@ -1,1 +1,0 @@
-- Internal: the import dialogs, the picker, the purpose counts, the time left and the licence asked once are tested by running the code, not by reading it.

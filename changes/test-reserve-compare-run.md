@@ -1,1 +1,0 @@
-- Internal: the keep-to-measure dialog, the compare panel dead ends and the box error layer are run on the screen in tests instead of read as source.

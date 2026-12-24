@@ -1,1 +1,1 @@
-- Importing a large labeled dataset no longer slows down label after label: a write of a label costs the same in a project of 100,000 labels as in a small one.
+- Importing a large labeled dataset no longer slows down label after label.

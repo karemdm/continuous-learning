@@ -1,1 +1,1 @@
-- A screen reader says when the keyboard pen goes down in Paint a mask.
+- With the brush or the eraser, a screen reader says when the keyboard pen goes down and hears the keys of the pen for the image.

@@ -1,1 +1,1 @@
-- Lists of images, the counts of the tasks and the learning state answer faster in a project with a hundred thousand images.
+- Lists of images, the counts of the tasks and the learning state answer faster in a very large project, and the task of each image is kept between pages.

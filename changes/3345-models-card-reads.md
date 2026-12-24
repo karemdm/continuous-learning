@@ -1,1 +1,0 @@
-- The Models page opens faster when a type has many versions.

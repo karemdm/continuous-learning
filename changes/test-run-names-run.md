@@ -1,1 +1,0 @@
-- Internal: the run card, model picker and new project dialog tests check the names, restart note and labels on the rendered screen instead of the source.
