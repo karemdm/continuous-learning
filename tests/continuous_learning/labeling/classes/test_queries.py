@@ -265,6 +265,46 @@ def test_counts_filters_and_support_are_per_type(labels, two_types):
     )
 
 
+def read_sets(labels, pid):
+    """The answers the store keeps between writes: the sets of ids, the support and two listed pages."""
+    return (
+        labels.labeled_ids(pid, "classification"),
+        labels.reference_ids(pid, "classification"),
+        labels.support(pid),
+        [item.id for item, _ in labels.list_images(pid, "unlabeled", 0, 99)[1]],
+        [item.id for item, _ in labels.list_images(pid, "labeled", 0, 99, "c001")[1]],
+    )
+
+
+def test_the_sets_and_lists_follow_every_write_the_exclusions_and_the_removal_after_they_were_kept(
+    labels, images, pid, ids
+):
+    assert read_sets(labels, pid)[:3] == (set(), set(), {})
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.import_reference(pid, ids[1], "c001", "measure_all")
+    assert read_sets(labels, pid) == (
+        {ids[0]},
+        {ids[1]},
+        {ids[0]: "c001"},
+        ids[1:],
+        [ids[0]],
+    )
+    labels.set_class(pid, ids[1], "c001", 0)  # it leaves the evaluation
+    assert read_sets(labels, pid)[:2] == ({ids[0], ids[1]}, set())
+    images.exclusions.exclude(pid, ids[:1])
+    assert read_sets(labels, pid) == ({ids[1]}, set(), {ids[1]: "c001"}, ids[2:], [ids[1]])
+    images.exclusions.restore(pid, ids[:1])
+    assert read_sets(labels, pid)[2] == {ids[0]: "c001", ids[1]: "c001"}
+    images.remove(pid, [ids[0]])
+    assert read_sets(labels, pid) == ({ids[1]}, set(), {ids[1]: "c001"}, ids[2:], [ids[1]])
+
+
+def test_the_support_is_a_copy_the_caller_may_change(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0)
+    labels.support(pid).clear()
+    assert labels.support(pid) == {ids[0]: "c001"}
+
+
 def test_the_facts_of_a_type_follow_every_write_after_they_were_kept(labels, two_types):
     pid, ids = two_types
     assert labels.type_facts(pid, "classification") == TypeFacts(0, 0, False)
