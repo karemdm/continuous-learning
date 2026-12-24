@@ -15,6 +15,7 @@ import { readSetting, writeSetting } from "../shell/store.js";
 import { plainScore } from "./evaluate-multi.js";
 import { reserveLink } from "./reserve-link.js";
 import { tile } from "./run-detail.js";
+import { hiddenHead } from "./table-head.js";
 import { versionName } from "./version-card.js";
 import { VERDICT_TEXT } from "./verdict-text.js";
 
@@ -163,7 +164,7 @@ function drawClassVerdict(result, families, cards, classes) {
   }
   const below = new Set(classesBelowFloor(result.classes, result.floor));
   const rows = result.classes.map((item) => el("tr", {}, el("td", { text: className(names, item.class) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: below.has(item.class) ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
-  const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.classes") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.classes") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.class") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
+  const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.classes") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.classes") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.class") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), hiddenHead())), el("tbody", {}, ...rows))));
   if (result.verdict === "not_enough_data") {
     return drawNoVerdict(result, VERDICT_HELP.not_enough_data, table);
   }
@@ -211,7 +212,7 @@ function drawAnomalyVerdict(result, families, cards) {
   const side = (item) => tile(`m${item.model} · ${t("ui.models.compare.auroc")}`, item.auroc === null ? "–" : formatDecimal(item.auroc), versionName(cardOf(item.model), families));
   const tiles = el("div", { class: "metrics" }, side(result.a), side(result.b), tile(t("ui.models.compare.n"), formatNumber(result.n), groupsNote(result)));
   const rows = result.sides.map((item) => el("tr", {}, el("td", { text: t(SIDE_TEXT[item.side]) }), el("td", { class: "num", text: formatNumber(item.n) }), el("td", { text: item.n < result.floor ? t("ui.models.compare.below", { floor: result.floor }) : "" })));
-  const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.sides") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.sides") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.side") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows))));
+  const table = el("details", { class: "run-params" }, el("summary", { text: t("ui.models.compare.sides") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.sides") }), el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.compare.side") }), el("th", { scope: "col", class: "num", text: t("ui.models.compare.images") }), hiddenHead())), el("tbody", {}, ...rows))));
   if (result.verdict === "not_enough_data") {
     return drawNoVerdict(result, help, table);
   }

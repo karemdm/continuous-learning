@@ -14,6 +14,7 @@ import { el, svg } from "../shell/dom.js";
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { measureStatus, rangeText } from "../shell/measure.js";
+import { hiddenHead } from "./table-head.js";
 
 const BOX = { width: 560, height: 240, left: 40, right: 16, top: 16, bottom: 28 };
 /** The distance in pixels between two points that learned from the same number of examples. */
@@ -305,7 +306,7 @@ export function drawLearningCurve(points, texts = IMAGE_CURVE) {
     return el("li", { class: `curve-tone-${item.tone}` }, key, el("span", { text: item.name }));
   }));
   const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { class: "num", text: measuredOnText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
-  const table = el("div", { class: "table-frame chart-table", hidden: true }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.measured_on") }), el("th", { scope: "col", text: "" }))), el("tbody", {}, ...rows)));
+  const table = el("div", { class: "table-frame chart-table", hidden: true }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.measured_on") }), hiddenHead())), el("tbody", {}, ...rows)));
   const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm chart-table-toggle", "aria-expanded": "false", text: t("ui.models.chart.table"), onclick: () => toggleTable(toggle, table) });
   const figure = el("figure", { class: "chart-figure curve-figure" }, el("figcaption", { class: "chart-title" }, el("span", { text: t(texts.title) }), el("span", { class: "muted", text: t(texts.axis) })), legend, chart);
   return el("div", { class: "curves" }, figure, points.length === 1 ? el("p", { class: "muted", text: t("ui.evaluate.curve.single") }) : null, ...unjoinedNotes(points), toggle, table, el("p", { class: "muted", text: t("ui.evaluate.curve.note") }));

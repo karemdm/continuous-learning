@@ -11,6 +11,7 @@ import { el } from "../shell/dom.js";
 import { formatDecimal, formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { classChip, classOf } from "./class-chip.js";
+import { hiddenHead } from "./table-head.js";
 
 /** The tiles of a measured multi-label version: the i18n key of the label and the key of the number in the measure. */
 const TILES = [
@@ -56,7 +57,7 @@ export function drawMultiPerClass(card, classes) {
   const rows = card.measure.classes.map((item) => classRow(item, card.measure, classes, thresholds));
   const keys = ["ui.evaluate.recall", "ui.evaluate.precision", "ui.evaluate.f_score", "ui.evaluate.multi.ap", "ui.evaluate.multi.threshold"];
   const heads = keys.map((key) => el("th", { scope: "col", class: "num", text: t(key) }));
-  const head = el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), ...heads, el("th", { scope: "col", text: "" }));
+  const head = el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), ...heads, hiddenHead());
   return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.multi.caption") }), el("thead", {}, head), el("tbody", {}, ...rows)));
 }
 

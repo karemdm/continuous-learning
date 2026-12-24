@@ -35,7 +35,7 @@ def test_the_catalogue_entry_of_the_package_is_valid_and_pins_what_it_downloads(
 
 def test_the_detection_entry_of_the_package_pins_labelled_and_unlabelled_images_by_file_name():
     example = Examples().get("fridge-objects")
-    assert example.type == "detection" and example.licence == "MIT (repository)" and example.images == 125
+    assert example.type == "detection" and example.licence == "MIT" and example.images == 125
     assert sorted(example.classes) == ["can", "carton", "milk_bottle", "water_bottle"]
     assert (len(example.labeled), len(example.unlabeled), example.teach_per_class) == (40, 85, 10)
     assert not set(example.labeled) & set(example.unlabeled)
