@@ -61,6 +61,10 @@ def test_several_classes_are_learned_measured_per_class_and_suggested_as_a_set(s
     card = list_cards(project_dir)[0]
     assert card["multi_label"] and card["head"]["kind"] == "sigmoid"
     assert set(card["head"]["thresholds"]) == set(several.class_ids)
+    likely = card["head"]["likely"]
+    assert (likely["status"], likely["source"], likely["n"]) == ("calibrated", "measure", 70)
+    assert likely["likely"] >= 25 and likely["right"] == likely["likely"]
+    assert card["suggested"]["likely"] > 0
     assert card["support"]["per_class"] == dict.fromkeys(several.class_ids[:2], 16) | {
         several.class_ids[2]: 8
     }
@@ -92,6 +96,8 @@ def test_too_few_examples_of_a_class_or_of_its_absence_refuse_to_learn():
 
 
 def test_the_level_and_the_reference_of_an_image():
-    assert level_of(np.array([0.95, 0.05]), np.array([0.5, 0.5])) == "likely"
-    assert level_of(np.array([0.95, 0.4]), np.array([0.5, 0.5])) == "uncertain"
+    thresholds = np.array([0.5, 0.2])
+    assert level_of(np.array([0.95, 0.05]), thresholds, 0.5) == "likely"  # 0.9 and 0.75 of the room
+    assert level_of(np.array([0.95, 0.15]), thresholds, 0.5) == "uncertain"  # 0.25 below a low threshold
+    assert level_of(np.array([0.95, 0.05]), thresholds, None) == "uncertain"
     assert reference_of(None) is None

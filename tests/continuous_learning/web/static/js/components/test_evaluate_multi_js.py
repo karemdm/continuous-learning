@@ -62,7 +62,7 @@ def test_a_card_that_does_not_apply_to_several_classes_says_why_under_its_title(
     shown = dom_run(
         MODULE,
         """
-        const drawn = mod.drawMultiNote("evaluate-likely-title", "ui.likely.title", "ui.evaluate.multi.likely_none");
+        const drawn = mod.drawMultiNote("evaluate-likely-title", "ui.likely.title", "ui.evaluate.multi.likely_rule");
         return [drawn.getAttribute("aria-labelledby"), drawn.querySelector("h2").id, drawn.querySelector("h2").textContent, drawn.querySelector("p").textContent];
         """,
     )
@@ -70,5 +70,5 @@ def test_a_card_that_does_not_apply_to_several_classes_says_why_under_its_title(
         "evaluate-likely-title",
         "evaluate-likely-title",
         "ui.likely.title",
-        "ui.evaluate.multi.likely_none",
+        "ui.evaluate.multi.likely_rule",
     ]

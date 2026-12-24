@@ -13,7 +13,7 @@ NumPy only, like ``heads.py``. Each class is a yes/no question on the embedding 
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -39,6 +39,8 @@ class MultiModel:
         bias: ``(classes,)``.
         thresholds: the threshold of each class, from 0 to 1.
         threshold_source: where each threshold was chosen: ``measure``, ``support`` or ``default``.
+        likely_from: the sureness from which a suggestion is Likely (``multi_levels.py``); None: nothing is.
+        likely: how that level was chosen, for the card (``multi_levels.choose_likely``).
     """
 
     classes: tuple[str, ...]
@@ -46,6 +48,8 @@ class MultiModel:
     bias: np.ndarray
     thresholds: np.ndarray
     threshold_source: tuple[str, ...]
+    likely_from: float | None = None
+    likely: JsonObject = field(default_factory=dict)
 
     def probabilities(self, vectors: np.ndarray) -> np.ndarray:
         """Give the probability of each class for some embeddings.
@@ -71,7 +75,7 @@ class MultiModel:
         """Describe the head for the card of the version.
 
         Returns:
-            ``kind`` and, per class, its ``threshold`` and where it was chosen (``source``).
+            ``kind``, per class its ``threshold`` and where it was chosen (``source``), and ``likely``.
         """
         return {
             "kind": MULTI_HEAD,
@@ -81,6 +85,7 @@ class MultiModel:
                     self.classes, self.thresholds, self.threshold_source, strict=True
                 )
             },
+            "likely": dict(self.likely),
         }
 
     def arrays(self) -> dict[str, np.ndarray]:
@@ -260,6 +265,34 @@ def choose_thresholds(
     return np.asarray(thresholds), tuple(sources)
 
 
+def crossfit_thresholds(
+    truth: np.ndarray, probability: np.ndarray, groups: Sequence[str], fallback: np.ndarray
+) -> np.ndarray:
+    """Give each image the thresholds chosen on the other folds only (whole near-duplicate groups).
+
+    Args:
+        truth: ``(n, classes)`` booleans.
+        probability: their probabilities.
+        groups: the group of each image.
+        fallback: the threshold of each class when the other folds cannot choose one.
+
+    Returns:
+        ``(n, classes)``: the threshold of each class each image is answered with.
+    """
+    cuts = np.broadcast_to(np.asarray(fallback, dtype=np.float64), truth.shape).copy()
+    folds = min(FOLDS, len(set(groups)))
+    if folds < 2:
+        return cuts
+    fold = fold_of(groups, folds)
+    for number in range(folds):
+        inside = fold == number
+        for column in range(truth.shape[1]):
+            others = truth[~inside, column]
+            if others.sum() >= THRESHOLD_FLOOR:
+                cuts[inside, column] = best_threshold(others, probability[~inside, column])
+    return cuts
+
+
 def crossfit_answers(
     truth: np.ndarray, probability: np.ndarray, groups: Sequence[str], fallback: np.ndarray
 ) -> np.ndarray:
@@ -274,19 +307,4 @@ def crossfit_answers(
     Returns:
         ``(n, classes)`` booleans: the classes the model gives each image.
     """
-    folds = min(FOLDS, len(set(groups)))
-    if folds < 2:
-        return probability >= fallback
-    fold = fold_of(groups, folds)
-    answers = np.zeros(truth.shape, dtype=bool)
-    for number in range(folds):
-        inside = fold == number
-        for column in range(truth.shape[1]):
-            others = truth[~inside, column]
-            cut = (
-                best_threshold(others, probability[~inside, column])
-                if others.sum() >= THRESHOLD_FLOOR
-                else fallback[column]
-            )
-            answers[inside, column] = probability[inside, column] >= cut
-    return answers
+    return np.asarray(probability >= crossfit_thresholds(truth, probability, groups, fallback))

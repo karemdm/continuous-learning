@@ -15,8 +15,10 @@ It follows the same steps as one class per image (``learn.py``), with a head of 
    group of an example is left out and counted in ``similar_to_example``, as for one class per image.
 4. **Suggestions.** Every image nobody labelled gets the classes whose probability reaches their threshold
    (``classes``, empty for "none of these"), with ``class`` the most probable one so that the lists and
-   filters of one class per image keep working. Its level is Likely when every class is far from its
-   threshold, else Uncertain.
+   filters of one class per image keep working. Its level is Likely when every class is far enough from its
+   threshold, else Uncertain; how far is chosen for each version on answers its thresholds did not see, the
+   images kept to measure first, so that the Likely sets are right as often as Likely answers of one class
+   per image (``ml/embeddings/multi_levels.py``).
 """
 
 from collections import Counter
@@ -41,6 +43,7 @@ from continuous_learning.ml.embeddings.multi_head import (
     out_of_fold,
     targets_of,
 )
+from continuous_learning.ml.embeddings.multi_levels import Answered, choose_likely, sureness
 from continuous_learning.ml.learning.learn_answers import suggestions_of, support_fingerprint
 from continuous_learning.ml.learning.run import (
     EVERYTHING,
@@ -55,8 +58,6 @@ from continuous_learning.ml.measure.multi_measure import multi_measure
 from continuous_learning.ml.versions.lineage import version_lineage
 from continuous_learning.ml.versions.models import check_ids, reserve_number, write_card, write_head
 from continuous_learning.ml.versions.versions import write_answers, writes_suggestions
-
-SURE_GAP = 0.25  # how far from its threshold every class must be for the suggestion to be Likely
 
 
 def class_order(support: dict[str, tuple[str, ...]], known: list[str]) -> tuple[str, ...]:
@@ -93,17 +94,22 @@ def reference_of(entry: LabelEntry | None) -> tuple[str, ...] | None:
     return entry.reference_classes
 
 
-def level_of(probability: np.ndarray, thresholds: np.ndarray) -> str:
+def level_of(probability: np.ndarray, thresholds: np.ndarray, likely_from: float | None) -> str:
     """Give the level of the suggestion of one image.
 
     Args:
         probability: the probability of each class.
         thresholds: the threshold of each class.
+        likely_from: the sureness from which a suggestion is Likely (None: nothing is).
 
     Returns:
-        ``likely`` when every class is at least ``SURE_GAP`` from its threshold, else ``uncertain``.
+        ``likely`` when the sureness of the image (``multi_levels.sureness``) reaches ``likely_from``, else
+        ``uncertain``.
     """
-    return LIKELY if bool((np.abs(probability - thresholds) >= SURE_GAP).all()) else UNCERTAIN
+    if likely_from is None:
+        return UNCERTAIN
+    sure = float(sureness(probability[np.newaxis, :], thresholds)[0])
+    return LIKELY if sure >= likely_from else UNCERTAIN
 
 
 def guess_of(model: MultiModel, probability: np.ndarray, number: int, run: str) -> JsonObject:
@@ -126,7 +132,7 @@ def guess_of(model: MultiModel, probability: np.ndarray, number: int, run: str) 
     return {
         "class": model.classes[best],
         "score": round(float(probability[best]), 4),
-        "level": level_of(probability, model.thresholds),
+        "level": level_of(probability, model.thresholds, model.likely_from),
         "classes": [{"class": model.classes[k], "score": round(float(probability[k]), 4)} for k in chosen],
         "top": [
             {"class": model.classes[int(k)], "score": round(float(probability[k]), 4)} for k in ranked[:3]
@@ -136,9 +142,7 @@ def guess_of(model: MultiModel, probability: np.ndarray, number: int, run: str) 
     }
 
 
-def fit_multi(
-    run: LearnRun, sets: dict[str, tuple[str, ...]]
-) -> tuple[MultiModel, np.ndarray, np.ndarray, list[str], int]:
+def fit_multi(run: LearnRun, sets: dict[str, tuple[str, ...]]) -> tuple[MultiModel, Answered, Answered, int]:
     """Read the examples that are embedded, fit the head and answer for the images nobody labelled.
 
     Args:
@@ -147,9 +151,10 @@ def fit_multi(
         sets: the classes of each image a person labelled.
 
     Returns:
-        The head (with the thresholds chosen on the support), the probabilities of the images kept to
-        measure, their reference classes as a matrix, their groups, and how many images kept to measure were
-        left out as nearly the same as an example (``data/groups.kept_apart``).
+        The head (with the thresholds chosen on the support), the examples with their out-of-fold
+        probabilities, the images kept to measure with their probabilities and reference classes, and how
+        many images kept to measure were left out as nearly the same as an example
+        (``data/groups.kept_apart``).
 
     Raises:
         NotEnoughExamples: if fewer than two classes show on two examples and miss on two others.
@@ -167,7 +172,8 @@ def fit_multi(
     truth = targets_of([found[image_id] for image_id in run.support_ids], classes)
     weights, bias = fit_logistic(x, truth)
     groups = [run.by_image.get(image_id, image_id) for image_id in run.support_ids]
-    fallback, sources = choose_thresholds((truth, out_of_fold(x, truth, groups)), (truth[:0], truth[:0]))
+    support = Answered(truth, out_of_fold(x, truth, groups), groups)
+    fallback, sources = choose_thresholds((truth, support.probability), (truth[:0], truth[:0]))
     model = MultiModel(classes, weights, bias, fallback, sources)
     _, page = run.labels.list_images(
         run.project_id, "all", 0, EVERYTHING, annotation_type=run.annotation_type
@@ -180,46 +186,45 @@ def fit_multi(
     reference = targets_of([reference_of(run.entries[run.ids[row]]) or () for row in kept], classes)
     probability = model.probabilities(run.targets[kept]) if kept else np.zeros((0, len(classes)))
     groups = [run.by_image.get(run.ids[row], run.ids[row]) for row in kept]
-    return model, probability, reference, groups, left_out
+    return model, support, Answered(reference, probability, groups), left_out
 
 
 def measure_multi(
-    run: LearnRun,
-    model: MultiModel,
-    probability: np.ndarray,
-    reference: np.ndarray,
-    groups: list[str],
-    left_out: int = 0,
+    run: LearnRun, model: MultiModel, support: Answered, measured: Answered, left_out: int = 0
 ) -> MultiModel:
-    """Choose the thresholds on the images kept to measure and measure the head on them.
+    """Choose the thresholds and the Likely level on the images kept to measure and measure the head on them.
 
     Args:
         run: the state; it gets the measure.
         model: the head, with the thresholds chosen on the support.
-        probability: the probabilities of the images kept to measure.
-        reference: their reference classes, ``(n, classes)`` booleans.
-        groups: their near-duplicate groups.
+        support: the examples, with their out-of-fold probabilities.
+        measured: the images kept to measure, with their probabilities and reference classes.
         left_out: the images kept to measure left out as nearly the same as an example.
 
     Returns:
-        The head with its thresholds: the ones chosen on the images kept to measure where they could be.
+        The head with its thresholds (the ones chosen on the images kept to measure where they could be) and
+        its Likely level (``multi_levels.choose_likely``).
     """
+    probability, reference, groups = measured.probability, measured.truth, measured.groups
     run.log.write(step=MEASURING)
     announce(run.context, MEASURE)
-    support = (np.zeros((0, len(model.classes)), bool), np.zeros((0, len(model.classes))))
-    chosen, sources = choose_thresholds(support, (reference, probability))
+    none = (np.zeros((0, len(model.classes)), bool), np.zeros((0, len(model.classes))))
+    chosen, sources = choose_thresholds(none, (reference, probability))
     picked = [source != DEFAULT for source in sources]
     thresholds = np.where(picked, chosen, model.thresholds)
     named = tuple(
         new if keep else old for new, old, keep in zip(sources, model.threshold_source, picked, strict=True)
     )
     answers = crossfit_answers(reference, probability, groups, model.thresholds)
+    likely_from, likely = choose_likely(measured, support, model.thresholds)
     run.likely_level = None
     run.measured = {
         **multi_measure(model.classes, reference, answers, probability),
         "similar_to_example": left_out,
     }
-    return replace(model, thresholds=thresholds, threshold_source=named)
+    return replace(
+        model, thresholds=thresholds, threshold_source=named, likely_from=likely_from, likely=likely
+    )
 
 
 def multi_guesses(run: LearnRun, model: MultiModel) -> None:
@@ -285,8 +290,8 @@ def multi_steps(run: LearnRun) -> JsonObject:
         NotEnoughExamples: if fewer than two classes show on two examples and miss on two others.
     """
     sets = run.labels.support_sets(run.project_id, annotation_type=run.annotation_type)
-    model, probability, reference, groups, left_out = fit_multi(run, sets)
-    model = measure_multi(run, model, probability, reference, groups, left_out)
+    model, support, measured, left_out = fit_multi(run, sets)
+    model = measure_multi(run, model, support, measured, left_out)
     if run.context.cancelled():
         return {"cancelled": True}
     multi_guesses(run, model)

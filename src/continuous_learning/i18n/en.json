@@ -2276,7 +2276,7 @@
   "ui.evaluate.multi.title": "Recall, precision, F1 and AP per class",
   "ui.evaluate.multi.caption": "Recall, precision, F1, AP and threshold of each class with its number of images",
   "ui.evaluate.multi.curve_title": "Micro-F1 by examples",
-  "ui.evaluate.multi.likely_none": "Likely answers need one class per image. With several classes per image the model gives each class from its own threshold, in the table above.",
+  "ui.evaluate.multi.likely_rule": "With several classes per image, a suggestion is Likely when every class is far enough from its threshold. How far is chosen for each version on the images kept to measure (on the examples when too few are kept), so that about 9 in 10 Likely suggestions have all their classes right. When no distance reaches that, every suggestion is Uncertain.",
   "ui.evaluate.multi.groups_none": "The scores above cover all the images kept to measure; with several classes per image they are not split by group.",
   "ui.evaluate.matrix.title": "Confusion matrix",
   "ui.evaluate.matrix.caption": "Confusion matrix: the rows are the reference class, the columns the answer of the model",
