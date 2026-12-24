@@ -113,9 +113,10 @@
   --chip-h: 20px;
   --overlay-draw-fill: 0.1;
   /* the outline of a box in the editor, as numbers of screen pixels, all outside the box so the edge of the
-     object stays visible: 2 px of class colour with a 0.5 px white halo, 3 px on the hovered box, 3 px with a
-     1.5 px white halo on the selected one; the tag on it is 16 px high with 12 px text */
+     object stays visible: 2 px of class colour, a 1 px black ring and a 0.5 px white halo (one of the two rings reads
+     against any pixel), 3 px of colour on the hovered box, 3 px with a 1.5 px white halo on the selected one; the tag on it is 16 px high with 12 px text */
   --box-outline-px: 2;
+  --box-ring-px: 1;
   --box-halo-px: 0.5;
   --box-outline-strong-px: 3;
   --box-halo-strong-px: 1.5;

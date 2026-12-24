@@ -11,7 +11,7 @@ import { fitChips, keepChipsInside, tickCrowdedChips } from "../chip-fit.js";
 import { shapeChip } from "../shapes/shape-chip.js";
 import { sourceOfShape } from "../shapes/shape-words.js";
 import { DENSE_BOXES_FROM, handlesFor, place } from "./box-geometry.js";
-import { CHIP_MIN_WIDTH, CHIP_ROOM, COARSE } from "./box-editor-state.js";
+import { CHIP_ROOM, COARSE } from "./box-editor-state.js";
 
 /**
  * Say what a box is, for a screen reader, a tooltip and the Shapes list.
@@ -150,9 +150,6 @@ function shapeNode(s, box, rect) {
   const screenH = box.bbox[3] * rect.height;
   const label = shapeChip(item, box, s.boxes.indexOf(box) + 1);
   label.classList.toggle("is-inside", box.bbox[1] * rect.height < CHIP_ROOM);
-  if (!selected && !hovered) {
-    label.style.maxWidth = `${Math.max(screenW, CHIP_MIN_WIDTH)}px`;
-  }
   node.append(label);
   if (selected && s.group.size === 1 && s.tool === "select") {
     node.append(...handlesFor(screenW, screenH, window.matchMedia(COARSE).matches).map((handle) => el("span", { class: "box-handle", "data-handle": handle, "aria-hidden": "true" })));
