@@ -92,17 +92,17 @@ export async function forget(s, classId) {
     plain: true,
     actionLabel: t("ui.label.undo"),
     timeout: 6000,
-    onAction: () => forgetOnAction(s, classId, image),
+    onAction: () => undoForget(s, classId, image),
   });
 }
 
 /**
- * The `onAction` callback of `forget`.
+ * Undo of the toast of `forget`: the rejections are back, and the image on screen shows them again.
  * @param {Object} s - the state of the screen.
  * @param {string} classId - the class whose rejections were forgotten.
  * @param {Object} image - the image.
  */
-async function forgetOnAction(s, classId, image) {
+async function undoForget(s, classId, image) {
   await s.session.forget(image.id, classId, true);
   if (s.queue.current()?.id === image.id) {
     paintCurrent(s);

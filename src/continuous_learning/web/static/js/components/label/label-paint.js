@@ -435,12 +435,12 @@ export function showEnd(s) {
     showNote(s, text, action);
   } else if (s.scope?.job != null) {
     const next = s.scopeInfo.jobs[s.scopeInfo.jobs.indexOf(s.scope.job) + 1];
-    showNote(s, 
-      t("ui.label.end.job_done", { job: s.scope.job }),
-      next === undefined ? { label: t("ui.label.go_data"), onClick: () => showEndOnClick2(s) } : { label: t("ui.label.end.next_job", { job: next }), onClick: () => goToJob(s, next) },
-    );
+    const action = next === undefined
+      ? { label: t("ui.label.go_data"), onClick: openData }
+      : { label: t("ui.label.end.next_job", { job: next }), onClick: () => goToJob(s, next) };
+    showNote(s, t("ui.label.end.job_done", { job: s.scope.job }), action);
   } else {
-    showNote(s, t("ui.label.end.done"), { label: t("ui.label.go_data"), onClick: () => showEndOnClick3(s) });
+    showNote(s, t("ui.label.end.done"), { label: t("ui.label.go_data"), onClick: openData });
   }
   s.endNote = true;
 }
@@ -467,18 +467,9 @@ function endOfUnlabeled(s) {
 }
 
 /**
- * The `onClick` callback of `showEnd`.
- * @param {Object} s - the state of the screen.
+ * Open the Data page of the project (the end of the list offers it).
  */
-function showEndOnClick2(s) {
-  window.location.hash = sectionHref("data");
-}
-
-/**
- * The `onClick` callback of `showEnd`.
- * @param {Object} s - the state of the screen.
- */
-function showEndOnClick3(s) {
+function openData() {
   window.location.hash = sectionHref("data");
 }
 
