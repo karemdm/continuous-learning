@@ -1,11 +1,13 @@
 """Checks of static/js/main.js: the router and the views it shows."""
 
+import json
 import re
 from pathlib import Path
 
 import pytest
-from tests.continuous_learning.web.page_helpers import read_label_screen, read_static
+from tests.continuous_learning.web.dom_stub import dom_run, js_url, page_script
 
+from continuous_learning.core.errors import texts
 from continuous_learning.web.pages import STATIC_DIR
 
 
@@ -18,81 +20,170 @@ def test_static_files_have_the_type_a_browser_needs(client, path, kind):
     assert client.get(path).headers["content-type"].startswith(kind)
 
 
-def test_the_data_area_is_drawn_from_its_own_template_and_stylesheet(client):
-    router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
-    assert 'data: "view-data"' in router and "showData(" in router
+# The application booted on an address (``boot(hash, routes)``), with the English texts and a project "Cats".
+BOOT = r"""
+const CATS = { id: "p0001", name: "Cats", type: "classification", types: ["classification"], classes: [] };
+const errors = [];
+process.on("unhandledRejection", (e) => errors.push(String(e?.stack ?? e).slice(0, 300)));
+const MISSING = { status: 404, json: { code: "not_found" } };
+let held = [];  // the answers kept back until the test releases them; then they come at once
+const hold = (answer = MISSING) => () => (held === null
+  ? answer : new Promise((done) => held.push(() => done(answer))));
+const release = () => { held.forEach((done) => done()); held = null; };
+const settle = async () => { for (let k = 0; k < 20; k++) await tick(); };
+const boot = async (hash, routes = {}) => {
+  buildPage();
+  localStorage.setItem("cl.lang", "en");
+  location.at = hash;
+  mockApi({ "/api/i18n/*": TEXTS, "/api/projects/p0001": CATS, ...routes });
+  const main = await load();
+  await settle();
+  return main;
+};
+const view = () => document.querySelector("#view > .view-page");
+const ids = (node) => node.querySelectorAll("[id]").map((n) => n.id);
+"""
+
+
+def main_run(script):
+    """Boot ``main.js`` on the page of the browser and run a script after it."""
+    head = f"const TEXTS = {json.dumps(texts('en'))};\nconst HOTKEYS = {js_url('shell', 'hotkeys.js')};\n"
+    return dom_run(("main.js",), head + page_script() + BOOT + script, late=True)
+
+
+def test_the_data_stylesheet_is_in_the_page(client):
     assert "/static/css/data.css" in client.get("/").text
 
 
-def test_the_label_area_is_drawn_from_its_own_template(client):
-    router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
-    assert 'label: "view-label"' in router and "showLabel(" in router
-    assert "view-soon" not in client.get("/").text  # every section has its own screen
-
-
-def test_label_opens_on_a_job_from_the_address_and_scopes_the_queue_and_the_progress():
-    router = read_static("js", "main.js")
-    assert "showLabel(page, () => renderRoute(false), route.scope)" in router
-    assert "#/p/<id>/<section>" in read_static("js", "shell", "routes.js")
-    screen = read_label_screen()
-    assert "scope: s.queueScope" in screen and "readSummary(" in screen and "ui.label.end.job_done" in screen
-    scope = read_static("js", "components", "label", "label-scope.js")
-    assert (
-        "ui.label.scope.finish" in scope
-        and "ui.label.scope.previous" in scope
-        and "ui.label.scope.next" in scope
+@pytest.mark.parametrize(
+    ("section", "template"),
+    [
+        ("overview", "view-project"),
+        ("data", "view-data"),
+        ("label", "view-label"),
+        ("models", "view-models"),
+        ("evaluate", "view-evaluate"),
+        ("settings", "view-project"),
+    ],
+)
+def test_each_section_of_a_project_is_drawn_from_its_own_template(section, template):
+    drawn, expected, area, errors = main_run(
+        f"""
+        await boot("#/p/p0001/{section}");
+        const first = (node) => node.querySelectorAll("[id]").slice(0, 3).map((n) => n.id);
+        const source = document.getElementById("{template}").content;
+        return [first(view()), first(source), document.body.dataset.area, errors];
+        """
     )
+    assert drawn == expected and drawn
+    assert area == section
+    assert errors == []
+
+
+def test_label_opens_on_a_job_from_the_address():
+    asked = main_run(
+        """
+        await boot("#/p/p0001/label/1/2");
+        return calls.map((call) => call.url).filter((url) => url.includes("/tasks/1"));
+        """
+    )
+    assert asked and asked[0].startswith("/api/projects/p0001/tasks/1?")
 
 
 def test_the_title_is_the_new_section_and_the_page_shows_a_placeholder_while_the_project_is_read():
-    main = read_static("js", "main.js")
-    assert "currentProject()?.id === route.projectId ? currentProject().name" in main
-    assert "startLoading(view, SECTION_SHAPES[route.section]" in main and "waiting?.();" in main
-    project = read_static("js", "pages", "project.js")
-    assert 'startLoading(root.querySelector("#project-loading"), "cards"' in project
-    assert "draw(s).finally(stopLoading);" in project
-    template = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
-    assert 'id="project-loading"' in template
+    reading, read, project_page = main_run(
+        """
+        await boot("#/p/p0001/evaluate", { "/api/projects/p0001": hold(CATS) });
+        const busy = () => document.getElementById("view").getAttribute("aria-busy");
+        const reading = [document.title, busy()];
+        release();
+        await settle();
+        const read = [document.title, busy()];
+        held = [];
+        calls.length = 0;
+        mockApi({ "/api/i18n/*": TEXTS, "/api/projects/p0001": CATS, "/api/projects/p0001/*": hold() });
+        location.hash = "#/p/p0001/overview";
+        await settle();
+        const loading = () => view().querySelector("#project-loading").getAttribute("aria-busy");
+        const during = loading();
+        release();
+        await settle();
+        return [reading, read, [during, loading()]];
+        """
+    )
+    assert reading == ["Evaluate · Continuous Learning", "true"]
+    assert read == ["Evaluate · Cats · Continuous Learning", None]
+    assert project_page == ["true", None]  # the Overview shows its own placeholder until its parts are read
 
 
-def test_the_evaluate_area_is_drawn_from_its_own_template_and_script(client):
-    page = client.get("/").text
-    assert '<template id="view-evaluate">' in page and 'id="evaluate-body"' in page
-    router = (STATIC_DIR / "js" / "main.js").read_text(encoding="utf-8")
-    assert 'evaluate: "view-evaluate"' in router and "showEvaluate(" in router
-
-
-def test_evaluate_is_drawn_again_when_the_language_changes():
+def test_evaluate_is_drawn_again_when_the_language_changes_and_data_is_not():
     """The router draws Evaluate again with the new language, as its script writes the body."""
-    router = read_static("js", "main.js")
-    language = router[router.index('"cl:language"') :]
-    assert '["overview", "settings", "models", "evaluate"].includes(route.section)' in language
+    evaluate, data = main_run(
+        """
+        const redrawn = async (hash) => {
+          location.hash = hash;
+          await settle();
+          const page = view();
+          document.dispatchEvent(new CustomEvent("cl:language"));
+          await settle();
+          return view() !== page;
+        };
+        await boot("#/projects");
+        return [await redrawn("#/p/p0001/evaluate"), await redrawn("#/p/p0001/data")];
+        """
+    )
+    assert evaluate is True and data is False
 
 
 def test_the_type_switcher_is_drawn_again_when_the_types_of_the_project_change():
-    main = read_static("js", "main.js")
-    assert 'document.addEventListener("cl:types", (event) => drawTypeSwitcher(event.detail.projectId' in main
+    read_again = main_run(
+        """
+        await boot("#/p/p0001/evaluate");
+        const types = () => calls.filter((call) => call.url === "/api/projects/p0001/types").length;
+        const before = types();
+        document.dispatchEvent(new CustomEvent("cl:types", { detail: { projectId: "p0001" } }));
+        await settle();
+        return types() - before;
+        """
+    )
+    assert read_again == 1
 
 
 def test_an_unreachable_app_is_not_shown_as_a_missing_project():
     # any failure to read the project said "Project not found", with no way to try again
-    main = read_static("js", "main.js")
-    assert 'kind: failure === null ? "not-found" : "offline"' in main
-    assert 'offline: "view-offline"' in main
-    assert 'page.querySelectorAll("[data-retry]")' in main
-    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
-    offline = page[page.index('<template id="view-offline">') :]
-    offline = offline[: offline.index("</template>")]
-    assert 'data-i18n="ui.offline.title"' in offline and "data-retry" in offline
-    for name in ("data", "label", "models", "evaluate"):
-        section = page[page.index(f'id="{name}-error-text"') :]
-        assert "data-retry" in section[: section.index("</section>")]
+    offline, retried, missing, sections = main_run(
+        """
+        let reachable = false;
+        await boot("#/p/p0001/evaluate", { "/api/projects/p0001": () => {
+          if (!reachable) throw new TypeError("Failed to fetch");
+          return CATS;
+        } });
+        const offline = [ids(view()), document.title];
+        reachable = true;
+        view().querySelector("[data-retry]").click();
+        await settle();
+        const retried = ids(view()).slice(0, 2);
+        location.hash = "#/p/p0002/evaluate";
+        await settle();
+        const retry = (name) => document.getElementById(`view-${name}`).content
+          .querySelector(`#${name}-error-text`).closest("section").querySelectorAll("[data-retry]").length;
+        return [offline, retried, ids(view()), ["data", "label", "models", "evaluate"].map(retry)];
+        """
+    )
+    assert offline == [["offline-text"], "Could not open the project · Continuous Learning"]
+    assert retried == ["evaluate-loading", "evaluate-error"]
+    assert missing == ["notfound-text", "notfound-trash"]
+    assert all(sections)  # each section offers to try again when it could not be read
 
 
 def test_the_palette_offers_activity_new_project_import_and_learn_and_suggest():
-    script = read_static("js", "main.js")
-    for command in ("go.activity", "go.trash", "project.new", "project.import", "project.learn"):
-        assert f'["{command}"' in script
+    commands = main_run(
+        """
+        await boot("#/p/p0001/overview");  // import and learn are offered inside a project
+        return (await import(HOTKEYS)).listCommands().map((command) => command.id);
+        """
+    )
+    assert {"go.activity", "go.trash", "project.new", "project.import", "project.learn"} <= set(commands)
 
 
 STATIC_IMPORT = re.compile(r'^\s*(?:import|export)\s[^;]*?from\s+"(\.[^"]+)"|^\s*import\s+"(\.[^"]+)"', re.M)
@@ -125,6 +216,3 @@ def test_the_first_screen_loads_the_shell_and_the_projects_page_only():
     pages = {path.name for path in graph if path.parent == js / "pages"}
     assert pages == {"projects.js"}
     assert len(graph) < 100
-    router = read_static("js", "main.js")
-    for name in ("project", "data", "label", "models", "evaluate", "activity"):
-        assert f'import("./pages/{name}.js")' in router
