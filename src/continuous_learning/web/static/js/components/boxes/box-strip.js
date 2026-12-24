@@ -73,12 +73,15 @@ function newBoxClass(s, current) {
 
 /**
  * Write the line that tells the keys of the image to a screen reader: the keys of the suggestion while one is
- * selected (A or Enter accept, E correct, X reject), the keys of drawing the rest of the time.
+ * selected (A or Enter accept, E correct, X reject), the keys of the pen with the brush or the eraser, the keys of
+ * drawing the rest of the time.
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function paintCanvasKeys(s) {
   if (s.canvasKeys) {
-    s.canvasKeys.textContent = s.say(s.review?.active() === true ? "ui.boxes.review_keys" : "ui.boxes.canvas_keys");
+    const penning = s.shaped && s.editor?.brush.active();
+    const key = s.review?.active() === true ? "ui.boxes.review_keys" : penning ? "ui.shapes.pen_keys" : "ui.boxes.canvas_keys";
+    s.canvasKeys.textContent = s.say(key);
   }
 }
 

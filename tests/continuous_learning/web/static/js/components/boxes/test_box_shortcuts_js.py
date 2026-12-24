@@ -52,6 +52,7 @@ HINT_KEYS = (
     "ui.boxes.selected_many_keys",
     "ui.boxes.canvas_keys",
     "ui.shapes.canvas_keys",
+    "ui.shapes.pen_keys",
     "ui.boxes.review_keys",
     "ui.boxreview.editing",
     "ui.maskreview.editing",
