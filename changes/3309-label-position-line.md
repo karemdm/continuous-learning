@@ -1,0 +1,1 @@
+- Label: the line with the image position and size is no longer cut on a wide screen.
