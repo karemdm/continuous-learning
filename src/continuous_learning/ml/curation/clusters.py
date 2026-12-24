@@ -44,8 +44,10 @@ def kmeans_start(x: np.ndarray, k: int, rng: np.random.Generator) -> tuple[np.nd
         distances of the points to their centre).
     """
     centres = [x[rng.integers(len(x))]]
+    nearest = np.full(len(x), np.inf)
     for _ in range(1, k):
-        nearest = np.maximum(squared_distances(x, np.array(centres)).min(axis=1), 0.0)
+        # the distance to the nearest centre so far: only the newest centre can bring it down
+        nearest = np.minimum(nearest, np.maximum(squared_distances(x, centres[-1][None, :])[:, 0], 0.0))
         total = nearest.sum()
         index = rng.choice(len(x), p=nearest / total) if total > 0 else rng.integers(len(x))
         centres.append(x[index])
