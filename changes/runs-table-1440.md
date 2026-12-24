@@ -1,1 +1,1 @@
-- The runs table in Models shows all its columns at 1440 px wide; the run card sits beside it from 1680 px.
+- The runs table in Models shows all its columns on a wide screen, with the run card beside it on a wider one.

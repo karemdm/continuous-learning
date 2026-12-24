@@ -1,1 +1,0 @@
-- Evaluate for segmentation folds the note on how the intervals are made under More, as detection does.

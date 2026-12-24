@@ -1,1 +1,0 @@
-- Internal: the tests of the reserve dialog, the loading shape and the help button run the code instead of reading its text.

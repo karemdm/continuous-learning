@@ -65,6 +65,23 @@ def fragment_files(folder: Path) -> list[Path]:
     return sorted(files, key=sort_key)
 
 
+def read_entries(folder: Path) -> list[str]:
+    """Read every fragment and put the user-facing entries before the internal ones.
+
+    Args:
+        folder: the ``changes`` folder.
+
+    Returns:
+        The entries in release order: those not starting with ``- Internal:`` or ``- CI:`` first, then the
+        ``- Internal:`` ones, then the ``- CI:`` ones, each group keeping the fragment order.
+
+    Raises:
+        ChangelogError: when a fragment is empty or does not start with ``- ``.
+    """
+    entries = [read_entry(path) for path in fragment_files(folder)]
+    return sorted(entries, key=lambda entry: (entry.startswith("- CI:"), entry.startswith("- Internal:")))
+
+
 def read_entry(path: Path) -> str:
     """Read and validate one fragment.
 
@@ -135,7 +152,7 @@ def release(root: Path, version: str, day: str) -> int:
     if not DATE.fullmatch(day):
         raise ChangelogError(f"the date must look like YYYY-MM-DD, not '{day}'")
     files = fragment_files(root / FRAGMENTS)
-    entries = [read_entry(path) for path in files]
+    entries = read_entries(root / FRAGMENTS)
     path = root / CHANGELOG
     path.write_text(release_text(path.read_text(encoding="utf-8"), version, day, entries), encoding="utf-8")
     for fragment in files:
@@ -230,7 +247,7 @@ def run(args: argparse.Namespace, root: Path) -> str:
         return f"Released {count} entries as {args.version} - {day}."
     if args.command == "notes":
         return release_notes(section((root / CHANGELOG).read_text(encoding="utf-8"), args.version))
-    entries = [read_entry(path) for path in fragment_files(root / FRAGMENTS)]
+    entries = read_entries(root / FRAGMENTS)
     if args.command == "check":
         return f"{len(entries)} fragments are valid."
     return "\n".join(entries) if entries else "No entries to release."

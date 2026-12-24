@@ -1,1 +1,1 @@
-- The command line no longer says nothing answers on the port when the app is only busy, for example while it imports a big dataset.
+- The command line waits for an app that is still starting or busy, for example importing a big dataset, instead of saying nothing answers on the port.

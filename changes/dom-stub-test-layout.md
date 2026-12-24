@@ -1,1 +1,0 @@
-- Internal: the direct tests of the DOM stub are removed; the tests that use its clock and templates cover it, and test files mirror app modules only.

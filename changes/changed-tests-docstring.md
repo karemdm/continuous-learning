@@ -1,1 +1,0 @@
-- Internal: the docstring of the changed-tests helper no longer names a pre-commit hook that does not exist.

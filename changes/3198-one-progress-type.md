@@ -1,1 +1,0 @@
-- Internal: The progress and cancel callback types of a job are defined once in core.

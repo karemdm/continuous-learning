@@ -1,0 +1,1 @@
+- Internal: tests of the Label, Data, Projects, Models, Evaluate and settings screens, the router, dialogs, sidebar and geometry checks now run the code on the rendered page, with a fake clock for timers, instead of reading the source; the DOM stub is covered by those tests.

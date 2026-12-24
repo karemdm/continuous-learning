@@ -1,1 +1,1 @@
-- Models opens faster in a project with many versions of many images.
+- Models opens faster in a project with many versions, and its cards read each version folder once.

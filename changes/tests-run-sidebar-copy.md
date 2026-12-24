@@ -1,1 +1,0 @@
-- Internal: the tests of the sidebar, the copy of boxes and the geometry checks run the code instead of reading its text.

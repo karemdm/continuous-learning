@@ -1,1 +1,0 @@
-- Image lists of very large projects answer faster: the task of each image and the label revisions are kept between pages.

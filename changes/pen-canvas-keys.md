@@ -1,1 +1,0 @@
-- With the brush or the eraser, a screen reader hears the keys of the pen for the image.

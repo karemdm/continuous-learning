@@ -1,1 +1,0 @@
-- Internal: the tests of the interface can build the whole page and run one screen with answers given by address; the Label screen tests run the screen instead of reading its source.

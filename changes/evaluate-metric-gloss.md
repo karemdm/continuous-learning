@@ -1,1 +1,0 @@
-- The Evaluate screens of boxes, masks and regions explain mAP50, IoU, Dice and recall in one short line.
