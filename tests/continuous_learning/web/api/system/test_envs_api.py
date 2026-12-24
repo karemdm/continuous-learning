@@ -119,6 +119,15 @@ def test_the_managed_environment_lists_the_extras_of_its_state(client):
     assert str(root) not in str(body)
 
 
+def test_the_managed_environment_names_the_extras_a_canceled_rebuild_left_out(client):
+    root = client.app.state.workspace.root
+    python = fake_venv(env_dir(root))
+    write_state(env_dir(root), EnvState((), "cpu", ("ml",)))
+    client.app.state.devices = Devices(python, {})
+    body = client.get("/api/envs").json()["ml"]
+    assert (body["extras"], body["pending"]) == ([], ["ml"])
+
+
 def test_the_managed_environment_also_lists_what_came_with_another_extra_and_keeps_it_from_removal(client):
     root = client.app.state.workspace.root
     python = fake_venv(env_dir(root))
