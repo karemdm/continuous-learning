@@ -158,6 +158,31 @@ def test_the_name_of_a_run_opens_its_card():
 
 
 @needs_node
+def test_a_card_is_named_by_the_number_of_its_run_and_says_a_restart_by_the_state_of_the_run():
+    """The card shows no job id; the restart note promises a version only while the run goes on."""
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const note = async (state) => {
+          const element = await tab([run("j7", { seq: 4, state, resumed: 1 })]);
+          return [element.querySelector(".run-card").getAttribute("aria-label"),
+            element.querySelector(".run-card .run-restarted").textContent];
+        };
+        const plain = await tab([run("j8", { seq: 5 })]);
+        return [await note("running"), await note("done"), plain.querySelectorAll(".run-restarted").length,
+          plain.textContent.includes("j8")];
+        """,
+    )
+    assert shown == [
+        ["ui.models.runs.name", "ui.models.run.restarted"],
+        ["ui.models.runs.name", "ui.models.run.restarted_ended"],
+        0,
+        False,
+    ]
+
+
+@needs_node
 def test_a_run_names_its_network_by_its_label_and_a_manual_run_is_not_called_manual():
     shown = dom_run(
         MODULE,

@@ -26,6 +26,19 @@ def test_the_new_project_dialog_offers_every_type_unticked():
 
 
 @needs_node
+def test_every_type_box_of_the_new_project_dialog_is_named_by_its_title():
+    named = dom_run(
+        MODULE,
+        PROJECT_DIALOGS_STUB
+        + """
+        const { dialog, boxes } = await openNew();
+        return boxes.map((box) => dialog.querySelector(`#${box.getAttribute("aria-labelledby")}`) !== null);
+        """,
+    )
+    assert named == [True, True, True]
+
+
+@needs_node
 def test_the_new_project_dialog_opens_at_once_with_the_name_focused_and_refuses_a_taken_name():
     shown = dom_run(
         MODULE,
