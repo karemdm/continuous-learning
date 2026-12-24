@@ -479,3 +479,9 @@ def test_the_status_of_the_sam_bar_takes_two_lines_instead_of_a_few_letters():
     shapes = read_static("css", "label-shapes.css")
     rule = next(line for line in shapes.splitlines() if line.startswith(".sam-strip {"))
     assert "-webkit-line-clamp: 2" in rule and "white-space: nowrap" not in rule
+
+
+def test_the_position_line_keeps_its_whole_width_on_a_wide_row_and_shrinks_on_a_phone():
+    css = read_static("css", "label.css")
+    assert ".label-meta { flex: none; min-inline-size: 0;" in css
+    assert ".label-meta { flex: 0 1 auto;" in read_static("css", "label-responsive.css")
