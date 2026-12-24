@@ -1,9 +1,10 @@
 """A small DOM in plain JavaScript, so a module of the interface that builds nodes runs in Node.
 
-``dom_run`` runs a script as ``node_run`` does, with ``document``, ``localStorage``, ``matchMedia`` and
-``requestAnimationFrame`` defined first. The elements keep their tag, classes, attributes, data, style,
-children, text and listeners; ``querySelector`` understands tags, ``.class``, ``#id`` and ``[attr]`` or
-``[attr="value"]`` joined in one compound, and several compounds split by spaces or commas.
+``dom_run`` runs a script as ``node_run`` does, with ``document``, ``localStorage``, ``matchMedia``,
+``requestAnimationFrame`` and ``fakeClock()`` (timers that run only when the test advances them) defined
+first. The elements keep their tag, classes, attributes, data, style, children, text and listeners;
+``querySelector`` understands tags, ``.class``, ``#id`` and ``[attr]`` or ``[attr="value"]`` joined in one
+compound, and several compounds split by spaces or commas.
 """
 
 import json
@@ -259,13 +260,41 @@ Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
 globalThis.matchMedia = (query) => ({
   matches: false, media: query, addEventListener() {}, removeEventListener() {},
 });
-globalThis.requestAnimationFrame = (fn) => setTimeout(() => fn(Date.now()), 0);
-globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+const realSetTimeout = setTimeout;
+const realClearTimeout = clearTimeout;
+globalThis.requestAnimationFrame = (fn) => realSetTimeout(() => fn(Date.now()), 0);
+globalThis.cancelAnimationFrame = (id) => realClearTimeout(id);
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 globalThis.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
 globalThis.innerWidth = 1280;
 globalThis.innerHeight = 800;
-globalThis.tick = () => new Promise((done) => setTimeout(done, 0));
+globalThis.tick = () => new Promise((done) => realSetTimeout(done, 0));
+globalThis.fakeClock = () => {  // timers that run only when the test moves the clock: no real waiting
+  const timers = new Map();
+  let now = 0;
+  let last = 0;
+  globalThis.setTimeout = (fn, ms = 0, ...args) => {
+    last += 1;
+    timers.set(last, { at: now + ms, fn, args });
+    return last;
+  };
+  globalThis.clearTimeout = (id) => timers.delete(id);
+  const nextDue = (end) => [...timers].filter(([, timer]) => timer.at <= end)
+    .sort(([a, x], [b, y]) => x.at - y.at || a - b)[0];
+  return {
+    pending: () => timers.size,
+    advance: async (ms) => {
+      const end = now + ms;
+      for (let due = nextDue(end); due; due = nextDue(end)) {
+        now = due[1].at;
+        timers.delete(due[0]);
+        due[1].fn(...due[1].args);
+        await tick();
+      }
+      now = end;
+    },
+  };
+};
 globalThis.liveSignal = () => new AbortController().signal;  // a real signal that is not aborted
 globalThis.jobOut = (over = {}) => ({  // a job as GET /api/jobs/{id} answers: every field of JobOut
   id: "j0001", kind: "sam_encode", lane: "light", project: "p0001", state: "queued",
