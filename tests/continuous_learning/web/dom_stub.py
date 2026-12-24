@@ -6,7 +6,13 @@ children, text and listeners; ``querySelector`` understands tags, ``.class``, ``
 ``[attr="value"]`` joined in one compound, and several compounds split by spaces or commas.
 """
 
+import json
+import re
+from html.parser import HTMLParser
+
 from tests.continuous_learning.web.page_helpers import node_run
+
+from continuous_learning.web.pages import STATIC_DIR
 
 DOM_STUB = r"""
 const camel = (name) => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
@@ -283,3 +289,57 @@ def dom_run(module: tuple[str, ...], script: str) -> object:
         The value the script returned.
     """
     return node_run(module, DOM_STUB + script)
+
+
+VOID = {"input", "br", "img", "hr", "meta", "link", "source"}
+
+
+class TemplateTree(HTMLParser):
+    """The elements of a piece of HTML as ``[tag, attributes, children]`` (text is left out)."""
+
+    def __init__(self):
+        super().__init__()
+        self.root: list = ["div", {}, []]
+        self.open = [self.root]
+
+    def handle_starttag(self, tag, attrs):
+        node = [tag, {name: value or "" for name, value in attrs}, []]
+        self.open[-1][2].append(node)
+        if tag not in VOID:
+            self.open.append(node)
+
+    def handle_startendtag(self, tag, attrs):
+        self.open[-1][2].append([tag, {name: value or "" for name, value in attrs}, []])
+
+    def handle_endtag(self, tag):
+        if tag not in VOID and len(self.open) > 1:
+            self.open.pop()
+
+
+def template_script(template_id: str) -> str:
+    """JavaScript that defines ``fromTemplate()``: a fresh element holding the nodes of a page template.
+
+    The markup is the one of ``<template id=...>`` in ``index.html``, so a page that is tested finds the same
+    ids, attributes and nesting as in the browser (texts are not filled in).
+
+    Args:
+        template_id: the ``id`` of the template.
+
+    Returns:
+        The script to put before the body of ``dom_run``.
+    """
+    html = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    found = re.search(rf'<template id="{re.escape(template_id)}">(.*?)</template>', html, re.S)
+    assert found is not None, template_id
+    parser = TemplateTree()
+    parser.feed(found.group(1))
+    return (
+        f"const TREE = {json.dumps(parser.root)};\n"
+        "const build = ([tag, attributes, kids]) => {\n"
+        "  const node = document.createElement(tag);\n"
+        "  Object.entries(attributes).forEach(([name, value]) => node.setAttribute(name, value));\n"
+        "  kids.forEach((kid) => node.append(build(kid)));\n"
+        "  return node;\n"
+        "};\n"
+        "const fromTemplate = () => build(TREE);\n"
+    )
