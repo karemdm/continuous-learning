@@ -4469,7 +4469,7 @@
   "ui.evaluate.mask.few": "Few masks",
   "ui.evaluate.mask.few_tip": "With few masks this number tends to read a little high. Trust the range more than the single number.",
   "ui.evaluate.mask.incomplete": "The mask mAP50 can read low: the reference may not list real objects.",
-  "ui.evaluate.mask.gloss": "Mask mAP50: the same for masks; a mask is right when its overlap with a reference mask is at least half of the area they cover together. mAP50-95 asks for a tighter fit. Recall: the share of reference masks found. Precision: the share of drawn masks that are right.",
+  "ui.evaluate.mask.gloss": "Mask mAP50: how well the masks drawn match the reference masks, from 0 to 1; a mask is right when its overlap with a reference mask is at least half of the area they cover together. mAP50-95 asks for a tighter fit. Recall: the share of reference masks found. Precision: the share of drawn masks that are right.",
   "ui.evaluate.mask.source_sample": "{used} of {total} {total:image|images} kept to measure",
   "ui.evaluate.mask.without_answer.one": "{count} image without an answer from the model",
   "ui.evaluate.mask.without_answer.other": "{count} images without an answer from the model",

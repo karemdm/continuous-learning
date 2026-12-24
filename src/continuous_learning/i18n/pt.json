@@ -4469,7 +4469,7 @@
   "ui.evaluate.mask.few": "Poucas máscaras",
   "ui.evaluate.mask.few_tip": "Com poucas máscaras, este número tende a sair um pouco alto. Confie mais na faixa do que no número isolado.",
   "ui.evaluate.mask.incomplete": "O mAP50 de máscaras pode sair baixo: a referência pode não listar objetos reais.",
-  "ui.evaluate.mask.gloss": "Mask mAP50: o mesmo para máscaras; uma máscara está certa quando a sobreposição com uma máscara de referência é de ao menos metade da área que as duas cobrem juntas. O mAP50-95 exige um ajuste mais justo. Recall: a parte das máscaras de referência encontradas. Precision: a parte das máscaras desenhadas que estão certas.",
+  "ui.evaluate.mask.gloss": "mAP50 de máscaras: quão bem as máscaras desenhadas coincidem com as de referência, de 0 a 1; uma máscara está certa quando a sobreposição com uma máscara de referência é de ao menos metade da área que as duas cobrem juntas. O mAP50-95 exige um ajuste mais justo. Recall: a parte das máscaras de referência encontradas. Precision: a parte das máscaras desenhadas que estão certas.",
   "ui.evaluate.mask.source_sample": "{used} de {total} {total:imagem reservada|imagens reservadas} para medir",
   "ui.evaluate.mask.without_answer.one": "{count} imagem sem resposta do modelo",
   "ui.evaluate.mask.without_answer.other": "{count} imagens sem resposta do modelo",
