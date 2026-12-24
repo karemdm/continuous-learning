@@ -1,8 +1,11 @@
 import argparse
 import json
+from contextlib import nullcontext
+from unittest.mock import MagicMock
 
 import pytest
 
+from continuous_learning.cli_api import runner
 from continuous_learning.cli_api.runner import (
     add_device_option,
     add_no_wait_option,
@@ -15,6 +18,7 @@ from continuous_learning.cli_api.runner import (
 )
 from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.core.config import ENV_HOME, ENV_PORT
+from continuous_learning.core.errors_projects import WorkspaceInUse
 from continuous_learning.core.workspace import Workspace
 
 
@@ -84,12 +88,25 @@ def test_run_command_prints_the_formatted_result_and_returns_0(tmp_path, monkeyp
 def test_a_port_where_nothing_answers_says_so_when_the_workspace_is_held(tmp_path, monkeypatch, capsys):
     home = tmp_path / "home"
     monkeypatch.setenv(ENV_HOME, str(home))
+    monkeypatch.setattr(runner, "wait_for_server", lambda settings: False)
     args = argparse.Namespace(json=True, port=18393)
     with Workspace.open(home):  # another instance holds the workspace, and nothing listens on the port
         assert run_command(args, lambda transport, options: {}, str) == 1
     error = json.loads(capsys.readouterr().err)["error"]
     assert error["code"] == "server_not_listening" and error["params"]["port"] == 18393
     assert "18393" in error["detail"] and "--port" in error["detail"]
+
+
+def test_a_server_that_is_still_starting_is_waited_for_and_then_asked(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv(ENV_HOME, str(tmp_path / "home"))
+    waited = MagicMock(return_value=True)
+    monkeypatch.setattr(runner, "wait_for_server", waited)
+    monkeypatch.setattr(
+        runner, "connect", MagicMock(side_effect=[WorkspaceInUse(tmp_path, 1, "host"), nullcontext("api")])
+    )
+    args = argparse.Namespace(json=False, port=18394)
+    assert run_command(args, lambda transport, options: {"api": transport}, lambda result: result["api"]) == 0
+    assert capsys.readouterr().out.strip() == "api" and waited.call_count == 1
 
 
 def test_a_download_to_agree_names_the_flag_that_agrees(capsys):

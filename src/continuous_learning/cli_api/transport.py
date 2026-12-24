@@ -12,6 +12,7 @@ every request and answer of the command, and could not reach the loopback addres
 import asyncio
 import importlib
 import json
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator, MutableMapping
@@ -30,6 +31,8 @@ if TYPE_CHECKING:
 
 PROBE_SECONDS = 5.0  # no server refuses at once; only one busy with an import answers late
 CALL_SECONDS = 600.0  # a route that works (an import) may take a while
+START_SECONDS = 30.0  # a server that holds the workspace and does not listen yet is still starting
+POLL_SECONDS = 0.5
 HEALTH = "/api/health"
 # Opens the URLs of the local server, ignoring the proxies of the environment
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -266,6 +269,27 @@ def health_of(settings: Settings) -> JsonObject | None:
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) and data.get("status") == "ok" else None
+
+
+def wait_for_server(settings: Settings, seconds: float = START_SECONDS) -> bool:
+    """Wait for the server that holds the workspace to start listening on the port.
+
+    The server opens the workspace (and takes its lock) before it listens, so for a few seconds the lock is
+    held while nothing answers.
+
+    Args:
+        settings: the host and the port.
+        seconds: how long to wait at most.
+
+    Returns:
+        True as soon as the server answers, False if it does not within ``seconds``.
+    """
+    deadline = time.monotonic() + seconds
+    while health_of(settings) is None:
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(POLL_SECONDS)
+    return True
 
 
 def build_app(settings: Settings, *, warm_probe: bool = False) -> "FastAPI":

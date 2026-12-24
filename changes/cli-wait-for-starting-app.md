@@ -1,0 +1,1 @@
+- The command line waits for the app that is still starting instead of saying nothing answers on the port, and the message now says it may be starting.
