@@ -29,7 +29,7 @@ const DOUBLE_TAP_PX = 40;
 const SHARP_MS = 160;
 const SVG_NS = "http://www.w3.org/2000/svg";
 /** The layers of the stack, bottom to top. */
-export const LAYERS = ["image", "labels", "suggestions", "errors", "heatmap", "handles"];
+const LAYERS = ["image", "labels", "suggestions", "errors", "heatmap", "handles"];
 
 let counter = 0;
 

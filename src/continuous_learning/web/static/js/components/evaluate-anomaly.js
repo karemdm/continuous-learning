@@ -11,7 +11,7 @@ import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 
 /** Below this share of defect images found at the threshold, the version is said to miss most defects. */
-export const MISSES_MOST = 0.5;
+const MISSES_MOST = 0.5;
 
 /**
  * Write a share with its interval.

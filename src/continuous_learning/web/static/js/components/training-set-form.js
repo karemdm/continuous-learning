@@ -31,9 +31,9 @@ export function exportFolderKey(projectId) {
 const FORMAT_KEY = "training_set_format";
 const OUTPUT_KEY = "training_set_output";
 /** The formats of a training set of boxes; the first is the default. */
-export const BOX_SET_FORMATS = ["coco", "yolo"];
+const BOX_SET_FORMATS = ["coco", "yolo"];
 /** The outputs of a training set of polygons and masks (always mask PNG); the first is the default. */
-export const SHAPE_SET_OUTPUTS = ["semantic", "instance"];
+const SHAPE_SET_OUTPUTS = ["semantic", "instance"];
 const FORMAT_TEXT = { coco: "ui.trainset.format.coco", yolo: "ui.trainset.format.yolo" };
 const OUTPUT_TEXT = { semantic: "ui.export.output.semantic", instance: "ui.export.output.instance" };
 

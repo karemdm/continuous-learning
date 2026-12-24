@@ -214,7 +214,7 @@ export function clearMarks(s, reload = true) {
  * @param {Object} s - the state of the page.
  * @param {{kind: string, ids: string[], note?: string}} change - what changed.
  */
-export function onFlagChange(s, change) {
+function onFlagChange(s, change) {
   const { grid } = s;
   const loaded = grid.loadedImages();
   for (const image of applyFlagChange(loaded, change)) {

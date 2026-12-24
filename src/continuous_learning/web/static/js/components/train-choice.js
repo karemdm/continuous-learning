@@ -108,7 +108,7 @@ function usableChoice(families, type, choice) {
  * @returns {{family: Object, chosen: boolean, usable: boolean}|null} the family, whether it was chosen in Train and
  *   whether it can learn now; null when the catalogue recommends no family for the type.
  */
-export function learnFamily(families, type, choice) {
+function learnFamily(families, type, choice) {
   const chosen = usableChoice(families, type, choice);
   if (chosen) {
     return { family: chosen, chosen: true, usable: true };

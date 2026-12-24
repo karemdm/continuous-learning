@@ -12,7 +12,7 @@ import { icon } from "../shell/icons.js";
 import { projectHref } from "../shell/routes.js";
 
 /** The error code the API answers when the annotation type has no models yet. */
-export const TYPE_NOT_AVAILABLE = "type_not_available";
+const TYPE_NOT_AVAILABLE = "type_not_available";
 
 /** The title of each page that can show the empty state. */
 const TITLE = { models: "ui.type_soon.title.models", evaluate: "ui.type_soon.title.evaluate" };

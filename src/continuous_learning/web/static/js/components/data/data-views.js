@@ -21,9 +21,9 @@ import { showFilter } from "./data-review.js";
 import { FILTER_SEGMENTS, gridScope, routeWithSearch } from "./data-state.js";
 
 /** The query key of the view applied. */
-export const VIEW_KEY = "view";
+const VIEW_KEY = "view";
 /** The longest view name (the server says the same). */
-export const VIEW_NAME_MAX = 60;
+const VIEW_NAME_MAX = 60;
 const UNDO_MS = 8000;
 const PANEL_ID = "data-views-panel";
 

@@ -11,9 +11,9 @@ import { el } from "./dom.js";
 import { t } from "./i18n.js";
 
 /** The wait before the placeholder is drawn, in milliseconds. */
-export const SHOW_AFTER_MS = 150;
+const SHOW_AFTER_MS = 150;
 /** The wait before "Still loading" and the retry button are added, in milliseconds. */
-export const SLOW_AFTER_MS = 8000;
+const SLOW_AFTER_MS = 8000;
 
 /** The shapes the placeholder can take. */
 export const SHAPES = ["train", "rows", "tiles", "stage", "cards"];

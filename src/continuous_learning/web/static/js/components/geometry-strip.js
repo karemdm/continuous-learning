@@ -73,7 +73,7 @@ export function areaUnderLimit(area, limit) {
  * @param {Function} nameOf - gives "Bolt #3" for an object id.
  * @returns {Object<string, string>} the parameters.
  */
-export function issueParams(issue, nameOf) {
+function issueParams(issue, nameOf) {
   const values = issue.values ?? {};
   const params = { name: nameOf(issue.object_id) };
   if (issue.kind === "tiny") {
@@ -97,7 +97,7 @@ export function issueParams(issue, nameOf) {
  * @param {{object_id: string, values?: Object}} issue - the issue.
  * @returns {string[]} the object ids.
  */
-export function objectsOf(issue) {
+function objectsOf(issue) {
   const other = issue.values?.other;
   return typeof other === "string" && other !== "" ? [issue.object_id, other] : [issue.object_id];
 }

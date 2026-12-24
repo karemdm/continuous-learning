@@ -38,7 +38,7 @@ export function startsBrief(projectId, models, query) {
  * @param {string} size - the name of the size, or "".
  * @returns {string} for example "Detection by example (SAM 2.1 Hiera-T + DINOv2 ViT-S/14)".
  */
-export function networkName(name, size) {
+function networkName(name, size) {
   if (!size) {
     return name;
   }

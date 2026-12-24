@@ -96,7 +96,7 @@ export async function reopenScope(s, asked) {
  * @param {Array<{id: number}>} tasks - the tasks of the project.
  * @returns {Promise<boolean>} true when the task is there and, for a job, the job too.
  */
-export async function scopeExists(projectId, type, scope, tasks) {
+async function scopeExists(projectId, type, scope, tasks) {
   if (!tasks.some((task) => task.id === scope.task)) {
     return false;
   }

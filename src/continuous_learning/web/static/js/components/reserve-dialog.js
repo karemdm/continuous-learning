@@ -25,8 +25,8 @@ import { sendInPieces } from "./selected-images.js";
 const SHARES = [10, 20, 30, 40, 50];
 const DEFAULT_SHARE = 20;
 /** The bounds of a typed share, in percent (the server refuses the rest). */
-export const SHARE_MIN = 5;
-export const SHARE_MAX = 90;
+const SHARE_MIN = 5;
+const SHARE_MAX = 90;
 const OTHER = "other";
 const UNDO_MS = 12000;
 

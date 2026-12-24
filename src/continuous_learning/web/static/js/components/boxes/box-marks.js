@@ -182,7 +182,7 @@ function deleteEveryBox(s, image, count) {
  * @param {Object} s - the state of the screen (`createState`).
  * @param {string} imageId - the image.
  */
-export function undoOn(s, imageId) {
+function undoOn(s, imageId) {
   if (s.queue.current()?.id === imageId) {
     travel(s, true);
     return;
@@ -226,7 +226,7 @@ export function toggleAbsent(s, classId) {
  * Say once per project, under the image, what complete images and "not here" are for.
  * @param {Object} s - the state of the screen (`createState`).
  */
-export function showHelpOnce(s) {
+function showHelpOnce(s) {
   if (readSetting(s.helpKey) === "seen") {
     return;
   }

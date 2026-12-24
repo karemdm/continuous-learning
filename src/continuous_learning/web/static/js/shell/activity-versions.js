@@ -25,7 +25,7 @@ const EVENT_TEXTS = {
  * @param {{event: string, version: number|null, auto?: boolean}} event - the event of the API.
  * @returns {string} the text ("m3 made current"), or the event itself when it has no text.
  */
-export function eventText(event) {
+function eventText(event) {
   const key = EVENT_TEXTS[event.event === "made" && event.auto ? "made_auto" : event.event];
   return key ? t(key, { model: event.version ?? "–" }) : event.event;
 }

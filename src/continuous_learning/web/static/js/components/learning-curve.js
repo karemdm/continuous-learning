@@ -31,9 +31,9 @@ export const MULTI_CURVE = { title: "ui.evaluate.multi.curve_title", axis: "ui.e
 /** The texts of the curve of the anomaly type (the image AUROC against images per class). */
 export const ANOMALY_CURVE = { title: "ui.evaluate.curve.anomaly_title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.models.compare.auroc" };
 /** The texts of the curve of regions (mIoU against objects per class). */
-export const REGION_CURVE = { title: "ui.evaluate.curve.region_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.region.miou" };
+const REGION_CURVE = { title: "ui.evaluate.curve.region_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.region.miou" };
 /** The texts of the curve of masks (mask mAP50 against objects per class). */
-export const MASK_CURVE = { title: "ui.evaluate.curve.mask_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.mask.map" };
+const MASK_CURVE = { title: "ui.evaluate.curve.mask_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.mask.map" };
 /** The least distance, in pixels, between two version names on the chart so that they do not overlap. */
 const NAME_GAP = { x: 26, y: 12 };
 /** About how many whole numbers of examples the x axis labels. */
@@ -92,7 +92,7 @@ export function roundStep(wanted) {
  * @param {Array<{basis?: string}>} points - the points of one family, from left to right.
  * @returns {Array<Array<Object>>} the runs, in order; a point without a `basis` joins its neighbours.
  */
-export function runsOf(points) {
+function runsOf(points) {
   const runs = [];
   for (const point of points) {
     const last = runs.at(-1);

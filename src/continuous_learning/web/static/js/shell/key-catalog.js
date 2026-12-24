@@ -45,7 +45,7 @@ const LETTERS = Array.from({ length: 26 }, (_, i) => `Key${String.fromCharCode(6
 const ARROWS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 
 /** Label: the keys the screens use that cannot be remapped. */
-export const LABEL_PAGE_KEYS = [
+const LABEL_PAGE_KEYS = [
   fixed("label.pick", "1–9", "ui.label.keys.pick", { codes: DIGITS }),
   fixed("label.recent", "Shift + 1–9", "ui.label.keys.recent", { codes: DIGITS, shift: true }),
   fixed("label.none", "Shift + 0", "ui.label.keys.none", { codes: ["Digit0", "Numpad0"], shift: true }),

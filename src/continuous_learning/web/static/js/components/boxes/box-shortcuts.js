@@ -254,7 +254,7 @@ export function brushKeys(s) {
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Object[]} the shortcuts.
  */
-export function fixKeys(s) {
+function fixKeys(s) {
   return [
     { ...keyMatch("box.brush", () => fixing(s)), description: () => t("ui.maskreview.keys.fix_brush"), handler: () => s.review.brush().setTool("brush") },
     { ...keyMatch("box.fix_eraser", () => fixing(s)), description: () => t("ui.maskreview.keys.fix_eraser"), handler: () => s.review.brush().setTool("eraser") },
@@ -284,7 +284,7 @@ export function polygonKeys(s) {
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Object[]} the shortcuts.
  */
-export function selectionKeys(s) {
+function selectionKeys(s) {
   return [
     { match: () => false, label: "Shift / Ctrl", description: () => s.say("ui.boxes.keys.pick_more"), handler: listedOnly },
     { match: () => false, label: "Shift", description: () => s.say("ui.boxes.keys.pick_area"), handler: listedOnly },
@@ -298,7 +298,7 @@ export function selectionKeys(s) {
  * @param {EventTarget} target - where the key was pressed.
  * @returns {boolean} true on the canvas or the page body.
  */
-export function onImage(s, target) {
+function onImage(s, target) {
   return target === document.body || s.canvas.element.contains(target);
 }
 
@@ -307,7 +307,7 @@ export function onImage(s, target) {
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {boolean} true while Correct is on and a suggestion is selected.
  */
-export function fixing(s) {
+function fixing(s) {
   return s.review.editing() && s.review.active();
 }
 
@@ -478,7 +478,7 @@ export function keyupHeld(s, event) {
  * Give back the shapes H hid when the window loses the focus with the key down.
  * @param {Object} s - the state of the screen (`createState`).
  */
-export function blurHeld(s) {
+function blurHeld(s) {
   if (s.hideKey !== null) {
     s.shapes.setAllHidden(s.hideKey.was);
     s.hideKey = null;
@@ -489,7 +489,7 @@ export function blurHeld(s) {
  * Stop the warm worker of click-to-segment (the view closes or the page goes away).
  * @param {Object} s - the state of the screen (`createState`).
  */
-export function closeSegment(s) {
+function closeSegment(s) {
   s.editor.sam.close();
 }
 

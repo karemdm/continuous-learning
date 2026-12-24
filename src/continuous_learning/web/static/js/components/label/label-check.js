@@ -69,7 +69,7 @@ export function checkFilter(which, classIds) {
  * @param {{classIds?: string[], flagged?: boolean}} filter - the filter.
  * @returns {string} `flagged`, `all`, `class:<id>` or `classes`.
  */
-export function whichOf(filter) {
+function whichOf(filter) {
   const ids = filter.classIds ?? [];
   if (filter.flagged) {
     return FLAGGED;

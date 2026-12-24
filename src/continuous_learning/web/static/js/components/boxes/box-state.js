@@ -8,7 +8,7 @@ import { SEGMENTS } from "../review/review-filter.js";
 import { wordsFor } from "../shapes/shape-words.js";
 import { saved } from "./box-marks.js";
 
-export const DEFAULT_TOOL = "box";  // a drag draws a box from the first image on: moving and selecting are the V tool
+const DEFAULT_TOOL = "box";  // a drag draws a box from the first image on: moving and selecting are the V tool
 export const QUEUE_KEY = "label_queue";
 /** The order of To label and Suggestions to review, remembered per project and type (as in classification). */
 export const ORDER_KEY = "label_order";

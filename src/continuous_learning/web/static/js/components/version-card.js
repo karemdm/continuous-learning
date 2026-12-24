@@ -103,7 +103,7 @@ function shapeN(measure) {
  * @param {Object} measure - the measure of the card.
  * @returns {HTMLElement} the tiles, or the sentence that says why there is no measure.
  */
-export function shapeMeasureTiles(measure) {
+function shapeMeasureTiles(measure) {
   const status = measureStatus(measure);
   if (status === "none") {
     return el("p", { class: "muted" }, noMeasureText(measure, "ui.models.measure.none"), " ", reserveLink());
@@ -149,7 +149,7 @@ function boxMeasureTiles(measure) {
  * @param {Object} card - a version card (`measure`, `baseline`).
  * @returns {HTMLElement} the tiles, followed by the sentence of the baseline when the card has one.
  */
-export function withBaseline(tiles, card) {
+function withBaseline(tiles, card) {
   const prior = card.baseline?.miou;
   if (!prior || measureStatus(card.measure ?? { status: "none" }) !== "measured") {
     return tiles;

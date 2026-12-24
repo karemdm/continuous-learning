@@ -9,7 +9,7 @@
  */
 
 /** The longest project or class name, in characters (the server's `NAME_MAX`). */
-export const NAME_MAX = 80;
+const NAME_MAX = 80;
 /** The longest project description, in characters (the server's `DESCRIPTION_MAX`). */
 export const DESCRIPTION_MAX = 500;
 

@@ -28,7 +28,7 @@ export function fingerprint(text) {
  * @param {{name: string, instructions: string}} project - the project.
  * @returns {{element: HTMLDialogElement, close: Function}} the dialog.
  */
-export function showInstructions(project) {
+function showInstructions(project) {
   return openDialog({
     title: t("ui.label.instructions.title", { name: project.name }),
     body: el("div", { class: "label-instructions prose", text: project.instructions }),

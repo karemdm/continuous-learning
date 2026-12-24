@@ -38,7 +38,7 @@ export function readPercent(typed, goal) {
  * @param {{defects_found: Object, normal_flagged: Object}} found - the shares at a threshold.
  * @returns {Object<string, string>} the parameters of the sentences.
  */
-export function catchParams(found) {
+function catchParams(found) {
   const defects = found.defects_found;
   const normal = found.normal_flagged;
   return { found: formatNumber(defects.hits), defects: formatNumber(defects.n), found_range: shareRange(defects), flagged: formatNumber(normal.hits), normal: formatNumber(normal.n), flagged_range: shareRange(normal) };
@@ -49,7 +49,7 @@ export function catchParams(found) {
  * @param {{goal: string, target: number}} goal - the goal and its share from 0 to 1.
  * @returns {string} for example "catch at least 90% of the defect images".
  */
-export function goalText(goal) {
+function goalText(goal) {
   return t(GOALS[goal.goal].goal, { percent: formatPercent(goal.target) });
 }
 
@@ -133,7 +133,7 @@ function drawChosen(s) {
  * @param {Object} found - `GET .../threshold`.
  * @returns {Array<HTMLElement>} what goes in the body.
  */
-export function drawThreshold(s, found) {
+function drawThreshold(s, found) {
   const used = s.card?.threshold_level ? el("p", { class: "muted", role: "note", text: usedText(s.card.number, s.card.threshold_level, found.floor) }) : null;
   if (found.status !== "measured") {
     const short = t("ui.threshold.not_enough", { floor: formatNumber(found.floor), abnormal: formatNumber(found.abnormal), normal: formatNumber(found.normal) });

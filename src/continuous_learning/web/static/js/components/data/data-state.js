@@ -18,7 +18,7 @@ export const SIZE_KEY = "thumb_size";
 export const SIZES = [6, 8, 12];  // small, medium and large thumbnails (rem)
 export const TAB_KEY = "data_tab";
 /** The tabs of Data, in order; the address names the open one with `?tab=` (none for Images). */
-export const DATA_TABS = ["images", "curation", "tasks"];
+const DATA_TABS = ["images", "curation", "tasks"];
 
 /**
  * Give the key the tab of Data (Tasks, Images or Curation) is remembered under: one per project, so a project never
@@ -87,10 +87,10 @@ export function landedKey(projectId) {
   return `${LANDED_KEY}_${projectId}`;
 }
 /** What the grid can be sorted by (`order_by` of the images list): date added, file name, image size, file size. */
-export const SORT_KEYS = ["added", "name", "pixels", "bytes"];
+const SORT_KEYS = ["added", "name", "pixels", "bytes"];
 
 /** The default order: date added, oldest first (the import order). */
-export const DEFAULT_ORDER = { key: "added", descending: false };
+const DEFAULT_ORDER = { key: "added", descending: false };
 
 /**
  * Read the order of the grid from the address (`?sort=name&dir=desc`).
@@ -143,8 +143,8 @@ export function routeWithSearch(hash, text) {
 }
 
 export const DISMISSED_KEY = "dismissed_import";
-export const LANDED_KEY = "landed_import";  // the last import whose images the page already opened on
-export const DISMISSED_EXPORT_KEY = "dismissed_export";
+const LANDED_KEY = "landed_import";  // the last import whose images the page already opened on
+const DISMISSED_EXPORT_KEY = "dismissed_export";
 
 /**
  * Give the key of the last import report the person dismissed, one per project: with one key for every project, a
