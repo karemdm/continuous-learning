@@ -27,9 +27,10 @@ def pca(vectors: np.ndarray, dims: int = PCA_DIMS) -> np.ndarray:
     if count == 0:
         return np.zeros((0, MIN_COLUMNS), dtype=np.float32)
     centred = data - data.mean(axis=0)
-    _, singular, rows = np.linalg.svd(centred, full_matrices=False)
-    keep = max(1, min(dims, len(singular)))
-    components = rows[:keep].copy()
+    # the axes of the covariance (dim x dim) are those of an SVD of the data, much faster for many images
+    values, axes = np.linalg.eigh(centred.T @ centred)
+    keep = max(1, min(dims, count, len(values)))
+    components = axes[:, np.argsort(values, kind="stable")[::-1][:keep]].T.copy()
     for index in range(keep):
         if components[index, np.abs(components[index]).argmax()] < 0:
             components[index] *= -1.0
