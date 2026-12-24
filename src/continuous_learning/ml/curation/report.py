@@ -37,8 +37,8 @@ class _Context:
 
     listed: Mapping[str, ImageRecord]
     hidden: frozenset[str]
-    taught: set[str]
-    measure: set[str]
+    taught: frozenset[str]
+    measure: frozenset[str]
     member: Mapping[str, int]
 
 
