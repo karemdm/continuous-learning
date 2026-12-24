@@ -44,7 +44,8 @@ export function localized(pair) {
 
 /**
  * Give the text of one value of a choice list: the manifest's `x-enum-labels` in the language of the interface,
- * or the value itself when it has none (a fraction is written as the language writes it).
+ * or "Set by the model" for `auto`, or the value itself when it has none (a fraction is written as the language
+ * writes it).
  * @param {Object} spec - the spec of the parameter.
  * @param {*} option - one of its `enum` values.
  * @returns {string} for example "4: the 4 rotations", "4", or "0,3" in pt.
@@ -53,6 +54,9 @@ export function optionLabel(spec, option) {
   const named = localized(spec?.["x-enum-labels"]?.[String(option)]);
   if (named) {
     return named;
+  }
+  if (option === "auto") {
+    return t("ui.models.param.auto");
   }
   return typeof option === "number" && !Number.isInteger(option) ? formatNumber(option) : String(option);
 }

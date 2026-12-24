@@ -1886,6 +1886,7 @@
   "ui.models.reason.derived_no_common_class": "Precisa de uma classe do modelo de regiões, ou uma classe de defeito do modelo de anomalia, com o mesmo nome de uma classe das caixas.",
   "ui.models.param.more": "Mais opções",
   "ui.models.param.default": "Padrão: {value}",
+  "ui.models.param.auto": "Definido pelo modelo",
   "ui.models.param.required": "Digite um número.",
   "ui.models.param.whole": "Use um número inteiro.",
   "ui.models.param.min": "No mínimo {min}.",

@@ -65,8 +65,8 @@
         "type": "string", "enum": ["auto", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8"], "default": "auto",
         "x-label": {"pt": "Limiar de score", "en": "Score threshold"},
         "x-help": {
-          "pt": "Caixas com score menor não viram sugestão. Automático: escolhido nas suas próprias caixas, deixando uma imagem de fora de cada vez; nunca nas imagens de referência.",
-          "en": "Boxes with a lower score do not become suggestions. Automatic: chosen on your own boxes, leaving one image out at a time; never on the reference images."
+          "pt": "Caixas com score menor não viram sugestão. Por padrão, escolhido nas suas próprias caixas, deixando uma imagem de fora de cada vez; nunca nas imagens de referência.",
+          "en": "Boxes with a lower score do not become suggestions. By default, chosen on your own boxes, leaving one image out at a time; never on the reference images."
         },
         "x-tuned": true
       },
@@ -74,8 +74,8 @@
         "type": "string", "enum": ["auto", "0.3", "0.5", "0.7"], "default": "auto",
         "x-label": {"pt": "IoU do NMS", "en": "NMS IoU"},
         "x-help": {
-          "pt": "Uma caixa que cobre outra melhor da mesma classe a partir deste IoU é removida. Automático: escolhido como o limiar de score.",
-          "en": "A box that overlaps a better box of its class by this IoU or more is removed. Automatic: chosen as the score threshold is."
+          "pt": "Uma caixa que cobre outra melhor da mesma classe a partir deste IoU é removida. Por padrão, escolhido como o limiar de score.",
+          "en": "A box that overlaps a better box of its class by this IoU or more is removed. By default, chosen as the score threshold is."
         },
         "x-tuned": true,
         "x-advanced": true

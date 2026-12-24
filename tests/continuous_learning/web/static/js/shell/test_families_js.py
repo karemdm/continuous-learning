@@ -224,9 +224,13 @@ def test_a_family_that_learns_in_a_worker_uses_the_training_job_and_its_run_card
 @needs_node
 def test_a_choice_of_a_family_shows_the_text_its_manifest_gives_it():
     spec = "{enum: [4, 8], 'x-enum-labels': {'4': {pt: 'quatro', en: 'four'}}}"
-    expression = f"[optionLabel({spec}, 4), optionLabel({spec}, 8), optionLabel({{enum: ['a']}}, 'a')]"
+    own = "{enum: ['auto'], 'x-enum-labels': {auto: {en: 'Ridge'}}}"
+    expression = (
+        f"[optionLabel({spec}, 4), optionLabel({spec}, 8), optionLabel({{enum: ['a']}}, 'a'),"
+        f" optionLabel({{enum: ['auto']}}, 'auto'), optionLabel({own}, 'auto')]"
+    )
     labels = node_json(("shell", "families.js"), "optionLabel", expression)
-    assert labels == ["four", "8", "a"]
+    assert labels == ["four", "8", "a", "ui.models.param.auto", "Ridge"]
 
 
 @needs_node
