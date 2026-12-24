@@ -511,6 +511,29 @@ PAGE_BUILDER = (
 )
 
 
+# a 2D context that draws nothing: a canvas of a whole screen can be painted (its pixels stay empty)
+CANVAS_2D = """
+const NO_OP = () => {};
+Element.prototype.getContext = function getContext() {
+  const canvas = this;
+  return new Proxy({ canvas }, {
+    get: (context, key) => {
+      if (key in context) return context[key];
+      if (key === "getImageData" || key === "createImageData") {
+        return (...size) => {
+          const [width, height] = size.length >= 4 ? size.slice(2) : size;
+          return { width, height, data: new Uint8ClampedArray(Math.max(0, width * height * 4)) };
+        };
+      }
+      if (key === "measureText") return (text) => ({ width: String(text).length * 6 });
+      return NO_OP;
+    },
+    set: (context, key, value) => { context[key] = value; return true; },
+  });
+};
+"""
+
+
 def page_script() -> str:
     """JavaScript that defines ``buildPage()`` and ``openView(id)``: the browser page in the small DOM.
 
@@ -540,8 +563,7 @@ def page_script() -> str:
         f"const PAGE = {json.dumps(page)};\n" + PAGE_BUILDER + "const buildPage = () => {\n"
         "  Object.entries(PAGE[1]).forEach(([name, value]) => document.body.setAttribute(name, value));\n"
         "  document.body.replaceChildren(...PAGE[2].map(build));\n"
-        "};\n"
-        "const openView = (id) => {\n"
+        "};\n" + CANVAS_2D + "const openView = (id) => {\n"
         "  const page = document.createElement('div');\n"
         "  page.className = 'view-page';\n"
         "  page.append(document.getElementById(id).content.cloneNode(true));\n"

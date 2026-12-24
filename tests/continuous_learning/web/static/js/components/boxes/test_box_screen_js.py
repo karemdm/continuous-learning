@@ -1,8 +1,10 @@
 import json
 import re
 
-from tests.continuous_learning.web.dom_stub import dom_run
+import pytest
+from tests.continuous_learning.web.dom_stub import dom_run, page_script
 from tests.continuous_learning.web.page_helpers import (
+    label_fixture,
     needs_node,
     read_box_screen,
     read_component,
@@ -132,22 +134,40 @@ def test_the_label_of_boxes_explains_an_empty_list_and_keeps_the_review_compact(
     assert "export const DENSE_FROM = 3;" in read_static("js", "components", "label", "label-config.js")
 
 
-def test_label_of_boxes_has_the_learn_button_and_the_auto_learn_bar_of_classification():
-    """The boxes screen fills the header slots and its empty state focuses the button."""
-    boxes = read_box_screen()
-    assert 's.q("#label-learn").append(s.learn.button)' in boxes
-    assert 's.q("#label-auto").append(s.learn.autoBar)' in boxes
-    assert 's.q("#label-learn-card").append(s.learn.card)' in boxes
-    assert 'document.querySelector("#label-learn button")' not in boxes
+def box_screen(kind, script):
+    """Run a script with the Label screen of a project of ``kind`` ready to open (``openLabel``)."""
+    return dom_run(("components", "boxes", "box-screen.js"), page_script() + label_fixture(kind) + script)
 
 
-def test_the_first_drag_on_a_box_image_draws_and_the_how_to_shows_with_no_box_yet():
-    """The default tool draws; the strip of an image with no box carries the one-time hint."""
-    box = read_box_screen()
-    assert (
-        'const DEFAULT_TOOL = "box"' in box and 'const firstTool = shaped ? "polygon" : DEFAULT_TOOL;' in box
+@needs_node
+@pytest.mark.parametrize("kind", ["detection", "segmentation"])
+def test_label_of_boxes_has_the_learn_button_and_the_auto_learn_bar_of_classification(kind):
+    """The boxes screen fills the header slots with the parts of its learn panel."""
+    slots = box_screen(
+        kind,
+        """
+        const family = { id: "f", functionality: TYPE, approach: "finetune", variants: [{ id: "s" }] };
+        const root = await openLabel(labelRoutes({ over: { "/api/families": { families: [family] } } }));
+        const kids = (id) => root.querySelector(id).children.map((child) => child.classList.list()[0]);
+        return [kids("#label-learn"), kids("#label-auto"), kids("#label-learn-card")];
+        """,
     )
-    assert "pressed: tool.id === s.firstTool" in box and "toolBeforeDraw: firstTool" in box
+    assert slots == [["learn-host"], ["auto-bar"], ["learn-card"]]
+
+
+@needs_node
+@pytest.mark.parametrize(("kind", "tool"), [("detection", "box"), ("segmentation", "polygon")])
+def test_the_default_tool_of_a_shapes_screen_draws(kind, tool):
+    """The default tool draws: a box, or an outline in a segmentation type."""
+    pressed = box_screen(
+        kind,
+        """
+        const root = await openLabel();
+        const pressed = root.querySelectorAll(".label-rail [data-tool][aria-pressed=true]");
+        return pressed.map((button) => button.dataset.tool);
+        """,
+    )
+    assert pressed == [tool]
 
 
 def test_the_brush_lives_in_the_polygon_workspace_with_its_keys_and_texts():

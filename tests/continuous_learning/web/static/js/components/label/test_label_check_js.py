@@ -1,8 +1,8 @@
 # ruff: noqa: E501 (lines of JavaScript)
 import json
 
-from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node, read_static
+from tests.continuous_learning.web.dom_stub import dom_run, page_script
+from tests.continuous_learning.web.page_helpers import label_fixture, needs_node, read_static
 
 from continuous_learning.web.pages import STATIC_DIR
 
@@ -181,14 +181,41 @@ def test_overview_starts_the_walk_and_label_opens_on_it():
     assert shown["filter"] == {"kind": "checking", "classIds": [], "flagged": False}
 
 
+@needs_node
 def test_the_screen_of_boxes_polygons_and_masks_walks_the_labels_with_the_same_module():
-    # the wiring inside the whole screen of boxes, which does not run in Node
+    walk = dom_run(
+        ("components", "boxes", "box-screen.js"),
+        page_script()
+        + label_fixture("detection")
+        + """
+        const box = { id: "b1", class_id: "c1", x: 1, y: 1, w: 10, h: 10, source: "human" };
+        const root = await openLabel(labelRoutes({
+          pictures: PICTURES.map((image) => ({ ...image, boxes: 1, complete: true })),
+          summary: { labeled: 3, unlabeled: 0, complete: 3 },
+          over: {
+            [`${BASE}/marks`]: { not_checked: 3, flagged: 0, marks: [] },
+            [`POST ${BASE}/checked/add`]: {},
+            [`GET ${BASE}/labels/*`]: { rev: 1, boxes: [box], complete: true, absent: [] },
+          },
+        }));
+        root.querySelector(".label-check-open").click();
+        await settle();
+        const hint = root.querySelector("#label-check-hint").textContent;
+        root.querySelector(".label-check-confirm").click();
+        await settle();
+        const checked = calls.filter((call) => call.method === "POST").map((call) => [call.url, call.body.ids]);
+        return [hint, checked, calls.at(-1).url];
+        """,
+    )
+    hint, checked, last = walk
+    assert hint == "ui.boxes.check.hint"  # the words of the screen of shapes
+    assert checked == [["/api/projects/p0001/types/detection/checked/add", ["i0001"]]]  # saved, then checked
+    assert "i0001" not in last  # the next image opened
+
+
+def test_the_screen_of_boxes_keeps_the_walk_in_step_with_its_list_and_its_marks():
+    # the paths inside the screen of shapes the run above does not take
     assert "return openNear(s, index, showImage);" in read_static("js", "components", "label", "label-nav.js")
-    screen = read_static("js", "components", "boxes", "box-screen.js")
-    assert "buildCheck(s, CHECK_SCREEN);" in screen
-    assert "settle: (s, image) => s.session.settle(image.id)," in screen
-    assert 'help: (s) => s.say("ui.boxes.check.help"),' in screen
-    assert "settle: (imageId) =>" in read_static("js", "components", "boxes", "box-session.js")
     nav = read_static("js", "components", "boxes", "box-nav.js")
     assert "if (isChecking(s)) {\n    showCheckEnd(s);" in nav
     paint = read_static("js", "components", "boxes", "box-paint.js")

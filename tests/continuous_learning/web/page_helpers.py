@@ -394,13 +394,30 @@ def run_node(script: str):
     return json.loads(done.stdout)
 
 
-# A classification project on the Label screen (with `page_script` of the DOM stub): `labelRoutes(over)`
-# answers the calls of the screen and `openLabel(routes, project, scope)` builds the page and mounts the
-# screen in it.
-LABEL_FIXTURE = r"""
-const PROJECT = { id: "p0001", name: "P", type: "classification", classes: [
+def label_fixture(kind: str = "classification") -> str:
+    """JavaScript for a project of one annotation type on its Label screen (after ``page_script``).
+
+    ``labelRoutes(over)`` answers the calls of the screen and ``openLabel(routes, project, scope)`` builds the
+    page and mounts the screen of the type in it: ``mountLabel`` for classes, ``mountBoxes`` for the others.
+
+    Args:
+        kind: the annotation type of the project.
+
+    Returns:
+        The script to put after ``page_script()``.
+    """
+    mount = (
+        "mod.mountLabel"
+        if kind == "classification"
+        else "(root, project, signal, scope) => mod.mountBoxes(root, project, signal, scope, () => {})"
+    )
+    return f'const TYPE = "{kind}";\nconst MOUNT = {mount};\n' + LABEL_SCREEN
+
+
+LABEL_SCREEN = r"""
+const PROJECT = { id: "p0001", name: "P", type: TYPE, classes: [
   { id: "c1", name: "cat", color: "#ff0000" }, { id: "c2", name: "dog", color: "#00aa00" }] };
-const BASE = "/api/projects/p0001/types/classification";
+const BASE = `/api/projects/p0001/types/${TYPE}`;
 const picture = (i, over = {}) => ({ id: `i000${i}`, name: `img${i}.jpg`, aliases: [], width: 64, height: 48,
   bytes: 10, added: "2026-01-01T00:00:00+00:00", group: "train", tags: [], ready: true, label: null,
   ...over });
@@ -409,7 +426,7 @@ const PICTURES = [1, 2, 3].map((i) => picture(i));
 const labelRoutes = ({ pictures = PICTURES, summary = {}, over = {} } = {}) => ({
   "/api/projects/p0001/tasks": { tasks: [] },
   [`${BASE}/labels/summary`]: {
-    type: "classification", total_images: pictures.length, labeled: 0, unlabeled: pictures.length,
+    type: TYPE, total_images: pictures.length, labeled: 0, unlabeled: pictures.length,
     per_class: {}, reference: { total: 0, per_class: {}, seen: 0, paired: 0, agree: 0, floor: 0 },
     damaged: [],
     suggestions: null, ...summary },
@@ -434,13 +451,17 @@ const openLabel = async (routes = labelRoutes(), project = PROJECT, scope = null
   localStorage.setItem("cl.project", project.id);  // the project opened last, as the router leaves it
   buildPage();
   const root = openView("view-label");
-  await mod.mountLabel(root, project, leaveLabel.signal, scope);
+  await MOUNT(root, project, leaveLabel.signal, scope);
   await tick();
   return root;
 };
 const shown = (root) => root.querySelector("#label-goto").value;  // the position written in the toolbar
 const settle = async () => { for (let k = 0; k < 8; k++) await tick(); };  // the calls of one answer are in
 """
+
+
+# The Label screen of a classification project (``label_fixture``).
+LABEL_FIXTURE = label_fixture()
 
 
 # Suggestions of a version on the three images of `LABEL_FIXTURE`: a Likely cat, a "don't know", a Likely dog.
