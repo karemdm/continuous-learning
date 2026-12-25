@@ -19,6 +19,7 @@ from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
     HUMAN,
 )
+from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.projects.image_records import ImageRecord
 
 
@@ -317,3 +318,22 @@ def test_reserving_a_share_of_boxes_draws_for_the_rarest_class(labels, boxes_pro
     )
     report = labels.reserve_share(pid, 50, annotation_type="detection")
     assert len(report.updated) == 2 and ids[0] not in report.updated  # it counts for c003, a class of one
+
+
+def test_a_batch_of_imported_boxes_answers_each_image_and_a_failure_does_not_stop_the_others(
+    labels, boxes_project
+):
+    pid, ids = boxes_project
+    scratch = (box("c002", [0.0, 0.0, 0.5, 0.5]),)
+    wanted = [
+        ObjectImport(ids[0], scratch, False),
+        ObjectImport(ids[1], (box("c001", [0.0, 0.0, 0.5, 0.5]),), False),  # a class of another type
+        ObjectImport(image_id(99), scratch, False),
+    ]
+    answers = labels.import_box_batch(pid, wanted, False, annotation_type="detection")
+    assert answers[ids[0]].outcome == "set"
+    assert isinstance(answers[ids[1]], ClassNotFound) and isinstance(answers[image_id(99)], ImageNotFound)
+    assert labels.get(pid, ids[0], annotation_type="detection").objects[0]["class"] == "c002"
+    kept = labels.import_box_reference_batch(pid, [ObjectImport(ids[2], scratch, True)], "measure_all")
+    assert kept[ids[2]].outcome == "set"
+    assert labels.get(pid, ids[2], annotation_type="detection").reference.complete

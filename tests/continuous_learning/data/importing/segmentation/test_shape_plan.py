@@ -23,6 +23,7 @@ from continuous_learning.data.formats.shape_scan import (
     RawShape,
     ShapeScan,
 )
+from continuous_learning.data.importing.segmentation import shape_import
 from continuous_learning.data.importing.segmentation.shape_import import (
     run_import_shapes,
     submit_import_shapes,
@@ -274,7 +275,8 @@ class StopWhileLabelling:
         return self.labelled >= 1
 
 
-def test_the_job_can_be_cancelled_while_labelling(stack, pid, pictures, make_image):
+def test_the_job_can_be_cancelled_while_labelling(stack, pid, pictures, make_image, monkeypatch):
+    monkeypatch.setattr(shape_import, "BULK_CHUNK", 1)  # a batch of one image, so the cancel comes between
     for number in range(3):
         make_image(pictures / "images" / f"c{number}.jpg", seed=10 + number, size=(WIDTH, HEIGHT))
     write_masks(pictures)

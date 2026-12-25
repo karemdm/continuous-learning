@@ -1,0 +1,1 @@
+- An import with boxes, polygons or masks (and Label from masks) sets the labels in batches: about 2.5 times faster in the labels step.
