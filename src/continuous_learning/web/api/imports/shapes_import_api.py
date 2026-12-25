@@ -175,7 +175,7 @@ def preview_shapes(project_id: str, body: ShapeTarget, projects: ProjectsDep) ->
     ensure_shape_type(body.type)
     found = scan_shapes(source, body.format, images_folder_of(body, root))
     classes = project.classes_of(body.type)
-    preview = build_shape_preview(found, classes, body.type, body.strip_prefix, body.all_listed)
+    preview = build_shape_preview(found, classes, body.strip_prefix, body.all_listed)
     return shape_preview_out(preview)
 
 

@@ -130,22 +130,22 @@ def write_masks(root):
 def test_the_preview_counts_polygons_masks_and_unknown_names(stack, pid, pictures):
     classes = stack[0].get(pid).classes_of(SEGMENTATION)
     source = write_coco(pictures)
-    preview = build_shape_preview(scan_shapes(source, "coco"), classes, SEGMENTATION)
+    preview = build_shape_preview(scan_shapes(source, "coco"), classes)
     assert (preview.images, preview.with_shapes, preview.without_shapes, preview.complete) == (2, 1, 1, 2)
     assert (preview.shapes, preview.polygons, preview.masks) == (3, 2, 1)
     assert [(group.name, group.shapes, group.images, group.known) for group in preview.groups] == [
         ("Cell", 2, 1, True),
         ("Dust", 1, 1, True),
     ]
-    unlisted = build_shape_preview(scan_shapes(source, "coco"), classes, SEGMENTATION, all_listed=False)
+    unlisted = build_shape_preview(scan_shapes(source, "coco"), classes, all_listed=False)
     assert unlisted.complete == 0
-    masks = build_shape_preview(scan_shapes(write_masks(pictures), "masks"), classes, SEGMENTATION)
+    masks = build_shape_preview(scan_shapes(write_masks(pictures), "masks"), classes)
     assert masks.names_file is not None and all(group.known for group in masks.groups)
 
 
 def test_the_preview_of_mask_files_counts_each_part_as_the_import_stores_it(stack, pid, pictures):
     """Cell has two parts in the mask file: two objects are stored, as the preview says."""
-    preview = build_shape_preview(scan_shapes(write_masks(pictures), "masks"), [], SEGMENTATION)
+    preview = build_shape_preview(scan_shapes(write_masks(pictures), "masks"), [])
     assert [(group.name, group.shapes, group.images) for group in preview.groups] == [
         ("Cell", 2, 1),
         ("Dust", 1, 1),
@@ -160,7 +160,7 @@ def test_tiny_pieces_of_a_mask_value_are_left_out_and_counted(stack, pid, pictur
     pixels[HEIGHT - 1, WIDTH - 1] = 1
     pixels[HEIGHT - 1, 0] = 2
     Image.fromarray(pixels).save(pictures / "images" / "a.png")
-    preview = build_shape_preview(scan_shapes(pictures, "masks"), [], SEGMENTATION)
+    preview = build_shape_preview(scan_shapes(pictures, "masks"), [])
     assert [(group.name, group.shapes) for group in preview.groups] == [("Cell", 2), ("Dust", 1)]
     assert preview.specks == 2
 
@@ -182,7 +182,7 @@ def test_the_preview_counts_the_images_of_each_set_of_names_for_the_draw_of_what
     scan = ShapeScan(
         "coco", [image("a.jpg", "Cell", "Dust"), image("b.jpg", "Cell", "Dust"), image("c.jpg", "Cell")]
     )
-    preview = build_shape_preview(scan, [], SEGMENTATION)
+    preview = build_shape_preview(scan, [])
     cell, dust = preview.groups
     assert (cell.images, dust.images) == (3, 2)
     assert [(item.names, item.images) for item in preview.sets] == [(("Cell", "Dust"), 2), (("Cell",), 1)]
@@ -191,7 +191,7 @@ def test_the_preview_counts_the_images_of_each_set_of_names_for_the_draw_of_what
 def test_a_value_the_names_file_does_not_have_is_unknown(stack, pid, pictures):
     write_masks(pictures)
     (pictures / "classes.txt").write_text("background\nCell\n", encoding="utf-8")
-    preview = build_shape_preview(scan_shapes(pictures, "masks"), [], SEGMENTATION)
+    preview = build_shape_preview(scan_shapes(pictures, "masks"), [])
     assert [(group.name, group.known) for group in preview.groups] == [("Cell", True), ("2", False)]
 
 
@@ -210,7 +210,7 @@ def test_a_crowd_region_is_refused(tmp_path):
     assert not instance.complete  # a refused shape: objects of it are missing
     ignored = build_shape_plan(scan, {"cell": "c1", "dust": None}, (), False, SEGMENTATION)
     assert ignored.skipped == 1
-    preview = build_shape_preview(scan, [], SEGMENTATION)
+    preview = build_shape_preview(scan, [])
     assert preview.refused == {SHAPE_KIND: 1, SHAPE_CROWD: 1} and preview.shapes == 1
 
 
@@ -225,7 +225,6 @@ def test_objects_refuse_empty_and_unfit_shapes_and_store_long_polygons_as_masks(
     empty_rle = RawShape("x", COCO_RLE, rle_encode(np.zeros((HEIGHT, WIDTH), dtype=bool)))
     made = build_objects(
         [("c", outside), ("c", unfit), ("c", crowd), ("c", long_ring), ("c", empty_rle)],
-        SEGMENTATION,
         WIDTH,
         HEIGHT,
     )
@@ -236,7 +235,7 @@ def test_objects_refuse_empty_and_unfit_shapes_and_store_long_polygons_as_masks(
 def test_a_polygon_that_crosses_itself_is_kept(tmp_path):
     """A bow tie has no signed area, but it fills two triangles: it is not refused as empty."""
     bow_tie = RawShape("x", RINGS, (((0.1, 0.1), (0.6, 0.1), (0.1, 0.9), (0.6, 0.9)),))
-    made = build_objects([("c", bow_tie)], SEGMENTATION, WIDTH, HEIGHT)
+    made = build_objects([("c", bow_tie)], WIDTH, HEIGHT)
     assert made.refused == [] and [item.kind for item in made.shapes] == [POLYGON]
 
 
@@ -307,7 +306,7 @@ def test_the_preview_counts_only_the_regions_the_import_keeps(tmp_path):
             ImageShapes(Candidate(tmp_path / "b.jpg", "b.jpg", str(tmp_path)), (WIDTH, HEIGHT), bad[:1]),
         ],
     )
-    preview = build_shape_preview(scan, [], SEGMENTATION)
+    preview = build_shape_preview(scan, [])
     assert (preview.shapes, preview.polygons, preview.masks) == (1, 1, 0)
     assert (preview.with_shapes, preview.complete) == (1, 0)
     assert preview.refused == {SHAPE_EMPTY: 3, SHAPE_INVALID: 1, SHAPE_CROWD: 1}
@@ -320,7 +319,7 @@ def test_the_preview_counts_the_polygons_the_import_clips_to_the_image(tmp_path)
     assert not reaches_outside(RawShape("Cell", COCO_RLE, {"size": [1, 1], "counts": [1]}))
     candidate = Candidate(tmp_path / "a.jpg", "a.jpg", str(tmp_path))
     scan = ShapeScan("coco", [ImageShapes(candidate, (WIDTH, HEIGHT), [past, inside])])
-    assert build_shape_preview(scan, [], SEGMENTATION).clipped == 1
+    assert build_shape_preview(scan, []).clipped == 1
 
 
 def test_a_yolo_seg_folder_with_no_labelled_image_is_refused_not_imported_empty(tmp_path, make_image):

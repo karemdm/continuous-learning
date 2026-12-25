@@ -257,15 +257,12 @@ def reference_images(entries: Mapping[str, LabelEntry | None]) -> list[str]:
     ]
 
 
-def reference_index(
-    reading: Reading, ids: Sequence[str], entries: Mapping[str, LabelEntry | None], groups: Mapping[str, str]
-) -> list[MaskIndex]:
+def reference_index(reading: Reading, ids: Sequence[str], groups: Mapping[str, str]) -> list[MaskIndex]:
     """Tell, for each reference image, the classes it shows, its group and whether it is complete.
 
     Args:
         reading: how to read the reference (the label store, the project and the type).
         ids: the reference images.
-        entries: image id to label index entry.
         groups: image id to near-duplicate group.
 
     Returns:
@@ -311,7 +308,7 @@ def choose_reference(
     """
     kept, _ = kept_apart(entries, examples, groups)
     wanted = [image_id for image_id in reference_images(kept) if image_id in reading.records]
-    return choose_subset(reference_index(reading, wanted, entries, {}), SUBSET_CAP)
+    return choose_subset(reference_index(reading, wanted, {}), SUBSET_CAP)
 
 
 def measure_reference(
@@ -356,7 +353,7 @@ def measure_reference(
     wanted = [image_id for image_id in chosen if image_id in reading.records]
     ids = [image_id for image_id in wanted if (reading.folder / f"{image_id}.npz").is_file()]
     loader = Loader(reading, output)
-    index = reference_index(reading, ids, entries, groups)
+    index = reference_index(reading, ids, groups)
     cap, total = (SUBSET_CAP, None) if subset is None else (subset.cap, subset.total)
     if output == INSTANCES:
         found = measure_instance_masks(

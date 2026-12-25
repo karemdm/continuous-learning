@@ -270,7 +270,7 @@ def test_teach_some_gives_every_class_its_examples_and_the_count_of_the_preview(
     categories = [{"id": index + 1, "name": name} for index, name in enumerate("ABC")]
     source = root / "ann.json"
     source.write_text(json.dumps({"images": images, "annotations": annotations, "categories": categories}))
-    preview = build_shape_preview(scan_shapes(source, "coco"), [], SEGMENTATION)
+    preview = build_shape_preview(scan_shapes(source, "coco"), [])
     sets = {frozenset(item.names): item.images for item in preview.sets}
     choices = [ClassChoice(name, NEW) for name in "ABC"]
     done = run(stack, pid, "coco", source, SEGMENTATION, "teach_some", choices, per_class=3)

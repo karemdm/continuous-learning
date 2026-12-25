@@ -418,14 +418,11 @@ def _usable(entry: ImageShapes) -> tuple[list[tuple[RawShape, list[ShapeInput]]]
     return kept, refused, specks
 
 
-def build_objects(
-    shapes: Sequence[tuple[str, RawShape]], annotation_type: str, width: int, height: int
-) -> Objects:
+def build_objects(shapes: Sequence[tuple[str, RawShape]], width: int, height: int) -> Objects:
     """Turn the shapes of an image into the objects of its label.
 
     Args:
         shapes: ``(class id, shape)`` in the order of the source.
-        annotation_type: the segmentation type (each object kept).
         width: the width of the image in pixels.
         height: the height of the image in pixels.
 
@@ -465,7 +462,6 @@ def _lists_all(refused: Sequence[str], has_kept: bool, had_shapes: bool) -> bool
 def build_shape_preview(
     scan: ShapeScan,
     classes: Sequence[ProjectClass],
-    annotation_type: str,
     use_prefix: bool = False,
     all_listed: bool = True,
 ) -> ShapePreview:
@@ -474,7 +470,6 @@ def build_shape_preview(
     Args:
         scan: what the reader found.
         classes: the classes of the annotation type of the project.
-        annotation_type: the segmentation type.
         use_prefix: make the suggestions with the shared prefix removed from the names.
         all_listed: True when the files list every object of each image.
 

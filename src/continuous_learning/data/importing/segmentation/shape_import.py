@@ -199,7 +199,7 @@ def _objects_of(plan: ShapePlan, item: ShapeItem, record: ImageRecord, tally: Sh
     Returns:
         The objects, or None for an image left with no object and no mark (counted ``unlabeled``).
     """
-    objects = build_objects(item.planned.shapes, plan.annotation_type, record.width, record.height)
+    objects = build_objects(item.planned.shapes, record.width, record.height)
     for reason in objects.refused:
         tally.refuse(record.name, reason)
     if objects.refused and item.planned.complete:
