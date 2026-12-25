@@ -1,0 +1,1 @@
+- An archive export that fills the disk now says there is no disk space left instead of an unexpected error.

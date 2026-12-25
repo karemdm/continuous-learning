@@ -1,3 +1,4 @@
+import errno
 import json
 import zipfile
 from functools import partial
@@ -20,6 +21,7 @@ from continuous_learning.archive.writer import (
     write_archive,
 )
 from continuous_learning.core.errors_archive import ArchiveExists
+from continuous_learning.core.errors_projects import DiskFull
 
 FAKE_USER = "ana-test-user"  # the conftest imports from a folder named after this user
 
@@ -142,6 +144,17 @@ def broken(*_):
 def test_a_failure_removes_the_partial_archive(kit, tmp_path, monkeypatch):
     monkeypatch.setattr("continuous_learning.archive.writer.file_bytes", broken)
     with pytest.raises(OSError):
+        write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    assert list(tmp_path.glob("a.zip*")) == []
+
+
+def disk_full(*_):
+    raise OSError(errno.ENOSPC, "No space left on device")
+
+
+def test_a_full_disk_is_said_and_removes_the_partial_archive(kit, tmp_path, monkeypatch):
+    monkeypatch.setattr("continuous_learning.archive.writer.ArchiveWriter.put", disk_full)
+    with pytest.raises(DiskFull):
         write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
     assert list(tmp_path.glob("a.zip*")) == []
 
