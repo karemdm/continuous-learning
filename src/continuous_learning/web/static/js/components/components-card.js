@@ -281,7 +281,7 @@ function componentRow(item, { managed, catalogue, reload, signal, facts }) {
   return el(
     "li",
     { class: "storage-row component-row", "data-extra": item.extra },
-    el("span", { class: "storage-name" }, el("span", { class: "component-name", text: name }), el("span", { class: "muted", text: usedBy }), shared, licenceLine(facts), detail, status),
+    el("span", { class: "storage-name" }, el("span", { class: "component-name", text: name }), el("span", { class: "muted", text: usedBy }), shared, licenceLine(facts, name), detail, status),
     button ? el("span", { class: "remove-box" }, button, remover.cancel) : null,
   );
 }

@@ -1,0 +1,1 @@
+- The repeated Copy path buttons, Source links and Add this type buttons name what each one is for, for screen readers.

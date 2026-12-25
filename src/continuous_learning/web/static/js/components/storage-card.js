@@ -55,21 +55,24 @@ function copyPaths(paths) {
 /**
  * Build the Copy path button of a cache: the folder stays out of sight, for whoever needs it.
  * @param {string[]} paths - the absolute paths.
+ * @param {string} name - the title of the cache, so each button of the page has its own name.
  * @returns {HTMLElement} the button.
  */
-function pathButton(paths) {
+function pathButton(paths, name) {
   const title = paths.join("\n");
   const label = t("ui.storage.copy_path");
-  return el("button", { type: "button", class: "btn btn-tertiary", "data-storage-path": "", title, text: label, onclick: () => copyPaths(paths) });
+  const ariaLabel = t("ui.storage.copy_path_of", { name });
+  return el("button", { type: "button", class: "btn btn-tertiary", "data-storage-path": "", title, "aria-label": ariaLabel, text: label, onclick: () => copyPaths(paths) });
 }
 
 /**
  * Build the line under a cache with its Copy path button.
  * @param {string[]} paths - the absolute paths.
+ * @param {string} name - the title of the cache.
  * @returns {HTMLElement} the line.
  */
-function pathLine(paths) {
-  return el("div", { class: "storage-links" }, pathButton(paths));
+function pathLine(paths, name) {
+  return el("div", { class: "storage-links" }, pathButton(paths, name));
 }
 
 /**
@@ -171,7 +174,7 @@ function embeddingsBlock(data, busy, reload, paths) {
       ? el("p", { class: "storage-empty", text: t("ui.storage.empty") })
       : el("p", { class: "storage-total", text: t("ui.storage.vectors", { count: data.vectors }) }),
     list,
-    pathLine(paths),
+    pathLine(paths, t("ui.storage.embeddings.title")),
   );
 }
 
@@ -254,7 +257,7 @@ function weightsBlock(data, busy, reload, paths) {
       ? el("p", { class: "storage-empty", text: t("ui.storage.weights.empty") })
       : el("p", { class: "storage-total", text: t("ui.storage.weights.counts", { used: data.files.length - unused.length, unused: unused.length }) }),
     list,
-    pathLine(paths),
+    pathLine(paths, t("ui.storage.weights.title")),
   );
 }
 
@@ -318,7 +321,7 @@ function folderBlock(kind, hasContent, busy, reload, paths, files = 0) {
     el("div", { class: "storage-head" }, el("h4", { text: t(`ui.storage.kind.${kind}.title`) }), button),
     el("p", { class: "muted", text: t(`ui.storage.kind.${kind}.help`) }),
     el("p", { class: hasContent ? "muted" : "storage-empty", text: hasContent ? t("ui.storage.holds", { count: files, shown: formatNumber(files) }) : t("ui.storage.empty") }),
-    pathLine(paths),
+    pathLine(paths, t(`ui.storage.kind.${kind}.title`)),
   );
 }
 
@@ -360,7 +363,7 @@ function trashBlock(count, hasContent, busy, reload, paths) {
       "div",
       { class: "storage-links" },
       el("a", { href: "#/settings/trash", "data-storage": "open-trash", text: t("ui.storage.trash.open") }),
-      pathButton(paths),
+      pathButton(paths, t("ui.storage.trash.title")),
     ),
   );
 }
@@ -417,7 +420,7 @@ async function loadStorage(state) {
   body.append(
     el("h3", { class: "storage-section", text: t("ui.storage.home.title") }),
     el("p", { class: "muted", text: t("ui.storage.home.help") }),
-    pathLine(storage.paths.home),
+    pathLine(storage.paths.home, t("ui.storage.home.title")),
     el("h3", { class: "storage-section", text: t("ui.storage.caches.title") }),
     el("p", { class: "muted", text: t("ui.storage.caches.help") }),
     weightsBlock(storage.weights, busy, reload, storage.paths.weights),

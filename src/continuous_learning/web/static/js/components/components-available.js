@@ -83,15 +83,16 @@ export function componentFacts(env, extra) {
  * Say the license of what a component installs and where it comes from (the licences of the models stay on the
  * family cards).
  * @param {{licences: Array<string>, source: string}} facts - see `componentFacts`.
+ * @param {string} name - the name of the component, so each Source link of the page has its own name.
  * @returns {HTMLElement|null} the line with a link to the source, or null when nothing is known.
  */
-export function licenceLine(facts) {
+export function licenceLine(facts, name) {
   if (facts.licences.length === 0) {
     return null;
   }
   const line = el("span", { class: "muted", "data-component-licence": "", text: t("ui.components.licence", { licence: facts.licences.join(", ") }) });
   if (facts.source) {
-    line.append(" · ", el("a", { href: facts.source, target: "_blank", rel: "noopener noreferrer", text: t("ui.components.source") }));
+    line.append(" · ", el("a", { href: facts.source, target: "_blank", rel: "noopener noreferrer", "aria-label": t("ui.components.source_of", { name }), text: t("ui.components.source") }));
   }
   return line;
 }
@@ -145,7 +146,7 @@ function availableRow(item, env, { nameOf, reload, signal }) {
   return el(
     "li",
     { class: "storage-row component-row", "data-extra": item.extra, "data-available": "" },
-    el("span", { class: "storage-name" }, el("span", { class: "component-name", text: component.name }), el("span", { class: "muted", text: usedBy(item.families) }), licenceLine(facts)),
+    el("span", { class: "storage-name" }, el("span", { class: "component-name", text: component.name }), el("span", { class: "muted", text: usedBy(item.families) }), licenceLine(facts, component.name)),
     createInstallBox({ family: item.missing, onInstalled: reload, signal, component }),
   );
 }

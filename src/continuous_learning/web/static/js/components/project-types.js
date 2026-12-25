@@ -122,7 +122,17 @@ export function drawTypes(host, { project, images, catalogue, onAdd, onChange, o
       { class: "type-offer" },
       el("span", { class: "type-offer-name", text: t(`ui.type.${item.id}.chip`) }),
       el("span", { class: "muted type-offer-hint", text: t(`ui.type.${item.id}.hint`) }),
-      el("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: (event) => addOnce(event.currentTarget, () => onAdd(item.id)) }, icon("plus"), t("ui.project.types.add")),
+      el(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-secondary btn-sm",
+          "aria-label": t("ui.project.types.add_named", { type: t(`ui.type.${item.id}.chip`) }),
+          onclick: (event) => addOnce(event.currentTarget, () => onAdd(item.id)),
+        },
+        icon("plus"),
+        t("ui.project.types.add"),
+      ),
     ),
   );
   host.hidden = false;
