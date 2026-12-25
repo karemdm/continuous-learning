@@ -114,7 +114,7 @@ def test_a_version_that_is_not_current_can_be_deleted_and_its_number_is_never_us
     wait_for_job(client, made["job"]["id"])
     impact = client.get(f"{base}/models/2/impact").json()
     assert impact["number"] == 2 and impact["current"] is False and impact["busy"] is None
-    assert impact["examples"] == 12 and impact["answers"] == 24 and impact["bytes"] > 0
+    assert impact["examples"] == 12 and impact["answers"] == 24
     assert client.get(f"{base}/models/1/impact").json()["current"] is True
     refused = client.delete(f"{base}/models/1")
     assert refused.status_code == 409 and refused.json()["code"] == "model_is_current"

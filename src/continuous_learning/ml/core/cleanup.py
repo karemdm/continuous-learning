@@ -37,13 +37,24 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import PART, WEIGHTS_FOLDER, weights_path
 from continuous_learning.ml.catalog.weights_check import is_intact
-from continuous_learning.ml.core.delete import folder_bytes
 from continuous_learning.ml.core.finetune_choice import FINETUNE
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore, drop_everywhere
 from continuous_learning.ml.versions.models import list_cards
 
 FLOAT_BYTES = 4  # a vector is float32
 WEIGHTS_NAME = re.compile(r"^(?P<network>.+)-[0-9a-f]{8}(?:\.[^.]+)?$")
+
+
+def folder_bytes(folder: Path) -> int:
+    """Add up the size of the files of a folder.
+
+    Args:
+        folder: the folder.
+
+    Returns:
+        The bytes of every file inside it, subfolders included (0 when it does not exist).
+    """
+    return sum(item.stat().st_size for item in folder.rglob("*") if item.is_file()) if folder.is_dir() else 0
 
 
 @dataclass(frozen=True)

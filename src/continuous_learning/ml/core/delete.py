@@ -12,7 +12,6 @@ that a job of the queue is using.
 
 import shutil
 from functools import partial
-from pathlib import Path
 
 from continuous_learning.core.errors_ml import ModelInUse, ModelIsCurrent
 from continuous_learning.core.job import ACTIVE_STATES
@@ -29,19 +28,6 @@ from continuous_learning.ml.versions.versions import read_answers, read_current
 from continuous_learning.projects.project_models import require_type
 
 USING_KINDS = frozenset({PREDICT, MEASURE, EXPORT, APPLY})
-WEIGHTS_FOLDER = "weights"
-
-
-def folder_bytes(folder: Path) -> int:
-    """Add up the size of the files of a folder.
-
-    Args:
-        folder: the folder.
-
-    Returns:
-        The bytes of every file inside it, subfolders included (0 when it does not exist).
-    """
-    return sum(item.stat().st_size for item in folder.rglob("*") if item.is_file()) if folder.is_dir() else 0
 
 
 def busy_reason(scheduler: Scheduler, project_id: str, annotation_type: str, number: int) -> str | None:
@@ -82,9 +68,9 @@ def version_impact(
 
     Returns:
         ``number``; ``examples`` it learned from; ``answers`` it kept (one per image it saw);
-        ``suggestions``: the images that hold a pending suggestion of it (they lose it); ``weights_bytes``
-        and ``bytes`` (the weights and the whole folder); ``current`` (it is the current version, so it
-        cannot be deleted); ``busy`` (why a job of the queue keeps it, or None).
+        ``suggestions``: the images that hold a pending suggestion of it (they lose it); ``current``
+        (it is the current version, so it cannot be deleted); ``busy`` (why a job of the queue keeps it, or
+        None).
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -94,15 +80,12 @@ def version_impact(
     require_type(labels.projects.get(project_id), annotation_type)
     project_dir = labels.projects.path_of(project_id)
     card = version_card(project_dir, annotation_type, number)
-    folder = version_dir(project_dir, number)
     answers = read_answers(project_dir, number)
     return {
         "number": number,
         "examples": int(card.get("support", {}).get("n", 0)),
         "answers": 0 if answers is None else len(answers),
         "suggestions": len(labels.suggested_by(project_id, annotation_type, partial(is_model, number))),
-        "weights_bytes": folder_bytes(folder / WEIGHTS_FOLDER),
-        "bytes": folder_bytes(folder),
         "current": read_current(project_dir, annotation_type) == number,
         "busy": busy_reason(scheduler, project_id, annotation_type, number),
     }
@@ -121,7 +104,7 @@ def delete_version(
         number: the version.
 
     Returns:
-        ``{"deleted": number, "bytes": freed, "suggestions": images that lost a suggestion of it}``.
+        ``{"deleted": number, "suggestions": images that lost a suggestion of it}``.
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -141,10 +124,9 @@ def delete_version(
         if reason is not None:
             raise ModelInUse(number, reason)
         folder = version_dir(project_dir, number)
-        freed = folder_bytes(folder)
         retire_number(project_dir, number, annotation_type)
         shutil.rmtree(folder)
         record_event(project_dir, DELETED, annotation_type, number)
         drop_note(project_dir, number)
         removed = labels.drop_suggestions(project_id, annotation_type, partial(is_model, number))
-    return {"deleted": number, "bytes": freed, "suggestions": removed}
+    return {"deleted": number, "suggestions": removed}

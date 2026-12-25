@@ -1133,7 +1133,7 @@ A version that is not the current one can be deleted (`DELETE .../models/{n}`, `
 ids of its examples, answers, weights) under the lock of the project, with the suggestions of that version still
 waiting on the images (every annotation type; `labeling/classes/drop.py`). Labels stay, those that came from an
 accepted or corrected suggestion included, and so do the suggestions of other versions and the logs of the
-trainings. `GET .../models/{n}/impact` says first what goes (examples, answers, unlabelled images that lose a suggestion, bytes), whether
+trainings. `GET .../models/{n}/impact` says first what goes (examples, answers, unlabelled images that lose a suggestion), whether
 it is the current version (409 `model_is_current`) and whether a queued or running prediction, export or apply job
 uses it (409 `model_in_use`, the kinds of the jobs as `reason`). Numbers are never reused: before the folder is
 removed the largest number ever used is written to `models/retired.json` (with the largest per annotation type),
