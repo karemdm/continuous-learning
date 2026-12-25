@@ -29,10 +29,14 @@ export function levelCounts(suggested) {
 /**
  * Say how the suggestions of a version split by level, as Runs and Evaluate show them.
  * @param {Object|null|undefined} suggested - the `suggested` of a card.
- * @returns {string} for example "Suggestions (Likely: 0 · Uncertain: 0 · Don't know: 8)".
+ * @returns {string} for example "Suggestions (Likely: 0 · Uncertain: 0 · Don't know: 8)", or "" when it made none
+ *   (every image was labeled or kept to measure).
  */
 export function suggestionsLine(suggested) {
   const counts = levelCounts(suggested);
+  if (counts.likely + counts.uncertain + counts.dontKnow === 0) {
+    return "";
+  }
   return t("ui.models.runs.levels", { a: formatNumber(counts.likely), b: formatNumber(counts.uncertain), c: formatNumber(counts.dontKnow) });
 }
 

@@ -60,6 +60,17 @@ def test_runs_versions_and_evaluate_count_the_levels_of_the_suggestions_the_same
 
 
 @needs_node
+def test_a_version_that_made_no_suggestion_has_no_line_of_levels():
+    # every image labeled or kept to measure: "Suggestions (Likely: 0 · Uncertain: 0 · Don't know: 0)"
+    expression = (
+        "[suggestionsLine({n: 0, likely: 0, uncertain: 0, dont_know: 0}), suggestionsLine(null),"
+        " suggestionsLine({n: 2})]"
+    )
+    empty, none, two = node_json(("shell", "measure.js"), "suggestionsLine", expression)
+    assert empty == "" and none == "" and two == "ui.models.runs.levels"
+
+
+@needs_node
 def test_a_number_is_written_with_its_interval_and_a_missing_one_with_a_dash():
     expression = (
         "[rangeText({value: 0.9123, low: 0.8601, high: 0.9402}), rangeText(null), signedRange({value: 0.04, low: -0.01, high: 0.07}),"  # noqa: E501 (JavaScript)

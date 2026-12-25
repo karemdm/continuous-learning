@@ -222,6 +222,6 @@ export function drawMeasure(card, classes, view, redraw) {
   const sentence = likely && likely.n > 0 ? likelyText(likely, measure.dont_know?.n ?? 0, target) : null;
   const kept = likely && likely.n === 0 ? t("ui.evaluate.measure.no_likely", { dont: formatNumber(measure.dont_know?.n ?? 0) }) : sentence ? t(sentence.key, sentence.params) : "";
   // the counts of the images kept to measure, and apart the suggestions counted as Runs and Versions count them
-  const levels = [likely ? kept : "", card.suggested ? suggestionsLine(card.suggested) : ""].filter(Boolean).map((text) => el("p", { class: "muted", text }));
+  const levels = [likely ? kept : "", suggestionsLine(card.suggested)].filter(Boolean).map((text) => el("p", { class: "muted", text }));
   return el("div", { class: "eval-measure" }, el("div", { class: "metrics" }, tile(t("ui.evaluate.macro"), "macro_f1"), tile(t("ui.evaluate.accuracy"), "accuracy"), tile(t("ui.evaluate.balanced"), "balanced_accuracy")), ...levels, glossNote("ui.evaluate.gloss.metrics", intervalHow(measure)), similarNote(measure), el("h3", { text: t("ui.evaluate.perclass.title") }), el("p", { class: "muted", text: t("ui.evaluate.gloss.recall") }), drawPerClass(measure, classes), el("h3", { text: t("ui.evaluate.matrix.title") }), drawConfusion(measure.confusion, classes, view, redraw));
 }
