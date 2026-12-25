@@ -22,6 +22,8 @@ const words = {
 };
 const calls = [];
 let total = 60;
+let projectOfJob = "p0002";
+let projectsList = [{ id: "p0002", name: "Boards", types: ["detection"] }, { id: "p0001", name: "Apples", types: ["classification"] }];
 globalThis.fetch = async (path) => {
   const url = String(path);
   calls.push(url);
@@ -29,9 +31,9 @@ globalThis.fetch = async (path) => {
   if (url.startsWith("/api/jobs")) {
     const offset = Number(new URL(url, "http://x").searchParams.get("offset"));
     const count = Math.max(0, Math.min(25, total - offset));
-    data = { jobs: Array.from({ length: count }, (_, n) => ({ id: `j${offset + n}`, kind: "ml_train", project: "p0002", state: "done", params: {} })), total };
+    data = { jobs: Array.from({ length: count }, (_, n) => ({ id: `j${offset + n}`, kind: "ml_train", project: projectOfJob, state: "done", params: {} })), total };
   } else if (url === "/api/projects") {
-    data = { projects: [{ id: "p0002", name: "Boards", types: ["detection"] }, { id: "p0001", name: "Apples", types: ["classification"] }] };
+    data = { projects: projectsList };
   } else if (url.endsWith("/version-history")) {
     data = { events: [{ event: "made", type: "detection", version: 1, at: "2026-12-01T10:00:00Z" }], notes: {} };
   }
@@ -121,6 +123,39 @@ def test_the_page_lists_the_jobs_a_page_at_a_time_and_the_filters_go_back_to_the
         "pressed": "true",
         "asked": "/api/jobs?limit=25&offset=0&state=done",
     }
+
+
+@needs_node
+def test_a_project_made_after_the_page_opened_is_named_after_one_more_read_of_the_projects():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        window.location.hash = "#/activity";
+        total = 1;
+        mod.showActivityPage(root);
+        await settle();
+        const before = calls.filter((url) => url === "/api/projects").length;
+        projectOfJob = "p0003";
+        projectsList = [...projectsList, { id: "p0003", name: "Cherries", types: ["detection"] }];
+        chip("done").click();
+        await settle();
+        const named = { row: rows()[0], options: $("activity-page-project").children.map((option) => option.textContent) };
+        chip("all").click();
+        await settle();
+        const reads = calls.filter((url) => url === "/api/projects").length - before;
+        projectOfJob = "p0009";  // an id no project has: asked once, not at every read
+        chip("done").click();
+        await settle();
+        chip("all").click();
+        await settle();
+        return { named, reads, unknownRow: rows()[0], total: calls.filter((url) => url === "/api/projects").length - before };
+        """,
+    )
+    assert "Cherries" in shown["named"]["row"]
+    assert shown["named"]["options"] == ["All projects", "Apples", "Boards", "Cherries"]
+    assert shown["reads"] == 1  # the second draw of p0003 reads nothing
+    assert "p0009" in shown["unknownRow"] and shown["total"] == 2  # one more read for p0009 only
 
 
 @needs_node

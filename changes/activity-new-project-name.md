@@ -1,0 +1,1 @@
+- The Activity page names the project of a job made after the page opened, and adds it to the project filter, instead of showing its id.
