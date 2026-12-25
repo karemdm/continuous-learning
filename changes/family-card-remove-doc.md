@@ -1,0 +1,1 @@
+- Internal: the docstring of the family card names its Remove button.
