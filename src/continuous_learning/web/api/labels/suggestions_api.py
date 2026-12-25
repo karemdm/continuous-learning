@@ -371,7 +371,8 @@ def review_suggestion(
         ``suggestion_changed`` (nothing written; ``params`` has the new ``model``, ``run`` and ``suggestion``)
         when a newer version replaced the suggestion shown, 409 ``label_conflict`` when ``rev`` is old, 422
         ``invalid_request`` for a correction to the suggested class or without a class, ``batch`` with
-        anything but accept, or a reject of a class outside the suggested set of a multi-label type.
+        anything but accept, or a reject of a class outside the suggested set of a multi-label type, and 422
+        ``box_degenerate`` or ``box_outside`` for a moved box under one pixel or outside the image.
     """
     size = edited_size(labels, project_id, image_id, annotation_type, body)
     ops = [

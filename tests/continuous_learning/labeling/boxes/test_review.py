@@ -112,11 +112,10 @@ def test_a_moved_box_is_accepted_as_corrected_in_one_answer_with_what_was_sugges
     assert same.objects[-1]["source"] == "confirmed"
 
 
-def test_a_moved_box_is_clamped_to_the_image_and_may_change_the_class_too():
-    after, _ = review_boxes(block(), ReviewOp("s2", "correct", "c1", (0.9, 0.9, 0.5, 0.5)), False, STAMP)
+def test_a_moved_box_may_change_the_class_too():
+    after, _ = review_boxes(block(), ReviewOp("s2", "correct", "c1", (0.9, 0.9, 0.1, 0.1)), False, STAMP)
     added = after.objects[-1]
-    assert (added["class"], added["source"]) == ("c1", "corrected")
-    assert [round(value, 6) for value in added["bbox"]] == [0.9, 0.9, 0.1, 0.1]
+    assert (added["class"], added["source"], added["bbox"]) == ("c1", "corrected", [0.9, 0.9, 0.1, 0.1])
     kept, _ = review_boxes(block(), ReviewOp("s2", "correct", None, (0.4, 0.4, 0.2, 0.2)), False, STAMP)
     assert kept.objects[-1]["class"] == "c2"
 
@@ -124,13 +123,11 @@ def test_a_moved_box_is_clamped_to_the_image_and_may_change_the_class_too():
 @pytest.mark.parametrize(
     ("op", "batch"),
     [
-        (ReviewOp("s1", "accept", None, (1.2, 0.1, 0.2, 0.2)), False),
-        (ReviewOp("s1", "accept", None, (0.1, 0.1, 0.0, 0.2)), False),
         (ReviewOp("s1", "accept", None, (0.1, 0.1, 0.2, 0.2)), True),
         (ReviewOp("s1", "reject", None, (0.1, 0.1, 0.2, 0.2)), False),
     ],
 )
-def test_a_box_without_area_or_with_a_batch_or_a_reject_is_refused(op, batch):
+def test_a_box_with_a_batch_or_a_reject_is_refused(op, batch):
     with pytest.raises(InvalidRequest):
         review_boxes(block(), op, batch, STAMP)
 
@@ -263,12 +260,6 @@ def test_undo_of_a_moved_accept_gives_back_the_box_the_model_made():
     )
     legacy, _ = undo_boxes(AnswerBlock((*after.objects[:-1], old), after.suggestions, (), ()), updated, LATER)
     assert [item["bbox"] for item in legacy.suggestions if item["id"] == "s1"] == [list(moved)]
-
-
-@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
-def test_a_moved_box_with_a_number_that_is_not_finite_is_refused(value):
-    with pytest.raises(InvalidRequest):
-        review_boxes(block(), ReviewOp("s1", "accept", None, (0.1, 0.1, value, 0.2)), False, STAMP)
 
 
 def checks():

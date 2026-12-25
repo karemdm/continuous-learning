@@ -37,7 +37,6 @@ accepting one takes the mark off (the ``complete`` mark, or the absent mark of i
 and ``updated.unmarked`` keeps what it took off so the undo puts it back; rejecting keeps the label.
 """
 
-import math
 from collections.abc import Collection, Sequence
 from dataclasses import replace
 
@@ -50,7 +49,6 @@ from continuous_learning.labeling.classes.constants import (
     BATCH,
     CONFIRMED,
     CORRECTED,
-    DIGITS,
     HUMAN,
     REJECTED_IOU,
 )
@@ -205,34 +203,6 @@ def origin_of(guess: JsonObject) -> JsonObject:
     }
 
 
-def moved_bbox(bbox: Sequence[float]) -> tuple[float, float, float, float]:
-    """Clean the box a person moved or resized before answering: clamp it to the image and round it.
-
-    Args:
-        bbox: relative ``[x, y, w, h]``.
-
-    Returns:
-        The box clamped to the image and rounded to 1e-6 like every stored box.
-
-    Raises:
-        InvalidRequest: if a number is not finite or the box has no area once it is inside the image.
-    """
-    if not all(math.isfinite(float(value)) for value in bbox):
-        raise InvalidRequest("bbox")
-    left = min(max(float(bbox[0]), 0.0), 1.0)
-    top = min(max(float(bbox[1]), 0.0), 1.0)
-    right = min(max(float(bbox[0]) + float(bbox[2]), 0.0), 1.0)
-    bottom = min(max(float(bbox[1]) + float(bbox[3]), 0.0), 1.0)
-    if right <= left or bottom <= top:
-        raise InvalidRequest("bbox")
-    return (
-        round(left, DIGITS),
-        round(top, DIGITS),
-        round(right - left, DIGITS),
-        round(bottom - top, DIGITS),
-    )
-
-
 def live_guess(block: AnswerBlock, suggestion_id: str, kinds: Collection[str]) -> JsonObject:
     """Give the live suggestion of one of these kinds with this id.
 
@@ -281,7 +251,8 @@ def review_boxes(
     Args:
         block: the detection block before the answer.
         op: the answer; ``class_id`` (for ``correct``) must already be a class of the type; ``bbox`` is the
-            box after the person moved or resized it (``accept`` or ``correct``, never with ``batch``).
+            box after the person moved or resized it (``accept`` or ``correct``, never with ``batch``),
+            already checked and clamped to the image (``boxes.clean_bbox``).
         batch: True for the batch action (``accept`` only): the box is ``accepted_batch``.
         stamp: the time of the write.
         use_as_example: with ``batch``, the person also chose "Also use as examples": the box keeps
@@ -294,8 +265,8 @@ def review_boxes(
 
     Raises:
         InvalidRequest: if the action is unknown, ``batch`` is used for anything but ``accept``,
-            ``use_as_example`` is used without ``batch``, ``bbox`` is used with ``batch`` or ``reject``
-            or has no area, or ``correct`` changes neither the class nor the box.
+            ``use_as_example`` is used without ``batch``, ``bbox`` is used with ``batch`` or ``reject``,
+            or ``correct`` changes neither the class nor the box.
         NoSuggestion: if the image has no live suggestion of kind ``box`` with that id.
         AbsentHasBoxes: if the box would have a class marked "not here" on the image.
     """
@@ -311,7 +282,7 @@ def review_boxes(
         return rejection(block, guess, op.suggestion_id, stamp)
     suggested = str(guess.get("class") or "")
     original: tuple[float, ...] = tuple(float(value) for value in guess["bbox"])
-    bbox: tuple[float, ...] = original if op.bbox is None else moved_bbox(op.bbox)
+    bbox: tuple[float, ...] = original if op.bbox is None else tuple(op.bbox)
     moved = bbox != original
     if op.action == ACCEPT:
         class_id = suggested

@@ -1,8 +1,11 @@
 """The suggested boxes of an image: the answers of a person and the suggestions of a model."""
 
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 
+from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.labeling.boxes.boxes import clean_bbox
 from continuous_learning.labeling.boxes.review import (
     box_suggestions,
     contradicting,
@@ -50,9 +53,22 @@ class BoxAnswers(ReviewStore):
 
         Returns:
             The label as written, with the next revision.
+
+        Raises:
+            BoxInvalid: if a moved box is not four finite numbers.
+            BoxDegenerate: if a moved box has a side under one pixel of the image.
+            BoxOutside: if a moved box is outside the image.
         """
         with self.projects.lock(project_id):
             stored, current = self._open_review(project_id, image_id, rev, ops, annotation_type, run)
+            record = self.images.load(project_id).get(image_id)
+            if record is None:
+                raise ImageNotFound(image_id)
+            size = (record.width, record.height)
+            ops = [
+                op if op.bbox is None else replace(op, bbox=clean_bbox(op.bbox, index, *size))
+                for index, op in enumerate(ops)
+            ]
             stamp = utc_now()
             answered = review_many(box_block(current), ops, batch, stamp, use_as_example)
             return self._write_review(
