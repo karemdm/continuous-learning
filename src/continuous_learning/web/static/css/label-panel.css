@@ -20,8 +20,8 @@
 .label-tabs { gap: var(--space-2); }
 /* underline tabs: 36 px, muted; the selected one is darker and heavier with a 2 px blue underline */
 .tabs { display: flex; gap: var(--space-1); border-block-end: 1px solid var(--border); }
-/* the tabs of the narrow Label panel: one line each; a row wider than the panel scrolls instead of cutting a tab */
-.label-tabs .tabs { flex: none; gap: 0; overflow-x: auto; scrollbar-width: none; }
+/* the tabs of the narrow Label panel: one line each; a row wider than the panel wraps, so no tab is cut or hidden */
+.label-tabs .tabs { flex: none; flex-wrap: wrap; gap: 0; }
 .label-tabs .tab { padding-inline: var(--space-2); }
 .tab {
   display: inline-flex;

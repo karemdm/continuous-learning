@@ -1,0 +1,1 @@
+- The tabs of the Label side panel wrap on a narrow panel instead of hiding the last one behind a scroll.
