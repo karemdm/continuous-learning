@@ -380,6 +380,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "mask_invalid",
         "mask_too_large",
         "absent_has_shapes",
+        "not_multi_label",
         "invalid_color",
         "invalid_class_order",
         "host_not_allowed",

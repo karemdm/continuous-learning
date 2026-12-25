@@ -71,7 +71,7 @@ def test_an_image_of_a_project_with_several_classes_per_image_takes_a_set(client
 
 def test_a_set_of_classes_is_refused_with_one_class_per_image(client, pid, ids):
     answer = client.put(label_url(pid, ids[0]) + "/classes", json={"classes": ["c001"], "rev": 0})
-    assert (answer.status_code, answer.json()["code"]) == (422, "invalid_request")
+    assert (answer.status_code, answer.json()["code"]) == (422, "not_multi_label")
 
 
 def test_put_get_and_delete_walk_the_revisions(client, pid, ids):

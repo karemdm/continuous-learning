@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 
-from continuous_learning.core.errors_labels import InvalidRequest, LabelProtected, NotReservable
+from continuous_learning.core.errors_labels import LabelProtected, NotMultiLabel, NotReservable
 from continuous_learning.core.storage import utc_now
 from continuous_learning.labeling.boxes.boxes import (
     BOX,
@@ -172,7 +172,7 @@ class ClassEdits(LabelStore):
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
-            InvalidRequest: if the annotation type has one class per image.
+            NotMultiLabel: if the project takes one class per image.
             ImageNotFound: if the project does not list the image.
             ClassNotFound: if a class is not a class of the annotation type.
             LabelConflict: if ``rev`` is not the current revision; the error carries the current label.
@@ -185,7 +185,7 @@ class ClassEdits(LabelStore):
             project = self.projects.get(project_id)
             require_type(project, annotation_type)
             if annotation_type != CLASSIFICATION or not project.multi_label:
-                raise InvalidRequest("classes")
+                raise NotMultiLabel(project_id)
             for class_id in chosen:
                 find(project, class_id, annotation_type)
             self._ensure_image(project_id, image_id)

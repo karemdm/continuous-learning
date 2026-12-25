@@ -120,6 +120,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "shape_degenerate": HTTPStatus.UNPROCESSABLE_ENTITY,
     "mask_invalid": HTTPStatus.UNPROCESSABLE_ENTITY,
     "absent_has_shapes": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "not_multi_label": HTTPStatus.UNPROCESSABLE_ENTITY,
     "mask_too_large": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
     "workspace_in_use": HTTPStatus.CONFLICT,
     "port_in_use": HTTPStatus.CONFLICT,
