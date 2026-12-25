@@ -332,7 +332,7 @@
   .label-current:has(.answer-buttons) > .suggest-chip { max-inline-size: 100%; }
   .answer-buttons { display: grid; grid-template-columns: 4fr 3fr 3fr; inline-size: 100%; margin: 0; }
   .answer-buttons:not(:has(.btn-primary)) { grid-template-columns: minmax(0, 1fr); }  /* Don't know: only "Pick a class" */
-  .answer-buttons .btn { min-block-size: 44px; white-space: nowrap; line-height: 1.2; padding-inline: var(--space-2); }
+  .answer-buttons .btn { min-block-size: 44px; min-inline-size: 0; white-space: normal; line-height: 1.2; padding-inline: var(--space-2); }  /* a long answer wraps inside its button instead of running over the next one */
   .answer-buttons .answer-pick { display: inline-flex; }
   .label-current .suggest-note { font-size: var(--text-sm); line-height: 1.33; }
 }

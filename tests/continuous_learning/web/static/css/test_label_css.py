@@ -93,7 +93,8 @@ def test_a_phone_answers_a_suggestion_in_a_bar_under_the_image_with_short_labels
     assert ".label-stage-top > .label-current:has(.answer-buttons) { grid-row: 5;" in phone
     assert "position: sticky; inset-block-end: calc(3.5rem" in phone
     assert "grid-template-columns: 4fr 3fr 3fr" in phone  # Accept 40 %
-    assert ".answer-buttons .btn { min-block-size: 44px; white-space: nowrap;" in phone
+    # a long answer wraps inside its button: with nowrap it ran over the next one
+    assert ".answer-buttons .btn { min-block-size: 44px; min-inline-size: 0; white-space: normal;" in phone
     assert "grid-template-rows: auto auto auto 46dvh auto auto auto" in css
     assert ".label-toolbar { grid-row: 6;" in css
     assert "@media (max-width: 479px) {\n  .answer-long { display: none; }" in css
