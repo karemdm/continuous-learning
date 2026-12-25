@@ -142,6 +142,27 @@ def test_choosing_to_delete_for_good_changes_the_button_and_the_request():
 
 
 @needs_node
+def test_a_selection_over_the_limit_of_a_call_goes_to_the_trash_in_pieces():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const many = Array.from({ length: 10001 }, (_, i) => `i${i}`);
+        s.grid.selectedIds = () => many;
+        click("selection-remove");
+        dialog().querySelector(".btn-danger").click();
+        await settle();
+        return { sent: sent.filter((r) => r.body).map((r) => [r.url, r.body.ids.length]),
+                 removed: calls.find((c) => c[0] === "grid.removeIds")[1].length, toast: toasts.textContent };
+        """,
+    )
+    trash = "/api/projects/p1/images/trash"
+    assert shown["sent"][:2] == [[trash, 10000], [trash, 1]]
+    assert shown["removed"] == 10001
+    assert "ui.data.trash.moved" in shown["toast"]
+
+
+@needs_node
 def test_using_references_as_examples_reads_the_chips_and_the_review_counts_again():
     shown = dom_run(
         MODULE,

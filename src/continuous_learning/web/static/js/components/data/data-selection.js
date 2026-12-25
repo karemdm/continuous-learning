@@ -17,7 +17,7 @@ import { createLabelOverlay } from "../label/label-overlay.js";
 import { openLightbox } from "../lightbox.js";
 import { startPromote } from "../reference-promote.js";
 import { startReserveSelected } from "../reserve-dialog.js";
-import { readSelection } from "../selected-images.js";
+import { readSelection, sendInPieces } from "../selected-images.js";
 import { lightboxFlag, stackParts } from "./data-flags.js";
 import { openExport } from "./data-menus.js";
 import { keepPlace } from "./data-return.js";
@@ -98,13 +98,13 @@ function viewSelected(s) {
 async function removeImages(s, ids, failure, forGood) {
   failure.textContent = "";
   try {
-    const answer = forGood
-      ? await api(`/api/projects/${s.project.id}/images?purge=true`, { method: "DELETE", body: { ids }, quiet: true })
-      : await api(`/api/projects/${s.project.id}/images/trash`, { method: "POST", body: { ids }, quiet: true }).then((moved) => ({ removed: moved.ids }));
-    s.grid.removeIds(answer.removed);
+    const removed = await sendInPieces(ids, async (piece) => forGood
+      ? (await api(`/api/projects/${s.project.id}/images?purge=true`, { method: "DELETE", body: { ids: piece }, quiet: true })).removed
+      : (await api(`/api/projects/${s.project.id}/images/trash`, { method: "POST", body: { ids: piece }, quiet: true })).ids);
+    s.grid.removeIds(removed);
     refreshData(s, false);  // the counts leave the removed images out
     window.setTimeout(() => s.grid.state().loaded > 0 && s.grid.focusIndex(s.grid.activeIndex()), 0);  // the button that opened this is gone
-    showToast(t(forGood ? "ui.data.remove.done" : "ui.data.trash.moved", { count: answer.removed.length }), { kind: "ok" });
+    showToast(t(forGood ? "ui.data.remove.done" : "ui.data.trash.moved", { count: removed.length }), { kind: "ok" });
     return undefined;
   } catch (error) {
     if (!(error instanceof ApiError)) {

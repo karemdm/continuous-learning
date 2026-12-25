@@ -11,6 +11,7 @@ import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { showToast } from "../../shell/toast.js";
+import { idPieces } from "../selected-images.js";
 import { createTaskFields } from "../task-fields.js";
 import { refreshData } from "./data-review.js";
 
@@ -57,7 +58,24 @@ function refused(fields, failure, error) {
 }
 
 /**
- * Send the move (to a task that exists) or the new task to the API.
+ * Move images to the end of a task that exists, piece by piece (a call takes at most `IDS_MAX` ids).
+ * @param {Object} s - the state of the page.
+ * @param {number|string} taskId - the task.
+ * @param {string[]} ids - the images, in order.
+ * @returns {Promise<Object>} the task after the last piece.
+ */
+async function addToTask(s, taskId, ids) {
+  const type = encodeURIComponent(s.project.type);
+  let task = null;
+  for (const piece of idPieces(ids)) {
+    task = await api(`/api/projects/${s.project.id}/tasks/${taskId}/images?type=${type}`, { method: "POST", body: { image_ids: piece }, quiet: true });
+  }
+  return task;
+}
+
+/**
+ * Send the move (to a task that exists) or the new task to the API; a new task is made with the first piece of the
+ * ids and gets the others.
  * @param {Object} s - the state of the page.
  * @param {string[]} ids - the selected images.
  * @param {{target: HTMLSelectElement, fields: Object, failure: HTMLElement}} parts - the controls of the dialog.
@@ -68,15 +86,16 @@ async function moveSelected(s, ids, { target, fields, failure }) {
   const type = encodeURIComponent(s.project.type);
   try {
     if (target.value !== NEW_TASK) {
-      const task = await api(`/api/projects/${s.project.id}/tasks/${target.value}/images?type=${type}`, { method: "POST", body: { image_ids: ids }, quiet: true });
-      afterMove(s, "ui.data.task_move.moved", task, ids.length);
+      afterMove(s, "ui.data.task_move.moved", await addToTask(s, target.value, ids), ids.length);
       return undefined;
     }
     if (!fields.validate()) {
       return false;
     }
     const { task_name: name, job_size } = fields.values();
-    const task = await api(`/api/projects/${s.project.id}/tasks/from-images?type=${type}`, { method: "POST", body: { image_ids: ids, name, job_size }, quiet: true });
+    const [first, ...rest] = idPieces(ids);
+    const made = await api(`/api/projects/${s.project.id}/tasks/from-images?type=${type}`, { method: "POST", body: { image_ids: first, name, job_size }, quiet: true });
+    const task = rest.length > 0 ? await addToTask(s, made.id, rest.flat()) : made;
     fields.remember();
     afterMove(s, "ui.data.task_move.done", task, task.images);
     return undefined;
