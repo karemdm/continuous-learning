@@ -125,18 +125,21 @@ def test_compare_never_counts_groups_when_the_near_duplicate_groups_were_not_com
         MODULE,
         DRAW
         + """
-        const regions = (computed) => ({
+        const regions = (computed, groups) => ({
           primary: "miou", verdict: "better", a: side(1, { miou: 0.4 }), b: side(2, { miou: 0.5 }), floor: 5,
-          n: { images: 31, instances: 0, pixels: 900 }, groups: 31, difference: { value: 0.1, low: 0.01, high: 0.2 },
+          n: { images: 31, instances: 0, pixels: 900 }, groups, difference: { value: 0.1, low: 0.01, high: 0.2 },
           classes: [], groups_computed: computed,
         });
-        const note = (computed) => mod.drawVerdict(regions(computed), [], [], [], "p1").querySelectorAll(".metric-note").map((n) => n.textContent);
-        return { off: note(false), on: note(true) };
+        const note = (computed, groups) => mod.drawVerdict(regions(computed, groups), [], [], [], "p1").querySelectorAll(".metric-note").map((n) => n.textContent);
+        return { off: note(false, 31), on: note(true, 24), alone: note(true, 31) };
         """,
     )
     assert any("ui.models.compare.groups_each_image" in text for text in shown["off"])
     assert not any(text.endswith("ui.models.compare.groups") for text in shown["off"])
     assert any(text.endswith("ui.models.compare.groups") for text in shown["on"])
+    # computed, but no image has a near duplicate: no count that reads as if groups were found
+    assert any("ui.models.compare.groups_all_alone" in text for text in shown["alone"])
+    assert not any(text.endswith("ui.models.compare.groups") for text in shown["alone"])
 
 
 @needs_node

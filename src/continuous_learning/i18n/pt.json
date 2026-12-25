@@ -2125,6 +2125,7 @@
   "ui.models.compare.similar.other": "{shown} imagens reservadas para medir ficaram de fora das duas versões: cada uma é quase igual a um exemplo do qual uma delas aprendeu.",
   "ui.models.compare.groups": "{groups} {groups:grupo|grupos} de quase duplicadas",
   "ui.models.compare.groups_each_image": "cada imagem é o seu próprio grupo (grupos de quase duplicadas não calculados)",
+  "ui.models.compare.groups_all_alone": "nenhuma quase duplicada: cada imagem é o seu próprio grupo",
   "ui.models.compare.never": "O veredito nunca torna uma versão atual: só você faz isso.",
   "ui.models.compare.classes": "Imagens reservadas para medir por classe nesta comparação",
   "ui.models.compare.class": "Classe",
