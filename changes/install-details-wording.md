@@ -1,0 +1,1 @@
+- Install and Remove dialogs: the Details line names the Python packages and the technical name in plain words.
