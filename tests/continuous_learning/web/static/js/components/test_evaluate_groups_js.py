@@ -129,3 +129,20 @@ def test_a_group_with_one_side_only_says_so_instead_of_the_floor_per_side():
         "ui.evaluate.groups.short_side",
         "ui.evaluate.groups.vs_normal",
     ]
+
+
+@needs_node
+def test_tag_is_offered_only_in_a_project_whose_images_have_tags():
+    shown = dom_run(
+        MODULE,
+        """
+        const offered = async (tags) => {
+          globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers(), json: async () => ({ tags }) });
+          const s = mod.createGroups({ id: "p1", type: "classification" }, "/api/projects/p1/types/classification");
+          for (let i = 0; i < 10; i += 1) await tick();
+          return s.element.querySelectorAll(".segmented button").map((button) => button.dataset.by);
+        };
+        return [await offered([]), await offered([{ name: "day", images: 3 }])];
+        """,
+    )
+    assert shown == [["batch"], ["tag", "batch"]]

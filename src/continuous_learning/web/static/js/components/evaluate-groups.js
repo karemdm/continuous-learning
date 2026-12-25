@@ -5,7 +5,7 @@
  * enough data" below the floor and no number, and a mark on a group much worse than the rest (the two intervals do
  * not overlap). A much worse group gets one plain sentence and a "Show the errors" link that opens Data on the images
  * of that group, kept to measure, the version got wrong (`?ids=`). A version of regions, or one that kept no
- * answers, says why it cannot be split.
+ * answers, says why it cannot be split. Tag is offered only in a project whose images have tags.
  * @module components/evaluate-groups
  */
 
@@ -17,6 +17,7 @@ import { measureStatus, rangeText, setDiffersText } from "../shell/measure.js";
 import { projectHref } from "../shell/routes.js";
 import { isObjectType } from "../shell/types.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
+import { listTags } from "./image-tags.js";
 import { reserveLink } from "./reserve-link.js";
 
 /** The name of the metric of each type, as the groups answer names it. */
@@ -40,6 +41,26 @@ const REASONS = { output: "ui.evaluate.groups.unavailable.output", answers_not_k
  */
 export function groupingsOf(type) {
   return isObjectType(type) ? ["tag", "batch", "size"] : ["tag", "batch"];
+}
+
+/**
+ * Offer the Tag grouping only in a project whose images have tags: without any, it is one group of every image. The
+ * button leaves the selector at once and comes back first once the tags are read.
+ * @param {HTMLButtonElement[]} buttons - the buttons of the selector (`data-by`).
+ * @param {string} projectId - the project.
+ * @returns {Promise<void>} settles when the tags were read (a failed read leaves Tag out).
+ */
+export async function offerTagWhenTagged(buttons, projectId) {
+  const tag = buttons.find((button) => button.dataset.by === "tag");
+  const row = tag?.parentElement;
+  if (!tag || !row) {
+    return;
+  }
+  tag.remove();
+  const tags = await listTags(projectId).catch(() => null);
+  if ((tags?.length ?? 0) > 0) {
+    row.prepend(tag);
+  }
 }
 
 /**
@@ -288,6 +309,7 @@ export function createGroups(project, base) {
   s.picker = el("div", { class: "field" }, el("span", { class: "field-label", id: "evaluate-groups-by", text: t("ui.evaluate.groups.by_label") }), el("div", { class: "segmented", role: "group", "aria-labelledby": "evaluate-groups-by" }, ...s.buttons));
   const head = el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-groups-title", text: t("ui.evaluate.groups.title") }), el("p", { class: "muted", text: t("ui.evaluate.groups.intro") })), s.picker);
   s.element = el("section", { class: "models-section evaluate-groups", "aria-labelledby": "evaluate-groups-title" }, head, s.body);
+  offerTagWhenTagged(s.buttons, project.id);
   return s;
 }
 
