@@ -89,6 +89,6 @@ def test_the_search_keeps_room_for_its_placeholder_and_the_open_panel_hides_the_
     assert ".active-filters[hidden], .library-bar[data-open] .active-filters { display: none; }" in css
 
 
-def test_on_a_phone_select_all_and_the_count_start_at_the_left_edge():
+def test_on_a_phone_select_all_starts_at_the_left_edge():
     css = read_static("css", "data.css")
-    assert "#select-all, .library-count { margin-inline-start: 0; }" in css
+    assert "#select-all { margin-inline-start: 0; }" in css

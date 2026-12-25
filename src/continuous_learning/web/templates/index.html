@@ -282,7 +282,8 @@
         <ul class="active-filters" id="filters-chips" hidden></ul>
         <div id="data-ids"></div>
         <button type="button" class="btn btn-secondary btn-sm" id="select-all"></button>
-        <p class="library-count" id="library-count" role="status"></p>
+        {#- the count is only read out: the title and "Select all N" already show it -#}
+        <p class="sr-only" id="library-count" role="status"></p>
       </div>
       <div class="library-controls" id="library-controls">
         <div id="data-scope"></div>

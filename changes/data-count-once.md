@@ -1,0 +1,1 @@
+- Data no longer repeats the image count on a line of its own under the toolbar; screen readers still hear it.

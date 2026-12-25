@@ -255,7 +255,6 @@
   .data-review .review-filter > .review-learn-first { flex: 1 1 auto; }
 }
 #select-all { margin-inline-start: auto; }
-.library-count { margin: 0; font-size: var(--text-base); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .size-control > button[aria-pressed="true"]::before { content: none; }
 .size-control > button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--brand); font-weight: var(--weight-medium); }  /* no width change */
 
@@ -279,7 +278,7 @@
 @media (max-width: 767px) {
   .selection-bar { inset-block-end: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px) + var(--space-2)); }  /* above the bottom bar */
   .selection-count { flex-basis: 100%; }
-  #select-all, .library-count { margin-inline-start: 0; }  /* the row wraps: both start at the left edge, none floats right */
+  #select-all { margin-inline-start: 0; }  /* the row wraps: it starts at the left edge, not floated right */
 }
 /* on a phone the segments, "Review in Label" and the size join the panel too: the toolbar is the search and one row */
 @media (max-width: 767px) {
