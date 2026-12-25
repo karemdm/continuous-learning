@@ -331,10 +331,9 @@ def test_measuring_a_detection_version_again_is_a_job_that_shows_the_new_numbers
     assert card["measure"]["n"]["images"] == 12 and card["measured_again"]
     assert client.post(f"{base}/models/9/measure", json={"device": "cpu"}).status_code == 404
     other = client.post("/api/projects", json={"name": "Classes", "types": ["classification"]}).json()["id"]
-    assert (
-        client.post(f"/api/projects/{other}/types/classification/models/1/measure", json={}).status_code
-        == 422
-    )
+    refused = client.post(f"/api/projects/{other}/types/classification/models/1/measure", json={})
+    assert refused.status_code == 422
+    assert refused.json()["params"] == {"type": "classification", "available": "detection, segmentation"}
 
 
 def test_the_errors_are_cached_until_the_reference_or_the_answers_change(

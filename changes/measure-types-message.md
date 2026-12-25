@@ -1,0 +1,1 @@
+- Measuring again a version of a type that cannot be measured again (classification, anomaly) is refused with both types that can: detection and segmentation.
