@@ -20,6 +20,7 @@ THUMBS_FOLDER = Path("cache") / "thumbs"
 
 
 UPLOAD_FOLDER = "tmp"
+STAGING_PREFIX = "import-"  # under UPLOAD_FOLDER: a project archive written there before it becomes a project
 
 
 EXTENSIONS: tuple[str, ...] = (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp")

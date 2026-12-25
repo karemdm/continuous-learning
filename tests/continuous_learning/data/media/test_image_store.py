@@ -16,7 +16,12 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media import image_collect, image_ingest
 from continuous_learning.data.media.image_collect import collect, hash_file
 from continuous_learning.data.media.images import Images
-from continuous_learning.projects.image_records import IN_MEMORY_MAX
+from continuous_learning.projects.image_records import (
+    IMAGES_FILE,
+    IN_MEMORY_MAX,
+    STAGING_PREFIX,
+    UPLOAD_FOLDER,
+)
 from continuous_learning.projects.projects import Projects
 
 
@@ -651,3 +656,14 @@ def test_the_active_images_stay_one_mapping_until_something_changes(store, pid, 
     store.exclusions.restore(pid, [first])
     store.exclusions.exclude(pid, [second])
     assert list(store.active(pid)) == [first]
+
+
+def test_the_images_of_a_project_archive_being_imported_are_not_freed(store, projects, pid, src, make_image):
+    make_image(src / "a.png", seed=1)
+    import_files(store, pid, src)
+    original = store.original_path(*next((item.id, item.extension) for item in store.load(pid).values()))
+    staged = projects.workspace.root / UPLOAD_FOLDER / f"{STAGING_PREFIX}x" / IMAGES_FILE
+    staged.parent.mkdir(parents=True)
+    shutil.copy(projects.path_of(pid) / IMAGES_FILE, staged)
+    store.remove(pid, list(store.load(pid)))
+    assert store.free_orphans() == [] and original.is_file()

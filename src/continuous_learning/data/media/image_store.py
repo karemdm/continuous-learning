@@ -29,8 +29,10 @@ from continuous_learning.projects.image_records import (
     ID_PATTERN,
     IMAGES_FILE,
     MASKS_FOLDER,
+    STAGING_PREFIX,
     STORE_FOLDER,
     THUMBS_FOLDER,
+    UPLOAD_FOLDER,
     FreeListener,
     ImageRecord,
     ImportRun,
@@ -444,6 +446,8 @@ class ImageStore:
     def _used_elsewhere(self, skip: Path | None = None) -> tuple[set[str], set[str]] | None:
         """Collect the image ids and the mask ids that the projects list, in the workspace and in the trash.
 
+        The staging folder of a project archive being imported counts too: its images are in no project yet.
+
         Args:
             skip: a project folder whose indexes are left out, or None.
 
@@ -456,6 +460,8 @@ class ImageStore:
         indexes += [folder / TRASH_FILE for folder in folders]
         indexes += sorted((root / TRASH_FOLDER).glob(f"*/{IMAGES_FILE}"))
         indexes += sorted((root / TRASH_FOLDER).glob(f"*/{TRASH_FILE}"))
+        indexes += sorted((root / UPLOAD_FOLDER).glob(f"{STAGING_PREFIX}*/{IMAGES_FILE}"))
+        indexes += sorted((root / UPLOAD_FOLDER).glob(f"{STAGING_PREFIX}*/{TRASH_FILE}"))
         used: set[str] = set()
         masks: set[str] = set()
         for path in indexes:

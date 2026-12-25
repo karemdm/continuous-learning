@@ -1,5 +1,6 @@
 import json
 import zipfile
+from functools import partial
 
 import pytest
 
@@ -238,7 +239,7 @@ def test_a_failure_removes_what_was_written(kit, tmp_path, monkeypatch):
         monkeypatch.setattr(ArchiveImport, "store_files", broken)
         with pytest.raises(OSError):
             import_archive(projects, tmp_path / "a.zip", no_progress, never)
-        assert not any((workspace.root / "projects").iterdir())
+        assert projects.list_projects() == [] and not any((workspace.root / "tmp").iterdir())
 
 
 def test_free_name_adds_a_number_to_a_taken_name_and_keeps_the_length_limit(kit):
@@ -284,3 +285,21 @@ def test_a_failure_before_or_after_the_files_leaves_no_project(kit, tmp_path, mo
 def test_an_empty_project_misses_no_weights_and_no_images(tmp_path):
     assert missing_weights(tmp_path) == 0
     assert missing_images(tmp_path, tmp_path) == (0, 0)
+
+
+def list_while_importing(projects, seen, done, total, phase):
+    if phase in ("project", "images"):
+        seen.append(projects.list_projects())
+
+
+def test_no_project_is_listed_until_every_file_is_written(kit, tmp_path):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(images=True))
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        seen = []
+        report = import_archive(
+            projects, tmp_path / "a.zip", partial(list_while_importing, projects, seen), never
+        )
+        assert seen and all(listed == [] for listed in seen)
+        assert [project.id for project in projects.list_projects()] == [report.project]
+        assert not any((workspace.root / "tmp").iterdir())

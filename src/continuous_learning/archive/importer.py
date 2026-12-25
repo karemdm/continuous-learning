@@ -1,17 +1,19 @@
 """Import a project archive as a NEW project; an existing project is never touched.
 
-The import runs in this order, and a cancel or a failure at any step removes everything it wrote (the new
-project folder and the images it added to the store), so a refused archive changes nothing:
+The import runs in this order, and a cancel or a failure at any step removes everything it wrote (the staging
+folder, the new project and the images it added to the store), so a refused archive changes nothing:
 
 1. ``reader.verify`` checks the manifest and every hash (nothing written yet).
-2. A new project is created with the next project id and the name of the archive (``Name (2)``, ...
-   when the name is taken), marked busy for the whole import.
-3. The files of ``project/`` are written into its folder; JSON files get the new job ids (``remap.py``) and
-   the new project id, run logs are renamed after their new job. Version, run and snapshot numbers and the
+2. The files of ``project/`` are written into a staging folder of the workspace (``tmp/import-*``, which the
+   app empties at start, so an import stopped with the app leaves nothing); JSON files get the new job ids
+   (``remap.py``), run logs are renamed after their new job. Version, run and snapshot numbers and the
    retired numbers are kept.
-4. The images and masks of ``images/`` go into the image store when it does not hold them yet.
-5. ``project.json`` is written last, the project is read back the way the app reads it and its run logs are
-   brought up to date (a version of an older archive gets its run, a run left ``running`` ends).
+3. The images and masks of ``images/`` go into the image store when it does not hold them yet.
+4. Only then is a new project created, with the next project id and the name of the archive (``Name (2)``,
+   ... when the name is taken), marked busy while the staged files are moved into its folder and its
+   ``project.json`` is written; the project is read back the way the app reads it and its run logs are
+   brought up to date (a version of an older archive gets its run, a run left ``running`` ends). Until then
+   no project is listed, so nobody can open or change a project that is still being written.
 
 The report says what was restored (the counts of the manifest, measured again on what was written) and what
 was not: the images neither in the archive nor in the store, the versions without the files of their model,
@@ -19,7 +21,9 @@ and the files the export had left out.
 """
 
 import json
+import os
 import shutil
+import tempfile
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -39,7 +43,14 @@ from continuous_learning.core.storage import JsonObject, utc_now, write_bytes
 from continuous_learning.data.media.image_trash_file import TRASH_FILE
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
 from continuous_learning.ml.versions.versions import settle_runs
-from continuous_learning.projects.image_records import IMAGES_FILE, MASKS_FOLDER, STORE_FOLDER, ImageRecord
+from continuous_learning.projects.image_records import (
+    IMAGES_FILE,
+    MASKS_FOLDER,
+    STAGING_PREFIX,
+    STORE_FOLDER,
+    UPLOAD_FOLDER,
+    ImageRecord,
+)
 from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE, name_key
 from continuous_learning.projects.projects import Projects
 
@@ -89,10 +100,12 @@ class ImportWritten:
     """What an import wrote so far, to remove it all when it stops.
 
     Attributes:
-        project_dir: the folder of the new project.
+        staging: the folder the files of the project are written into first.
+        project_dir: the folder of the new project, once it is created.
         store_files: the files it added to the image store.
     """
 
+    staging: Path | None = None
     project_dir: Path | None = None
     store_files: list[Path] = field(default_factory=list)
 
@@ -100,8 +113,9 @@ class ImportWritten:
         """Remove what the import wrote."""
         for path in self.store_files:
             path.unlink(missing_ok=True)
-        if self.project_dir is not None:
-            shutil.rmtree(self.project_dir, ignore_errors=True)
+        for folder in (self.staging, self.project_dir):
+            if folder is not None:
+                shutil.rmtree(folder, ignore_errors=True)
 
 
 def copy_member(archive: zipfile.ZipFile, name: str, path: Path) -> None:
@@ -191,14 +205,13 @@ def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> set[
     return found
 
 
-def project_bytes(raw: bytes, relative: str, remap: JobRemap, project_id: str) -> bytes:
-    """Give a JSON file of the archive its new job ids (and ``project.json`` its new id and name).
+def project_bytes(raw: bytes, relative: str, remap: JobRemap) -> bytes:
+    """Give a JSON file of the archive its new job ids.
 
     Args:
         raw: the bytes in the archive.
         relative: its path in the project folder.
         remap: the new job ids.
-        project_id: the id of the new project.
 
     Returns:
         The bytes to write.
@@ -208,8 +221,6 @@ def project_bytes(raw: bytes, relative: str, remap: JobRemap, project_id: str) -
         values = [json.dumps(remap.value(json.loads(line)), ensure_ascii=False) for line in lines]
         return "".join(line + "\n" for line in values).encode("utf-8")
     data = remap.value(json.loads(raw.decode("utf-8")))
-    if relative == PROJECT_FILE and isinstance(data, dict):
-        data["id"] = project_id
     return (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
@@ -268,6 +279,7 @@ class ArchiveImport:
         manifest: its manifest, verified.
         written: what was written so far.
         counter: the counts of what was written.
+        project_file: the bytes of ``project.json``, written last, once the project has its id and its name.
     """
 
     def __init__(self, projects: Projects, archive: zipfile.ZipFile, manifest: ArchiveManifest) -> None:
@@ -276,57 +288,57 @@ class ArchiveImport:
         self.manifest = manifest
         self.written = ImportWritten()
         self.counter = Counter()
+        self.project_file = b""
 
-    def project_files(self, project_id: str, name: str, progress: Progress, cancelled: Cancelled) -> bool:
-        """Write the files of ``project/`` into the new project folder, ``project.json`` last.
+    def project_files(self, staging: Path, progress: Progress, cancelled: Cancelled) -> bool:
+        """Write the files of ``project/`` into the staging folder; ``project.json`` is kept for the end.
 
         Args:
-            project_id: the id of the new project.
-            name: its name.
+            staging: the staging folder.
             progress: called after each file.
             cancelled: checked between files.
 
         Returns:
             False when the import was cancelled.
         """
-        project_dir = self.projects.path_of(project_id)
         remap = JobRemap(
             archive_job_ids(self.archive, self.manifest),
             lambda: self.projects.workspace.next_id(JOB_COUNTER),
         )
         names = sorted(name for name in self.manifest.files if name.startswith(PROJECT_PREFIX))
-        names.sort(key=lambda item: item == PROJECT_PREFIX + PROJECT_FILE)
         for done, member in enumerate(names, start=1):
             if cancelled():
                 return False
             relative = member[len(PROJECT_PREFIX) :]
-            target = project_dir / remap.relative(relative)
+            target = staging / remap.relative(relative)
             if relative.endswith(TEXT_SUFFIXES):
-                data = project_bytes(self.archive.read(member), relative, remap, project_id)
-                if relative == PROJECT_FILE:
-                    data = self.named(data, name)
+                data = project_bytes(self.archive.read(member), relative, remap)
                 check_paths(relative, data, member)
                 self.counter.see(relative, data)
-                write_bytes(target, data)
+                if relative == PROJECT_FILE:
+                    self.project_file = data
+                else:
+                    write_bytes(target, data)
             else:
                 copy_member(self.archive, member, target)
             progress(done, len(names), "project")
         return True
 
-    @staticmethod
-    def named(data: bytes, name: str) -> bytes:
-        """Put the name of the new project into its ``project.json``.
+    def move_in(self, project_id: str, name: str) -> None:
+        """Move the staged files into the folder of the new project, then write its ``project.json``.
 
         Args:
-            data: the bytes of ``project.json``.
-            name: the name.
-
-        Returns:
-            The bytes with the name.
+            project_id: the id of the new project.
+            name: its name.
         """
-        project = json.loads(data.decode("utf-8"))
-        project["name"] = name
-        return (json.dumps(project, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        project_dir = self.projects.path_of(project_id)
+        staging = self.written.staging
+        for entry in sorted(staging.iterdir()) if staging is not None else []:
+            os.replace(entry, project_dir / entry.name)
+        project = json.loads(self.project_file.decode("utf-8")) if self.project_file else {}
+        project.update(id=project_id, name=name)
+        text = json.dumps(project, ensure_ascii=False, indent=2) + "\n"
+        write_bytes(project_dir / PROJECT_FILE, text.encode("utf-8"))
 
     def store_files(self, progress: Progress, cancelled: Cancelled) -> bool:
         """Put the images and masks of the archive into the image store, when it does not hold them.
@@ -482,27 +494,46 @@ def import_archive(
     manifest = verify(path, lambda done, total: progress(done, total, "check"), cancelled)
     if manifest is None:
         return None
-    check_room(path, projects.workspace.root, manifest)
+    root = projects.workspace.root
+    check_room(path, root, manifest)
+    (root / UPLOAD_FOLDER).mkdir(parents=True, exist_ok=True)
     with open_zip(path) as archive:
         job = ArchiveImport(projects, archive, manifest)
-        project_id, name = create_project(projects, manifest)
-        job.written.project_dir = projects.path_of(project_id)
-        report = None
+        job.written.staging = Path(tempfile.mkdtemp(dir=root / UPLOAD_FOLDER, prefix=STAGING_PREFIX))
         try:
-            projects.mark_busy(project_id, BUSY_REASON)
-            finished = job.project_files(project_id, name, progress, cancelled) and job.store_files(
+            finished = job.project_files(job.written.staging, progress, cancelled) and job.store_files(
                 progress, cancelled
             )
-            projects.forget(project_id)  # project.json was written over the one ``create`` wrote
-            if finished:
-                projects.get(project_id)  # read back as the app reads it
-                settle_runs(job.written.project_dir, (), utc_now())  # an older archive may lack runs
-                report = report_of(job, project_id, name)
+            report = finish(job) if finished else None
         except BaseException:
             job.written.undo()
             raise
-        finally:
-            projects.clear_busy(project_id, BUSY_REASON)
     if report is None:
         job.written.undo()
+    return report
+
+
+def finish(job: ArchiveImport) -> ImportReport:
+    """Create the new project from the staged files and read it back.
+
+    Args:
+        job: the import, with every file written.
+
+    Returns:
+        What was restored and what was not.
+    """
+    projects = job.projects
+    project_id, name = create_project(projects, job.manifest)
+    job.written.project_dir = projects.path_of(project_id)
+    try:
+        projects.mark_busy(project_id, BUSY_REASON)
+        job.move_in(project_id, name)
+        projects.forget(project_id)  # project.json was written over the one ``create`` wrote
+        projects.get(project_id)  # read back as the app reads it
+        settle_runs(job.written.project_dir, (), utc_now())  # an older archive may lack runs
+        report = report_of(job, project_id, name)
+    finally:
+        projects.clear_busy(project_id, BUSY_REASON)
+    if job.written.staging is not None:
+        shutil.rmtree(job.written.staging, ignore_errors=True)  # empty once moved
     return report
