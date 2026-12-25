@@ -38,7 +38,7 @@ import { createMaskThreshold } from "../shapes/mask-threshold.js";
 import { createPolygonEditor } from "../shapes/polygon-editor.js";
 import { createReviewFilter } from "../review/review-filter.js";
 import { clearOrphans } from "../review/review-orphans.js";
-import { askedImage, reviewSegment } from "../review/review-scope.js";
+import { askedImage, reviewSegment, showEverything } from "../review/review-scope.js";
 import { createScopeBar, scopeQuery, WHOLE } from "../scope-bar.js";
 import { createShapeList } from "../shapes/shape-list.js";
 import { createBoxEditor } from "./box-editor.js";
@@ -47,7 +47,7 @@ import { acceptAll, deleteSelection, forgetRejected, useRegionSuggestion } from 
 import { buildCopyButton } from "./box-copy.js";
 import { buildCopyPick } from "./box-copy-pick.js";
 import { applyReview, createClass, maskUrl, openBatch, readSteps, refreshSummary, segmentService, showNewer } from "./box-data.js";
-import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, showEverything, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
+import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
 import { askConflict, changed, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
 import { canLeave, chooseClass, cycleFill, imageGone, keysBackToImage, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
 import { announce, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom, placeActions } from "./box-paint.js";

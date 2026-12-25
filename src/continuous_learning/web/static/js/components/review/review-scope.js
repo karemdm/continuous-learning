@@ -120,3 +120,14 @@ export function showSegment(s, state, keep = null) {
   s.queue.reload(s.filter, keep);
   return held;
 }
+
+/**
+ * "Show everything" of the review filter on a Label screen: every image, with the classes chosen.
+ * @param {Object} s - the state of the screen (`classIds`, `reviewFilter`, `filters`, `queue`).
+ */
+export function showEverything(s) {
+  s.filter = withClassIds(ALL, s.classIds);
+  s.reviewFilter.set({ segment: null, level: null });
+  s.filters.set(s.filter);
+  s.queue.reload(s.filter);
+}

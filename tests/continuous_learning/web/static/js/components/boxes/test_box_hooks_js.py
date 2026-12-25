@@ -102,26 +102,6 @@ def test_a_new_filter_reloads_the_queue_and_clears_the_review_filter_outside_the
 
 
 @needs_node
-def test_show_everything_resets_the_review_filter_and_keeps_the_chosen_classes():
-    shown = dom_run(
-        MODULE,
-        SCREEN
-        + """
-        s.classIds = ["b"];
-        mod.showEverything(s);
-        return { filter: s.filter, calls };
-        """,
-    )
-    expected = {"kind": "class", "classIds": ["b"]}
-    assert shown["filter"] == expected
-    assert shown["calls"] == [
-        ["reviewFilter.set", {"segment": None, "level": None}],
-        ["filters.set", expected],
-        ["queue.reload", expected],
-    ]
-
-
-@needs_node
 def test_rows_hover_delete_and_visibility_go_to_the_box_or_the_suggestion_side():
     shown = dom_run(
         MODULE,

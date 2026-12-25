@@ -9,11 +9,9 @@ import { el } from "../../shell/dom.js";
 import { setScreenVariant } from "../../shell/help-dialog.js";
 import { t } from "../../shell/i18n.js";
 import {
-  ALL,
   classIdsFromRoute,
   keepClassesInRoute,
   takeRequestedReview,
-  withClassIds,
 } from "../../shell/image-filter.js";
 import { readRecent } from "../../shell/recent-classes.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
@@ -44,7 +42,7 @@ import { createProvenanceLegend } from "../provenance-legend.js";
 import { createLikelyNote } from "../likely-choice.js";
 import { createReviewFilter, SEGMENTS } from "../review/review-filter.js";
 import { clearOrphans } from "../review/review-orphans.js";
-import { askedFilter, reviewSegment, segmentFilter } from "../review/review-scope.js";
+import { askedFilter, reviewSegment, segmentFilter, showEverything } from "../review/review-scope.js";
 import { createScopeBar, scopeQuery, WHOLE } from "../scope-bar.js";
 import { assign, createClass } from "./label-answer.js";
 import { checkScopeChanged, isChecking } from "./label-check.js";
@@ -225,17 +223,6 @@ function filterChosen(s, next) {
   }
   s.queue.reload(s.filter);
   refreshSummary(s);  // the counts of the segments are of the classes chosen
-}
-
-/**
- * "Show everything" of the review filter: every image, with the classes chosen.
- * @param {Object} s - the state of the screen.
- */
-function showEverything(s) {
-  s.filter = withClassIds(ALL, s.classIds);
-  s.reviewFilter.set({ segment: null, level: null });
-  s.filters.set(s.filter);
-  s.queue.reload(s.filter);
 }
 
 /**
