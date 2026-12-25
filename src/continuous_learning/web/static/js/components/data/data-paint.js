@@ -155,16 +155,14 @@ function canSelectMatching(s) {
 function paintSelection(s) {
   const q = s.q;
   const { loaded, selected } = s.info;
-  const selectAll = q("#select-all");  // with every shown image selected it reads Clear selection and a second click clears
+  const selectAll = q("#select-all");  // with every shown image selected it hides: the bar already clears
   const matching = canSelectMatching(s);
-  const everyShown = allShownSelected(s) && !matching;
-  selectAll.dataset.mode = matching ? "matching" : everyShown ? "clear" : "shown";
-  selectAll.textContent = everyShown
-    ? t("ui.data.selection.clear")
-    : matching
-      ? t("ui.data.selection.select_matching", { count: formatNumber(s.info.total) })
-      : t("ui.data.selection.select_all", { count: formatNumber(loaded) });
-  selectAll.title = everyShown ? "" : t("ui.data.select_hint");
+  selectAll.dataset.mode = matching ? "matching" : "shown";
+  selectAll.textContent = matching
+    ? t("ui.data.selection.select_matching", { count: formatNumber(s.info.total) })
+    : t("ui.data.selection.select_all", { count: formatNumber(loaded) });
+  selectAll.title = t("ui.data.select_hint");
+  selectAll.hidden = allShownSelected(s) && !matching;
   selectAll.disabled = loaded === 0;
   q("#selection-count").textContent = selected > 0 ? t("ui.data.selection.count", { count: selected }) : "";
   q("#selection-bar").hidden = selected === 0;

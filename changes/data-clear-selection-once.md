@@ -1,0 +1,1 @@
+- Data: the Select all button hides once every image shown is selected, so Clear selection no longer shows twice.

@@ -186,7 +186,7 @@ def test_using_references_as_examples_reads_the_chips_and_the_review_counts_agai
 
 
 @needs_node
-def test_the_select_all_button_takes_every_match_when_the_images_shown_are_all_selected():
+def test_the_select_all_button_takes_the_images_shown_or_every_match():
     shown = dom_run(
         MODULE,
         PAGE
@@ -197,12 +197,10 @@ def test_the_select_all_button_takes_every_match_when_the_images_shown_are_all_s
         all.click();
         all.dataset.mode = "matching";
         all.click();
-        all.dataset.mode = "clear";
-        all.click();
         return calls.filter((c) => c[0].startsWith("grid.")).map((c) => c[0]);
         """,
     )
-    assert shown == ["grid.selectAll", "grid.selectMatching", "grid.clearSelection"]
+    assert shown == ["grid.selectAll", "grid.selectMatching"]
 
 
 @needs_node
