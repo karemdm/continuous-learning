@@ -20,6 +20,7 @@ import { offerPairedMasks } from "./data-masks.js";
 import { paint, setBusy } from "./data-paint.js";
 import { readReview } from "./data-review.js";
 import { showTab } from "./data-scope.js";
+import { showNewestFirst } from "./data-sort.js";
 import { dismissedKey, landedKey } from "./data-state.js";
 
 /**
@@ -48,6 +49,17 @@ function dismissReport(s, report) {
 }
 
 /**
+ * List the newest images first, so the images of an import lead the grid, and mark and focus them.
+ * @param {Object} s - the state of the page.
+ * @param {Object} report - the report of the import.
+ * @returns {Promise<void>} resolves when they are shown.
+ */
+async function showNewImages(s, report) {
+  await showNewestFirst(s);
+  s.grid.markNew(report.started, true);
+}
+
+/**
  * Show the report card (or remove it).
  * @param {Object} s - the state of the page.
  * @param {Object|null} report - the report, or null to clear.
@@ -65,7 +77,7 @@ export function showReport(s, report, skipped = 0, collapsed = false) {
     createImportReport(report, {
       skipped,
       collapsed,
-      onShowNew: () => s.grid.markNew(Math.max(0, s.info.total - report.counts.added), true),
+      onShowNew: () => showNewImages(s, report),
       onDismiss: () => dismissReport(s, report),
     }),
   );
@@ -124,7 +136,7 @@ async function finishImport(s, report, skipped) {
   readCounts(s);  // and the chips, the geometry issues of the new labels among them
   s.learn.refresh();
   if (report.counts.added > 0 && s.info.total > report.counts.added) {  // all new = nothing to tell apart
-    await s.grid.markNew(Math.max(0, s.info.total - report.counts.added), false);
+    s.grid.markNew(report.started, false);
   }
   paint(s);
   if (report.counts?.masks > 0) {

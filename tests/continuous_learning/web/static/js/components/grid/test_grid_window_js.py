@@ -20,7 +20,7 @@ document.body.append(scroller);
 const decorated = [];
 const s = {
   list, scroller, images: [], total: 0, drawn: { from: 0, to: 0 }, pages: new Map(), selected: new Set(),
-  changed: () => {}, signal: liveSignal(), generation: 0, classes: new Map(), newFrom: Infinity,
+  changed: () => {}, signal: liveSignal(), generation: 0, classes: new Map(), newSince: null,
   filter: {}, projectId: "p1", scope: { type: "detection", tag: ["a", "b"], reference: "only" },
   decorate: (cell, image) => decorated.push(image.id), activeIndex: 0,
 };

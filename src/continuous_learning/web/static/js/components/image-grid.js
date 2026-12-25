@@ -19,7 +19,7 @@ import { ALL } from "../shell/image-filter.js";
 import { SHAPE_TYPES } from "../shell/types.js";
 import { markCell, paintClass } from "./grid/grid-cells.js";
 import { clearSelection, loadedImages, moveTo, onGridClick, onGridDoubleClick, onGridFocus, onGridKey, readSelected, selectEverything, selectMatching, setActive } from "./grid/grid-keys.js";
-import { PAGE_SIZE, cellAt, draw, ensureImage, loadPage, schedule, scrollToIndex } from "./grid/grid-window.js";
+import { PAGE_SIZE, cellAt, draw, ensureImage, isNewImage, loadPage, schedule, scrollToIndex } from "./grid/grid-window.js";
 
 /** The size of a box (rem) up to which a thumbnail is small: it shows no marks of boxes. */
 const SMALL_REM = 6;
@@ -50,10 +50,10 @@ export function createImageGrid({ projectId, scope = {}, classes = [], signal, o
   return {
     element: s.element,
     state: () => gridState(s),
-    reload: (state = s.filter, fromIndex = Infinity) => reload(s, state, fromIndex),
+    reload: (state = s.filter) => reload(s, state),
     loadAt: async (index) => (await ensureImage(s, index)) !== null,
     setScope: (next) => setScope(s, next),
-    markNew: (index, scroll) => markNew(s, index, scroll),
+    markNew: (since, scroll) => markNew(s, since, scroll),
     selectedIds: () => [...s.selected],
     selectedImages: () => loadedImages(s).filter((image) => s.selected.has(image.id)),
     readSelected: () => readSelected(s),
@@ -83,13 +83,14 @@ export function createImageGrid({ projectId, scope = {}, classes = [], signal, o
  * @param {Function} onChange - called when the numbers change.
  * @param {Function} onOpen - called with the index of an image to show large.
  * @returns {Object} the state: `images` holds the images read by position (the pages not read are holes), `pages`
- *   the state of each page, `drawn` the positions in the page, `newFrom` the first position marked as new and
+ *   the state of each page, `drawn` the positions in the page, `newSince` the time from which an added image is
+ *   new (null: none is) and
  *   `anchor` the start of a Shift range.
  */
 function createState(projectId, scope, classes, signal, onChange, onOpen) {
   const s = { projectId, scope, signal, onChange, onOpen, classes: new Map(classes.map((item) => [item.id, item])), selected: new Set() };
   Object.assign(s, { images: [], pages: new Map(), loaded: 0, total: 0, drawn: { from: 0, to: 0 }, frame: 0, scroller: null });
-  Object.assign(s, { filter: ALL, generation: 0, activeIndex: 0, anchor: 0, newFrom: Infinity, unreachable: false, changed: () => changed(s) });
+  Object.assign(s, { filter: ALL, generation: 0, activeIndex: 0, anchor: 0, newSince: null, unreachable: false, changed: () => changed(s) });
   s.list = el("ul", { class: "grid", role: "listbox", "aria-multiselectable": "true", "aria-label": t("ui.data.grid.label") });
   s.status = el("p", { class: "muted grid-status", role: "status" });
   s.retry = el("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => retry(s) });
@@ -219,12 +220,11 @@ function forget(s) {
  * Start again from the first page.
  * @param {Object} s - the state of the grid.
  * @param {{kind: string, classIds: string[]}} state - the filter.
- * @param {number} fromIndex - images from this position on are marked as new.
  * @returns {Promise<void>} resolves when the first page is shown (or failed).
  */
-async function reload(s, state, fromIndex) {
+async function reload(s, state) {
   forget(s);
-  Object.assign(s, { filter: state, activeIndex: 0, anchor: 0, newFrom: fromIndex });
+  Object.assign(s, { filter: state, activeIndex: 0, anchor: 0, newSince: null });
   s.selected.clear();
   await loadPage(s, 0);
 }
@@ -237,24 +237,25 @@ async function reload(s, state, fromIndex) {
  */
 function setScope(s, next) {
   s.scope = next;
-  return reload(s, s.filter, Infinity);
+  return reload(s, s.filter);
 }
 
 /**
- * Mark the images from a position on as new; with `scroll`, read its page, bring it to the middle and focus it.
+ * Mark as new the images added from a time on (an import), in any order or filter of the grid; with `scroll`, bring
+ * the first new image read to the middle and focus it.
  * @param {Object} s - the state of the grid.
- * @param {number} index - the position of the first new image.
- * @param {boolean} scroll - scroll it into view and focus it.
- * @returns {Promise<void>} resolves when done.
+ * @param {string|null} since - the time the import started (ISO); null marks none.
+ * @param {boolean} scroll - scroll the first new image into view and focus it.
  */
-async function markNew(s, index, scroll) {
-  s.newFrom = index;
+function markNew(s, since, scroll) {
+  s.newSince = since;
   for (const cell of s.list.children) {
-    if (Number(cell.dataset.index) >= index && !cell.classList.contains("is-new") && !cell.classList.contains("is-pending")) {
+    if (isNewImage(s, s.images[Number(cell.dataset.index)]) && !cell.classList.contains("is-new")) {
       markCell(cell);
     }
   }
-  if (scroll && (await ensureImage(s, index))) {
+  const index = s.images.findIndex((image) => isNewImage(s, image));
+  if (scroll && index >= 0) {
     scrollToIndex(s, index, "center");
     setActive(s, index, true);
   }

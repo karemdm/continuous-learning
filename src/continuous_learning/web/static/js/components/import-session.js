@@ -69,7 +69,7 @@ function sumCounts(list) {
  * Turn a finished (or any) job into the report the page shows.
  * @param {Object} job - the job as the API gave it.
  * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, duplicates, duplicatesOmitted, ignored, ignoredOmitted, labels, task, source,
- *   path, finished}`; `task` is the task that got the images (`{id, name, images, open}`, null when none was added); `known` is false when the job has no result (it failed before its end), so the counts are not real
+ *   path, started, finished}`; `task` is the task that got the images (`{id, name, images, open}`, null when none was added); `known` is false when the job has no result (it failed before its end), so the counts are not real
  *   zeros; `labels` is the labelling report of an import with classes or boxes, else null; `format` is the
  *   format of an import with boxes (`coco`, `yolo` or `cvat`), else null.
  */
@@ -93,6 +93,7 @@ function reportFromJob(job) {
     source: job.params?.source ?? "folder",
     format: job.params?.format ?? null,
     path: job.params?.path ?? null,
+    started: job.started ?? null,
     finished: job.finished ?? null,
   };
 }
@@ -124,6 +125,7 @@ function mergeReports(reports, cancelled) {
     task: reports.map((report) => report.task).filter(Boolean).at(-1) ?? null,  // its `images` is the running total
     source: "upload",
     path: null,
+    started: reports[0]?.started ?? null,
     finished: reports.at(-1)?.finished ?? null,
   };
 }
