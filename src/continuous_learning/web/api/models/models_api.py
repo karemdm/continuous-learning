@@ -528,8 +528,10 @@ def measure_again(
 
     Returns:
         202 with the queued ``ml_measure`` job; 404 ``model_not_found``; 409 ``model_not_predictable``; 422
-        ``type_not_available`` for a type that is not of boxes, polygons or masks.
+        ``type_not_available`` for a type that is not of boxes, polygons or masks (naming all of those).
     """
+    if annotation_type not in OBJECT_TYPES:
+        raise TypeNotAvailable(annotation_type, ", ".join(sorted(OBJECT_TYPES)))
     if annotation_type in SHAPE_TYPES:
         return job_out(
             measuring.submit_measure(
