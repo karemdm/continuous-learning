@@ -61,3 +61,17 @@ def test_an_unreachable_target_says_why_next_to_the_message():
         f" targetText({{n: 20, curve: {curve}, target: {{target: 0.95, reachable: false, level: null}}}})]",
     )
     assert found == [20, None, "ui.likely.unreachable_why"]
+
+
+@needs_node
+def test_the_level_already_kept_for_the_target_is_not_offered_again():
+    reached = "{target: {target: 0.9, reachable: true, level: {level: 0.9033}}}"
+    found = node_json(
+        ("components", "evaluate-likely.js"),
+        "isKept",
+        f"[isKept({{target: 0.9, level: 0.9033}}, {reached}),"
+        f" isKept({{target: 0.95, level: 0.9033}}, {reached}),"
+        f" isKept({{target: 0.9, level: 0.8}}, {reached}), isKept(undefined, {reached}),"
+        " isKept({target: 0.9, level: 0.9033}, {target: {target: 0.9, reachable: false, level: null}})]",
+    )
+    assert found == [True, False, False, False, False]

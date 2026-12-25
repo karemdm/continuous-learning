@@ -101,6 +101,17 @@ export function targetText(found) {
 }
 
 /**
+ * Tell whether the level the target reaches is the one already kept for the next round (Use would keep it again).
+ * @param {Object|null|undefined} choice - the `likely_choice` of the version.
+ * @param {Object} found - the coverage answer with `target`.
+ * @returns {boolean} true when the kept choice has the same target and level.
+ */
+export function isKept(choice, found) {
+  const asked = found.target;
+  return Boolean(choice && asked?.reachable && choice.target === asked.target && choice.level === asked.level.level);
+}
+
+/**
  * Draw "Not enough data" with its floor, and no curve.
  * @param {Object} found - the coverage answer with status `not_enough_data`.
  * @param {string} type - the annotation type (the anomaly type has a floor per side).
@@ -158,9 +169,11 @@ function drawTarget(s, found) {
     }
   });
   const reachable = found.target?.reachable === true;
-  const use = el("button", { type: "button", class: "btn btn-primary likely-use", disabled: !reachable, "aria-describedby": "likely-use-help", text: t("ui.likely.use"), onclick: () => choose(s, found) });
+  // the level kept already says what this target reaches: no sentence that repeats it, nothing to keep again
+  const kept = isKept(s.card?.likely_choice, found);
+  const use = el("button", { type: "button", class: "btn btn-primary likely-use", disabled: !reachable || kept, "aria-describedby": "likely-use-help", text: t("ui.likely.use"), onclick: () => choose(s, found) });
   const field = el("div", { class: "field likely-field" }, el("label", { class: "field-label", for: "likely-target", text: t("ui.likely.target_label") }), el("div", { class: "likely-target-row" }, el("span", { "aria-hidden": "true", text: t("ui.likely.target_before") }), input, el("span", { "aria-hidden": "true", text: t("ui.likely.target_after") })), error);
-  const answer = el("p", { id: "likely-target-answer", class: reachable ? "" : "muted", role: "status", text: targetText(found) });
+  const answer = el("p", { id: "likely-target-answer", class: reachable ? "" : "muted", role: "status", hidden: kept, text: targetText(found) });
   return el("div", { class: "likely-target" }, field, answer, el("div", { class: "likely-actions" }, use, el("p", { class: "muted field-help", id: "likely-use-help", text: t("ui.likely.use_help", { model: s.card.number }) })));
 }
 
