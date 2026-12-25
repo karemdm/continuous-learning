@@ -1,0 +1,1 @@
+- Label: the current class of the side panel is marked by its tint and left bar only, so a class name no longer breaks inside a word beside a check mark.

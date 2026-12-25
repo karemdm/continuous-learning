@@ -216,6 +216,7 @@
 .label-classes .picker-option:hover { background: var(--surface-2); }
 .label-classes .picker-name { overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.2; }  /* a narrow panel shows a long name on two lines, never cut to a few letters beside the buttons */
 .label-classes .picker-option[aria-selected="true"] { background: var(--brand-soft); border-color: transparent; box-shadow: inset 2px 0 0 var(--brand); }
+.label-classes .picker-current { display: none; }  /* the tint and the left bar mark the current class: its name keeps the room */
 /* the Not here button takes no room until the row is hovered or has the focus, so a name keeps its width */
 @media (hover: hover) and (pointer: fine) {
   .label-classes .picker-option:not(:hover, :focus-within) .picker-absent:not([aria-pressed="true"]) { inline-size: 0; min-inline-size: 0; margin-inline-start: calc(-1 * var(--space-2)); padding: 0; border-width: 0; overflow: hidden; }

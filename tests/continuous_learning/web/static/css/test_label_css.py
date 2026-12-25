@@ -470,6 +470,12 @@ def test_a_long_class_name_takes_two_lines_in_a_narrow_panel_instead_of_a_few_le
     assert "-webkit-line-clamp: 2" in rule and "white-space: nowrap" not in rule
 
 
+def test_the_current_class_of_the_side_panel_has_no_check_mark_that_takes_the_room_of_its_name():
+    panel = read_static("css", "label-panel.css")
+    assert ".label-classes .picker-current { display: none; }" in panel
+    assert '.label-classes .picker-option[aria-selected="true"]' in panel  # the tint and the left bar mark it
+
+
 def test_the_long_sentence_of_the_threshold_bar_wraps_beside_the_slider_instead_of_covering_it():
     side = read_static("css", "label-side.css")
     rule = next(line for line in side.splitlines() if line.startswith(".box-threshold { position: relative"))
