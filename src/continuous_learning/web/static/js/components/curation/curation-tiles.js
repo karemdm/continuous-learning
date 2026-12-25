@@ -71,5 +71,11 @@ function tile(s, check, count, onPick) {
  */
 export function drawTiles(s, row, onPick) {
   const counts = countChecks(s);
+  const checking = Boolean(s.healthJob) || s.parts.labelCheck?.reason === "checking";
+  if (checking) {
+    row.setAttribute("aria-busy", "true");  // the counts are partial while a check runs
+  } else {
+    row.removeAttribute("aria-busy");
+  }
   row.replaceChildren(...CHECKS.map((check) => tile(s, check, counts[check], onPick)));
 }
