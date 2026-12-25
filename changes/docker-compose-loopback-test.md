@@ -1,0 +1,1 @@
+- CI: the Docker job starts the image through compose, the documented way, and a rules test keeps the port on the loopback of the host.
