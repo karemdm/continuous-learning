@@ -4,6 +4,7 @@
  * The two versions of the pair are measured group by group (tag, import batch and, for boxes and masks, object size)
  * on the images both answered, from what they kept: no model runs. Each group shows the metric of A and of B with its
  * interval and whether B is better, worse or about the same there (by the paired difference B - A, as the verdict).
+ * Tag is offered only in a project whose images have tags.
  *
  * @module components/compare-groups
  */
@@ -13,7 +14,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { rangeText } from "../shell/measure.js";
-import { cutsText, groupName, groupingsOf, groupsErrorText, noteKey, shortLine } from "./evaluate-groups.js";
+import { cutsText, groupName, groupingsOf, groupsErrorText, noteKey, offerTagWhenTagged, shortLine } from "./evaluate-groups.js";
 import { reserveLink } from "./reserve-link.js";
 
 /** The name of each metric. */
@@ -198,6 +199,7 @@ export function createCompareGroups(project, base) {
   const picker = el("div", { class: "field" }, el("span", { class: "field-label", id: "compare-groups-by", text: t("ui.evaluate.groups.by_label") }), el("div", { class: "segmented", role: "group", "aria-labelledby": "compare-groups-by" }, ...s.buttons));
   const head = el("div", { class: "eval-head" }, el("div", {}, el("h3", { id: "compare-groups-title", text: t("ui.models.compare.groups.title") }), el("p", { class: "muted", text: t("ui.models.compare.groups.intro") })), picker);
   s.element = el("div", { class: "compare-groups", role: "region", "aria-labelledby": "compare-groups-title", hidden: true }, head, s.body);
+  offerTagWhenTagged(s.buttons, project.id);
   return s;
 }
 

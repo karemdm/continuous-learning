@@ -1,0 +1,1 @@
+- Evaluate and Compare offer "Group by Tag" only in a project whose images have tags.
