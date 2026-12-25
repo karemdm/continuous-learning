@@ -1,6 +1,8 @@
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
+from continuous_learning.web.pages import STATIC_DIR
+
 SETUP = """
 globalThis.location = { hash: "#/p/p0001/data?segment=labeled" };
 const steps = [];
@@ -62,3 +64,8 @@ def test_the_sort_hides_while_the_suggestions_to_review_keep_their_own_order():
         """,
     )
     assert shown == [False, True]
+
+
+def test_the_direction_button_is_the_icon_button_of_the_other_toolbars_not_a_small_one():
+    page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
+    assert 'class="btn btn-secondary btn-icon" id="data-sort-dir"' in page
