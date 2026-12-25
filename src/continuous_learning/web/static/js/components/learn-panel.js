@@ -80,22 +80,25 @@ function modelsQuery(type, options) {
  *   the number of new examples and what it is doing); Models and Label do.
  * @param {boolean} [options.goalLine] - the screen shows the goal line of the Normal images (Label): the reason that
  *   only asks for the first Normal image stays in the tooltip of the button, so the goal line is the one number to reach.
+ * @param {Function} [options.known] - gives the `GET .../models` the screen read last (Models reads it for its tabs):
+ *   the first drawing and `refresh()` use it instead of reading it again; what the panel does itself (a learning that
+ *   ended, Learn again on its own, Change version) still reads it. Not for a family chosen in the request (anomaly).
  * @returns {{button: HTMLElement, card: HTMLElement, autoBar: HTMLElement|null, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false }) {
-  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine });
+export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null }) {
+  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known });
   buildElements(s, primary, autoLearn);
   registerLearnCommand(s.button, s.reason, () => act(s), signal);
   paint(s);
-  refresh(s);
+  refresh(s, false);
   adopt(s);
   return {
     button: s.wrap,
     card: s.card,
     autoBar: s.autoBar?.element ?? null,
-    refresh: () => refresh(s),
+    refresh: () => refresh(s, false),
     refreshTexts: () => refreshTexts(s),
     busy: () => s.running !== null,
     start: () => act(s),
@@ -333,9 +336,10 @@ function progressText(s, progress) {
 /**
  * Read the models and the state of the type from the API.
  * @param {Object} s - the state of the panel.
+ * @param {boolean} [fresh=true] - read them even when the screen gives the ones it read (`known`).
  * @returns {Promise<void>} resolves when the panel shows them (a failed read keeps what was shown).
  */
-async function refresh(s) {
+async function refresh(s, fresh = true) {
   const { base, type } = s;
   try {
     if (s.learnable === null) {
@@ -343,7 +347,9 @@ async function refresh(s) {
       s.families = answer.families;
       s.learnable = learnsKind(answer.families, type);
     }
-    s.info = s.learnable ? await api(`${base}/models${modelsQuery(type, panelOptions(s))}`, { quiet: true }) : { models: [], state: null };
+    const query = modelsQuery(type, panelOptions(s));
+    const known = fresh || query !== "" ? null : s.known?.();
+    s.info = s.learnable ? known ?? await api(`${base}/models${query}`, { quiet: true }) : { models: [], state: null };
     if (type === ANOMALY && s.learnable) {
       s.normalId = (await api(`${base}/classes`, { quiet: true })).classes.find((item) => item.reserved === true)?.id ?? null;
     }

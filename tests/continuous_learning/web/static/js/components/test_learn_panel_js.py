@@ -481,3 +481,21 @@ def test_while_the_model_loads_after_its_weights_came_the_panel_counts_nothing()
         """,
     )
     assert shown == ["Loading the model", "", True]
+
+
+@needs_node
+def test_the_panel_of_models_uses_the_versions_the_page_read_instead_of_reading_them_again():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const known = { models: [card(1)], current: 1, state: state() };
+        const { panel } = await panelOf({ known: () => known });
+        const read = () => paths().filter((path) => path.endsWith("/models")).length;
+        const first = read();
+        panel.refresh();
+        await settle();
+        return [first, read(), panel.latest().number];
+        """,
+    )
+    assert shown == [0, 0, 1]
