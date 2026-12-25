@@ -1,0 +1,1 @@
+- Label: the Remove label button names its key (Delete) like the other buttons of the bar.

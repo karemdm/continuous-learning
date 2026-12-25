@@ -1358,6 +1358,7 @@
   "ui.label.undo": "Undo",
   "ui.label.undo_hint": "Undo (Ctrl+Z)",
   "ui.label.clear": "Remove label",
+  "ui.label.clear_hint": "Remove label (Delete)",
   "ui.label.classes": "Classes",
   "ui.label.auto": "Go to the next image after labeling",
   "ui.label.image_failed": "The image could not be loaded.",

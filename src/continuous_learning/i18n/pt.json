@@ -1358,6 +1358,7 @@
   "ui.label.undo": "Desfazer",
   "ui.label.undo_hint": "Desfazer (Ctrl+Z)",
   "ui.label.clear": "Remover o rótulo",
+  "ui.label.clear_hint": "Remover o rótulo (Delete)",
   "ui.label.classes": "Classes",
   "ui.label.auto": "Ir para a próxima imagem depois de rotular",
   "ui.label.image_failed": "Não foi possível carregar a imagem.",
