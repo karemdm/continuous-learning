@@ -74,4 +74,6 @@ by its SHA-256, only after the person accepts that licence. Every family and its
 The optional image is built on the official `python:3.12-slim` image (Debian packages, each under its own licence, and
 CPython under the Python Software Foundation License), plus `git` (GPL-2.0-only), which the app uses to install a few
 packages from a pinned commit. The image carries LICENSE, NOTICE and this file in `/usr/share/doc/continuous-learning/`.
-The Python packages inside it are the ones of `pyproject.toml`, all under permissive licences (MIT, BSD, Apache-2.0).
+The Python packages inside it are the ones of `pyproject.toml` and their dependencies, all under permissive licences:
+MIT, BSD (2 and 3 clauses), Apache-2.0, MIT-CMU (also called HPND, Pillow), the Python Software Foundation License
+(typing-extensions) and, for NumPy, the licences of the parts it bundles (BSD-3-Clause, 0BSD, MIT, Zlib, CC0-1.0).
