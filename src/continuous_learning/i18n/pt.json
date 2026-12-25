@@ -1451,7 +1451,7 @@
   "ui.label.keys.pan": "Segurar para mover a imagem",
   "ui.label.keys.flag": "Sinalizar a imagem para revisar, ou remover a sinalização",
   "ui.label.keys.type": "Comece a digitar o nome de uma classe para buscar",
-  "ui.label.keys.type_letters": "Buscar classes digitando uma letra",
+  "ui.label.keys.type_letters": "Buscar classes digitando uma letra (A, C, D, M, U e X têm teclas próprias)",
   "ui.label.nav": "Anterior, próxima, zoom e desfazer",
   "ui.label.panel": "Painel da imagem",
   "ui.label.tab.info": "Info",
