@@ -137,8 +137,8 @@ def test_the_export_copies_originals_and_writes_the_csv_and_the_manifest(stack, 
     assert len(list((out / "masks").rglob("*.png"))) == 5
 
 
-def test_the_class_kept_to_measure_has_its_own_column_in_the_csv(stack, source, tmp_path):
-    """An image with only a reference class, when asked for, has no class but a reference column."""
+def test_the_class_kept_to_measure_has_its_own_id_and_name_columns_in_the_csv(stack, source, tmp_path):
+    """An image with only a reference class, when asked for, has no class but the reference columns."""
     projects, images, labels, *_ = stack
     loose = next(record.id for record, entry in labels.list_images(source, "all", 0, 10)[1] if entry is None)
     trinca = next(item.id for item in projects.get(source).classes if item.name == "Trinca")
@@ -146,13 +146,14 @@ def test_the_class_kept_to_measure_has_its_own_column_in_the_csv(stack, source, 
     out = tmp_path / "out"
     assert export(stack, source, out, include_reference=True).state == "done"
     raw = (out / "labels.csv").read_bytes().splitlines()[0][3:]
-    assert raw == b"image_id,file,class_id,class_name,source,reference_class"
+    assert raw == b"image_id,file,class_id,class_name,source,reference_class_id,reference_class_name"
     rows = {
         row["image_id"]: row
         for row in csv.DictReader((out / "labels.csv").open(encoding="utf-8-sig", newline=""))
     }
-    assert rows[loose]["class_name"] == "" and rows[loose]["reference_class"] == "Trinca"
-    assert sum(1 for row in rows.values() if row["reference_class"]) == 1
+    assert rows[loose]["class_name"] == "" and rows[loose]["reference_class_name"] == "Trinca"
+    assert rows[loose]["reference_class_id"] == trinca
+    assert sum(1 for row in rows.values() if row["reference_class_name"]) == 1
     assert (out / rows[loose]["file"]).is_file()
 
 
@@ -829,10 +830,7 @@ def test_an_image_with_several_classes_lists_them_all_in_the_csv(stack, tmp_path
         for row in csv.DictReader((out / "labels.csv").open(encoding="utf-8-sig", newline=""))
     }
     assert (rows[first]["class_id"], rows[first]["class_name"]) == ("c001;c002", "Sky;Tree")
-    assert (rows[second]["class_name"], rows[second]["reference_class"]) == ("", "Tree;Car")
-    assert (rows[third]["class_id"], rows[third]["class_name"], rows[third]["reference_class"]) == (
-        "_none",
-        "_none",
-        "",
-    )
-    assert (rows[fourth]["class_name"], rows[fourth]["reference_class"]) == ("", "_none")
+    reference = ("reference_class_id", "reference_class_name")
+    assert [rows[second][key] for key in ("class_name", *reference)] == ["", "c002;c003", "Tree;Car"]
+    assert [rows[third][key] for key in ("class_id", "class_name", *reference)] == ["_none", "_none", "", ""]
+    assert [rows[fourth][key] for key in ("class_name", *reference)] == ["", "_none", "_none"]

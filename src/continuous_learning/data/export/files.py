@@ -21,7 +21,7 @@ from continuous_learning.core.system_folders import absolute_path, ensure_outsid
 from continuous_learning.data.export.plan import (
     CSV_COLUMNS,
     MASKS_FOLDER,
-    REFERENCE_COLUMN,
+    REFERENCE_COLUMNS,
     SHARING_VIOLATION,
     TAGS_COLUMN,
     TAGS_SEPARATOR,
@@ -204,12 +204,12 @@ def write_csv(
     Args:
         path: the file to create.
         rows: the data rows (the header is written first).
-        with_reference: True to add the column of the class kept to measure.
-        with_tags: True to add the column of the tags (after the reference column, when there is one).
+        with_reference: True to add the columns of the class kept to measure (id and name).
+        with_tags: True to add the column of the tags (after the reference columns, when there are).
     """
     header = [
         *CSV_COLUMNS,
-        *([REFERENCE_COLUMN] if with_reference else []),
+        *(REFERENCE_COLUMNS if with_reference else ()),
         *([TAGS_COLUMN] if with_tags else []),
     ]
     with path.open("x", encoding="utf-8-sig", newline="") as handle:
@@ -510,15 +510,15 @@ def label_cells(
     Args:
         plan: the plan.
         item: the image.
-        with_reference: True when the file has the column of the class kept to measure.
+        with_reference: True when the file has the columns of the class kept to measure.
         with_tags: True when the file has the column of the tags.
 
     Returns:
         ``class_id``, ``class_name`` and ``source`` (empty texts for an image without a class; the classes
         joined by ``;`` for an image with several; ``NONE_NAME`` for an image labelled with none), then the
-        name of the reference class (or classes, joined the same way; ``NONE_NAME`` for none of them; empty
-        for an image without one) when the file has that column, then the tags joined by ``;`` (empty for
-        an image without a tag) when the file has that column.
+        id and the name of the reference class (or classes, joined the same way; ``NONE_NAME`` for none of
+        them; empty for an image without one) when the file has those columns, then the tags joined by ``;``
+        (empty for an image without a tag) when the file has that column.
     """
     names = {entry.id: entry.name for entry in plan.project.classes}
     chosen = item.classes or (() if item.class_id is None else (item.class_id,))
@@ -535,8 +535,9 @@ def label_cells(
         cells[:2] = [NONE_NAME, NONE_NAME]
     if with_reference:
         kept = item.reference_classes or (() if item.reference is None else (item.reference,))
+        ids = LIST_SEPARATOR.join(kept)
         shown = LIST_SEPARATOR.join(names.get(class_id, "") for class_id in kept)
-        cells.append(NONE_NAME if item.reference_none else shown)
+        cells.extend([NONE_NAME, NONE_NAME] if item.reference_none else [ids, shown])
     if with_tags:
         cells.append(TAGS_SEPARATOR.join(item.tags))
     return cells

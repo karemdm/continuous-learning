@@ -8,7 +8,7 @@ no label. An export of classes never drops one silently:
   (``ExportPlan.held_back``), which the manifest and the job result give as ``kept_to_measure_left_out``;
 - with it, every scope picks it, and in class folders it goes to ``reference/<class>/`` (its
   masks to ``masks/reference/<class>/``), apart from the images that teach; in the CSV it has no class and
-  its class in ``reference_class``, as with the scope ``all``.
+  its class in ``reference_class_id`` and ``reference_class_name``, as with the scope ``all``.
 """
 
 from collections.abc import Sequence

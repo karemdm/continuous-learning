@@ -60,8 +60,8 @@ class Scan:
         ignored: files left out by the reader because they are not images (counted only).
         missing: names of the files a CSV listed that were not found (empty for a folder).
         measure: the positions of the candidates an export of this app kept to measure (``reference/<class>/``
-            or ``reference_class`` in its ``labels.csv``): they are imported as kept to measure, whatever the
-            labels of the rest are for.
+            or ``reference_class_name`` in its ``labels.csv``): they are imported as kept to measure, whatever
+            the labels of the rest are for.
         tags: the tags of the candidates, by position, that an export of this app wrote in its ``labels.csv``.
         sets: in a project with several classes per image, the class names of the candidates whose cell
             holds several (joined by ``;``; ``keys`` has the first) or ``NONE_NAME`` (an empty set: "none of

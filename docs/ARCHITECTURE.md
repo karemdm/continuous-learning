@@ -734,7 +734,7 @@ shared (`data/importing/labeled_import.py`).
   `images/`), `reference` (the images kept to measure, which have no class of their own: `labeled` leaves them out and
   the manifest and the job result count them as `kept_to_measure_left_out`; with `reference` they are exported, in
   `reference/<class>/` for class folders, `data/export/held_back.py`) and `masks` (a sibling `masks/` tree with the name of the image and the extension of the mask, so a
-  re-import pairs them). Both layouts write `labels.csv` (`image_id,file,class_id,class_name,source`, UTF-8 with BOM, plus `reference_class` when an image has a class kept to measure, then `tags` when an image has a tag: its tags sorted without regard to case, joined by `;`; COCO, YOLO and CVAT ignore tags) and
+  re-import pairs them). Both layouts write `labels.csv` (`image_id,file,class_id,class_name,source`, UTF-8 with BOM, plus `reference_class_id,reference_class_name` when an image has a class kept to measure (the import also reads the `reference_class` of an older export), then `tags` when an image has a tag: its tags sorted without regard to case, joined by `;`; COCO, YOLO and CVAT ignore tags) and
   `manifest.json` (`format_version`, project, `type`, classes with colours and counts, scope, layout, app version, export time;
   no path). The folder must be new or empty and outside the workspace (`export_folder_not_empty`,
   `export_folder_inside_workspace`); files are created with exclusive mode, so nothing is ever overwritten. File names

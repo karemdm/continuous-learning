@@ -40,7 +40,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         action="store_true",
         help=(
             "also export what was kept to measure: the boxes or shapes of a format, or the images of "
-            "classes (in class folders under reference/<class>/; in the CSV with reference_class)"
+            "classes (in class folders under reference/<class>/; in the CSV with reference_class_id and "
+            "reference_class_name)"
         ),
     )
     what = export.add_mutually_exclusive_group()

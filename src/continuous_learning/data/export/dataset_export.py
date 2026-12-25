@@ -12,7 +12,8 @@ Layouts (``folders`` and ``csv``); both write ``labels.csv`` and ``manifest.json
                                           image with the extension of the mask (so a re-import pairs them)
     <out>/labels.csv                      image_id,file,class_id,class_name,source (UTF-8 with a BOM, which
                                           Excel needs for accents; this app reads it with or without), and
-                                          reference_class (the class kept to measure) when an image has one,
+                                          reference_class_id,reference_class_name (the class kept to
+                                          measure) when an image has one,
                                           and tags (the tags of the image joined by ``;``) when one has any
     <out>/manifest.json                   format_version, project, type (the annotation type), classes
                                           with colours, counts, scope, tasks (name, images per job and the

@@ -100,7 +100,11 @@ SHAPE_FILES: dict[str, str] = {
 CSV_COLUMNS: tuple[str, ...] = ("image_id", "file", "class_id", "class_name", "source")
 
 
-REFERENCE_COLUMN = "reference_class"  # added to the CSV when an image has a class kept to measure
+# Added to the CSV when an image has a class kept to measure, as ``class_id`` and ``class_name`` for its label
+REFERENCE_COLUMNS: tuple[str, ...] = ("reference_class_id", "reference_class_name")
+# The column of the name of the class kept to measure that the import reads: ``reference_class`` is the name
+# an older export gave it
+REFERENCE_NAME_COLUMNS: tuple[str, ...] = ("reference_class_name", "reference_class")
 
 
 TAGS_COLUMN = (
