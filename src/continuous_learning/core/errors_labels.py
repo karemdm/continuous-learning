@@ -104,6 +104,13 @@ class AbsentHasShapes(AppError):
         super().__init__("absent_has_shapes", {"class": class_id})
 
 
+class NotMultiLabel(AppError):
+    """Several classes were set on an image of a project that takes one class per image."""
+
+    def __init__(self, project_id: str) -> None:
+        super().__init__("not_multi_label", {"project": project_id})
+
+
 class InvalidColor(AppError):
     """A colour is not a ``#rrggbb`` hex value."""
 

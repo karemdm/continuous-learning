@@ -70,6 +70,7 @@
   "error.mask_invalid": "A máscara da forma {index} não é válida: envie um PNG ou um run-length do tamanho da imagem.",
   "error.mask_too_large": "A máscara da forma {index} é grande demais para enviar em uma só requisição.",
   "error.absent_has_shapes": "Uma classe marcada como “não está aqui” tem formas nesta imagem. Apague as formas ou desmarque a classe.",
+  "error.not_multi_label": "Este projeto aceita uma classe por imagem, não várias.",
   "error.invalid_color": "A cor “{value}” não é válida. Use o formato #rrggbb.",
   "error.invalid_class_order": "A nova ordem das classes deve listar cada classe exatamente uma vez.",
   "error.host_not_allowed": "O endereço “{host}” não é deste app. Abra o app no endereço que ele mostrou ao iniciar.",

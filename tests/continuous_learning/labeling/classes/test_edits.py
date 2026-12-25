@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.core.errors_labels import InvalidRequest, LabelConflict, LabelProtected
+from continuous_learning.core.errors_labels import LabelConflict, LabelProtected, NotMultiLabel
 from continuous_learning.core.errors_projects import (
     ClassInUse,
     ClassNotFound,
@@ -89,7 +89,7 @@ def test_one_class_is_added_to_the_others_of_an_image_with_several(labels, sever
 
 
 def test_several_classes_are_refused_with_one_class_per_image_or_an_unknown_class(labels, pid, ids, several):
-    with pytest.raises(InvalidRequest):
+    with pytest.raises(NotMultiLabel):
         labels.set_classes(pid, ids[0], ["c001"], 0)
     with pytest.raises(ClassNotFound):
         labels.set_classes(several, image_id(1), ["c001", "c999"], 0)

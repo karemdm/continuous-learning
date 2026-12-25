@@ -1,0 +1,1 @@
+- A project with one class per image now says so when a set of classes is sent, instead of a vague invalid request.
