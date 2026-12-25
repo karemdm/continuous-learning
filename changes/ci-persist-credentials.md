@@ -1,0 +1,1 @@
+- CI: the checkout steps of the CI and macOS workflows no longer keep the token in the local git config.
