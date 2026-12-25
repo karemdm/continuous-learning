@@ -1,0 +1,1 @@
+- Internal: the Mask R-CNN, SegFormer and U-Net engines share one base for the schedule, the best epoch and the weights file.

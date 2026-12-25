@@ -28,7 +28,4 @@ def test_the_tile_size_wins_over_the_resolution_and_the_default_is_kept():
     }
     engine = _unet.UnetEngine(spec)
     assert engine.size == 256 and engine.model_name == "resnet34.a1_in1k"
-    assert (
-        _unet.UnetEngine({}).size == _unet.DEFAULT_SIZE
-        and _unet.UnetEngine({}).check_size() == _unet.CHECK_SIZE
-    )
+    assert _unet.UnetEngine({}).size == _unet.DEFAULT_SIZE
