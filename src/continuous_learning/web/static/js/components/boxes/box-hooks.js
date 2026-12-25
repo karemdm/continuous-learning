@@ -5,7 +5,6 @@
  */
 
 import { sectionHref } from "../../shell/current-project.js";
-import { ALL, withClassIds } from "../../shell/image-filter.js";
 import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { checkScopeChanged, isChecking } from "../label/label-check.js";
@@ -34,17 +33,6 @@ export function filterChanged(s, next) {
   }
   s.queue.reload(s.filter);
   refreshSummary(s);  // the counts of the segments are of the classes chosen
-}
-
-/**
- * "Show everything" of the review filter: every image, with the classes chosen.
- * @param {Object} s - the state of the screen (`createState`).
- */
-export function showEverything(s) {
-  s.filter = withClassIds(ALL, s.classIds);
-  s.reviewFilter.set({ segment: null, level: null });
-  s.filters.set(s.filter);
-  s.queue.reload(s.filter);
 }
 
 /**

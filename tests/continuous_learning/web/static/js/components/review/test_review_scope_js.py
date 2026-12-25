@@ -1,3 +1,4 @@
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_static
 
 
@@ -44,3 +45,30 @@ def test_open_in_label_of_the_viewer_opens_that_image_among_every_image_of_the_p
         assert "openImageInLabel(s.project.id, image)" in read_static("js", *path)
     for path in (("components", "label", "label-screen.js"), ("components", "boxes", "box-build.js")):
         assert "s.queue.reload(s.filter, askedImage(s.asked));" in read_static("js", *path)
+
+
+@needs_node
+def test_show_everything_resets_the_review_filter_and_keeps_the_chosen_classes():
+    shown = dom_run(
+        ("components", "review", "review-scope.js"),
+        """
+        const calls = [];
+        const log = (name) => (...args) => { calls.push([name, ...args]); };
+        const s = {
+          classIds: ["b"],
+          filter: { kind: "to_label", classIds: [] },
+          reviewFilter: { set: log("reviewFilter.set") },
+          filters: { set: log("filters.set") },
+          queue: { reload: log("queue.reload") },
+        };
+        mod.showEverything(s);
+        return { filter: s.filter, calls };
+        """,
+    )
+    expected = {"kind": "class", "classIds": ["b"]}
+    assert shown["filter"] == expected
+    assert shown["calls"] == [
+        ["reviewFilter.set", {"segment": None, "level": None}],
+        ["filters.set", expected],
+        ["queue.reload", expected],
+    ]
