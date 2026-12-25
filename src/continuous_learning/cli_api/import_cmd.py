@@ -22,6 +22,7 @@ KINDS = {
     "boxes": "/labeled-import/boxes",
     "shapes": "/labeled-import/shapes",
 }
+FOLDER_KINDS = ("images", "labeled")  # the kinds that import a folder of images
 SHAPE_FORMATS = ("coco", "yolo", "cvat", "masks", "labelme")
 FOLDER_FORMATS = ("yolo", "masks")  # formats whose class names come from a file next to the labels
 NO_NAMES = "No classes.txt or data.yaml was found: the classes are named by their number."
@@ -174,8 +175,8 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
         The job when it ended, or as queued with ``--no-wait``.
 
     Raises:
-        FolderHasNoImage: if the import of a folder ended with nothing to report (no image, no duplicate, no
-            refused or ignored file).
+        FolderHasNoImage: if the import of a folder (``images``, ``labeled``) ended with nothing to report (no
+            image, no duplicate, no refused or ignored file).
     """
     base = f"/api/projects/{args.project}"
     body = body_of(args)
@@ -191,7 +192,7 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
     if args.no_wait:
         return job
     job = wait_for_job(transport, job)
-    if args.kind == "images" and imported_nothing(job):
+    if args.kind in FOLDER_KINDS and imported_nothing(job):
         raise FolderHasNoImage()  # an error, as in the app when nothing dropped is an image
     return job
 
