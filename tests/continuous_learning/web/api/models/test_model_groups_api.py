@@ -241,6 +241,9 @@ def test_two_classifiers_are_compared_by_group_on_the_images_both_answered(clien
     missing = client.get(base, params={"a": first, "b": 9, "by": "tag"})
     assert missing.status_code == 404 and missing.json()["code"] == "model_not_found"
     assert client.get(base, params={"a": first, "by": "tag"}).status_code == 422
+    for a, b in ((first, first), (0, second)):  # a version against itself, a number below 1
+        refused = client.get(base, params={"a": a, "b": b, "by": "tag"})
+        assert refused.status_code == 422 and refused.json()["code"] == "invalid_request"
     alone = client.get(f"/api/projects/{pid}{TYPE}/models/{first}/groups", params={"by": "tag"})
     assert alone.status_code == 200  # the route of one version is still reached
 

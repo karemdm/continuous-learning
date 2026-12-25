@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.groups import load_groups
 from continuous_learning.ml.measure.by_group_compare import compare_groups
 from continuous_learning.ml.measure.by_group_read import group_metrics
@@ -22,8 +23,8 @@ def model_compare_groups(
     images: ImagesDep,
     labels: LabelsDep,
     tags: TagsDep,
-    a: Annotated[int, Query()],
-    b: Annotated[int, Query()],
+    a: Annotated[int, Query(ge=1)],
+    b: Annotated[int, Query(ge=1)],
     by: Annotated[Literal["tag", "batch", "size"], Query()],
 ) -> CompareGroupsOut:
     """Compare two versions by group on the images kept to measure both answered (no model runs).
@@ -42,8 +43,11 @@ def model_compare_groups(
         ``ml/measure/by_group_compare.compare_groups``: per group ``n``, ``images``, ``status`` and, when both
         versions have a number, ``a`` and ``b`` (the metric with its interval), ``difference`` (the paired
         difference B - A) and ``change`` (``better``, ``worse`` or ``no_clear_difference``, from
-        ``difference``); 404 ``model_not_found``; 409 ``groups_not_available``.
+        ``difference``); 404 ``model_not_found``; 409 ``groups_not_available``; 422 ``invalid_request`` when
+        ``b`` is ``a``.
     """
+    if a == b:
+        raise InvalidRequest("b")
     require_type(images.projects.get(project_id), annotation_type)
     found = load_groups(images.projects.path_of(project_id))
     return CompareGroupsOut.model_validate(
