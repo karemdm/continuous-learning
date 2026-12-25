@@ -235,7 +235,7 @@ function suggestionsTile(card, suggesting) {
   const objects = made?.boxes ?? made?.masks;
   const images = made?.n ?? 0;
   const count = objects === undefined ? "" : t(made.boxes === undefined ? "ui.models.card.suggested_regions" : "ui.models.card.suggested_boxes", { count: formatNumber(objects), images: formatNumber(images) });
-  const note = [count, made ? suggestedLevels(made) : "", made ? t("ui.models.card.suggestions_help") : "", shownNote(card, suggesting)];
+  const note = [count, images > 0 ? suggestedLevels(made) : "", made ? t("ui.models.card.suggestions_help") : "", shownNote(card, suggesting)];
   return tile(t(objects === undefined ? "ui.models.card.suggestions" : "ui.models.card.suggestions_images"), formatNumber(images), note.filter(Boolean).join(" · "));
 }
 

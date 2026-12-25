@@ -266,8 +266,8 @@ function drawCard(s, run) {
   const counted = progress ? el("p", { class: "muted box-run-progress", role: "status", text: progress }) : null;
   const primary = primaryOf(run.measure, family?.produces ?? []);
   const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureNote(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run)));
-  const suggested = run.suggested;
-  const levels = suggested ? el("p", { class: "muted", text: suggestionsLine(suggested) }) : null;
+  const line = suggestionsLine(run.suggested);
+  const levels = line ? el("p", { class: "muted", text: line }) : null;
   const facts = el("dl", { class: "facts" }, ...factRows(run, card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
   const perClass = card?.support?.per_class ? el("div", { class: "side-block" }, el("h3", { class: "side-label", text: t("ui.models.runs.per_class") }), examplesList(ctx.project.classes, card.support.per_class)) : null;
   const chart = (run.history?.length ?? 0) > 0 ? drawCurves(run, bestEpoch(run.history, metricOf(run.history, run.type).key), s.view) : null;
