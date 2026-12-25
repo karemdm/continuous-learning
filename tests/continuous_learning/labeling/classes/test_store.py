@@ -125,10 +125,11 @@ def test_bulk_goes_in_batches_and_a_locked_file_fails_alone(labels, pid, ids, mo
     assert labels.get(pid, ids[2]).rev == 0
 
 
-def test_bulk_raises_a_failure_of_the_disk_after_keeping_the_labels_written(labels, pid, ids, monkeypatch):
-    failing_write(monkeypatch, labels.path_of(pid, ids[1]), OSError("disk"))
-    with pytest.raises(OSError, match="disk"):
-        labels.bulk_set(pid, ids[:3], "c001")
+def test_bulk_reports_another_failure_of_the_disk_as_that_image_failing_alone(labels, pid, ids, monkeypatch):
+    failing_write(monkeypatch, labels.path_of(pid, ids[1]), OSError(5, "io"))
+    report = labels.bulk_set(pid, ids[:3], "c001")
+    assert report.updated == (ids[0], ids[2])
+    assert [(item.image_id, item.code) for item in report.failed] == [(ids[1], "write_failed")]
     assert labels.summary(pid).per_class == {"c001": 2, "c002": 0}
 
 

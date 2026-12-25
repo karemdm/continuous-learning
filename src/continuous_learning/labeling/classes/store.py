@@ -443,7 +443,6 @@ class LabelStore:
 
         Raises:
             ProjectNotFound: if the project was deleted meanwhile.
-            OSError: for a failure of the disk other than a locked file or a full disk.
         """
         unique = list(dict.fromkeys(image_ids))
         outcomes: dict[str, tuple[bool, int] | AppError] = {}
@@ -482,7 +481,6 @@ class LabelStore:
             AppError: the error of the first image that failed, in the order asked (``ImageNotFound``,
                 ``DamagedFile``, ``WriteFailed``, ``DiskFull`` or the one ``change`` raised).
             ProjectNotFound: if the project was deleted meanwhile.
-            OSError: for a failure of the disk other than a locked file or a full disk.
         """
         for failure in self._bulk_failures(project_id, annotation_type, image_ids, change).values():
             raise failure
@@ -507,7 +505,6 @@ class LabelStore:
 
         Raises:
             ProjectNotFound: if the project was deleted meanwhile.
-            OSError: for a failure of the disk other than a locked file or a full disk.
         """
         if not image_ids:
             return {}
@@ -539,7 +536,6 @@ class LabelStore:
 
         Raises:
             ProjectNotFound: if the project was deleted meanwhile.
-            OSError: for a failure of the disk other than a locked file or a full disk.
         """
         project = self.projects.get(project_id)
         known = self.images.load(project_id)
@@ -563,17 +559,12 @@ class LabelStore:
                 writes.append(stored.with_record(changed))
         if writes:
             self._index(project_id, annotation_type)
-        problem: OSError | None = None
         stamps = pool.map(partial(self._write_or_error, project_id), writes)
         for stored, written in zip(writes, stamps, strict=True):
             if isinstance(written, AppError):
                 outcomes[stored.image_id] = written
-            elif isinstance(written, OSError):
-                problem = problem or written
             else:
                 self._written(project_id, stored, annotation_type, written)
-        if problem is not None:
-            raise problem
         return outcomes
 
     def _read_or_error(self, project_id: str, image_id: str) -> LabelFile | AppError:
@@ -591,7 +582,7 @@ class LabelStore:
         except AppError as error:
             return error
 
-    def _write_or_error(self, project_id: str, stored: LabelFile) -> Stamp | AppError | OSError:
+    def _write_or_error(self, project_id: str, stored: LabelFile) -> Stamp | AppError:
         """Write a label file for a bulk change, giving the error instead of raising it.
 
         Args:
@@ -599,12 +590,15 @@ class LabelStore:
             stored: the label file.
 
         Returns:
-            The stamp of the file as written, or why it was not written.
+            The stamp of the file as written, or why it was not written: ``WriteFailed`` or ``DiskFull``, and
+            ``WriteFailed`` for any other failure of the disk too, so that image fails alone.
         """
         try:
             return self._write_file(project_id, stored)
-        except (AppError, OSError) as error:
+        except AppError as error:
             return error
+        except OSError:
+            return WriteFailed(self.path_of(project_id, stored.image_id))
 
     @staticmethod
     def _previous_masks(path: Path, image_id: str) -> set[str]:
