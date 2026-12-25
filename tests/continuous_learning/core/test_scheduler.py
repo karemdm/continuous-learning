@@ -581,6 +581,27 @@ def test_a_job_keeps_the_phase_it_reports_and_writes_it_to_queue_json(workspace)
     assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 1, "total": 4, "phase": None}
 
 
+def test_a_job_that_ends_in_steps_of_unknown_size_keeps_the_progress_of_its_last_sized_step(workspace):
+    scheduler = Scheduler(workspace)
+    scheduler.start()
+    started, gate = threading.Event(), threading.Event()
+    steps = [
+        (2, 3, "items", "train"),
+        (3, 3, "items", "train"),
+        (0, 0, "items", "measure"),
+        (0, 0, "items", "write"),
+    ]
+    try:
+        job = scheduler.submit("demo", partial(with_phases, started, gate, steps))
+        assert started.wait(WAIT)
+        gate.set()
+        done = scheduler.wait(job.id, WAIT)
+    finally:
+        gate.set()
+        scheduler.shutdown()
+    assert (done.state, done.done, done.total, done.phase) == ("done", 3, 3, None)
+
+
 def test_a_job_that_names_no_phase_has_none_and_the_two_argument_call_still_works(queue):
     started, gate = threading.Event(), threading.Event()
     job = queue.submit("demo", partial(with_progress, (3, 10), started, gate))
