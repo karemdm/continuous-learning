@@ -192,15 +192,16 @@ function askNote(s, number) {
  * @param {Object} s - the state of the tab.
  * @param {Object} card - the version.
  * @param {number|null} current - the current version.
+ * @param {boolean} named - name the metric in the cell (the header names one metric for every row otherwise).
  * @returns {HTMLElement} the row.
  */
-function versionRow(s, card, current) {
+function versionRow(s, card, current, named) {
   const { ctx } = s;
   const runLink = card.run?.job ? el("button", { type: "button", class: "btn btn-link run-back", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => ctx.openRun(card.run.job) }) : null;
   const open = el("button", { type: "button", class: "btn btn-link", "aria-current": card.number === s.opened ? "true" : null, text: `m${card.number}`, onclick: () => openVersion(s, card.number) });
   const note = s.notes.has(card.number) ? el("span", { class: "version-row-note muted", text: s.notes.get(card.number) }) : null;
   const make = card.number === current ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null;
-  return el("tr", { "aria-selected": card.number === s.opened ? "true" : "false" }, el("td", {}, open, runLink, note, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null), el("td", { title: versionName(card, ctx.families), text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t("ui.models.versions.col_examples"), text: t("ui.models.runs.images", { n: formatNumber(card.support?.n ?? 0) }) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { "data-label": t("ui.models.versions.card_measure"), title: referenceCell(card), text: referenceCell(card) }), el("td", {}, make));
+  return el("tr", { "aria-selected": card.number === s.opened ? "true" : "false" }, el("td", {}, open, runLink, note, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null), el("td", { title: versionName(card, ctx.families), text: versionName(card, ctx.families) }), el("td", { class: "num", "data-label": t("ui.models.versions.col_examples"), text: t("ui.models.runs.images", { n: formatNumber(card.support?.n ?? 0) }) }), el("td", { class: "hide-narrow", text: formatDate(card.created) }), el("td", { "data-label": t("ui.models.versions.card_measure"), title: referenceCell(card, named), text: referenceCell(card, named) }), el("td", {}, make));
 }
 
 /**
@@ -216,7 +217,10 @@ function versionTable(s, cards, current) {
   const shapes = SHAPE_TYPES.has(type);
   const head = ["ui.models.versions.col_version", "ui.models.versions.col_family", "ui.models.versions.col_examples", "ui.models.versions.col_created", shapes ? "ui.models.versions.col_reference_masks" : boxes ? "ui.models.versions.col_reference_boxes" : isAnomalyCard({ type }) ? "ui.models.versions.col_reference_anomaly" : cards.some((card) => card.measure?.multi_label) ? "ui.models.versions.col_reference_multi" : "ui.models.versions.col_reference", "ui.models.versions.col_current"];
   const narrow = new Set([3]);
-  const rows = cards.map((card) => versionRow(s, card, current));
+  // a header names the metric of every row, unless versions of one and of several classes per image are mixed
+  const multi = cards.filter((card) => card.measure?.multi_label).length;
+  const named = multi > 0 && multi < cards.length;
+  const rows = cards.map((card) => versionRow(s, card, current, named));
   return el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim(), title: t(key).includes("macro-F1") ? t("ui.models.macro_help") : null }, t(key))))), el("tbody", {}, ...rows));
 }
 

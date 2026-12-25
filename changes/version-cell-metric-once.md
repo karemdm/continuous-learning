@@ -1,0 +1,1 @@
+- The measure column of Models > Versions no longer repeats in each cell the metric its header names.

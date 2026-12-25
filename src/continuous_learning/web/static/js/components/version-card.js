@@ -362,27 +362,30 @@ export function isAnomalyCard(card) {
  * Write the reference macro-F1 of a version for a table cell (mAP50 for a version of boxes, the image AUROC
  * for an anomaly version).
  * @param {Object} card - a version card.
+ * @param {boolean} [named=true] - name the metric; false in a column whose header names it already (masks and
+ *   regions keep the name: their column names both metrics).
  * @returns {string} the value with its interval and n (images), "Not enough data (n)", "Learned from the images kept to
  *   measure (n)" or "No reference".
  */
-export function referenceCell(card) {
+export function referenceCell(card, named = true) {
   const measure = card.measure ?? { status: "none" };
   const status = measureStatus(measure);
   const shapes = isShapeCard(card);
   const boxes = isBoxCard(card) || shapes;
   const n = boxes ? formatNumber(measure.n?.images ?? 0) : formatNumber(measure.n);
   if (status === "measured" && isAnomalyCard(card)) {
-    return t("ui.models.versions.measured_anomaly", { value: rangeText(measure.auroc), normal: formatNumber(measure.normal), abnormal: formatNumber(measure.abnormal) });
+    return t(named ? "ui.models.versions.measured_anomaly" : "ui.models.versions.measured_anomaly_bare", { value: rangeText(measure.auroc), normal: formatNumber(measure.normal), abnormal: formatNumber(measure.abnormal) });
   }
   if (status === "measured" && shapes) {
     const regions = measure.output === "region_probs";
     return t(regions ? "ui.models.versions.measured_regions" : "ui.models.versions.measured_masks", { value: rangeText(regions ? measure.miou : measure.map50), n });
   }
-  if (status === "measured" && measure.multi_label) {
-    return t("ui.models.versions.measured_multi", { value: plainScore(measure.micro_f1), n });
+  const value = status === "measured" && measure.multi_label ? plainScore(measure.micro_f1) : rangeText(boxes ? measure.map50 : measure.macro_f1);
+  if (status === "measured" && !named) {
+    return t("ui.models.versions.measured_bare", { value, n });
   }
   if (status === "measured") {
-    return boxes ? t("ui.models.versions.measured_boxes", { value: rangeText(measure.map50), n }) : t("ui.models.versions.measured", { value: rangeText(measure.macro_f1), n });
+    return t(measure.multi_label ? "ui.models.versions.measured_multi" : boxes ? "ui.models.versions.measured_boxes" : "ui.models.versions.measured", { value, n });
   }
   if (status === "not_enough_data" && isAnomalyCard(card)) {
     return t("ui.models.versions.not_enough_anomaly", { normal: formatNumber(measure.normal ?? 0), abnormal: formatNumber(measure.abnormal ?? 0), floor: formatNumber(measure.floor ?? 0) });
