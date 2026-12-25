@@ -1,0 +1,1 @@
+- A box or shape save that meets a conflict no longer shows Saved while the conflict dialog is open.

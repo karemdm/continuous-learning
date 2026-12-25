@@ -216,7 +216,7 @@ async function notWritten(s, imageId, sending, error) {
   if (error instanceof ApiError && error.code === "label_conflict") {
     const theirs = error.params?.current ?? (await latest(s, imageId));  // without it a retry would send the old `rev` again
     if (theirs) {
-      s.onSave("saved");
+      s.onSave("pending");  // nothing was written: the indicator says "saved" only once the conflict is settled
       s.onConflict(imageId, read(s, theirs), sending);
       return;
     }
@@ -498,6 +498,17 @@ function keepMine(s, imageId, theirs, mine) {
 }
 
 /**
+ * After a conflict: drop this tab's state for the one of the other tab, which is what the server has.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @param {Object} theirs - the state the server has.
+ */
+function keepTheirs(s, imageId, theirs) {
+  restart(s.images.get(imageId), theirs);
+  s.onSave("saved");
+}
+
+/**
  * Save every image that has a change waiting (the page is left or another image opens).
  * @param {Object} s - the state of the session.
  * @returns {Promise<void>} resolves when the writes ended.
@@ -512,7 +523,7 @@ async function flush(s) {
  * @param {string} options.projectId - the project.
  * @param {string} options.type - the annotation type (one whose label is a set of boxes, or of shapes).
  * @param {boolean} [options.shapes=false] - true in a segmentation type: polygons and masks, saved with `.../shapes`.
- * @param {Function} options.onSave - called with `"saving"`, `"saved"` or `"error"` (and the error).
+ * @param {Function} options.onSave - called with `"saving"`, `"saved"`, `"pending"` (a conflict waits for an answer) or `"error"` (and the error).
  * @param {Function} options.onSaved - called with `(imageId, state)` after a write the server accepted.
  * @param {Function} options.onConflict - called with `(imageId, theirs, mine)` when another tab changed the image.
  * @param {Function} [options.onGone] - called with `(imageId, error)` when a write finds the image gone from the project
@@ -543,7 +554,7 @@ export function createBoxSession({ projectId, type, shapes = false, onSave, onSa
     canUndo: (imageId) => (s.images.get(imageId)?.past.length ?? 0) > 0,
     canRedo: (imageId) => (s.images.get(imageId)?.future.length ?? 0) > 0,
     keepMine: (imageId, theirs, mine) => keepMine(s, imageId, theirs, mine),
-    keepTheirs: (imageId, theirs) => restart(s.images.get(imageId), theirs),
+    keepTheirs: (imageId, theirs) => keepTheirs(s, imageId, theirs),
     flush: () => flush(s),
     settle: (imageId) => (s.images.has(imageId) ? (keep(s, imageId), write(s, imageId)) : Promise.resolve()),
     pending: () => [...s.images.values()].some((item) => item.timer !== null || item.writing !== null),
