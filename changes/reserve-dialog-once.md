@@ -1,0 +1,1 @@
+- Reserving selected images to measure says once that they stop teaching, not twice.
