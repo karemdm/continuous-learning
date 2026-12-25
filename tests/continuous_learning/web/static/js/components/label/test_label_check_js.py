@@ -145,22 +145,28 @@ def test_the_bar_keeps_one_row_its_keys_in_the_tooltips_and_the_sentence_behind_
 
 
 @needs_node
-def test_the_button_hides_while_nothing_is_labeled_and_shows_once_counts_say_so():
+def test_the_button_hides_while_nothing_waits_for_a_check_and_nothing_is_flagged():
     shown = dom_run(
         MODULE,
         SCREEN
         + """
         const button = upper.querySelector(".label-check-open");
         const unread = button.hidden;
-        s.check.counts = { labeled: 0, not_checked: 0 };
-        mod.paintCheck(s);
-        const none = button.hidden;
-        s.check.counts = { labeled: 3, not_checked: 2 };
-        mod.paintCheck(s);
-        return [unread, none, button.hidden];
+        const seen = [];
+        for (const counts of [
+          { labeled: 0, not_checked: 0, flagged: 0 },
+          { labeled: 3, not_checked: 0, flagged: 0 },
+          { labeled: 3, not_checked: 2, flagged: 0 },
+          { labeled: 3, not_checked: 0, flagged: 1 },
+        ]) {
+          s.check.counts = counts;
+          mod.paintCheck(s);
+          seen.push(button.hidden);
+        }
+        return [unread, ...seen];
         """,
     )
-    assert shown == [False, True, False]
+    assert shown == [False, True, True, False, False]
 
 
 @needs_node

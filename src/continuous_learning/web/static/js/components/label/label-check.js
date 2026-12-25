@@ -213,7 +213,8 @@ export function paintCheck(s) {
   c.openText.textContent = waiting > 0 ? t("ui.check.open_count", { number: formatNumber(waiting) }) : t("ui.check.open");
   c.button.title = waiting > 0 ? `${c.screen.help(s)} ${t("ui.check.open_count_help", { number: formatNumber(waiting) })}` : c.screen.help(s);
   c.button.setAttribute("aria-pressed", String(on));
-  c.button.hidden = !on && c.counts?.labeled === 0;  // nothing labeled yet: nothing to check
+  // nothing waits for a check and nothing is flagged: the walk would be empty
+  c.button.hidden = !on && c.counts !== null && waiting === 0 && c.counts.flagged === 0;
   c.element.hidden = !on;
   if (!on) {
     return;
