@@ -43,8 +43,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     add_type_option(suggest)
     add_device_option(suggest)
-    for sub in (versions, suggest):
-        add_no_wait_option(sub)
+    add_no_wait_option(versions, "with --current")
+    add_no_wait_option(suggest)
 
 
 def make_current(transport: Transport, args: argparse.Namespace) -> object:
