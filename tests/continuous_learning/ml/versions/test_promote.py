@@ -1,6 +1,10 @@
+import threading
+
 import pytest
 
 from continuous_learning.core.errors_ml import ModelNotFound
+from continuous_learning.core.scheduler import LIGHT
+from continuous_learning.ml.versions.history import read_events
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.promote import APPLY, make_current, run_apply
 from continuous_learning.ml.versions.versions import read_current, write_answers, write_current
@@ -53,6 +57,19 @@ def test_making_a_version_current_writes_its_answers_as_suggestions(train_kit):
     assert train_kit.labels.get(train_kit.pid, ids[0]).suggestions == ()
     assert train_kit.labels.get(train_kit.pid, ids[1]).suggestions[0]["class"] == truth[ids[1]]
     assert read_current(train_kit.images.projects.path_of(train_kit.pid), "classification") == number
+
+
+def test_making_the_current_version_current_again_adds_no_event_and_no_second_job(train_kit):
+    ids, truth = train_kit.populate(per_class=2, teach=1, references=0)
+    number = version(train_kit, answers_for(ids, truth))
+    gate = threading.Event()
+    blocker = train_kit.scheduler.submit("hold", lambda ctx: gate.wait(WAIT), train_kit.pid, {}, lane=LIGHT)
+    first, again = current(train_kit, number), current(train_kit, number)  # the first one still waits
+    gate.set()
+    train_kit.scheduler.wait(blocker.id, WAIT)
+    assert again.id == first.id
+    events = read_events(train_kit.images.projects.path_of(train_kit.pid))
+    assert [event["event"] for event in events].count("current") == 1
 
 
 def test_a_version_without_answers_becomes_current_without_a_job_and_an_unknown_one_is_refused(train_kit):

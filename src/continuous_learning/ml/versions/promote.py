@@ -33,7 +33,12 @@ from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.segmentation.predict import submit_predict
 from continuous_learning.ml.versions.history import CURRENT, record_event
 from continuous_learning.ml.versions.models import version_card
-from continuous_learning.ml.versions.versions import read_answers, write_current, writes_suggestions
+from continuous_learning.ml.versions.versions import (
+    read_answers,
+    read_current,
+    write_current,
+    writes_suggestions,
+)
 from continuous_learning.projects.project_models import require_type
 
 APPLY = "ml_apply_model"
@@ -158,6 +163,9 @@ def make_current(
         families: the family catalogue (polygons and masks: the prediction job needs it).
         devices: the device probe (polygons and masks: the prediction job needs it).
 
+    Making current the version that already is records no new event, and an ``ml_apply_model`` job of the same
+    version still waiting or running is given back instead of a new one.
+
     Returns:
         The queued ``ml_apply_model`` job (``ml_predict`` for polygons and masks), or None for a version that
         kept no answers or cannot predict.
@@ -171,13 +179,18 @@ def make_current(
     project_dir = images.projects.path_of(project_id)
     version_card(project_dir, annotation_type, number)
     with images.projects.lock(project_id):
-        write_current(project_dir, annotation_type, number)
-        record_event(project_dir, CURRENT, annotation_type, number)
+        if read_current(project_dir, annotation_type) != number:  # making current again records no new event
+            write_current(project_dir, annotation_type, number)
+            record_event(project_dir, CURRENT, annotation_type, number)
     if annotation_type in SHAPE_TYPES:
         return predict_masks(
             scheduler, images, labels, families, devices, project_id, annotation_type, number
         )
     if read_answers(project_dir, number) is None:
         return None
+    params = {"type": annotation_type, "model": number}
+    twin = scheduler.find_active(APPLY, project_id, params)
+    if twin is not None:
+        return twin
     run = partial(run_apply, images, labels, project_id, annotation_type, number)
-    return scheduler.submit(APPLY, run, project_id, {"type": annotation_type, "model": number}, lane=LIGHT)
+    return scheduler.submit(APPLY, run, project_id, params, lane=LIGHT)
