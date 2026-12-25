@@ -1,4 +1,5 @@
 import threading
+from functools import partial
 
 import pytest
 
@@ -41,6 +42,16 @@ def answers_for(ids, truth, level="likely"):
     }
 
 
+def after_both(meet, find, *args):
+    """Look for a twin, then wait for the other call to look too, or a second when it cannot (it waits)."""
+    found = find(*args)
+    try:
+        meet.wait()
+    except threading.BrokenBarrierError:
+        pass
+    return found
+
+
 def current(kit, number):
     return make_current(kit.scheduler, kit.images, kit.labels, kit.pid, "classification", number)
 
@@ -70,6 +81,26 @@ def test_making_the_current_version_current_again_adds_no_event_and_no_second_jo
     assert again.id == first.id
     events = read_events(train_kit.images.projects.path_of(train_kit.pid))
     assert [event["event"] for event in events].count("current") == 1
+
+
+def test_two_calls_at_the_same_time_queue_one_apply_job(train_kit, monkeypatch):
+    ids, truth = train_kit.populate(per_class=2, teach=1, references=0)
+    number = version(train_kit, answers_for(ids, truth))
+    scheduler = train_kit.scheduler
+    gate = threading.Event()
+    blocker = scheduler.submit("hold", lambda ctx: gate.wait(WAIT), train_kit.pid, {}, lane=LIGHT)
+    meet = threading.Barrier(2, timeout=1)  # without the lock both calls look before either submits
+    monkeypatch.setattr(scheduler, "find_active", partial(after_both, meet, scheduler.find_active))
+    jobs = []
+    calls = [threading.Thread(target=lambda: jobs.append(current(train_kit, number))) for _ in range(2)]
+    for call in calls:
+        call.start()
+    for call in calls:
+        call.join(WAIT)
+    gate.set()
+    scheduler.wait(blocker.id, WAIT)
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    assert [job.kind for job in scheduler.list(train_kit.pid)].count(APPLY) == 1
 
 
 def test_a_version_without_answers_becomes_current_without_a_job_and_an_unknown_one_is_refused(train_kit):
