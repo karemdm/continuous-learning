@@ -4688,7 +4688,7 @@
   "ui.archive.card.export_cancelled": "Export canceled",
   "ui.archive.card.import_cancelled": "Import canceled",
   "ui.archive.card.export_failed": "Export stopped by an error",
-  "ui.archive.card.import_failed": "Import stopped",
+  "ui.archive.card.import_failed": "Import stopped by an error",
   "ui.archive.card.export_nothing": "Nothing was left in the folder.",
   "ui.archive.card.import_nothing": "No project was created.",
   "ui.archive.card.folder": "Folder:",
