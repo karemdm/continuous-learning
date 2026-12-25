@@ -10,6 +10,7 @@ import { el, svg } from "../shell/dom.js";
 import { formatDecimal } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { SEGMENTATION } from "../shell/types.js";
+import { tableToggle } from "./learning-curve.js";
 
 /** The validation measure each kind of run writes per epoch, the first one a run has is the one it is judged by. */
 const METRICS = [
@@ -108,19 +109,6 @@ function drawChart({ title, points, epochs, domain, tone, best = null }) {
 }
 
 /**
- * Show or hide the table of the numbers, and say so on the toggle.
- * @param {{open: boolean}} view - whether the table is shown; kept by the caller.
- * @param {HTMLElement} table - the table of the numbers.
- * @param {HTMLElement} toggle - the button that shows and hides it.
- */
-function toggleTable(view, table, toggle) {
-  view.open = !view.open;
-  table.hidden = !view.open;
-  toggle.setAttribute("aria-expanded", String(view.open));
-  toggle.textContent = view.open ? t("ui.models.chart.hide_table") : t("ui.models.chart.table");
-}
-
-/**
  * Draw the two charts of a training (the loss and the measure the run is judged by) and the table of the same numbers.
  * @param {Object} run - a run of `GET .../runs` (`history`, `params`, `epochs`).
  * @param {number|null} best - the epoch with the best value of the measure of the run (`metricOf`).
@@ -136,7 +124,6 @@ export function drawCurves(run, best, view = { open: false }) {
   const f1 = history.map((row) => ({ epoch: row.epoch, value: row[metric.key] }));
   const accuracy = history.some((row) => row.val_accuracy !== undefined);
   const charts = el("div", { class: "chart-row" }, drawChart({ title: t("ui.models.chart.loss"), points: loss, epochs, domain: [0, niceMax(loss.map((point) => point.value))], tone: "chart-line-loss" }), drawChart({ title: t(metric.title), points: f1, epochs, domain: [0, 1], tone: "chart-line-f1", best }));
-  const table = el("div", { class: "table-frame chart-table", hidden: !view.open }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { class: "num", text: t("ui.models.chart.epoch") }), el("th", { class: "num", text: t("ui.models.chart.loss") }), el("th", { class: "num", text: t(metric.title) }), accuracy ? el("th", { class: "num", text: t("ui.models.chart.accuracy") }) : null)), el("tbody", {}, ...history.map((row) => el("tr", {}, el("td", { class: "num", text: String(row.epoch) }), el("td", { class: "num", text: formatDecimal(row.loss, 3) }), el("td", { class: "num", text: formatDecimal(row[metric.key], 3) }), accuracy ? el("td", { class: "num", text: row.val_accuracy === undefined ? "–" : formatDecimal(row.val_accuracy, 3) }) : null)))));
-  const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": String(view.open), text: view.open ? t("ui.models.chart.hide_table") : t("ui.models.chart.table"), onclick: () => toggleTable(view, table, toggle) });
-  return el("div", { class: "curves" }, charts, history.length > 0 ? toggle : null, table);
+  const table = el("div", { class: "table-frame chart-table" }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { class: "num", text: t("ui.models.chart.epoch") }), el("th", { class: "num", text: t("ui.models.chart.loss") }), el("th", { class: "num", text: t(metric.title) }), accuracy ? el("th", { class: "num", text: t("ui.models.chart.accuracy") }) : null)), el("tbody", {}, ...history.map((row) => el("tr", {}, el("td", { class: "num", text: String(row.epoch) }), el("td", { class: "num", text: formatDecimal(row.loss, 3) }), el("td", { class: "num", text: formatDecimal(row[metric.key], 3) }), accuracy ? el("td", { class: "num", text: row.val_accuracy === undefined ? "–" : formatDecimal(row.val_accuracy, 3) }) : null)))));
+  return el("div", { class: "curves" }, charts, history.length > 0 ? tableToggle(table, `${t("ui.models.chart.loss")}, ${t(metric.title)}`, view) : null, table);
 }

@@ -27,12 +27,16 @@ def test_the_learning_curve_has_a_table_for_the_same_numbers():
         + """
         const before = [toggle.textContent, table.hidden, toggle.getAttribute("aria-expanded")];
         toggle.click();
+        const other = mod.drawLearningCurve(points).querySelector(".chart-table-toggle");
         return { before, after: [toggle.textContent, table.hidden, toggle.getAttribute("aria-expanded")],
+          named: [toggle.getAttribute("aria-label"), toggle.getAttribute("aria-controls") === table.id, other.getAttribute("aria-controls") !== table.id],
           rows: [...table.querySelectorAll("tbody tr")].map((row) => row.querySelector("td").textContent) };
         """,
     )
     assert shown["before"] == ["ui.models.chart.table", True, "false"]
     assert shown["after"] == ["ui.models.chart.hide_table", False, "true"]
+    # the name ends with the chart (two toggles of a page differ) and the button points at its own table
+    assert shown["named"] == ["ui.models.chart.hide_table: ui.evaluate.curve.title", True, True]
     assert shown["rows"] == ["m1", "m2", "m3", "m4"]
 
 
