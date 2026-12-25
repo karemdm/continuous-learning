@@ -1,0 +1,1 @@
+- Label: an unlabeled image of a multi-label project asks for one or more classes, or None of these; the polygon hints name the New shape and Cut a hole modes as their buttons do.
