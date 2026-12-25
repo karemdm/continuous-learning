@@ -379,3 +379,14 @@ def test_a_version_of_boxes_or_masks_says_why_no_suggestion_can_be_likely():
     assert shown[0] == ENGLISH["ui.boxreview.likely.too_few"]
     assert shown[1] == ENGLISH["ui.maskreview.likely.more.other"].replace("{count}", "53")
     assert shown[2:] == [None, None]
+
+
+def test_the_card_titles_of_runs_and_versions_are_h2_under_the_page_h1_and_their_labels_h3():
+    folder = STATIC_DIR / "js" / "components"
+    for name in ("run-list.js", "run-detail.js", "version-card.js"):
+        code = (folder / name).read_text(encoding="utf-8")
+        assert 'el("h3", { tabindex' not in code and 'el("h4"' not in code, name
+    assert 'el("h2", { tabindex: "-1", class: "run-card-title"' in (folder / "run-list.js").read_text(
+        encoding="utf-8"
+    )
+    assert ".run-title h2 {" in (STATIC_DIR / "css" / "models.css").read_text(encoding="utf-8")
