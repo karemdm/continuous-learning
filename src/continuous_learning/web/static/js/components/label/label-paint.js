@@ -177,7 +177,7 @@ export function paintCurrent(s) {
       ...held,
       ...(guess
         ? [strip(s, guess, guessed), answerButtons(s, guessed), setDrops(s, guess), rejectedLine(s, guess, guessed)].filter(Boolean)
-        : held.length > 0 ? [] : [el("span", { class: "current-state", text: t(s.project.type === ANOMALY ? "ui.label.current.none_anomaly" : "ui.label.current.none") })]),
+        : held.length > 0 ? [] : [el("span", { class: "current-state", text: t(noLabelKey(s)) })]),
     );
     return;
   }
@@ -186,6 +186,18 @@ export function paintCurrent(s) {
     ...(s.multi ? setChips(s, image, source) : [personChip(item, { source, via: cached?.via ?? null, extra: "current-chip" })]),
     el("span", { class: "muted current-how", text: how }),
   );
+}
+
+/**
+ * Give the key of the sentence of an image with no label: what to choose depends on the project.
+ * @param {Object} s - the state of the editor.
+ * @returns {string} the i18n key.
+ */
+function noLabelKey(s) {
+  if (s.project.type === ANOMALY) {
+    return "ui.label.current.none_anomaly";
+  }
+  return s.multi ? "ui.label.current.none_multi" : "ui.label.current.none";
 }
 
 /**
