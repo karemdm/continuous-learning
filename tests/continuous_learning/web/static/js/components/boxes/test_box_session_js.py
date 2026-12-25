@@ -52,6 +52,25 @@ def test_the_box_session_saves_the_whole_image_with_its_revision_and_hands_a_con
 
 
 @needs_node
+def test_a_conflict_says_pending_until_it_is_settled():
+    shown = node_run(
+        MODULE,
+        SERVER.replace("onSave: () => undefined", "onSave: (state) => events.push(state)")
+        + """
+        session.adopt("i1", { rev: 4, complete: false, absent: [], objects: [] });
+        conflict = true;
+        session.change("i1", { ...session.state("i1"), complete: true });
+        await session.flush();
+        const during = events.filter((event) => typeof event === "string");
+        session.keepTheirs("i1", { rev: 9, boxes: [], shapes: [], complete: false, absent: [] });
+        return { during, after: events.filter((event) => typeof event === "string") };
+        """,
+    )
+    assert shown["during"] == ["saving", "pending"]
+    assert shown["after"] == ["saving", "pending", "saved"]
+
+
+@needs_node
 def test_the_state_of_an_image_is_the_one_the_server_gives_and_follows_each_saved_write():
     shown = node_run(
         MODULE,
