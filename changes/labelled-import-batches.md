@@ -1,0 +1,1 @@
+- An import with classes sets the labels in batches: about 2.4 times faster in the labels step (a few thousand images: 74 s to 30 s).

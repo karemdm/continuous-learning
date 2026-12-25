@@ -13,6 +13,7 @@ from continuous_learning.labeling.classes.constants import (
     CONFIRMED,
 )
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.projects.image_records import ImageRecord
 
 
@@ -176,3 +177,30 @@ def test_a_set_is_refused_in_a_project_with_one_class_per_image(labels, pid, ids
         labels.import_class(pid, ids[0], "", False, classes=["c001"])
     with pytest.raises(InvalidRequest):
         labels.import_reference(pid, ids[0], "", "measure_all", classes=["c001"])
+
+
+def test_a_batch_of_imported_classes_answers_each_image_and_writes_only_the_changes(labels, pid, ids):
+    labels.set_class(pid, ids[0], "c001", 0, CONFIRMED)
+    labels.import_class(pid, ids[1], "c002", False)
+    wanted = [ClassImport(ids[0], "c002"), ClassImport(ids[1], "c002"), ClassImport(ids[2], "c001")]
+    answers = labels.import_classes(pid, wanted, False)
+    assert {key: (item.outcome, item.previous) for key, item in answers.items()} == {
+        ids[0]: ("kept", "c001"),
+        ids[1]: ("same", "c002"),
+        ids[2]: ("set", None),
+    }
+    assert [labels.get(pid, image).class_label.class_id for image in ids[:3]] == ["c001", "c002", "c001"]
+    kept = labels.import_references(
+        pid, [ClassImport(ids[3], "c002"), ClassImport(ids[2], "c001")], "measure_all"
+    )
+    assert {key: item.outcome for key, item in kept.items()} == {ids[3]: "set", ids[2]: "same"}
+    assert labels.get(pid, ids[3]).reference.class_id == "c002" and labels.get(pid, ids[2]).reference is None
+
+
+def test_a_batch_with_a_missing_image_or_class_raises_after_writing_the_others(labels, pid, ids):
+    with pytest.raises(ImageNotFound):
+        labels.import_classes(pid, [ClassImport(ids[0], "c001"), ClassImport(image_id(99), "c001")], False)
+    assert labels.get(pid, ids[0]).class_label.class_id == "c001"
+    with pytest.raises(ClassNotFound):
+        labels.import_references(pid, [ClassImport(ids[1], "c099")], "measure_all")
+    assert labels.import_classes(pid, [], False) == {}

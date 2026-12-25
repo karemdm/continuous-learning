@@ -10,6 +10,7 @@ from continuous_learning.core.errors_projects import ClassNotFound, ImportInProg
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing import labeled_jobs
+from continuous_learning.data.importing.classification import labeled_import
 from continuous_learning.data.importing.classification.labeled_folder import FILE, ROOT, scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_names import (
@@ -366,14 +367,15 @@ def test_a_cancel_keeps_what_was_labelled_and_says_cancelled(stack, pid, tmp_pat
     root = dataset.build(tmp_path / "ds", {"a": 6})
     found = scan_folder(check_folder(str(root)), ROOT, 1)
     reached, gate = threading.Event(), threading.Event()
-    real = labels.import_class
+    real = labels.import_classes
 
-    def slow(project_id, image_id, class_id, replace_existing, annotation_type):
+    def slow(project_id, wanted, replace_existing, annotation_type):
         reached.set()
         assert gate.wait(WAIT)
-        return real(project_id, image_id, class_id, replace_existing, annotation_type=annotation_type)
+        return real(project_id, wanted, replace_existing, annotation_type=annotation_type)
 
-    monkeypatch.setattr(labels, "import_class", slow)
+    monkeypatch.setattr(labels, "import_classes", slow)
+    monkeypatch.setattr(labeled_import, "BULK_CHUNK", 1)  # a batch of one image, so the cancel comes between
     job = submit_import_labeled(
         scheduler, images, labels, classes, pid, found.scan, [ClassChoice("a", NEW)], False, True, {}
     )
@@ -552,14 +554,14 @@ def test_the_classes_are_set_with_the_labels_unit_so_the_banner_does_not_stay_at
     root = dataset.build(tmp_path / "ds", {"a": 2})
     found = scan_folder(check_folder(str(root)), ROOT, 1)
     seen: list[tuple[str, int, int]] = []
-    real = labels.import_class
+    real = labels.import_classes
 
-    def watch(project_id, image_id, class_id, replace_existing, annotation_type):
+    def watch(project_id, wanted, replace_existing, annotation_type):
         current = scheduler.get(job.id)
         seen.append((current.unit, current.done, current.total))
-        return real(project_id, image_id, class_id, replace_existing, annotation_type=annotation_type)
+        return real(project_id, wanted, replace_existing, annotation_type=annotation_type)
 
-    monkeypatch.setattr(labels, "import_class", watch)
+    monkeypatch.setattr(labels, "import_classes", watch)
     job = submit_import_labeled(
         scheduler, images, labels, classes, pid, found.scan, [ClassChoice("a", NEW)], False, True, {}
     )
