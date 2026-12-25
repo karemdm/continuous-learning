@@ -164,7 +164,7 @@ def make_current(
         devices: the device probe (polygons and masks: the prediction job needs it).
 
     Making current the version that already is records no new event, and an ``ml_apply_model`` job of the same
-    version still waiting or running is given back instead of a new one.
+    version still waiting or running is given back instead of a new one, even to a call made at the same time.
 
     Returns:
         The queued ``ml_apply_model`` job (``ml_predict`` for polygons and masks), or None for a version that
@@ -189,8 +189,7 @@ def make_current(
     if read_answers(project_dir, number) is None:
         return None
     params = {"type": annotation_type, "model": number}
-    twin = scheduler.find_active(APPLY, project_id, params)
-    if twin is not None:
-        return twin
     run = partial(run_apply, images, labels, project_id, annotation_type, number)
-    return scheduler.submit(APPLY, run, project_id, params, lane=LIGHT)
+    with images.projects.lock(project_id):  # the check and the submit as one step: two calls queue one job
+        twin = scheduler.find_active(APPLY, project_id, params)
+        return twin if twin is not None else scheduler.submit(APPLY, run, project_id, params, lane=LIGHT)
