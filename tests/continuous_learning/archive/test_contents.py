@@ -9,7 +9,10 @@ from continuous_learning.archive.contents import (
     UNFINISHED,
     UNKNOWN,
     WEIGHTS,
+    cache_count,
     file_reason,
+    image_files,
+    image_of,
     plan_project,
     plan_weights,
     version_of,
@@ -109,3 +112,26 @@ def test_the_weights_are_those_of_the_plan_and_only_the_folder_of_the_versions_i
     assert plan_weights(root) == expected
     assert walked[0] == root / "models"
     assert plan_weights(tmp_path / "empty") == []
+
+
+def test_the_cache_folders_are_counted_at_any_depth(tmp_path):
+    for name in ("cache/a.webp", "cache/deep/b.webp", "models/m1/tmp/c.bin", "labels/d.json"):
+        write(tmp_path / name)
+    assert cache_count(tmp_path) == 3
+
+
+def test_the_files_of_one_image_are_its_label_and_its_masks():
+    assert image_of("labels/00ab.json") == "00ab"
+    assert image_of("masks/00ab/o1-x.png") == "00ab"
+    assert [image_of(name) for name in ("labels/00ab.json.bak", "images.json", "masks/x.png")] == [None] * 3
+
+
+def test_the_files_of_an_image_are_listed_as_they_are_now(tmp_path):
+    write(tmp_path / "labels" / "00ab.json")
+    write(tmp_path / "labels" / "00ab.json.bak")
+    write(tmp_path / "masks" / "00ab" / "o2-new.png")
+    assert [item.relative for item in image_files(tmp_path, "00ab")] == [
+        "labels/00ab.json",
+        "masks/00ab/o2-new.png",
+    ]
+    assert image_files(tmp_path, "ffff") == []

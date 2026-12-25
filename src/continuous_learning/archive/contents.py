@@ -21,10 +21,14 @@ Out stay, counted by reason in the manifest:
 """
 
 import json
+import os
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from continuous_learning.labeling.classes.constants import LABELS_FOLDER
+from continuous_learning.labeling.classes.label_index import LABEL_SUFFIX
+from continuous_learning.labeling.shapes.mask_files import MASKS_FOLDER
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
 from continuous_learning.projects.data_changes import is_index
 
@@ -135,6 +139,19 @@ def file_reason(path: Path) -> str | None:
     return reason
 
 
+def entries_of(folder: Path) -> list[os.DirEntry[str]]:
+    """List a folder in a stable order (``os.scandir`` knows which entries are folders without a ``stat``).
+
+    Args:
+        folder: the folder.
+
+    Returns:
+        Its entries, sorted by path.
+    """
+    with os.scandir(folder) as found:
+        return sorted(found, key=lambda entry: Path(entry.path))
+
+
 def walk(folder: Path) -> Iterator[Path]:
     """Give the files under a folder in a stable order, without the cache folders.
 
@@ -144,27 +161,29 @@ def walk(folder: Path) -> Iterator[Path]:
     Yields:
         Each file, sorted by path (the files of the cache folders are counted by ``cache_count``).
     """
-    for path in sorted(folder.iterdir()):
-        if path.is_dir():
-            if path.name not in CACHE_FOLDERS:
-                yield from walk(path)
-        elif path.is_file():
-            yield path
+    for entry in entries_of(folder):
+        if entry.is_dir():
+            if entry.name not in CACHE_FOLDERS:
+                yield from walk(Path(entry.path))
+        elif entry.is_file():
+            yield Path(entry.path)
 
 
-def cache_count(folder: Path) -> int:
+def cache_count(folder: Path, inside: bool = False) -> int:
     """Count the files inside the cache folders under a folder.
 
     Args:
         folder: the folder.
+        inside: True when the folder is itself in a cache folder.
 
     Returns:
         How many files the cache folders hold, at any depth.
     """
     total = 0
-    for path in folder.rglob("*"):
-        relative = path.relative_to(folder).parts
-        if path.is_file() and any(part in CACHE_FOLDERS for part in relative[:-1]):
+    for entry in entries_of(folder):
+        if entry.is_dir():
+            total += cache_count(Path(entry.path), inside or entry.name in CACHE_FOLDERS)
+        elif inside and entry.is_file():
             total += 1
     return total
 
@@ -196,6 +215,44 @@ def plan_project(project_dir: Path) -> Plan:
     plan.skip(CACHE, cache_count(project_dir))
     sort_files(project_dir, walk(project_dir), plan)
     return plan
+
+
+def image_of(relative: str) -> str | None:
+    """Name the image a file of the project belongs to alone: its label file or one of its masks.
+
+    Args:
+        relative: the path inside the project folder, with ``/``.
+
+    Returns:
+        The image id for ``labels/<id>.json`` and ``masks/<id>/...``, else None (a file of the whole project).
+    """
+    parts = relative.split("/")
+    if len(parts) == 2 and parts[0] == LABELS_FOLDER and parts[1].endswith(LABEL_SUFFIX):
+        return parts[1][: -len(LABEL_SUFFIX)]
+    if len(parts) > 2 and parts[0] == MASKS_FOLDER:
+        return parts[1]
+    return None
+
+
+def image_files(project_dir: Path, image_id: str) -> list[Planned]:
+    """List the files of one image as they are now: its label file and its masks.
+
+    Read under the lock of the project, so a label and the masks it names are taken at one moment even when
+    the image was labeled again since the plan.
+
+    Args:
+        project_dir: ``projects/<id>``.
+        image_id: the image.
+
+    Returns:
+        The files that go, in the order of ``plan_project`` (none when the image lost its label since).
+    """
+    label = project_dir / LABELS_FOLDER / f"{image_id}{LABEL_SUFFIX}"
+    masks = project_dir / MASKS_FOLDER / image_id
+    paths = [label] if label.is_file() else []
+    plan = Plan()
+    sort_files(project_dir, [*paths, *(walk(masks) if masks.is_dir() else [])], plan)
+    return plan.files
 
 
 def plan_weights(project_dir: Path) -> list[Planned]:

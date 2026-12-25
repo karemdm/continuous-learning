@@ -1,10 +1,11 @@
 import json
 import zipfile
+from functools import partial
 from pathlib import Path
 
 import pytest
 
-from continuous_learning.archive import scrub
+from continuous_learning.archive import scrub, writer
 from continuous_learning.archive.contents import DATA, Planned
 from continuous_learning.archive.manifest import ARCHIVE_FORMAT_VERSION, MANIFEST_NAME, ArchiveEntry
 from continuous_learning.archive.media import IMAGE_MISSING
@@ -191,3 +192,23 @@ def test_an_image_the_store_lost_is_counted_and_the_export_goes_on(kit, tmp_path
     report = write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(images=True))
     assert report.skipped[IMAGE_MISSING] == 1
     assert f"images/{image_id}{record.extension}" not in archived(tmp_path / "a.zip")
+
+
+def save_at_first_file(path, data, done, total):
+    if done == 1:
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_labels_are_read_an_image_at_a_time_and_a_label_saved_meanwhile_goes_in(kit, tmp_path, monkeypatch):
+    monkeypatch.setattr(writer, "HOLD_SECONDS", 0)
+    holds = []
+    real_lock = kit.projects.lock
+    counted = lambda project_id: holds.append(project_id) or real_lock(project_id)  # noqa: E731
+    monkeypatch.setattr(kit.projects, "lock", counted)
+    labels = sorted((kit.project_dir / "labels").glob("*.json"))
+    last = labels[-1]
+    saved = {"label": "saved after the plan"}
+    progress = partial(save_at_first_file, last, saved)  # the images are written after the whole project
+    write_archive(kit.projects, kit.pid, tmp_path / "flowers.zip", progress=progress)
+    assert len(holds) == 1 + len(labels)
+    assert project_json(archived(tmp_path / "flowers.zip"), f"labels/{last.name}") == saved

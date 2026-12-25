@@ -1,0 +1,1 @@
+- Exporting a project of many images no longer blocks it: the Projects page and the project stay usable while the archive is written.
