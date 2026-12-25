@@ -106,3 +106,18 @@ def test_the_header_of_the_measure_of_several_classes_per_image_names_its_plain_
         """,
     )
     assert heads == ["ui.models.versions.col_reference", "ui.models.versions.col_reference_multi"]
+
+
+@needs_node
+def test_a_measure_cell_leaves_out_the_metric_its_header_names():
+    cells = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const range = { value: 0.9, low: 0.8, high: 1 };
+        const measure = { status: "measured", n: 9, macro_f1: range, accuracy: range, balanced_accuracy: range, classes: [] };
+        const table = await versions("classification", 2, { measure });
+        return [...table.querySelectorAll("tbody tr")].map((row) => row.children[4].textContent);
+        """,
+    )
+    assert cells == ["ui.models.versions.measured_bare", "ui.models.versions.measured_bare"]

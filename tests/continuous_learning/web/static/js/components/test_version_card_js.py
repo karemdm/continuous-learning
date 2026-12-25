@@ -390,3 +390,20 @@ def test_the_card_titles_of_runs_and_versions_are_h2_under_the_page_h1_and_their
         encoding="utf-8"
     )
     assert ".run-title h2 {" in (STATIC_DIR / "css" / "models.css").read_text(encoding="utf-8")
+
+
+@needs_node
+def test_a_reference_cell_without_the_metric_name_keeps_the_value_and_n():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const range = { value: 0.91, low: 0.85, high: 0.96 };
+        return [mod.referenceCell({ measure: { status: "measured", n: 40, macro_f1: range } }, false),
+          mod.referenceCell({ type: "anomaly", measure: { status: "measured", auroc: range, normal: 30, abnormal: 12 } }, false)];
+        """,
+    )
+    assert shown == [
+        words("ui.models.versions.measured_bare", value="0.91 (0.85–0.96)", n=40),
+        words("ui.models.versions.measured_anomaly_bare", value="0.91 (0.85–0.96)", normal=30, abnormal=12),
+    ]

@@ -2015,6 +2015,8 @@
   "ui.models.versions.make_current": "Make current",
   "ui.models.versions.measured": "macro-F1 {value} · n {n}",
   "ui.models.versions.measured_multi": "micro-F1 {value} · n {n}",
+  "ui.models.versions.measured_bare": "{value} · n {n}",
+  "ui.models.versions.measured_anomaly_bare": "{value} · n {normal} Normal, {abnormal} abnormal",
   "ui.models.versions.left_out.one": "Learned from the image kept to measure",
   "ui.models.versions.left_out.other": "Learned from the {shown} images kept to measure",
   "ui.models.versions.no_reference": "No images kept to measure",
