@@ -215,6 +215,24 @@ def record_end(entry: Entry, result: JsonObject | None, code: str | None, params
         job.state = CANCELLED if entry.cancel_seen else DONE
     if job.state == DONE:  # a job that ended well is in no step; a failed one keeps its step
         job.phase = None
+        finish_progress(entry)
+
+
+def finish_progress(entry: Entry) -> None:
+    """Give a job that ended well in steps of unknown size the progress of its last step that had a size.
+
+    Such a job announces its closing steps as 0 of 0 and would else end at 0 of 0.
+
+    Args:
+        entry: the job (its progress is changed in place).
+    """
+    job = entry.job
+    if job.total > 0:
+        return
+    sized = [(key, step) for key, step in entry.steps.items() if key[2] > 0]
+    if sized:
+        (_, job.unit, job.total), last = sized[-1]
+        job.done = last.last_done
 
 
 def clean_up(cleanup: Cleanup | None) -> None:
