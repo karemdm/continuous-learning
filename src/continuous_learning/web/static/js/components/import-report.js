@@ -143,6 +143,9 @@ function lineOf(report) {
   if (counts.refused > 0) {
     parts.push(t("ui.data.report.sum.refused", { count: counts.refused }));
   }
+  if (counts.ignored > 0) {
+    parts.push(t("ui.data.report.sum.ignored", { count: counts.ignored }));  // a folder with no image says why nothing came
+  }
   if (report.known && labels?.kept > 0) {
     parts.push(t(labels.format ? "ui.data.report.sum.kept_boxes" : "ui.data.report.sum.kept_classes", { count: labels.kept }));
   }

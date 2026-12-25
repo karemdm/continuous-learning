@@ -1,0 +1,1 @@
+- The import line says how many files were ignored because they are not images, so a folder with none no longer just reads "0 added".

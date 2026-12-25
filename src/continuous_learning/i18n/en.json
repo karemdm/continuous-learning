@@ -3016,6 +3016,8 @@
   "ui.data.report.sum.duplicates.other": "{count} duplicates",
   "ui.data.report.sum.refused.one": "{count} file refused",
   "ui.data.report.sum.refused.other": "{count} files refused",
+  "ui.data.report.sum.ignored.one": "{count} file ignored (not an image)",
+  "ui.data.report.sum.ignored.other": "{count} files ignored (not images)",
   "ui.data.report.sum.kept_boxes.one": "{count} kept its boxes",
   "ui.data.report.sum.kept_boxes.other": "{count} kept their boxes",
   "ui.data.report.sum.kept_classes.one": "{count} kept its class",

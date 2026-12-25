@@ -3016,6 +3016,8 @@
   "ui.data.report.sum.duplicates.other": "{count} duplicadas",
   "ui.data.report.sum.refused.one": "{count} arquivo recusado",
   "ui.data.report.sum.refused.other": "{count} arquivos recusados",
+  "ui.data.report.sum.ignored.one": "{count} arquivo ignorado (não é imagem)",
+  "ui.data.report.sum.ignored.other": "{count} arquivos ignorados (não são imagens)",
   "ui.data.report.sum.kept_boxes.one": "{count} manteve as caixas",
   "ui.data.report.sum.kept_boxes.other": "{count} mantiveram as caixas",
   "ui.data.report.sum.kept_classes.one": "{count} manteve a classe",
