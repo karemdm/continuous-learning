@@ -337,12 +337,13 @@ def test_a_cancelled_export_of_boxes_leaves_nothing(stack, tmp_path, boxes_sourc
     started, gate = threading.Event(), threading.Event()
     real = export_files._copy_file
 
-    def slow(written, source, target, upright=False):
+    def slow(created, source, target, upright=False):
         started.set()
         assert gate.wait(WAIT)
-        real(written, source, target, upright)
+        real(created, source, target, upright)
 
     monkeypatch.setattr(export_files, "_copy_file", slow)
+    monkeypatch.setattr(export_files, "COPY_ROUND", 1)  # one image a round: the cancel comes between
     options = ExportOptions(annotation_type="detection", format="yolo")
     job = submit_export(scheduler, images, labels, pid, tmp_path / "out", options)
     assert started.wait(WAIT)
