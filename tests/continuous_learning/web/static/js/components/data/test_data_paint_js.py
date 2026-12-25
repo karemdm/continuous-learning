@@ -62,7 +62,7 @@ PAGE = PAGE.replace("DATA_URL", DATA)
 
 
 @needs_node
-def test_select_all_shown_turns_into_clear_selection_when_every_shown_image_is_selected():
+def test_select_all_shown_hides_when_every_shown_image_is_selected():
     shown = dom_run(
         MODULE,
         PAGE
@@ -79,7 +79,7 @@ def test_select_all_shown_turns_into_clear_selection_when_every_shown_image_is_s
         """,
     )
     assert shown == [
-        [True, False, False, "clear", "ui.data.selection.clear"],  # it stays and clears
+        [True, True, False, "shown", "ui.data.selection.select_all"],  # the bar already clears
         [False, False, False, "shown", "ui.data.selection.select_all"],
         [False, False, True, "shown", "ui.data.selection.select_all"],
     ]
@@ -241,8 +241,8 @@ def test_a_long_list_offers_every_image_of_the_list_not_only_the_page_read():
             "ui.data.selection.select_matching",
         ],  # the count of the list, not of the page read
         ["matching", False, "ui.data.selection.select_matching"],
-        ["clear", False, "ui.data.selection.clear"],  # every match is selected: the button clears
-        ["clear", False, "ui.data.selection.clear"],  # a short list has no more to take
+        ["shown", True, "ui.data.selection.select_all"],  # every match is selected: the bar clears
+        ["shown", True, "ui.data.selection.select_all"],  # a short list has no more to take
     ]
 
 
