@@ -69,6 +69,19 @@ def test_the_import_report_is_one_line_with_the_folder_name_and_the_details_on_d
 
 
 @needs_node
+def test_the_line_of_a_folder_with_no_image_says_the_files_were_ignored():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const made = report({ counts: counts({ added: 0, ignored: 2, total: 0 }), ignored: ["a.txt", "b.pdf"] });
+        return made.querySelector("h2").textContent;
+        """,
+    )
+    assert shown == "Import finished: 0 added and 2 files ignored (not images)."
+
+
+@needs_node
 def test_a_clean_import_report_becomes_a_toast_after_a_while():
     """The import report kept a row above the images until it was hidden."""
     shown = dom_run(
