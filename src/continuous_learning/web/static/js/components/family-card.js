@@ -174,10 +174,10 @@ export function prefer(s, item) {
 }
 
 /**
- * Draw the name of a family card; an installed family whose extra can be removed has its "more" menu next to it.
+ * Draw the name of a family card; an installed family whose extra can be removed has its Remove button next to it.
  * @param {Object} s - the state of the picker.
  * @param {Object} item - the family.
- * @returns {HTMLElement} the name, or the name and the menu.
+ * @returns {HTMLElement} the name, or the name and the Remove button.
  */
 function familyName(s, item) {
   const name = el("span", { class: "pick-name", id: `pick-family-${item.id}-name`, text: localized(item.name) });
