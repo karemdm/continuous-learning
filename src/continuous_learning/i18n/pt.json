@@ -107,7 +107,7 @@
   "error.archive_exists": "Já existe um arquivo com esse nome. Uma exportação nunca sobrescreve nada: escolha outro nome ou outra pasta.",
   "error.archive_damaged": "O .zip está danificado: falta um arquivo ou um arquivo não confere com o manifesto. Nada foi importado. Exporte o projeto de novo.",
   "error.archive_newer_format": "O .zip foi feito por uma versão mais nova do Continuous Learning (formato {found}; esta versão lê até {supported}). Atualize o app para importá-lo. Nada foi importado.",
-  "error.archive_invalid": "Este arquivo não é um .zip de projeto do Continuous Learning. Nada foi importado.",
+  "error.archive_invalid": "Este arquivo não é um .zip de projeto do Continuous Learning, ou está incompleto (uma cópia ou um download que não terminou). Nada foi importado.",
   "error.archive_folder_not_found": "A pasta escolhida para o .zip não existe. Escolha uma pasta que exista.",
   "error.export_output_format": "Este formato não grava a saída escolhida. Para objetos separados escolha COCO, YOLO, CVAT ou PNG de máscara; para a classe de cada pixel, máscaras PNG ou máscaras PNG por classe.",
   "error.split_shares": "As partes de treinamento, validação e teste precisam somar 100, e o treinamento precisa de uma parte. Você escolheu {train}, {val} e {test}.",
