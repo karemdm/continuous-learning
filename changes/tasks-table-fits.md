@@ -1,0 +1,1 @@
+- The tasks table of Data fits a window of medium width: the progress wraps instead of pushing Label out of sight.
