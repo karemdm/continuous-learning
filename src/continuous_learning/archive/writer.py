@@ -10,6 +10,7 @@ its name only when it is complete, so a stop, a cancel or a failure never leaves
 name chosen; an existing file is never overwritten (``archive_exists``).
 """
 
+import errno
 import hashlib
 import json
 import os
@@ -37,6 +38,7 @@ from continuous_learning.archive.media import (
 )
 from continuous_learning.archive.scrub import Scrubber
 from continuous_learning.core.errors_archive import ArchiveExists
+from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.core.job_entry import Cancelled, Progress
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.families import Families
@@ -430,7 +432,8 @@ def write_archive(
     Raises:
         ProjectNotFound: if there is no such project.
         ArchiveExists: if the target already exists.
-        OSError: if the archive cannot be written (it is then removed).
+        DiskFull: if the disk fills up while the archive is written (it is then removed).
+        OSError: if the archive cannot be written otherwise (it is then removed).
     """
     chosen = options or ArchiveOptions()
     project_dir = projects.path_of(projects.get(project_id).id)
@@ -455,6 +458,11 @@ def write_archive(
         except BaseException:
             target.unlink(missing_ok=True)  # the empty file this export claimed
             raise
+    except OSError as error:
+        part.unlink(missing_ok=True)
+        if error.errno == errno.ENOSPC:
+            raise DiskFull(target) from error
+        raise
     except BaseException:
         part.unlink(missing_ok=True)
         raise
