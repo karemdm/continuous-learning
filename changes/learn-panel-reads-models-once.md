@@ -1,0 +1,1 @@
+- Opening Models > Train reads the versions of the type once instead of twice.
