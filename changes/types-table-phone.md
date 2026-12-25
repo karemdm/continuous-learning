@@ -1,0 +1,1 @@
+- Settings > Annotation types: on a phone each type is a card instead of a table that scrolls sideways.
