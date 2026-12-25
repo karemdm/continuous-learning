@@ -4139,6 +4139,7 @@
   "ui.example.facts": "Images: {images}. Classes: {names}.",
   "ui.example.author": "Author: {author}.",
   "ui.example.source": "Source",
+  "ui.example.named": "{text}: {name}",
   "ui.example.licence": "License: {licence}",
   "ui.example.empty": "There is no example project to offer.",
   "ui.example.download": "Use this example",
