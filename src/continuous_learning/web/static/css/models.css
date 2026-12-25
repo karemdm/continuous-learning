@@ -137,7 +137,7 @@
 .chart-dot.chart-line-f1 { fill: var(--ok); }
 .chart-band { fill: var(--tone, var(--brand)); opacity: 0.16; stroke: none; }
 .chart-table { inline-size: 100%; max-block-size: 18rem; }
-.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; font-size: var(--text-base); }
+.facts { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; font-size: var(--text-base); }
 .facts dt { color: var(--text-2); font-weight: var(--weight-medium); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .run-params > summary { cursor: pointer; min-block-size: var(--hit-min); display: flex; align-items: center; color: var(--brand); font-weight: var(--weight-medium); }

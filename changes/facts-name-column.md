@@ -1,0 +1,1 @@
+- On a phone a fact list with a long name (the parameters of a training, the model environment) keeps its values readable instead of squeezing them to a few pixels.
