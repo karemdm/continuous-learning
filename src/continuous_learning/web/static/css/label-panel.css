@@ -163,7 +163,7 @@
 .picker-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-2); }
 .picker-option { min-block-size: var(--control-md); padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2); border-radius: var(--radius-sm); }
 .picker-option[aria-selected="true"] { background: var(--brand-soft); border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
-.picker-option.is-active { outline: 2px solid var(--focus-outer); outline-offset: 2px; box-shadow: 0 0 0 2px var(--focus-inner); }
+.picker-option.is-active { outline: var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
 .picker-name { flex: 1; min-inline-size: 0; overflow-wrap: break-word; }
 .picker-count { margin-inline-start: auto; color: var(--muted); font: var(--weight-regular) var(--text-sm) / 1.25 var(--mono); font-variant-numeric: tabular-nums; }
 .picker-current { display: grid; }
@@ -192,7 +192,7 @@
 .picker-key-shift { min-inline-size: 2rem; }
 .picker-empty { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-3) 0; }
 .picker-empty p { margin: 0; overflow-wrap: anywhere; }
-.picker-create.is-armed { outline: 2px solid var(--focus-outer); outline-offset: 2px; box-shadow: 0 0 0 2px var(--focus-inner); }
+.picker-create.is-armed { outline: var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
 .picker-create-hint { margin: 0; font-size: var(--text-base); }
 .picker-empty[hidden], .picker-recent[hidden], .picker-section[hidden], .picker-list[hidden] { display: none; }
 
@@ -276,7 +276,6 @@
 }
 .class-chip-remove .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .class-chip-remove:hover { background: var(--surface-3); color: var(--text); }
-.class-chip-remove:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .class-tail { display: flex; align-items: center; gap: var(--space-1); }
 .class-more, .class-clear { flex: none; white-space: nowrap; }
 .class-multi-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-block-size: min(22rem, 45dvh); overflow-y: auto; }

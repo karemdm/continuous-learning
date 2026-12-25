@@ -36,6 +36,9 @@
   /* two-tone focus ring: an inner light ring and an outer dark one, one of them shows on any background */
   --focus-inner: #ffffff;
   --focus-outer: #0b0f14;
+  --focus-ring:  2px solid var(--focus-outer);
+  --focus-halo:  0 0 0 2px var(--focus-inner);
+  --focus-halo-inset: inset 0 0 0 4px var(--focus-inner);  /* the halo of a ring drawn inside (offset -2px) */
 
   /* semantic, fixed */
   --ok:     light-dark(#1a7a3c, #5fcf87);  --ok-soft:     light-dark(#e6f4ea, #14291c);
