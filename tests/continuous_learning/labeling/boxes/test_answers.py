@@ -2,6 +2,7 @@
 
 import pytest
 
+from continuous_learning.core.errors_labels import BoxDegenerate, BoxInvalid, BoxOutside
 from continuous_learning.core.errors_ml import SuggestionChanged
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable
 from continuous_learning.core.storage import write_json
@@ -97,3 +98,21 @@ def test_the_stale_answer_to_a_suggested_box_names_the_suggestion_that_replaced_
         "model": 3,
         "run": "j9",
     }
+
+
+def test_a_moved_box_is_checked_and_clamped_like_a_drawn_box_before_it_is_written(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX))])
+    refused = (
+        ((0.1, 0.1, 1e-7, 0.3), BoxDegenerate),
+        ((1.2, 0.1, 0.2, 0.2), BoxOutside),
+        ((0.1, 0.1, float("nan"), 0.2), BoxInvalid),
+    )
+    for bbox, error in refused:
+        with pytest.raises(error):
+            labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept", None, bbox)], annotation_type="detection")
+    assert labels.get(pid, ids[0], annotation_type="detection").rev == 0
+    moved = labels.review(
+        pid, ids[0], 0, [ReviewOp("s1", "accept", None, (0.5, 0.4, 0.9, 0.9))], annotation_type="detection"
+    )
+    assert moved.objects[-1]["bbox"] == [0.5, 0.4, 0.5, 0.6]
