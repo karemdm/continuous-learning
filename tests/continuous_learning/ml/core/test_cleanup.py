@@ -17,6 +17,7 @@ from continuous_learning.ml.core.cleanup import (
     busy_reason,
     clear_embeddings,
     clear_weights,
+    folder_bytes,
     idle,
     project_vectors,
     report,
@@ -306,3 +307,10 @@ def test_a_weights_file_of_the_catalogue_gives_its_revision(tmp_path, component_
     revisions = {item["name"]: item["revision"] for item in data["weights"]["files"]}
     assert revisions == {path.name: variant.weights.revision, "other-net-12345678.bin": None}
     assert all(item["versions"] == [] for item in data["weights"]["files"])
+
+
+def test_the_size_of_a_folder_adds_up_its_files_and_a_missing_folder_is_empty(tmp_path):
+    (tmp_path / "a" / "b").mkdir(parents=True)
+    (tmp_path / "a" / "one").write_bytes(b"123")
+    (tmp_path / "a" / "b" / "two").write_bytes(b"45")
+    assert folder_bytes(tmp_path / "a") == 5 and folder_bytes(tmp_path / "none") == 0

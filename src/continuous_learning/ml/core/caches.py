@@ -35,7 +35,7 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.install import CACHE_FOLDER
 from continuous_learning.ml.catalog.weights import WEIGHTS_FOLDER
 from continuous_learning.ml.core import cleanup, purge
-from continuous_learning.ml.core.delete import folder_bytes
+from continuous_learning.ml.core.cleanup import folder_bytes
 from continuous_learning.ml.core.run_folder import RUNS_DIR
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER
 from continuous_learning.projects.image_records import THUMBS_FOLDER

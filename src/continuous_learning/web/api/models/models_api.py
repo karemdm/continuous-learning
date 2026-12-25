@@ -361,8 +361,8 @@ def model_impact(
 
     Returns:
         The examples it learned from, the answers it kept, the images that lose a pending suggestion of it,
-        the bytes of its weights and of its folder, whether it is the current version and ``busy`` (the kinds
-        of the jobs that use it, or None); 404 ``model_not_found``.
+        whether it is the current version and ``busy`` (the kinds of the jobs that use it, or None); 404
+        ``model_not_found``.
     """
     return ImpactOut.model_validate(version_impact(scheduler, labels, project_id, annotation_type, number))
 
@@ -381,7 +381,7 @@ def remove_model(
         labels: the label store.
 
     Returns:
-        The number deleted, the bytes freed and the images that lost a suggestion of it; 404
+        The number deleted and the images that lost a suggestion of it; 404
         ``model_not_found``; 409 ``model_is_current`` (make another one current first) or ``model_in_use``
         (a job uses it; ``params.reason`` says which).
     """

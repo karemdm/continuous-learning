@@ -11,7 +11,6 @@ from continuous_learning.ml.core.delete import (
     USING_KINDS,
     busy_reason,
     delete_version,
-    folder_bytes,
     version_impact,
 )
 from continuous_learning.ml.versions.models import (
@@ -64,13 +63,6 @@ def test_only_active_jobs_on_that_version_and_type_keep_it(tmp_path):
     assert busy_reason(queue, "p1", "classification", 2) == "ml_export_model, ml_predict"
     assert busy_reason(queue, "p1", "classification", 4) is None
     assert USING_KINDS == {"ml_predict", "ml_measure", "ml_export_model", "ml_apply_model"}
-
-
-def test_the_size_of_a_folder_adds_up_its_files_and_a_missing_folder_is_empty(tmp_path):
-    (tmp_path / "a" / "b").mkdir(parents=True)
-    (tmp_path / "a" / "one").write_bytes(b"123")
-    (tmp_path / "a" / "b" / "two").write_bytes(b"45")
-    assert folder_bytes(tmp_path / "a") == 5 and folder_bytes(tmp_path / "none") == 0
 
 
 @pytest.fixture
