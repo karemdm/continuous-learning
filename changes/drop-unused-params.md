@@ -1,0 +1,1 @@
+- Internal: four functions of the split, the shape import and the segmentation measure no longer take a parameter they never read.

@@ -277,13 +277,10 @@ class Wants:
         self.total[part] -= len(unit)
 
 
-def choose_part(
-    unit: Sequence[SplitImage], wants: Wants, open_parts: Sequence[str], rarest: str | None
-) -> str:
+def choose_part(wants: Wants, open_parts: Sequence[str], rarest: str | None) -> str:
     """Choose the part of a unit.
 
     Args:
-        unit: the images of the unit.
         wants: what each part still wants.
         open_parts: the parts with a share, in the order train, validation, test.
         rarest: the rarest class of the unit when stratifying, else None.
@@ -331,7 +328,7 @@ def split_images(items: Iterable[SplitImage], options: SplitOptions) -> Split:
     placed: dict[str, list[list[SplitImage]]] = {part: [] for part in PARTS}
     for unit in order_units(units, counts, options):
         rarest = rarest_class(unit, counts) if options.stratify else None
-        part = TEST if any(item.measure for item in unit) else choose_part(unit, wants, open_parts, rarest)
+        part = TEST if any(item.measure for item in unit) else choose_part(wants, open_parts, rarest)
         wants.take(part, unit)
         placed[part].append(unit)
     if options.stratify:
