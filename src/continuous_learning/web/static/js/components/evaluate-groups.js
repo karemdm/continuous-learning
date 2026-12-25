@@ -45,7 +45,8 @@ export function groupingsOf(type) {
 
 /**
  * Offer the Tag grouping only in a project whose images have tags: without any, it is one group of every image. The
- * button leaves the selector at once and comes back first once the tags are read.
+ * button leaves the selector at once and comes back first once the tags are read. A selector left with one grouping
+ * is shown as plain text.
  * @param {HTMLButtonElement[]} buttons - the buttons of the selector (`data-by`).
  * @param {string} projectId - the project.
  * @returns {Promise<void>} settles when the tags were read (a failed read leaves Tag out).
@@ -60,6 +61,11 @@ export async function offerTagWhenTagged(buttons, projectId) {
   const tags = await listTags(projectId).catch(() => null);
   if ((tags?.length ?? 0) > 0) {
     row.prepend(tag);
+  }
+  const only = buttons.filter((button) => button.parentElement === row);
+  if (only.length === 1) {
+    row.hidden = true;  // one choice is no choice: say it as plain text
+    row.after(el("span", { class: "muted", text: only[0].textContent }));
   }
 }
 
