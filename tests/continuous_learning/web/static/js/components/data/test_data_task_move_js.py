@@ -18,7 +18,7 @@ globalThis.fetch = async (url, init = {}) => {
     return { ok: false, status: 409, headers: new Headers(),
       json: async () => ({ code: "job_running", params: {}, detail: "A job is running" }) };
   }
-  const moved = body ? { name: "Task 2", images: body.image_ids.length } : {};
+  const moved = body ? { id: 7, name: "Task 2", images: body.image_ids.length } : {};
   return { ok: true, status: 200, headers: new Headers(), json: async () => moved };
 };
 const root = document.createElement("div");
@@ -101,6 +101,34 @@ def test_the_selected_images_can_go_to_a_task_that_exists():
     assert shown["request"]["url"] == "/api/projects/p1/tasks/2/images?type=detection"
     assert shown["request"]["body"] == {"image_ids": ["i1", "i2", "i3"]}
     assert "ui.data.task_move.moved" in shown["toast"]
+
+
+@needs_node
+def test_a_selection_over_the_limit_of_a_call_goes_in_pieces_and_a_new_task_gets_them_all():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const many = Array.from({ length: 20001 }, (_, i) => `i${i}`);
+        s.grid.selectedIds = () => many;
+        open();
+        dialog().querySelector("#move-task-target").value = "new";
+        dialog().querySelector("#move-task-name").value = "Night shots";
+        dialog().querySelector("#move-task-job-size").value = "2";
+        confirm().click();
+        await settle();
+        await settle();
+        const posted = requests.filter((r) => r.body);
+        const sent = posted.map((r) => [r.url, r.body.image_ids.length, r.body.image_ids[0]]);
+        return { sent, open: Boolean(dialog()) };
+        """,
+    )
+    assert shown["sent"] == [
+        ["/api/projects/p1/tasks/from-images?type=detection", 10000, "i0"],
+        ["/api/projects/p1/tasks/7/images?type=detection", 10000, "i10000"],
+        ["/api/projects/p1/tasks/7/images?type=detection", 1, "i20000"],
+    ]
+    assert shown["open"] is False
 
 
 @needs_node
