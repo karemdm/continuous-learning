@@ -291,6 +291,38 @@ def test_an_image_whose_original_is_gone_is_reported_and_left_out(stack, source,
     assert len(list((out / "images").rglob("*.jpg"))) == 5
 
 
+def test_a_damaged_picture_is_reported_and_left_out(stack, source, tmp_path):
+    projects, images, *_ = stack
+    record_, path = images.original_of(next(iter(images.load(source))))
+    path.write_bytes(b"not a picture any more")
+    out = tmp_path / "damaged"
+    ended = export(stack, source, out)
+    assert ended.state == "done" and ended.result is not None
+    assert [(item["name"], item["code"]) for item in ended.result["failed"]] == [
+        (record_.name, "damaged_file")
+    ]
+    assert len(list((out / "images").rglob("*.jpg"))) == 5
+
+
+def test_an_unexpected_failure_of_one_copy_removes_every_file_of_the_round(
+    stack, source, tmp_path, monkeypatch
+):
+    real = export_files._copy_file
+    calls = []
+
+    def fail_once(created, source_path, target, upright=False):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("unexpected")
+        real(created, source_path, target, upright)
+
+    monkeypatch.setattr(export_files, "_copy_file", fail_once)
+    out = tmp_path / "unexpected"
+    ended = export(stack, source, out)
+    assert ended.state == "failed" and len(calls) > 2  # the other copies of the round went on
+    assert not out.exists()
+
+
 def test_a_missing_mask_leaves_its_image_out_whole(stack, source, tmp_path):
     projects, images, *_ = stack
     with_mask = next(item for item in images.load(source).values() if item.masks)
