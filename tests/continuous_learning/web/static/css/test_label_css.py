@@ -214,7 +214,7 @@ def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_qu
     tabs = read_static("js", "components", "label", "label-tabs.js")
     assert 'class: "count"' in tabs  # the same count badge as the tabs of Data
     css = read_label_css()
-    assert ".label-tabs .tabs { flex: none; gap: 0; overflow-x: auto;" in css
+    assert ".label-tabs .tabs { flex: none; flex-wrap: wrap; gap: 0; }" in css
     assert "white-space: nowrap;" in css
     editor = read_component("box-editor.js")
     assert "hiddenIds.has(box.id)" in editor and "isolatedClass" in editor
