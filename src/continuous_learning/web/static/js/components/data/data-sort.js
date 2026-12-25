@@ -28,6 +28,7 @@ export function wireSort(s) {
  * Take an order: keep it in the address (a new step, so Back goes to the order before) and read the grid again.
  * @param {Object} s - the state of the page.
  * @param {{key: string, descending: boolean}} order - the order chosen.
+ * @returns {Promise<void>} resolves when the first page is shown.
  */
 function chooseOrder(s, order) {
   s.order = order;
@@ -36,7 +37,18 @@ function chooseOrder(s, order) {
     window.history.pushState(null, "", next);
   }
   paintSort(s);
-  s.grid.setScope(gridScope(s, s.scope));
+  return s.grid.setScope(gridScope(s, s.scope));
+}
+
+/**
+ * Sort the grid by date added, the newest first (the images of an import lead the list).
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the first page is shown.
+ */
+export async function showNewestFirst(s) {
+  if (s.order.key !== "added" || !s.order.descending) {
+    await chooseOrder(s, { key: "added", descending: true });
+  }
 }
 
 /**

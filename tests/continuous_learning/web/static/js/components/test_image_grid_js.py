@@ -22,7 +22,7 @@ globalThis.fetch = async (url) => {
   }
   asked.push(decodeURIComponent(String(url)));
   const offset = Number(new URL(String(url), "http://x").searchParams.get("offset"));
-  const items = Array.from({ length: Math.min(120, total - offset) }, (_, at) => ({ id: `i${offset + at}`, name: `n${offset + at}`, width: 10, height: 10, boxes: 2, complete: true, status: "done" }));
+  const items = Array.from({ length: Math.min(120, total - offset) }, (_, at) => ({ id: `i${offset + at}`, name: `n${offset + at}`, width: 10, height: 10, boxes: 2, complete: true, status: "done", added: `2026-12-0${(offset + at) % 2 ? 2 : 1}T00:00:00+00:00` }));
   return { ok: true, status: 200, json: async () => ({ items, total }), headers: new Headers() };
 };
 const heard = [];
@@ -103,6 +103,27 @@ def test_the_grid_jumps_to_a_position_and_hears_the_scroll_of_the_page_or_of_a_d
     assert shown["offsets"][:2] == ["0", "960"] and shown["active"] == 999
     # the page or a dialog body scrolls: heard in the capture phase, passive, until the page is left
     assert shown["heard"][0] == ["scroll", True, True, True]
+
+
+@needs_node
+def test_the_images_added_since_an_import_are_marked_new_in_any_order():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const grid = make("classification");
+        await grid.reload();
+        grid.markNew("2026-12-02T00:00:00+00:00", true);  // the odd positions were added by the import
+        const marked = () => [...grid.element.querySelectorAll(".is-new")].map((cell) => Number(cell.dataset.index));
+        const first = marked();
+        const focused = grid.activeIndex();
+        await grid.reload();
+        return { first, focused, after: marked() };
+        """,
+    )
+    assert shown["first"] and all(index % 2 == 1 for index in shown["first"])
+    assert shown["focused"] == 1  # the first new image read
+    assert shown["after"] == []  # a reload forgets the import
 
 
 @needs_node

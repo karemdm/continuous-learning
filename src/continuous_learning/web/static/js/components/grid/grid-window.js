@@ -95,6 +95,16 @@ export function cellAt(s, index) {
 }
 
 /**
+ * Tell whether an image was added since the time the grid marks as new (an import).
+ * @param {Object} s - the state of the grid.
+ * @param {Object|undefined} image - the image (nothing for a position not read yet).
+ * @returns {boolean} true when it is new.
+ */
+export function isNewImage(s, image) {
+  return s.newSince !== null && Boolean(image) && image.added >= s.newSince;
+}
+
+/**
  * Build the box of a position: the tile of its image, or a placeholder while its page is read.
  * @param {Object} s - the state of the grid.
  * @param {number} index - the position.
@@ -108,7 +118,7 @@ function cellFor(s, index) {
   if (image) {
     cell.setAttribute("aria-selected", String(s.selected.has(image.id)));
     s.decorate?.(cell, image);
-    if (index >= s.newFrom) {
+    if (isNewImage(s, image)) {
       markCell(cell);
     }
   }
