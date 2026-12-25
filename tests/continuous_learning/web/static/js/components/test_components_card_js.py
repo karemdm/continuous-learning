@@ -127,7 +127,7 @@ def test_an_environment_that_runs_with_the_app_gives_its_own_reason_for_no_remov
     """
     )
     assert dom_run(MODULE, script) == [
-        "ui.components.help_server",
+        "ui.components.help_fixed",  # the note of the environment gives the reason, the help does not repeat it
         "ui.components.env.note.server_filled",
         "ui.components.env.note.server",
     ]
