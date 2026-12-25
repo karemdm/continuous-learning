@@ -16,14 +16,13 @@ from typing import Any
 
 import numpy as np
 from _common import ONNX_OPSET
+from _torch_engine import TorchEngine
 
 STRIDE = 32  # the input side of a U-Net is a multiple of this
 ENCODER_FACTOR = 0.2
 WEIGHT_DECAY = 1e-4
-WEIGHTS_FILE = "model.safetensors"
 DEFAULT_MODEL = "resnet18.a1_in1k"
 DEFAULT_SIZE = 256
-CHECK_SIZE = 64
 
 
 def encoder_name(model: str) -> str:
@@ -50,7 +49,7 @@ def snap(side: int) -> int:
     return max(STRIDE, round(side / STRIDE) * STRIDE)
 
 
-class UnetEngine:
+class UnetEngine(TorchEngine):  # type: ignore[misc]  # a neighbour in the workers folder is Any to mypy
     """The U-Net, its optimiser and its files.
 
     Args:
@@ -80,22 +79,6 @@ class UnetEngine:
         self.schedule: Any = None
         self.loss_dice: Any = None
         self.classes: list[str] = []
-
-    def plan(self, epochs: int) -> None:
-        """Set the epochs of the cosine schedule, before ``build``.
-
-        Args:
-            epochs: how many epochs the training runs at most.
-        """
-        self.epochs = max(1, epochs)
-
-    def check_size(self) -> int:
-        """Give the small input side of the self-check.
-
-        Returns:
-            ``CHECK_SIZE``.
-        """
-        return CHECK_SIZE
 
     def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
         """Build the network for the classes, with the encoder weights or from an earlier version.
@@ -173,10 +156,6 @@ class UnetEngine:
         self.optimiser.step()
         return float(loss.detach().cpu())
 
-    def end_epoch(self) -> None:
-        """Close an epoch: one step of the learning rate schedule."""
-        self.schedule.step()
-
     def predict(self, pixels: np.ndarray) -> np.ndarray:
         """Give the class probabilities of a batch.
 
@@ -192,60 +171,6 @@ class UnetEngine:
             logits = self.net(torch.from_numpy(pixels).to(self.device))
             probs: np.ndarray = torch.softmax(logits.float(), dim=1).cpu().numpy()
         return probs
-
-    def state(self) -> dict[str, Any]:
-        """Copy the weights (to keep the best epoch).
-
-        Returns:
-            The state dict, on the CPU.
-        """
-        return {name: value.detach().cpu().clone() for name, value in self.net.state_dict().items()}
-
-    def load_state(self, state: dict[str, Any]) -> None:
-        """Put back weights taken with ``state``.
-
-        Args:
-            state: what ``state`` returned.
-        """
-        self.net.load_state_dict(state)
-
-    def save(self, folder: Path) -> str:
-        """Write the weights.
-
-        Args:
-            folder: the folder of the artefact.
-
-        Returns:
-            The file name.
-        """
-        safetensors = importlib.import_module("safetensors.torch")
-        safetensors.save_file(self.state(), str(folder / WEIGHTS_FILE))
-        return WEIGHTS_FILE
-
-    def load_weights(self, file: Path) -> None:
-        """Load a weights file written by ``save`` into the network.
-
-        Args:
-            file: the file.
-
-        Raises:
-            ValueError: if the weights do not fit the network.
-        """
-        safetensors = importlib.import_module("safetensors.torch")
-        try:
-            self.net.load_state_dict(safetensors.load_file(str(file)))
-        except RuntimeError as error:
-            raise ValueError(f"the weights file does not fit the network: {error}") from error
-
-    def load(self, folder: Path, classes: list[str], file: str) -> None:
-        """Build the network of a version and load its weights.
-
-        Args:
-            folder: the folder of the artefact.
-            classes: the classes of the version.
-            file: the weights file name.
-        """
-        self.build(classes, pretrained=False, start=folder / file)
 
     def export(self, target: Path, example: np.ndarray) -> np.ndarray:
         """Write the ONNX file (input ``image``, output ``probs``) and give what the network answers.

@@ -24,13 +24,12 @@ from typing import Any
 
 import numpy as np
 from _common import ONNX_OPSET
+from _torch_engine import WEIGHTS_FILE, TorchEngine
 
 STRIDE = 32  # the input side is a multiple of this (the last stage of the encoder is at 1/32)
 ENCODER_FACTOR = 0.2
 WEIGHT_DECAY = 1e-2
-WEIGHTS_FILE = "model.safetensors"
 DEFAULT_SIZE = 256
-CHECK_SIZE = 64
 PICKLE_FILE = "pytorch_model.bin"
 DICE_EPS = 1.0
 TINY_CONFIG: dict[str, Any] = {  # a very small network with random weights, for the tests
@@ -86,7 +85,7 @@ def dice_loss(logits: Any, target: Any) -> Any:
     return ((1 - score) * present).sum() / present.sum().clamp(min=1)
 
 
-class SegformerEngine:
+class SegformerEngine(TorchEngine):  # type: ignore[misc]  # a neighbour in the workers folder is Any to mypy
     """The SegFormer, its optimiser and its files.
 
     Args:
@@ -116,22 +115,6 @@ class SegformerEngine:
         self.optimiser: Any = None
         self.schedule: Any = None
         self.classes: list[str] = []
-
-    def plan(self, epochs: int) -> None:
-        """Set the epochs of the cosine schedule, before ``build``.
-
-        Args:
-            epochs: how many epochs the training runs at most.
-        """
-        self.epochs = max(1, epochs)
-
-    def check_size(self) -> int:
-        """Give the small input side of the self-check.
-
-        Returns:
-            ``CHECK_SIZE``.
-        """
-        return CHECK_SIZE
 
     def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
         """Build the network for the classes, from the checkpoint or from an earlier version.
@@ -244,10 +227,6 @@ class SegformerEngine:
         self.optimiser.step()
         return float(loss.detach().cpu())
 
-    def end_epoch(self) -> None:
-        """Close an epoch: one step of the learning rate schedule."""
-        self.schedule.step()
-
     def predict(self, pixels: np.ndarray) -> np.ndarray:
         """Give the class probabilities of a batch.
 
@@ -263,61 +242,6 @@ class SegformerEngine:
             logits = self.logits(torch.from_numpy(pixels).to(self.device))
             probs: np.ndarray = torch.softmax(logits.float(), dim=1).cpu().numpy()
         return probs
-
-    def state(self) -> dict[str, Any]:
-        """Copy the weights (to keep the best epoch).
-
-        Returns:
-            The state dict, on the CPU.
-        """
-        return {name: value.detach().cpu().clone() for name, value in self.net.state_dict().items()}
-
-    def load_state(self, state: dict[str, Any]) -> None:
-        """Put back weights taken with ``state``.
-
-        Args:
-            state: what ``state`` returned.
-        """
-        self.net.load_state_dict(state)
-
-    def save(self, folder: Path) -> str:
-        """Write the weights.
-
-        Args:
-            folder: the folder of the artefact.
-
-        Returns:
-            The file name.
-        """
-        safetensors = importlib.import_module("safetensors.torch")
-        state = {name: value.contiguous() for name, value in self.state().items()}
-        safetensors.save_file(state, str(folder / WEIGHTS_FILE))
-        return WEIGHTS_FILE
-
-    def load_weights(self, file: Path) -> None:
-        """Load a weights file written by ``save`` into the network.
-
-        Args:
-            file: the file.
-
-        Raises:
-            ValueError: if the weights do not fit the network.
-        """
-        safetensors = importlib.import_module("safetensors.torch")
-        try:
-            self.net.load_state_dict(safetensors.load_file(str(file)))
-        except RuntimeError as error:
-            raise ValueError(f"the weights file does not fit the network: {error}") from error
-
-    def load(self, folder: Path, classes: list[str], file: str) -> None:
-        """Build the network of a version and load its weights.
-
-        Args:
-            folder: the folder of the artefact.
-            classes: the classes of the version.
-            file: the weights file name.
-        """
-        self.build(classes, pretrained=False, start=folder / file)
 
     def export(self, target: Path, example: np.ndarray) -> np.ndarray:
         """Write the ONNX file (input ``image``, output ``probs``) and give what the network answers.

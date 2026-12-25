@@ -29,7 +29,7 @@ def test_the_resolution_of_the_parameters_wins_over_the_component_and_the_defaul
     assert _maskrcnn.MaskRcnnEngine(spec).size == 640
     assert _maskrcnn.MaskRcnnEngine({"component": {"detector": {"size": 384}}}).size == 384
     engine = _maskrcnn.MaskRcnnEngine({})
-    assert engine.size == _maskrcnn.DEFAULT_SIZE and engine.check_size() == _maskrcnn.CHECK_SIZE
+    assert engine.size == _maskrcnn.DEFAULT_SIZE
 
 
 class FakeTorch:
