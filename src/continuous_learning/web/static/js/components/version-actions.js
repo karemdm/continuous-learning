@@ -92,8 +92,10 @@ export async function makeCurrent(ctx, number) {
   await ctx.reload();
   if (ended.state === "done") {
     showToast(t("ui.models.current.done", { model: number }), { kind: "ok" });
+  } else if (ended.state === "cancelled") {
+    showToast(t("ui.models.current.cancelled", { model: number }), { kind: "info" });
   } else {
-    showToast(ended.state === "cancelled" ? t("ui.models.train.cancelled") : codeText(ended.error_code ?? "unknown", ended.error_params ?? {}), { kind: "error" });
+    showToast(codeText(ended.error_code ?? "unknown", ended.error_params ?? {}), { kind: "error" });
   }
 }
 

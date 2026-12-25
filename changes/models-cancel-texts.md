@@ -1,0 +1,1 @@
+- A canceled training and a canceled "Make current" now each say what really happened, and Runs names its measure columns the same way in every type.
