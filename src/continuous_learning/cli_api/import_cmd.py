@@ -50,6 +50,13 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "shapes": "polygons and masks from COCO, YOLO-seg, CVAT XML, LabelMe or mask PNG files (the classes"
         " the preview proposes)",
     }
+    paths = {
+        "images": "the folder of the images",
+        "labeled": "the folder whose subfolders are the classes",
+        "csv": "the CSV file",
+        "boxes": "the file or folder of the annotations",
+        "shapes": "the file or folder of the annotations",
+    }
     for kind, text in helps.items():
         sub = kinds.add_parser(
             kind,
@@ -57,9 +64,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             help=text,
             description=f"Import {text}. Nothing is deleted and a label that differs is kept.",
         )
-        sub.add_argument(
-            "path", type=Path, help="the folder (for boxes and shapes: the file or folder of the annotations)"
-        )
+        sub.add_argument("path", type=Path, help=paths[kind])
         sub.add_argument("--task-name", default=None, help="name of the new task (default: Task <n>)")
         sub.add_argument("--job-size", type=int, default=None, help="images per job (default: one job)")
         add_no_wait_option(sub)
@@ -192,7 +197,7 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
 
 
 def run(args: argparse.Namespace) -> int:
-    """Run ``import images``, ``import labeled``, ``import boxes`` or ``import shapes``.
+    """Run ``import images``, ``labeled``, ``csv``, ``boxes`` or ``shapes``.
 
     Args:
         args: the parsed options.

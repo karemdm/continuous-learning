@@ -152,13 +152,16 @@ def add_device_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--device", default=None, help=DEVICE_HELP)
 
 
-def add_no_wait_option(parser: argparse.ArgumentParser) -> None:
+def add_no_wait_option(parser: argparse.ArgumentParser, when: str = "") -> None:
     """Add ``--no-wait``, for a command that queues a job: print it and leave, do not follow it.
 
     Args:
         parser: the parser of the command.
+        when: what limits the option (for example ``"with --current"``), for a command that queues a job only
+            sometimes; it is added to the help.
     """
-    parser.add_argument("--no-wait", action="store_true", help="queue the job and print it, do not follow it")
+    text = "queue the job and print it, do not follow it"
+    parser.add_argument("--no-wait", action="store_true", help=f"{text} ({when})" if when else text)
 
 
 def terminal_text(code: str, params: dict[str, object], language: str) -> str | None:
