@@ -16,7 +16,7 @@ from continuous_learning.core.errors_data import (
     FolderNotFound,
 )
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.data.export.files import Written, _copy_file, check_export_folder
+from continuous_learning.data.export.files import _copy_file, check_export_folder
 from continuous_learning.data.export.upright import ORIENTATION_TAG
 
 
@@ -85,14 +85,16 @@ def test_another_failure_while_probing_is_left_to_the_job(tmp_path, workspace, m
 
 def test_a_picture_with_an_exif_turn_is_exported_upright_and_a_mask_as_is(tmp_path):
     picture = turned_picture(tmp_path / "a.jpg", 6)
-    written = Written(tmp_path / "out", root_is_new=True)
-    written.root.mkdir()
-    _copy_file(written, picture, written.root / "images" / "a.jpg", upright=True)
-    _copy_file(written, picture, written.root / "masks" / "a.jpg")
-    with Image.open(written.root / "images" / "a.jpg") as exported:
+    out = tmp_path / "out"
+    (out / "images").mkdir(parents=True)
+    (out / "masks").mkdir()
+    created: list = []
+    _copy_file(created, picture, out / "images" / "a.jpg", upright=True)
+    _copy_file(created, picture, out / "masks" / "a.jpg")
+    with Image.open(out / "images" / "a.jpg") as exported:
         assert exported.size == (100, 200) and exported.getexif().get(ORIENTATION_TAG, 1) == 1
-    assert (written.root / "masks" / "a.jpg").read_bytes() == picture.read_bytes()
-    assert written.files == [written.root / "images" / "a.jpg", written.root / "masks" / "a.jpg"]
+    assert (out / "masks" / "a.jpg").read_bytes() == picture.read_bytes()
+    assert created == [out / "images" / "a.jpg", out / "masks" / "a.jpg"]
 
 
 def test_a_relative_export_folder_is_refused(tmp_path):

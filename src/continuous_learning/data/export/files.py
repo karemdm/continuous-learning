@@ -4,10 +4,13 @@ import csv
 import errno
 import shutil
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import (
     ExportFolderNotEmpty,
     ExportFolderNotWritable,
@@ -37,6 +40,11 @@ from continuous_learning.data.formats import shapes as shape_formats
 from continuous_learning.data.importing.classification.labeled_names import NONE_NAME
 from continuous_learning.labeling.classes.label_index import LIST_SEPARATOR
 from continuous_learning.projects.image_records import CHUNK
+
+# Files of an export copied at once (the time goes into opening files, not the CPU)
+COPY_THREADS = 8
+# Images copied between two checks of the cancel and the progress
+COPY_ROUND = 64
 
 
 @dataclass
@@ -141,15 +149,18 @@ def _make_folder(written: Written, folder: Path) -> None:
         chain.append(current)
         current = current.parent
     for item in reversed(chain):
-        item.mkdir()
+        try:
+            item.mkdir()
+        except OSError as error:
+            raise write_error(item, error) from error
         written.folders.append(item)
 
 
-def _copy_file(written: Written, source: Path, target: Path, upright: bool = False) -> None:
-    """Copy a file into the export, never over an existing file.
+def _copy_file(created: list[Path], source: Path, target: Path, upright: bool = False) -> None:
+    """Copy a file into the export, never over an existing file (its folder exists already).
 
     Args:
-        written: what the job has created.
+        created: the files created so far for the image; the target is added once it exists.
         source: the file to read.
         target: the file to create.
         upright: True for a picture: one with an EXIF turn is written turned upright, without the tag, so its
@@ -161,19 +172,46 @@ def _copy_file(written: Written, source: Path, target: Path, upright: bool = Fal
         ExportFolderNotWritable: if this program may not write there (permissions).
         WriteFailed: if the target cannot be written.
     """
-    if not source.is_file():
-        raise DamagedFile(source)
     turned = upright_bytes(source) if upright else None
-    if turned is not None:
-        write_bytes(written, target, turned)
-        return
     try:
-        _make_folder(written, target.parent)
-        with source.open("rb") as reader, target.open("xb") as writer:
-            written.files.append(target)
-            shutil.copyfileobj(reader, writer, CHUNK)
+        with source.open("rb") as reader:
+            with target.open("xb") as writer:
+                created.append(target)
+                if turned is None:
+                    shutil.copyfileobj(reader, writer, CHUNK)
+                else:
+                    writer.write(turned)
+    except FileNotFoundError as error:
+        if error.filename == str(source):
+            raise DamagedFile(source) from error
+        raise write_error(target, error) from error
     except OSError as error:
         raise write_error(target, error) from error
+
+
+def _copy_item(root: Path, item: ExportItem) -> tuple[list[Path], AppError | None]:
+    """Copy an image of the export and its masks (run side by side with the other images).
+
+    Args:
+        root: the export folder.
+        item: the image.
+
+    Returns:
+        The files created and None; or, when the image cannot be copied, the files it left and the reason: an
+        image whose file is gone from the store (``DamagedFile``) leaves none, it is left out whole.
+    """
+    created: list[Path] = []
+    try:
+        _copy_file(created, item.image.source, root / item.image.target, upright=True)
+        for part in item.masks:
+            _copy_file(created, part.source, root / part.target)
+    except DamagedFile as error:
+        for path in created:
+            path.unlink(missing_ok=True)
+        return [], error
+    except AppError as error:
+        return created, error
+    return created, None
 
 
 def roll_back(written: Written) -> None:
@@ -218,10 +256,73 @@ def write_csv(
         writer.writerows(rows)
 
 
+def _collect(
+    batch: Sequence[ExportItem],
+    answers: Iterable[tuple[list[Path], AppError | None]],
+    written: Written,
+    copied: list[ExportItem],
+    failed: list[JsonObject],
+) -> int:
+    """Take in what a round of ``copy_all`` copied, in the order of the images.
+
+    Args:
+        batch: the images of the round.
+        answers: what ``_copy_item`` gave for each.
+        written: what the job has created; the files of the round are added.
+        copied: the images copied; the ones of the round are added.
+        failed: the images left out (name and code); the ones of the round are added.
+
+    Returns:
+        The masks copied.
+
+    Raises:
+        AppError: the first failure that is not a file gone from the store, once every file of the round is
+            in ``written``.
+    """
+    masks = 0
+    problem: AppError | None = None
+    for item, (created, error) in zip(batch, answers, strict=True):
+        written.files.extend(created)
+        if isinstance(error, DamagedFile):
+            failed.append({"name": item.record.name, "code": error.code, "params": error.public_params})
+        elif error is not None:
+            problem = problem or error
+        else:
+            copied.append(item)
+            masks += len(item.masks)
+    if problem is not None:
+        raise problem
+    return masks
+
+
+def _drop_empty_folders(written: Written, mark: int) -> list[Path]:
+    """Remove the folders a round of ``copy_all`` made that stayed empty (an image left out was alone there).
+
+    Args:
+        written: what the job has created; the folders removed leave it.
+        mark: how many folders ``written`` had before the round.
+
+    Returns:
+        The folders removed.
+    """
+    removed: list[Path] = []
+    for folder in reversed(written.folders[mark:]):  # the deepest first, so a parent can be empty after
+        if not any(folder.iterdir()):
+            folder.rmdir()
+            removed.append(folder)
+    written.folders[mark:] = [folder for folder in written.folders[mark:] if folder not in removed]
+    return removed
+
+
 def copy_all(
     plan: ExportPlan, written: Written, context: JobContext
 ) -> tuple[list[ExportItem], int, list[JsonObject], bool]:
-    """Copy the images and masks of the plan.
+    """Copy the images and masks of the plan, ``COPY_THREADS`` files at a time.
+
+    The images go in rounds of ``COPY_ROUND``: the folders of a round are made first, then its files are
+    copied side by side; the cancel and the progress are checked between rounds. An image whose file is gone
+    from the store is left out whole and listed; any other failure stops the export once the round is done
+    (every file it created is in ``written``).
 
     Args:
         plan: the plan.
@@ -231,29 +332,36 @@ def copy_all(
     Returns:
         The items that were copied, the masks copied, the images that could not be copied (name and code) and
         True when the job was cancelled.
+
+    Raises:
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write there (permissions).
+        WriteFailed: if a file or a folder cannot be written.
     """
     copied: list[ExportItem] = []
     failed: list[JsonObject] = []
     masks = 0
     total = len(plan.items)
+    made: set[Path] = set()  # the folders that exist, so each is looked at once
     context.progress(0, total)
-    for done, item in enumerate(plan.items, 1):
-        if context.cancelled():
-            return copied, masks, failed, True
-        start = len(written.files)
-        try:
-            _copy_file(written, item.image.source, written.root / item.image.target, upright=True)
-            for part in item.masks:
-                _copy_file(written, part.source, written.root / part.target)
-        except DamagedFile as error:  # a file of the store is gone: leave this image out, whole
-            for partial_file in written.files[start:]:
-                partial_file.unlink(missing_ok=True)
-            del written.files[start:]
-            failed.append({"name": item.record.name, "code": error.code, "params": error.public_params})
-        else:
-            copied.append(item)
-            masks += len(item.masks)
-        context.progress(done, total)
+    with ThreadPoolExecutor(COPY_THREADS) as pool:
+        for start in range(0, total, COPY_ROUND):
+            if context.cancelled():
+                return copied, masks, failed, True
+            batch = plan.items[start : start + COPY_ROUND]
+            mark, lost = len(written.folders), len(failed)
+            parents = (
+                (written.root / part.target).parent for item in batch for part in (item.image, *item.masks)
+            )
+            for folder in dict.fromkeys(parents):
+                if folder not in made:
+                    _make_folder(written, folder)
+                    made.add(folder)
+            answers = pool.map(partial(_copy_item, written.root), batch)
+            masks += _collect(batch, answers, written, copied, failed)
+            if len(failed) > lost:
+                made.difference_update(_drop_empty_folders(written, mark))
+            context.progress(start + len(batch), total)
     return copied, masks, failed, False
 
 

@@ -200,14 +200,15 @@ def test_a_cancel_removes_everything_the_export_created(stack, source, tmp_path,
     real = export_files._copy_file
     calls = []
 
-    def slow(written, src, target, upright=False):
+    def slow(created, src, target, upright=False):
         calls.append(target)
         if len(calls) == 3:
             reached.set()
             assert gate.wait(WAIT)
-        real(written, src, target, upright)
+        real(created, src, target, upright)
 
     monkeypatch.setattr(export_files, "_copy_file", slow)
+    monkeypatch.setattr(export_files, "COPY_ROUND", 1)  # one image a round: the cancel comes between
     job = submit_export(scheduler, images, labels, source, out, ExportOptions())
     assert reached.wait(WAIT)
     assert projects.busy_reason(source) == "export"
@@ -229,14 +230,15 @@ def test_a_cancel_keeps_a_folder_that_existed_but_empties_it(stack, source, tmp_
     real = export_files._copy_file
     calls = []
 
-    def slow(written, src, target, upright=False):
+    def slow(created, src, target, upright=False):
         calls.append(target)
         if len(calls) == 2:
             reached.set()
             assert gate.wait(WAIT)
-        real(written, src, target, upright)
+        real(created, src, target, upright)
 
     monkeypatch.setattr(export_files, "_copy_file", slow)
+    monkeypatch.setattr(export_files, "COPY_ROUND", 1)  # one image a round: the cancel comes between
     job = submit_export(scheduler, images, labels, source, out, ExportOptions())
     assert reached.wait(WAIT)
     scheduler.cancel(job.id)
