@@ -38,6 +38,8 @@ const MASK_CURVE = { title: "ui.evaluate.curve.mask_title", axis: "ui.evaluate.c
 const NAME_GAP = { x: 26, y: 12 };
 /** About how many whole numbers of examples the x axis labels. */
 const X_TICKS = 6;
+/** How many chart tables were drawn, for their ids. */
+let tables = 0;
 
 /**
  * Choose the versions of a type of polygons and masks that share one curve: regions are measured by mIoU and masks
@@ -272,14 +274,48 @@ function paintCurve(curve, width) {
 }
 
 /**
- * Show or hide the table of a curve chart and say so on its button (the learning curve and the Likely chart).
+ * Say on the button of a chart table whether the table is shown; its name ends with the chart, so two buttons of a
+ * page differ.
  * @param {HTMLElement} toggle - the button.
- * @param {HTMLElement} table - the table frame.
+ * @param {boolean} open - whether the table is shown.
+ * @param {string} title - the name of the chart.
  */
-export function toggleTable(toggle, table) {
-  table.hidden = !table.hidden;
-  toggle.setAttribute("aria-expanded", String(!table.hidden));
-  toggle.textContent = table.hidden ? t("ui.models.chart.table") : t("ui.models.chart.hide_table");
+function nameToggle(toggle, open, title) {
+  const text = open ? t("ui.models.chart.hide_table") : t("ui.models.chart.table");
+  toggle.textContent = text;
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.setAttribute("aria-label", `${text}: ${title}`);
+}
+
+/**
+ * Show or hide the table of a chart and say so on its button.
+ * @param {{open: boolean}} view - whether the table is shown.
+ * @param {HTMLElement} table - the table frame.
+ * @param {HTMLElement} toggle - the button.
+ * @param {string} title - the name of the chart.
+ */
+function flipTable(view, table, toggle, title) {
+  view.open = !view.open;
+  table.hidden = !view.open;
+  nameToggle(toggle, view.open, title);
+}
+
+/**
+ * Make the button that shows and hides the table of the numbers of a chart (the learning curve, the Likely chart and
+ * the charts of a training).
+ * @param {HTMLElement} table - the table frame; it gets an id for `aria-controls` when it has none.
+ * @param {string} title - the name of the chart, at the end of the name of the button.
+ * @param {{open: boolean}} [view] - whether the table is shown; kept by a caller that redraws, so the table stays open.
+ * @returns {HTMLButtonElement} the button.
+ */
+export function tableToggle(table, title, view = { open: false }) {
+  tables += 1;
+  table.id ||= `chart-table-${tables}`;
+  table.hidden = !view.open;
+  const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm chart-table-toggle", "aria-controls": table.id });
+  nameToggle(toggle, view.open, title);
+  toggle.addEventListener("click", () => flipTable(view, table, toggle, title));
+  return toggle;
 }
 
 /**
@@ -306,8 +342,8 @@ export function drawLearningCurve(points, texts = IMAGE_CURVE) {
     return el("li", { class: `curve-tone-${item.tone}` }, key, el("span", { text: item.name }));
   }));
   const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { class: "num", text: measuredOnText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
-  const table = el("div", { class: "table-frame chart-table", hidden: true }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.measured_on") }), hiddenHead())), el("tbody", {}, ...rows)));
-  const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm chart-table-toggle", "aria-expanded": "false", text: t("ui.models.chart.table"), onclick: () => toggleTable(toggle, table) });
+  const table = el("div", { class: "table-frame chart-table" }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.measured_on") }), hiddenHead())), el("tbody", {}, ...rows)));
+  const toggle = tableToggle(table, t(texts.title));
   const figure = el("figure", { class: "chart-figure curve-figure" }, el("figcaption", { class: "chart-title" }, el("span", { text: t(texts.title) }), el("span", { class: "muted", text: t(texts.axis) })), legend, chart);
   return el("div", { class: "curves" }, figure, points.length === 1 ? el("p", { class: "muted", text: t("ui.evaluate.curve.single") }) : null, ...unjoinedNotes(points), toggle, table, el("p", { class: "muted", text: t("ui.evaluate.curve.note") }));
 }

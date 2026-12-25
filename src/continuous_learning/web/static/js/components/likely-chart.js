@@ -10,7 +10,7 @@
 import { el, svg } from "../shell/dom.js";
 import { formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { toggleTable } from "./learning-curve.js";
+import { tableToggle } from "./learning-curve.js";
 import { coverText, rightText, targetPercent } from "./likely-choice.js";
 
 const BOX = { width: 560, height: 240, left: 44, right: 16, top: 18, bottom: 30 };
@@ -208,8 +208,7 @@ export function drawLikelyChart(found) {
     new ResizeObserver((entries) => paintChart(c, entries[0].contentRect.width)).observe(chart);
   }
   const table = likelyTable(found);
-  const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm chart-table-toggle", "aria-expanded": "false", text: t("ui.models.chart.table") });
-  toggle.addEventListener("click", () => toggleTable(toggle, table));
+  const toggle = tableToggle(table, t("ui.likely.chart.title"));
   const caption = el("figcaption", { class: "chart-title" }, el("span", { text: t("ui.likely.chart.title") }), el("span", { class: "muted", text: t("ui.likely.chart.axis") }));
   return el("div", { class: "curves" }, el("figure", { class: "chart-figure curve-figure" }, caption, chart), toggle, table);
 }
