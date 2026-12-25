@@ -6,7 +6,7 @@
  * the images kept to measure. "Use this level for the next round" keeps that level as a target share right with the
  * version, shown in Train and Label review: the next version sorts its suggestions with the level that reaches it, or
  * keeps its own and says so here. It never makes a version current. Below the floor the card says "Not enough data"
- * and draws no curve.
+ * and draws no curve. The sentence of the level now is left out when the measure of the version gives it already.
  * @module components/evaluate-likely
  */
 
@@ -192,7 +192,9 @@ export function drawLikely(s, found) {
   }
   const differs = s.type === CLASSIFICATION ? setDiffersText(s.card?.measure, found.n) : "";
   const measured = el("p", { class: "muted", text: [t("ui.likely.measured", { count: found.n, shown: found.n }), differs].filter(Boolean).join(" ") });
-  return [el("p", { class: "likely-now-line", text: nowText(found, s.type) }), drawUsed(s), drawChosen(s), drawTarget(s, found), drawLikelyChart(found), measured].filter(Boolean);
+  // the measure of a classification version already gives these numbers right above: they are not written twice
+  const now = s.card?.measure?.likely ? null : el("p", { class: "likely-now-line", text: nowText(found, s.type) });
+  return [now, drawUsed(s), drawChosen(s), drawTarget(s, found), drawLikelyChart(found), measured].filter(Boolean);
 }
 
 /**
