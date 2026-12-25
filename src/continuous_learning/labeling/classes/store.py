@@ -469,13 +469,13 @@ class LabelStore:
     ) -> None:
         """Apply a change to a few images at once under the lock of the project, raising the first failure.
 
-        The images are read and written side by side as in ``_bulk``, but an image that fails is not
-        reported apart: its error is raised once the batch is written, as a write of one image raises it.
+        As ``_bulk_failures``, but the error of the first image that failed is raised once the batch is
+        written, as a write of one image raises it.
 
         Args:
             project_id: the project id.
             annotation_type: the annotation type.
-            image_ids: the images, each once; ``BULK_CHUNK`` or so, since the lock is held for all of them.
+            image_ids: as ``_bulk_failures``.
             change: as ``_bulk``.
 
         Raises:
@@ -484,13 +484,38 @@ class LabelStore:
             ProjectNotFound: if the project was deleted meanwhile.
             OSError: for a failure of the disk other than a locked file or a full disk.
         """
+        for failure in self._bulk_failures(project_id, annotation_type, image_ids, change).values():
+            raise failure
+
+    def _bulk_failures(
+        self, project_id: str, annotation_type: str, image_ids: Sequence[str], change: BulkChange
+    ) -> dict[str, AppError]:
+        """Apply a change to a few images at once under the lock of the project and give the ones that failed.
+
+        The images are read and written side by side as in ``_bulk``; an image that fails does not stop the
+        others.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            image_ids: the images, each once; ``BULK_CHUNK`` or so, since the lock is held for all of them.
+            change: as ``_bulk``.
+
+        Returns:
+            The error of each image that failed (``ImageNotFound``, ``DamagedFile``, ``WriteFailed``,
+            ``DiskFull`` or the one ``change`` raised), in the order asked.
+
+        Raises:
+            ProjectNotFound: if the project was deleted meanwhile.
+            OSError: for a failure of the disk other than a locked file or a full disk.
+        """
         if not image_ids:
-            return
+            return {}
         with ThreadPoolExecutor(BULK_THREADS) as pool, self.projects.lock(project_id):
             outcomes = self._bulk_batch(project_id, annotation_type, image_ids, change, pool)
-        for image_id in image_ids:
-            if isinstance(failure := outcomes[image_id], AppError):
-                raise failure
+        return {
+            image_id: failure for image_id in image_ids if isinstance(failure := outcomes[image_id], AppError)
+        }
 
     def _bulk_batch(
         self,

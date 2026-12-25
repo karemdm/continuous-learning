@@ -6,6 +6,7 @@ import pytest
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_projects import ClassNotFound
 from continuous_learning.core.storage import write_json
+from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.projects.image_records import ImageRecord
 
@@ -92,3 +93,18 @@ def test_a_reference_of_shapes_on_a_labelled_image_counts_as_seen(labels, shapes
         labels.import_shape_reference(
             pid, image_id(9), [], False, "measure_all", annotation_type=SEGMENTATION
         )
+
+
+def test_a_batch_of_imported_shapes_answers_each_image_and_a_failure_does_not_stop_the_others(
+    labels, shapes_project
+):
+    pid, ids = shapes_project
+    triangle = (ShapeInput(None, "c002", POLYGON, points=TRIANGLE),)
+    wanted = [ObjectImport(ids[0], triangle, False), ObjectImport(image_id(9), triangle, False)]
+    answers = labels.import_shape_batch(pid, wanted, False, annotation_type=SEGMENTATION)
+    assert answers[ids[0]].outcome == "set" and isinstance(answers[image_id(9)], ImageNotFound)
+    kept = labels.import_shape_reference_batch(
+        pid, [ObjectImport(ids[1], triangle, True)], "measure_all", annotation_type=SEGMENTATION
+    )
+    assert kept[ids[1]].outcome == "set"
+    assert labels._read(pid, ids[1]).record(SEGMENTATION).reference.complete

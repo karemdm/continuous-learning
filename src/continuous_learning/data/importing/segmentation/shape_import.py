@@ -80,8 +80,12 @@ from continuous_learning.labeling.classes.constants import KEPT, REPLACED
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.classes.reserve import default_seed
+from continuous_learning.labeling.classes.store import BULK_CHUNK
+from continuous_learning.labeling.classes.summaries import ImportedBoxes, ObjectImport
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.shapes.shapes import ShapeInput
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.tasks import ImportTarget
 
 
@@ -121,53 +125,89 @@ def _items(
     return list(chosen.values())
 
 
-def _label_one(
-    labels: Labels,
-    project_id: str,
-    plan: ShapePlan,
-    item: ShapeItem,
-    objects: Objects,
-    taught: bool,
-    tally: ShapeTally,
-) -> None:
-    """Write the objects of one image as an example or as reference, and count what was done.
+def _count(tally: ShapeTally, item: ShapeItem, objects: Objects, answer: ImportedBoxes, taught: bool) -> None:
+    """Count what the import did to the polygons and masks of one image.
+
+    Args:
+        tally: what is counted.
+        item: the image.
+        objects: its objects.
+        answer: what was done.
+        taught: True when the image teaches, False when it is kept to measure.
+    """
+    complete = item.planned.complete
+    if not taught:
+        tally.outcomes["reference"] += 1
+        tally.reference_objects += len(objects.shapes)
+        tally.complete += 1 if complete else 0
+        return
+    tally.outcomes["taught"] += 1
+    tally.outcomes[answer.outcome] += 1
+    if answer.outcome != KEPT:
+        tally.objects += len(objects.shapes)
+        tally.complete += 1 if complete else 0
+    if answer.outcome in (KEPT, REPLACED):
+        name = item.planned.candidate.name
+        kept = answer.outcome == KEPT
+        tally.conflicts.append({"image": name, "from": answer.previous, "to": answer.boxes, "kept": kept})
+
+
+def _label_batch(
+    labels: Labels, project_id: str, plan: ShapePlan, wanted: list[ObjectImport[ShapeInput]], taught: set[str]
+) -> dict[str, ImportedBoxes | AppError]:
+    """Write the objects of a batch of images: the ones that teach as examples, the rest as reference.
 
     Args:
         labels: the label store.
         project_id: the project id.
         plan: the plan.
-        item: the image.
-        objects: its objects.
-        taught: True when the image teaches.
-        tally: what is counted.
+        wanted: the objects of each image.
+        taught: the ids of the images that teach.
+
+    Returns:
+        By image id, what was done or why the image failed.
     """
-    complete = item.planned.complete
-    if not taught:
-        via = REFERENCE_SOME if plan.purpose != MEASURE_ALL else REFERENCE_ALL
-        labels.import_shape_reference(
-            project_id, item.image_id, objects.shapes, complete, via, annotation_type=plan.annotation_type
-        )
-        tally.outcomes["reference"] += 1
-        tally.reference_objects += len(objects.shapes)
-        tally.complete += 1 if complete else 0
-        return
-    result = labels.import_shapes(
+    via = REFERENCE_SOME if plan.purpose != MEASURE_ALL else REFERENCE_ALL
+    answers = labels.import_shape_reference_batch(
         project_id,
-        item.image_id,
-        objects.shapes,
-        complete,
-        plan.replace_existing,
+        [entry for entry in wanted if entry.image_id not in taught],
+        via,
         annotation_type=plan.annotation_type,
     )
-    tally.outcomes["taught"] += 1
-    tally.outcomes[result.outcome] += 1
-    if result.outcome != KEPT:
-        tally.objects += len(objects.shapes)
-        tally.complete += 1 if complete else 0
-    if result.outcome in (KEPT, REPLACED):
-        name = item.planned.candidate.name
-        kept = result.outcome == KEPT
-        tally.conflicts.append({"image": name, "from": result.previous, "to": result.boxes, "kept": kept})
+    answers.update(
+        labels.import_shape_batch(
+            project_id,
+            [entry for entry in wanted if entry.image_id in taught],
+            plan.replace_existing,
+            annotation_type=plan.annotation_type,
+        )
+    )
+    return answers
+
+
+def _objects_of(plan: ShapePlan, item: ShapeItem, record: ImageRecord, tally: ShapeTally) -> Objects | None:
+    """Build the objects of one image of the import, counting the shapes refused.
+
+    A listed shape refused here leaves the image without its ``complete`` mark (the preview says so).
+
+    Args:
+        plan: the plan.
+        item: the image as planned; its mark is changed here.
+        record: the image.
+        tally: what is counted.
+
+    Returns:
+        The objects, or None for an image left with no object and no mark (counted ``unlabeled``).
+    """
+    objects = build_objects(item.planned.shapes, plan.annotation_type, record.width, record.height)
+    for reason in objects.refused:
+        tally.refuse(record.name, reason)
+    if objects.refused and item.planned.complete:
+        item.planned = replace(item.planned, complete=False)
+    if not objects.shapes and not item.planned.complete:
+        tally.outcomes["unlabeled"] += 1
+        return None
+    return objects
 
 
 def _label_all(
@@ -206,24 +246,26 @@ def _label_all(
         KEEP_TO_MEASURE,
     )
     records = images.load(project_id)
-    for done, item in enumerate(items):
+    for start in range(0, len(items), BULK_CHUNK):
         if context.cancelled():
             return tally, True
-        context.progress(done, len(items), "labels", LABELS)
-        record = records[item.image_id]
-        objects = build_objects(item.planned.shapes, plan.annotation_type, record.width, record.height)
-        for reason in objects.refused:
-            tally.refuse(record.name, reason)
-        if objects.refused and item.planned.complete:
-            # A listed shape is refused here: the image no longer holds every object (the preview says so).
-            item.planned = replace(item.planned, complete=False)
-        if not objects.shapes and not item.planned.complete:
-            tally.outcomes["unlabeled"] += 1
-            continue
-        try:
-            _label_one(labels, project_id, plan, item, objects, item.image_id in taught, tally)
-        except AppError:
-            tally.refuse(record.name, SHAPE_INVALID)
+        context.progress(start, len(items), "labels", LABELS)
+        built: list[tuple[ShapeItem, Objects]] = []
+        for item in items[start : start + BULK_CHUNK]:
+            objects = _objects_of(plan, item, records[item.image_id], tally)
+            if objects is not None:
+                built.append((item, objects))
+        wanted = [
+            ObjectImport(item.image_id, tuple(objects.shapes), item.planned.complete)
+            for item, objects in built
+        ]
+        answers = _label_batch(labels, project_id, plan, wanted, taught)
+        for item, objects in built:
+            answer = answers[item.image_id]
+            if isinstance(answer, AppError):
+                tally.refuse(records[item.image_id].name, SHAPE_INVALID)
+            else:
+                _count(tally, item, objects, answer, item.image_id in taught)
     context.progress(len(items), len(items), "labels", LABELS)
     return tally, False
 

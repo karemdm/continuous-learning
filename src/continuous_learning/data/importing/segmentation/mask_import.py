@@ -48,6 +48,8 @@ from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERE
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.classes.reserve import default_seed
+from continuous_learning.labeling.classes.store import BULK_CHUNK
+from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask, mask_to_polygons, rasterize
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
@@ -176,6 +178,55 @@ def _stratum(shapes: Sequence[ShapeInput]) -> str:
     return area.most_common(1)[0][0] if area else BACKGROUND
 
 
+def _label_batch(
+    labels: Labels,
+    project_id: str,
+    plan: MaskPlan,
+    batch: Sequence[tuple[str, list[ShapeInput]]],
+    taught: set[str],
+    via: str,
+    outcomes: Counter[str],
+) -> None:
+    """Write the objects of a batch of images, as examples or as reference, and count what was done.
+
+    Args:
+        labels: the label store.
+        project_id: the project id.
+        plan: the plan.
+        batch: the objects of each image, by image id.
+        taught: the ids of the images that teach.
+        via: how the reference is kept, ``measure_some`` or ``measure_all``.
+        outcomes: the counts of ``run_label_masks``; an image that cannot be written counts ``unreadable``.
+    """
+    wanted = [ObjectImport(image_id, tuple(shapes), True) for image_id, shapes in batch]
+    answers = labels.import_shape_batch(
+        project_id,
+        [entry for entry in wanted if entry.image_id in taught],
+        plan.replace_existing,
+        annotation_type=plan.annotation_type,
+    )
+    answers.update(
+        labels.import_shape_reference_batch(
+            project_id,
+            [entry for entry in wanted if entry.image_id not in taught],
+            via,
+            annotation_type=plan.annotation_type,
+        )
+    )
+    for image_id, shapes in batch:
+        answer = answers[image_id]
+        if isinstance(answer, AppError):
+            outcomes["unreadable"] += 1
+            continue
+        if image_id in taught:
+            outcomes["taught"] += 1
+            outcomes["objects"] += len(shapes) if answer.outcome != KEPT else 0
+        else:
+            outcomes["reference"] += 1
+            outcomes["reference_objects"] += len(shapes)
+        outcomes[answer.outcome] += 1
+
+
 def run_label_masks(
     images: Images, labels: Labels, project_id: str, plan: MaskPlan, context: JobContext
 ) -> JsonObject:
@@ -223,34 +274,12 @@ def run_label_masks(
     )
     via = REFERENCE_SOME if plan.purpose != MEASURE_ALL else REFERENCE_ALL
     cancelled = False
-    for done, (image_id, shapes) in enumerate(items):
+    for start in range(0, len(items), BULK_CHUNK):
         if context.cancelled():
             cancelled = True
             break
-        context.progress(done, len(items), UNIT, LABELS)
-        try:
-            if image_id in taught:
-                outcomes["taught"] += 1
-                result = labels.import_shapes(
-                    project_id,
-                    image_id,
-                    shapes,
-                    True,
-                    plan.replace_existing,
-                    annotation_type=plan.annotation_type,
-                )
-                if result.outcome != KEPT:
-                    outcomes["objects"] += len(shapes)
-            else:
-                outcomes["reference"] += 1
-                result = labels.import_shape_reference(
-                    project_id, image_id, shapes, True, via, annotation_type=plan.annotation_type
-                )
-                outcomes["reference_objects"] += len(shapes)
-        except AppError:
-            outcomes["unreadable"] += 1
-            continue
-        outcomes[result.outcome] += 1
+        context.progress(start, len(items), UNIT, LABELS)
+        _label_batch(labels, project_id, plan, items[start : start + BULK_CHUNK], taught, via, outcomes)
     if not cancelled:
         context.progress(len(items), len(items), UNIT, LABELS)
     counted = (SET, REPLACED, KEPT, SAME, "taught", "reference", "objects", "reference_objects", "unreadable")

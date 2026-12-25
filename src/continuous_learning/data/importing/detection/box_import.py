@@ -51,6 +51,7 @@ split: ``purpose``, ``per_class``,
 from collections.abc import Sequence
 from functools import partial
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import LABELS
@@ -96,6 +97,8 @@ from continuous_learning.labeling.classes.constants import IMPORT, KEPT, REPLACE
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.classes.reserve import default_seed
+from continuous_learning.labeling.classes.store import BULK_CHUNK
+from continuous_learning.labeling.classes.summaries import ImportedBoxes, ObjectImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import Candidate
@@ -186,6 +189,35 @@ def _conflict(name: str, before: int, after: int, kept: bool) -> JsonObject:
     return {"image": name, "from": before, "to": after, "kept": kept}
 
 
+def _count(tally: BoxTally, item: BoxItem, answer: ImportedBoxes | AppError, taught: bool, name: str) -> None:
+    """Count what the import did to the boxes of one image.
+
+    Args:
+        tally: what is counted.
+        item: the image and its boxes.
+        answer: what was done, or why the image failed.
+        taught: True when the image teaches, False when it is kept to measure.
+        name: the file name of the image, for a conflict.
+
+    Raises:
+        AppError: why the image failed (the boxes were checked by the plan, so it is not expected).
+    """
+    if isinstance(answer, AppError):
+        raise answer
+    if not taught:
+        tally.outcomes["reference"] += 1
+        tally.reference_boxes += len(item.boxes)
+        tally.complete += 1 if item.complete else 0
+        return
+    tally.outcomes["taught"] += 1
+    tally.outcomes[answer.outcome] += 1
+    if answer.outcome not in (KEPT, SAME):
+        tally.boxes += len(item.boxes)
+        tally.complete += 1 if item.complete else 0
+    if answer.outcome in (KEPT, REPLACED):
+        tally.conflicts.append(_conflict(name, answer.previous, answer.boxes, answer.outcome == KEPT))
+
+
 def _label_all(
     images: Images,
     labels: Labels,
@@ -220,39 +252,28 @@ def _label_all(
     )
     via = REFERENCE_SOME if plan.purpose != MEASURE_ALL else REFERENCE_ALL
     records = images.load(project_id)
-    for done, item in enumerate(items):
+    for start in range(0, len(items), BULK_CHUNK):
         if context.cancelled():
             return tally, True
-        context.progress(done, len(items), "labels", LABELS)
-        if item.image_id not in taught:
-            tally.outcomes["reference"] += 1
-            tally.reference_boxes += len(item.boxes)
-            tally.complete += 1 if item.complete else 0
-            labels.import_box_reference(
-                project_id,
-                item.image_id,
-                item.boxes,
-                item.complete,
-                via,
-                annotation_type=plan.annotation_type,
-            )
-            continue
-        tally.outcomes["taught"] += 1
-        result = labels.import_boxes(
+        context.progress(start, len(items), "labels", LABELS)
+        batch = items[start : start + BULK_CHUNK]
+        wanted = [ObjectImport(item.image_id, tuple(item.boxes), item.complete) for item in batch]
+        answers = labels.import_box_reference_batch(
             project_id,
-            item.image_id,
-            item.boxes,
-            item.complete,
-            plan.replace_existing,
+            [entry for entry in wanted if entry.image_id not in taught],
+            via,
             annotation_type=plan.annotation_type,
         )
-        tally.outcomes[result.outcome] += 1
-        if result.outcome not in (KEPT, SAME):
-            tally.boxes += len(item.boxes)
-            tally.complete += 1 if item.complete else 0
-        if result.outcome in (KEPT, REPLACED):
-            name = records[item.image_id].name
-            tally.conflicts.append(_conflict(name, result.previous, result.boxes, result.outcome == KEPT))
+        answers.update(
+            labels.import_box_batch(
+                project_id,
+                [entry for entry in wanted if entry.image_id in taught],
+                plan.replace_existing,
+                annotation_type=plan.annotation_type,
+            )
+        )
+        for item in batch:
+            _count(tally, item, answers[item.image_id], item.image_id in taught, records[item.image_id].name)
     context.progress(len(items), len(items), "labels", LABELS)
     return tally, False
 
