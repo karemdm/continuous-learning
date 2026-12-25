@@ -1,6 +1,6 @@
 """Classes and reference labels that came with an imported dataset."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 
@@ -21,7 +21,7 @@ from continuous_learning.labeling.classes.constants import (
 from continuous_learning.labeling.classes.edits import ClassEdits
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
 from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord, ReferenceLabel, stamp_of
-from continuous_learning.labeling.classes.summaries import BulkReport, ImportedLabel
+from continuous_learning.labeling.classes.summaries import BulkReport, ClassImport, ImportedLabel
 from continuous_learning.labeling.shapes.labels import ShapeLabels
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.image_records import ImageRecord
@@ -41,12 +41,9 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
         annotation_type: str = CLASSIFICATION,
         classes: Sequence[str] | None = None,
     ) -> ImportedLabel:
-        """Set the class that came with an imported dataset: ``human``, ``via: import``.
+        """Set the class that came with an imported dataset: ``human``, ``via: import`` (one image).
 
-        An image that already has a different class keeps it unless ``replace_existing`` is True; the answer
-        says which of the two happened so the import report can list the conflicts. Nothing is written when
-        the image already has the class. An image kept to measure with another class is a conflict too, and
-        it is never moved into the examples: ``replace_existing`` changes only the class it is measured with.
+        As ``import_classes`` for one image.
 
         Args:
             project_id: the project id.
@@ -55,45 +52,65 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
             replace_existing: True to replace a different class, False to keep it.
             annotation_type: the annotation type; its label must be the class of the whole image.
             classes: in a project with several classes per image, every class of the image (empty for "none of
-                these"; ``class_id`` is then not read), set as a whole (see ``_import_set``); None for one
-                class.
+                these"; ``class_id`` is then not read) in the classification type; None for one class.
 
         Returns:
             What was done and the class the image had before.
 
         Raises:
+            The errors of ``import_classes``.
+        """
+        wanted = ClassImport(image_id, class_id, None if classes is None else tuple(classes))
+        chosen = annotation_type if classes is None else CLASSIFICATION
+        return self.import_classes(project_id, [wanted], replace_existing, annotation_type=chosen)[image_id]
+
+    def import_classes(
+        self,
+        project_id: str,
+        wanted: Sequence[ClassImport],
+        replace_existing: bool,
+        *,
+        annotation_type: str = CLASSIFICATION,
+    ) -> dict[str, ImportedLabel]:
+        """Set the classes that came with an imported dataset: ``human``, ``via: import``.
+
+        An image that already has a different class keeps it unless ``replace_existing`` is True; the answer
+        says which of the two happened so the import report can list the conflicts. Nothing is written when
+        the image already has the class. An image kept to measure with another class is a conflict too, and
+        it is never moved into the examples: ``replace_existing`` changes only the class it is measured with.
+        In a project with several classes per image an image given its classes (``ClassImport.classes``) gets
+        them as a whole: an image a person already labelled (or kept to measure) with another set keeps it
+        unless ``replace_existing`` is True, and the same set writes nothing.
+
+        The images are written side by side under the lock of the project (``_bulk_or_raise``): pass a batch
+        of ``BULK_CHUNK`` or so.
+
+        Args:
+            project_id: the project id.
+            wanted: the class of each image, each image once.
+            replace_existing: True to replace a different class, False to keep it.
+            annotation_type: the annotation type; its label must be the class of the whole image.
+
+        Returns:
+            By image id, what was done and the class the image had before (the first one of a set; None when
+            it had none).
+
+        Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
             TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
-            ImageNotFound: if the project does not list the image.
+            InvalidRequest: if a set of classes is given in a project with one class per image.
+            ImageNotFound: if the project does not list an image.
             ClassNotFound: if the annotation type has no such class.
-            DamagedFile: if the label file cannot be read.
-            WriteFailed: if the file stays locked by another program.
+            DamagedFile: if a label file cannot be read.
+            WriteFailed: if a file stays locked by another program.
             DiskFull: if the disk has no space left.
         """
-        if classes is not None:
-            return self._import_set(project_id, image_id, classes, replace_existing)
-        with self.projects.lock(project_id):
-            find(self.projects.get(project_id), class_id, annotation_type)
-            ensure_image_class_type(annotation_type)
-            self._ensure_image(project_id, image_id)
-            stored = self._read(project_id, image_id)
-            current = stored.record(annotation_type)
-            before, kept = current.class_label, current.reference
-            if before is None and kept is not None and kept.class_id != class_id:
-                if not replace_existing:
-                    return ImportedLabel(KEPT, kept.class_id)
-                changed = replace(current, reference=replace(kept, class_id=class_id))
-                self._store(project_id, stored.with_record(changed), annotation_type)
-                return ImportedLabel(REPLACED, kept.class_id)
-            if before is not None and before.class_id == class_id:
-                return ImportedLabel(SAME, class_id)
-            if before is not None and not replace_existing:
-                return ImportedLabel(KEPT, before.class_id)
-            self._set_class(project_id, annotation_type, image_id, class_id, None, HUMAN, IMPORT)
-            return ImportedLabel(
-                SET if before is None else REPLACED, None if before is None else before.class_id
-            )
+        answers: dict[str, ImportedLabel] = {}
+        by_image = {item.image_id: item for item in wanted}
+        change = partial(self._imported_class, annotation_type, replace_existing, by_image, answers)
+        self._bulk_or_raise(project_id, annotation_type, list(by_image), change)
+        return answers
 
     def import_reference(
         self,
@@ -105,11 +122,9 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
         annotation_type: str = CLASSIFICATION,
         classes: Sequence[str] | None = None,
     ) -> ImportedLabel:
-        """Keep the class that came with an imported dataset to measure, not to teach.
+        """Keep the class that came with an imported dataset to measure, not to teach (one image).
 
-        The label of the image (``image_classes``) and its revision are not touched. An image that already
-        holds the same class from an earlier import as an example gets no reference (it is not both). A
-        reference with another class is replaced by the new one and ``seen_at`` is kept.
+        As ``import_references`` for one image.
 
         Args:
             project_id: the project id.
@@ -118,133 +133,159 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
             via: the choice of the import, ``measure_some`` or ``measure_all``.
             annotation_type: the annotation type; its label must be the class of the whole image.
             classes: in a project with several classes per image, every class of the image (empty for "none of
-                these"; ``class_id`` is then not read); None for one class.
+                these"; ``class_id`` is then not read) in the classification type; None for one class.
 
         Returns:
-            ``set`` (a reference was written), ``replaced`` (it replaced another one, ``previous`` says which)
-            or ``same`` (nothing was written).
+            What was done and the class the reference had before.
 
         Raises:
-            ProjectNotFound: if there is no such project.
-            TypeNotFound: if the project does not have the annotation type.
-            TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
-            ImageNotFound: if the project does not list the image.
-            ClassNotFound: if the annotation type has no such class.
-            DamagedFile: if the label file cannot be read.
-            WriteFailed: if the file stays locked by another program.
-            DiskFull: if the disk has no space left.
+            The errors of ``import_references``.
         """
-        if classes is not None:
-            return self._keep_set(project_id, image_id, classes, via)
-        with self.projects.lock(project_id):
-            find(self.projects.get(project_id), class_id, annotation_type)
-            ensure_image_class_type(annotation_type)
-            self._ensure_image(project_id, image_id)
-            stored = self._read(project_id, image_id)
-            current = stored.record(annotation_type)
-            taught = current.class_label
-            if taught is not None and taught.via == IMPORT and taught.class_id == class_id:
-                return ImportedLabel(SAME, class_id)
-            before = current.reference
-            if before is not None and before.class_id == class_id:
-                return ImportedLabel(SAME, class_id)
-            seen = None if before is None else before.seen_at
-            if before is None and taught is not None:
-                seen = utc_now()  # a person labelled it already: the pair counts from the start
-            reference = ReferenceLabel(class_id, utc_now(), via, seen)
-            changed = replace(current, reference=reference)
-            self._store(project_id, stored.with_record(changed), annotation_type)
-            return ImportedLabel(
-                SET if before is None else REPLACED, None if before is None else before.class_id
-            )
+        wanted = ClassImport(image_id, class_id, None if classes is None else tuple(classes))
+        chosen = annotation_type if classes is None else CLASSIFICATION
+        return self.import_references(project_id, [wanted], via, annotation_type=chosen)[image_id]
 
-    def _import_set(
-        self, project_id: str, image_id: str, classes: Sequence[str], replace_existing: bool
-    ) -> ImportedLabel:
-        """Set every class that came with an imported dataset in a project with several classes per image.
+    def import_references(
+        self,
+        project_id: str,
+        wanted: Sequence[ClassImport],
+        via: str,
+        *,
+        annotation_type: str = CLASSIFICATION,
+    ) -> dict[str, ImportedLabel]:
+        """Keep the classes that came with an imported dataset to measure, not to teach.
 
-        An image a person already labelled (or kept to measure) with another set keeps it unless
-        ``replace_existing`` is True; the same set writes nothing. Each class is ``human`` with ``via:
-        import``.
+        The label of the image (``image_classes``) and its revision are not touched. An image that already
+        holds the same class from an earlier import as an example gets no reference (it is not both). A
+        reference with another class (or set of classes) is replaced by the new one and ``seen_at`` is kept;
+        an image a person already labelled counts as seen from the start. The images are written as in
+        ``import_classes``.
 
         Args:
             project_id: the project id.
-            image_id: the image id.
-            classes: the classes; empty for "none of these".
-            replace_existing: True to replace another set, False to keep it.
-
-        Returns:
-            What was done and the first class the image had before (None when it had none).
-
-        Raises:
-            InvalidRequest: if the project has one class per image.
-            ClassNotFound: if a class is not a class of the classification type.
-            ImageNotFound: if the project does not list the image.
-        """
-        chosen = tuple(dict.fromkeys(classes))
-        with self.projects.lock(project_id):
-            project = self.projects.get(project_id)
-            if not project.multi_label:
-                raise InvalidRequest("classes")
-            for class_id in chosen:
-                find(project, class_id, CLASSIFICATION)
-            self._ensure_image(project_id, image_id)
-            stored = self._read(project_id, image_id)
-            current = stored.record(CLASSIFICATION)
-            had = tuple(item.class_id for item in current.image_classes)
-            labelled = bool(had) or current.complete
-            first = had[0] if had else None
-            if labelled and had == chosen and current.complete == (not chosen):
-                return ImportedLabel(SAME, first)
-            if labelled and not replace_existing:
-                return ImportedLabel(KEPT, first)
-            stamp = utc_now()
-            changed = replace(
-                current,
-                rev=current.rev + 1,
-                image_classes=tuple(ClassLabel(class_id, HUMAN, stamp, IMPORT) for class_id in chosen),
-                complete=not chosen,
-                updated=stamp_of(HUMAN, stamp, IMPORT),
-            )
-            self._store(project_id, stored.with_record(changed), CLASSIFICATION)
-            return ImportedLabel(REPLACED if labelled else SET, first)
-
-    def _keep_set(self, project_id: str, image_id: str, classes: Sequence[str], via: str) -> ImportedLabel:
-        """Keep every class that came with an imported dataset to measure, in a project with several classes.
-
-        Args:
-            project_id: the project id.
-            image_id: the image id.
-            classes: the classes; empty for "none of these".
+            wanted: the class of each image, each image once.
             via: the choice of the import, ``measure_some`` or ``measure_all``.
+            annotation_type: the annotation type; its label must be the class of the whole image.
 
         Returns:
-            ``set``, ``replaced`` (another reference was there) or ``same`` (the same set: nothing written).
+            By image id, ``set`` (a reference was written), ``replaced`` (it replaced another one,
+            ``previous`` says which) or ``same`` (nothing was written).
 
         Raises:
-            InvalidRequest: if the project has one class per image.
-            ClassNotFound: if a class is not a class of the classification type.
-            ImageNotFound: if the project does not list the image.
+            The errors of ``import_classes``.
         """
-        chosen = tuple(dict.fromkeys(classes))
-        with self.projects.lock(project_id):
-            project = self.projects.get(project_id)
-            if not project.multi_label:
-                raise InvalidRequest("classes")
-            for class_id in chosen:
-                find(project, class_id, CLASSIFICATION)
-            self._ensure_image(project_id, image_id)
-            stored = self._read(project_id, image_id)
-            current = stored.record(CLASSIFICATION)
-            before = current.reference
-            if before is not None and before.image_classes == chosen:
-                return ImportedLabel(SAME, chosen[0] if chosen else None)
-            labelled = bool(current.image_classes) or current.complete
-            seen = before.seen_at if before is not None else (utc_now() if labelled else None)
-            reference = ReferenceLabel("", utc_now(), via, seen, image_classes=chosen)
-            self._store(project_id, stored.with_record(replace(current, reference=reference)), CLASSIFICATION)
-            previous = None if before is None else before.class_id
-            return ImportedLabel(SET if before is None else REPLACED, previous)
+        answers: dict[str, ImportedLabel] = {}
+        by_image = {item.image_id: item for item in wanted}
+        change = partial(self._imported_reference, annotation_type, via, by_image, answers)
+        self._bulk_or_raise(project_id, annotation_type, list(by_image), change)
+        return answers
+
+    def _imported_class(
+        self,
+        annotation_type: str,
+        replace_existing: bool,
+        wanted: Mapping[str, ClassImport],
+        answers: dict[str, ImportedLabel],
+        project: Project,
+        _record: ImageRecord,
+        current: LabelRecord,
+    ) -> tuple[LabelRecord | None, int]:
+        """Give the new label of an image of ``import_classes`` (a ``BulkChange``) and its answer.
+
+        Args:
+            annotation_type: the annotation type.
+            replace_existing: True to replace a different class, False to keep it.
+            wanted: the class of each image, by image id.
+            answers: what was done, by image id; the answer of this image is added.
+            project: the project.
+            _record: the image (not needed).
+            current: its label in the annotation type.
+
+        Returns:
+            The new label (None to leave it) and 0.
+
+        Raises:
+            The errors of ``_check_import``.
+        """
+        item = wanted[current.image_id]
+        _check_import(project, annotation_type, item)
+        if item.classes is None:
+            changed, answers[item.image_id] = self._taught_class(
+                project, annotation_type, current, item.class_id, replace_existing
+            )
+        else:
+            changed, answers[item.image_id] = _taught_set(current, item.classes, replace_existing)
+        return changed, 0
+
+    def _taught_class(
+        self,
+        project: Project,
+        annotation_type: str,
+        current: LabelRecord,
+        class_id: str,
+        replace_existing: bool,
+    ) -> tuple[LabelRecord | None, ImportedLabel]:
+        """Decide the label of an image an import gives one class.
+
+        Args:
+            project: the project.
+            annotation_type: the annotation type.
+            current: the label of the image.
+            class_id: the class.
+            replace_existing: True to replace a different class, False to keep it.
+
+        Returns:
+            The new label (None to leave it) and what was done.
+        """
+        before, kept = current.class_label, current.reference
+        if before is None and kept is not None and kept.class_id != class_id:
+            if not replace_existing:
+                return None, ImportedLabel(KEPT, kept.class_id)
+            return replace(current, reference=replace(kept, class_id=class_id)), ImportedLabel(
+                REPLACED, kept.class_id
+            )
+        if before is not None and before.class_id == class_id:
+            return None, ImportedLabel(SAME, class_id)
+        if before is not None and not replace_existing:
+            return None, ImportedLabel(KEPT, before.class_id)
+        changed = self._class_set(project, annotation_type, current, class_id, HUMAN, IMPORT, None)
+        answer = ImportedLabel(SET, None) if before is None else ImportedLabel(REPLACED, before.class_id)
+        return changed, answer
+
+    def _imported_reference(
+        self,
+        annotation_type: str,
+        via: str,
+        wanted: Mapping[str, ClassImport],
+        answers: dict[str, ImportedLabel],
+        project: Project,
+        _record: ImageRecord,
+        current: LabelRecord,
+    ) -> tuple[LabelRecord | None, int]:
+        """Give the new reference of an image of ``import_references`` (a ``BulkChange``) and its answer.
+
+        Args:
+            annotation_type: the annotation type.
+            via: the choice of the import, ``measure_some`` or ``measure_all``.
+            wanted: the class of each image, by image id.
+            answers: what was done, by image id; the answer of this image is added.
+            project: the project.
+            _record: the image (not needed).
+            current: its label in the annotation type.
+
+        Returns:
+            The new label (None to leave it) and 0.
+
+        Raises:
+            The errors of ``_check_import``.
+        """
+        item = wanted[current.image_id]
+        _check_import(project, annotation_type, item)
+        if item.classes is None:
+            changed, answers[item.image_id] = _kept_class(current, item.class_id, via)
+        else:
+            changed, answers[item.image_id] = _kept_set(current, item.classes, via)
+        return changed, 0
 
     def promote_reference(
         self, project_id: str, image_ids: Sequence[str], *, annotation_type: str = CLASSIFICATION
@@ -312,3 +353,109 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
                 reference=None,
             )
         return changed, len(changed.objects)
+
+
+def _check_import(project: Project, annotation_type: str, item: ClassImport) -> None:
+    """Check the class (or classes) an import gives an image.
+
+    Args:
+        project: the project.
+        annotation_type: the annotation type.
+        item: the image and its class.
+
+    Raises:
+        TypeNotFound: if the project does not have the annotation type.
+        TypeNotAvailable: if the label of the annotation type is not a class of the whole image.
+        InvalidRequest: if a set of classes is given in a project with one class per image.
+        ClassNotFound: if the annotation type has no such class.
+    """
+    if item.classes is None:
+        find(project, item.class_id, annotation_type)
+        ensure_image_class_type(annotation_type)
+        return
+    if not project.multi_label:
+        raise InvalidRequest("classes")
+    for class_id in item.classes:
+        find(project, class_id, CLASSIFICATION)
+
+
+def _taught_set(
+    current: LabelRecord, classes: Sequence[str], replace_existing: bool
+) -> tuple[LabelRecord | None, ImportedLabel]:
+    """Decide the label of an image an import gives every class of (several classes per image).
+
+    Args:
+        current: the label of the image.
+        classes: the classes; empty for "none of these".
+        replace_existing: True to replace another set, False to keep it.
+
+    Returns:
+        The new label (None to leave it) and what was done, with the first class the image had before.
+    """
+    chosen = tuple(dict.fromkeys(classes))
+    had = tuple(item.class_id for item in current.image_classes)
+    labelled = bool(had) or current.complete
+    first = had[0] if had else None
+    if labelled and had == chosen and current.complete == (not chosen):
+        return None, ImportedLabel(SAME, first)
+    if labelled and not replace_existing:
+        return None, ImportedLabel(KEPT, first)
+    stamp = utc_now()
+    changed = replace(
+        current,
+        rev=current.rev + 1,
+        image_classes=tuple(ClassLabel(class_id, HUMAN, stamp, IMPORT) for class_id in chosen),
+        complete=not chosen,
+        updated=stamp_of(HUMAN, stamp, IMPORT),
+    )
+    return changed, ImportedLabel(REPLACED if labelled else SET, first)
+
+
+def _kept_class(current: LabelRecord, class_id: str, via: str) -> tuple[LabelRecord | None, ImportedLabel]:
+    """Decide the reference of an image an import keeps to measure with one class.
+
+    Args:
+        current: the label of the image.
+        class_id: the class.
+        via: the choice of the import, ``measure_some`` or ``measure_all``.
+
+    Returns:
+        The new label (None to leave it) and what was done.
+    """
+    taught = current.class_label
+    if taught is not None and taught.via == IMPORT and taught.class_id == class_id:
+        return None, ImportedLabel(SAME, class_id)
+    before = current.reference
+    if before is not None and before.class_id == class_id:
+        return None, ImportedLabel(SAME, class_id)
+    seen = None if before is None else before.seen_at
+    if before is None and taught is not None:
+        seen = utc_now()  # a person labelled it already: the pair counts from the start
+    changed = replace(current, reference=ReferenceLabel(class_id, utc_now(), via, seen))
+    return changed, ImportedLabel(
+        SET if before is None else REPLACED, None if before is None else before.class_id
+    )
+
+
+def _kept_set(
+    current: LabelRecord, classes: Sequence[str], via: str
+) -> tuple[LabelRecord | None, ImportedLabel]:
+    """Decide the reference of an image an import keeps to measure with every class (several per image).
+
+    Args:
+        current: the label of the image.
+        classes: the classes; empty for "none of these".
+        via: the choice of the import, ``measure_some`` or ``measure_all``.
+
+    Returns:
+        The new label (None to leave it) and what was done.
+    """
+    chosen = tuple(dict.fromkeys(classes))
+    before = current.reference
+    if before is not None and before.image_classes == chosen:
+        return None, ImportedLabel(SAME, chosen[0] if chosen else None)
+    labelled = bool(current.image_classes) or current.complete
+    seen = before.seen_at if before is not None else (utc_now() if labelled else None)
+    reference = ReferenceLabel("", utc_now(), via, seen, image_classes=chosen)
+    previous = None if before is None else before.class_id
+    return replace(current, reference=reference), ImportedLabel(SET if before is None else REPLACED, previous)

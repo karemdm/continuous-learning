@@ -62,6 +62,22 @@ class ImportedLabel:
 
 
 @dataclass(frozen=True)
+class ClassImport:
+    """The class an imported dataset gives one image.
+
+    Attributes:
+        image_id: the image id.
+        class_id: the class; not read when ``classes`` is given.
+        classes: in a project with several classes per image, every class of the image (empty for "none of
+            these"), set as a whole; None for one class.
+    """
+
+    image_id: str
+    class_id: str
+    classes: tuple[str, ...] | None = None
+
+
+@dataclass(frozen=True)
 class ImportedBoxes:
     """What imported boxes did to the label (or the reference) of one image.
 

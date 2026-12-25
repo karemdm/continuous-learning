@@ -464,6 +464,34 @@ class LabelStore:
                 total += outcome[1]
         return BulkReport(tuple(updated), tuple(failed), total)
 
+    def _bulk_or_raise(
+        self, project_id: str, annotation_type: str, image_ids: Sequence[str], change: BulkChange
+    ) -> None:
+        """Apply a change to a few images at once under the lock of the project, raising the first failure.
+
+        The images are read and written side by side as in ``_bulk``, but an image that fails is not
+        reported apart: its error is raised once the batch is written, as a write of one image raises it.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            image_ids: the images, each once; ``BULK_CHUNK`` or so, since the lock is held for all of them.
+            change: as ``_bulk``.
+
+        Raises:
+            AppError: the error of the first image that failed, in the order asked (``ImageNotFound``,
+                ``DamagedFile``, ``WriteFailed``, ``DiskFull`` or the one ``change`` raised).
+            ProjectNotFound: if the project was deleted meanwhile.
+            OSError: for a failure of the disk other than a locked file or a full disk.
+        """
+        if not image_ids:
+            return
+        with ThreadPoolExecutor(BULK_THREADS) as pool, self.projects.lock(project_id):
+            outcomes = self._bulk_batch(project_id, annotation_type, image_ids, change, pool)
+        for image_id in image_ids:
+            if isinstance(failure := outcomes[image_id], AppError):
+                raise failure
+
     def _bulk_batch(
         self,
         project_id: str,

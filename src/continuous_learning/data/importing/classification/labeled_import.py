@@ -100,6 +100,8 @@ from continuous_learning.labeling.classes.constants import KEPT, REPLACED, SAME
 from continuous_learning.labeling.classes.constants import MEASURE_ALL as REFERENCE_ALL
 from continuous_learning.labeling.classes.constants import MEASURE_SOME as REFERENCE_SOME
 from continuous_learning.labeling.classes.reserve import default_seed
+from continuous_learning.labeling.classes.store import BULK_CHUNK
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION
@@ -166,6 +168,23 @@ def _first_classes(
     return chosen, conflicts, measured, sets
 
 
+def _wanted(item: Labelled, sets: dict[str, tuple[str, ...]], several_per_image: bool) -> ClassImport:
+    """Give the class an import sets on one image.
+
+    Args:
+        item: the image and its class.
+        sets: every class of the images the CSV gave several or none, by id.
+        several_per_image: True in a project with several classes per image, where even one class is a set.
+
+    Returns:
+        The class to import; with every class of the image when they are set as a whole.
+    """
+    several = sets.get(item.image_id)
+    if several is None and several_per_image:
+        several = (item.class_id,)  # there even one class is a set, or the measure would skip it
+    return ClassImport(item.image_id, item.class_id, several)
+
+
 def _label_all(
     images: Images,
     labels: Labels,
@@ -208,40 +227,42 @@ def _label_all(
     names = {item.id: item.name for item in classes}
     records = images.load(project_id)
     used: set[str] = set()
-    for done, (image_id, item) in enumerate(chosen.items()):
+    order = list(chosen.values())
+    for start in range(0, len(order), BULK_CHUNK):
         if context.cancelled():
-            tally["pending"] = len(chosen) - done
+            tally["pending"] = len(order) - start
             return tally, conflicts, True, used
-        context.progress(done, len(chosen), "labels", LABELS)
-        several = sets.get(image_id)
-        if several is None and several_per_image:
-            several = (item.class_id,)  # there even one class is a set, or the measure would skip it
-        given = {} if several is None else {"classes": several}  # every class of a CSV row with several
-        if image_id not in taught:
-            kept = labels.import_reference(
-                project_id, image_id, item.class_id, via, annotation_type=plan.annotation_type, **given
-            )
-            tally["reference"] += kept.outcome != SAME  # an image that was kept the same way is not new
-            tally["kept_by_export"] += image_id in measured
-            used.update((item.class_id,) if several is None else several)
-            continue
-        result = labels.import_class(
+        context.progress(start, len(order), "labels", LABELS)
+        wanted = [_wanted(item, sets, several_per_image) for item in order[start : start + BULK_CHUNK]]
+        kept = labels.import_references(
             project_id,
-            image_id,
-            item.class_id,
+            [item for item in wanted if item.image_id not in taught],
+            via,
+            annotation_type=plan.annotation_type,
+        )
+        given = labels.import_classes(
+            project_id,
+            [item for item in wanted if item.image_id in taught],
             plan.replace_existing,
             annotation_type=plan.annotation_type,
-            **given,
         )
-        tally[result.outcome] += 1
-        tally["taught"] += result.outcome != KEPT  # an image that kept its own label teaches nothing new
-        if result.outcome != KEPT:
-            used.update((item.class_id,) if several is None else several)
-        if result.outcome in (KEPT, REPLACED) and result.previous is not None:
-            record = records.get(image_id)
-            label = record.name if record is not None else image_id
-            before, after = names.get(result.previous, ""), names.get(item.class_id, "")
-            conflicts.append(_conflict(label, before, after, result.outcome == KEPT))
+        for item in wanted:
+            given_classes = (item.class_id,) if item.classes is None else item.classes
+            if item.image_id in kept:
+                tally["reference"] += kept[item.image_id].outcome != SAME  # kept the same way: not new
+                tally["kept_by_export"] += item.image_id in measured
+                used.update(given_classes)
+                continue
+            result = given[item.image_id]
+            tally[result.outcome] += 1
+            tally["taught"] += result.outcome != KEPT  # an image that kept its own label teaches nothing new
+            if result.outcome != KEPT:
+                used.update(given_classes)
+            if result.outcome in (KEPT, REPLACED) and result.previous is not None:
+                record = records.get(item.image_id)
+                label = record.name if record is not None else item.image_id
+                before, after = names.get(result.previous, ""), names.get(item.class_id, "")
+                conflicts.append(_conflict(label, before, after, result.outcome == KEPT))
     context.progress(len(chosen), len(chosen), "labels", LABELS)
     return tally, conflicts, False, used
 
