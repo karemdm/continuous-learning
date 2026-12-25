@@ -1,0 +1,1 @@
+- `continuous-learning measure` works on the project's one type of boxes or shapes when `--type` is not given (it used detection), and asks for `--type` when the project has several.

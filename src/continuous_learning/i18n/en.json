@@ -44,6 +44,7 @@
   "error.project_busy": "The project “{project}” is busy: {reason}. Wait for it to finish and try again.",
   "error.type_not_available": "This action does not apply to the annotation type “{type}”; it applies to: {available}.",
   "error.type_unknown": "There is no annotation type “{type}”. The annotation types are: {available}.",
+  "error.type_choice_needed": "This project has several annotation types this applies to: {available}. Name one with --type.",
   "error.type_not_found": "This project does not have the annotation type “{type}”. It may have been removed.",
   "error.type_exists": "The project already has the annotation type “{type}”. A project has at most one of each type.",
   "error.type_required": "Choose at least one annotation type for the project.",

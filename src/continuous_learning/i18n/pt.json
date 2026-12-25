@@ -44,6 +44,7 @@
   "error.project_busy": "O projeto “{project}” está ocupado: {reason}. Aguarde terminar e tente de novo.",
   "error.type_not_available": "Esta ação não vale para o tipo de anotação “{type}”; ela vale para: {available}.",
   "error.type_unknown": "Não existe o tipo de anotação “{type}”. Os tipos de anotação são: {available}.",
+  "error.type_choice_needed": "Este projeto tem vários tipos de anotação a que isto se aplica: {available}. Diga um com --type.",
   "error.type_not_found": "Este projeto não tem o tipo de anotação “{type}”. Ele pode ter sido removido.",
   "error.type_exists": "O projeto já tem o tipo de anotação “{type}”. Um projeto tem no máximo um de cada tipo.",
   "error.type_required": "Escolha pelo menos um tipo de anotação para o projeto.",

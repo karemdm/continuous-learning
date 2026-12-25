@@ -193,6 +193,13 @@ class TypeNotFound(AppError):
         super().__init__("type_not_found", {"type": annotation_type})
 
 
+class TypeChoiceNeeded(AppError):
+    """The project has several annotation types a command applies to, and none was named."""
+
+    def __init__(self, available: str) -> None:
+        super().__init__("type_choice_needed", {"available": available})
+
+
 class TypeExists(AppError):
     """The project already has the annotation type (a project has at most one of each)."""
 
