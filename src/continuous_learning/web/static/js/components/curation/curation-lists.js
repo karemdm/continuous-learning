@@ -280,24 +280,28 @@ export function drawHealth(s, check, act) {
   if (!health.ready) {
     return runPanel(s, act);
   }
+  const unchecked = health.total - health.measured;  // added since the check ran, or not reached yet
+  const idle = t("ui.curation.health_unchecked", { count: unchecked, shown: formatNumber(unchecked) });
+  const status = s.healthJob || unchecked > 0 ? runPanel(s, act, idle) : null;
   const limits = el("div", { class: "cur-limits" }, ...sliders(check, s, act.setLimit));
   const listed = listedRows(s, check);
   if (listed === null) {
     act.moreHealth(check);  // the first page of this tile, scope and answer
-    return el("div", {}, limits, el("p", { class: "muted", text: t("ui.loading") }));
+    return el("div", {}, status, limits, el("p", { class: "muted", text: t("ui.loading") }));
   }
-  return el("div", {}, limits, healthList(s, listed, check, act));
+  return el("div", {}, status, limits, healthList(s, listed, check, act));
 }
 
 /**
- * Draw the panel of a health check that has not run: the button, or while the job runs how far it is.
+ * Draw the run of the health check: the button, or while the job runs how far it is.
  * @param {Object} s - the state of the tab (`healthJob` is the job that runs, if any).
  * @param {Object} act - the actions of the tab (`runHealth`).
+ * @param {string} [idle] - what the line says while no job runs (by default, that the check has not run).
  * @returns {HTMLElement} the panel body.
  */
-function runPanel(s, act) {
+function runPanel(s, act, idle = t("ui.curation.health_not_run")) {
   const running = Boolean(s.healthJob);
-  const line = running ? healthProgressText(s.healthJob) : t("ui.curation.health_not_run");
+  const line = running ? healthProgressText(s.healthJob) : idle;
   const label = running ? t("ui.curation.health_checking") : t("ui.curation.health_run");
   const attributes = { type: "button", class: "btn btn-primary", text: label, onclick: act.runHealth, disabled: running };
   return el("div", { class: "cur-run" }, el("p", { class: "muted", role: "status", text: line }), el("button", attributes));

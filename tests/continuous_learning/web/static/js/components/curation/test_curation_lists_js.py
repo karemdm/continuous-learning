@@ -142,6 +142,34 @@ def test_a_running_health_check_shows_its_progress_and_the_button_is_off():
 
 
 @needs_node
+def test_a_health_tile_offers_to_check_the_images_added_since_and_shows_a_run_over_its_partial_rows():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const health = { ready: true, measured: 9, total: 12, counts: { blurry: 1 } };
+        const healthList = { tile: "blurry", health, rows: [], total: 0, failed: false };
+        const idle = mod.drawHealth(state({ health }, { healthList }), "blurry", act);
+        idle.querySelector(".cur-run button").click();
+        const job = { id: "j1", state: "running", progress: { done: 1, total: 3 } };
+        const running = mod.drawHealth(state({ health }, { healthList, healthJob: job }), "blurry", act);
+        const all = { ...health, measured: 12 };
+        const checked = mod.drawHealth(state({ health: all }, { healthList: { ...healthList, health: all } }), "blurry", act);
+        return { idle: idle.querySelector(".cur-run p").textContent, calls,
+                 running: running.querySelector(".cur-run p").textContent, off: running.querySelector(".cur-run button").disabled,
+                 checked: checked.querySelector(".cur-run") === null };
+        """,
+    )
+    assert shown == {
+        "idle": "ui.curation.health_unchecked",
+        "calls": [["run"]],
+        "running": "ui.curation.health_progress",
+        "off": True,
+        "checked": True,
+    }
+
+
+@needs_node
 def test_a_health_tile_selects_every_image_under_its_limits_from_the_server_not_only_the_rows_read():
     shown = dom_run(
         MODULE,
