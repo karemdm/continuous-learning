@@ -373,29 +373,38 @@ def cover_classes(
     """
     required = required_classes(counts)
     held = {part: class_counts(item for unit in units for item in unit) for part, units in placed.items()}
+    free = {  # the units a part can give: none with an image kept to measure
+        part: [unit for unit in units if not any(item.measure for item in unit)]
+        for part, units in placed.items()
+    }
     for name in required:
         for part in open_parts:
             if held[part][name] > 0:
                 continue
-            found = donor_unit(placed, name, part, set(required), seed)
+            found = donor_unit(free, held, (name, part), set(required), seed)
             if found is not None:
                 source, unit = found
-                placed[source].remove(unit)
-                placed[part].append(unit)
+                for units in (placed, free):
+                    units[source].remove(unit)
+                    units[part].append(unit)
                 moved = class_counts(unit)
                 held[source].subtract(moved)
                 held[part].update(moved)
 
 
 def donor_unit(
-    placed: Mapping[str, Sequence[list[SplitImage]]], name: str, target: str, required: set[str], seed: int
+    free: Mapping[str, Sequence[list[SplitImage]]],
+    held: Mapping[str, Counter[str]],
+    lacking: tuple[str, str],
+    required: set[str],
+    seed: int,
 ) -> tuple[str, list[SplitImage]] | None:
     """Find the unit to move to a part that lacks a class.
 
     Args:
-        placed: the units of each part.
-        name: the class the target part lacks.
-        target: the part that lacks it.
+        free: the units of each part free to move (none holds an image kept to measure).
+        held: the images of each class in each part.
+        lacking: the class the target part lacks, and that part.
         required: the classes every part must hold.
         seed: the seed of the order of the units.
 
@@ -403,16 +412,16 @@ def donor_unit(
         The part and the unit: the smallest unit with the class that is free to move and whose part keeps an
         image of each required class of the unit (a hash of the seed and its smallest id on a tie), or None.
     """
+    name, target = lacking
     found: list[tuple[tuple[int, str], str, list[SplitImage]]] = []
-    for source, units in placed.items():
+    for source, units in free.items():
         if source == target:
             continue
-        held = class_counts(item for unit in units for item in unit)
         for unit in units:
-            inside = class_counts(unit)
-            if name not in inside or any(item.measure for item in unit):
+            if not any(name in item.strata for item in unit):
                 continue
-            if all(held[other] - inside[other] >= 1 for other in inside if other in required):
+            inside = class_counts(unit)
+            if all(held[source][other] - inside[other] >= 1 for other in inside if other in required):
                 found.append(((len(unit), rank(seed, unit[0].image_id)), source, unit))
     if not found:
         return None
