@@ -150,7 +150,7 @@ function rowPhase(job) {
  * @param {{project: string|null, result?: Object}} job - the job of the API.
  * @returns {string|null} the project id, or null for a job that belongs to no project.
  */
-function projectOf(job) {
+export function projectOf(job) {
   return job.project ?? job.result?.project ?? null;
 }
 

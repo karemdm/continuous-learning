@@ -12,7 +12,7 @@
  */
 
 import { eventRow } from "../shell/activity-versions.js";
-import { ACTIVE, FILTERS, FILTER_TEXTS, jobRow, liveRow, rememberNames } from "../shell/activity.js";
+import { ACTIVE, FILTERS, FILTER_TEXTS, jobRow, liveRow, projectOf, rememberNames } from "../shell/activity.js";
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
@@ -115,6 +115,27 @@ async function drawVersions(s) {
 }
 
 /**
+ * Read the projects again when a job names one the page does not know (made after the page opened), once per id.
+ * @param {Object} s - the state of the page.
+ * @param {Array<Object>} jobs - the jobs about to be drawn.
+ * @returns {Promise<void>} resolves when the names and the project filter are up to date (a failed read leaves them).
+ */
+async function learnNewProjects(s, jobs) {
+  const unknown = jobs.map(projectOf).filter((id) => id && !s.known.has(id));
+  if (unknown.length === 0) {
+    return;
+  }
+  unknown.forEach((id) => s.known.add(id));
+  try {
+    s.projects = (await api("/api/projects", { quiet: true })).projects;
+  } catch (error) {
+    return;
+  }
+  rememberNames(s.projects);
+  fillProjects(s);
+}
+
+/**
  * Draw one page of jobs.
  * @param {Object} s - the state of the page.
  * @param {boolean} quiet - a refresh of the poll: a failed read leaves what was drawn.
@@ -131,6 +152,10 @@ async function drawJobs(s, quiet) {
   }
   if (asked !== choiceHref(s.choice) || !s.list.isConnected) {
     return;  // the person chose something else meanwhile
+  }
+  await learnNewProjects(s, answer.jobs);
+  if (asked !== choiceHref(s.choice) || !s.list.isConnected) {
+    return;
   }
   s.list.replaceChildren(...answer.jobs.map((job) => (ACTIVE.includes(job.state) ? liveRow(job, () => drawJobs(s, true)) : jobRow(job))));
   if (answer.jobs.length === 0) showMessage(s, s.choice.show === "all" && !s.choice.project ? "ui.activity.none" : "ui.activity.none_here");
@@ -194,6 +219,7 @@ export function showActivityPage(root) {
   const s = {
     choice: readChoice(window.location.hash),
     projects: [],
+    known: new Set(),  // the project ids the names were read for, so an unknown one is read once
     chips: root.querySelector("#activity-page-filters"),
     select: root.querySelector("#activity-page-project"),
     list: root.querySelector("#activity-page-list"),
@@ -212,6 +238,7 @@ export function showActivityPage(root) {
   api("/api/projects", { quiet: true })
     .then((listing) => {
       s.projects = listing.projects;
+      listing.projects.forEach((project) => s.known.add(project.id));
       rememberNames(listing.projects);
       fillProjects(s);
     })
