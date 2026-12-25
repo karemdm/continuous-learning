@@ -2,8 +2,10 @@
 
 On request the archive also carries the original images and the weights of the versions (``media.py``).
 
-The files of the project are read under the lock of the project, so labels, tags and versions are taken at one
-moment (a label written meanwhile waits for the lock). The archive is written to ``<name>.part`` and moved to
+The files of the whole project (images, tasks, tags, versions...) are read under one hold of the lock of the
+project, so they are taken at one moment; the label file and the masks of each image are read after, an image
+at a time under short holds, so the app answers meanwhile even for a project of many images (a label written
+in between is taken as it is when its image is read). The archive is written to ``<name>.part`` and moved to
 its name only when it is complete, so a stop, a cancel or a failure never leaves a half archive under the
 name chosen; an existing file is never overwritten (``archive_exists``).
 """
@@ -11,11 +13,12 @@ name chosen; an existing file is never overwritten (``archive_exists``).
 import hashlib
 import json
 import os
+import time
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from continuous_learning.archive.contents import WEIGHTS, Plan, Planned, plan_project
+from continuous_learning.archive.contents import WEIGHTS, Planned, image_files, image_of, plan_project
 from continuous_learning.archive.manifest import (
     CHUNK,
     MANIFEST_NAME,
@@ -41,6 +44,7 @@ from continuous_learning.ml.versions.models import MODELS_FOLDER
 from continuous_learning.projects.projects import Projects
 
 PART_SUFFIX = ".part"
+HOLD_SECONDS = 0.2  # the longest hold of the lock of the project while the files of images are read
 
 
 @dataclass(frozen=True)
@@ -85,6 +89,32 @@ class ExportReport:
             "bytes": self.size,
             "skipped": dict(self.skipped),
         }
+
+
+@dataclass
+class ImagePlan:
+    """The label files and masks an export writes one image at a time, and its progress.
+
+    Attributes:
+        progress: called after each image.
+        total: the files of the whole export.
+        done: the files written so far.
+        counts: the files the plan found per image, in the order of the plan.
+    """
+
+    progress: Progress
+    total: int
+    done: int
+    counts: dict[str, int] = field(default_factory=dict)
+
+    def advance(self, count: int) -> None:
+        """Count the files of one image as written (as many as the plan found, whatever was there).
+
+        Args:
+            count: the files the plan found for the image.
+        """
+        self.done += count
+        self.progress(self.done, self.total)
 
 
 def project_summary(scrubber: Scrubber, project_dir: Path) -> JsonObject:
@@ -200,11 +230,13 @@ class ArchiveWriter:
         self.counter.see(planned.relative, data)
         self.put(name, data)
 
-    def project_files(self, plan: Plan, progress: Progress, cancelled: Cancelled, total: int) -> bool:
-        """Write the files of the project folder.
+    def project_files(
+        self, files: list[Planned], progress: Progress, cancelled: Cancelled, total: int
+    ) -> bool:
+        """Write the files of the whole project (every file of the folder but those of one image).
 
         Args:
-            plan: the files sorted for the archive.
+            files: the files, in the order of the plan.
             progress: called after each file.
             cancelled: checked before each file.
             total: the files of the whole export, for the progress.
@@ -212,11 +244,46 @@ class ArchiveWriter:
         Returns:
             False when the export was cancelled.
         """
-        for done, planned in enumerate(plan.files, start=1):
+        for done, planned in enumerate(files, start=1):
             if cancelled():
                 return False
             self.project_file(planned)
             progress(done, total)
+        return True
+
+    def image_files(
+        self, projects: Projects, project_id: str, images: ImagePlan, cancelled: Cancelled
+    ) -> bool:
+        """Write the label files and masks of the images, under short holds of the lock of the project.
+
+        Each image is read as it is at that moment, its label with the masks it names; between two holds the
+        app answers the requests that wait for the project.
+
+        Args:
+            projects: the projects of the workspace.
+            project_id: the project.
+            images: the images with files, and the progress.
+            cancelled: checked before each image.
+
+        Returns:
+            False when the export was cancelled.
+        """
+        project_dir = projects.path_of(project_id)
+        pending = list(images.counts.items())
+        position = 0
+        while position < len(pending):
+            with projects.lock(project_id):
+                ends = time.monotonic() + HOLD_SECONDS
+                while position < len(pending):  # one image at least per hold
+                    if cancelled():
+                        return False
+                    image_id, count = pending[position]
+                    position += 1
+                    for planned in image_files(project_dir, image_id):
+                        self.project_file(planned)
+                    images.advance(count)
+                    if time.monotonic() >= ends:
+                        break
         return True
 
     def store_files(
@@ -287,7 +354,7 @@ def fill(
     progress: Progress,
     cancelled: Cancelled,
 ) -> bool:
-    """Write the project files under the lock of the project, then the images.
+    """Write the files of the whole project under the lock of the project, then the images.
 
     Args:
         writer: the writer of the open archive.
@@ -309,8 +376,16 @@ def fill(
             files, missing = store_files(read_records(project_dir), projects.workspace.root)
             writer.manifest.skip(IMAGE_MISSING, missing)
         total = len(plan.files) + len(files)
-        if not writer.project_files(plan, progress, cancelled, total):
+        shared = [planned for planned in plan.files if image_of(planned.relative) is None]
+        if not writer.project_files(shared, progress, cancelled, total):
             return False
+    images = ImagePlan(progress, total, len(shared))
+    for planned in plan.files:
+        image_id = image_of(planned.relative)
+        if image_id is not None:
+            images.counts[image_id] = images.counts.get(image_id, 0) + 1
+    if not writer.image_files(projects, project_id, images, cancelled):
+        return False
     return writer.store_files(files, progress, cancelled, total)
 
 
