@@ -21,11 +21,13 @@ const REBUILD = "rebuild";
 const DELETE = "delete";
 const ENV_JOBS = ["ml_env_rebuild", "ml_env_delete", "ml_env_create"];
 const ACTIVE = ["queued", "running"];
-/** The help of the installed components by the kind of environment: why the rows can or cannot be removed. */
+/**
+ * The help of the installed components: a managed environment invites to remove what is not used; for the other
+ * kinds the note of the environment already says why nothing can be removed here.
+ */
 const HELP_KEYS = {
   managed: "ui.components.help",
-  server: "ui.components.help_server",
-  external: "ui.components.help_fixed",
+  fixed: "ui.components.help_fixed",
 };
 
 /** The heading of each functionality in the details of a component. */
@@ -320,7 +322,7 @@ function componentsBlock(env, catalogue, { reload, signal }) {
     "div",
     { class: "storage-block", "data-storage-block": "components" },
     el("div", { class: "storage-head" }, el("h3", { text: t("ui.components.title") })),
-    el("p", { class: "muted", text: t(HELP_KEYS[env.kind] ?? HELP_KEYS.external) }),
+    el("p", { class: "muted", text: t(env.kind === "managed" ? HELP_KEYS.managed : HELP_KEYS.fixed) }),
     items.length === 0 ? empty : el("div", {}, many ? search : null, list, none),
   );
 }
