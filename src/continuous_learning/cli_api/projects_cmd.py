@@ -39,6 +39,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         help="annotation type: classification, detection, segmentation or anomaly (repeat for several;"
         " default: classification)",
     )
+    create.add_argument(
+        "--multi-label",
+        action="store_true",
+        help="let an image have several classes (the classification type only)",
+    )
 
 
 def list_projects(transport: Transport, args: argparse.Namespace) -> object:
@@ -59,7 +64,7 @@ def create_project(transport: Transport, args: argparse.Namespace) -> object:
 
     Args:
         transport: the connection to the API.
-        args: the parsed options (``name``, ``description``, ``types``).
+        args: the parsed options (``name``, ``description``, ``types``, ``multi_label``).
 
     Returns:
         The answer of ``POST /api/projects``: the new project.
@@ -67,6 +72,8 @@ def create_project(transport: Transport, args: argparse.Namespace) -> object:
     body: dict[str, object] = {"name": args.name, "description": args.description}
     if args.types:
         body["types"] = args.types
+    if args.multi_label:
+        body["multi_label"] = True
     return transport.call("POST", "/api/projects", body)
 
 
