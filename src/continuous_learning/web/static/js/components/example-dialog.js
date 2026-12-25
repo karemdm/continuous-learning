@@ -29,10 +29,11 @@ function localizedText(texts) {
  * Draw an external link that opens in another tab.
  * @param {string} href - the address.
  * @param {string} text - what to write.
+ * @param {string} [label] - the accessible name, when the text alone repeats on the page.
  * @returns {HTMLElement} the `<a>`.
  */
-function link(href, text) {
-  return el("a", { href, target: "_blank", rel: "noopener noreferrer", text });
+function link(href, text, label) {
+  return el("a", { href, target: "_blank", rel: "noopener noreferrer", "aria-label": label, text });
 }
 
 /**
@@ -200,15 +201,18 @@ async function start(example, onCreated) {
  * @returns {HTMLElement} the `<section>`.
  */
 function exampleCard(example, choose) {
+  const name = localizedText(example.name);
+  const source = t("ui.example.source");
+  const action = t(example.ready ? "ui.example.create" : "ui.example.download");
   return el(
     "section",
     { class: "example-card", "data-example": example.id },
-    el("h3", { text: localizedText(example.name) }),
+    el("h3", { text: name }),
     el("p", { text: localizedText(example.description) }),
     el("p", { class: "muted", text: t("ui.example.facts", { images: example.images, names: formatList(example.classes) }) }),
-    el("p", { class: "muted" }, t("ui.example.author", { author: example.author }), " ", link(example.source, t("ui.example.source"))),
+    el("p", { class: "muted" }, t("ui.example.author", { author: example.author }), " ", link(example.source, source, t("ui.example.named", { text: source, name }))),
     el("p", { class: "muted" }, link(example.licence_url, t("ui.example.licence", { licence: example.licence }))),
-    el("button", { type: "button", class: "btn btn-primary", "data-example-start": example.id, text: t(example.ready ? "ui.example.create" : "ui.example.download"), onclick: () => choose(example) }),
+    el("button", { type: "button", class: "btn btn-primary", "data-example-start": example.id, "aria-label": t("ui.example.named", { text: action, name }), text: action, onclick: () => choose(example) }),
   );
 }
 
