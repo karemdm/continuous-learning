@@ -257,14 +257,19 @@ function differenceWords(estimate) {
 }
 
 /**
- * Say how many near-duplicate groups the comparison drew from, or that each image is its own group when the groups
- * of the project were never computed (a count of groups would then read as if groups had been found).
- * @param {Object} result - the comparison.
+ * Say how many near-duplicate groups the comparison drew from; that each image is its own group when the groups of the
+ * project were never computed, or when none of the images compared has a near duplicate (in both cases a count of
+ * groups would read as if groups had been found).
+ * @param {Object} result - the comparison (`n` is a number, or `{images}` for boxes and masks).
  * @returns {string} the note.
  */
 function groupsNote(result) {
   if (result.groups_computed === false) {
     return t("ui.models.compare.groups_each_image");
+  }
+  const images = typeof result.n === "number" ? result.n : result.n?.images;
+  if (result.groups === images) {
+    return t("ui.models.compare.groups_all_alone");
   }
   return t("ui.models.compare.groups", { groups: formatNumber(result.groups) });
 }

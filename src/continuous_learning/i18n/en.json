@@ -2125,6 +2125,7 @@
   "ui.models.compare.similar.other": "{shown} images kept to measure were left out of both versions: each is nearly the same as an example one of them learned from.",
   "ui.models.compare.groups": "{groups} {groups:group|groups} of near-duplicates",
   "ui.models.compare.groups_each_image": "each image is its own group (near-duplicate groups not computed)",
+  "ui.models.compare.groups_all_alone": "no near-duplicates: each image is its own group",
   "ui.models.compare.never": "The verdict never makes a version current: only you do that.",
   "ui.models.compare.classes": "Images kept to measure per class in this comparison",
   "ui.models.compare.class": "Class",
