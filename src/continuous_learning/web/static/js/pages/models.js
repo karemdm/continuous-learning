@@ -209,10 +209,10 @@ function mountModels(root, project, data, signal, restart) {
     tabs.select("versions");
   }
   opening = false;
+  // the Versions tab read what it shows when it was built and does not use the feed: only the two other tabs repaint
   feed.refresh().then(() => {
     train.repaint();
     runs.repaint();
-    versions.repaint();
     if (deepRun) {
       runs.open(deepRun);
     } else if (deepVersion > 0) {

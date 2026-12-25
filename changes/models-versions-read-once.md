@@ -1,0 +1,1 @@
+- Opening Models reads the review rounds, notes, weights and "Don't know" report of the Versions tab once instead of twice.
