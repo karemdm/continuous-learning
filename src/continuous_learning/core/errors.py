@@ -348,6 +348,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "type_not_available",
         "type_unknown",
         "type_not_found",
+        "type_choice_needed",
         "type_exists",
         "type_required",
         "type_last",

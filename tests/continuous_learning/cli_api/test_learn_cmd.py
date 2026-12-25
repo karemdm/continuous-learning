@@ -1,8 +1,9 @@
 import pytest
 
 from continuous_learning.cli import build_parser
-from continuous_learning.cli_api.learn_cmd import start_learn
+from continuous_learning.cli_api.learn_cmd import start_learn, start_measure
 from continuous_learning.core.errors_ml import FamilyNotOfType, FamilyNotTrainable
+from continuous_learning.core.errors_projects import TypeChoiceNeeded
 
 FAMILIES = {
     "classification": [
@@ -114,3 +115,32 @@ def test_epochs_go_to_a_training_and_a_round_that_does_not_train_refuses_them():
     for bad in ("0", "x", "-1"):
         with pytest.raises(SystemExit):
             build_parser().parse_args(["learn", "--project", "p0001", "--epochs", bad])
+
+
+class ProjectTransport:
+    def __init__(self, types):
+        self.types = types
+        self.posted = []
+
+    def call(self, method, path, body=None):
+        if method == "GET":
+            return {"id": "p0001", "types": self.types}
+        self.posted.append(path)
+        return {"id": "j1", "state": "queued"}
+
+
+def measured_path(types, *options):
+    args = build_parser().parse_args(["measure", "--project", "p0001", "--model", "2", "--no-wait", *options])
+    transport = ProjectTransport(types)
+    start_measure(transport, args)
+    return transport.posted[0].split("/")[5]
+
+
+def test_measure_works_on_the_one_type_of_boxes_or_shapes_of_the_project():
+    # a classification project was told it has no detection type
+    assert measured_path(["classification", "segmentation"]) == "segmentation"
+    assert measured_path(["classification"]) == "classification"  # the API says measure does not apply to it
+    assert measured_path(["detection", "segmentation"], "--type", "detection") == "detection"
+    with pytest.raises(TypeChoiceNeeded) as raised:
+        measured_path(["detection", "segmentation"])
+    assert raised.value.params == {"available": "detection, segmentation"}

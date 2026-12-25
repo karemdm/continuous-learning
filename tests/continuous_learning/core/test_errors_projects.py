@@ -16,6 +16,7 @@ def test_specific_errors_use_registered_codes():
         errors_projects.InvalidPort("0"),
         errors_projects.InvalidLanguage("fr"),
         errors_projects.InvalidWorkspace(""),
+        errors_projects.TypeChoiceNeeded("detection, segmentation"),
     ]
     assert {error.code for error in raised} <= errors.ERROR_CODES
     assert raised[1].params == {"path": str(path), "found": 3, "supported": 2}

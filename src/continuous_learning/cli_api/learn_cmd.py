@@ -12,6 +12,7 @@ from continuous_learning.cli_api.runner import (
 )
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.errors_ml import FamilyNotOfType, FamilyNotTrainable
+from continuous_learning.core.errors_projects import TypeChoiceNeeded
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.ml.catalog.families import TEST_PREFIX
 
@@ -21,7 +22,6 @@ FAMILY_HELP = (
     "an anomaly family; detection, segmentation: a family of boxes or of shapes (GET /api/families lists "
     "them)"
 )
-MEASURE_TYPE = "detection"  # a learn round of classification measures itself; this is for boxes and shapes
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -69,8 +69,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     measure.add_argument("--model", type=int, required=True, metavar="N", help="the version number")
     measure.add_argument(
         "--type",
-        default=MEASURE_TYPE,
-        help=f"detection or segmentation (default: {MEASURE_TYPE}); classification measures itself in learn",
+        default=None,
+        help="detection or segmentation (default: the one of them the project has); classification measures "
+        "itself in learn",
     )
     add_device_option(measure)
     for sub in (learn, measure):
@@ -176,6 +177,28 @@ def start_learn(transport: Transport, args: argparse.Namespace) -> object:
     return job if args.no_wait else wait_for_job(transport, job)
 
 
+def measure_type(transport: Transport, project_id: str) -> str:
+    """Choose the annotation type ``measure`` works on when ``--type`` was not given.
+
+    Args:
+        transport: the connection to the API.
+        project_id: the project.
+
+    Returns:
+        The one type of boxes or shapes of the project; with none, its first type (the API then says that
+        measuring does not apply to it, naming it).
+
+    Raises:
+        TypeChoiceNeeded: if the project has several types of boxes or shapes.
+    """
+    project = transport.call("GET", f"/api/projects/{project_id}")
+    types = [str(item) for item in project.get("types", [])] if isinstance(project, dict) else []
+    measured = [item for item in types if item in OBJECT_TYPES]
+    if len(measured) > 1:
+        raise TypeChoiceNeeded(", ".join(measured))
+    return measured[0] if measured else types[0]
+
+
 def start_measure(transport: Transport, args: argparse.Namespace) -> object:
     """Queue the measure of a version and follow the job.
 
@@ -187,7 +210,8 @@ def start_measure(transport: Transport, args: argparse.Namespace) -> object:
         The job when it ended, or as queued with ``--no-wait``.
     """
     body: dict[str, object] = {"device": args.device} if args.device else {}
-    path = f"/api/projects/{args.project}/types/{args.type}/models/{args.model}/measure"
+    kind = args.type or measure_type(transport, args.project)
+    path = f"/api/projects/{args.project}/types/{kind}/models/{args.model}/measure"
     job = transport.call("POST", path, body)
     return job if args.no_wait else wait_for_job(transport, job)
 
