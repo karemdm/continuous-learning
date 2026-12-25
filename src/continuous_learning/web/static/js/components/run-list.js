@@ -237,7 +237,7 @@ function factRows(run, card, family) {
  */
 function cardHead(s, run) {
   const { ctx } = s;
-  const heading = el("h3", { tabindex: "-1", class: "run-card-title", text: runName(run) });
+  const heading = el("h2", { tabindex: "-1", class: "run-card-title", text: runName(run) });
   const open = run.model && run.model_exists !== false && ctx.hasVersion(run.model) ? el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => ctx.openVersion(run.model) }, el("span", { text: t("ui.models.run.open_version", { model: run.model }) })) : null;
   const stopping = run.cancel_requested === true;
   const words = run.state === "queued" ? "ui.models.run.remove_queue" : stopping ? "ui.models.run.stopping" : "ui.models.run.cancel";
@@ -269,7 +269,7 @@ function drawCard(s, run) {
   const suggested = run.suggested;
   const levels = suggested ? el("p", { class: "muted", text: suggestionsLine(suggested) }) : null;
   const facts = el("dl", { class: "facts" }, ...factRows(run, card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
-  const perClass = card?.support?.per_class ? el("div", { class: "side-block" }, el("h4", { class: "side-label", text: t("ui.models.runs.per_class") }), examplesList(ctx.project.classes, card.support.per_class)) : null;
+  const perClass = card?.support?.per_class ? el("div", { class: "side-block" }, el("h3", { class: "side-label", text: t("ui.models.runs.per_class") }), examplesList(ctx.project.classes, card.support.per_class)) : null;
   const chart = (run.history?.length ?? 0) > 0 ? drawCurves(run, bestEpoch(run.history, metricOf(run.history, run.type).key), s.view) : null;
   const params = paramRows(run, family);
   const used = run.kind === "finetune" && params.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...params.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;

@@ -86,7 +86,7 @@
 }
 .train-side h2 { font-size: var(--text-lg); }
 .train-side .field > .segmented { align-self: flex-start; }  /* the device control is as wide as its choices */
-.side-label { font-size: var(--text-base); color: var(--text-2); }
+.side-label { margin-block: 1.33em; font-size: var(--text-base); color: var(--text-2); }  /* the margin of the browser for a heading of this size, kept now that it is an h3 */
 .side-count { margin: 0 0 var(--space-2); font-weight: var(--weight-medium); }
 .side-note { font-size: var(--text-sm); }
 /* the footer of the Learn card: a 1 px rule, then the main action over the width of the column with the reason it may be
@@ -111,7 +111,7 @@
 .run-card > .side-label { margin: var(--space-2) 0 0; }  /* the grid gap spaces it: the heading margin of the browser would add about 35 px */
 .run-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .run-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-inline-size: 0; }
-.run-title h3 { font-size: var(--text-lg); overflow-wrap: anywhere; }
+.run-title h2 { font-size: var(--text-lg); overflow-wrap: anywhere; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-3); }
 .metric { display: grid; gap: var(--space-0_5); align-content: start; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); min-inline-size: 0; }
 .metric-label { color: var(--text-2); font-size: var(--text-sm); font-weight: var(--weight-medium); }

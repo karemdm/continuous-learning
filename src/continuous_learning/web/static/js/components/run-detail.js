@@ -288,7 +288,7 @@ export function boxRunLine(card, name) {
  */
 function drawBoxRun(run, { family, onOpenModel = null, hasModel = () => true, card = null, dataHref = null }) {
   const name = runTitle(run, family);
-  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state)));
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h2", { text: name }), stateBadge(run.state)));
   const steps = el("ol", { class: "box-steps", "aria-label": t("ui.models.boxrun.steps") }, ...boxSteps(run).map((item) => el("li", { class: `box-step box-step-${item.state}`, "aria-current": item.state === "current" ? "step" : null }, icon(STEP_MARK[item.state]), el("span", { text: t(`ui.models.boxrun.step.${run.type === SEGMENTATION && item.step === "finding" ? "finding_masks" : item.step}`) }), item.state === "current" || item.state === "stopped" ? el("span", { class: "sr-only", text: t(`ui.models.boxrun.state.${item.state}`) }) : null)));
   const progress = boxProgress(run);
   const counted = progress ? el("p", { class: "muted box-run-progress", role: "status", text: progress }) : null;
@@ -330,7 +330,7 @@ export function drawRunDetail(run, options) {
   const bestRow = history.find((row) => row.epoch === best);
   const name = runTitle(run, family);
   const status = run.state === "running" ? (history.length === 0 ? t("ui.models.run.preparing") : left === null ? t("ui.models.run.finishing") : t("ui.models.run.left", { time: formatDuration(left) })) : "";
-  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h3", { text: name }), stateBadge(run.state), status ? el("span", { class: "muted", text: status }) : null));
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h2", { text: name }), stateBadge(run.state), status ? el("span", { class: "muted", text: status }) : null));
   const split = run.split ?? {};
   const tiles = el("div", { class: "metrics" }, tile(t("ui.models.run.epoch"), total > 0 ? t("ui.models.run.epoch_of", { done: history.length, total }) : String(history.length), epochNote(run, total)), tile(t("ui.models.chart.loss"), last ? formatDecimal(last.loss, 3) : "–"), tile(t(metric.best), bestRow ? formatDecimal(bestRow[metric.key], 3) : "–", bestRow ? t("ui.models.run.at_epoch", { epoch: best }) : ""), tile(t("ui.models.run.examples"), split.train !== undefined ? String(split.train + split.validation) : "–", split.train !== undefined ? t("ui.models.run.split", { train: split.train, validation: split.validation }) : ""));
   const rows = paramRows(run, family);
