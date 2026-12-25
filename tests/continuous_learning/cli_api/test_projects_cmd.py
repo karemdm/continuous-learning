@@ -43,6 +43,13 @@ def test_json_output_is_the_answer_of_the_api(capsys):
     assert listing["damaged"] == []
 
 
+def test_several_classes_per_image_is_chosen_at_creation(capsys):
+    assert main(["projects", "create", "Scenes", "--multi-label", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["multi_label"] is True
+    assert main(["projects", "create", "Boxes", "--type", "detection", "--multi-label", "--json"]) == 1
+    assert json.loads(capsys.readouterr().err)["error"]["code"] == "type_not_found"
+
+
 def test_a_refusal_of_the_api_exits_with_1_and_names_the_error(capsys):
     assert main(["projects", "create", "Demo", "--type", "nope", "--json"]) == 1
     captured = capsys.readouterr()
