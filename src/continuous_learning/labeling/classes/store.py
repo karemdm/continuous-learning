@@ -1,6 +1,7 @@
 """Where the labels are kept: the label file of an image, its index and the checks every write makes."""
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -31,12 +32,20 @@ from continuous_learning.labeling.classes.records import (
 from continuous_learning.labeling.classes.review import (
     is_pending,
 )
-from continuous_learning.labeling.classes.summaries import is_image_id
-from continuous_learning.labeling.shapes.mask_files import prune, remove_image
+from continuous_learning.labeling.classes.summaries import BulkFailure, BulkReport, is_image_id
+from continuous_learning.labeling.shapes.mask_files import MASKS_FOLDER, prune, remove_image
 from continuous_learning.projects.data_changes import index_name
 from continuous_learning.projects.image_records import ImageRecord
-from continuous_learning.projects.project_models import CLASSIFICATION, KNOWN_TYPES, require_type
+from continuous_learning.projects.project_models import CLASSIFICATION, KNOWN_TYPES, Project, require_type
 from continuous_learning.projects.projects import Projects
+
+# A bulk change holds the lock of the project for this many images at a time, so other writes get a turn.
+BULK_CHUNK = 250
+# The label files of a bulk change read and written at once (the time goes into opening files, not the CPU).
+BULK_THREADS = 8
+
+# The change a bulk write makes to one image: the new label (None for none) and a count for the report.
+BulkChange = Callable[[Project, ImageRecord, LabelRecord], tuple[LabelRecord | None, int]]
 
 
 class StoredImages(Protocol):
@@ -359,21 +368,190 @@ class LabelStore:
             DiskFull: if the disk has no space left.
         """
         self._index(project_id, annotation_type)
+        self._written(project_id, stored, annotation_type, self._write_file(project_id, stored))
+
+    def _write_file(self, project_id: str, stored: LabelFile) -> Stamp:
+        """Write a label file and remove the mask files neither it nor its backup point at (no index change).
+
+        Args:
+            project_id: the project id.
+            stored: the label file.
+
+        Returns:
+            The stamp of the file as written.
+
+        Raises:
+            WriteFailed: if the file stays locked by another program.
+            DiskFull: if the disk has no space left.
+        """
+        project_dir = self.projects.path_of(project_id)
         path = self.path_of(project_id, stored.image_id)
-        kept = self._previous_masks(path, stored.image_id)
+        masked = (project_dir / MASKS_FOLDER / stored.image_id).is_dir()
+        kept = self._previous_masks(path, stored.image_id) if masked else set()
         write_json(path, stored.to_json(), backup=True)
         stamp = file_stamp(path.stat())
+        if masked:
+            prune(project_dir, stored.image_id, file_masks(stored) | kept)
+        return stamp
+
+    def _written(self, project_id: str, stored: LabelFile, annotation_type: str, stamp: Stamp) -> None:
+        """Update the labels kept in memory and the loaded indexes after a label file was written.
+
+        Args:
+            project_id: the project id.
+            stored: the label file as written.
+            annotation_type: the annotation type whose label changed (its label is kept in memory).
+            stamp: its stamp after the write.
+        """
         self._forget_images(project_id, {stored.image_id})
         self._stamped.put_written(
             (project_id, annotation_type, stored.image_id), stamp, stored.record(annotation_type)
         )
-        prune(self.projects.path_of(project_id), stored.image_id, file_masks(stored) | kept)
         for (owner, other_type), index in list(self._indexes.items()):
             if owner != project_id:
                 continue
             index.put(stored.record(other_type).entry(), stamp)
             if index.save_due():
                 save_cache(index, self._cache_path(project_id, other_type))
+
+    def _bulk(
+        self,
+        project_id: str,
+        annotation_type: str,
+        image_ids: Sequence[str],
+        change: BulkChange,
+        *,
+        unchanged_updated: bool = True,
+    ) -> BulkReport:
+        """Apply a change to a selection of images, a batch at a time under the lock of the project.
+
+        Each batch reads the project, its images and the label files once, then writes the files that change
+        side by side; each file is still replaced atomically on its own, as a single write does. An image that
+        cannot be changed or written does not stop the others.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            image_ids: the images; repeated ids count once.
+            change: gives the new label of an image (None to leave it) and a count; an ``AppError`` it raises
+                is the reason that image failed.
+            unchanged_updated: True to report an image the change leaves as it is among the updated ones.
+
+        Returns:
+            The ids updated and the ones that failed with the reason, in the order asked, and the sum of the
+            counts of the images updated.
+
+        Raises:
+            ProjectNotFound: if the project was deleted meanwhile.
+            OSError: for a failure of the disk other than a locked file or a full disk.
+        """
+        unique = list(dict.fromkeys(image_ids))
+        outcomes: dict[str, tuple[bool, int] | AppError] = {}
+        with ThreadPoolExecutor(BULK_THREADS) as pool:
+            for start in range(0, len(unique), BULK_CHUNK):
+                batch = unique[start : start + BULK_CHUNK]
+                with self.projects.lock(project_id):
+                    outcomes.update(self._bulk_batch(project_id, annotation_type, batch, change, pool))
+        updated: list[str] = []
+        failed: list[BulkFailure] = []
+        total = 0
+        for image_id in unique:
+            outcome = outcomes[image_id]
+            if isinstance(outcome, AppError):
+                failed.append(BulkFailure(image_id, outcome.code, outcome.public_params))
+            elif outcome[0] or unchanged_updated:
+                updated.append(image_id)
+                total += outcome[1]
+        return BulkReport(tuple(updated), tuple(failed), total)
+
+    def _bulk_batch(
+        self,
+        project_id: str,
+        annotation_type: str,
+        image_ids: Sequence[str],
+        change: BulkChange,
+        pool: ThreadPoolExecutor,
+    ) -> dict[str, tuple[bool, int] | AppError]:
+        """Change one batch of a selection (the caller holds the lock of the project).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            image_ids: the images of the batch, each once.
+            change: as ``_bulk``.
+            pool: the threads that read and write the label files.
+
+        Returns:
+            For each image, whether it was written and its count, or the error it failed with.
+
+        Raises:
+            ProjectNotFound: if the project was deleted meanwhile.
+            OSError: for a failure of the disk other than a locked file or a full disk.
+        """
+        project = self.projects.get(project_id)
+        known = self.images.load(project_id)
+        outcomes: dict[str, tuple[bool, int] | AppError] = {
+            image_id: ImageNotFound(image_id) for image_id in image_ids if image_id not in known
+        }
+        present = [image_id for image_id in image_ids if image_id in known]
+        writes: list[LabelFile] = []
+        read = pool.map(partial(self._read_or_error, project_id), present)
+        for image_id, stored in zip(present, read, strict=True):
+            if isinstance(stored, AppError):
+                outcomes[image_id] = stored
+                continue
+            try:
+                changed, count = change(project, known[image_id], stored.record(annotation_type))
+            except AppError as error:
+                outcomes[image_id] = error
+                continue
+            outcomes[image_id] = (changed is not None, count)
+            if changed is not None:
+                writes.append(stored.with_record(changed))
+        if writes:
+            self._index(project_id, annotation_type)
+        problem: OSError | None = None
+        stamps = pool.map(partial(self._write_or_error, project_id), writes)
+        for stored, written in zip(writes, stamps, strict=True):
+            if isinstance(written, AppError):
+                outcomes[stored.image_id] = written
+            elif isinstance(written, OSError):
+                problem = problem or written
+            else:
+                self._written(project_id, stored, annotation_type, written)
+        if problem is not None:
+            raise problem
+        return outcomes
+
+    def _read_or_error(self, project_id: str, image_id: str) -> LabelFile | AppError:
+        """Read a label file for a bulk change, giving the error instead of raising it.
+
+        Args:
+            project_id: the project id.
+            image_id: the image id.
+
+        Returns:
+            The label file, or why it cannot be read.
+        """
+        try:
+            return self._read(project_id, image_id)
+        except AppError as error:
+            return error
+
+    def _write_or_error(self, project_id: str, stored: LabelFile) -> Stamp | AppError | OSError:
+        """Write a label file for a bulk change, giving the error instead of raising it.
+
+        Args:
+            project_id: the project id.
+            stored: the label file.
+
+        Returns:
+            The stamp of the file as written, or why it was not written.
+        """
+        try:
+            return self._write_file(project_id, stored)
+        except (AppError, OSError) as error:
+            return error
 
     @staticmethod
     def _previous_masks(path: Path, image_id: str) -> set[str]:

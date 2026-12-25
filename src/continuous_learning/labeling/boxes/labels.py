@@ -28,10 +28,11 @@ from continuous_learning.labeling.classes.constants import (
     SET,
 )
 from continuous_learning.labeling.classes.filters import clean_source, ensure_box_type
-from continuous_learning.labeling.classes.records import LabelFile, LabelRecord, ReferenceLabel, stamp_of
+from continuous_learning.labeling.classes.records import LabelRecord, ReferenceLabel, stamp_of
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.classes.summaries import ImportedBoxes
 from continuous_learning.projects.classes import find
+from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import DETECTION, require_type
 
 
@@ -331,27 +332,23 @@ class BoxLabels(LabelStore):
                 lines.append(line)
         return lines
 
-    def _promote_boxes(
-        self, project_id: str, stored: LabelFile, current: LabelRecord, annotation_type: str
-    ) -> LabelRecord:
-        """Move the reference boxes of an image into its label (the caller holds the lock of the project).
+    @staticmethod
+    def _promoted_boxes(record: ImageRecord, current: LabelRecord) -> LabelRecord:
+        """Give the label of an image once its reference boxes move into it.
 
         Args:
-            project_id: the project id.
-            stored: the label file of the image.
-            current: the label of the annotation type.
-            annotation_type: the annotation type (boxes).
+            record: the image.
+            current: the label of the annotation type (boxes).
 
         Returns:
-            The label as written.
+            The new label, with the next revision.
 
         Raises:
             NoReference: if the image has no reference, or a person already labelled it.
         """
         reference = current.reference
         if reference is None or current.state == LABELED:
-            raise NoReference(stored.image_id)
-        record = self.images.load(project_id)[stored.image_id]
+            raise NoReference(current.image_id)
         stamp = utc_now()
         incoming = [
             BoxInput(None, str(item["class"]), item["bbox"], HUMAN, IMPORT, flags_of(item))
@@ -366,5 +363,4 @@ class BoxLabels(LabelStore):
             updated=stamp_of(HUMAN, stamp, IMPORT),
             reference=None,
         )
-        self._store(project_id, stored.with_record(changed), annotation_type)
         return changed
