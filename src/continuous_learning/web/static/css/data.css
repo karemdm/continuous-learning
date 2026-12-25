@@ -548,6 +548,7 @@
 .notes-chip { gap: 2px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .notes-chip .icon { flex: none; inline-size: var(--icon-xs); block-size: var(--icon-xs); }
 .job-note { padding-inline-start: var(--space-8) !important; }
+.tasks-table .cell-progress { white-space: normal; }  /* it wraps when the frame is narrow, so no sideways scroll hides the actions */
 .tasks-table .cell-progress .mini-bar { inline-size: 7rem; }
 .tasks-table .progress-text { min-inline-size: 7rem; margin-inline-start: var(--space-2); text-align: start; }
 .progress-kept { display: block; font-size: var(--text-sm); color: var(--muted); }

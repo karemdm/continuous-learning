@@ -36,6 +36,11 @@ def test_the_tasks_table_of_a_phone_has_no_sideways_scroll():
     assert "@media (max-width: 600px) {\n  .tasks-table, .tasks-table tbody { display: block; }" in css
 
 
+def test_the_progress_of_a_task_wraps_so_the_table_fits_a_narrow_frame():
+    css = read_static("css", "data.css")
+    assert ".tasks-table .cell-progress { white-space: normal; }" in css
+
+
 def test_the_name_of_a_task_keeps_its_width_and_wraps_even_a_name_with_no_space():
     css = read_static("css", "data.css")
     assert ".tasks-table .task-cell { display: table-cell; min-inline-size: min(12rem, 100%);" in css
