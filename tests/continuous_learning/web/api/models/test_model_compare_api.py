@@ -124,6 +124,7 @@ def test_a_version_that_is_not_current_can_be_deleted_and_its_number_is_never_us
     assert client.delete(f"{base}/models/2").status_code == 404
     assert client.get(f"{base}/models/compare?a=1&b=2").status_code == 404
     assert client.get(f"{base}/models/compare?a=1&b=3").status_code == 200
+    assert client.get(f"{base}/models/compare?a=3&b=3").json()["code"] == "invalid_request"  # not with itself
     # the newest version goes too, and the next learning still gets a new number
     assert client.delete(f"{base}/models/3").status_code == 200
     assert train(client, pid, params={"epochs": 1})["result"]["model"] == 4

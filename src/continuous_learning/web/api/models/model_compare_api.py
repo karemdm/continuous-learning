@@ -5,6 +5,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, Response, status
 from pydantic import BaseModel, ConfigDict
 
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.job import Job
 from continuous_learning.data.groups import load_groups
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
@@ -83,8 +84,10 @@ def compare(
         ``no_clear_difference``, ``worse`` or ``not_enough_data``), ``n`` and ``groups``
         (``ml/measure/compare.py``, ``ml/measure/compare_boxes.py``); 202 ``{job}`` while a comparison of
         boxes runs; 404 ``model_not_found``; 409 ``models_not_comparable`` (``different_labels`` when only one
-        of them is multi-label).
+        of them is multi-label); 422 ``invalid_request`` when ``b`` is ``a``.
     """
+    if a == b:
+        raise InvalidRequest("b")
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
     found = load_groups(project_dir)
