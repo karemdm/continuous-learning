@@ -107,7 +107,7 @@
   "error.archive_exists": "A file with this name already exists. An export never overwrites anything: choose another name or folder.",
   "error.archive_damaged": "The archive is damaged: a file is missing or does not match the manifest. Nothing was imported. Export the project again.",
   "error.archive_newer_format": "The archive was made by a newer version of Continuous Learning (format {found}; this version reads up to {supported}). Update the app to import it. Nothing was imported.",
-  "error.archive_invalid": "This file is not a project archive of Continuous Learning. Nothing was imported.",
+  "error.archive_invalid": "This file is not a project archive of Continuous Learning, or it is incomplete (a copy or a download that did not finish). Nothing was imported.",
   "error.archive_folder_not_found": "The folder chosen for the archive does not exist. Choose a folder that exists.",
   "error.export_output_format": "This format does not write the output you chose. For separate objects choose COCO, YOLO, CVAT or mask PNG; for the class of each pixel, mask PNG or mask PNG per class.",
   "error.split_shares": "The shares of train, validation and test must add up to 100, and train needs a share. You chose {train}, {val} and {test}.",

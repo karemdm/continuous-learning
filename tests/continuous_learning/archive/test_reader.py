@@ -1,6 +1,7 @@
 import hashlib
 import json
 import zipfile
+import zlib
 
 import pytest
 
@@ -135,3 +136,20 @@ def test_names_and_hashes():
     assert named_after_hash(f"images/masks/{digest[:16]}.png", digest)
     assert not named_after_hash("images/0000000000000000.png", digest)
     assert named_after_hash("project/a.json", digest)
+
+
+def test_a_file_that_cannot_be_inflated_is_damaged(tmp_path):
+    files = {**ok_files(), "project/labels/a.json": json.dumps({"label": "x" * 4000}).encode()}
+    path = tmp_path / "a.zip"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+        archive.writestr("manifest.json", manifest_of(files))
+        start = archive.getinfo("project/labels/a.json").header_offset + 30 + len("project/labels/a.json")
+    raw = bytearray(path.read_bytes())
+    raw[start + 2] ^= 0xFF
+    path.write_bytes(bytes(raw))
+    with pytest.raises(ArchiveDamaged) as raised:
+        verify(path, lambda *_: None, never)
+    assert raised.value.params == {"path": "project/labels/a.json"}
+    assert isinstance(raised.value.__cause__, zlib.error)

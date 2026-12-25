@@ -1,0 +1,1 @@
+- A project archive with a damaged file inside is refused as damaged instead of failing with an unknown error, and the refusal of an incomplete archive says it may be a copy that did not finish.

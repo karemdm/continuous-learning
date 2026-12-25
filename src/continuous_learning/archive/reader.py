@@ -11,14 +11,16 @@ An archive is refused when:
   backslash) (``archive_invalid``);
 - its ``format_version`` is newer than this version reads (``archive_newer_format``, with ``found`` and
   ``supported``);
-- a file listed is missing, a file is not listed, a hash or a size does not match, or an image or mask is not
-  named after the hash of its bytes (``archive_damaged``, with the name inside the archive).
+- a file listed is missing, a file is not listed or cannot be inflated, a hash or a size does not match, or
+  an image or mask is not named after the hash of its bytes (``archive_damaged``, with the name inside the
+  archive).
 """
 
 import hashlib
 import json
 import re
 import zipfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -285,7 +287,7 @@ def verify(path: Path, progress: Progress, cancelled: Cancelled) -> ArchiveManif
                 if archive.getinfo(entry.path).file_size != entry.size:  # refused before it is inflated
                     raise ArchiveDamaged(entry.path)
                 digest, size = hash_member(archive, entry.path)
-            except (KeyError, zipfile.BadZipFile, OSError) as error:
+            except (KeyError, zipfile.BadZipFile, OSError, zlib.error, EOFError) as error:
                 raise ArchiveDamaged(entry.path) from error
             if (digest, size) != (entry.sha256, entry.size) or not named_after_hash(entry.path, digest):
                 raise ArchiveDamaged(entry.path)
