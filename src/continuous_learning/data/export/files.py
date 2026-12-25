@@ -5,9 +5,8 @@ import errno
 import shutil
 import tempfile
 from collections.abc import Iterable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
-from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
@@ -167,7 +166,7 @@ def _copy_file(created: list[Path], source: Path, target: Path, upright: bool = 
             pixels match the annotations (which are in the orientation shown).
 
     Raises:
-        DamagedFile: if the source is missing from the store.
+        DamagedFile: if the source is missing from the store, or is a picture that cannot be opened or turned.
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write there (permissions).
         WriteFailed: if the target cannot be written.
@@ -198,7 +197,8 @@ def _copy_item(root: Path, item: ExportItem) -> tuple[list[Path], AppError | Non
 
     Returns:
         The files created and None; or, when the image cannot be copied, the files it left and the reason: an
-        image whose file is gone from the store (``DamagedFile``) leaves none, it is left out whole.
+        image whose file is gone or damaged in the store (``DamagedFile``) leaves none, it is left out whole.
+        Any other exception removes the files of the image before it goes up.
     """
     created: list[Path] = []
     try:
@@ -211,6 +211,10 @@ def _copy_item(root: Path, item: ExportItem) -> tuple[list[Path], AppError | Non
         return [], error
     except AppError as error:
         return created, error
+    except BaseException:
+        for path in created:
+            path.unlink(missing_ok=True)
+        raise
     return created, None
 
 
@@ -258,7 +262,7 @@ def write_csv(
 
 def _collect(
     batch: Sequence[ExportItem],
-    answers: Iterable[tuple[list[Path], AppError | None]],
+    answers: Iterable[Future[tuple[list[Path], AppError | None]]],
     written: Written,
     copied: list[ExportItem],
     failed: list[JsonObject],
@@ -267,7 +271,7 @@ def _collect(
 
     Args:
         batch: the images of the round.
-        answers: what ``_copy_item`` gave for each.
+        answers: the ``_copy_item`` of each; all are waited for, even after one failed.
         written: what the job has created; the files of the round are added.
         copied: the images copied; the ones of the round are added.
         failed: the images left out (name and code); the ones of the round are added.
@@ -276,12 +280,17 @@ def _collect(
         The masks copied.
 
     Raises:
-        AppError: the first failure that is not a file gone from the store, once every file of the round is
-            in ``written``.
+        Exception: the first failure that is not a file gone or damaged in the store (an ``AppError``, or
+            any exception a copy raised), once every file of the round is in ``written``.
     """
     masks = 0
-    problem: AppError | None = None
-    for item, (created, error) in zip(batch, answers, strict=True):
+    problem: Exception | None = None
+    for item, answer in zip(batch, answers, strict=True):
+        try:
+            created, error = answer.result()
+        except Exception as unexpected:  # its own files are gone already (``_copy_item``)
+            problem = problem or unexpected
+            continue
         written.files.extend(created)
         if isinstance(error, DamagedFile):
             failed.append({"name": item.record.name, "code": error.code, "params": error.public_params})
@@ -321,8 +330,8 @@ def copy_all(
 
     The images go in rounds of ``COPY_ROUND``: the folders of a round are made first, then its files are
     copied side by side; the cancel and the progress are checked between rounds. An image whose file is gone
-    from the store is left out whole and listed; any other failure stops the export once the round is done
-    (every file it created is in ``written``).
+    or damaged in the store is left out whole and listed; any other failure stops the export once the round
+    is done (every file it created is in ``written``).
 
     Args:
         plan: the plan.
@@ -357,7 +366,7 @@ def copy_all(
                 if folder not in made:
                     _make_folder(written, folder)
                     made.add(folder)
-            answers = pool.map(partial(_copy_item, written.root), batch)
+            answers = [pool.submit(_copy_item, written.root, item) for item in batch]
             masks += _collect(batch, answers, written, copied, failed)
             if len(failed) > lost:
                 made.difference_update(_drop_empty_folders(written, mark))

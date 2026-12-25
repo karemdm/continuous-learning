@@ -2,8 +2,11 @@
 
 import io
 
+import pytest
 from PIL import Image
 
+from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.data.export import upright as module
 from continuous_learning.data.export.upright import ORIENTATION_TAG, upright_bytes
 
 
@@ -36,11 +39,36 @@ def test_every_turn_and_mirror_gives_the_size_shown(tmp_path):
             assert written.getexif().get(ORIENTATION_TAG, 1) == 1
 
 
-def test_a_picture_already_upright_or_unreadable_is_copied_as_is(tmp_path):
+def test_a_picture_already_upright_is_copied_as_is(tmp_path):
     assert upright_bytes(turned_picture(tmp_path / "up.jpg", 1)) is None
     plain = tmp_path / "plain.jpg"
     Image.new("RGB", (8, 8)).save(plain)
     assert upright_bytes(plain) is None
+
+
+def test_a_damaged_tag_leaves_the_picture_as_is(tmp_path, monkeypatch):
+    def damaged(image):
+        raise SyntaxError("bad exif")
+
+    monkeypatch.setattr(Image.Image, "getexif", damaged)
+    assert upright_bytes(turned_picture(tmp_path / "a.jpg", 6)) is None
+
+
+def test_a_picture_that_cannot_be_opened_or_turned_is_damaged_whatever_pillow_raises(tmp_path, monkeypatch):
     broken = tmp_path / "broken.jpg"
     broken.write_bytes(b"not a picture")
-    assert upright_bytes(broken) is None
+    with pytest.raises(DamagedFile):
+        upright_bytes(broken)
+    turned = turned_picture(tmp_path / "a.jpg", 6)
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)  # 20000 pixels: over twice the limit
+    with pytest.raises(DamagedFile) as caught:
+        upright_bytes(turned)
+    assert isinstance(caught.value.__cause__, Image.DecompressionBombError)
+    monkeypatch.undo()
+
+    def truncated(image):
+        raise SyntaxError("broken scan")
+
+    monkeypatch.setattr(module.ImageOps, "exif_transpose", truncated)
+    with pytest.raises(DamagedFile):
+        upright_bytes(turned)
