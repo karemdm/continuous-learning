@@ -12,17 +12,18 @@ that this app exports is read back with no choice to make. When no usual name is
 columns are proposed (``CsvScan.guessed`` is then False, so the interface can say that the choice is worth a
 look) and the person picks the right ones.
 
-A path is relative to the folder of the CSV unless it is absolute (a Windows backslash in a relative path
-is read as ``/`` elsewhere). Rows whose file does not exist are not imported and are reported by name; rows
-with an empty file are skipped; a row with an empty class has no class (it is counted apart and not imported).
-Segmentation masks are not looked for in a CSV: every listed file is an image. The ``labels.csv`` of an
-export of this app gives an image kept to measure no class and its class in ``reference_class``: such a row
-takes that class and is listed in ``Scan.measure``, so it is imported as kept to measure, whatever the labels
-of the rest are for. Its ``tags`` column (the tags of an image joined by ``;``) gives the tags the import puts
-back on the images (``Scan.tags``); ``export_tags`` reads the same column for an export with class folders.
-In a project with several classes per image a class cell may hold several names joined by ``;`` (the image
-gets every one of them) or ``_none`` (``NONE_NAME``: the image is labelled with none of the classes), as the
-``labels.csv`` of such a project is written (``Scan.sets``).
+A path is relative to the folder of the CSV unless it is absolute (a Windows backslash in a relative path is
+read as ``/`` elsewhere). Rows whose file does not exist are not imported and are reported by name; rows with
+an empty file are skipped; a row with an empty class has no class (it is counted apart and not imported).
+Segmentation masks are not looked for in a CSV: every listed file is an image. The ``labels.csv`` of an export
+of this app gives an image kept to measure no class and its class in ``reference_class_name``
+(``reference_class`` in an older export): such a row takes that class and is listed in ``Scan.measure``, so it
+is imported as kept to measure, whatever the labels of the rest are for. Its ``tags`` column (the tags of an
+image joined by ``;``) gives the tags the import puts back on the images (``Scan.tags``); ``export_tags``
+reads the same column for an export with class folders. In a project with several classes per image a class
+cell may hold several names joined by ``;`` (the image gets every one of them) or ``_none`` (``NONE_NAME``:
+the image is labelled with none of the classes), as the ``labels.csv`` of such a project is written
+(``Scan.sets``).
 """
 
 import csv
@@ -30,6 +31,7 @@ import io
 import os
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -43,7 +45,7 @@ from continuous_learning.core.errors_data import (
     TooFewColumns,
 )
 from continuous_learning.core.system_folders import absolute_path
-from continuous_learning.data.export.plan import REFERENCE_COLUMN, TAGS_COLUMN, TAGS_SEPARATOR
+from continuous_learning.data.export.plan import REFERENCE_NAME_COLUMNS, TAGS_COLUMN, TAGS_SEPARATOR
 from continuous_learning.data.importing.classification.labeled_names import NONE_NAME, normalize_name
 from continuous_learning.data.importing.classification.labeled_plan import Scan
 from continuous_learning.labeling.classes.label_index import LIST_SEPARATOR
@@ -341,7 +343,7 @@ def scan_csv(
     if file_name is None or class_name is None:
         raise TooFewColumns(header.columns)
     file_at, class_at = _position(header, file_name), _position(header, class_name)
-    reference_at = header.columns.index(REFERENCE_COLUMN) if REFERENCE_COLUMN in header.columns else None
+    reference_at = _reference_at(header.columns)
     tags_at = header.columns.index(TAGS_COLUMN) if TAGS_COLUMN in header.columns else None
     candidates: list[Candidate] = []
     keys: list[str | None] = []
@@ -380,6 +382,18 @@ def scan_csv(
         raise TableNotReadable(str(path)) from error
     scan = Scan(candidates, keys, 0, missing, frozenset(measure), tags, sets)
     return CsvScan(scan, header, file_name, class_name, rows, found)
+
+
+def _reference_at(columns: Sequence[str]) -> int | None:
+    """Find the column of the name of the class kept to measure that an export of this app writes.
+
+    Args:
+        columns: the header.
+
+    Returns:
+        Its position, or None when the file has none.
+    """
+    return next((columns.index(name) for name in REFERENCE_NAME_COLUMNS if name in columns), None)
 
 
 def _cell(row: list[str], position: int | None) -> str:
@@ -472,7 +486,7 @@ def export_sets(
         if file_column not in header.columns or class_column not in header.columns:
             return {}
         file_at, class_at = header.columns.index(file_column), header.columns.index(class_column)
-        reference_at = header.columns.index(REFERENCE_COLUMN) if REFERENCE_COLUMN in header.columns else None
+        reference_at = _reference_at(header.columns)
         found: dict[str, tuple[str, ...]] = {}
         with read_text(path) as handle:
             reader = csv.reader(handle, delimiter=header.delimiter)

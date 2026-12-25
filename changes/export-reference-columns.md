@@ -1,0 +1,1 @@
+- Export: labels.csv gives the class kept to measure as reference_class_id and reference_class_name, like class_id and class_name; the import still reads the reference_class column of an older export.

@@ -1234,7 +1234,7 @@
   "ui.export.layout.folders_help": "images/<classe>/<arquivo>, com o nome original. Imagens sem classe vão para images/_unlabeled.",
   "ui.export.layout.csv_help": "Todas as imagens em images/ e a classe de cada uma em labels.csv.",
   "ui.export.masks": "Exportar também as máscaras de segmentação (pasta masks/ ao lado)",
-  "ui.export.never": "Sempre são gravados labels.csv (image_id, file, class_id, class_name, source e, quando uma imagem está reservada para medir, reference_class) e manifest.json. As imagens reservadas para medir não têm class_name; em pastas por classe ficam em images/_unlabeled, ou em reference/<classe> quando você as pede. Com Só as imagens rotuladas, ficam de fora se você não as pedir, e a exportação diz quantas. Nada é sobrescrito: uma pasta com arquivos é recusada.",
+  "ui.export.never": "Sempre são gravados labels.csv (image_id, file, class_id, class_name, source e, quando uma imagem está reservada para medir, reference_class_id e reference_class_name) e manifest.json. As imagens reservadas para medir não têm class_name; em pastas por classe ficam em images/_unlabeled, ou em reference/<classe> quando você as pede. Com Só as imagens rotuladas, ficam de fora se você não as pedir, e a exportação diz quantas. Nada é sobrescrito: uma pasta com arquivos é recusada.",
   "ui.export.never_plain": "Dois arquivos são sempre gravados junto das imagens: labels.csv, a lista das imagens com suas classes, e manifest.json, que descreve a exportação. Nada é sobrescrito: uma pasta com arquivos é recusada.",
   "ui.export.start": "Começar a exportar",
   "ui.export.card.queued": "Esperando a exportação começar…",
