@@ -187,6 +187,8 @@ def test_the_setting_that_clears_weights_after_learning_is_off_until_changed(cli
     assert client.put("/api/storage/settings", json={"other": 1}).status_code == 422
     assert client.put("/api/storage/settings", json={"job_max_minutes": 30}).json()["job_max_minutes"] == 30
     assert client.put("/api/storage/settings", json={"job_max_minutes": -1}).status_code == 422
+    for body in ({"job_max_minutes": True}, {"clear_weights_after_learning": 1}):
+        assert client.put("/api/storage/settings", json=body).status_code == 422
 
 
 def test_verify_answers_what_it_checked(client):

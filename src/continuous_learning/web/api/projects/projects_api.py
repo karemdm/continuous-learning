@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
 
 from continuous_learning import __version__
 from continuous_learning.core.errors import texts
@@ -116,7 +116,7 @@ class ProjectCreate(Strict):
     name: str
     description: str = ""
     types: list[str] | None = None
-    multi_label: bool = False
+    multi_label: StrictBool = False
     template: str | None = None
     classes_from: str | None = None
 
