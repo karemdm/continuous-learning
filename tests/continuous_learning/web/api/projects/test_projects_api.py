@@ -49,6 +49,12 @@ def test_a_project_with_several_classes_per_image_keeps_the_choice(client, setti
     assert client.get(f"/api/projects/{body.json()['id']}/types/classification").json()["multi_label"] is True
 
 
+def test_several_classes_per_image_needs_a_real_boolean(client):
+    for value in ("yes", 1):
+        body = client.post("/api/projects", json={"name": "Scenes", "multi_label": value})
+        assert (body.status_code, body.json()["code"]) == (422, "invalid_request")
+
+
 def test_list_returns_projects_in_order(client):
     create(client, "A")
     create(client, "B")
