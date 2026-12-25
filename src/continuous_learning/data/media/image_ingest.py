@@ -141,7 +141,7 @@ class ImageIngest(ImageStore):
         return Spooled(folder, candidates)
 
     def clear_uploads(self) -> None:
-        """Remove spooled uploads left by a run that stopped. Call it only when no import can be running."""
+        """Remove what a stopped run left in ``tmp`` (uploads, staged archives). Only when no import runs."""
         shutil.rmtree(self.projects.workspace.root / UPLOAD_FOLDER, ignore_errors=True)
 
     def _begin(self, project_id: str) -> None:
