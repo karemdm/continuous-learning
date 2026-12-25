@@ -87,9 +87,9 @@ function typeRow(item, images, { onChange, onMultiLabel }) {
     "tr",
     {},
     el("th", { scope: "row" }, el("span", { text: name }), item.id === CLASSIFICATION ? multiLabelCheck(item, onMultiLabel) : null),
-    el("td", { class: "num", text: formatNumber(item.classes.length) }),
-    el("td", { class: "num", text: labeledSummary(images, item.labeled, kept) }),
-    el("td", {}, progressBar(item.labeled, labelableImages(images, kept), name)),
+    el("td", { class: "num", "data-label": t("ui.projects.col.classes"), text: formatNumber(item.classes.length) }),
+    el("td", { class: "num", "data-label": t("ui.projects.col.labeled"), text: labeledSummary(images, item.labeled, kept) }),
+    el("td", { "data-label": t("ui.project.col.progress") }, progressBar(item.labeled, labelableImages(images, kept), name)),
     el(
       "td",
       { class: "col-actions" },
@@ -134,7 +134,7 @@ export function drawTypes(host, { project, images, catalogue, onAdd, onChange, o
       { class: "table-frame table-scroll" },
       el(
         "table",
-        { class: "table", "aria-label": t("ui.project.types.own") },
+        { class: "table types-table", "aria-label": t("ui.project.types.own") },
         tableHead([
           { text: t("ui.projects.col.type") },
           { text: t("ui.projects.col.classes"), num: true },

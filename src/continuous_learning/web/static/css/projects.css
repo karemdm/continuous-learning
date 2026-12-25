@@ -518,6 +518,18 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
   .type-offer { grid-template-columns: minmax(0, 1fr) auto; }
   .type-offer-hint { grid-column: 1 / -1; grid-row: 2; }
 }
+/* phone: a type is a card (the type and its action on line 1, then each value with its column title); no sideways scroll */
+@media (max-width: 767px) {
+  .table-frame:has(> .types-table) { overflow: visible; border: 0; background: transparent; }
+  .types-table, .types-table tbody { display: grid; gap: var(--space-2); }
+  .types-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .types-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: var(--space-1) var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); }
+  .types-table tbody tr > *, .types-table tbody td.num { padding: var(--space-1) 0; border-block-end: 0; text-align: start; white-space: normal; background: transparent; }
+  .types-table tbody th { grid-column: 1; grid-row: 1; }
+  .types-table tbody .col-actions { grid-column: 2; grid-row: 1; inline-size: auto; }
+  .types-table tbody td:not(.col-actions) { grid-column: 1 / -1; }
+  .types-table tbody td[data-label]::before { content: attr(data-label) ": "; color: var(--text-2); font-weight: var(--weight-medium); }
+}
 /* the tasks of the Overview on a phone: the jobs column gives way so the "Open" button stays inside the frame */
 @media (max-width: 639px) {
   .tasks-table th:nth-child(3), .tasks-table td:nth-child(3) { display: none; }

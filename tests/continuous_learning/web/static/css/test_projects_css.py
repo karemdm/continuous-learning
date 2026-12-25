@@ -95,3 +95,11 @@ def test_the_progress_of_the_projects_table_wraps_only_below_a_wide_screen():
     css = read_static("css", "projects.css")
     assert ".projects-table td { white-space: nowrap; }" in css
     assert "@media (max-width: 1399px) { .projects-table td.cell-labeled { white-space: normal;" in css
+
+
+def test_the_annotation_types_table_stacks_into_cards_on_a_phone_with_the_column_title_of_each_value():
+    css = read_static("css", "projects.css")
+    assert ".types-table tbody td[data-label]::before { content: attr(data-label)" in css
+    assert ".table-frame:has(> .types-table) { overflow: visible;" in css
+    code = read_static("js", "components", "project-types.js")
+    assert code.count('"data-label": t("ui.') == 3 and 'class: "table types-table"' in code
