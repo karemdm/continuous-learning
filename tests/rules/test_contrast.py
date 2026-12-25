@@ -410,11 +410,14 @@ def test_the_two_tone_focus_ring_shows_on_any_background():
     best = {bg: max(ratio(inner, bg), ratio(outer, bg)) for bg in backgrounds}
     low = {bg: round(value, 2) for bg, value in best.items() if value < 3}
     assert not low, f"focus ring below 3:1: {low}"
-    css = (CSS_DIR / "app.css").read_text(encoding="utf-8")
-    assert "outline: 2px solid var(--focus-outer)" in css
-    assert "box-shadow: 0 0 0 2px var(--focus-inner)" in css
+    tokens = TOKENS.read_text(encoding="utf-8")
+    assert "--focus-ring:  2px solid var(--focus-outer);" in tokens
+    assert "--focus-halo:  0 0 0 2px var(--focus-inner);" in tokens
+    # every keyboard ring is the two-tone one: a one-colour ring vanished on a selected card of the same blue
     every_css = "".join(p.read_text(encoding="utf-8") for p in CSS_DIR.glob("*.css"))
-    assert "outline: 3px solid var(--focus);" not in every_css
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", every_css):
+        if ":focus-visible" in selector:
+            assert not re.search(r"outline:\s*\d+px solid var\(--(focus|brand)\)", body), selector.strip()
 
 
 def test_the_top_bar_is_neutral_and_the_window_has_no_area_bar():

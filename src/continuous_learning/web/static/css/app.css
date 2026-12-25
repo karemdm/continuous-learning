@@ -54,7 +54,7 @@ kbd {
 
 /* focus: a two-tone ring (2 px light inside, 2 px dark outside, 2 px offset), visible on any background and on
    coloured buttons */
-:focus-visible { outline: 2px solid var(--focus-outer); outline-offset: 2px; box-shadow: 0 0 0 2px var(--focus-inner); }
+:focus-visible { outline: var(--focus-ring); outline-offset: 2px; box-shadow: var(--focus-halo); }
 :focus:not(:focus-visible) { outline: none; }  /* programmatic focus (a heading after navigation, the page): no ring */
 /* a heading or the page moved to by script (tabindex="-1"): no ring in either theme, the box-shadow included */
 h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; box-shadow: none; }

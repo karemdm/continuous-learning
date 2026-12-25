@@ -18,7 +18,8 @@ def test_script_focused_headings_draw_no_ring_and_the_keyboard_ring_is_focus_vis
     assert 'h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus' in app
     assert ".page:focus { outline: none; box-shadow: none; }" in app
     assert ":focus:not(:focus-visible) { outline: none; }" in app
-    assert ":focus-visible { outline: 2px solid var(--focus-outer)" in app
+    assert ":focus-visible { outline: var(--focus-ring); outline-offset: 2px;" in app
+    assert "box-shadow: var(--focus-halo); }" in app
     assert "h1:focus-visible" not in app
     # no plain :focus rule may draw a ring (a mouse click or a script focus would then show a box)
     for name, css in sheets.items():

@@ -151,7 +151,7 @@
 .cur-keys-list dd { margin: 0; }
 .cur-map-frame { position: relative; inline-size: 100%; cursor: crosshair; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .cur-canvas { display: block; cursor: crosshair; touch-action: pan-y; }
-.cur-canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.cur-canvas:focus-visible { outline: var(--focus-ring); outline-offset: -2px; box-shadow: var(--focus-halo-inset); }
 .cur-tip { position: absolute; z-index: 1; display: grid; gap: var(--space-1); max-inline-size: 8rem; padding: var(--space-1); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); font-size: var(--text-xs); pointer-events: none; }
 .cur-tip img { display: block; inline-size: 100%; aspect-ratio: 1; object-fit: cover; background: var(--canvas); }
 .cur-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
