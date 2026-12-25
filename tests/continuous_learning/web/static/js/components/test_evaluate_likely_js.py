@@ -1,3 +1,5 @@
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 
@@ -75,3 +77,18 @@ def test_the_level_already_kept_for_the_target_is_not_offered_again():
         " isKept({target: 0.9, level: 0.9033}, {target: {target: 0.9, reachable: false, level: null}})]",
     )
     assert found == [True, False, False, False, False]
+
+
+@needs_node
+def test_the_level_now_is_written_once_when_the_measure_of_the_version_gives_it():
+    shown = dom_run(
+        ("components", "evaluate-likely.js"),
+        """
+        const found = { status: "measured", n: 40, current: { n: 30, coverage: 0.75, enough: true, accuracy: { value: 0.9, low: 0.8, high: 0.95 } },
+          target: { target: 0.9, reachable: false, level: null }, curve: [] };
+        const lines = (card, type) => mod.drawLikely({ type, card, target: 90 }, found).filter((node) => node.className === "likely-now-line").length;
+        return [lines({ number: 1, measure: { status: "measured", likely: { n: 30 } } }, "classification"),
+          lines({ number: 1, measure: { status: "measured", auroc: {} } }, "anomaly")];
+        """,
+    )
+    assert shown == [0, 1]
