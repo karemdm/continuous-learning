@@ -15,7 +15,7 @@ from continuous_learning.core.errors_labels import (
     ShapeDegenerate,
 )
 from continuous_learning.core.errors_ml import NoSuggestion, SuggestionChanged
-from continuous_learning.core.errors_projects import ClassNotFound, DamagedFile, ProjectNotFound
+from continuous_learning.core.errors_projects import ClassNotFound, DamagedFile, ProjectNotFound, WriteFailed
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
@@ -97,6 +97,52 @@ def test_bulk_replaces_any_label_and_one_damaged_file_fails_alone(labels, pid, i
     assert report.updated == (ids[0], ids[2])
     assert [(item.image_id, item.code) for item in report.failed] == [(ids[1], "damaged_file")]
     assert labels.get(pid, ids[0]).class_label.class_id == "c002"
+
+
+def write_except(original, path, error, target, data, *, backup=False):
+    """Write a file as ``original`` does, but fail with ``error`` for ``path``."""
+    if target == path:
+        raise error
+    original(target, data, backup=backup)
+
+
+def failing_write(monkeypatch, path, error):
+    """Make the writes of one label file fail with ``error``; the others are written."""
+    write = partial(write_except, store_module.write_json, path, error)
+    monkeypatch.setattr(store_module, "write_json", write)
+
+
+def test_bulk_goes_in_batches_and_a_locked_file_fails_alone(labels, pid, ids, monkeypatch):
+    monkeypatch.setattr(store_module, "BULK_CHUNK", 2)
+    failing_write(monkeypatch, labels.path_of(pid, ids[2]), WriteFailed(labels.path_of(pid, ids[2])))
+    report = labels.bulk_set(pid, [ids[4], image_id(99), *ids[:4]], "c002")
+    assert report.updated == (ids[4], ids[0], ids[1], ids[3])
+    assert [(item.image_id, item.code) for item in report.failed] == [
+        (image_id(99), "image_not_found"),
+        (ids[2], "write_failed"),
+    ]
+    assert labels.summary(pid).per_class == {"c001": 0, "c002": 4}
+    assert labels.get(pid, ids[2]).rev == 0
+
+
+def test_bulk_raises_a_failure_of_the_disk_after_keeping_the_labels_written(labels, pid, ids, monkeypatch):
+    failing_write(monkeypatch, labels.path_of(pid, ids[1]), OSError("disk"))
+    with pytest.raises(OSError, match="disk"):
+        labels.bulk_set(pid, ids[:3], "c001")
+    assert labels.summary(pid).per_class == {"c001": 2, "c002": 0}
+
+
+def test_a_write_reads_the_file_it_replaces_only_when_the_image_has_masks(labels, pid, ids, monkeypatch):
+    labels.set_class(pid, ids[0], "c001", 0)
+    reads = []
+    original = store_module.LabelStore._read_path
+    monkeypatch.setattr(
+        store_module.LabelStore,
+        "_read_path",
+        staticmethod(lambda path, image: reads.append(path) or original(path, image)),
+    )
+    labels.set_class(pid, ids[0], "c002", 1)
+    assert reads == [labels.path_of(pid, ids[0])]  # the read of the current label, not a second one
 
 
 def test_labels_are_kept_after_reopening_the_workspace(tmp_path):

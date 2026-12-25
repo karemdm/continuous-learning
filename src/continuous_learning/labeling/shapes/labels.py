@@ -16,7 +16,7 @@ from continuous_learning.labeling.classes.filters import clean_source, ensure_sh
 from continuous_learning.labeling.classes.label_index import (
     LABEL_SUFFIX,
 )
-from continuous_learning.labeling.classes.records import LabelFile, LabelRecord, stamp_of
+from continuous_learning.labeling.classes.records import LabelRecord, stamp_of
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.shapes.geometry import (
     Mask,
@@ -305,26 +305,22 @@ class ShapeLabels(LabelStore):
                 lines.append(line)
         return lines
 
-    def _promote_shapes(
-        self, project_id: str, stored: LabelFile, current: LabelRecord, annotation_type: str
-    ) -> LabelRecord:
-        """Move the reference polygons and masks of an image into its label (the caller holds the lock).
+    @staticmethod
+    def _promoted_shapes(current: LabelRecord) -> LabelRecord:
+        """Give the label of an image once its reference polygons and masks move into it.
 
         Args:
-            project_id: the project id.
-            stored: the label file of the image.
-            current: the label of the annotation type.
-            annotation_type: the annotation type (polygons and masks).
+            current: the label of the annotation type (polygons and masks).
 
         Returns:
-            The label as written.
+            The new label, with the next revision.
 
         Raises:
             NoReference: if the image has no reference, or a person already labelled it.
         """
         reference = current.reference
         if reference is None or current.state == LABELED:
-            raise NoReference(stored.image_id)
+            raise NoReference(current.image_id)
         stamp = utc_now()
         others = tuple(item for item in current.objects if item.get("kind") not in SHAPE_KINDS)
         changed = replace(
@@ -335,5 +331,4 @@ class ShapeLabels(LabelStore):
             updated=stamp_of(HUMAN, stamp, IMPORT),
             reference=None,
         )
-        self._store(project_id, stored.with_record(changed), annotation_type)
         return changed

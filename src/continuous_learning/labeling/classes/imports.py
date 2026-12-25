@@ -2,8 +2,8 @@
 
 from collections.abc import Sequence
 from dataclasses import replace
+from functools import partial
 
-from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_labels import InvalidRequest, NoReference
 from continuous_learning.core.storage import utc_now
 from continuous_learning.labeling.boxes.labels import BoxLabels
@@ -21,10 +21,11 @@ from continuous_learning.labeling.classes.constants import (
 from continuous_learning.labeling.classes.edits import ClassEdits
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
 from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord, ReferenceLabel, stamp_of
-from continuous_learning.labeling.classes.summaries import BulkFailure, BulkReport, ImportedLabel
+from continuous_learning.labeling.classes.summaries import BulkReport, ImportedLabel
 from continuous_learning.labeling.shapes.labels import ShapeLabels
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.project_models import CLASSIFICATION, require_type
+from continuous_learning.projects.image_records import ImageRecord
+from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
 
 
 class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
@@ -253,8 +254,7 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
         The reference moves into the label: the image is no longer part of the evaluation. For the class of
         the image that is its class (its classes, or "none of these", when it has several); for boxes they
         are the boxes (each ``human`` with ``via: import``) and the ``complete`` mark of the reference. An
-        image without a reference, or that a person already labelled, is not changed. Each image is its own
-        write.
+        image without a reference, or that a person already labelled, is not changed.
 
         Args:
             project_id: the project id.
@@ -274,44 +274,33 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
         require_type(self.projects.get(project_id), annotation_type)
         if annotation_type not in OBJECT_TYPES:
             ensure_image_class_type(annotation_type)
-        updated: list[str] = []
-        failed: list[BulkFailure] = []
-        boxes = 0
-        for image_id in dict.fromkeys(image_ids):
-            try:
-                changed = self._promote(project_id, annotation_type, image_id)
-            except AppError as error:
-                failed.append(BulkFailure(image_id, error.code, error.public_params))
-            else:
-                updated.append(image_id)
-                boxes += len(changed.objects)
-        return BulkReport(tuple(updated), tuple(failed), boxes)
+        return self._bulk(project_id, annotation_type, image_ids, partial(self._promoted, annotation_type))
 
-    def _promote(self, project_id: str, annotation_type: str, image_id: str) -> LabelRecord:
-        """Move the reference of an image into its label under the lock of the project.
+    def _promoted(
+        self, annotation_type: str, _project: Project, record: ImageRecord, current: LabelRecord
+    ) -> tuple[LabelRecord, int]:
+        """Move the reference of an image into its label (a ``BulkChange`` of ``promote_reference``).
 
         Args:
-            project_id: the project id.
             annotation_type: the annotation type.
-            image_id: the image id.
+            _project: the project (not needed).
+            record: the image.
+            current: its label in the annotation type.
 
         Returns:
-            The label as written.
+            The new label and the number of objects it has.
 
         Raises:
-            ImageNotFound: if the project does not list the image.
             NoReference: if the image has no reference, or a person already labelled it.
         """
-        with self.projects.lock(project_id):
-            self._ensure_image(project_id, image_id)
-            stored, current = self._checked(project_id, image_id, annotation_type, None)
-            reference = current.reference
-            if annotation_type in BOX_TYPES:
-                return self._promote_boxes(project_id, stored, current, annotation_type)
-            if annotation_type in SHAPE_TYPES:
-                return self._promote_shapes(project_id, stored, current, annotation_type)
-            if reference is None or current.class_label is not None or current.complete:
-                raise NoReference(image_id)
+        reference = current.reference
+        if annotation_type in BOX_TYPES:
+            changed = self._promoted_boxes(record, current)
+        elif annotation_type in SHAPE_TYPES:
+            changed = self._promoted_shapes(current)
+        elif reference is None or current.class_label is not None or current.complete:
+            raise NoReference(current.image_id)
+        else:
             stamp = utc_now()
             chosen = reference.class_ids
             changed = replace(
@@ -322,5 +311,4 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
                 updated=stamp_of(HUMAN, stamp, IMPORT),
                 reference=None,
             )
-            self._store(project_id, stored.with_record(changed), annotation_type)
-            return changed
+        return changed, len(changed.objects)

@@ -8,8 +8,8 @@ image, and the ``complete`` mark, the other objects, the suggestions and the ref
 
 from collections.abc import Sequence
 from dataclasses import replace
+from functools import partial
 
-from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.storage import JsonObject, utc_now
@@ -17,9 +17,10 @@ from continuous_learning.labeling.boxes.boxes import FROM_MODEL
 from continuous_learning.labeling.classes.constants import CORRECTED, HUMAN, OBJECT_TYPES
 from continuous_learning.labeling.classes.records import LabelRecord, stamp_of
 from continuous_learning.labeling.classes.store import LabelStore
-from continuous_learning.labeling.classes.summaries import BulkFailure, BulkReport
+from continuous_learning.labeling.classes.summaries import BulkReport
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.project_models import require_type
+from continuous_learning.projects.image_records import ImageRecord
+from continuous_learning.projects.project_models import Project, require_type
 
 
 def moved_object(item: JsonObject, to_id: str, stamp: str) -> JsonObject:
@@ -106,46 +107,36 @@ class ObjectMoves(LabelStore):
             raise TypeNotAvailable(annotation_type, ", ".join(sorted(OBJECT_TYPES)))
         find(project, from_id, annotation_type)
         find(project, to_id, annotation_type)
-        updated: list[str] = []
-        failed: list[BulkFailure] = []
-        total = 0
-        for image_id in dict.fromkeys(image_ids):
-            try:
-                moved = self._move_in_image(project_id, image_id, from_id, to_id, annotation_type)
-            except AppError as error:
-                failed.append(BulkFailure(image_id, error.code, error.public_params))
-                continue
-            if moved > 0:
-                updated.append(image_id)
-                total += moved
-        return BulkReport(tuple(updated), tuple(failed), total)
+        change = partial(self._moved, annotation_type=annotation_type, from_id=from_id, to_id=to_id)
+        return self._bulk(project_id, annotation_type, image_ids, change, unchanged_updated=False)
 
-    def _move_in_image(
-        self, project_id: str, image_id: str, from_id: str, to_id: str, annotation_type: str
-    ) -> int:
-        """Move the objects of one class of one image, under the lock of the project.
+    @staticmethod
+    def _moved(
+        project: Project,
+        _record: ImageRecord,
+        current: LabelRecord,
+        *,
+        annotation_type: str,
+        from_id: str,
+        to_id: str,
+    ) -> tuple[LabelRecord | None, int]:
+        """Move the objects of one class of one image (a ``BulkChange`` of ``move_objects``).
 
         Args:
-            project_id: the project id.
-            image_id: the image id.
+            project: the project.
+            _record: the image (not needed).
+            current: its label in the annotation type.
+            annotation_type: the annotation type.
             from_id: the class to empty.
             to_id: the class to give.
-            annotation_type: the annotation type.
 
         Returns:
-            The number of objects moved (0 writes nothing).
+            The new label (None when no object has the class) and the number of objects moved.
 
         Raises:
-            ImageNotFound: if the project does not list the image.
             ClassNotFound: if a class was deleted meanwhile.
         """
-        with self.projects.lock(project_id):
-            project = self.projects.get(project_id)
-            find(project, from_id, annotation_type)
-            find(project, to_id, annotation_type)
-            self._ensure_image(project_id, image_id)
-            stored, current = self._checked(project_id, image_id, annotation_type, None)
-            changed, moved = with_class_moved(current, from_id, to_id, utc_now())
-            if moved > 0:
-                self._store(project_id, stored.with_record(changed), annotation_type)
-            return moved
+        find(project, from_id, annotation_type)
+        find(project, to_id, annotation_type)
+        changed, moved = with_class_moved(current, from_id, to_id, utc_now())
+        return (changed if moved > 0 else None), moved

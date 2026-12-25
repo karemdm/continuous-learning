@@ -3,8 +3,8 @@
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from functools import partial
 
-from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_labels import InvalidRequest, LabelProtected, NotReservable
 from continuous_learning.core.storage import utc_now
 from continuous_learning.labeling.boxes.boxes import (
@@ -40,13 +40,14 @@ from continuous_learning.labeling.classes.records import (
 )
 from continuous_learning.labeling.classes.reserve import choose_reserved, default_seed
 from continuous_learning.labeling.classes.store import LabelStore
-from continuous_learning.labeling.classes.summaries import BulkFailure, BulkReport
+from continuous_learning.labeling.classes.summaries import BulkReport
 from continuous_learning.labeling.shapes.shapes import (
     SHAPE_KINDS,
     as_reference,
 )
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.project_models import CLASSIFICATION, require_type
+from continuous_learning.projects.image_records import ImageRecord
+from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
 
 
 def holds_label(record: LabelRecord, kinds: frozenset[str]) -> bool:
@@ -269,7 +270,7 @@ class ClassEdits(LabelStore):
         *,
         annotation_type: str = CLASSIFICATION,
     ) -> BulkReport:
-        """Label a selection as a person (``human``, ``via: batch``); each image is one write.
+        """Label a selection as a person (``human``, ``via: batch``); each image is its own label file.
 
         A bulk write does not check revisions (the person chose the class for the whole selection and
         replaces whatever each image had). An image that cannot be written does not stop the others.
@@ -291,16 +292,8 @@ class ClassEdits(LabelStore):
         """
         find(self.projects.get(project_id), class_id, annotation_type)
         ensure_image_class_type(annotation_type)
-        updated: list[str] = []
-        failed: list[BulkFailure] = []
-        for image_id in dict.fromkeys(image_ids):
-            try:
-                self._set_class(project_id, annotation_type, image_id, class_id, None, HUMAN, BATCH)
-            except AppError as error:
-                failed.append(BulkFailure(image_id, error.code, error.public_params))
-            else:
-                updated.append(image_id)
-        return BulkReport(tuple(updated), tuple(failed))
+        change = partial(self._bulk_class, annotation_type=annotation_type, class_id=class_id)
+        return self._bulk(project_id, annotation_type, image_ids, change)
 
     def reserve(
         self, project_id: str, image_ids: Sequence[str], *, annotation_type: str = CLASSIFICATION
@@ -309,7 +302,7 @@ class ClassEdits(LabelStore):
 
         The reverse of ``promote_reference``: the class (or the boxes and the ``complete`` mark) the person
         gave the image become its reference, the image stops teaching and the measure uses it. An image
-        with no label, or that already has a reference, is not changed. Each image is its own write.
+        with no label, or that already has a reference, is not changed.
 
         Args:
             project_id: the project id.
@@ -329,17 +322,7 @@ class ClassEdits(LabelStore):
         require_type(self.projects.get(project_id), annotation_type)
         if annotation_type not in OBJECT_TYPES:
             ensure_image_class_type(annotation_type)
-        updated: list[str] = []
-        failed: list[BulkFailure] = []
-        boxes = 0
-        for image_id in dict.fromkeys(image_ids):
-            try:
-                boxes += self._reserve(project_id, annotation_type, image_id)
-            except AppError as error:
-                failed.append(BulkFailure(image_id, error.code, error.public_params))
-            else:
-                updated.append(image_id)
-        return BulkReport(tuple(updated), tuple(failed), boxes)
+        return self._bulk(project_id, annotation_type, image_ids, partial(self._reserved, annotation_type))
 
     def reserve_share(
         self,
@@ -456,7 +439,7 @@ class ClassEdits(LabelStore):
             annotation_type: the annotation type.
             image_id: the image id.
             class_id: the class.
-            rev: the revision to expect, or None to not check it (bulk).
+            rev: the revision to expect, or None to not check it (an import).
             source: a valid provenance of a label.
             via: ``batch`` for a selection, ``import`` for an imported dataset, else None.
             how: how a person picked the class (``click`` or ``key``), or None; ``updated.via`` is ``how`` or
@@ -479,33 +462,95 @@ class ClassEdits(LabelStore):
             ensure_image_class_type(annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
-            several = project.multi_label and annotation_type == CLASSIFICATION
-            before = next((item for item in current.image_classes if item.class_id == class_id), None)
-            if not several:
-                before = current.class_label
-            if source == ACCEPTED_BATCH and before is not None and before.source in REVIEWED_SOURCES:
-                raise LabelProtected(image_id, before.source)
-            if before is not None and before.class_id == class_id and before.source == source:
+            changed = self._class_set(project, annotation_type, current, class_id, source, via, how)
+            if changed is None:
                 return current  # same class and source: no change, no write
-            stamp = utc_now()
-            label = ClassLabel(class_id, source, stamp, via)
-            changed = replace(
-                current,
-                rev=current.rev + 1,
-                image_classes=with_class(current, label) if several else (label,),
-                complete=False,
-                updated=stamp_of(source, stamp, how or via),
-                reference=self._after_label(current.reference, via, stamp),
-                history=current.history if several else with_history(current, source, how or via, stamp),
-            )
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
 
-    def _class_reference(self, project_id: str, current: LabelRecord, stamp: str) -> ReferenceLabel:
+    def _bulk_class(
+        self,
+        project: Project,
+        _record: ImageRecord,
+        current: LabelRecord,
+        *,
+        annotation_type: str,
+        class_id: str,
+    ) -> tuple[LabelRecord | None, int]:
+        """Give the label of one image of a bulk label (a ``BulkChange``).
+
+        Args:
+            project: the project.
+            _record: the image (not needed).
+            current: its label in the annotation type.
+            annotation_type: the annotation type.
+            class_id: the class.
+
+        Returns:
+            The new label (None when it already has the class from a person) and 0.
+
+        Raises:
+            ClassNotFound: if the class was deleted meanwhile.
+        """
+        find(project, class_id, annotation_type)
+        return self._class_set(project, annotation_type, current, class_id, HUMAN, BATCH, None), 0
+
+    @staticmethod
+    def _class_set(
+        project: Project,
+        annotation_type: str,
+        current: LabelRecord,
+        class_id: str,
+        source: str,
+        via: str | None,
+        how: str | None,
+    ) -> LabelRecord | None:
+        """Give the label of an image once a class is set (the caller holds the lock of the project).
+
+        Args:
+            project: the project.
+            annotation_type: the annotation type.
+            current: the label of the image in the annotation type.
+            class_id: the class.
+            source: a valid provenance of a label.
+            via: ``batch`` for a selection, ``import`` for an imported dataset, else None.
+            how: how a person picked the class (``click`` or ``key``), or None; ``updated.via`` is ``how`` or
+                ``via``.
+
+        Returns:
+            The new label with the next revision; None when the image already has the class from the source.
+            In a project with several classes per image the class is added to the ones the image has (and
+            "none of these" goes); otherwise it replaces the class of the image.
+
+        Raises:
+            LabelProtected: if ``accepted_batch`` would replace a reviewed label.
+        """
+        several = project.multi_label and annotation_type == CLASSIFICATION
+        before = next((item for item in current.image_classes if item.class_id == class_id), None)
+        if not several:
+            before = current.class_label
+        if source == ACCEPTED_BATCH and before is not None and before.source in REVIEWED_SOURCES:
+            raise LabelProtected(current.image_id, before.source)
+        if before is not None and before.class_id == class_id and before.source == source:
+            return None
+        stamp = utc_now()
+        label = ClassLabel(class_id, source, stamp, via)
+        return replace(
+            current,
+            rev=current.rev + 1,
+            image_classes=with_class(current, label) if several else (label,),
+            complete=False,
+            updated=stamp_of(source, stamp, how or via),
+            reference=LabelStore._after_label(current.reference, via, stamp),
+            history=current.history if several else with_history(current, source, how or via, stamp),
+        )
+
+    @staticmethod
+    def _class_reference(project: Project, current: LabelRecord, stamp: str) -> ReferenceLabel:
         """Turn the class (or the classes) a person gave an image into its reference.
 
         Args:
-            project_id: the project id.
+            project: the project.
             current: the label of the image.
             stamp: when it is kept.
 
@@ -516,7 +561,7 @@ class ClassEdits(LabelStore):
         Raises:
             NotReservable: if the image has no class (and, with several classes, is not complete).
         """
-        if self.projects.get(project_id).multi_label:
+        if project.multi_label:
             if not current.image_classes and not current.complete:
                 raise NotReservable(current.image_id)
             chosen = tuple(label.class_id for label in current.image_classes)
@@ -526,74 +571,66 @@ class ClassEdits(LabelStore):
             raise NotReservable(current.image_id)
         return ReferenceLabel(label.class_id, stamp, MEASURE_HAND)
 
-    def _reserve(self, project_id: str, annotation_type: str, image_id: str) -> int:
-        """Move the label of an image into its reference under the lock of the project.
+    def _reserved(
+        self, annotation_type: str, project: Project, record: ImageRecord, current: LabelRecord
+    ) -> tuple[LabelRecord, int]:
+        """Move the label of an image into its reference (a ``BulkChange`` of ``reserve``).
 
         Args:
-            project_id: the project id.
             annotation_type: the annotation type.
-            image_id: the image id.
+            project: the project.
+            record: the image.
+            current: its label in the annotation type.
 
         Returns:
-            The number of boxes that moved into the reference (0 for a class).
+            The new label and the number of boxes that moved into the reference (0 for a class).
 
         Raises:
-            ImageNotFound: if the project does not list the image.
             NotReservable: if the image has no label of a person, or already has a reference.
         """
-        with self.projects.lock(project_id):
-            self._ensure_image(project_id, image_id)
-            stored, current = self._checked(project_id, image_id, annotation_type, None)
-            if current.reference is not None or current.state != LABELED:
+        image_id = current.image_id
+        if current.reference is not None or current.state != LABELED:
+            raise NotReservable(image_id)
+        stamp = utc_now()
+        if annotation_type in BOX_TYPES:
+            mine = [item for item in current.objects if item.get("kind") == BOX]
+            if not mine and not current.complete:
                 raise NotReservable(image_id)
-            stamp = utc_now()
-            if annotation_type in BOX_TYPES:
-                record = self.images.load(project_id)[image_id]
-                mine = [item for item in current.objects if item.get("kind") == BOX]
-                if not mine and not current.complete:
-                    raise NotReservable(image_id)
-                held = reference_objects(
-                    [BoxInput(None, str(item["class"]), item["bbox"], flags=flags_of(item)) for item in mine],
-                    record.width,
-                    record.height,
-                )
-                changed = replace(
-                    current,
-                    rev=current.rev + 1,
-                    objects=tuple(item for item in current.objects if item.get("kind") != BOX),
-                    complete=False,
-                    absent=(),
-                    updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
-                    reference=ReferenceLabel(
-                        "", stamp, MEASURE_HAND, objects=held, complete=current.complete
-                    ),
-                )
-                boxes = len(held)
-            elif annotation_type in SHAPE_TYPES:
-                kept = as_reference(current.objects)
-                if not kept and not current.complete:
-                    raise NotReservable(image_id)
-                changed = replace(
-                    current,
-                    rev=current.rev + 1,
-                    objects=tuple(item for item in current.objects if item.get("kind") not in SHAPE_KINDS),
-                    complete=False,
-                    absent=(),
-                    updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
-                    reference=ReferenceLabel(
-                        "", stamp, MEASURE_HAND, objects=kept, complete=current.complete
-                    ),
-                )
-                boxes = len(kept)
-            else:
-                changed = replace(
-                    current,
-                    rev=current.rev + 1,
-                    image_classes=(),
-                    complete=False,
-                    updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
-                    reference=self._class_reference(project_id, current, stamp),
-                )
-                boxes = 0
-            self._store(project_id, stored.with_record(changed), annotation_type)
-            return boxes
+            held = reference_objects(
+                [BoxInput(None, str(item["class"]), item["bbox"], flags=flags_of(item)) for item in mine],
+                record.width,
+                record.height,
+            )
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                objects=tuple(item for item in current.objects if item.get("kind") != BOX),
+                complete=False,
+                absent=(),
+                updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
+                reference=ReferenceLabel("", stamp, MEASURE_HAND, objects=held, complete=current.complete),
+            )
+            return changed, len(held)
+        if annotation_type in SHAPE_TYPES:
+            kept = as_reference(current.objects)
+            if not kept and not current.complete:
+                raise NotReservable(image_id)
+            changed = replace(
+                current,
+                rev=current.rev + 1,
+                objects=tuple(item for item in current.objects if item.get("kind") not in SHAPE_KINDS),
+                complete=False,
+                absent=(),
+                updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
+                reference=ReferenceLabel("", stamp, MEASURE_HAND, objects=kept, complete=current.complete),
+            )
+            return changed, len(kept)
+        changed = replace(
+            current,
+            rev=current.rev + 1,
+            image_classes=(),
+            complete=False,
+            updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
+            reference=self._class_reference(project, current, stamp),
+        )
+        return changed, 0
