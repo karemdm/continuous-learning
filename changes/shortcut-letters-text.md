@@ -1,0 +1,1 @@
+- The Shortcuts dialog now says which letters do not start the class search in Label.
