@@ -101,3 +101,10 @@ def test_a_paragraph_in_a_grid_with_a_gap_takes_no_margin_of_its_own():
 def test_a_link_without_a_class_takes_the_brand_colour_in_every_theme():
     css = read_static("css", "app.css")
     assert "\na { color: var(--brand); }" in css
+
+
+def test_a_narrow_toast_puts_its_buttons_under_the_message_instead_of_squeezing_it():
+    app = read_static("css", "app.css")
+    toast = app[app.index(".toast {") : app.index("}", app.index(".toast {"))]
+    assert "flex-wrap: wrap;" in toast
+    assert ".toast-message { flex: 1 1 10rem;" in app
