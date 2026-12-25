@@ -342,7 +342,8 @@ function healthList(s, listed, check, act) {
     s.healthObserver = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && act.moreHealth(check), { rootMargin: "400px" });
     s.healthObserver.observe(sentinel);
   }
-  return el("div", {}, small(t("ui.curation.select_all", { count: listed.total }), () => selectAllHealth(s, check, act)), list);
+  const count = s.parts.health.tiles?.[check] ?? listed.total;  // the number the tile shows, so the two never differ while a job runs
+  return el("div", {}, small(t("ui.curation.select_all", { count }), () => selectAllHealth(s, check, act)), list);
 }
 
 /**

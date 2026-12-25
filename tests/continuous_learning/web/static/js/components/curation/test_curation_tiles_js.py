@@ -184,3 +184,18 @@ def test_the_mislabels_tile_says_running_while_the_label_check_job_runs():
         """,
     )
     assert shown == {"mislabels": "ui.curation.running", "busy": "true", "blurry": "ui.curation.not_run"}
+
+
+@needs_node
+def test_the_row_of_tiles_is_busy_only_while_a_check_runs():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const job = { id: "j1", state: "running" };
+        const running = draw(makeState({ healthJob: job })).getAttribute("aria-busy");
+        const idle = draw(makeState()).getAttribute("aria-busy");
+        return { running, idle };
+        """,
+    )
+    assert shown == {"running": "true", "idle": None}

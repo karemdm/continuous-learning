@@ -1,0 +1,1 @@
+- The Curation tiles are marked busy while a check runs, and "Select the N images" of a health tile shows the same number as the tile.
