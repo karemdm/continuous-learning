@@ -9,6 +9,8 @@ from pathlib import Path
 import httpx
 from PIL import Image
 
+WAIT = 30  # httpx waits 5 s by default, too short for a server busy after an import
+
 TYPES = ("classification", "detection", "segmentation", "anomaly")
 TYPE_LABELS = {
     "classification": "Classification",
@@ -62,7 +64,7 @@ def api_project(server: ServerInfo, name: str, classes: dict[str, list[str]], im
     Returns:
         The id of the project.
     """
-    with httpx.Client(base_url=server.base, timeout=30) as client:
+    with httpx.Client(base_url=server.base, timeout=WAIT) as client:
         created = client.post(
             "/api/projects", json={"name": f"{name} {uuid.uuid4().hex[:6]}", "types": list(classes)}
         )
@@ -89,11 +91,12 @@ def api_box(server: ServerInfo, project: str, image: str, bbox: list[float]) -> 
         bbox: the box as ``[x, y, width, height]``, relative to the picture.
     """
     base = f"{server.base}/api/projects/{project}"
-    class_id = httpx.get(f"{base}/types/detection/classes").json()["classes"][0]["id"]
-    images = httpx.get(f"{base}/images", params={"type": "detection"}).json()["items"]
+    class_id = httpx.get(f"{base}/types/detection/classes", timeout=WAIT).json()["classes"][0]["id"]
+    images = httpx.get(f"{base}/images", params={"type": "detection"}, timeout=WAIT).json()["items"]
     image_id = next(item["id"] for item in images if item["name"] == image)
     body = {"rev": 0, "boxes": [{"class_id": class_id, "bbox": bbox}], "complete": True}
-    httpx.put(f"{base}/types/detection/labels/{image_id}/boxes", json=body).raise_for_status()
+    saved = httpx.put(f"{base}/types/detection/labels/{image_id}/boxes", json=body, timeout=WAIT)
+    saved.raise_for_status()
 
 
 def wait_for_job(client: httpx.Client, job_id: str) -> None:
@@ -193,7 +196,9 @@ def summary(server: ServerInfo, project: str, annotation_type: str) -> dict:
     Returns:
         The summary the labels route gives (``labeled``, ``per_class``, ``boxes_per_class``, ``complete``...).
     """
-    reply = httpx.get(f"{server.base}/api/projects/{project}/types/{annotation_type}/labels/summary")
+    reply = httpx.get(
+        f"{server.base}/api/projects/{project}/types/{annotation_type}/labels/summary", timeout=WAIT
+    )
     return reply.json()
 
 
