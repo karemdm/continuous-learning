@@ -19,8 +19,9 @@ import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestTask } from "../shell/image-filter.js";
-import { BOX_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "../shell/types.js";
+import { BOX_TYPES, LEARN_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
+import { examplesLabel } from "./learn-texts.js";
 import { readMarks } from "./image-flags.js";
 import { drawGoalCard, readGoal } from "./goal-card.js";
 import { drawLabels, labelsRow } from "./labels-card.js";
@@ -116,12 +117,14 @@ const STEP_LINKS = {
  * make the version current. The other areas stay in the sidebar.
  * @param {string} step - the step (see `pickNextStep`), not "classes".
  * @param {string} projectId - the project.
- * @param {Object} counts - the numbers (`toReview` and `firstVersion` are named in the words).
+ * @param {Object} counts - the numbers (`toReview` and `firstVersion` are named in the words; `learnLabel`, when
+ *   set, names the learning as the learn button of Data does).
  * @returns {HTMLElement} the link.
  */
 function stepLink(step, projectId, counts) {
   const link = STEP_LINKS[step];
-  const words = t(`ui.next.${step}.action`, { review: formatNumber(counts.toReview ?? 0), model: counts.firstVersion ?? 1 });
+  const learns = (step === "ready" || step === "done") && counts.learnLabel;  // the words of the learn button of Data
+  const words = learns || t(`ui.next.${step}.action`, { review: formatNumber(counts.toReview ?? 0), model: counts.firstVersion ?? 1 });
   return el("a", { class: "btn btn-primary", href: link.href(projectId) }, link.icon ? icon(link.icon) : null, words);
 }
 
@@ -413,6 +416,9 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const waiting = summary.suggestions ?? null;  // what the card "Labels" counts
   const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions) };
+  if (LEARN_TYPES.has(project.type)) {
+    numbers.learnLabel = examplesLabel(project.type, counts, project.classes.find((item) => item.reserved)?.id ?? null);
+  }
   drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", projectId: project.id, newest: newestVersion(versions), onAddClasses });
   drawMetrics(metrics, numbers);
   if (labels) {
