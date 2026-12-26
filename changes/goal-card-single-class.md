@@ -1,0 +1,1 @@
+- The Progress card of a project with a single class (the Normal images of anomaly) no longer repeats it in a row of the whole project.

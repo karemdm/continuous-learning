@@ -78,6 +78,14 @@ function classLink(item, unlabeled) {
 }
 
 /**
+ * Build the link to Data, where images are added.
+ * @returns {HTMLElement} the link.
+ */
+function dataLink() {
+  return el("a", { class: "btn btn-link btn-sm", href: sectionHref("data"), text: t("ui.next.images.action") });
+}
+
+/**
  * Build the note of the row of the whole project: reached, or how many are missing with a link to Data when no image
  * is left to label.
  * @param {number} missing - the images missing to reach the goal of every class.
@@ -89,7 +97,7 @@ function projectNote(missing, unlabeled) {
     return [el("span", { class: "goal-ok", text: t("ui.goal.reached") })];
   }
   const note = el("span", { class: "goal-missing", text: t("ui.goal.missing", { count: formatNumber(missing) }) });
-  return unlabeled === 0 ? [note, el("a", { class: "btn btn-link btn-sm", href: sectionHref("data"), text: t("ui.next.images.action") })] : [note];
+  return unlabeled === 0 ? [note, dataLink()] : [note];
 }
 
 /**
@@ -97,11 +105,13 @@ function projectNote(missing, unlabeled) {
  * @param {{item: Object, count: number, missing: number}} row - the numbers of the class.
  * @param {number} goal - the images wanted per class.
  * @param {number|undefined} unlabeled - the images nobody labeled yet (undefined when not known).
+ * @param {boolean} alone - whether the class is the only one, so no row of the whole project says what is missing:
+ *   the row then links to Data when no image is left to label.
  * @returns {HTMLElement} the list item.
  */
-function classRow({ item, count, missing }, goal, unlabeled) {
+function classRow({ item, count, missing }, goal, unlabeled, alone) {
   const note = missing === 0 ? el("span", { class: "goal-ok", text: t("ui.goal.reached") }) : el("span", { class: "goal-missing", text: t("ui.goal.missing", { count: formatNumber(missing) }) });
-  const link = missing === 0 ? null : classLink(item, unlabeled);
+  const link = missing === 0 ? null : classLink(item, unlabeled) ?? (alone ? dataLink() : null);
   return el(
     "li",
     { class: "goal-row" },
@@ -211,16 +221,17 @@ export function drawGoalCard(host, data) {
       "div",
       { class: "goal-card" },
       el("p", { class: "muted goal-hint", text: t("ui.goal.hint") }),
-      el(
+      // with one class (the Normal images of anomaly) the whole project would repeat that class
+      classes.length > 1 ? el(
         "div",
         { class: "goal-project" },
         el("span", { class: "goal-name-text", text: t("ui.goal.project") }),
         el("span", { class: "goal-count num", text: t("ui.goal.of", { count: formatNumber(progress.done), goal: formatNumber(progress.total) }) }),
         goalBar(progress.done, progress.total, t("ui.goal.project")),
         el("span", { class: "goal-note" }, ...projectNote(progress.missing, unlabeled)),
-      ),
+      ) : null,
       ...paceLines(pace, progress.missing),
-      el("ul", { class: "goal-list", "aria-label": t("ui.goal.title") }, ...progress.rows.map((row) => classRow(row, goal, unlabeled)), ...defects.map((item) => defectRow(item, counts[item.id] ?? 0))),
+      el("ul", { class: "goal-list", "aria-label": t("ui.goal.title") }, ...progress.rows.map((row) => classRow(row, goal, unlabeled, classes.length === 1)), ...defects.map((item) => defectRow(item, counts[item.id] ?? 0))),
     ),
   );
 }

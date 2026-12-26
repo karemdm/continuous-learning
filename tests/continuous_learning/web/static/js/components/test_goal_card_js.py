@@ -38,10 +38,18 @@ def test_the_anomaly_goal_counts_the_normal_images_and_lists_the_defects_without
         const defect = host.querySelector(".goal-defect");
         return [host.querySelectorAll(".goal-list .goal-row").length, host.querySelectorAll(".goal-list .goal-name-text")[0].textContent,
           defect.querySelector(".goal-name-text").textContent, defect.querySelector(".goal-count").textContent, defect.querySelector(".goal-note").textContent,
-          host.querySelector(".goal-project .goal-count").textContent, defect.querySelectorAll("[role=progressbar]").length];
+          host.querySelector(".goal-project"), defect.querySelectorAll("[role=progressbar]").length];
         """,
     )
-    assert shown == [2, "Normal", "Defect", "ui.goal.labeled", "ui.goal.no_goal", "ui.goal.of", 0]
+    assert shown == [
+        2,
+        "Normal",
+        "Defect",
+        "ui.goal.labeled",
+        "ui.goal.no_goal",
+        None,
+        0,
+    ]  # no row of the whole project: it would repeat Normal
 
 
 @needs_node
@@ -90,6 +98,23 @@ def test_the_progress_card_is_the_one_table_of_the_classes_and_links_to_data_whe
     assert shown["some"] == [["button", "ui.goal.label_class", None]]
     assert shown["none"] == []
     assert shown["whole"] == [[], [["a", "ui.next.images.action", "#/p/p1/data"]]]
+
+
+@needs_node
+def test_a_single_class_has_no_row_of_the_whole_project_and_links_to_data_itself_when_nothing_is_left():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const alone = (unlabeled) => {
+          const host = document.createElement("section");
+          mod.drawGoalCard(host, { project: { id: "p1", type: "classification" }, classes: classes.slice(0, 1), counts: { a: 2 }, goal: 5, pace: null, unlabeled });
+          return [host.querySelector(".goal-project"), host.querySelectorAll(".goal-row .btn").map((link) => [link.localName, link.getAttribute("href")])];
+        };
+        return [alone(3), alone(0)];
+        """,
+    )
+    assert shown == [[None, [["button", None]]], [None, [["a", "#/p/p1/data"]]]]
 
 
 def test_the_project_summary_counts_the_images_left_to_label_for_the_card():
