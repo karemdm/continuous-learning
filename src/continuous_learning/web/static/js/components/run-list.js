@@ -208,10 +208,22 @@ function backboneText(extractor, family) {
 }
 
 /**
- * Write the facts of a run: its origin, the head, the backbone and the split (the suggestions have their line).
+ * Say how a fine-tune split its examples, for the note of the Examples tile.
+ * @param {Object} run - the run.
+ * @param {Object|undefined} family - the family of the run (a run by example trains nothing: no checking examples).
+ * @returns {string} for example "15 teach the model, 3 are checking examples", or "" for any other run.
+ */
+function splitText(run, family) {
+  const trained = run.split?.train !== undefined && run.kind === "finetune" && family?.approach === "finetune";
+  return trained ? t("ui.models.run.split", { train: run.split.train, validation: run.split.validation }) : "";
+}
+
+/**
+ * Write the facts of a run: its origin, the head and the backbone (the suggestions have their line, the split is the
+ * note of the Examples tile).
  * @param {Object} run - the run.
  * @param {Object|null} card - the card of its version, when it has one.
- * @param {Object|undefined} family - the family of the run (the split is for a fine-tuning only).
+ * @param {Object|undefined} family - the family of the run.
  * @returns {Array<Array<string>>} the rows, `[label, value]`.
  */
 function factRows(run, card, family) {
@@ -221,9 +233,6 @@ function factRows(run, card, family) {
   }
   if (card?.extractor?.component) {
     rows.push([t("ui.models.runs.backbone"), backboneText(card.extractor, family)]);
-  }
-  if (run.split?.train !== undefined && run.kind === "finetune" && family?.approach === "finetune") {  // a run by example trains nothing: no checking examples
-    rows.push([t("ui.models.run.examples"), t("ui.models.run.split", { train: run.split.train, validation: run.split.validation })]);
   }
   return rows;
 }
@@ -265,7 +274,7 @@ function drawCard(s, run) {
   const progress = steps ? boxProgress(run) : "";
   const counted = progress ? el("p", { class: "muted box-run-progress", role: "status", text: progress }) : null;
   const primary = primaryOf(run.measure, family?.produces ?? []);
-  const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureNote(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run)));
+  const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureNote(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run), splitText(run, family)));
   const line = suggestionsLine(run.suggested);
   const levels = line ? el("p", { class: "muted", text: line }) : null;
   const facts = el("dl", { class: "facts" }, ...factRows(run, card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
