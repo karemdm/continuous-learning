@@ -1,6 +1,7 @@
 """Tests of learning.finetune."""
 
 import threading
+from functools import partial
 
 import pytest
 
@@ -109,6 +110,28 @@ def test_a_failed_training_is_logged(train_kit):
     done = train_kit.scheduler.wait(train(train_kit).id, WAIT)
     assert done.state == "failed" and done.error_code == "worker_error"
     assert list_runs(train_kit.images.projects.path_of(train_kit.pid))[0]["state"] == "failed"
+
+
+def test_two_trainings_asked_at_once_queue_one_job_and_other_settings_queue_another(train_kit, at_once):
+    train_kit.populate(per_class=12, teach=6, references=0)
+    with train_kit.scheduler.hold():
+        jobs = at_once(train_kit.scheduler, partial(train, train_kit))
+        other = train(train_kit, params={"epochs": 4})
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    assert other.id != jobs[0].id
+    assert [job.kind for job in train_kit.scheduler.list(train_kit.pid)].count(train_run.TRAIN) == 2
+    train_kit.scheduler.wait(other.id, WAIT)
+
+
+def test_two_predictions_asked_at_once_queue_one_job_that_both_follow(train_kit, at_once):
+    train_kit.populate(per_class=12, teach=6, references=0)
+    train_kit.scheduler.wait(train(train_kit).id, WAIT)
+    write_current(train_kit.images.projects.path_of(train_kit.pid), "classification", 1)
+    with train_kit.scheduler.hold():
+        jobs = at_once(train_kit.scheduler, partial(predict, train_kit, device="cpu"))
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    assert [job.kind for job in train_kit.scheduler.list(train_kit.pid)].count(train_run.PREDICT) == 1
+    train_kit.scheduler.wait(jobs[0].id, WAIT)
 
 
 def test_only_the_current_version_predicts_and_writes_suggestions(train_kit):
