@@ -86,7 +86,7 @@ export function findVariant(family, id) {
 
 /**
  * Join the name of a family and the label of its size, the size once: "DINOv2 memory · ViT-S/14", but only
- * "DINOv2 ViT-B/14 fine-tuning" when the name already says the size.
+ * the name when it already says the size.
  * @param {string} name - the name of the family.
  * @param {string} label - the label of the size, or "".
  * @returns {string} the name with its size.

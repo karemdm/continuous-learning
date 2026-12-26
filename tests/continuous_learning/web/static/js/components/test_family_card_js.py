@@ -106,6 +106,7 @@ def test_the_picker_line_of_a_family_by_example_or_derived_says_boxes_or_masks_b
         ("matching", ["instance_masks"]),
         ("derived", ["boxes"]),
         ("derived", ["instance_masks"]),
+        ("memory", ["class_scores"]),
         ("memory", ["region_probs"]),
         ("finetune", ["boxes"]),
     ]
@@ -122,6 +123,7 @@ def test_the_picker_line_of_a_family_by_example_or_derived_says_boxes_or_masks_b
         "derived",
         "derived_masks",
         "memory",
+        "matching_masks",
         "finetune",
         "trains",
     ]
