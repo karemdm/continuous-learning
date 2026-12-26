@@ -58,7 +58,7 @@ def test_the_overview_says_what_a_task_is_and_the_help_says_how_to_copy_a_path()
     assert 't("ui.tasks.what")' in read_static("js", "components", "project-summary.js")
     for language in ("en", "pt"):
         words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert "Windows" in words["ui.data.folder.help"] and "Mac" in words["ui.data.folder.help"]
+        assert "Windows" in words["ui.data.folder.copy.windows"] and "Mac" in words["ui.data.folder.copy.mac"]
         assert "task" in words["ui.tasks.what"].lower() and "job" in words["ui.tasks.what"]
         assert "ImageFolder" not in words["ui.labeled.intro"]
 

@@ -217,6 +217,9 @@
 
 .refused-details { margin-block-start: var(--space-2); }
 .refused-details summary { display: inline-flex; cursor: pointer; }
+/* the folder help: how to copy a path on the other systems, folded */
+.folder-systems summary { cursor: pointer; color: var(--text-2); }
+.folder-systems p { margin-block: var(--space-1) 0; }
 .refused-list { list-style: none; margin: var(--space-3) 0 0; padding: var(--space-2); display: grid; gap: var(--space-1); max-block-size: 24rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .refused-item { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr); gap: var(--space-3); padding: var(--space-2); border-block-end: 1px solid var(--border); }
 .refused-item:last-child { border-block-end: 0; }

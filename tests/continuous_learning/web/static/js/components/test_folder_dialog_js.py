@@ -146,3 +146,20 @@ def test_the_labeled_hint_appears_only_when_a_labeled_import_can_be_opened():
         """,
     )
     assert shown == {"without": None, "withHint": True}
+
+
+@needs_node
+def test_the_help_says_how_to_copy_a_path_on_the_system_of_the_browser_and_folds_the_others():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const systems = [{ userAgentData: { platform: "macOS" } }, { platform: "Win32" }, { userAgent: "X11; Linux x86_64" }, {}].map((agent) => mod.browserSystem(agent));
+        const [help, folded] = mod.folderHelp("mac");
+        return { systems, help: help.textContent, folded: folded.tagName, others: folded.querySelectorAll("p").map((p) => p.textContent) };
+        """,
+    )
+    assert shown["systems"] == ["mac", "windows", "linux", "linux"]
+    assert shown["help"] == "ui.data.folder.help ui.data.folder.copy.mac ui.data.folder.files"
+    assert shown["folded"] == "DETAILS"
+    assert shown["others"] == ["ui.data.folder.copy.windows", "ui.data.folder.copy.linux"]
