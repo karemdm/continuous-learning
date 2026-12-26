@@ -10,6 +10,7 @@ from continuous_learning.cli_api.transport import Transport
 
 STATES = ("queued", "running", "done", "failed", "cancelled")
 DEFAULT_LIMIT = 20
+MAX_LIMIT = 500  # the most the API gives in one answer (``LIMIT_MAX`` of ``web/api/system/jobs_api.py``)
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -33,7 +34,10 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     listing.add_argument("--state", action="append", choices=STATES, default=None, help="repeat for several")
     listing.add_argument("--kind", action="append", default=None, help="import_images, ml_train...")
     listing.add_argument(
-        "--limit", type=int, default=DEFAULT_LIMIT, help=f"at most this many (default: {DEFAULT_LIMIT})"
+        "--limit",
+        type=limit_argument,
+        default=DEFAULT_LIMIT,
+        help=f"at most this many, from 1 to {MAX_LIMIT} (default: {DEFAULT_LIMIT})",
     )
     for name, text in (("cancel", "cancel a job"), ("wait", "wait until a job ends, showing its progress")):
         action = actions.add_parser(
@@ -48,6 +52,23 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         " jobs stay.",
     )
     clear.add_argument("--project", default=None, metavar="ID", help="only the jobs of this project")
+
+
+def limit_argument(value: str) -> int:
+    """Validate ``--limit``.
+
+    Args:
+        value: the text of the number.
+
+    Returns:
+        The number.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is not a whole number from 1 to ``MAX_LIMIT``.
+    """
+    if not value.isdigit() or not 1 <= int(value) <= MAX_LIMIT:
+        raise argparse.ArgumentTypeError(f"a whole number from 1 to {MAX_LIMIT}")
+    return int(value)
 
 
 def list_jobs(transport: Transport, args: argparse.Namespace) -> object:
