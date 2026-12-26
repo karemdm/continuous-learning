@@ -347,6 +347,13 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.add_middleware(SecurityHeaders)  # runs before the guard, so it also marks the guard's refusals
     app.add_middleware(JsonGzip)  # added last: it compresses what every layer above answered
     errors.install(app)
+    # the static files go before the API, so none of the ~300 modules of a page is matched against every API
+    # route first (that was most of the time of its answer). The versioned address goes first: ``/static``
+    # would take it as a file named ``v/...``
+    app.mount(
+        pages.VERSIONED_PREFIX, pages.VersionedStaticFiles(directory=pages.STATIC_DIR), name="versioned"
+    )
+    app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")
     app.include_router(projects_api.router)
     app.include_router(types_api.router)
     app.include_router(cards_api.router)
@@ -405,10 +412,5 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(server_api.router)
     app.include_router(pages.router)
     pages.warm()  # the build, the template and the texts are ready before the first page is asked for
-    # the versioned address goes first: ``/static`` would take it as a file named ``v/...``
-    app.mount(
-        pages.VERSIONED_PREFIX, pages.VersionedStaticFiles(directory=pages.STATIC_DIR), name="versioned"
-    )
-    app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")
     warm_routes(app)
     return app
