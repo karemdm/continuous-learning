@@ -1,0 +1,1 @@
+- Internal: the family card test checks the word for masks in each language.
