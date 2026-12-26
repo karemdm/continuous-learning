@@ -38,7 +38,8 @@ const SMALL_REM = 6;
  * @param {Function} [options.decorate] - called with each tile and its image once it is built (the tag chip).
  * @param {boolean} [options.clickOpens] - a plain click opens the image (as a double click does) instead of
  *   selecting it; its check box, Ctrl, Shift and Space still select.
- * @returns {Object} the grid: `element`, `reload`, `loadAt`, `setScope`, `markNew`, `selectedIds`, `selectedImages`,
+ * @returns {Object} the grid: `element`, `jump` (the bar that jumps to a position, above the grid until the page
+ *   places it elsewhere), `reload`, `loadAt`, `setScope`, `markNew`, `selectedIds`, `selectedImages`,
  *   `readSelected`, `loadedImages`, `indexOf`, `selectAll`, `selectMatching`, `clearSelection`, `removeIds`, `setLabels`, `setClasses`, `imageAt`,
  *   `activeIndex`, `focusIndex`, `setSize`, `refresh`, `state`.
  */
@@ -49,6 +50,7 @@ export function createImageGrid({ projectId, scope = {}, classes = [], signal, o
   listen(s);
   return {
     element: s.element,
+    jump: s.jump.element,
     state: () => gridState(s),
     reload: (state = s.filter) => reload(s, state),
     loadAt: async (index) => (await ensureImage(s, index)) !== null,
