@@ -86,23 +86,19 @@ def test_a_cancelled_worker_stores_nothing(tmp_path, monkeypatch):
     assert read_map(folder, "fp1") is None
 
 
-def test_the_scale_and_the_spec_and_the_queue(tmp_path):
+def test_the_scale_and_the_spec_of_the_projection(tmp_path):
     scaled = scale_to_box(np.array([[10.0, 0.0], [30.0, 5.0]]))
     assert np.abs(scaled).max() == 1.0 and abs(scaled.mean()) < 1e-6
     spec = umap_spec("j1", tmp_path)
     assert spec["op"] == "project" and spec["inputs"]["coords"].endswith("coords.npy")
+
+
+def test_two_map_requests_asked_at_once_queue_one_job_that_both_follow(tmp_path, idle_queue, at_once):
     images, _, _ = world(tmp_path)
-    queued = []
-    twin = SimpleNamespace(id="j1")
-    scheduler = SimpleNamespace(
-        find_active=lambda kind, project, params: twin if queued else None,
-        submit=lambda kind, run, project, params, lane: queued.append((kind, lane)) or twin,
-    )
-    assert (
-        submit_map(scheduler, images, None, "p1") is twin
-        and submit_map(scheduler, images, None, "p1") is twin
-    )
-    assert queued == [(MAP_JOB, "light")]
+    jobs = at_once(idle_queue, lambda: submit_map(idle_queue, images, None, "p1"))
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    assert [(job.kind, job.lane) for job in idle_queue.list("p1")] == [(MAP_JOB, "light")]
+    assert submit_map(idle_queue, images, None, "p1").id == jobs[0].id
 
 
 def test_a_chosen_k_is_kept_with_the_map(tmp_path, monkeypatch):
