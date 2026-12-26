@@ -7,6 +7,7 @@
 
 import { t } from "../../shell/i18n.js";
 import { el } from "../../shell/dom.js";
+import { projectJobs } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
 import { BOX_TYPES, SHAPE_TYPES, isObjectType } from "../../shell/types.js";
 import { createFilterBar } from "../filter-bar.js";
@@ -159,7 +160,9 @@ export function buildFilters(s) {
  */
 export function buildLearn(s) {
   const { project, q } = s;
+  s.jobs = projectJobs(project.id);  // the panel and the import and export cards look in one read of the list
   s.learn = createLearnPanel({
+    jobs: s.jobs,
     projectId: project.id,
     type: project.type,
     signal: s.signal,

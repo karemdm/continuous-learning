@@ -83,12 +83,14 @@ function modelsQuery(type, options) {
  * @param {Function} [options.known] - gives the `GET .../models` the screen read last (Models reads it for its tabs):
  *   the first drawing and `refresh()` use it instead of reading it again; what the panel does itself (a learning that
  *   ended, Learn again on its own, Change version) still reads it. Not for a family chosen in the request (anomaly).
+ * @param {Promise<Object[]>|null} [options.jobs] - the job list of the project the screen reads when it opens (Data):
+ *   the panel finds the learning queued before it was drawn there instead of reading the list again.
  * @returns {{button: HTMLElement, card: HTMLElement, autoBar: HTMLElement|null, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null }) {
-  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known });
+export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null, jobs = null }) {
+  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known, jobs });
   buildElements(s, primary, autoLearn);
   registerLearnCommand(s.button, s.reason, () => act(s), signal);
   paint(s);
@@ -576,7 +578,7 @@ function ownJob(s, item) {
  * @returns {Promise<void>} resolves when that job ended, or at once when there is none.
  */
 async function adopt(s) {
-  const job = await findActiveJob(s.projectId, (item) => ownJob(s, item));
+  const job = await findActiveJob(s.projectId, (item) => ownJob(s, item), s.jobs);
   if (job === null || s.running !== null || s.signal.aborted) {
     return;
   }
