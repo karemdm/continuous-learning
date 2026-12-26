@@ -188,17 +188,18 @@ async function renderRoute(moveFocus) {
   route = parseHash(window.location.hash);
   let failure = null;
   let opened = null;  // what `openProject` gave, for a page of a project
+  let waiting = null;  // stops the placeholder of a page of a project
   if (route.kind === "project") {
     PAGE_MODULES[SECTION_VIEWS[route.section]]?.().catch(() => undefined);  // read along with the project
-    // a project that is not the current one is read first: the title is already the new section's, and the page shows
-    // the shape of what is coming (after 150 ms) instead of the page before it
-    const waiting = currentProject()?.id === route.projectId ? null : startLoading(view, SECTION_SHAPES[route.section], () => renderRoute(false));
-    if (waiting !== null) {
-      updateTitle();
+    // the shape of what is coming stays until the project and the script of the page are read: after 150 ms over the
+    // page before it (a quick change shows none), at once over the start text of a reload
+    waiting = startLoading(view, SECTION_SHAPES[route.section], () => renderRoute(false), view.querySelector(".boot-loading") ? 0 : undefined);
+    if (currentProject()?.id !== route.projectId) {
+      updateTitle();  // another project is read first: the title is already the new section's
     }
     opened = await openProject(route.projectId);
-    waiting?.();
     if (turn !== renderCount) {
+      waiting();
       return;  // the person went elsewhere while the project was read
     }
     if (!opened.found) {
@@ -209,6 +210,14 @@ async function renderRoute(moveFocus) {
   drawChrome();
 
   const id = { projects: "view-projects", activity: "view-activity", settings: "view-settings", "not-found": "view-notfound", offline: "view-offline" }[route.kind] ?? SECTION_VIEWS[route.section];
+  const module = await readPage(id, turn);  // before the page is drawn: its template alone is a bare title
+  waiting?.();
+  if (turn === renderCount) {  // drawn with the page, so both share one read of the types
+    drawTypeSwitcher(route.kind === "project" ? route.projectId : null, () => renderRoute(false));
+  }
+  if (module === null) {
+    return;  // the person went elsewhere while the page was read, or it could not be read (said on the page)
+  }
   const page = document.createElement("div");
   page.className = "view-page";
   page.append(document.getElementById(id).content.cloneNode(true));
@@ -223,13 +232,6 @@ async function renderRoute(moveFocus) {
     button.addEventListener("click", () => renderRoute(true));  // the address is read again: the project, then its section
   }
   translateDom(page);
-  const module = await readPage(id, turn);
-  if (turn === renderCount) {  // drawn with the page, so both share one read of the types
-    drawTypeSwitcher(route.kind === "project" ? route.projectId : null, () => renderRoute(false));
-  }
-  if (module === null) {
-    return;  // the person went elsewhere while the page was read, or it could not be read (said on the page)
-  }
   startPage(id, page, module, opened?.project ?? null);
   syncControls();
   if (moveFocus) {
