@@ -1,5 +1,6 @@
 import hashlib
 from dataclasses import replace
+from functools import partial
 
 import pytest
 
@@ -12,6 +13,7 @@ from continuous_learning.core.errors_install import (
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.example_download import (
+    EXAMPLE_DOWNLOAD,
     ensure_example,
     example_root,
     folder_of,
@@ -175,3 +177,18 @@ def test_a_detection_example_without_pins_keeps_every_image_and_voc_file(tmp_pat
     folder = fetch(tmp_path / "ws", example, example_kit.url)
     assert sorted(path.name for path in folder.iterdir()) == ["annotations", "images"]
     assert [len(list((folder / name).iterdir())) for name in ("annotations", "images")] == [3, 3]
+
+
+def test_two_downloads_asked_at_once_queue_one_job_and_a_later_ask_follows_it(
+    example_kit, idle_queue, at_once
+):
+    example = example_kit.build().get("tiles")
+    root = idle_queue.workspace.root
+    jobs = at_once(
+        idle_queue, partial(submit_example_download, idle_queue, root, example, True, example_kit.url)
+    )
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    assert (
+        submit_example_download(idle_queue, root, example, False).id == jobs[0].id
+    )  # no consent asked again
+    assert [job.kind for job in idle_queue.list()] == [EXAMPLE_DOWNLOAD]
