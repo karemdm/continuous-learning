@@ -55,6 +55,13 @@ def test_invalid_home(value):
     assert raised.value.code == "invalid_workspace"
 
 
+def test_a_home_that_is_a_file_is_refused(tmp_path):
+    file = tmp_path / "notes.txt"
+    file.write_text("x", encoding="utf-8")
+    with pytest.raises(InvalidWorkspace):
+        config.load_settings({config.ENV_HOME: str(file)})
+
+
 @pytest.mark.parametrize("value", ["", "abc", "80", "1023", "65536", "-1", "80.5", "٨٠٩٥"])
 def test_invalid_port(value):
     with pytest.raises(InvalidPort) as raised:

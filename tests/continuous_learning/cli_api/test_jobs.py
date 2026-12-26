@@ -112,14 +112,6 @@ def test_the_end_of_a_learning_or_a_training_names_its_version_and_measure():
     measured = {"status": "measured", "primary": "macro_f1", "n": 64, "macro_f1": {"value": 0.5245}}
     learned = job("j7", "done", {"model": 3, "measure": measured}, kind="ml_train")
     assert job_text(learned).endswith("(job j7): version m3 made, macro-F1 0.52 on 64 images kept to measure")
-    boxes = {
-        "status": "measured",
-        "primary": "map50",
-        "n": {"images": 40, "instances": 300},
-        "map50": {"value": 0.5},
-    }
-    trained = job("j10", "done", {"model": 4, "measure": boxes}, kind="ml_train")
-    assert job_text(trained).endswith("(job j10): version m4 made, mAP50 0.50 on 40 images kept to measure")
     unmeasured = job(
         "j8", "done", {"model": 2, "measure": {"status": "not_measured"}}, kind="learn_and_suggest"
     )

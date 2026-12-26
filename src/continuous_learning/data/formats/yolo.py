@@ -4,15 +4,15 @@ It holds boxes (``class cx cy w h``) and polygons (YOLO-seg, ``class x1 y1 x2 y2
 
 **Reading** (``scan_yolo`` and ``scan_yolo_shapes``). The folder is walked for images. The label file of an
 image is the ``.txt`` with the same name next to it, or in the ``labels`` folder that mirrors the ``images``
-folder (the layout of Ultralytics and of this app's export); choosing the ``images`` folder or one of its
-parts (``images/train``) works too, and so does choosing the ``labels`` folder or one of its parts
-(``labels/train``): the images are then read from the ``images`` folder that mirrors it.
+folder (the layout of Ultralytics and of this app's export); choosing the ``images`` folder itself works too,
+and so does choosing the ``labels`` folder or one of its parts (``labels/train``): the images are then read
+from the ``images`` folder that mirrors it.
 An image with no label file is a background image, as in YOLO: it is imported with no object, like one
 whose label file is empty (``background``); only a folder with no label file at all leaves its images out
 (``unlisted``). The class names come from ``classes.txt`` or ``obj.names`` (one name per line) or from the
 ``names`` of a ``data.yaml`` or ``dataset.yaml``, looked for in the folder, its ``labels`` folder, its
-parent and, for a part of the ``images`` or ``labels`` folder, the dataset folder; without any, a class is
-named by its number, and when names are known a class number past them is refused (``box_category_unknown``).
+parent and, for a folder of labels, the dataset folder; without any, a class is named by its number, and when
+names are known a class number past them is refused (``box_category_unknown``).
 
 For boxes, a line has five numbers or six when a confidence follows; more numbers is a polygon, refused as
 ``box_shape`` or read as the box around it when the import asked for that (``polygons_as_boxes``); anything
@@ -217,15 +217,18 @@ def yolo_label_candidates(image: Path, root: Path) -> list[Path]:
 
     Returns:
         The ``.txt`` next to the image and the one in the mirrored ``labels`` folder (when the image is under
-        an ``images`` folder: inside ``root``, ``root`` itself or one that holds it, as ``images/train``), in
-        that order.
+        an ``images`` folder, or ``root`` is one), in that order.
     """
-    found = [image.with_suffix(".txt")]
-    parts = image.parts
+    stem = image.with_suffix(".txt")
+    found = [stem]
+    relative = image.relative_to(root)
+    parts = relative.parts
     inside = [number for number, part in enumerate(parts[:-1]) if part.lower() == IMAGES]
     if inside:
         at = inside[-1]
-        found.append(Path(*parts[:at], LABELS, *parts[at + 1 :]).with_suffix(".txt"))
+        found.append(root.joinpath(*parts[:at], LABELS, *parts[at + 1 :]).with_suffix(".txt"))
+    elif root.name.lower() == IMAGES:
+        found.append(root.parent / LABELS / relative.with_suffix(".txt"))
     return found
 
 
@@ -318,20 +321,16 @@ def yolo_folders(root: Path, images_folder: Path | None) -> tuple[Path, list[Pat
     Returns:
         The folder of the images: ``images_folder``; else, when ``root`` is or is inside a ``labels`` folder
         (``labels/train``), the ``images`` folder that mirrors it if it exists; else ``root``. Then the
-        folders of the names: ``root``, its ``labels`` folder, its parent and, for a part of an ``images`` or
-        ``labels`` folder (``images/train``), the dataset folder that holds it.
+        folders of the names: ``root``, its ``labels`` folder, its parent and, for a folder of labels, the
+        dataset folder that holds ``labels``.
     """
     names = [root, root / LABELS, root.parent]
-    inside = [number for number, part in enumerate(root.parts) if part.lower() in (IMAGES, LABELS)]
-    if not inside:
+    inside = [number for number, part in enumerate(root.parts) if part.lower() == LABELS]
+    if images_folder is not None or not inside:
         return images_folder or root, names
-    at = inside[-1]
-    dataset = Path(*root.parts[:at])
-    names.append(dataset)
-    if images_folder is not None or root.parts[at].lower() == IMAGES:
-        return images_folder or root, names
-    mirror = dataset.joinpath(IMAGES, *root.parts[at + 1 :])
-    return (mirror, names) if mirror.is_dir() else (root, names)
+    dataset = Path(*root.parts[: inside[-1]])
+    mirror = dataset.joinpath(IMAGES, *root.parts[inside[-1] + 1 :])
+    return (mirror, [*names, dataset]) if mirror.is_dir() else (root, names)
 
 
 def scan_yolo(root: Path, polygons_as_boxes: bool = False, images_folder: Path | None = None) -> BoxScan:

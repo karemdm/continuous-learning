@@ -213,21 +213,6 @@ METRIC_NAMES = {
 }
 
 
-def measured_images(measure: dict[str, Any]) -> int:
-    """Count the images a measure was made on.
-
-    Args:
-        measure: the measure of a version; ``n`` is a number for classes and anomalies, and
-            ``{images, instances}`` or ``{images, pixels}`` for boxes, polygons and masks.
-
-    Returns:
-        The images, 0 when the measure does not say.
-    """
-    n = measure.get("n")
-    images = n.get("images", 0) if isinstance(n, dict) else n
-    return images if isinstance(images, int) else 0
-
-
 def version_counts(result: dict[str, Any]) -> list[str]:
     """Name the version a learning or a training made, with its headline measure when it has one.
 
@@ -247,7 +232,7 @@ def version_counts(result: dict[str, Any]) -> list[str]:
     if not isinstance(headline, dict) or headline.get("value") is None:
         return [f"version m{number} made"]
     name = METRIC_NAMES.get(str(primary), str(primary))
-    images = measured_images(measure)
+    images = measure.get("n", 0)
     return [f"version m{number} made, {name} {headline['value']:.2f} on {images} images kept to measure"]
 
 

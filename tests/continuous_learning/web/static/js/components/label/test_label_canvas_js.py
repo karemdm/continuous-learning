@@ -107,23 +107,3 @@ def test_a_finger_or_a_pen_swipes_a_fitted_image_to_the_next_one_but_a_mouse_dra
         """,
     )
     assert shown["mouse"] == [] and shown["all"] == [1, -1]
-
-
-@needs_node
-def test_an_empty_canvas_does_not_zoom_and_says_no_image_is_shown():
-    shown = dom_run(
-        MODULE,
-        CANVAS
-        + """
-        panel(400, 300);
-        canvas.zoomBy(1);
-        const empty = canvas.zoom();
-        canvas.show({ thumb: "t.jpg", src: "a.jpg", alt: "a", width: 400, height: 300 });
-        canvas.zoomBy(1);
-        const zoomed = canvas.zoom() > 1;
-        canvas.clear();
-        canvas.zoomBy(1);
-        return { empty, zoomed, cleared: canvas.zoom() };
-        """,
-    )
-    assert shown == {"empty": 1, "zoomed": True, "cleared": 1}

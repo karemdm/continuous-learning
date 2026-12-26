@@ -423,7 +423,7 @@ def test_a_worker_outside_a_workspace_keeps_the_caches_it_had(tmp_path, monkeypa
 def test_a_worker_that_runs_past_the_time_limit_is_stopped(tmp_path):
     clock = Clock()
     limits = Limits(
-        heartbeat=100.0,
+        heartbeat=1.0,
         beat=0.05,
         stall=1e6,
         cancel_grace=60.0,
@@ -432,8 +432,8 @@ def test_a_worker_that_runs_past_the_time_limit_is_stopped(tmp_path):
         max_seconds=120.0,
         clock=clock,
     )
-    with pytest.raises(WorkerTimeLimit) as caught:  # a minute per heartbeat: three pass 120 s
-        run_worker(PYTHON, spec(test={"hang_at": 2}), tmp_path / "run", Context(), limits, Beats(clock, 60.0))
+    with pytest.raises(WorkerTimeLimit) as caught:
+        run_worker(PYTHON, spec(test={"hang_at": 2}), tmp_path / "run", Context(), limits, Beats(clock, 0.5))
     assert caught.value.code == "worker_time_limit" and caught.value.params == {"minutes": 2}
 
 

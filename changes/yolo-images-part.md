@@ -1,1 +1,0 @@
-- Import: choosing one part of a YOLO images folder (images/train) finds its labels in labels/train, as choosing labels/train already did.
