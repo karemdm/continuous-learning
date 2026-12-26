@@ -1498,7 +1498,7 @@ follows (section 4.5).
 
 **Train for a type of boxes** uses the same picker. Each family row also carries the chips of its licence, read
 from the manifest (*Permissive Apache-2.0*, *Gated* with a lock, *Research only*, *Licence not verified*). The families that can be used come first; a disabled one says why under its
-name ("Needs about 30 boxes per class; you have 12.", "Licence not verified in the manifest."). When the
+name ("Needs about 30 boxes per class; you have 12.", "It cannot be chosen while its license is not verified."). When the
 functionality has a single family that can be used, the step is one line ("Family: X. No other family for
 Detection."). **This run** counts **boxes per class** ("71 boxes in 30 images") and the button says **Learn from 71
 boxes**. The run card has no epochs: it names its steps (Reading the images, Finding boxes, Measuring, Writing the

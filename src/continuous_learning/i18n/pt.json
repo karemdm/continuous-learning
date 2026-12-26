@@ -1844,7 +1844,7 @@
   "ui.models.reason.few_examples": "Precisa de pelo menos 2 classes com {per_class} {per_class:exemplo|exemplos} cada (até agora, {ready} {ready:classe tem|classes têm} {per_class} {per_class:exemplo|exemplos}).",
   "ui.models.reason.no_detection": "Precisa de uma versão de detecção atual: as caixas dela viram as máscaras.",
   "ui.models.reason.few_boxes": "Precisa de cerca de {per_class} {per_class:caixa|caixas} por classe; você tem {have}.",
-  "ui.models.reason.not_verified": "Licença não verificada no manifesto.",
+  "ui.models.reason.not_verified": "Não pode ser escolhida enquanto a licença não for verificada.",
   "ui.models.reason.derived_no_version": "Precisa de uma versão de regiões ou de anomalia: aprenda regiões, no tipo de segmentação, ou um modelo de anomalia antes.",
   "ui.models.reason.derived_no_common_class": "Precisa de uma classe do modelo de regiões, ou uma classe de defeito do modelo de anomalia, com o mesmo nome de uma classe das caixas.",
   "ui.models.param.more": "Mais opções",

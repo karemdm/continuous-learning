@@ -1844,7 +1844,7 @@
   "ui.models.reason.few_examples": "Needs at least 2 classes with {per_class} {per_class:example|examples} each (so far {ready} {ready:class has|classes have} {per_class} {per_class:example|examples}).",
   "ui.models.reason.no_detection": "Needs a current detection version: its boxes become the masks.",
   "ui.models.reason.few_boxes": "Needs about {per_class} {per_class:box|boxes} per class; you have {have}.",
-  "ui.models.reason.not_verified": "License not verified in the manifest.",
+  "ui.models.reason.not_verified": "It cannot be chosen while its license is not verified.",
   "ui.models.reason.derived_no_version": "Needs a version of a region model or of an anomaly model: learn regions in the segmentation type or an anomaly model first.",
   "ui.models.reason.derived_no_common_class": "Needs a class of the region model, or a defect class of the anomaly model, with the same name as a class of the boxes.",
   "ui.models.param.more": "More options",
