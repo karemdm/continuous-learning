@@ -1,0 +1,1 @@
+- Two requests at the same moment no longer queue two polygon and mask trainings with the same settings or two measurements.

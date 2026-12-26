@@ -474,7 +474,7 @@ def submit_train(
         origin: ``train`` (a person asked, the default) or ``auto``.
 
     Returns:
-        The queued ``ml_train`` job.
+        The queued ``ml_train`` job, or the same training (same settings) already waiting or running.
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -510,6 +510,7 @@ def submit_train(
         "family": choice.family.id,
         "variant": choice.variant["id"],
         "device": choice.device,
+        "settings": dict(choice.params),  # two trainings with other settings are not twins
     }
     if origin != TRAIN_ORIGIN:
         job_params["origin"] = origin
@@ -526,4 +527,4 @@ def submit_train(
             "origin": origin,
         },
     )
-    return scheduler.submit(TRAIN, run, project_id, job_params, lane=choice.device, resume=resume)
+    return scheduler.submit_once(TRAIN, run, project_id, job_params, lane=choice.device, resume=resume)
