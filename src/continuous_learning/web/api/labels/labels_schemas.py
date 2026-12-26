@@ -27,21 +27,6 @@ Coordinate = Annotated[float, Field(allow_inf_nan=False)]
 SHAPED_KINDS = ("box", "mask", "region")  # the rejected suggestions that have a box around them
 
 
-def flag_names(item: BaseModel) -> frozenset[str] | None:
-    """Read the three flags of a request item.
-
-    Args:
-        item: a model with ``occluded``, ``truncated`` and ``difficult`` (each true, false or None).
-
-    Returns:
-        The flags that are true, or None when none was sent (the stored flags stay).
-    """
-    sent = {name: getattr(item, name) for name in FLAGS}
-    if all(value is None for value in sent.values()):
-        return None
-    return frozenset(name for name, value in sent.items() if value)
-
-
 def check_png_total(items: list[Any]) -> None:
     """Refuse a request whose PNGs are larger together than ``PNG_TOTAL_TEXT_MAX``, before one is decoded.
 
@@ -136,12 +121,11 @@ class ClassesSet(Strict):
     via: Literal["click", "key"] | None = None
 
 
-class BoxIn(Strict):
-    """A box of ``PUT .../labels/{image_id}/boxes``: no ``id`` for a new box."""
+class ObjectIn(Strict):
+    """What a box, a polygon and a mask sent to the label routes share: no ``id`` for a new one."""
 
     id: str | None = Field(default=None, min_length=1, max_length=32)
     class_id: str
-    bbox: list[Annotated[float, Field(allow_inf_nan=False)]] = Field(min_length=4, max_length=4)
     source: Literal["human", "corrected", "confirmed", "accepted_batch"] = "human"
     occluded: bool | None = None
     truncated: bool | None = None
@@ -153,7 +137,16 @@ class BoxIn(Strict):
         Returns:
             The flags that are true, or None when the client sent none (the stored ones stay).
         """
-        return flag_names(self)
+        sent = {name: getattr(self, name) for name in FLAGS}
+        if all(value is None for value in sent.values()):
+            return None
+        return frozenset(name for name, value in sent.items() if value)
+
+
+class BoxIn(ObjectIn):
+    """A box of ``PUT .../labels/{image_id}/boxes``."""
+
+    bbox: list[Coordinate] = Field(min_length=4, max_length=4)
 
 
 class BoxesSet(Strict):
@@ -165,33 +158,19 @@ class BoxesSet(Strict):
     absent: list[str] = Field(default_factory=list, max_length=BOXES_MAX)
 
 
-class ShapeIn(Strict):
-    """A polygon or mask of ``PUT .../labels/{image_id}/shapes``: no ``id`` for a new one.
+class ShapeIn(ObjectIn):
+    """A polygon or mask of ``PUT .../labels/{image_id}/shapes``.
 
     A polygon has ``points`` (and ``holes``), relative to the image. A mask has its pixels as ``rle`` (the
     uncompressed run-length of COCO, ``{"size": [height, width], "counts": [...]}``) or ``png`` (a PNG of the
     size of the image in base64); a mask with an ``id`` and neither keeps its stored pixels.
     """
 
-    id: str | None = Field(default=None, min_length=1, max_length=32)
-    class_id: str
     kind: Literal["polygon", "mask"]
     points: list[list[Coordinate]] | None = Field(default=None, max_length=POINTS_MAX)
     holes: list[list[list[Coordinate]]] = Field(default_factory=list, max_length=HOLES_MAX)
     rle: dict[str, Any] | None = None
     png: str | None = Field(default=None, max_length=PNG_TEXT_MAX)
-    source: Literal["human", "corrected", "confirmed", "accepted_batch"] = "human"
-    occluded: bool | None = None
-    truncated: bool | None = None
-    difficult: bool | None = None
-
-    def flag_names(self) -> frozenset[str] | None:
-        """Name the flags that are on.
-
-        Returns:
-            The flags that are true, or None when the client sent none (the stored ones stay).
-        """
-        return flag_names(self)
 
 
 class ShapesSet(Strict):
