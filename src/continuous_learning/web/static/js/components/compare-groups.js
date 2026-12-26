@@ -14,7 +14,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { rangeText } from "../shell/measure.js";
-import { cutsText, groupName, groupingsOf, groupsErrorText, noteKey, offerTagWhenTagged, shortLine, sideLine } from "./evaluate-groups.js";
+import { cutsText, groupName, groupingsOf, groupsErrorText, noteKey, offerTagWhenTagged, oneClassEach, oneClassLine, shortLine, sideLine } from "./evaluate-groups.js";
 
 /** The name of each metric. */
 const METRICS = { macro_f1: "ui.evaluate.macro", map50: "ui.evaluate.box.map", mask_map50: "ui.evaluate.mask.map", auroc: "ui.models.compare.auroc" };
@@ -78,14 +78,15 @@ function sideCell(value, valueOf) {
  * Draw one row: the group, its images (and objects), A and B with their intervals, and the note.
  * @param {Object} row - a group.
  * @param {Object} answer - the answer.
+ * @param {boolean} each - every group with a number is of one class (said once, not in each cell).
  * @returns {HTMLElement} the row.
  */
-function changeRow(row, answer) {
+function changeRow(row, answer, each) {
   const below = changeCell(row, answer);
   const name = el("th", { scope: "row" }, el("span", { class: "group-name", text: groupName(row.group, answer.by) }), sideLine(row), below ? el("span", { class: "group-note-under" }, below) : null);
   const images = answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) });
   const objects = answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null;
-  return el("tr", {}, name, images, objects, sideCell(row.a, row.value_of), sideCell(row.b, row.value_of), el("td", { class: "group-note" }, changeCell(row, answer)));
+  return el("tr", {}, name, images, objects, sideCell(row.a, each ? null : row.value_of), sideCell(row.b, each ? null : row.value_of), el("td", { class: "group-note" }, changeCell(row, answer)));
 }
 
 /**
@@ -96,8 +97,9 @@ function changeRow(row, answer) {
 function changeTable(answer) {
   const head = [t("ui.evaluate.groups.group"), ...(answer.by === "size" ? [] : [t("ui.evaluate.images")]), ...(answer.unit === "objects" ? [t("ui.evaluate.groups.objects")] : []), `m${answer.a}`, `m${answer.b}`];
   const cells = head.map((text, index) => el("th", { scope: "col", class: index === 0 ? null : "num", text }));
+  const each = oneClassEach(answer.groups);
   const note = el("th", { scope: "col", class: "group-note" }, el("span", { class: "sr-only", text: t("ui.evaluate.groups.note") }));
-  return el("div", { class: "table-frame" }, el("table", { class: "table groups-table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.groups.caption", { metric: t(METRICS[answer.metric]) }) }), el("thead", {}, el("tr", {}, ...cells, note)), el("tbody", {}, ...answer.groups.map((row) => changeRow(row, answer)))));
+  return el("div", { class: "table-frame" }, el("table", { class: "table groups-table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.groups.caption", { metric: t(METRICS[answer.metric]) }) }), el("thead", {}, el("tr", {}, ...cells, note)), el("tbody", {}, ...answer.groups.map((row) => changeRow(row, answer, each)))));
 }
 
 /**
@@ -127,7 +129,7 @@ function drawCompareGroups(answer) {
   }
   const cuts = answer.sizes ? el("p", { class: "muted", text: cutsText(answer.sizes) }) : null;
   const overlap = answer.by === "tag" ? el("p", { class: "muted", text: t("ui.evaluate.groups.overlap") }) : null;
-  return [measured, cuts, changeTable(answer), overlap, summaryLine(answer)].filter(Boolean);
+  return [measured, oneClassLine(answer.groups), cuts, changeTable(answer), overlap, summaryLine(answer)].filter(Boolean);
 }
 
 /**

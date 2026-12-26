@@ -1,0 +1,1 @@
+- Evaluate and Compare by group: when every group holds one class, the table says once that each number is the recall of that class instead of repeating it in every cell.

@@ -155,3 +155,19 @@ def test_tag_is_offered_only_in_a_project_whose_images_have_tags():
         [["batch"], True],
         [["tag", "batch"], False],
     ]  # one grouping is plain text, not a selector
+
+
+@needs_node
+def test_a_table_of_one_class_groups_says_once_that_each_number_is_a_recall():
+    shown = dom_run(
+        MODULE,
+        """
+        const row = (group, value_of) => ({ group, n: 12, images: 12, status: "measured", much_worse: false, value_of, macro_f1: { value: 1, low: 0.8, high: 1 } });
+        const text = (groups) => mod.drawGroups({ by: "batch", metric: "macro_f1", unit: "images", measured: 24, floor: 10, groups }, "p1").map((node) => node.textContent).join("|");
+        const each = text([row("a", "recall"), row("b", "recall")]);
+        const mixed = text([row("a", "recall"), row("ab")]);
+        const count = (all, key) => all.split(key).length - 1;
+        return [count(each, "ui.evaluate.groups.one_class_all"), count(each, "ui.evaluate.groups.one_class"), count(mixed, "ui.evaluate.groups.one_class_all"), count(mixed, "ui.evaluate.groups.one_class")];
+        """,
+    )
+    assert shown == [1, 1, 0, 1]  # the line alone, or the word in the cell of the one-class group
