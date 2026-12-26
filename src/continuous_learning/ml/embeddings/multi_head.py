@@ -112,7 +112,7 @@ def sigmoid(scores: np.ndarray) -> np.ndarray:
     Returns:
         The same shape, from 0 to 1.
     """
-    return 0.5 * (1.0 + np.tanh(0.5 * scores))
+    return np.asarray(0.5 * (1.0 + np.tanh(0.5 * scores)))
 
 
 def targets_of(labels: Sequence[Sequence[str]], classes: Sequence[str]) -> np.ndarray:

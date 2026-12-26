@@ -147,7 +147,7 @@ def log_density(rows: np.ndarray, anchors: np.ndarray, sigma: float, leave_out: 
             block[np.arange(block.shape[0]), start + np.arange(block.shape[0])] = -np.inf
         top = block.max(axis=1, keepdims=True)
         parts.append((top[:, 0] + np.log(np.exp(block - top).sum(axis=1))).astype(np.float64))
-    return np.concatenate(parts) - math.log(max(count, 1))
+    return np.asarray(np.concatenate(parts) - math.log(max(count, 1)))
 
 
 def margin(fg: np.ndarray, bg: np.ndarray, sigma: float) -> float:
