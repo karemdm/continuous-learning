@@ -44,7 +44,9 @@ def test_the_action_bar_is_label_view_role_more_and_exclude_and_stays_hidden_wit
           exclude: full.querySelector(".cur-bar-exclude .btn").getAttribute("title"),
           danger: full.querySelector(".cur-bar-exclude .btn").classList.contains("btn-danger"),
           helps: full.querySelectorAll(".btn").map((b) => b.getAttribute("title")),
-          objects: ["detection", "segmentation"].map((type) => bar("leaks", ["a"], type).children[1].textContent),
+          objects: ["detection", "segmentation"].map(
+            (type) => bar("leaks", ["a"], type).children[1].textContent,
+          ),
         };
         """,
     )
