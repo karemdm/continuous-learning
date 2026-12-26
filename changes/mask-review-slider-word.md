@@ -1,0 +1,1 @@
+- The mask review says the suggestions are hidden by the slider, as the box review does.
