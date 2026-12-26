@@ -40,16 +40,14 @@ export async function openTrash(s, onChanged) {
 }
 
 /**
- * Show the Trash button of the empty state only while the trash of the project holds images (they stay reachable
- * after every image went to the trash). Reads once at a time; a failed read hides the button.
+ * Show the Trash buttons (the one of the toolbar and the one of the empty state) only while the trash of the project
+ * holds images, as the Projects page does with its own; a failed read hides them. The last read wins.
  * @param {Object} s - the state of the Data page.
- * @returns {Promise<void>} resolves when the button is up to date.
+ * @returns {Promise<void>} resolves when the buttons are up to date.
  */
-export async function paintEmptyTrash(s) {
-  if (s.emptyTrashReading) {
-    return;
-  }
-  s.emptyTrashReading = true;
+export async function paintTrash(s) {
+  s.trashTurn = (s.trashTurn ?? 0) + 1;
+  const turn = s.trashTurn;
   let any = false;
   try {
     const answer = await api(`/api/projects/${s.project.id}/images/trash?limit=1`, { quiet: true });
@@ -58,10 +56,11 @@ export async function paintEmptyTrash(s) {
     if (!(error instanceof ApiError)) {
       throw error;
     }
-  } finally {
-    s.emptyTrashReading = false;
   }
-  s.q("#data-empty-trash").hidden = !any;
+  if (turn === s.trashTurn && !s.signal.aborted) {
+    s.q("#data-trash").hidden = !any;
+    s.q("#data-empty-trash").hidden = !any;
+  }
 }
 
 /**
