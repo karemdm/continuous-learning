@@ -1,4 +1,5 @@
 import io
+import logging
 import runpy
 import subprocess
 import sys
@@ -230,10 +231,17 @@ def test_serve_with_an_invalid_environment_prints_the_error(served, monkeypatch,
 
 
 def test_serve_says_so_when_the_workspace_is_in_use(served, tmp_path, capsys):
-    with Workspace.open(tmp_path / "ws"):
-        assert main(["serve"]) == 1
+    root = logging.getLogger()
+    held = root.handlers[:]
+    root.handlers.clear()  # a command line process has no handler: warnings would reach the last resort
+    try:
+        with Workspace.open(tmp_path / "ws"):
+            assert main(["serve"]) == 1
+    finally:
+        root.handlers[:] = held
     err = capsys.readouterr().err
     assert "already open" in err and "Traceback" not in err
+    assert "workspace_in_use" not in err  # only the message, never the raw log line with the path
     assert served == []
 
 

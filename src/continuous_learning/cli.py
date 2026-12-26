@@ -31,7 +31,7 @@ from continuous_learning.cli_api.transport import build_app, health_of
 from continuous_learning.core.config import DEFAULT_HOST, ENV_CONTAINER, ENV_HOME, TRUE_TEXTS, load_settings
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import AppAlreadyRunning, PortInUse
-from continuous_learning.core.logs import LEVELS, setup_logging
+from continuous_learning.core.logs import LEVELS, setup_logging, silent_logging
 from continuous_learning.core.ports import port_in_use
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import Workspace
@@ -351,9 +351,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "serve":
         if args.host == ALL_INTERFACES and not in_container():
             parser.error(OPEN_HOST_REFUSED)
-        return serve(args.port, args.open_browser, args.log_level, args.host)
+        with silent_logging():  # a refused start prints its message, never the raw log line of the error
+            return serve(args.port, args.open_browser, args.log_level, args.host)
     if args.command == "bench":
-        return bench(args)
+        with silent_logging():
+            return bench(args)
     if args.command == "stop":
         return stop_cmd.run(args)
     if args.command == "projects":
