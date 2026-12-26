@@ -31,3 +31,19 @@ def test_one_class_chip_is_cleared_by_its_own_x_and_clear_comes_from_two_classes
         """,
     )
     assert shown == {"one": [1, False], "two": True}
+
+
+@needs_node
+def test_the_add_button_shows_only_when_the_type_has_classes():
+    shown = dom_run(
+        ("components", "class-filter.js"),
+        """
+        globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+        const filter = mod.createClassFilter({ projectId: "p1", type: "classification", classes: [], onChange() {} });
+        const add = filter.element.querySelector("[data-class-add]");
+        const none = add.hidden;
+        filter.setClasses([{ id: "c1", name: "Cat", color: "#123456" }]);
+        return { none, some: add.hidden };
+        """,
+    )
+    assert shown == {"none": True, "some": False}

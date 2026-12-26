@@ -206,7 +206,7 @@ function chip(s, item, index) {
 }
 
 /**
- * Draw the button, the chips, "+N" and "Clear" (from two classes on).
+ * Draw the button (hidden while the type has no class), the chips, "+N" and "Clear" (from two classes on).
  * @param {Object} s - the state of the filter.
  */
 function paint(s) {
@@ -214,6 +214,7 @@ function paint(s) {
   const limit = s.phone.matches ? MAX_CHIPS_PHONE : MAX_CHIPS;
   const items = s.ids.map((id) => s.classes.find((item) => item.id === id)).filter(Boolean);
   s.add.textContent = t("ui.filter.add_class");
+  s.add.hidden = s.classes.length === 0;  // a type with no class yet has nothing to choose
   s.chips.setAttribute("aria-label", t("ui.filter.class_title"));
   const rest = [];
   if (items.length > limit) {
