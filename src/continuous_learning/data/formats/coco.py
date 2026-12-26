@@ -36,7 +36,6 @@ import numpy as np
 
 from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.formats.box_scan import (
-    COCO,
     DATASET_FILE_MAX,
     INVALID,
     SHAPE,
@@ -50,7 +49,7 @@ from continuous_learning.data.formats.box_scan import (
     read_flags,
     relative_box,
 )
-from continuous_learning.data.formats.boxes import BoxImage, pixels
+from continuous_learning.data.formats.boxes import COCO, BoxImage, pixels
 from continuous_learning.data.formats.shape_scan import (
     COCO_RLE,
     RINGS,

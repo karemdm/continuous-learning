@@ -36,7 +36,6 @@ from typing import Any
 from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.formats.box_scan import (
     INVALID,
-    LABELME,
     SHAPE,
     BoxScan,
     ImageBoxes,
@@ -47,7 +46,7 @@ from continuous_learning.data.formats.box_scan import (
     read_flags,
     relative_box,
 )
-from continuous_learning.data.formats.boxes import LABELME_FOLDER, PIXEL_DIGITS, BoxImage, pixels
+from continuous_learning.data.formats.boxes import LABELME, LABELME_FOLDER, PIXEL_DIGITS, BoxImage, pixels
 from continuous_learning.data.formats.shape_scan import (
     RINGS,
     SHAPE_INVALID,

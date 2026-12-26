@@ -1,0 +1,1 @@
+- Internal: the export format names are defined once, in the boxes formats module.

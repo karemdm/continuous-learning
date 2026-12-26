@@ -33,7 +33,8 @@ from typing import cast
 import numpy as np
 from PIL import Image
 
-from continuous_learning.data.formats.box_scan import COCO, CVAT, LABELME, YOLO, ImageIndex, Size, image_size
+from continuous_learning.data.formats.box_scan import ImageIndex, Size, image_size
+from continuous_learning.data.formats.boxes import COCO, CVAT, LABELME, YOLO
 from continuous_learning.labeling.shapes.geometry import Mask, rasterize
 from continuous_learning.labeling.shapes.mask_pixels import rle_decode
 from continuous_learning.projects.image_records import Candidate

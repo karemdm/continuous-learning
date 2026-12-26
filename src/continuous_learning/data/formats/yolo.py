@@ -39,13 +39,12 @@ from continuous_learning.data.formats.box_scan import (
     SHAPE,
     UNKNOWN_CATEGORY,
     UNREADABLE,
-    YOLO,
     BoxScan,
     ImageBoxes,
     RawBox,
     image_size,
 )
-from continuous_learning.data.formats.boxes import RELATIVE_DIGITS, BoxImage, number
+from continuous_learning.data.formats.boxes import RELATIVE_DIGITS, YOLO, BoxImage, number
 from continuous_learning.data.formats.shape_scan import (
     RINGS,
     SHAPE_INVALID,

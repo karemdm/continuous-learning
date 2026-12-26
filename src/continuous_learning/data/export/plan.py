@@ -88,10 +88,10 @@ BOX_FILES: dict[str, str] = {
 
 
 SHAPE_FILES: dict[str, str] = {
-    shape_formats.COCO: shape_formats.COCO_FILE,
-    shape_formats.YOLO: box_formats.YOLO_LABELS,
-    shape_formats.CVAT: shape_formats.CVAT_FILE,
-    shape_formats.LABELME: shape_formats.LABELME_FOLDER,
+    box_formats.COCO: box_formats.COCO_FILE,
+    box_formats.YOLO: box_formats.YOLO_LABELS,
+    box_formats.CVAT: box_formats.CVAT_FILE,
+    box_formats.LABELME: box_formats.LABELME_FOLDER,
     shape_formats.MASKS: shape_formats.MASKS_FOLDER,
     shape_formats.MASK_CLASSES: shape_formats.MASKS_FOLDER,
 }

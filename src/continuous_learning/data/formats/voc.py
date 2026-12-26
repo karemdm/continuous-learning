@@ -34,7 +34,6 @@ from continuous_learning.data.formats.box_scan import (
     IMAGE_FILE_MAX,
     INVALID,
     SHAPE,
-    VOC,
     BoxScan,
     ImageBoxes,
     ImageIndex,
@@ -44,7 +43,7 @@ from continuous_learning.data.formats.box_scan import (
     parse_xml,
     read_flags,
 )
-from continuous_learning.data.formats.boxes import PIXEL_DIGITS, VOC_FOLDER, BoxImage, number
+from continuous_learning.data.formats.boxes import PIXEL_DIGITS, VOC, VOC_FOLDER, BoxImage, number
 from continuous_learning.data.formats.cvat import cvat_xml
 from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.projects.image_records import EXTENSIONS, Candidate

@@ -36,7 +36,6 @@ import numpy as np
 
 from continuous_learning.core.errors_data import BoxFileNotReadable, BoxFileUnsupported
 from continuous_learning.data.formats.box_scan import (
-    CVAT,
     DATASET_FILE_MAX,
     INVALID,
     SHAPE,
@@ -49,7 +48,7 @@ from continuous_learning.data.formats.box_scan import (
     parse_xml,
     read_flags,
 )
-from continuous_learning.data.formats.boxes import CVAT_ATTRIBUTES, PIXEL_DIGITS, BoxImage, number
+from continuous_learning.data.formats.boxes import CVAT, CVAT_ATTRIBUTES, PIXEL_DIGITS, BoxImage, number
 from continuous_learning.data.formats.shape_scan import (
     CVAT_MASK,
     RINGS,

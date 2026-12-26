@@ -10,17 +10,8 @@ from pathlib import Path
 from continuous_learning.core.errors_data import BoxFormatUnknown, FileNotFound, FileNotReadable
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.system_folders import absolute_path
-from continuous_learning.data.formats.box_scan import (
-    COCO,
-    CVAT,
-    FORMATS,
-    LABELME,
-    UNLISTED_IMAGE,
-    VOC,
-    YOLO,
-    BoxScan,
-    ImageBoxes,
-)
+from continuous_learning.data.formats.box_scan import UNLISTED_IMAGE, BoxScan, ImageBoxes
+from continuous_learning.data.formats.boxes import COCO, CVAT, FORMATS, LABELME, VOC, YOLO
 from continuous_learning.data.formats.coco import scan_coco
 from continuous_learning.data.formats.cvat import scan_cvat
 from continuous_learning.data.formats.labelme import scan_labelme
