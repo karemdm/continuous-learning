@@ -3,8 +3,8 @@
  * @module components/learn-train
  */
 
+import { modelsHref } from "../shell/routes.js";
 import { SHAPE_TYPES } from "../shell/types.js";
-import { writeSetting } from "../shell/store.js";
 
 /**
  * Give the key of the label of the button that opens Train, in the words of the type.
@@ -20,6 +20,5 @@ export function trainKey(type) {
  * @param {string} projectId - the project.
  */
 export function openTrain(projectId) {
-  writeSetting(`models_tab_${projectId}`, "train");
-  window.location.hash = `#/p/${projectId}/models`;
+  window.location.hash = modelsHref(projectId, "train");
 }

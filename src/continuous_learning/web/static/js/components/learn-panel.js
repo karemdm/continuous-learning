@@ -27,7 +27,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { learnsKind, variantLabel } from "../shell/families.js";
 import { cancelJob, findActiveJob, pollJob } from "../shell/poll.js";
-import { writeSetting } from "../shell/store.js";
+import { modelsHref } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
 import { ANOMALY, typePath } from "../shell/types.js";
 
@@ -439,7 +439,7 @@ function act(s) {
 }
 
 /**
- * Show the new version: the page the panel is on opens it when it can, else Models opens on Versions.
+ * Show a version: the page the panel is on opens it when it can, else Models opens its card on Versions.
  * @param {Object} s - the state of the panel.
  * @param {number} number - the version.
  */
@@ -448,8 +448,7 @@ function openVersion(s, number) {
     s.onOpenVersion(number);
     return;
   }
-  writeSetting(`models_tab_${s.projectId}`, "versions");
-  window.location.hash = `#/p/${s.projectId}/models`;
+  window.location.hash = modelsHref(s.projectId, "versions", { version: String(number) });
 }
 
 /**

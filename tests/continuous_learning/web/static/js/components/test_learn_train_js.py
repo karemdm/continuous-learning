@@ -14,13 +14,13 @@ def test_the_label_key_depends_on_whether_the_type_learns_in_train_with_shapes()
 
 
 @needs_node
-def test_opening_train_remembers_the_tab_of_the_project_and_goes_to_its_models_page():
+def test_opening_train_goes_to_the_train_tab_of_the_models_page():
     shown = dom_run(
         MODULE,
         """
         globalThis.location = { hash: "" };
         mod.openTrain("p7");
-        return { tab: localStorage.getItem("cl.models_tab_p7"), hash: window.location.hash };
+        return window.location.hash;
         """,
     )
-    assert shown == {"tab": "train", "hash": "#/p/p7/models"}
+    assert shown == "#/p/p7/models/train"

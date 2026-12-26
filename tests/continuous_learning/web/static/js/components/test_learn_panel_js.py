@@ -207,7 +207,7 @@ def test_the_learn_result_line_describes_the_current_version_not_the_newest():
 
 
 @needs_node
-def test_a_finished_learning_links_to_its_version_and_models_opens_it_in_versions():
+def test_a_finished_learning_links_to_its_version_and_models_opens_its_card_in_versions():
     shown = dom_run(
         MODULE,
         PANEL
@@ -225,10 +225,10 @@ def test_a_finished_learning_links_to_its_version_and_models_opens_it_in_version
         };
         await learn({ onOpenVersion: (number) => opened.push(number) });
         await learn({});
-        return [opened, localStorage.getItem("cl.models_tab_p1"), location.hash];
+        return [opened, location.hash];
         """,
     )
-    assert shown == [[3], "versions", "#/p/p1/models"]
+    assert shown == [[3], "#/p/p1/models/versions?version=3"]
     train = read_static("js", "components", "train-panel.js")
     assert "onOpenVersion: (number) => ctx.openVersion(number)" in train  # Models shows it in Versions
 
@@ -327,13 +327,12 @@ def test_a_project_of_objects_opens_train_instead_of_asking_for_a_learning():
         await settle();
         const shapes = await panelOf({ projectId: "p2", type: "segmentation", toTrain: true });
         return { label: label(button), title: button.title, line: panel.card.querySelector(".learn-line").textContent,
-          posted: paths().filter((p) => p.startsWith("POST")), tab: localStorage.getItem("cl.models_tab_p1"),
-          hash: location.hash, shapes: [label(shapes.button), shapes.button.title] };
+          posted: paths().filter((p) => p.startsWith("POST")), hash: location.hash, shapes: [label(shapes.button), shapes.button.title] };
         """,
     )
     assert shown["label"] == "ui.learn.to_train" and shown["title"] == "ui.learn.to_train.help"
     assert shown["line"] == "" and shown["posted"] == []
-    assert shown["tab"] == "train" and shown["hash"] == "#/p/p1/models"
+    assert shown["hash"] == "#/p/p1/models/train"
     assert shown["shapes"] == ["ui.learn.to_train_shapes", "ui.learn.to_train_shapes.help"]
     assert "toTrain: isObjectType(project.type)" in read_data_page()
 
