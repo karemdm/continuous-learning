@@ -117,7 +117,7 @@ return { writes: writes(), both, after: s.queue.items[0].label.classes, recent: 
 
 
 @needs_node
-def test_none_of_these_labels_the_image_with_no_class_and_accept_gives_every_suggested_class():
+def test_none_of_these_labels_the_image_with_no_class():
     shown = dom_run(
         MODULE,
         SCREEN
@@ -128,18 +128,29 @@ const none = { label: s.queue.items[0].label, labeled: s.summary.labeled, presse
   strip: s.root.querySelector("#label-current").textContent };
 mod.markNone(s, "key");  // already none of these: nothing to send
 await tick();
-s.queue.at = 1;
-s.openSuggestion = { image_id: "i2", class_id: "c2", level: "likely", classes: [{ class_id: "c2", score: 0.9 }, { class_id: "gone", score: 0.8 }] };
-mod.acceptSet(s);
-await tick();
-return { writes: writes(), none, accepted: s.queue.items[1].label.classes };
+return { writes: writes(), none };
 """,
     )
 
-    assert shown["writes"] == [["i1", [], "click"], ["i2", ["c2"], "key"]]
+    assert shown["writes"] == [["i1", [], "click"]]
     assert shown["none"]["label"]["classes"] == [] and shown["none"]["labeled"] == 1
     assert shown["none"]["pressed"] == "true" and "ui.label.none_of_these" in shown["none"]["strip"]
-    assert shown["accepted"] == ["c2"]  # a class that is gone is left out
+
+
+@needs_node
+def test_apply_set_draws_the_classes_with_the_source_given():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+mod.applySet(s, s.queue.items[1], ["c1", "c2"], "confirmed");
+return { label: s.queue.items[1].label, counts: s.summary.per_class, labeled: s.summary.labeled, writes: writes() };
+""",
+    )
+
+    assert shown["label"] == {"class_id": "c1", "classes": ["c1", "c2"], "source": "confirmed", "rev": 0}
+    assert shown["counts"] == {"c1": 1, "c2": 1} and shown["labeled"] == 1
+    assert shown["writes"] == []  # it only draws: the caller writes
 
 
 @needs_node

@@ -147,6 +147,38 @@ return { answer, label: s.queue.items[0].label, summary: s.summary, open: s.open
 
 
 @needs_node
+def test_accept_with_several_classes_per_image_answers_the_suggestion_with_every_class():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.multi = true;
+s.project = { id: "p1", type: "classification", multi_label: true };
+const set = [{ class_id: "c1", score: 0.9 }, { class_id: "c2", score: 0.8 },
+  { class_id: "gone", score: 0.7 }];
+s.openSuggestion = suggest({ classes: set });
+s.outcome = { status: "ok", label: { classId: "c1", classes: ["c1", "c2"], source: "confirmed", rev: 3 } };
+mod.accept(s);
+const drawn = { ...s.queue.items[0].label };
+await tick();
+await tick();
+const after = { answer: calls.find((c) => c[0] === "session.answer"), label: s.queue.items[0].label,
+  counts: s.summary.per_class, toasts: toastTexts(),
+  writeSets: calls.filter((c) => c[0] === "session.writeSet").length };
+return { drawn, after };
+""",
+    )
+
+    assert shown["after"]["answer"] == ["session.answer", "i1", "accept", "c1", "run1"]  # the review route
+    assert shown["after"]["writeSets"] == 0
+    both = {"class_id": "c1", "classes": ["c1", "c2"], "source": "confirmed"}
+    assert shown["drawn"] == {**both, "rev": 0}  # drawn at once, before the API answers
+    assert shown["after"]["label"] == {**both, "rev": 3}
+    assert shown["after"]["counts"] == {"c1": 1, "c2": 1}
+    assert shown["after"]["toasts"] == ["ui.review.accepted"]
+
+
+@needs_node
 def test_an_answer_is_sent_before_the_next_image_opens():
     shown = dom_run(
         MODULE,
