@@ -125,7 +125,10 @@ def test_an_ignore_belongs_to_its_type_and_goes_with_the_image(client, pid, ids)
     put_boxes(client, pid, ids[0], [{"class_id": "c002", "bbox": [0.0, 0.7, 0.02, 0.02]}])
     body = {"image_id": ids[0], "object_id": "o1"}
     client.post(f"{boxes_url(pid)}/geometry-issues/ignore", json=body)
-    assert client.app.state.geometry_ignores.ignored(pid, "detection") == {ids[0]: frozenset({"o1"})}
+    assert {
+        key: set(objects)
+        for key, objects in client.app.state.geometry_ignores.ignored(pid, "detection").items()
+    } == {ids[0]: {"o1"}}
     assert client.request("DELETE", f"/api/projects/{pid}/images", json={"ids": [ids[0]]}).status_code == 200
     assert client.app.state.geometry_ignores.ignored(pid, "detection") == {}
 

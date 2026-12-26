@@ -51,7 +51,7 @@ def shown_issues(
     skipped = ignores.ignored(project_id, annotation_type)
     found: dict[str, list[ShownIssue]] = {}
     for image_id, issues in project_issues(labels, project_id, annotation_type, limits, only).items():
-        quiet = skipped.get(image_id, frozenset())
+        quiet = still_ignored(labels, where, image_id, skipped.get(image_id, {}))
         shown = [
             ShownIssue(item, item.object_id in quiet)
             for item in issues
@@ -60,3 +60,26 @@ def shown_issues(
         if shown:
             found[image_id] = shown
     return found
+
+
+def still_ignored(
+    labels: Labels, where: tuple[str, str], image_id: str, ignored: dict[str, str]
+) -> frozenset[str]:
+    """Give the ignored objects of an image that were not drawn or changed since they were ignored.
+
+    Args:
+        labels: the label store.
+        where: the project id and the annotation type.
+        image_id: the image id.
+        ignored: the time each object of the image was ignored, by object id.
+
+    Returns:
+        The ids of the objects whose issues stay hidden; an object drawn or changed later (a new object can
+        take the id of a deleted one) is left out.
+    """
+    if not ignored:
+        return frozenset()
+    project_id, annotation_type = where
+    objects = labels.get(project_id, image_id, annotation_type=annotation_type).objects
+    made = {str(item.get("id")): str(item.get("at", "")) for item in objects}
+    return frozenset(obj for obj, at in ignored.items() if obj in made and made[obj] <= at)

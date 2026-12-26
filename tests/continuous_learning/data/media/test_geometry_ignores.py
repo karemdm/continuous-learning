@@ -32,7 +32,9 @@ def test_an_object_is_ignored_once_and_keeps_its_time(world):
     assert ignores.ignore(project, TYPE, "a", "o1") is False
     assert ignores._file.load(project)[TYPE]["a"]["o1"]["at"] == first
     assert ignores.ignore(project, TYPE, "a", "o2") is True
-    assert ignores.ignored(project, TYPE) == {"a": frozenset({"o1", "o2"})}
+    assert ignores.ignored(project, TYPE)["a"]["o1"] == first and set(
+        ignores.ignored(project, TYPE)["a"]
+    ) == {"o1", "o2"}
 
 
 def test_ignores_belong_to_an_annotation_type_and_an_image(world):
@@ -62,7 +64,9 @@ def test_the_file_has_the_documented_shape_and_survives_a_new_store(world):
     data = json.loads((projects.path_of(project) / IGNORES_FILE).read_text(encoding="utf-8"))
     assert data["format_version"] == 1
     assert set(data["ignored"][TYPE]["a"]["o1"]) == {"at"}
-    assert GeometryIgnores(projects).ignored(project, TYPE) == {"a": frozenset({"o1"})}
+    assert GeometryIgnores(projects).ignored(project, TYPE) == {
+        "a": {"o1": data["ignored"][TYPE]["a"]["o1"]["at"]}
+    }
 
 
 def test_deleting_images_for_good_forgets_their_ignores(world):
@@ -71,7 +75,7 @@ def test_deleting_images_for_good_forgets_their_ignores(world):
     ignores.ignore(project, "segmentation", "a", "o1")
     ignores.ignore(project, TYPE, "b", "o1")
     ignores.discard(project, ["a", "zzz"])
-    assert ignores.ignored(project, TYPE) == {"b": frozenset({"o1"})}
+    assert {image: set(objects) for image, objects in ignores.ignored(project, TYPE).items()} == {"b": {"o1"}}
     assert ignores.ignored(project, "segmentation") == {}
     ignores.discard(project, ["b"])
     ignores.discard(project, ["b"])

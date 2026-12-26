@@ -1,0 +1,1 @@
+- Geometry issues: Ignore this holds for the object as it was; a new object that takes the id of a deleted one, or an object changed since, shows its issues again.

@@ -8,8 +8,9 @@ hides every finding of the geometry checks (``labeling/checks``) about it. The i
     {"format_version": 1,
      "ignored": {"<type>": {"<image id>": {"<object id>": {"at": "<time>"}}}}}
 
-The file is written atomically; no ignores, no file. An ignore of an object that was deleted since stays
-harmless (the object id is never used again in the label). Deleting an image for good removes its ignores
+The file is written atomically; no ignores, no file. An ignore holds for the object as it was when it was
+ignored: an object drawn or changed after it (its ``at`` is later, as when a new object reuses the id of a
+deleted one) shows its issues again (``geometry_shown``). Deleting an image for good removes its ignores
 (``discard``, a removal listener); moving it to the trash keeps them.
 """
 
@@ -29,7 +30,7 @@ class GeometryIgnores(SideStore[dict[str, Ignored]]):
     def __init__(self, projects: Projects) -> None:
         super().__init__(projects, IGNORE_FORMAT)
 
-    def ignored(self, project_id: str, annotation_type: str) -> dict[str, frozenset[str]]:
+    def ignored(self, project_id: str, annotation_type: str) -> dict[str, dict[str, str]]:
         """Give the ignored objects of an annotation type.
 
         Args:
@@ -37,10 +38,14 @@ class GeometryIgnores(SideStore[dict[str, Ignored]]):
             annotation_type: the annotation type.
 
         Returns:
-            The ids of the ignored objects, by image id.
+            The time each object was ignored (ISO 8601 UTC), by object id, by image id.
         """
         found = self._file.load(project_id).get(annotation_type, {})
-        return {image: frozenset(objects) for image, objects in found.items() if objects}
+        return {
+            image: {obj: item["at"] for obj, item in objects.items()}
+            for image, objects in found.items()
+            if objects
+        }
 
     def ignore(self, project_id: str, annotation_type: str, image_id: str, object_id: str) -> bool:
         """Ignore the issues of an object (it keeps the time of the first ignore).
