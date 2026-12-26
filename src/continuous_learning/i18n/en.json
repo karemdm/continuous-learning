@@ -3438,6 +3438,7 @@
   "ui.models.runs.showing": "Showing {shown} of {total}",
   "ui.models.runs.more": "Show {n} more",
   "ui.models.runs.live": "Run {number}: {state}, version m{model}",
+  "ui.models.runs.live_no_version": "Run {number}: {state}",
   "ui.models.runs.backbone": "Network and size",
   "ui.models.runs.interval_note": "95% interval {low}–{high} · n {n}",
   "ui.models.runs.plain_note": "No interval with several classes per image · n {n}",

@@ -3438,6 +3438,7 @@
   "ui.models.runs.showing": "Mostrando {shown} de {total}",
   "ui.models.runs.more": "Mostrar mais {n}",
   "ui.models.runs.live": "Execução {number}: {state}, versão m{model}",
+  "ui.models.runs.live_no_version": "Execução {number}: {state}",
   "ui.models.runs.backbone": "Backbone e tamanho",
   "ui.models.runs.interval_note": "intervalo de 95% {low}–{high} · n {n}",
   "ui.models.runs.plain_note": "Sem intervalo com várias classes por imagem · n {n}",
