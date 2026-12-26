@@ -41,3 +41,12 @@ def test_app_settings_and_project_settings_have_different_icons():
     assert 'icon("settings")' not in base
     assert base.count('icon("app_settings")') == 3
     assert macro("app_settings") != macro("settings")
+
+
+def test_the_copy_icon_only_copies():
+    """Compare drew the two squares of Copy; Copy path had no icon and read as a heading."""
+    scripts = WEB / "static" / "js" / "components"
+    card = (scripts / "version-card.js").read_text(encoding="utf-8")
+    assert 'icon("compare"), el("span", { text: t("ui.models.compare.with") })' in card
+    for name in ("storage-card.js", "path-line.js"):
+        assert 'icon("copy")' in (scripts / name).read_text(encoding="utf-8"), name

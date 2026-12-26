@@ -14,6 +14,7 @@ import { openDialog } from "../shell/dialog.js";
 import { formatNumber } from "../shell/format.js";
 import { clear, el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
 import { componentSections } from "./components-card.js";
 import { SHOWN_EVENT } from "./settings-sections.js";
@@ -62,7 +63,7 @@ function pathButton(paths, name) {
   const title = paths.join("\n");
   const label = t("ui.storage.copy_path");
   const ariaLabel = t("ui.storage.copy_path_of", { name });
-  return el("button", { type: "button", class: "btn btn-tertiary", "data-storage-path": "", title, "aria-label": ariaLabel, text: label, onclick: () => copyPaths(paths) });
+  return el("button", { type: "button", class: "btn btn-tertiary", "data-storage-path": "", title, "aria-label": ariaLabel, onclick: () => copyPaths(paths) }, icon("copy"), el("span", { text: label }));
 }
 
 /**

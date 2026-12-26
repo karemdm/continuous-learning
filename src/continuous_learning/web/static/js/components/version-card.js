@@ -302,7 +302,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
     buttons.push(el("span", { id: exportReason, class: "sr-only", text: t("ui.models.export.unavailable") }));
   }
   const reasonId = `compare-reason-${card.number}`;
-  buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: !canCompare, title: canCompare ? null : t("ui.models.compare.needs_two"), "aria-describedby": canCompare ? null : reasonId, onclick: () => actions.compare(card.number) }, icon("copy"), el("span", { text: t("ui.models.compare.with") })));
+  buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: !canCompare, title: canCompare ? null : t("ui.models.compare.needs_two"), "aria-describedby": canCompare ? null : reasonId, onclick: () => actions.compare(card.number) }, icon("compare"), el("span", { text: t("ui.models.compare.with") })));
   if (!canCompare) {
     buttons.push(el("span", { id: reasonId, class: "sr-only", text: t("ui.models.compare.needs_two") }));
   }

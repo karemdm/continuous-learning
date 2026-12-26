@@ -6,6 +6,7 @@
 
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
+import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
 
 /**
@@ -33,6 +34,6 @@ export function showPathToast(message, path, kind = "ok") {
  * @returns {HTMLElement} the line.
  */
 export function pathLine(path, label = "") {
-  const copy = el("button", { type: "button", class: "btn btn-tertiary btn-sm", text: t("ui.export.card.copy"), onclick: () => copyPath(path) });
+  const copy = el("button", { type: "button", class: "btn btn-tertiary btn-sm", onclick: () => copyPath(path) }, icon("copy"), el("span", { text: t("ui.export.card.copy") }));
   return el("p", { class: "path-line" }, label ? el("span", { class: "muted", text: `${label} ` }) : null, el("code", { class: "path-text", text: path }), copy);
 }
