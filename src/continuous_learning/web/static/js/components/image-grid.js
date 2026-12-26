@@ -102,6 +102,21 @@ function createState(projectId, scope, classes, signal, onChange, onOpen) {
 }
 
 /**
+ * Draw the grid and load again the thumbnails that did not load, when the tab becomes visible (a page opened in a
+ * background tab measures a grid with no size, and its lazy thumbnails never started or failed).
+ * @param {Object} s - the state of the grid.
+ */
+function showAgain(s) {
+  schedule(s);
+  for (const picture of s.list.querySelectorAll(".thumb-img")) {
+    if (picture.complete && picture.naturalWidth === 0) {
+      picture.closest(".thumb")?.classList.remove("is-broken");
+      picture.src = picture.getAttribute("src");
+    }
+  }
+}
+
+/**
  * Hear the scrolls, the size of the screen, the size of the grid, the clicks and the keys.
  * @param {Object} s - the state of the grid.
  */
@@ -109,6 +124,7 @@ function listen(s) {
   const { signal } = s;
   document.addEventListener("scroll", () => schedule(s), { capture: true, passive: true, signal });  // the page or a dialog body scrolls
   window.addEventListener("resize", () => schedule(s), { passive: true, signal });
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && showAgain(s), { signal });
   let width = 0;
   const resize = new ResizeObserver(() => {
     if (s.list.clientWidth !== width) {
