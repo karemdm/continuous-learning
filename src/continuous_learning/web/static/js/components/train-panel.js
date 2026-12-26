@@ -28,6 +28,7 @@ import { examplesList } from "./example-chips.js";
 import { createGoalLine } from "./goal-status.js";
 import { createLikelyNote, latestChoice } from "./likely-choice.js";
 import { askConsent } from "./learn-consent.js";
+import { againEffect, againLabel } from "./learn-texts.js";
 import { createLearnPanel } from "./learn-panel.js";
 import { createModelPicker } from "./model-picker.js";
 import { reserveHref, reserveLink } from "./reserve-link.js";
@@ -303,7 +304,8 @@ function paintExamples(s, state, words, boxes, total) {
   examples.prepend(el("p", { class: "side-count", text: t(words.count, { count: total, shown: formatNumber(total), images: formatNumber(state.support) }) }));
   if (fine(s) && state.latest !== null) {
     const again = boxes ? t("ui.models.train.again_images", { count: state.new_since_last, model: state.latest }) : t("ui.learn.again.text", { count: state.new_since_last, model: state.latest });
-    examples.children[0].after(el("p", { class: "muted", text: state.new_since_last > 0 ? again : t(boxes ? "ui.models.train.again_none_images" : "ui.learn.again.none", { model: state.latest }) }));
+    const since = state.new_since_last > 0 ? again : t(boxes ? "ui.models.train.again_none_images" : "ui.learn.again.none", { model: state.latest });
+    examples.children[0].after(el("p", { class: "muted", text: `${since} ${againEffect(state.latest, ctx.info().current ?? null)}` }));
   }
   const ref = ctx.reference;
   const missing = ref && ref.total > 0 ? classesNotKept(s.project.classes, state.per_class, ref.per_class) : [];
@@ -398,8 +400,9 @@ function paint(s) {
 }
 
 /**
- * Word the Train button: a derived family learns nothing from the examples (they only give the classes and the
- * measure), so its button says what it makes and from which version.
+ * Word the Train button as the learn button of Data: the examples before the first version, "Learn again" after. A
+ * derived family learns nothing from the examples (they only give the classes and the measure), so its button says
+ * what it makes and from which version.
  * @param {Object} s - the state of the panel.
  * @param {Object|null} family - the family chosen.
  * @param {Object} words - the words of the unit of the examples.
@@ -408,7 +411,8 @@ function paint(s) {
  */
 function startText(s, family, words, total) {
   if (family?.approach !== "derived") {
-    return t(words.start, { count: total, shown: formatNumber(total) });
+    const { latest, new_since_last: fresh } = s.ctx.info().state;
+    return latest == null ? t(words.start, { count: total, shown: formatNumber(total) }) : againLabel(fresh ?? 0);
   }
   if (words === OBJECT_WORDS) {
     return t("ui.models.train.start_derived_masks");

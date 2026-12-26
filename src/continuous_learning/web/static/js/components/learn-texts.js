@@ -117,10 +117,30 @@ export function learnedText(card) {
  *   of the images nobody labeled; your labels are never changed."
  */
 export function againText(newest, fresh, current) {
-  const next = newest + 1;
   const count = fresh > 0 ? t("ui.learn.again.text", { count: fresh, model: newest }) : t("ui.learn.again.none", { model: newest });
-  const effect = current === null || current === newest ? t("ui.learn.again.replaces", { next }) : t("ui.learn.again.keeps", { next, current });
-  return `${count} ${effect}`;
+  return `${count} ${againEffect(newest, current)}`;
+}
+
+/**
+ * Write what learning again does to the suggestions: the next version replaces them, unless another version was made
+ * current (labels are never touched).
+ * @param {number} newest - the number of the newest version.
+ * @param {number|null} current - the current version, or null while none was chosen.
+ * @returns {string} for example "Learning again creates m2 and replaces the suggestions of the images nobody labeled.
+ *   Your labels are never changed."
+ */
+export function againEffect(newest, current) {
+  const next = newest + 1;
+  return current === null || current === newest ? t("ui.learn.again.replaces", { next }) : t("ui.learn.again.keeps", { next, current });
+}
+
+/**
+ * Word the button of a learning once a version exists: "Learn again", with how many examples came since when any did.
+ * @param {number} fresh - examples (images, for a type of objects) more than the newest version learned from.
+ * @returns {string} "Learn again" or "Learn again · 3 new".
+ */
+export function againLabel(fresh) {
+  return fresh > 0 ? t("ui.learn.button_again_new", { count: fresh, shown: formatNumber(fresh) }) : t("ui.learn.button_again");
 }
 
 /**
@@ -136,7 +156,7 @@ export function learnLabel(s, newest, state) {
   if (newest) {
     const fresh = state?.new_since_last ?? 0;
     if (fresh > 0) {
-      return t("ui.learn.button_again_new", { count: fresh, shown: formatNumber(fresh) });
+      return againLabel(fresh);
     }
     const prompts = s.type === ANOMALY && state && state.min_classes === 0 && (s.normalId === null || !state.per_class[s.normalId]);
     return t(prompts ? "ui.learn.button_again_prompts" : "ui.learn.button_again");
