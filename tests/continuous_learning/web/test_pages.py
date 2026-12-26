@@ -466,15 +466,19 @@ def test_the_page_reads_the_static_files_once_per_run(monkeypatch, tmp_path):
 
 def test_the_first_page_finds_its_template_and_both_dictionaries_ready(monkeypatch, tmp_path):
     monkeypatch.setattr(pages, "STATIC_DIR", tmp_path)
-    pages.current_build.cache_clear()
-    pages.dictionary.cache_clear()
+    (tmp_path / "js").mkdir()
+    (tmp_path / pages.MAIN_MODULE).write_text("", encoding="utf-8")
+    cached = (pages.current_build, pages.dictionary, pages.first_modules, pages.page_modules)
+    for function in cached:
+        function.cache_clear()
     try:
         pages.warm()
         assert pages.dictionary.cache_info().currsize == len(pages.LANGUAGES)
         assert pages.current_build.cache_info().currsize == 1
+        assert all(function.cache_info().currsize == 1 for function in cached[2:])
     finally:
-        pages.current_build.cache_clear()
-        pages.dictionary.cache_clear()
+        for function in cached:
+            function.cache_clear()
 
 
 def test_every_link_of_the_side_menu_and_the_phone_bar_is_named_by_its_text_and_not_by_a_value(client):
@@ -493,3 +497,16 @@ def test_the_first_screen_says_loading_in_the_language_of_the_request_until_the_
         view = page[page.index('<div id="view">') : page.index('<template id="view-projects">')]
         assert 'class="models-skeleton boot-loading"' in view and word in view
         assert 'class="skeleton skeleton-block"' in view
+
+
+def test_the_page_lists_the_modules_of_each_section_page_past_the_shell(client):
+    # Label read its 180 modules one level of imports at a time after the page module arrived
+    page = client.get("/").text
+    found = re.search(r'<script type="application/json" id="page-modules">(.*?)</script>', page)
+    assert found is not None
+    listed = json.loads(found[1])
+    assert listed == {name: list(modules) for name, modules in pages.page_modules().items()}
+    shell = set(pages.first_modules())
+    label = set(listed["js/pages/label.js"])
+    assert "js/components/label/label-screen.js" in label and not label & shell
+    assert "js/pages/projects.js" not in listed  # its modules all come with the shell

@@ -553,6 +553,7 @@ def page_script() -> str:
         version=__version__,
         build="test",
         versioned=VERSIONED_PREFIX,
+        page_modules={},
     )
     body = html[html.index("<body") : html.rindex("</body>")]
     parser = TemplateTree()
