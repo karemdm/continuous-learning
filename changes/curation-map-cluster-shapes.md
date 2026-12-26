@@ -1,0 +1,1 @@
+- Clicking the Curation map answers at once on a large project: the clusters and their outlines are worked out once per map.

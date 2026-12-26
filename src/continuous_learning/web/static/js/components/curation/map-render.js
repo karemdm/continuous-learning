@@ -7,7 +7,7 @@
 
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
-import { convexHull, toScreen } from "./map-geometry.js";
+import { clusterShapes, convexHull, toScreen } from "./map-geometry.js";
 
 const DOT = 3.2;  // the dot of a large map; a small map draws larger dots (see dotRadius)
 const RING_GAP = 1.8;  // the ring of a selected point, this far out of its dot
@@ -164,22 +164,6 @@ export function clusterLabelSpot(screen, width, height) {
 }
 
 /**
- * Group the points of the map by cluster.
- * @param {Object} m - the map state.
- * @returns {Map<number, Array<[number, number]>>} the points of each cluster, in map units.
- */
-function clusterPoints(m) {
-  const groups = new Map();
-  m.data.cluster.forEach((number, index) => {
-    if (!groups.has(number)) {
-      groups.set(number, []);
-    }
-    groups.get(number).push([m.data.x[index], m.data.y[index]]);
-  });
-  return groups;
-}
-
-/**
  * Draw the outline of each cluster of three points or more.
  * @param {CanvasRenderingContext2D} ctx - the canvas context.
  * @param {Object} m - the map state.
@@ -187,11 +171,11 @@ function clusterPoints(m) {
  */
 function drawClusters(ctx, m, palette) {
   ctx.lineWidth = 1;
-  for (const [number, points] of clusterPoints(m)) {
+  for (const [number, { points, hull }] of clusterShapes(m.data)) {
     if (points.length < 3) {
       continue;
     }
-    const screen = convexHull(points).map(([x, y]) => toScreen(m.view, m.size, x, y));
+    const screen = hull.map(([x, y]) => toScreen(m.view, m.size, x, y));
     tracePath(ctx, screen);
     paintPath(ctx, m.focusCluster === number ? palette.brand : palette.muted, 0.12, m.focusCluster === number ? 1 : 0.5);
   }
@@ -208,10 +192,10 @@ function drawClusterNumbers(ctx, m, palette) {
   ctx.font = "bold 12px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  for (const [number, points] of clusterPoints(m)) {
+  for (const [number, { hull }] of clusterShapes(m.data)) {
     const text = String(number + 1);
     const width = ctx.measureText(text).width + PLATE_PAD * 2;
-    const screen = points.map(([x, y]) => toScreen(m.view, m.size, x, y));
+    const screen = hull.map(([x, y]) => toScreen(m.view, m.size, x, y));  // the hull spans the box of the points
     const spot = clusterLabelSpot(screen, width, LABEL_LINE);
     ctx.fillStyle = palette.surface;
     ctx.strokeStyle = m.focusCluster === number ? palette.brand : palette.border;

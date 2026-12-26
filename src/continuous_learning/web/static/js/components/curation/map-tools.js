@@ -6,7 +6,7 @@
  * @module components/curation/map-tools
  */
 
-import { boxPolygon, convexHull, homeView, pointInPolygon, pointsInside, simplify, toScreen, toWorld, zoomAt } from "./map-geometry.js";
+import { boxPolygon, clusterShapes, homeView, pointInPolygon, pointsInside, simplify, toScreen, toWorld, zoomAt } from "./map-geometry.js";
 
 const HIT_PX = 9;  // how near a click must be to a point
 const DRAG_PX = 4;  // a gesture shorter than this is a click
@@ -55,12 +55,8 @@ function nearestPoint(m, px, py) {
  * @returns {number} the cluster number, or -1.
  */
 function clusterAt(m, wx, wy) {
-  const byCluster = new Map();
-  m.data.cluster.forEach((number, index) => {
-    byCluster.set(number, [...(byCluster.get(number) ?? []), [m.data.x[index], m.data.y[index]]]);
-  });
-  for (const [number, points] of byCluster) {
-    if (points.length >= 3 && pointInPolygon(wx, wy, convexHull(points))) {
+  for (const [number, { hull }] of clusterShapes(m.data)) {
+    if (hull.length >= 3 && pointInPolygon(wx, wy, hull)) {
       return number;
     }
   }

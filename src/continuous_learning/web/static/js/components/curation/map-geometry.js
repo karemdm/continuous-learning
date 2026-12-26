@@ -1,6 +1,7 @@
 /**
  * The geometry of the similarity map, all pure: how a point of the map (the box -1 to 1) lands on the canvas and back,
- * which points are inside a drawn shape, the hull of some points and a simplified outline.
+ * which points are inside a drawn shape, the hull of some points, the clusters of a map with their outlines and a
+ * simplified outline.
  * @module components/curation/map-geometry
  */
 
@@ -8,6 +9,7 @@ const WORLD = 2.2;  // the box of the map plus a margin, in map units
 export const MAX_ZOOM = 40;
 export const MIN_ZOOM = 0.5;
 const LASSO_POINTS = 24;  // the most points a saved lasso keeps
+const SHAPES = new WeakMap();  // the clusters of each map read, worked out once (a new read is a new object)
 
 /**
  * Make the view of a map that shows everything.
@@ -156,6 +158,28 @@ export function convexHull(points) {
     return sorted;
   }
   return [...halfHull(sorted), ...halfHull([...sorted].reverse())];
+}
+
+/**
+ * Group the points of a map by cluster, with the outline of each. The work is done once per map read: drawing and
+ * clicking use the same groups until the map is read again.
+ * @param {{cluster: number[], x: number[], y: number[]}} data - the map.
+ * @returns {Map<number, {points: Array<[number, number]>, hull: Array<[number, number]>}>} the points of each
+ *   cluster and its convex hull, in map units (the hull of fewer than 3 points is the points themselves).
+ */
+export function clusterShapes(data) {
+  if (!SHAPES.has(data)) {
+    const groups = new Map();
+    data.cluster.forEach((number, index) => {
+      if (!groups.has(number)) {
+        groups.set(number, []);
+      }
+      groups.get(number).push([data.x[index], data.y[index]]);
+    });
+    const shapes = new Map([...groups].map(([number, points]) => [number, { points, hull: convexHull(points) }]));
+    SHAPES.set(data, shapes);
+  }
+  return SHAPES.get(data);
 }
 
 /**
