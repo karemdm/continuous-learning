@@ -85,3 +85,15 @@ def test_the_images_in_the_project_trash_get_their_own_line_only_when_there_are_
         """,
     )
     assert shown == [["images"], ["images", "trashed"]]
+
+
+@needs_node
+def test_nothing_to_count_hides_the_list_instead_of_saying_zero_images():
+    shown = dom_run(
+        ("components", "delete-impact.js"),
+        """
+        const list = (images) => mod.impactList({ images, labels: 0, references: 0, suggestions: 0, kept: 0 });
+        return [[list(0).hidden, list(0).children.length], [list(2).hidden, list(2).children.length]];
+        """,
+    )
+    assert shown == [[True, 0], [False, 1]]

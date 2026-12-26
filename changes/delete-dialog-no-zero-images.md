@@ -1,0 +1,1 @@
+- Delete dialogs (project, task) no longer list "0 images" and the project one no longer repeats the final option above its checkbox.
