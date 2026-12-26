@@ -26,7 +26,7 @@ from continuous_learning.cli_api import (
     trash_cmd,
     versions_cmd,
 )
-from continuous_learning.cli_api.runner import DEVICE_HELP, home_option, port_option
+from continuous_learning.cli_api.runner import DEVICE_HELP, HOME_HELP, PORT_DEFAULT, home_option, port_option
 from continuous_learning.cli_api.transport import build_app, health_of
 from continuous_learning.core.config import DEFAULT_HOST, ENV_CONTAINER, ENV_HOME, TRUE_TEXTS, load_settings
 from continuous_learning.core.errors import AppError
@@ -54,7 +54,6 @@ OPEN_HOST_WARNING = (
     " 127.0.0.1 of the host only (as compose.yaml does)"
 )
 LOGGER = logging.getLogger(__name__)
-HOME_HELP = "data folder for this run (default: ~/.continuous-learning or CONTINUOUS_LEARNING_HOME)"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -70,9 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"continuous-learning {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="command")
     serve = commands.add_parser("serve", help="run the local web server (127.0.0.1 by default)")
-    serve.add_argument(
-        "--port", type=port_option, default=None, help="port to listen on (default: 8095 or the settings)"
-    )
+    serve.add_argument("--port", type=port_option, default=None, help=f"port to listen on ({PORT_DEFAULT})")
     serve.add_argument(
         "--host",
         choices=BIND_HOSTS,
