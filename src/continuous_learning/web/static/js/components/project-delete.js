@@ -104,11 +104,15 @@ async function removeProject(form) {
 
 /**
  * Show the name field only when the project is also deleted for good, and keep the button in step: it is off while
- * a job uses the project, or while that name is asked and not typed.
- * @param {Object} form - the Delete form (`purge`, `typed`, `recover`, `button` and `impact`).
+ * a job uses the project, or while that name is asked and not typed. The list of what it holds says that the files,
+ * thumbnails and embeddings of the images go only when the project is deleted for good (the trash keeps them).
+ * @param {Object} form - the Delete form (`purge`, `typed`, `recover`, `button`, `impact` and `list`).
  */
 function syncDeleteForm(form) {
   const forever = form.purge.input.checked;
+  const list = impactList(form.impact, !forever);
+  form.list.replaceWith(list);
+  form.list = list;
   form.typed.row.hidden = !forever;
   form.recover.hidden = forever;
   form.general.textContent = busyText(form.impact);
@@ -149,18 +153,19 @@ export async function deleteProjectDialog(project, onDeleted, onRestored = () =>
   const recover = el("p", { class: "muted", text: t("ui.project.delete_recover") });
   const general = el("p", { class: "field-error", role: "alert", text: busyText(impact) });
   const typed = makeField({ id: "delete-project-name", label: t("ui.project.delete_type", { name: project.name }), value: "" });
+  const list = impactList(impact, true);
   const body = el(
     "div",
     { class: "form" },
     el("p", { text: t("ui.project.delete_body", { name: project.name }) }),
-    impactList(impact),
+    list,
     recover,
     purge.row,
     typed.row,
     general,
   );
 
-  const form = { project, purge, typed, general, onDeleted, onRestored, impact, recover };
+  const form = { project, purge, typed, general, onDeleted, onRestored, impact, recover, list };
 
   const dialog = openDialog({
     title: t("ui.project.delete_title", { name: project.name }),
