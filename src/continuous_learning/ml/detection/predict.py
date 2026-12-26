@@ -162,7 +162,7 @@ def submit_predict(
         components: the component catalogue; None reads the in-tree one.
 
     Returns:
-        The queued ``ml_predict`` job.
+        The queued ``ml_predict`` job, or the same prediction already waiting or running.
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -210,4 +210,4 @@ def submit_predict(
         RESUME_PREDICT,
         {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": resolved},
     )
-    return scheduler.submit(PREDICT, run, project_id, params, lane=resolved, resume=resume)
+    return scheduler.submit_once(PREDICT, run, project_id, params, lane=resolved, resume=resume)
