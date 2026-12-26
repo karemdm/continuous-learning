@@ -4,13 +4,15 @@ It holds boxes (``class cx cy w h``) and polygons (YOLO-seg, ``class x1 y1 x2 y2
 
 **Reading** (``scan_yolo`` and ``scan_yolo_shapes``). The folder is walked for images. The label file of an
 image is the ``.txt`` with the same name next to it, or in the ``labels`` folder that mirrors the ``images``
-folder (the layout of Ultralytics and of this app's export); choosing the ``images`` folder itself works too.
+folder (the layout of Ultralytics and of this app's export); choosing the ``images`` folder itself works too,
+and so does choosing the ``labels`` folder or one of its parts (``labels/train``): the images are then read
+from the ``images`` folder that mirrors it.
 An image with no label file is a background image, as in YOLO: it is imported with no object, like one
 whose label file is empty (``background``); only a folder with no label file at all leaves its images out
 (``unlisted``). The class names come from ``classes.txt`` or ``obj.names`` (one name per line) or from the
-``names`` of a ``data.yaml`` or ``dataset.yaml``, looked for in the folder, its ``labels`` folder and its
-parent; without any, a class is named by its number, and when names are known a class number past them is
-refused (``box_category_unknown``).
+``names`` of a ``data.yaml`` or ``dataset.yaml``, looked for in the folder, its ``labels`` folder, its
+parent and, for a folder of labels, the dataset folder; without any, a class is named by its number, and when
+names are known a class number past them is refused (``box_category_unknown``).
 
 For boxes, a line has five numbers or six when a confidence follows; more numbers is a polygon, refused as
 ``box_shape`` or read as the box around it when the import asked for that (``polygons_as_boxes``); anything
@@ -309,6 +311,28 @@ def parse_line(line: str, names: list[str], polygons_as_boxes: bool = False) -> 
     return RawBox(name, (cx - width / 2, cy - height / 2, width, height))
 
 
+def yolo_folders(root: Path, images_folder: Path | None) -> tuple[Path, list[Path]]:
+    """Tell where the images of a YOLO folder are and where its class names may be.
+
+    Args:
+        root: the folder the person chose.
+        images_folder: the folder of the images the person chose apart, or None.
+
+    Returns:
+        The folder of the images: ``images_folder``; else, when ``root`` is or is inside a ``labels`` folder
+        (``labels/train``), the ``images`` folder that mirrors it if it exists; else ``root``. Then the
+        folders of the names: ``root``, its ``labels`` folder, its parent and, for a folder of labels, the
+        dataset folder that holds ``labels``.
+    """
+    names = [root, root / LABELS, root.parent]
+    inside = [number for number, part in enumerate(root.parts) if part.lower() == LABELS]
+    if images_folder is not None or not inside:
+        return images_folder or root, names
+    dataset = Path(*root.parts[: inside[-1]])
+    mirror = dataset.joinpath(IMAGES, *root.parts[inside[-1] + 1 :])
+    return (mirror, [*names, dataset]) if mirror.is_dir() else (root, names)
+
+
 def scan_yolo(root: Path, polygons_as_boxes: bool = False, images_folder: Path | None = None) -> BoxScan:
     """Read a YOLO folder: the images with their boxes (none for an image without a label file).
 
@@ -319,13 +343,13 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False, images_folder: Path |
             counting it as a refused shape; nothing else changes, a polygon of fewer than three points is
             still refused.
         images_folder: the folder of the images when they are not under ``root`` (the label files are found
-            as ``yolo_label_paths`` says).
+            as ``yolo_label_paths`` says); None finds it as ``yolo_folders`` says.
 
     Returns:
         The scan, with the class names found and the file they came from.
     """
-    images_root = images_folder or root
-    names, names_file = read_names([root, root / LABELS, root.parent])
+    images_root, name_folders = yolo_folders(root, images_folder)
+    names, names_file = read_names(name_folders)
     items: list[ImageBoxes] = []
     polygons = 0
     unreadable: list[str] = []
@@ -457,13 +481,14 @@ def scan_yolo_shapes(root: Path, images_folder: Path | None = None) -> ShapeScan
     Args:
         root: the folder (it holds the images and labels, or ``images`` and ``labels``), or the folder of the
             labels when ``images_folder`` is given.
-        images_folder: the folder of the images when they are not under ``root``.
+        images_folder: the folder of the images when they are not under ``root``; None finds it as
+            ``yolo_folders`` says.
 
     Returns:
         The scan, with the class names found and the file they came from.
     """
-    images_root = images_folder or root
-    names, names_file = read_names([root, root / LABELS, root.parent])
+    images_root, name_folders = yolo_folders(root, images_folder)
+    names, names_file = read_names(name_folders)
     items: list[ImageShapes] = []
     unlisted = 0
     background: list[ImageShapes] = []

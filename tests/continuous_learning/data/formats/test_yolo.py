@@ -231,11 +231,9 @@ def test_a_labels_folder_of_boxes_reads_the_images_of_the_images_folder(tmp_path
     labels.mkdir()
     (labels / "a.txt").write_text("0 0.5 0.5 0.2 0.2\n", encoding="utf-8")
     (labels / "z.txt").write_text("", encoding="utf-8")
-    alone = scan_yolo(labels)
-    assert (alone.images, alone.orphans) == ([], 2)  # no image under the labels folder
-    scan = scan_yolo(labels, images_folder=images)
-    assert [item.candidate.name for item in scan.images] == ["a.jpg", "b.jpg"]
-    assert (scan.background, scan.orphans, len(scan.images[0].boxes)) == (1, 1, 1)
+    for scan in (scan_yolo(labels), scan_yolo(labels, images_folder=images)):  # the mirror, or as told
+        assert [item.candidate.name for item in scan.images] == ["a.jpg", "b.jpg"]
+        assert (scan.background, scan.orphans, len(scan.images[0].boxes)) == (1, 1, 1)
 
 
 def test_a_labels_folder_reads_the_images_of_the_images_folder(tmp_path, make_image):
@@ -245,8 +243,24 @@ def test_a_labels_folder_reads_the_images_of_the_images_folder(tmp_path, make_im
     labels.mkdir()
     (labels / "a.txt").write_text("0 0.1 0.1 0.5 0.1 0.5 0.5\n", encoding="utf-8")
     (labels / "z.txt").write_text("", encoding="utf-8")
-    alone = scan_yolo_shapes(labels)
-    assert (alone.images, alone.orphans) == ([], 2)  # no image under the labels folder
-    scan = scan_yolo_shapes(labels, images)
-    assert [item.candidate.name for item in scan.images] == ["a.jpg", "b.jpg"]
-    assert (scan.unlisted, scan.background, scan.orphans, len(scan.images[0].shapes)) == (0, 1, 1, 1)
+    for scan in (scan_yolo_shapes(labels), scan_yolo_shapes(labels, images)):  # the mirror, or as told
+        assert [item.candidate.name for item in scan.images] == ["a.jpg", "b.jpg"]
+        assert (scan.unlisted, scan.background, scan.orphans, len(scan.images[0].shapes)) == (0, 1, 1, 1)
+
+
+def test_the_labels_of_one_split_read_the_mirrored_images_and_the_names_of_the_dataset(tmp_path, make_image):
+    dataset = tmp_path / "coco"
+    make_image(dataset / "images" / "train" / "a.jpg", seed=1, size=SIZE)
+    (dataset / "labels" / "train").mkdir(parents=True)
+    (dataset / "labels" / "train" / "a.txt").write_text("1 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+    (dataset / "data.yaml").write_text("names: [cat, dog]\n", encoding="utf-8")
+    scan = scan_yolo(dataset / "labels" / "train")
+    assert [item.candidate.name for item in scan.images] == ["a.jpg"]
+    assert (scan.names, scan.images[0].boxes[0].name) == (["cat", "dog"], "dog")
+
+
+def test_a_labels_folder_without_a_mirrored_images_folder_reads_only_itself(tmp_path, make_image):
+    labels = tmp_path / "labels"
+    make_image(labels / "a.jpg", seed=1, size=SIZE)
+    (labels / "a.txt").write_text("0 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+    assert [item.candidate.name for item in scan_yolo(labels).images] == ["a.jpg"]
