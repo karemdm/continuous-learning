@@ -24,8 +24,10 @@ const REASON_TEXT = {
 
 const LINE_TEXT = { memory: "ui.models.picker.line.memory", finetune: "ui.models.picker.line.finetune", trains: "ui.models.picker.line.trains", matching: "ui.models.picker.line.matching", derived: "ui.models.picker.line.derived", pool: "ui.models.picker.line.pool" };
 
-// a family by example or derived that answers with masks (regions or objects), not boxes
-const MASK_LINE_TEXT = { matching: "ui.models.picker.line.matching_masks", derived: "ui.models.picker.line.derived_masks" };
+const MASK_KINDS = ["region_probs", "instance_masks"];
+
+// a family by example, memory or derived that answers with masks (regions or objects), not boxes
+const MASK_LINE_TEXT = { memory: "ui.models.picker.line.matching_masks", matching: "ui.models.picker.line.matching_masks", derived: "ui.models.picker.line.derived_masks" };
 
 /**
  * Choose the one-line description of a family: by its approach, except that a family that trains a small network on
@@ -42,8 +44,8 @@ export function lineOf(family) {
   if (family.params?.properties?.steps) {
     return LINE_TEXT.trains;
   }
-  const boxes = (family.produces ?? ["boxes"]).includes("boxes");
-  return (boxes ? null : MASK_LINE_TEXT[family.approach]) ?? LINE_TEXT[family.approach] ?? LINE_TEXT.memory;
+  const masks = (family.produces ?? []).some((kind) => MASK_KINDS.includes(kind));
+  return (masks ? MASK_LINE_TEXT[family.approach] : null) ?? LINE_TEXT[family.approach] ?? LINE_TEXT.memory;
 }
 
 const WARNED = new Set(["gated", "research_only", "not_verified"]);
