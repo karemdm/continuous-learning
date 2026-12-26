@@ -89,7 +89,11 @@
 .side-label { margin: var(--space-3) 0 0; font-size: var(--text-base); color: var(--text-2); }  /* twice as far from what is above as from its own list (the grid gap) */
 .side-block > .side-label { margin: var(--space-2) 0 var(--space-3); }  /* in a block of its own: the list is not a grid item */
 .side-count { margin: 0 0 var(--space-2); font-weight: var(--weight-medium); }
-.side-note { font-size: var(--text-sm); }
+/* the notes of "This run": one size, spaced by the gap alone (the class chips too, under the sentence above them) */
+.train-side > p, .train-side > .side-block > * { margin: 0; }
+.train-side > .side-block { display: grid; gap: var(--space-2); }
+.train-side .auto-row { font-size: var(--text-md); }
+.train-side .auto-state { font-size: inherit; line-height: inherit; }
 /* the footer of the Learn card: a 1 px rule, then the main action over the width of the column with the reason it may be
    off centred under it (12/16) */
 .side-actions { display: grid; gap: var(--space-2); justify-items: stretch; align-content: center; min-block-size: 56px; padding-block-start: var(--space-3); border-block-start: 1px solid var(--border); }

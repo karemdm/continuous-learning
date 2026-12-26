@@ -167,7 +167,7 @@ function buildElements(s) {
   s.goal = createGoalLine(project, { className: "train-goal" });  // a quiet note, never a block on Start
   s.goal.refresh();
   s.likely = createLikelyNote(project.id, project.type);  // the Likely level chosen in Evaluate for the next round
-  s.consent = el("p", { class: "muted side-note" });
+  s.consent = el("p", { class: "muted" });
   s.start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", onclick: () => train(s, false) }, icon("sparkle"), el("span"));
   s.error = el("p", { class: "field-error", role: "alert" });
   s.workingText = el("p", { class: "muted", role: "status" });
