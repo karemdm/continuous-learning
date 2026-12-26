@@ -157,7 +157,8 @@ export function startOutput(format, remembered) {
  * @returns {string} the sentence.
  */
 function statesText(summary) {
-  return t("ui.export.states", { progress: formatNumber(summary.status.in_progress), complete: formatNumber(summary.status.complete), none: formatNumber(summary.status.no_object) });
+  const { in_progress: progress, complete, no_object: none } = summary.status;
+  return t(progress > 0 ? "ui.export.states" : "ui.export.states_done", { progress: formatNumber(progress), complete: formatNumber(complete), none: formatNumber(none) });
 }
 
 /**
@@ -427,6 +428,10 @@ function fillCounts(element, summary, left = 0) {
       const note = value === "all" && left > 0 ? ` · ${t("ui.export.card.sum.left_out", { count: left })}` : "";
       hint.textContent = t("ui.export.images", { count, shown: formatNumber(count) }) + note;
     }
+  }
+  const reference = element.querySelector('label[for="export-reference"]');
+  if (reference) {
+    reference.hidden = (summary.reference?.total ?? 0) === 0;  // nothing is kept to measure: the box would change nothing
   }
   const states = element.querySelector(".export-states");
   if (states && summary.status) {

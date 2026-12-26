@@ -1241,6 +1241,7 @@
   "ui.export.scope.selected": "The current selection",
   "ui.export.selected_none": "Select images in the grid first",
   "ui.export.states": "The labeled images are {complete} complete and {none} with no object; {progress} in progress are not labeled yet.",
+  "ui.export.states_done": "The labeled images are {complete} complete and {none} with no object.",
   "ui.export.images.one": "{shown} image",
   "ui.export.images.other": "{shown} images",
   "ui.export.layout.folders": "One folder per class",
