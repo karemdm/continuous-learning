@@ -120,7 +120,7 @@ function paint(n) {
  */
 function paintButton(n, count) {
   n.button.hidden = !n.image;
-  const name = t("ui.notes.button_title", { key: n.key });
+  const name = t(n.withShapes ? "ui.notes.button_title" : "ui.notes.button_title_image", { key: n.key });
   n.button.title = name;
   n.button.setAttribute("aria-label", count > 0 ? `${name}. ${t("ui.notes.open_count", { count })}` : name);
   n.buttonText.textContent = t("ui.notes.button");
@@ -265,13 +265,14 @@ function none() {
  * @param {Function} options.onOpenImage - opens an image of the list by its id; false when the list does not hold it.
  * @param {Function} [options.onCount] - gets the number of open notes of the image after each read.
  * @param {Function} [options.onLeave] - gives the keys back to the image (Enter wrote the note, or Esc in the box).
- * @returns {{element: HTMLElement, button: HTMLElement, show: Function, focus: Function, open: Function, refresh: Function, count: Function}}
+ * @returns {{element: HTMLElement, button: HTMLElement, show: Function, focus: Function, open: Function, refresh: Function, count: Function, keyText: Function}}
  *   the notes: `element` is the panel of the tab, `button` the Note button for the head of the image, `show(image)`
- *   reads the notes of a new image, `open()` shows the tab with the focus in the box, `refresh()` draws the texts again
- *   and `count()` gives the open notes of the image.
+ *   reads the notes of a new image, `open()` shows the tab with the focus in the box, `refresh()` draws the texts
+ *   again, `count()` gives the open notes of the image and `keyText()` the words of Shift + T (a screen without
+ *   shapes speaks of the image only).
  */
 function createLabelNotes({ projectId, type, scope, selected = null, describeShape = null, onOpen, onOpenImage, onCount = null, onLeave = null }) {
-  const n = { projectId, type, scope, selected: selected ?? none, describeShape: describeShape ?? none, onOpenImage, onCount: onCount ?? none, onLeave: onLeave ?? none, image: null, notes: [], others: [], key: "Shift + T" };
+  const n = { projectId, type, scope, withShapes: selected !== null, selected: selected ?? none, describeShape: describeShape ?? none, onOpenImage, onCount: onCount ?? none, onLeave: onLeave ?? none, image: null, notes: [], others: [], key: "Shift + T" };
   build(n);
   n.button.addEventListener("click", () => openNotes(n, onOpen));
   paint(n);
@@ -283,6 +284,7 @@ function createLabelNotes({ projectId, type, scope, selected = null, describeSha
     open: () => openNotes(n, onOpen),
     refresh: () => paint(n),
     count: () => n.notes.filter((note) => note.resolved === null).length,
+    keyText: () => t(n.withShapes ? "ui.notes.key" : "ui.notes.key_image"),
   };
 }
 
@@ -367,7 +369,7 @@ export function notesTab(s) {
 export function noteKey(s) {
   return {
     ...keyMatch("label.note", () => s.queue.current() !== null),
-    description: () => t("ui.notes.key"),
+    description: () => s.notes.keyText(),
     handler: () => s.notes.open(),
   };
 }
