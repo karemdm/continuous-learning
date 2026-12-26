@@ -268,7 +268,7 @@ class FakeMasks:
             size = image_size(data) if data else None
             if size is None:
                 skipped.append(str(item["id"]))
-                session.warning("bad_image", f"cannot read {item['id']}", {"image": item["id"]})
+                _common.warn_unreadable(session, item["id"])
                 continue
             self.write_image(target / f"{item['id']}.npz", data, size, model)
             predicted += 1

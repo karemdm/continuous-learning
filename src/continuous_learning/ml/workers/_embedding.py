@@ -33,6 +33,8 @@ import numpy as np
 from PIL import Image, ImageOps
 
 PHASE = "embed"
+# what decoding an image that cannot be read raises (a missing or broken file, a format or a size it refuses)
+UNREADABLE: tuple[type[Exception], ...] = (OSError, ValueError, Image.DecompressionBombError)
 SEGMENT_PREFIX = "seg-"
 FILTERS = {"bicubic": Image.Resampling.BICUBIC, "bilinear": Image.Resampling.BILINEAR}
 EIGHT_BITS = 255.0
@@ -326,9 +328,9 @@ def embed_images(
             try:
                 arrays.append(prepare_one(image["path"]))
                 ids.append(image["id"])
-            except (OSError, ValueError, Image.DecompressionBombError) as error:
+            except UNREADABLE as error:
                 skipped.append(image["id"])
-                session.warning("bad_image", f"cannot read {image['id']}: {error}", {"image": image["id"]})
+                _common.warn_unreadable(session, image["id"], error)
         if arrays:
             writer.add(ids, encode(np.stack(arrays)))
         done = min(total, start + batch_size)

@@ -52,6 +52,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+import _common
 import _embedding
 import _protocol
 import _sam_adapters
@@ -166,9 +167,9 @@ class Family:
                 break
             try:
                 size += self.encode_file(item["path"], Path(item["out"]), self.precision)
-            except (OSError, ValueError, Image.DecompressionBombError) as error:
+            except _embedding.UNREADABLE as error:
                 skipped.append(item["id"])
-                session.warning("bad_image", f"cannot read {item['id']}: {error}", {"image": item["id"]})
+                _common.warn_unreadable(session, item["id"], error)
                 continue
             encoded += 1
             session.progress(PHASE_ENCODE, number + 1, total)
@@ -325,7 +326,7 @@ class Family:
         precision = str(request.get("precision") or self.precision)
         try:
             size = self.encode_file(str(request["path"]), Path(str(request["out"])), precision)
-        except (OSError, ValueError, Image.DecompressionBombError) as error:
+        except _embedding.UNREADABLE as error:
             return {"error": "bad_image", "message": str(error)}
         return {"bytes": size, "seconds": round(time.perf_counter() - started, 4)}
 

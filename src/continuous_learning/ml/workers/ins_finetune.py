@@ -221,9 +221,9 @@ class Family:
                 line = lines[int(row)]
                 try:
                     one = self.sample(line, rng)
-                except (OSError, ValueError, Image.DecompressionBombError) as error:
+                except _embedding.UNREADABLE as error:
                     image_id = str(line["image_id"])
-                    session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+                    _common.warn_unreadable(session, image_id, error)
                     continue
                 if one is not None:
                     images.append(one[0])
@@ -255,8 +255,8 @@ class Family:
             image_id = str(item["id"])
             try:
                 image = _embedding.decode(str(item["path"]))
-            except (OSError, ValueError, Image.DecompressionBombError) as error:
-                session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+            except _embedding.UNREADABLE as error:
+                _common.warn_unreadable(session, image_id, error)
                 skipped.append(image_id)
                 continue
             found[image_id] = self.engine.predict([self.pixels(image)])[0]
@@ -307,7 +307,7 @@ class Family:
             try:
                 size = _embedding.decode(str(line["path"])).size
                 found = _mask_view.instances(line, self.classes, size)
-            except (OSError, ValueError, Image.DecompressionBombError):
+            except _embedding.UNREADABLE:
                 continue
             if not found:
                 continue

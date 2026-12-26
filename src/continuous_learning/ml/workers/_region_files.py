@@ -30,9 +30,9 @@ def open_image(item: dict[str, Any], session: Any, warn: bool = True) -> Image.I
     try:
         image: Image.Image = _embedding.decode(str(item["path"]))
         return image
-    except (OSError, ValueError, Image.DecompressionBombError) as error:
+    except _embedding.UNREADABLE as error:
         if warn:
-            session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+            _common.warn_unreadable(session, image_id, error)
         return None
 
 

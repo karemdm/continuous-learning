@@ -230,7 +230,7 @@ class Family:
                     data = b""
                 if not data:
                     skipped.append(str(item["id"]))
-                    session.warning("bad_image", f"cannot read {item['id']}", {"image": item["id"]})
+                    _common.warn_unreadable(session, item["id"])
                     continue
                 boxes = image_boxes(data, model, self.seed, self.per_class, self.by_fit)
                 out.write(json.dumps({"image_id": item["id"], "boxes": boxes}) + "\n")

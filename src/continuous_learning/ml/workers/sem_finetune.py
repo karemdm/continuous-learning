@@ -238,9 +238,9 @@ class Family:
                 line = lines[int(row)]
                 try:
                     one, labels = self.sample(line, rng)
-                except (OSError, ValueError, Image.DecompressionBombError) as error:
+                except _embedding.UNREADABLE as error:
                     image_id = str(line["image_id"])
-                    session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+                    _common.warn_unreadable(session, image_id, error)
                     continue
                 pixels.append(one)
                 masks.append(labels)
@@ -318,8 +318,8 @@ class Family:
             image_id = str(item["id"])
             try:
                 found[image_id] = self.probs_of(_embedding.decode(str(item["path"])))
-            except (OSError, ValueError, Image.DecompressionBombError) as error:
-                session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+            except _embedding.UNREADABLE as error:
+                _common.warn_unreadable(session, image_id, error)
                 skipped.append(image_id)
             session.progress(phase, number + 1, len(items))
         return found, skipped

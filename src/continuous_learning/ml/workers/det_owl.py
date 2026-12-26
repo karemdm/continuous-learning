@@ -27,11 +27,11 @@ between images. The same seed and inputs always give the same boxes.
 from pathlib import Path
 from typing import Any
 
+import _common
 import _embedding
 import _owl
 import det_matching
 import numpy as np
-from PIL import Image
 
 REGIONS = 300  # the patches of highest objectness kept as the regions of an image
 SELF_CHECK_SIZE = (48, 64)
@@ -103,8 +103,8 @@ class Family(det_matching.Family):  # type: ignore[misc,unused-ignore]  # a sibl
                 pass
         try:
             rgb = np.asarray(_embedding.decode(str(item["path"])))
-        except (OSError, ValueError, Image.DecompressionBombError) as error:
-            session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+        except _embedding.UNREADABLE as error:
+            _common.warn_unreadable(session, image_id, error)
             return None
         self.load()
         found = self.owl.patches(rgb)

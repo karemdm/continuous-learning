@@ -37,10 +37,11 @@ import _embedding
 import _gfsam
 import _mask_view
 import _matcher
+import _region_files
 import _sam_adapters
 import _shots
 import numpy as np
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
 PROMPTS_FILE = "weights/prompts.npz"
 REGIONS = "regions"
@@ -185,13 +186,8 @@ class Family:
         Returns:
             uint8 ``(H, W, 3)``, or None.
         """
-        image_id = str(item.get("id") or item.get("image_id"))
-        try:
-            return np.asarray(_embedding.decode(str(item["path"])))
-        except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError) as error:
-            if warn:
-                session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
-            return None
+        image = _region_files.open_image(item, session, warn)
+        return None if image is None else np.asarray(image)
 
     def candidates(self, lines: list[dict[str, Any]], session: Any) -> _shots.Candidates:
         """Read the support images that can be a shot of each class.

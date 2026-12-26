@@ -32,12 +32,12 @@ from pathlib import Path
 from typing import Any
 
 import _anomaly
+import _common
 import _embedding
 import numpy as np
 import timm
 import torch
 from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
-from PIL import Image
 
 DEFAULT_RESOLUTION = 448
 BANK_CHUNK = 32768  # bank rows compared at once (patches x chunk x 4 bytes of similarities)
@@ -167,10 +167,8 @@ class Family:
                         _embedding.prepare(image["path"], self.size, self.mean, self.std, self.interpolation)
                     )
                     chunk.append(image)
-                except (OSError, ValueError, Image.DecompressionBombError) as error:
-                    session.warning(
-                        "bad_image", f"cannot read {image['id']}: {error}", {"image": image["id"]}
-                    )
+                except _embedding.UNREADABLE as error:
+                    _common.warn_unreadable(session, image["id"], error)
             if arrays:
                 found, whole = self.encode(np.stack(arrays))
                 tokens.extend(found)

@@ -31,6 +31,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+import _common
 import _efficientad
 import _embedding
 import numpy as np
@@ -149,8 +150,8 @@ class Family:
             try:
                 arrays.append(self.prepare(image["path"]))
                 read.append(image)
-            except (OSError, ValueError, Image.DecompressionBombError) as error:
-                session.warning("bad_image", f"cannot read {image['id']}: {error}", {"image": image["id"]})
+            except _embedding.UNREADABLE as error:
+                _common.warn_unreadable(session, image["id"], error)
             session.progress(phase, index + 1, total, "images")
         return read, arrays
 
