@@ -218,8 +218,8 @@
     border-radius: var(--radius-md);
     background: var(--surface);
   }
-  .versions-table tbody tr[aria-selected="true"] { background: var(--brand-soft); box-shadow: inset 2px 0 0 var(--brand); }
-  .versions-table .table tbody tr > *, .versions-table .table tbody tr:hover > *, .versions-table .table tbody tr[aria-selected="true"] > * { background: transparent; }
+  .versions-table tbody tr.is-open { background: var(--brand-soft); box-shadow: inset 2px 0 0 var(--brand); }
+  .versions-table .table tbody tr > *, .versions-table .table tbody tr:hover > *, .versions-table .table tbody tr.is-open > * { background: transparent; }
   .versions-table .table th, .versions-table .table td { padding: 0 var(--space-2); border-block-end: 0; min-inline-size: 0; text-align: start; }
   .versions-table tbody td:nth-child(1) { display: contents; }
   .versions-table tbody td:nth-child(1) > :first-child { grid-area: ver; justify-self: start; font-size: var(--text-md); font-weight: var(--weight-strong); }
@@ -507,11 +507,12 @@
 }
 .run-history-list { display: grid; gap: var(--space-2); min-inline-size: 0; }
 .run-history-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.run-history-table tr[aria-selected="true"] td { background: var(--brand-soft); }
-.run-history-table tr[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--area-models, var(--brand)); }
+.run-history-table tr.is-open td { background: var(--brand-soft); }
+.run-history-table tr.is-open td:first-child { box-shadow: inset 3px 0 0 var(--area-models, var(--brand)); }
 .run-history-table tbody tr:hover td { background: var(--bg); }
-.run-history-table tr[aria-selected="true"]:hover td { background: var(--brand-soft); }
+.run-history-table tr.is-open:hover td { background: var(--brand-soft); }
 .run-history-table .run-name { min-block-size: var(--hit-min); }
+.run-history-table tbody tr, .versions-table tbody tr { cursor: pointer; }  /* a click on the row opens its card */
 /* a row is one 40 px line: the family ends in an ellipsis (its tooltip has the whole text), the others do not wrap */
 .run-history-table td { block-size: 40px; padding-block: 0; white-space: nowrap; }
 .run-history-table td.run-col-family { max-inline-size: 22rem; overflow: hidden; text-overflow: ellipsis; }

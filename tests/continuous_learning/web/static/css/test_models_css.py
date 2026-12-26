@@ -23,11 +23,8 @@ def test_a_phone_turns_each_version_into_a_labelled_card_and_the_desktop_table_s
     )
     assert "grid-area: menu" not in block and "grid-area: make" in block
     # the selected card is one fill with a 2 px brand rule, and no cell paints its own background over it
-    assert (
-        'tr[aria-selected="true"] { background: var(--brand-soft); box-shadow: inset 2px 0 0 var(--brand); }'
-        in block
-    )
-    assert 'tr[aria-selected="true"] > * { background: transparent; }' in block
+    assert "tr.is-open { background: var(--brand-soft); box-shadow: inset 2px 0 0 var(--brand); }" in block
+    assert "tr.is-open > * { background: transparent; }" in block
     assert "td:nth-child(6):empty { display: none; }" in block  # no empty block in the card
     assert "content: attr(data-label)" in block
     versions = read_static("js", "components", "version-list.js")
