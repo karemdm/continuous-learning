@@ -3,7 +3,7 @@
 The **ML Python** is the interpreter that runs the workers: the setting ``CONTINUOUS_LEARNING_ML_PYTHON``,
 else the environment the application manages (``ml/envs/envs.py``) when it was made, else the Python that
 runs the server. The probe (``ml/workers/probe.py``) runs once in that Python and its answer is cached until
-a refresh.
+a refresh; a failed answer is only kept for a short while, then the probe is asked again.
 
 Device ids are ``cpu``, ``mps`` and ``cuda:N``; each is also the name of its queue lane. ``auto`` resolves to
 the best detected device, **cuda > mps > cpu**, when a job is queued; the choice is recorded in the job, never
@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Collection, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -30,6 +31,7 @@ from continuous_learning.paths import WORKERS_DIR
 
 PROBE_SCRIPT = WORKERS_DIR / "probe.py"
 PROBE_TIMEOUT = 180.0  # seconds; the first import of torch on a cold disk is slow
+PROBE_RETRY = 30.0  # seconds before a failed probe is asked again (a busy machine can time it out)
 AUTO = "auto"
 CPU = "cpu"
 MPS = "mps"
@@ -349,7 +351,9 @@ class DeviceProbe:
     """The cached probe of the ML Python. Thread-safe.
 
     The last answer is kept in a file, so a server that starts again answers at once with it while ``warm``
-    asks the ML Python again in the background (importing torch takes seconds).
+    asks the ML Python again in the background (importing torch takes seconds). A failed answer is given for
+    ``PROBE_RETRY`` seconds, then the next ``get`` asks again: a probe that timed out on a busy machine does
+    not leave the workers unavailable until a refresh.
 
     Args:
         python: the ML Python.
@@ -371,6 +375,7 @@ class DeviceProbe:
         self._cache = cache
         self._lock = threading.Lock()
         self._cached: Probe | None = self._remembered()
+        self._failed_at = 0.0  # when the cached answer failed (``time.monotonic``)
 
     def _remembered(self) -> Probe | None:
         """Read the answer kept in the file, when it is of this ML Python and these modules.
@@ -396,7 +401,9 @@ class DeviceProbe:
             The answer.
         """
         probe = run_probe(self.python, self.modules, self._timeout)
-        if probe.ok and self._cache is not None:
+        if not probe.ok:
+            self._failed_at = time.monotonic()
+        elif self._cache is not None:
             kept = {"python": str(self.python), "modules": list(self.modules), "probe": asdict(probe)}
             try:
                 write_bytes(self._cache, json.dumps(kept).encode("utf-8"))
@@ -405,7 +412,7 @@ class DeviceProbe:
         return probe
 
     def get(self, refresh: bool = False) -> Probe:
-        """Give the probe answer, running the probe the first time or when asked.
+        """Give the probe answer, running the probe the first time, when asked or when it failed a while ago.
 
         Args:
             refresh: run the probe again (after installing packages or a driver).
@@ -414,7 +421,9 @@ class DeviceProbe:
             The answer.
         """
         with self._lock:
-            if self._cached is None or refresh:
+            failed = self._cached is not None and not self._cached.ok
+            retry = failed and time.monotonic() - self._failed_at >= PROBE_RETRY
+            if self._cached is None or refresh or retry:
                 self._cached = self._run()
             return self._cached
 
@@ -431,11 +440,15 @@ class DeviceProbe:
             self._cached = None
 
     def _renew(self) -> None:
-        """Ask the ML Python again while ``get`` keeps giving the answer kept, then give the new one."""
+        """Ask the ML Python again while ``get`` keeps giving the answer kept, then give the new one.
+
+        A new answer that failed does not replace a good one: a probe that timed out on a busy machine says
+        nothing about the packages.
+        """
         python = self.python
         fresh = self._run()
         with self._lock:
-            if self.python == python:
+            if self.python == python and (fresh.ok or self._cached is None or not self._cached.ok):
                 self._cached = fresh
 
     def warm(self) -> threading.Thread:
