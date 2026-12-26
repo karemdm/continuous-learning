@@ -1,0 +1,1 @@
+- Activity and the terminal name the steps of the import of a project (checking the file, restoring the project) instead of showing nothing or the raw step name.

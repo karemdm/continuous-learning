@@ -289,6 +289,7 @@ def test_every_phase_a_job_can_report_has_a_label_in_both_languages():
         named |= set(re.findall(r"\w*PHASE\w*\s*=\s*\"(\w+)\"", text))
         named |= set(re.findall(r"progress\(\s*\"(\w+)\"", text))
     named |= {"download", "measure", "write", "suggest"}
+    named |= {"check", "project", "images"}  # the phases of the import of a project (archive/importer.py)
     named -= {"clicks"}  # the interactive click-to-segment worker is not a job of the queue
     for lang in LANGUAGES:
         texts = load(lang)
