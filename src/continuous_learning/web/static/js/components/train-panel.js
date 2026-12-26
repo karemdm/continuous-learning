@@ -465,7 +465,8 @@ export function workingWords(run, now, canKeep) {
 
 /**
  * Say, next to the Train button, that a training goes on, how far it is and offer Cancel there (the card with the
- * curves is further down the page); while it waits in the queue, offer Remove from queue.
+ * curves is further down the page); while it waits in the queue, offer Remove from queue. The estimate made before
+ * the start is hidden while a run goes on.
  * @param {Object} s - the state of the panel.
  * @param {Object|null} found - the run on show.
  */
@@ -474,6 +475,7 @@ function paintWorking(s, found) {
   // a learning by example says its step on its own card: the row would say it a second time
   const byExample = found !== null && !runsAsTraining(s.ctx.families.find((item) => item.id === found.family));
   s.working.hidden = byExample || !(running || (s.queued && found === null));
+  s.pace.hidden = running || s.pace.textContent === "";  // the row of the run says the time left: no estimate beside it
   s.workingJob = running ? found.job : s.watched;
   s.workingCancel.hidden = s.workingJob === null;
   s.workingCancel.disabled = false;
