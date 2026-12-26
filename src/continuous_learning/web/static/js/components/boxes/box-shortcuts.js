@@ -395,7 +395,8 @@ export function registerKeys(s) {
       ]),
       ...inGroup("images", [
         { match: (event) => event.code === "Enter" || event.code === "NumpadEnter", mod: true, label: KEY_CAPS.complete, description: () => s.say("ui.boxes.keys.complete"), handler: () => toggleComplete(s, true) },
-        { ...pageKey("box.type"), description: () => s.say("ui.boxes.keys.type"), handler: () => nextType(s) },
+        { ...pageKey("box.type"), when: () => (s.project.typeList ?? []).length > 1, description: () => s.say("ui.boxes.keys.type"),
+          handler: () => nextType(s) },
       ]),
       ...inGroup("view", [
         { ...pageKey("label.zoom_in"), description: () => t("ui.label.keys.zoom_in"), handler: () => s.canvas.zoomBy(1) },

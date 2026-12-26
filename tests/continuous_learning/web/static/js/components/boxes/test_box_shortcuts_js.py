@@ -277,3 +277,22 @@ def test_the_hints_of_a_selected_box_say_how_to_change_image():
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         for key in HINT_KEYS:
             assert "← " in texts[key] and words in texts[key], (lang, key)
+
+
+@needs_node
+def test_t_is_listed_only_when_the_project_has_another_annotation_type():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const listed = (types) => {
+          const controller = new AbortController();
+          mod.registerKeys(make({ signal: controller.signal, project: { typeList: types.map((id) => ({ id })) } }));
+          const rows = hotkeys.listHotkeys().filter((row) => row.description === "ui.boxes.keys.type").length;
+          controller.abort();
+          return rows;
+        };
+        return { one: listed(["detection"]), two: listed(["detection", "segmentation"]) };
+        """,
+    )
+    assert shown == {"one": 0, "two": 1}
