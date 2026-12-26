@@ -127,6 +127,28 @@ def test_accepting_a_multi_label_suggestion_gives_every_class_of_its_set_and_und
     assert undone.image_classes == () and [item["class"] for item in undone.history] == ["c001", "c002"]
 
 
+def test_rejecting_a_whole_multi_label_suggestion_rejects_each_class_and_undo_gives_it_back(
+    projects, classes, labels
+):
+    pid = projects.create("Scenes", multi_label=True).id
+    for name in ("Sky", "Tree", "Car"):
+        classes.add(pid, name)
+    first, second = fake_images(projects, pid, 2)
+    sets = [{"class": "c001", "score": 0.9}, {"class": "c002", "score": 0.8}]
+    for image in (first, second):
+        labels.suggest_many(pid, [(image, {**guess("c001"), "classes": sets})])
+    rejected = labels.review(pid, first, 0, [ReviewOp("s1", "reject")])
+    assert rejected.suggestions == () and rejected.class_label is None
+    assert [item["class"] for item in rejected.rejected_suggestions] == ["c001", "c002"]
+    assert labels._index(pid).entries[first].rejected == ("c001", "c002")
+    undone = labels.undo_review(pid, first, rejected.rev)
+    back = undone.suggestions[0]
+    assert (back["class"], len(back["classes"]), undone.rejected_suggestions) == ("c001", 2, ())
+    other = labels.review(pid, second, 0, [ReviewOp("s1", "reject")])
+    labels.forget_rejection(pid, second, other.rev, "c002")  # Info > Forget, one class at a time
+    assert labels._index(pid).entries[second].rejected == ("c001",)
+
+
 def test_a_class_is_rejected_alone_only_with_several_classes_per_image(labels, pid, ids):
     labels.suggest_many(pid, [(ids[0], guess("c002"))])
     with pytest.raises(InvalidRequest):

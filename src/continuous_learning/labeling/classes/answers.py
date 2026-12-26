@@ -51,6 +51,10 @@ from continuous_learning.projects.project_models import CLASSIFICATION, Project,
 SUGGESTED = "suggested"
 """Key of a rejection of one class of a multi-label suggestion: the class the suggestion named then."""
 
+TOGETHER = "together"
+"""Key of the rejections of a whole multi-label suggestion, one per class: how many one answer wrote (Undo
+takes them back together)."""
+
 
 class ClassAnswers(BoxAnswers, ShapeAnswers):
     """A person's answers to the suggestions of an image: accept, correct, reject, undo and forget."""
@@ -197,14 +201,15 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             elif via == REJECT and current.rejected_suggestions:
                 back = dict(current.rejected_suggestions[-1])
                 back.pop("rejected_at", None)
-                one = SUGGESTED in back  # one class of a set: the whole suggestion as it was comes back
-                if one:
+                count = int(back.pop(TOGETHER, 1))  # a whole multi-label suggestion: one rejection per class
+                one = SUGGESTED in back and count == 1  # one class of a set: the suggestion stayed, masked
+                if SUGGESTED in back:
                     back["class"] = back.pop(SUGGESTED)
                 changed = replace(
                     current,
                     rev=current.rev + 1,
                     suggestions=(back, *current.suggestions[1:]) if one else current.suggestions or (back,),
-                    rejected_suggestions=current.rejected_suggestions[:-1],
+                    rejected_suggestions=current.rejected_suggestions[:-count],
                     updated=updated,
                 )
             else:
@@ -364,9 +369,11 @@ def _rejected(
     """Build the label of a rejected suggestion (the caller holds the lock and stores it).
 
     Without ``class_id`` the whole suggestion goes to ``rejected_suggestions`` and the image is to label
-    again. With ``class_id`` (several classes per image) only that class of the suggested set is rejected:
-    the suggestion stays, without the class (``review.apply_rejections``), and the rejection keeps the
-    suggestion as it was (its class under ``SUGGESTED``), so Undo gives it back whole.
+    again; with several classes per image every class of the suggested set is rejected, one rejection each
+    (``TOGETHER`` says how many), so the next learning offers none of them and Info forgets them one by one.
+    With ``class_id`` (several classes per image) only that class of the suggested set is rejected: the
+    suggestion stays, without the class (``review.apply_rejections``). Each rejection keeps the suggestion as
+    it was (its class under ``SUGGESTED``), so Undo gives it back whole.
 
     Args:
         project: the project.
@@ -387,18 +394,27 @@ def _rejected(
     if guess.get("level") == DONT_KNOW:
         raise NoSuggestion(current.image_id)
     entry: JsonObject = {**guess, "rejected_at": stamp}
+    entries: tuple[JsonObject, ...] = (entry,)
     suggestions = current.suggestions[1:]
+    multi = annotation_type == CLASSIFICATION and project.multi_label
+    several = [
+        str(item["class"])
+        for item in guess.get("classes", [])
+        if isinstance(item, dict) and item.get("class")
+    ]
     if op.class_id is not None:
-        several = {item.get("class") for item in guess.get("classes", []) if isinstance(item, dict)}
-        if annotation_type != CLASSIFICATION or not project.multi_label or op.class_id not in several:
+        if not multi or op.class_id not in several:
             raise InvalidRequest("class_id")
-        entry = {**entry, "class": op.class_id, SUGGESTED: guess.get("class")}
+        entries = ({**entry, "class": op.class_id, SUGGESTED: guess.get("class")},)
         shown = apply_rejections(guess, (*guess.get("rejected", ()), op.class_id))
         suggestions = (shown, *suggestions)
+    elif multi and len(several) > 1:
+        top = guess.get("class")
+        entries = tuple({**entry, "class": name, SUGGESTED: top, TOGETHER: len(several)} for name in several)
     return replace(
         current,
         rev=current.rev + 1,
         suggestions=suggestions,
-        rejected_suggestions=(*current.rejected_suggestions, entry)[-HISTORY_MAX:],
+        rejected_suggestions=(*current.rejected_suggestions, *entries)[-HISTORY_MAX:],
         updated=stamp_of(HUMAN, stamp, REJECT),
     )

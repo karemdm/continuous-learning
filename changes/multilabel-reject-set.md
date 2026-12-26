@@ -1,0 +1,1 @@
+- Label: in a project with several classes per image, Reject rejects every class of the suggested set (the toast names them, Info lists each one, Undo gives the suggestion back whole), not only the first.
