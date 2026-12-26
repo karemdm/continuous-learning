@@ -45,6 +45,8 @@ def test_json_output_is_the_answer_of_the_api(capsys):
 def test_several_classes_per_image_is_chosen_at_creation(capsys):
     assert main(["projects", "create", "Scenes", "--multi-label", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["multi_label"] is True
+    assert main(["projects", "list"]) == 0
+    assert capsys.readouterr().out.splitlines()[1].endswith("Scenes  classification (multi-label)")
     assert main(["projects", "create", "Boxes", "--type", "detection", "--multi-label", "--json"]) == 1
     assert json.loads(capsys.readouterr().err)["error"]["code"] == "multi_label_needs_classification"
 
