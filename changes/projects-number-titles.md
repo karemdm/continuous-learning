@@ -1,0 +1,1 @@
+- Projects: the Images and Labeled titles line up with their numbers; their sort arrow comes before the title.

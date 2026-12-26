@@ -103,3 +103,8 @@ def test_the_annotation_types_table_stacks_into_cards_on_a_phone_with_the_column
     assert ".table-frame:has(> .types-table) { overflow: visible;" in css
     code = read_static("js", "components", "project-types.js")
     assert code.count('"data-label": t("ui.') == 3 and 'class: "table types-table"' in code
+
+
+def test_the_title_of_a_number_column_ends_where_its_numbers_end():
+    css = read_static("css", "projects.css")
+    assert "th.num .th-sort { flex-direction: row-reverse; }" in css
