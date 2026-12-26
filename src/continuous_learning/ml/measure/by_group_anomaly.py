@@ -72,6 +72,39 @@ def scored_images(
     ]
 
 
+def defects_only(images: Sequence[Scored], chosen: Sequence[int]) -> bool:
+    """Tell whether a group holds defect images only.
+
+    Args:
+        images: the measured images.
+        chosen: the positions of the images of the group.
+
+    Returns:
+        True when the group has images and every one of them is a defect image.
+    """
+    return bool(chosen) and all(images[position].abnormal for position in chosen)
+
+
+def ranked(images: Sequence[Scored], chosen: Sequence[int]) -> list[int]:
+    """Give the positions a group is ranked on: its own, and every Normal image for a group of defects only.
+
+    Args:
+        images: the measured images.
+        chosen: the positions of the images of the group.
+
+    Returns:
+        The positions of the group, then those of the Normal images outside it when the group holds defect
+        images only.
+    """
+    if not defects_only(images, chosen):
+        return list(chosen)
+    inside = set(chosen)
+    return [
+        *chosen,
+        *(position for position, image in enumerate(images) if not image.abnormal and position not in inside),
+    ]
+
+
 def anomaly_measured(
     images: Sequence[Scored], chosen: Sequence[int], resamples: int = RESAMPLES, seed: int = SEED
 ) -> Measured:
@@ -88,14 +121,9 @@ def anomaly_measured(
         (``one_side`` when the group holds Normal images only). A group of defect images only is ranked
         against every Normal image of ``images`` (``vs_normal``); its ``n`` counts its own images.
     """
-    picked = [images[position] for position in chosen]
-    own = len(picked)
-    vs_normal = bool(picked) and all(image.abnormal for image in picked)
-    if vs_normal:
-        inside = set(chosen)
-        picked += [
-            image for position, image in enumerate(images) if not image.abnormal and position not in inside
-        ]
+    own = len(chosen)
+    vs_normal = defects_only(images, chosen)
+    picked = [images[position] for position in ranked(images, chosen)]
     found = measure_auroc(
         [image.score for image in picked],
         [image.abnormal for image in picked],

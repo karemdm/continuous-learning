@@ -54,7 +54,7 @@ from continuous_learning.ml.measure.by_group import (
     objects_measured,
     selected,
 )
-from continuous_learning.ml.measure.by_group_anomaly import Scored, anomaly_measured, scored_images
+from continuous_learning.ml.measure.by_group_anomaly import Scored, anomaly_measured, ranked, scored_images
 from continuous_learning.ml.measure.by_group_read import answered_images, image_keys, object_matches
 from continuous_learning.ml.measure.compare import (
     discordant_pairs,
@@ -122,8 +122,9 @@ def anomaly_difference(
         chosen: the positions of the images of the group.
 
     Returns:
-        ``{difference, change}``.
+        ``{difference, change}``, on the images the group is ranked on (``ranked``), as each version is.
     """
+    chosen = ranked(first, chosen)
     value, low, high = paired_auroc_difference(
         [first[position].score for position in chosen],
         [second[position].score for position in chosen],

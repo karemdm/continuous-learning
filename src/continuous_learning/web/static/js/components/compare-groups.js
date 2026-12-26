@@ -14,7 +14,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { rangeText } from "../shell/measure.js";
-import { cutsText, groupName, groupingsOf, groupsErrorText, noteKey, offerTagWhenTagged, shortLine } from "./evaluate-groups.js";
+import { cutsText, groupName, groupingsOf, groupsErrorText, noteKey, offerTagWhenTagged, shortLine, sideLine } from "./evaluate-groups.js";
 
 /** The name of each metric. */
 const METRICS = { macro_f1: "ui.evaluate.macro", map50: "ui.evaluate.box.map", mask_map50: "ui.evaluate.mask.map", auroc: "ui.models.compare.auroc" };
@@ -31,7 +31,7 @@ const CHANGES = {
 
 /**
  * Choose the note of a row: why it has no number, or how B does against A.
- * @param {Object} row - a group (`status`, `change`).
+ * @param {Object} row - a group (`status`, `change`, `one_side`).
  * @param {string} metric - the metric of the answer.
  * @returns {{key: string, tone: string}|null} the key of the note and its tone, or null for none.
  */
@@ -82,7 +82,7 @@ function sideCell(value, valueOf) {
  */
 function changeRow(row, answer) {
   const below = changeCell(row, answer);
-  const name = el("th", { scope: "row" }, el("span", { class: "group-name", text: groupName(row.group, answer.by) }), below ? el("span", { class: "group-note-under" }, below) : null);
+  const name = el("th", { scope: "row" }, el("span", { class: "group-name", text: groupName(row.group, answer.by) }), sideLine(row), below ? el("span", { class: "group-note-under" }, below) : null);
   const images = answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) });
   const objects = answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null;
   return el("tr", {}, name, images, objects, sideCell(row.a, row.value_of), sideCell(row.b, row.value_of), el("td", { class: "group-note" }, changeCell(row, answer)));

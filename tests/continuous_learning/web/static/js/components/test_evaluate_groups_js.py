@@ -124,11 +124,16 @@ def test_a_group_with_one_side_only_says_so_instead_of_the_floor_per_side():
         " noteKey({status: 'not_enough_data', one_side: false}, 'auroc'),"
         " noteKey({status: 'measured', vs_normal: true}, 'auroc')]",
     )
-    assert found == [
-        "ui.evaluate.groups.one_side",
-        "ui.evaluate.groups.short_side",
-        "ui.evaluate.groups.vs_normal",
-    ]
+    assert found == ["ui.evaluate.groups.one_side", "ui.evaluate.groups.short_side", None]
+
+
+@needs_node
+def test_a_group_of_defect_images_only_says_under_its_name_that_it_is_ranked_against_every_normal_image():
+    shown = dom_run(
+        MODULE,
+        "return [mod.sideLine({ vs_normal: true })?.textContent, mod.sideLine({ status: 'measured' })];",
+    )
+    assert shown == ["ui.evaluate.groups.vs_normal", None]
 
 
 @needs_node

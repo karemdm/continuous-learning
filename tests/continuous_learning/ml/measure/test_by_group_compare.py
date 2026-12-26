@@ -128,6 +128,8 @@ def test_two_versions_of_the_anomaly_type_are_judged_by_the_paired_auroc_differe
     found = bc.anomaly_difference(first, second, list(range(40)))
     assert found["change"] == "better" and found["difference"]["low"] > 0
     assert bc.anomaly_difference(first, first, list(range(40)))["change"] == "no_clear_difference"
+    defects = bc.anomaly_difference(first, second, list(range(20, 40)))  # ranked against every Normal image
+    assert defects["change"] == "better" and defects["difference"]["value"] is not None
 
 
 def cats(count, found):

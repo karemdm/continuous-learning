@@ -409,6 +409,7 @@
 .groups-worse { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-inline-start: 4px solid var(--danger); border-radius: var(--radius-md); background: var(--surface); }
 .groups-worse p { margin: 0; }
 .group-value { white-space: nowrap; }
+.group-side { display: block; color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-regular); }
 .group-better { display: inline-flex; align-items: center; gap: var(--space-1_5); color: var(--ok); font-weight: var(--weight-medium); }
 .group-better-mark { inline-size: 0; block-size: 0; border-inline: 6px solid transparent; border-block-end: 9px solid currentColor; flex: none; }
 .group-same { display: inline-flex; align-items: center; gap: var(--space-1_5); color: var(--muted); }
