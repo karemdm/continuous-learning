@@ -1543,7 +1543,7 @@ the shared modules of `shell/` (`api.js` is the only place that talks to the ser
 
 ```
 js/main.js
-js/theme-init.js   (classic script in <head>: applies the saved theme before the first paint)
+js/first-paint.js  (classic script in <head>: applies the saved theme, sidebar and language before the first paint)
 js/shell/        the frame and what every screen shares: api, store, i18n, theme, toast, dialog, hotkeys, routes, topbar, sidebar, poll, progress, upload, measure, format, dom, icons and the like
 js/components/   one module per widget or dialog of a screen: the label screen and its canvas, box and mask editors, the data library, import and export dialogs, the model picker, train, learn and evaluate panels, the learning curve, version lists
 js/pages/        projects.js project.js data.js label.js models.js evaluate.js

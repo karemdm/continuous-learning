@@ -3,7 +3,7 @@
  *
  * "system" leaves `<html data-theme>` unset, so `color-scheme: light dark` in tokens.css follows the
  * operating system; "light" and "dark" set the attribute. The choice is saved in the browser.
- * theme-init.js applies the saved choice before the first paint.
+ * first-paint.js applies the saved choice before the first paint.
  * @module shell/theme
  */
 
@@ -39,7 +39,7 @@ export function applyTheme(choice) {
 }
 
 /**
- * Apply the saved choice (theme-init.js already did it before the first paint; this also covers a
+ * Apply the saved choice (first-paint.js already did it before the first paint; this also covers a
  * page where that script was blocked).
  */
 export function initTheme() {

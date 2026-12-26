@@ -92,3 +92,22 @@ def test_a_chosen_language_is_kept_for_the_server_page_but_the_first_one_is_not(
         """,
     )
     assert cookies[0] == "" and cookies[1].startswith("cl_lang=pt;")
+
+
+@needs_node
+def test_the_page_hidden_for_its_first_language_is_shown_once_translated_or_when_the_texts_fail():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const root = document.documentElement;
+        root.dataset.langPending = "";
+        await mod.initI18n();
+        const translated = "langPending" in root.dataset;
+        root.dataset.langPending = "";
+        globalThis.fetch = async () => ({ ok: false, status: 500 });
+        const failed = await mod.initI18n().then(() => "loaded", () => "failed");
+        return [translated, failed, "langPending" in root.dataset];
+        """,
+    )
+    assert shown == [False, "failed", False]
