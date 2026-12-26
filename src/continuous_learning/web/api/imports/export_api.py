@@ -12,14 +12,16 @@ from typing import Literal
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
+from continuous_learning.core.errors_data import ExportOptionType
 from continuous_learning.core.system_folders import ensure_confirmed
 from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.files import check_export_folder
-from continuous_learning.data.export.plan import ExportOptions
+from continuous_learning.data.export.plan import FOLDERS, ExportOptions
 from continuous_learning.data.export.split import DEFAULT_SHARES, SHARE_TOTAL, SplitOptions
 from continuous_learning.data.export.split_preview import preview_split
 from continuous_learning.data.export.training_set import submit_training_export
-from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
+from continuous_learning.data.formats.shapes import SEMANTIC
+from continuous_learning.labeling.classes.constants import BOX_TYPES, OBJECT_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.reserve import default_seed
 from continuous_learning.ml.versions.version_set import submit_version_export
 from continuous_learning.projects.project_models import default_type
@@ -49,7 +51,7 @@ class ExportBody(Strict):
     folder: TypedPath
     scope: Literal["all", "labeled", "selected"] = "all"
     ids: list[str] = Field(default_factory=list, max_length=IDS_MAX)
-    layout: Literal["folders", "csv"] = "folders"
+    layout: Literal["folders", "csv"] | None = None
     masks: bool = False
     reference: bool = False
     format: Literal["coco", "yolo", "cvat", "voc", "labelme", "masks", "mask_classes"] | None = None
@@ -76,17 +78,16 @@ def export_project(
     Args:
         project_id: the project id.
         body: ``folder`` (new or empty, outside the workspace; nothing is ever overwritten), ``scope``
-            (``all``, ``labeled`` or ``selected`` with the image ``ids``), ``layout`` (``folders`` or ``csv``)
-            ``masks`` (also copy the segmentation masks), ``reference`` (also export what an import kept
-            to measure: the boxes or shapes of a ``type`` of objects; for classes, the images kept to measure,
-            which the scope ``labeled`` otherwise leaves out and counts as ``kept_to_measure_left_out``; in
-            class folders they go to ``reference/<class>/``), ``format`` (for a ``type`` of boxes: ``coco``,
-            ``yolo``, ``cvat``, ``voc`` or ``labelme``; for polygons and masks: ``coco``, ``yolo``, ``cvat``,
-            ``labelme``, ``masks`` or ``mask_classes``; ``coco`` when none; ``layout`` and ``masks`` do not
-            apply), ``output`` (for polygons and masks: ``instance``, each object, the
-            default, with ``coco``, ``yolo``, ``cvat``, ``labelme`` or ``masks``; or ``semantic``, the class
-            of each pixel,
-            with ``masks`` or ``mask_classes``), ``confirmed``
+            (``all``, ``labeled`` or ``selected`` with the image ``ids``), ``layout`` (for classes:
+            ``folders``, the default, or ``csv``), ``masks`` (also copy the segmentation masks),
+            ``reference`` (also export what an import kept to measure: the boxes or shapes of a ``type`` of
+            objects; for classes, the images kept to measure, which the scope ``labeled`` otherwise leaves out
+            and counts as ``kept_to_measure_left_out``; in class folders they go to ``reference/<class>/``),
+            ``format`` (for a ``type`` of boxes: ``coco``, ``yolo``, ``cvat``, ``voc`` or ``labelme``; for
+            polygons and masks: ``coco``, ``yolo``, ``cvat``, ``labelme``, ``masks`` or ``mask_classes``;
+            ``coco`` when none; ``masks`` does not apply), ``output`` (for polygons and masks: ``instance``,
+            each object, the default, with ``coco``, ``yolo``, ``cvat``, ``labelme`` or ``masks``; or
+            ``semantic``, the class of each pixel, with ``masks`` or ``mask_classes``), ``confirmed``
             (True after the person was warned that the folder is a system folder or the root of a drive) and
             ``type`` (whose classes and labels are exported; ``classification`` when not given, or the first
             type of a project that has no classification), ``task`` (only the images of this task) and
@@ -101,17 +102,21 @@ def export_project(
 
     Returns:
         The queued ``export_dataset`` job (202); its result has the folder and the counts. 422
-        ``nothing_to_export``, ``export_output_format``, ``export_folder_inside_workspace``,
+        ``nothing_to_export``, ``export_option_type`` (a ``layout`` for boxes, polygons and masks, or a
+        ``format`` for classes), ``export_output_format``, ``export_folder_inside_workspace``,
         ``folder_not_found`` or ``type_not_available``; 409 ``export_folder_not_empty``; 404
         ``type_not_found`` or ``task_not_found``.
     """
     project = projects.get(project_id)
     annotation_type = body.type or default_type(project)
+    objects = annotation_type in OBJECT_TYPES
+    refuse_option(objects, "layout", body.layout, annotation_type)
+    refuse_option(not objects, "format", body.format, annotation_type)
     ensure_confirmed(body.folder, body.confirmed)
     folder = check_export_folder(body.folder, projects.workspace.root)
     options = ExportOptions(
         body.scope,
-        body.layout,
+        body.layout or FOLDERS,
         body.masks,
         tuple(body.ids),
         annotation_type,
@@ -122,6 +127,22 @@ def export_project(
         exact_outlines=body.exact_outlines,
     )
     return job_out(submit_export(scheduler, images, labels, project_id, folder, options, tasks, tags))
+
+
+def refuse_option(foreign: bool, option: str, value: object, annotation_type: str) -> None:
+    """Refuse an option given to an export whose type does not read it, so that it is not dropped unsaid.
+
+    Args:
+        foreign: True when the type does not read the option.
+        option: the name of the option in the body.
+        value: its value; None when it was not given.
+        annotation_type: the annotation type exported.
+
+    Raises:
+        ExportOptionType: if the option was given to a type that does not read it.
+    """
+    if foreign and value is not None:
+        raise ExportOptionType(option, annotation_type)
 
 
 class SplitPreviewBody(Strict):
@@ -217,7 +238,7 @@ class TrainingSetBody(SplitPreviewBody):
     folder: TypedPath
     confirmed: bool = False
     format: Literal["coco", "yolo", "masks"] | None = None
-    output: Literal["semantic", "instance"] = "semantic"
+    output: Literal["semantic", "instance"] | None = None
 
 
 @router.post("/projects/{project_id}/export/training-set", status_code=status.HTTP_202_ACCEPTED)
@@ -239,7 +260,7 @@ def export_training_set(
             the project when none), ``stratify``, ``group`` and ``measure``; ``format`` for a ``type`` of
             boxes: ``coco`` (the default) or ``yolo``, for polygons and masks ``masks`` (the default, with
             ``output``: ``semantic``, the class of each pixel, the default, or ``instance``, each object);
-            ignored for class folders (classification, and anomaly in the layout of MVTec AD).
+            class folders (classification, and anomaly in the layout of MVTec AD) take neither.
         projects: the project store.
         images: the image store.
         labels: the label store.
@@ -248,15 +269,18 @@ def export_training_set(
     Returns:
         The queued ``export_dataset`` job (202, ``layout`` ``training_set``); its result has the folder and
         the images of each part. 422 ``split_shares``, ``nothing_to_export``, ``training_set_format``,
+        ``export_option_type`` (a ``format`` for class folders, an ``output`` but for polygons and masks),
         ``export_folder_inside_workspace`` or ``folder_not_found``; 409 ``export_folder_not_empty``; 404
         ``project_not_found`` or ``type_not_found``.
     """
     project = projects.get(project_id)
+    annotation_type = body.type or default_type(project)
+    refuse_option(annotation_type not in OBJECT_TYPES, "format", body.format, annotation_type)
+    refuse_option(annotation_type not in SHAPE_TYPES, "output", body.output, annotation_type)
     ensure_confirmed(body.folder, body.confirmed)
     folder = check_export_folder(body.folder, projects.workspace.root)
     seed = default_seed(project_id) if body.seed is None else body.seed
     options = SplitOptions((body.train, body.val, body.test), seed, body.stratify, body.group, body.measure)
-    annotation_type = body.type or default_type(project)
     return job_out(
         submit_training_export(
             scheduler,
@@ -267,7 +291,7 @@ def export_training_set(
             annotation_type,
             options,
             body.format or "",
-            body.output,
+            body.output or SEMANTIC,
         )
     )
 

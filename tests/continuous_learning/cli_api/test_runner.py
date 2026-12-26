@@ -78,6 +78,12 @@ def test_a_family_without_its_component_is_said_in_terminal_words(capsys):
     )
 
 
+def test_an_option_the_type_does_not_read_is_named_as_it_is_typed(capsys):
+    error = ApiError(422, "export_option_type", "Not read", {"option": "layout", "type": "detection"})
+    assert fail(error, "en", False) == 1
+    assert "--layout does not apply to the type detection" in capsys.readouterr().err
+
+
 def test_run_command_prints_the_formatted_result_and_returns_0(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv(ENV_HOME, str(tmp_path / "home"))
     monkeypatch.setenv(ENV_PORT, "18392")

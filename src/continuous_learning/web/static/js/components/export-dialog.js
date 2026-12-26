@@ -95,7 +95,7 @@ const NEVER = { boxes: "ui.export.never_boxes", shapes: "ui.export.never_shapes"
  * @param {Object} form - what the person chose.
  * @param {string} form.folder - the folder.
  * @param {string} form.scope - `all`, `labeled` or `selected`.
- * @param {string} form.layout - `folders` or `csv`.
+ * @param {string|null} form.layout - for classes, `folders` or `csv` (null for boxes, polygons and masks).
  * @param {boolean} form.masks - copy the masks too.
  * @param {boolean} [form.reference] - also export what an import kept to measure: the boxes of a type of boxes,
  *   or the images kept to measure of a type of classes (under reference/ in class folders).
@@ -103,13 +103,16 @@ const NEVER = { boxes: "ui.export.never_boxes", shapes: "ui.export.never_shapes"
  * @param {boolean} [form.confirmed] - the person was warned about a system folder and went on.
  * @param {string} [form.type] - the annotation type whose labels are exported.
  * @param {number|null} [form.task] - the id of the task to export (all of the project when null).
- * @param {string|null} [form.format] - `coco`, `yolo`, `cvat`, `voc` or `labelme` for a type of boxes (`labelme` also for polygons), and also `masks` or `mask_classes` for polygons and masks (then `layout` and `masks` do not apply).
+ * @param {string|null} [form.format] - `coco`, `yolo`, `cvat`, `voc` or `labelme` for a type of boxes (`labelme` also for polygons), and also `masks` or `mask_classes` for polygons and masks (then `masks` does not apply).
  * @param {string|null} [form.output] - for polygons and masks, `instance` (separate objects) or `semantic` (the class of each pixel).
  * @param {boolean} [form.exact] - for YOLO-seg and LabelMe, trace masks along every edge of their pixels.
  * @returns {Object} the body for `POST /api/projects/{id}/export`.
  */
 function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null, output = null, reference = false, exact = false }) {
-  const body = { folder, scope, layout, masks, confirmed, type };
+  const body = { folder, scope, masks, confirmed, type };
+  if (layout !== null) {
+    body.layout = layout;
+  }
   if (exact) {
     body.exact_outlines = true;
   }
@@ -350,7 +353,7 @@ async function start(s) {
   try {
     const job = await api(`/api/projects/${project.id}/export`, {
       method: "POST",
-      body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? "folders" : chosen.layout, masks: !boxes && offersMasks(project) && s.masks.checked, ids: s.selected, confirmed: s.warning.confirmed(typed), type: project.type, task: s.task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output, reference: !s.shapes && s.reference.checked, exact: !s.exactLine.hidden && s.exact.checked }),
+      body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? null : chosen.layout, masks: !boxes && offersMasks(project) && s.masks.checked, ids: s.selected, confirmed: s.warning.confirmed(typed), type: project.type, task: s.task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output, reference: !s.shapes && s.reference.checked, exact: !s.exactLine.hidden && s.exact.checked }),
       quiet: true,
     });
     remember(s, typed);
