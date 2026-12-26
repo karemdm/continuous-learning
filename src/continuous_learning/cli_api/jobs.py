@@ -5,6 +5,7 @@ import time
 from typing import Any
 
 from continuous_learning.cli_api.transport import POLL_SECONDS, Transport
+from continuous_learning.core.config import chosen_language
 from continuous_learning.core.errors import message, texts
 
 FINISHED = ("done", "failed", "cancelled")
@@ -253,7 +254,7 @@ def job_text(job: object) -> str:
     Returns:
         The name of the activity, its state and the id of the job, then what an import, an export, a
         prediction, a learning or a training did (``Importing images: done (job j1): 0 added, 15
-        duplicates``), then the text of the error when there is one.
+        duplicates``), then the text of the error when there is one, in the language of the refusals.
     """
     assert isinstance(job, dict)
     name = kind_name(job["kind"], job.get("params"))
@@ -264,4 +265,4 @@ def job_text(job: object) -> str:
         line = f"{line}: {', '.join(parts)}"
     if not job.get("error_code"):
         return line
-    return f"{line}\n{message(job['error_code'], job.get('error_params') or {}, 'en')}"
+    return f"{line}\n{message(job['error_code'], job.get('error_params') or {}, chosen_language())}"

@@ -87,6 +87,11 @@ def test_help_names_the_options(capsys):
     assert "--type" in out
 
 
-def test_a_folder_that_cannot_be_read_says_what_happened():
+def test_a_folder_that_cannot_be_read_says_what_happened_in_the_language_of_the_refusals(monkeypatch):
     result = {"projects": [], "damaged": [{"id": "p9", "code": "damaged_file"}]}
+    monkeypatch.delenv(ENV_LANGUAGE, raising=False)
     assert list_text(result).startswith("p9  could not be read: A file in the data folder is damaged.")
+    monkeypatch.setenv(ENV_LANGUAGE, "pt")
+    assert list_text(result).startswith(
+        "p9  could not be read: Um arquivo da pasta de dados está danificado."
+    )

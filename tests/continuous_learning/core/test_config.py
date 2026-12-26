@@ -75,6 +75,11 @@ def test_invalid_language():
     assert "pt, en" in str(raised.value)
 
 
+@pytest.mark.parametrize(("value", "language"), [(None, "en"), (" PT ", "pt"), ("fr", "en")])
+def test_chosen_language_is_the_one_set_or_the_default(value, language):
+    assert config.chosen_language({} if value is None else {config.ENV_LANGUAGE: value}) == language
+
+
 def test_settings_are_immutable():
     settings = config.Settings(workspace=Path("x"))
     with pytest.raises(AttributeError):

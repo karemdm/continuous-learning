@@ -6,6 +6,7 @@ from continuous_learning.cli_api.jobs import (
     progress_line,
     wait_for_job,
 )
+from continuous_learning.core.config import ENV_LANGUAGE
 
 
 def job(id, state, result=None, done=0, total=0, error=None, kind="ml_embed", phase=None, unit="images"):
@@ -127,6 +128,14 @@ def test_a_failed_job_stops_the_chain_and_counts_as_failed(monkeypatch):
     assert "device_unavailable" not in job_text(last)
     assert not job_failed({"state": "done"})
     assert not job_failed(None)
+
+
+def test_the_error_of_a_job_follows_the_language_of_the_refusals(monkeypatch):
+    failed = job("j1", "failed", error="damaged_file")
+    monkeypatch.delenv(ENV_LANGUAGE, raising=False)
+    assert job_text(failed).splitlines()[1].startswith("A file in the data folder is damaged.")
+    monkeypatch.setenv(ENV_LANGUAGE, "pt")
+    assert job_text(failed).splitlines()[1].startswith("Um arquivo da pasta de dados está danificado.")
 
 
 def test_a_component_job_is_named_after_its_component_whatever_its_state():

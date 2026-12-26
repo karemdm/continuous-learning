@@ -169,6 +169,19 @@ def parse_ml_python(value: str) -> Path | None:
     return Path(text).expanduser().absolute()
 
 
+def chosen_language(env: Mapping[str, str] | None = None) -> str:
+    """Give the language of the error texts a command writes, as ``load_settings`` reads it.
+
+    Args:
+        env: the variables to read; None reads ``os.environ``.
+
+    Returns:
+        The code of ``ENV_LANGUAGE``, or ``DEFAULT_LANGUAGE`` when it is not set or not supported.
+    """
+    language = (os.environ if env is None else env).get(ENV_LANGUAGE, "").strip().lower()
+    return language if language in LANGUAGES else DEFAULT_LANGUAGE
+
+
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     """Read the settings from the environment.
 

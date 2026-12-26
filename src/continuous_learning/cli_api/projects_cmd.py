@@ -5,6 +5,7 @@ from typing import Any
 
 from continuous_learning.cli_api.runner import columns_text, common_options, run_command
 from continuous_learning.cli_api.transport import Transport
+from continuous_learning.core.config import chosen_language
 from continuous_learning.core.errors import message
 
 HEADER = ("ID", "Name", "Annotation types")
@@ -97,13 +98,15 @@ def list_text(result: object) -> str:
 
     Returns:
         A header and one line per project in columns, then one per folder that could not be read with what
-        happened; ``No projects.`` when there is none.
+        happened (in the language of the refusals); ``No projects.`` when there is none.
     """
     assert isinstance(result, dict)
     rows = [project_cells(project) for project in result["projects"]]
     lines = [columns_text([HEADER, *rows])] if rows else []
+    language = chosen_language()
     lines += [
-        f"{item['id']}  could not be read: {message(item['code'], {}, 'en')}" for item in result["damaged"]
+        f"{item['id']}  could not be read: {message(item['code'], {}, language)}"
+        for item in result["damaged"]
     ]
     return "\n".join(lines) or "No projects."
 
