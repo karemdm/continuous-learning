@@ -145,14 +145,11 @@ RESUME_TRAIN = "detection.train"  # how ``submit_train`` is named in the ``Resum
 
 VALIDATION_FILE = "validation.boxes.jsonl"
 
-
 SUPPORT_FILE = (
     "support.boxes.jsonl"  # a family by example: the support boxes, each image scored without itself
 )
 
-
 WEIGHTS_FOLDER = "weights"
-
 
 VALIDATION_VIEW = "validation.jsonl"  # a family that trains: the boxes of the validation images
 

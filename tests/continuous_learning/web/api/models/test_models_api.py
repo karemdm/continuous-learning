@@ -16,7 +16,6 @@ from continuous_learning.projects.project_models import ANOMALY
 
 WAIT = 60
 
-
 TYPE = "/types/classification"
 
 
@@ -110,7 +109,6 @@ def test_deleting_the_newest_version_takes_its_suggestions_and_leaves_the_labels
 
 BOXES = "/types/detection"
 
-
 SHAPES = ([0.1, 0.1, 0.3, 0.3], [0.55, 0.5, 0.35, 0.4])
 
 
@@ -179,7 +177,6 @@ def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, 
 
 
 MASKS = "/types/segmentation"
-
 
 TRIANGLE = ((0.1, 0.1), (0.5, 0.1), (0.3, 0.5))
 

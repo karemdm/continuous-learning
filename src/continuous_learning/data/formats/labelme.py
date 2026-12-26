@@ -64,7 +64,6 @@ from continuous_learning.projects.project_models import ProjectClass
 
 VERSION = "5.5.0"
 
-
 IMAGES = "../images"
 
 
@@ -172,12 +171,9 @@ def labelme_shapes_text(image: ShapeImage, classes: Sequence[ProjectClass]) -> s
 LABELME_FILE_MAX = 512 * 1024 * 1024  # a file larger than this is not read (it may hold the picture as text)
 APP_MANIFEST = "manifest.json"  # at the top of an export of this app (``export.plan.MANIFEST_FILE``)
 
-
 POLYGON = "polygon"
 
-
 RECTANGLE = "rectangle"
-
 
 Point = tuple[float, float]
 

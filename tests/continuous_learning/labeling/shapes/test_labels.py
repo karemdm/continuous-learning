@@ -70,7 +70,6 @@ def shapes_project(projects, classes):
 
 SEGMENTATION = "segmentation"
 
-
 TRIANGLE = [[0.1, 0.1], [0.6, 0.1], [0.3, 0.7]]
 
 

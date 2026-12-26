@@ -77,15 +77,11 @@ from continuous_learning.projects.project_models import ProjectClass
 
 SMOOTHED = 255  # the value a smoothed 0/255 mask is read as
 
-
 SMOOTHED_SPLIT = 128  # its pixels from this value on are the region
-
 
 INSTANCES_FILE = "instances.json"
 
-
 INSTANCES_MAX = 5_000_000  # bytes of ``instances.json`` that are read
-
 
 SUFFIX_NOT_CLASS = frozenset({"mask", "gt"})  # endings of a mask of the image itself, not of a class
 

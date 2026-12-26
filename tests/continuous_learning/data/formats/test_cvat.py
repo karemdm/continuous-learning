@@ -8,9 +8,7 @@ from continuous_learning.data.formats.shape_scan import CVAT_MASK, RINGS, SHAPE_
 
 SIZE = (100, 50)
 
-
 LABELS = "<label><name>Crack</name></label><label><name>Free</name></label>"
-
 
 META = f"<meta><task><name>my task</name><labels>{LABELS}</labels></task></meta>"
 
@@ -107,7 +105,6 @@ def test_occluded_and_the_attributes_named_like_a_flag_are_the_flags_of_a_box(fo
 
 
 SHAPE_LABELS = "<label><name>Cell</name></label><label><name>Dust</name></label>"
-
 
 SHAPE_META = f"<meta><task><labels>{SHAPE_LABELS}</labels></task></meta>"
 

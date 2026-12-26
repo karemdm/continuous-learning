@@ -35,12 +35,9 @@ from continuous_learning.projects.projects import Projects
 
 WAIT = 60
 
-
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
 
-
 TRIANGLE = [[0.5, 0.5], [0.9, 0.5], [0.7, 0.9]]
-
 
 SEGMENTATION = "segmentation"
 
@@ -141,7 +138,6 @@ def kit(tmp_path, make_image):
 
 
 asked: list[list[str]] = []  # the images each Measure again asked the worker for (``spy_on_worker_spec``)
-
 
 REAL_WORKER_SPEC = operation.worker_spec
 

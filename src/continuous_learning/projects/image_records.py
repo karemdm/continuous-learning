@@ -9,47 +9,33 @@ from continuous_learning.core.storage import JsonObject
 
 FORMAT_VERSION = 1
 
-
 IMAGES_FILE = "images.json"
-
 
 STORE_FOLDER = "store"
 
-
 THUMBS_FOLDER = Path("cache") / "thumbs"
-
 
 UPLOAD_FOLDER = "tmp"
 STAGING_PREFIX = "import-"  # under UPLOAD_FOLDER: a project archive written there before it becomes a project
 
-
 EXTENSIONS: tuple[str, ...] = (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp")
-
 
 MASKS_FOLDER = "masks"  # inside the store; the folders of the originals are hex, so never the same name
 
-
 ID_LENGTH = 16
-
 
 ID_PATTERN = re.compile(rf"^[0-9a-f]{{{ID_LENGTH}}}$")
 
-
 CHUNK = 1024 * 1024  # bytes read at a time, so a huge file is never loaded whole
-
 
 IN_MEMORY_MAX = 32 * 1024 * 1024  # a copy up to this size is also kept in memory to be decoded from there
 
-
 BATCH = 32  # new images between two writes of the index (more for a big index, see ``batch_size``)
-
 
 IMPORT_REASON = "import"
 
-
 IGNORED_KEPT = 200  # names of ignored files kept for the report; the count always covers all
 NAME_MAX = 255
-
 
 SUFFIX = re.compile(r"^\.[a-z0-9]{1,8}$")
 
@@ -89,7 +75,6 @@ def checked_name(file_id: str, extension: str) -> tuple[str, str]:
 # Called with the report of an import while the project is still marked busy (the registration in a task).
 Finished = Callable[["ImportReport"], None]
 
-
 # The state of an image, one field (``image_state``) shared by the trash and the curation exclusions: an
 # *active* image is listed and used; an *excluded* one stays in the project, hidden from learning and
 # measuring (``exclusions.json``); a *trashed* one left the project and waits in its image trash. A trashed
@@ -100,7 +85,6 @@ IMAGE_TRASHED = "trashed"
 
 # (project id, removed image ids) after images left a project
 RemovalListener = Callable[[str, list[str]], None]
-
 
 # (freed image ids) after the files of images no project uses were deleted from the store
 FreeListener = Callable[[list[str]], object]

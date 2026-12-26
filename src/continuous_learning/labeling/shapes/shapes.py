@@ -36,12 +36,9 @@ from continuous_learning.projects.project_models import next_object_id
 
 POLYGON = "polygon"
 
-
 MASK = "mask"
 
-
 SHAPE_KINDS: frozenset[str] = frozenset({POLYGON, MASK})
-
 
 HOLES_MAX = 500  # holes of one polygon
 

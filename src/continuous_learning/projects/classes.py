@@ -59,7 +59,6 @@ COLOR_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
 # default.
 LabelCounter = Callable[[str, str, str], int]
 
-
 # Removes what points at a deleted class, its reference labels and pending suggestions:
 # (project id, class id, annotation type) -> how many images changed.
 ClassDropper = Callable[[str, str, str], int]

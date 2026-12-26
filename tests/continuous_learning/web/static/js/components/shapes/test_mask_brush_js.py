@@ -60,7 +60,6 @@ const ev = (type, x, y, extra = {}) => {
 };
 """
 
-
 BUILD = """
 const make = document.createElement.bind(document);
 document.createElement = (tag) => {

@@ -26,7 +26,6 @@ from continuous_learning.ml.versions.versions import list_runs, run_summary, wri
 
 WAIT = 60
 
-
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
 
 

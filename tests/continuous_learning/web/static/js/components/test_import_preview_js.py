@@ -7,7 +7,6 @@ from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 MODULE = ("components", "import-preview.js")
 API_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "api.js").as_uri())
 
-
 SETUP = """
 const makeState = (over = {}) => ({
   project: { id: "p1" }, state: { stripPrefix: false }, serial: 0, current: null,

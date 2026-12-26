@@ -9,7 +9,6 @@ from continuous_learning.ml.versions.versions import write_current
 
 WAIT = 10
 
-
 MISSING = "0" * 16
 
 

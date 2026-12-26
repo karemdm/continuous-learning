@@ -38,24 +38,17 @@ BOXES_KIND = "box"
 MIN_CLASSES = 1
 TUNED = "auto"  # a parameter left to the family, which tunes it on the support and reports it as ``tuned``
 
-
 SEGMENTER = "segmenter"
-
 
 DETECTOR = "detector"
 
-
 MATCHING = "matching"  # the approach of a family that finds by example
-
 
 SAM_ROLE = "sam"
 
-
 DINO_ROLE = "dino"
 
-
 DETECTOR_ROLE = "detector"
-
 
 DENSE_SIZE = 448  # the DINOv2 input of a matching family: a 32 x 32 grid of patch tokens
 

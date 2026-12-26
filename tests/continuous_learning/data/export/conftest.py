@@ -4,7 +4,6 @@ import random
 
 BOX_SIZE = (97, 53)  # odd sizes, so the pixel coordinates are never round numbers
 
-
 NAMES = ["Crack", "Free", "Blow"]
 
 

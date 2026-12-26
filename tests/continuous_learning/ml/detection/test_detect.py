@@ -44,9 +44,7 @@ from continuous_learning.projects.projects import Projects
 
 WAIT = 60
 
-
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
-
 
 SHAPES = {0: (0.1, 0.1, 0.3, 0.3), 1: (0.55, 0.5, 0.35, 0.4)}
 

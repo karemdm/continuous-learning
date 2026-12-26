@@ -25,7 +25,6 @@ from continuous_learning.labeling.shapes.crossing import rings_cross
 
 POINTS_MAX = 10_000  # vertices of one ring
 
-
 TOLERANCE_SHARE = 0.01  # the tolerance of a traced ring: this share of the square root of its area
 TOLERANCE_LEAST = 1.0  # pixels: the smallest tolerance of a traced ring (a small object)
 TOLERANCE_MOST = 8.0  # pixels: the largest tolerance of a traced ring (an object filling the image)
@@ -34,12 +33,9 @@ TOLERANCE_STEP = math.sqrt(2)  # the tolerance is divided by this while the simp
 FILL_LEAST = 0.97  # the least IoU of the rings simplified with the tolerance of each ring and the traced ones
 PINCH_CUT = 0.25  # pixels: how far ``unpinch`` moves a shared vertex along each of its edges
 
-
 Point = tuple[float, float]
 
-
 Ring = tuple[Point, ...]
-
 
 Mask = NDArray[np.bool_]
 

@@ -88,7 +88,6 @@ GROUPS: tuple[str, ...] = ("dino", "clip", "distilled", "cnn", "domain", "other"
 OTHER_GROUP = "other"
 ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)+$")
 
-
 INSTALLED = "installed"
 NEEDS_EXTRA = "needs_extra"
 NOT_AVAILABLE = "not_available"

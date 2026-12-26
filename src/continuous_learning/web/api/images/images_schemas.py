@@ -10,33 +10,23 @@ from continuous_learning.web.api.typed_path import TypedPath
 
 LevelName = Literal["likely", "uncertain", "dont_know"]
 
-
 StatusName = Literal["to_label", "in_progress", "complete", "no_object"]
-
 
 ReasonName = Literal["unsure", "looks_new", "variety"]
 
-
 PAGE_DEFAULT = 200
-
 
 PAGE_MAX = 500
 
-
 IDS_MAX = 500  # the most image ids the ``ids`` filter takes
-
 
 IDS_QUERY_MAX = 20000  # the longest ``ids`` text (500 ids with room to spare)
 
-
 NAME_QUERY_MAX = 200  # the longest text of the file name filter
-
 
 REMOVE_MAX = 10_000
 
-
 CACHE_FOREVER = "public, max-age=31536000, immutable"  # the id is the hash of the bytes: it never changes
-
 
 NOT_MODIFIED = 304
 

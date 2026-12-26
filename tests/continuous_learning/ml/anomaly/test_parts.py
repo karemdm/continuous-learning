@@ -44,7 +44,6 @@ from continuous_learning.projects.projects import Projects
 
 FAKE_ANOMALY = Path(__file__).parents[1] / "fake_anomaly.py"
 
-
 TYPE = ANOMALY
 
 

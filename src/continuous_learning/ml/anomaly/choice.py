@@ -20,7 +20,6 @@ from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, device_kind, 
 
 ANOMALY_FAMILY = "ano-anomalydino"  # the family of a learning of the anomaly type that names none
 
-
 ANOMALY_FUNCTIONALITY = "anomaly"
 
 

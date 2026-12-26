@@ -13,22 +13,16 @@ from continuous_learning.web.api.projects.projects_api import Strict
 
 BULK_MAX = 10_000
 
-
 BOXES_MAX = 2_000  # boxes of one image in one request
 CLASSES_MAX = 1_000  # classes of one image in one request
 
-
 SHAPES_MAX = 2_000  # polygons and masks of one image in one request
-
 
 PNG_TEXT_MAX = (MASK_BYTES_MAX * 4) // 3 + 4  # base64 of the largest PNG of a mask
 
-
 PNG_TOTAL_TEXT_MAX = 4 * PNG_TEXT_MAX  # the PNGs of one request together, checked before any is decoded
 
-
 Coordinate = Annotated[float, Field(allow_inf_nan=False)]
-
 
 SHAPED_KINDS = ("box", "mask", "region")  # the rejected suggestions that have a box around them
 

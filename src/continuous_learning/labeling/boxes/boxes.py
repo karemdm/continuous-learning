@@ -54,7 +54,6 @@ from continuous_learning.projects.project_models import next_object_id
 BOX = "box"
 REFERENCE_PREFIX = "r"  # ids of the boxes of a reference label
 
-
 SAME_PIXELS = 1.0  # a box that moved less than this on every side is the same box (rounding of a format)
 # A model made these: an edit by a person turns them into ``corrected``.
 FROM_MODEL: frozenset[str] = frozenset({CONFIRMED, ACCEPTED_BATCH})

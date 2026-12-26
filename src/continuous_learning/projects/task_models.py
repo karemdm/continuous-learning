@@ -16,24 +16,17 @@ from continuous_learning.projects.project_models import checked_name, name_key
 
 FORMAT_VERSION = 1
 
-
 TASKS_FILE = "tasks.json"
-
 
 NAME_MAX = 100
 
-
 JOB_SIZE_MAX = 100_000
-
 
 STALE_UPLOAD_SECONDS = 1800  # an open task with no new batch for this long was cut off
 
-
 _DEFAULT_NAME = re.compile(r"task (\d+)", re.IGNORECASE)
 
-
 JobState = Literal["new", "in_progress", "done"]
-
 
 JOB_STATES: tuple[JobState, ...] = ("new", "in_progress", "done")
 

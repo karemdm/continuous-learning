@@ -19,7 +19,6 @@ from continuous_learning.projects.projects import Projects
 
 NIGHT = {"kind": "review", "tags": ["night"]}
 
-
 UNREADABLE = pytest.mark.parametrize(
     ("content", "error"),
     [("{not json", DamagedFile), (json.dumps({"format_version": 99}), UnsupportedFormatVersion)],

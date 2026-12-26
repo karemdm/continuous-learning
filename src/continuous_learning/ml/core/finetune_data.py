@@ -23,7 +23,6 @@ from continuous_learning.ml.measure.measure import measure
 
 EVERYTHING = 10**9
 
-
 LEVEL_RULE = "likely: softmax margin, threshold calibrated on the validation (heads.margin_calibration)"
 
 
