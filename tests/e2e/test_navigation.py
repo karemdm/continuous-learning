@@ -27,6 +27,7 @@ def test_back_forward_and_reload_keep_the_image_and_the_segment(page, server, tm
     project = api_project(server, "E2E nav", {"classification": ["cat", "dog"]}, make_images(tmp_path, 6))
     go(page, server, f"/p/{project}/label")
     page.locator(".canvas-img").wait_for()
+    assert position(page) == 1  # the first image is loaded: a key now has an image to label
     label_some(page, server, project, 3)
     page.locator(".review-segment.is-labeled").click()
     wait_for_hash(page, "segment=labeled")
