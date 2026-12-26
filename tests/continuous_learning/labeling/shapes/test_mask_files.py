@@ -20,6 +20,8 @@ def test_relative_path_and_resolve(tmp_path):
         f"masks/{IMAGE}/.hidden.png",
         "o1.png",
         f"masks/{IMAGE}/a\\b.png",
+        f"masks/{IMAGE}/D:x.png",
+        f"masks/{IMAGE}/o1.png:s.png",
     ):
         assert resolve(tmp_path, IMAGE, bad) is None, bad
 
