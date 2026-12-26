@@ -1,0 +1,1 @@
+- The project Overview says the images kept to measure once, in the Labeled tile, not again in the next-step text and the task row.
