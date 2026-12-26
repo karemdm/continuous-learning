@@ -33,6 +33,9 @@ def test_the_app_settings_cards_share_the_whole_width_and_stack_on_a_phone():
     css = read_static("css", "app.css")
     line = next(row for row in css.splitlines() if row.startswith(".cards-column"))
     assert "repeat(auto-fit, minmax(min(100%, 24rem), 1fr))" in line and "40rem" not in line
+    assert ".cards-column > #pace-card { grid-row: span 2; }" in css, (
+        "Appearance and API stack beside the tall card"
+    )
 
 
 def test_settings_cards_wrap_long_text_instead_of_scrolling_sideways():
