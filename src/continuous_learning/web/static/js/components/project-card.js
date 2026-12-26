@@ -7,10 +7,10 @@
  */
 
 import { el } from "../shell/dom.js";
-import { formatDate, formatNumber } from "../shell/format.js";
+import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { labeledSummary } from "../shell/progress.js";
+import { labelableImages, labeledSummary, progressFraction } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
 import { classSwatch } from "./class-chip.js";
 import { createMenu } from "./menu.js";
@@ -41,6 +41,24 @@ function labeledText(project) {
     return t("ui.projects.no_images_yet");
   }
   return labeledSummary(project.images, labeledCount(project), project.references ?? 0);
+}
+
+/**
+ * Build the Labeled cell of a row: "72 of 74 (97%)" on one line (the column already says "labeled"); the whole
+ * sentence, with the images kept to measure, is its tooltip.
+ * @param {Object} project - the project, with `images` (null when the count could not be read) and `references`.
+ * @returns {HTMLElement} the cell.
+ */
+function labeledCell(project) {
+  const sentence = labeledText(project);
+  const total = labelableImages(project.images ?? 0, project.references ?? 0);
+  if (!project.images || total === 0) {
+    return el("td", { class: "num cell-labeled", text: sentence });
+  }
+  const labeled = labeledCount(project);
+  const percent = formatPercent(progressFraction(labeled, total));
+  const text = t("ui.projects.labeled_cell", { labeled: formatNumber(labeled), total: formatNumber(total), percent });
+  return el("td", { class: "num cell-labeled", title: sentence, text });
 }
 
 /**
@@ -164,7 +182,7 @@ export function projectRow(project, actions) {
     el("td", { class: "cell-type" }, el("span", { class: "cell-badges" }, ...typeTags(project))),
     el("td", { class: "cell-classes" }, swatches(project)),
     el("td", { class: "num cell-images", text: project.images === null ? "–" : formatNumber(project.images) }),
-    el("td", { class: "num cell-labeled", text: labeledText(project) }),
+    labeledCell(project),
     el("td", { class: "cell-updated", text: formatDate(project.updated) }),
     el("td", { class: "col-actions" }, projectMenu(project, actions)),
   );

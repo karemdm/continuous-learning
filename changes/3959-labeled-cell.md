@@ -1,0 +1,1 @@
+- The Labeled column of the Projects list fits on one line ("72 of 74 (97%)"); the full sentence, with the images kept to measure, is its tooltip.
