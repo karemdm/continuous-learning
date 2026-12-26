@@ -32,7 +32,7 @@ globalThis.getComputedStyle = () => ({
 });
 const moves = [];
 const s = {
-  project: { id: "p", type: "detection" },
+  project: { id: "p", type: "classification" },
   classes: [],
   ids: ["a", "b", "c"],
   check: "leaks",

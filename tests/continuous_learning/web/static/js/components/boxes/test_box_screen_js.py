@@ -69,7 +69,7 @@ def test_the_box_screen_registers_every_shortcut_of_the_design():
         ("components", "boxes", "box-shortcuts.js"),
         SETUP
         + """
-        mod.registerKeys(make());
+        mod.registerKeys(make({ project: { typeList: ["detection", "segmentation"] } }));
         return hotkeys.listHotkeys().map((item) => item.description);
         """,
     )
