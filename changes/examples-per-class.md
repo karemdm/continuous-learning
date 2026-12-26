@@ -1,1 +1,0 @@
-- Models: the list of the classes of a version and of the Train side card is titled "Examples per class", so "Examples" no longer shows twice.

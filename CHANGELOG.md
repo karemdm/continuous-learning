@@ -11,6 +11,50 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.8 - 2026-12-26
+
+- Activity: an empty list says what is empty: no job yet under All, nothing running under Running and queued.
+- `learn` in the terminal ends by naming the version it made and its headline measure.
+- Models and App settings: Compare has an icon of its own, and Copy path shows the copy icon so it reads as a button.
+- The dialog of Delete version says it removes what the version learned from its examples, and that the examples stay.
+- Models: the Delete version dialog says the suggestions it counts are the ones the images hold now, and the version card says its count is taken when the version learned, so the two numbers no longer read as a contradiction.
+- Models: the list of the classes of a version and of the Train side card is titled "Examples per class", so "Examples" no longer shows twice.
+- Data: the folder import help says how to copy a path on the system of the browser; the other systems are folded.
+- Data: the duplicates of an import report say each reason once and name each file by its path inside the import.
+- The tooltip of Learn before the first version says what the project gets: one class for each image, one or several classes (multi-label), or which images look abnormal (anomaly).
+- Evaluate shows "Use this level for the next round" only when there is a level to keep: a target out of reach shows only the reason.
+- Making a version current no longer promises suggestions when it has none to show (every image nobody labeled is kept to measure).
+- Models follows the queue: a version made or made current from the terminal or the API shows in Train, Runs and Versions without reloading the page.
+- Models: a click anywhere on a row of Versions or Runs opens its card; the open row is marked for the eye only (its name button keeps aria-current), no aria-selected on table rows.
+- Models: side headings sit next to their list, and on a wide window the Versions table shows whole family names with the runs lined up.
+- Label: on classification and anomaly screens a note no longer says "Whole image", as a note there is always about the image.
+- Overview: the learn button names its examples as on Data and Label ("Learn from 70 examples").
+- Projects: the Images and Labeled titles line up with their numbers; their sort arrow comes before the title.
+- Promoting references to examples, or keeping examples to measure, now lets Learn again on its own start a learning, as every other label write does.
+- Settings and Models: the Portuguese texts say 'máscaras' and describe the families that learn from examples in the words of Train; the empty Templates list no longer repeats its intro.
+- Evaluate says once where to compare two versions: the Next step band, not also the note under the learning curve.
+- Models, Runs: the card of a fine-tune shows its examples once, with how they were split under the count.
+- App settings: on the General tab, Appearance and For developers stack beside Learning, with no empty block under Appearance.
+- Compare writes the interval of a difference in words ("from −0.54 to −0.26"), never as a dash between two minus signs.
+- Going Back and Forward quickly between two pages no longer leaves an empty page.
+- Two requests at the same moment no longer queue two box trainings with the same settings or two measurements.
+- Two requests at the same moment no longer queue two Curation map jobs.
+- A learning or a training started from the short start of Models > Train keeps it: the full chooser no longer opens under the pointer.
+- Cancel in the side card of Models > Train ends with its toast for a training started from the terminal or another tab too, and a later training is followed as the first one was.
+- Internal: the workers warn about an image they cannot read through one helper and catch one set of decoding errors.
+- Internal: D-FINE and DEIMv2 set their fixed input stride and self-check size as attributes instead of repeating the RF-DETR hooks.
+- Internal: the export manifests share one `objects_key`, and the extras read package names with the helper of the orphan check.
+- Internal: the jobs list no longer fails for trainings; their settings are carried as one text.
+- Internal: asking for a version that does not exist no longer logs a damaged-file warning.
+- Internal: mypy passes with the ML extras installed too (the sums of losses, two NumPy results and umap-learn, which has no type hints).
+- Internal: one helper computes the SHA-256 of a file for the weights check, the version export, the image ids and the curation health.
+- Internal: the single-image import methods that only tests used are gone; the tests call the batch import of classes, boxes and shapes.
+- Internal: the PaDiM and PatchCore workers share the building of their ResNet, its patch grid and the width of their embeddings.
+- Internal: the SAM-and-DINOv2 matching workers share their networks, their single load and the cache of the SAM embeddings.
+- Internal: the SAM 2.1, MobileSAM and SAM-HQ adapters share one prompt decoding and one crop of the logits.
+- Internal: the CLI tests no longer wait 30 s in a duplicate of the runner test, and the page tests ask once for each served module.
+- Internal: the review levels, the run states and the box and mask prediction defaults are defined once.
+
 ## 0.5.7 - 2026-12-26
 
 - The repeated Copy path buttons, Source links and Add this type buttons name what each one is for, for screen readers.

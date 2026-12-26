@@ -1,1 +1,0 @@
-- Internal: the PaDiM and PatchCore workers share the building of their ResNet, its patch grid and the width of their embeddings.

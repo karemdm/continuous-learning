@@ -1,1 +1,0 @@
-- Overview: the learn button names its examples as on Data and Label ("Learn from 70 examples").

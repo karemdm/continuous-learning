@@ -1,1 +1,0 @@
-- A learning or a training started from the short start of Models > Train keeps it: the full chooser no longer opens under the pointer.

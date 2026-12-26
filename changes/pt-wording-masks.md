@@ -1,1 +1,0 @@
-- Settings and Models: the Portuguese texts say 'máscaras' and describe the families that learn from examples in the words of Train; the empty Templates list no longer repeats its intro.

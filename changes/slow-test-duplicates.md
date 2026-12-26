@@ -1,1 +1,0 @@
-- Internal: the CLI tests no longer wait 30 s in a duplicate of the runner test, and the page tests ask once for each served module.

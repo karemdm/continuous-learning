@@ -1,1 +1,0 @@
-- Internal: the SAM-and-DINOv2 matching workers share their networks, their single load and the cache of the SAM embeddings.

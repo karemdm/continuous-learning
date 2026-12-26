@@ -1,1 +1,0 @@
-- Making a version current no longer promises suggestions when it has none to show (every image nobody labeled is kept to measure).

@@ -1,1 +1,0 @@
-- Internal: the workers warn about an image they cannot read through one helper and catch one set of decoding errors.

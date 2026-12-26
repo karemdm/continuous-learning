@@ -1,1 +1,0 @@
-- The dialog of Delete version says it removes what the version learned from its examples, and that the examples stay.

@@ -1,1 +1,0 @@
-- Data: the folder import help says how to copy a path on the system of the browser; the other systems are folded.

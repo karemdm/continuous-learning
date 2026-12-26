@@ -1,1 +1,0 @@
-- Internal: mypy passes with the ML extras installed too (the sums of losses, two NumPy results and umap-learn, which has no type hints).

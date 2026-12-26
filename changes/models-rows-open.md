@@ -1,1 +1,0 @@
-- Models: a click anywhere on a row of Versions or Runs opens its card; the open row is marked for the eye only (its name button keeps aria-current), no aria-selected on table rows.

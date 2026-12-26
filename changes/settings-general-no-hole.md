@@ -1,1 +1,0 @@
-- App settings: on the General tab, Appearance and For developers stack beside Learning, with no empty block under Appearance.
