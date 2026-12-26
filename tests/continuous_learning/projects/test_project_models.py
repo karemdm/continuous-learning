@@ -8,6 +8,7 @@ import pytest
 from continuous_learning.core.errors_projects import (
     InvalidName,
     LastType,
+    MultiLabelNeedsClassification,
     NameEmpty,
     NameTaken,
     NameTooLong,
@@ -172,7 +173,7 @@ def test_several_classes_per_image_belong_to_the_classification_type(projects):
         ]
         == 2
     )
-    with pytest.raises(TypeNotFound):
+    with pytest.raises(MultiLabelNeedsClassification):
         projects.create("Boxes", types=["detection"], multi_label=True)
 
 
