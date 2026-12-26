@@ -26,6 +26,7 @@
 .cur-tile-find { font-size: var(--text-xs); color: var(--text-2); }
 .cur-tile-bar { grid-column: 1 / -1; block-size: 0.25rem; border-radius: var(--radius-xs); background: var(--surface-3); overflow: hidden; }
 .cur-tile-bar > span { display: block; block-size: 100%; background: var(--text-2); }
+.cur-tile-bar.is-unknown { visibility: hidden; }  /* keeps its row, so the tile does not move when the count comes */
 
 /* the panel of the active check */
 .cur-panel { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
