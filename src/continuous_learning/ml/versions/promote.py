@@ -190,6 +190,4 @@ def make_current(
         return None
     params = {"type": annotation_type, "model": number}
     run = partial(run_apply, images, labels, project_id, annotation_type, number)
-    with images.projects.lock(project_id):  # the check and the submit as one step: two calls queue one job
-        twin = scheduler.find_active(APPLY, project_id, params)
-        return twin if twin is not None else scheduler.submit(APPLY, run, project_id, params, lane=LIGHT)
+    return scheduler.submit_once(APPLY, run, project_id, params, lane=LIGHT)

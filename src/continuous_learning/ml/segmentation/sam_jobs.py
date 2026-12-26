@@ -14,6 +14,7 @@ from continuous_learning.ml.segmentation.sam import (
     SAM_ENCODE,
     SamChoice,
     choose,
+    covers,
 )
 
 INTERACTIVE_COMPONENTS = frozenset(INTERACTIVE_FAMILIES.values())
@@ -101,7 +102,4 @@ def covering_job(
             "precision": choice.precision,
         },
     )
-    if found is None:
-        return None
-    covered = found.params.get("images")
-    return found if covered is None or set(missing) <= set(str(covered).split(",")) else None
+    return found if found is not None and covers(missing, found) else None
