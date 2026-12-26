@@ -13,8 +13,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.checks.issues import ISLANDS, SELF_INTERSECTION, TINY, Issue, Limits
 from continuous_learning.labeling.classes.constants import DIGITS
 from continuous_learning.labeling.shapes.crossing import crossings
-from continuous_learning.labeling.shapes.geometry import Mask, Polygon, polygon_to_mask, ring_area
-from continuous_learning.labeling.shapes.mask_parts import part_sizes
+from continuous_learning.labeling.shapes.geometry import Polygon, polygon_to_mask, ring_area
 from continuous_learning.labeling.shapes.shapes import POLYGON, polygon_of
 
 
@@ -83,20 +82,6 @@ def polygon_issues(objects: Sequence[JsonObject], width: int, height: int, limit
         if crossed:
             found.append(Issue(object_id, SELF_INTERSECTION, {"crossings": crossed}))
     return found
-
-
-def mask_issues(object_id: str, pixels: Mask, limits: Limits) -> list[Issue]:
-    """Run the mask checks (tiny, many tiny islands) on the pixels of one mask.
-
-    Args:
-        object_id: the id of the mask.
-        pixels: ``(height, width)`` booleans.
-        limits: the thresholds.
-
-    Returns:
-        The issues (``parts_issues``).
-    """
-    return parts_issues(object_id, part_sizes(pixels), int(pixels.size), limits)
 
 
 def parts_issues(object_id: str, sizes: Sequence[int], total: int, limits: Limits) -> list[Issue]:

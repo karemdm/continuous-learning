@@ -3,11 +3,12 @@ import pytest
 
 from continuous_learning.labeling.checks.issues import ISLANDS, SELF_INTERSECTION, TINY, Limits
 from continuous_learning.labeling.checks.shape_checks import (
-    mask_issues,
+    parts_issues,
     polygon_issues,
     polygon_share,
 )
 from continuous_learning.labeling.shapes.geometry import Polygon
+from continuous_learning.labeling.shapes.mask_parts import part_sizes
 
 LIMITS = Limits()
 SQUARE = [(0.1, 0.1), (0.5, 0.1), (0.5, 0.5), (0.1, 0.5)]
@@ -18,6 +19,10 @@ def polygon(object_id, points, holes=()):
     if holes:
         item["holes"] = [[list(p) for p in ring] for ring in holes]
     return item
+
+
+def mask_issues(object_id, pixels, limits):
+    return parts_issues(object_id, part_sizes(pixels), pixels.size, limits)
 
 
 def kinds(issues):
