@@ -1,0 +1,1 @@
+- In a project with several classes per image, classes chosen with a key or a click over a suggestion now count in the round review as corrected (or accepted when they are the suggested set).

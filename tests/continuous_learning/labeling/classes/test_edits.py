@@ -47,6 +47,37 @@ def test_several_classes_are_set_as_a_set_and_none_of_them_is_a_label(labels, se
     assert (cleared.complete, cleared.state) == (False, "unlabeled")
 
 
+def test_a_set_chosen_over_a_suggestion_answers_it_and_is_counted_in_the_review(labels, several):
+    first, second, third = image_id(1), image_id(2), image_id(3)
+    offered = [{"class": "c001", "score": 0.9}, {"class": "c002", "score": 0.8}]
+    guess = {"class": "c001", "score": 0.9, "level": "likely", "model": 2, "run": "j1", "classes": offered}
+    labels.suggest_many(several, [(image, guess) for image in (first, second)])
+    labels.suggest_many(several, [(third, {**guess, "classes": []})])  # it suggests "none of these"
+    edited = labels.set_classes(several, first, ["c001", "c002", "c003"], 0, how="key")
+    assert {item.source for item in edited.image_classes} == {CORRECTED}
+    assert edited.image_classes[0].origin == {"model": 2, "run": "j1", "level": "likely", "class": "c001"}
+    same = labels.set_classes(several, second, ["c002", "c001"], 0)
+    assert {item.source for item in same.image_classes} == {CONFIRMED}
+    top = labels.set_classes(several, third, ["c001"], 0)  # its best class is not what it suggested
+    assert top.image_classes[0].source == CORRECTED
+    later = labels.set_classes(several, first, ["c001", "c002"], 1)  # an edit of a label answers nothing new
+    assert [item.source for item in later.image_classes] == [CORRECTED, CORRECTED]
+    found = labels.reviewed_origins(several, "classification")
+    assert sorted(source for source, _ in found) == [CONFIRMED, CORRECTED, CORRECTED]
+
+
+def test_a_set_chosen_while_the_suggestion_is_hidden_for_the_measure_is_a_persons(labels, several):
+    first = image_id(1)
+    labels.set_classes(several, first, ["c001"], 0)
+    labels.reserve(several, [first])  # kept to measure: the suggestion stays hidden
+    guess = {"class": "c001", "score": 0.9, "level": "likely", "model": 2, "run": "j1"}
+    labels.suggest_many(several, [(first, guess)])
+    blind = labels.get(several, first)
+    assert blind.reference_hidden()
+    record = labels.set_classes(several, first, ["c001", "c002"], blind.rev)
+    assert [(item.source, item.origin) for item in record.image_classes] == [(HUMAN, None), (HUMAN, None)]
+
+
 def test_one_class_is_added_to_the_others_of_an_image_with_several(labels, several):
     first = image_id(1)
     labels.set_classes(several, first, [], 0)
