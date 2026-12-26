@@ -114,6 +114,10 @@ def test_same_bytes_with_another_name_in_a_later_import_is_an_alias(store, pid, 
     (other / "renamed2.jpg").write_bytes((src / "a.jpg").read_bytes())
     report = import_files(store, pid, other)
     assert [(d.name, d.alias) for d in report.duplicates] == [("renamed.jpg", True), ("renamed2.jpg", True)]
+    assert [d.path for d in report.duplicates] == [
+        "renamed.jpg",
+        "renamed2.jpg",
+    ]  # by their path in the import
     assert next(iter(store.load(pid).values())).aliases == ("renamed.jpg", "renamed2.jpg")
     assert import_files(store, pid, other).duplicates[0].alias is False  # the name is known now
 

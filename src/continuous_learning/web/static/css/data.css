@@ -223,6 +223,8 @@
 .refused-list { list-style: none; margin: var(--space-3) 0 0; padding: var(--space-2); display: grid; gap: var(--space-1); max-block-size: 24rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .refused-item { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr); gap: var(--space-3); padding: var(--space-2); border-block-end: 1px solid var(--border); }
 .refused-item:last-child { border-block-end: 0; }
+.refused-item:not(:has(> span)) { grid-template-columns: 1fr; }  /* a file under a heading: the path takes the row */
+.refused-heading { padding: var(--space-2) var(--space-2) var(--space-1); color: var(--text-2); font-weight: 600; }
 .refused-name { font-family: var(--mono); font-size: var(--text-base); overflow-wrap: anywhere; }
 @media (max-width: 767px) {
   .refused-item { grid-template-columns: 1fr; gap: var(--space-1); }

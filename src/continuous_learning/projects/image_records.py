@@ -289,11 +289,13 @@ class Duplicate:
         id: the id of the image it repeats.
         name: the file name it came with.
         alias: True when the name was new and was added to the image as an alias.
+        path: where the file was inside the import (folders with ``/``, then the name); empty means ``name``.
     """
 
     id: str
     name: str
     alias: bool
+    path: str = ""
 
 
 @dataclass(frozen=True)
@@ -353,8 +355,11 @@ class ImportRun:
         known: every image of the project as the index will be written.
         report: the report being built.
         dirty: files changed since the last write of the index (new images and new aliases).
+        root: the folder that holds every file of the import (a file is named by its path inside it); empty
+            when there is none (files of several drives).
     """
 
     known: dict[str, ImageRecord]
     report: ImportReport
     dirty: int = 0
+    root: str = ""

@@ -202,9 +202,10 @@ function figure({ kind, value, label, hint }) {
 }
 
 /**
- * Build a closed `<details>` with a list of files, each with the reason it is there.
+ * Build a closed `<details>` with a list of files, each with the reason it is there (or under a heading that
+ * says it for several).
  * @param {Object} options - the list.
- * @param {{name: string, reason: string}[]} options.rows - the files.
+ * @param {{name?: string, reason?: string, heading?: string}[]} options.rows - the files, and the headings.
  * @param {number} options.omitted - how many more files are counted but not listed.
  * @param {string} options.summary - the text of the button that opens the list.
  * @param {string} options.kind - "refused", "dup" or "ignored" (a CSS class).
@@ -212,7 +213,9 @@ function figure({ kind, value, label, hint }) {
  */
 function fileList({ rows, omitted, summary, kind }) {
   const items = rows.map((row) =>
-    el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: row.name }), el("span", { text: row.reason })),
+    row.heading
+      ? el("li", { class: "refused-heading", text: row.heading })
+      : el("li", { class: "refused-item" }, el("code", { class: "refused-name", text: row.name }), row.reason ? el("span", { text: row.reason }) : null),
   );
   if (omitted > 0) {
     items.push(el("li", { class: "muted", text: t("ui.report.more_not_listed", { count: omitted }) }));
@@ -223,6 +226,24 @@ function fileList({ rows, omitted, summary, kind }) {
     el("summary", { class: "btn btn-secondary", text: summary }),
     el("ul", { class: "refused-list" }, ...items),
   );
+}
+
+/**
+ * Give the rows of the duplicates: each reason said once, as a heading over the files it applies to, each file by
+ * its path inside the import (two files of one name in different folders differ).
+ * @param {Object[]} duplicates - the duplicates of the report (`name`, `path`, `alias`).
+ * @returns {Object[]} the rows: `{heading}` for a reason, `{name}` for a file.
+ */
+function duplicateGroups(duplicates) {
+  const rows = [];
+  for (const alias of [false, true]) {
+    const files = duplicates.filter((item) => Boolean(item.alias) === alias);
+    if (files.length > 0) {
+      rows.push({ heading: t(alias ? "ui.data.report.duplicate_alias" : "ui.data.report.duplicate_reason") });
+      rows.push(...files.map((item) => ({ name: item.path ?? item.name })));
+    }
+  }
+  return rows;
 }
 
 /**
@@ -238,10 +259,7 @@ function fileLists(report) {
     return none;
   }
   const refusedRows = report.refused.map((item) => ({ name: item.name, reason: codeText(item.code, item.params) }));
-  const duplicateRows = report.duplicates.map((item) => ({
-    name: item.name,
-    reason: t(item.alias ? "ui.data.report.duplicate_alias" : "ui.data.report.duplicate_reason"),
-  }));
+  const duplicateRows = duplicateGroups(report.duplicates);
   const ignoredRows = report.ignored.map((name) => ({ name, reason: t("ui.data.report.ignored_reason") }));
   return {
     refused: counts.refused > 0 ? fileList({ rows: refusedRows, omitted: report.refusedOmitted, kind: "refused", summary: t("ui.data.report.refused_open", { count: counts.refused }) }) : null,
