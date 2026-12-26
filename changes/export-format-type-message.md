@@ -1,0 +1,1 @@
+- Export: a format that cannot write the labels of the type (mask PNG for boxes, Pascal VOC for polygons and masks) is refused with a message about the export, no longer about an import source.

@@ -14,7 +14,7 @@ from PIL import Image
 from pycocotools import mask as coco_mask
 from pycocotools.coco import COCO
 
-from continuous_learning.core.errors_data import BoxFormatUnknown
+from continuous_learning.core.errors_data import ExportFormatType
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
@@ -380,7 +380,7 @@ def test_exact_outlines_reach_the_masks_of_the_plan(stack, instances):
 def test_an_unknown_format_for_shapes_is_refused(stack, instances):
     _, images, labels, _, _ = stack
     for wanted in ("", "voc"):
-        with pytest.raises(BoxFormatUnknown):
+        with pytest.raises(ExportFormatType):
             plan_export(images, labels, instances, ExportOptions(annotation_type=SEGMENTATION, format=wanted))
 
 

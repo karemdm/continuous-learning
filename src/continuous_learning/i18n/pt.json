@@ -112,6 +112,7 @@
   "error.archive_invalid": "Este arquivo não é um .zip de projeto do Continuous Learning, ou está incompleto (uma cópia ou um download que não terminou). Nada foi importado.",
   "error.archive_folder_not_found": "A pasta escolhida para o .zip não existe. Escolha uma pasta que exista.",
   "error.export_output_format": "Este formato não grava a saída escolhida. Para objetos separados escolha COCO, YOLO, CVAT ou PNG de máscara; para a classe de cada pixel, máscaras PNG ou máscaras PNG por classe.",
+  "error.export_format_type": "Este formato não grava os rótulos deste tipo: caixas vão para COCO, YOLO, CVAT XML, Pascal VOC ou LabelMe; polígonos e máscaras para COCO, YOLO-seg, CVAT XML, LabelMe ou PNG de máscara.",
   "error.split_shares": "As partes de treinamento, validação e teste precisam somar 100, e o treinamento precisa de uma parte. Você escolheu {train}, {val} e {test}.",
   "error.training_set_format": "Um conjunto de treinamento deste tipo é gravado em outro formato: caixas em COCO ou YOLO, polígonos e máscaras em PNG de máscara.",
   "error.job_not_found": "Este job não existe. Ele pode ser antigo e já ter saído do histórico.",

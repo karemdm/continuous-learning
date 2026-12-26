@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 import pytest
 from tests.continuous_learning.data.export.conftest import NAMES, build_yolo
 
-from continuous_learning.core.errors_data import BoxFormatUnknown, ExportFolderNotEmpty, NothingToExport
+from continuous_learning.core.errors_data import ExportFolderNotEmpty, ExportFormatType, NothingToExport
 from continuous_learning.core.errors_jobs import TaskNotFound
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
@@ -325,9 +325,9 @@ def test_reference_boxes_are_never_exported(stack, tmp_path, make_image):
 def test_an_export_of_boxes_needs_a_known_format_and_a_type_of_boxes(stack, tmp_path, boxes_source):
     pid, _ = boxes_source
     _, images, labels, _, _ = stack
-    with pytest.raises(BoxFormatUnknown):
+    with pytest.raises(ExportFormatType):
         plan_export(images, labels, pid, ExportOptions(annotation_type="detection", format="pascal"))
-    with pytest.raises(BoxFormatUnknown):
+    with pytest.raises(ExportFormatType):
         plan_export(images, labels, pid, ExportOptions(annotation_type="detection"))
     assert not (tmp_path / "out").exists()
 

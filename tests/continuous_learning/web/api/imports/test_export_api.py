@@ -172,6 +172,8 @@ def test_export_of_boxes_defaults_to_coco_and_refuses_what_it_cannot_do(client, 
     assert plain.status_code == 202 and plain.json()["params"]["format"] == "coco"
     wait_for_job(client, plain.json()["id"])
     assert post(client, boxes_pid, tmp_path / "x", type="detection", format="pascal").status_code == 422
+    masks = post(client, boxes_pid, tmp_path / "m", type="detection", format="masks")
+    assert (masks.status_code, masks.json()["code"]) == (422, "export_format_type")
     assert (
         post(client, boxes_pid, tmp_path / "y", type="detection", scope="labeled", ids=[]).status_code == 202
     )
