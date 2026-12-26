@@ -7,9 +7,9 @@ image), and the Normal images give, at each position of the grid, a Gaussian: a 
 the images have to be aligned (same framing). Nothing is trained and the fit is a mean and a covariance. The
 server verified the weights file of the component and passes its path in ``component.weights``.
 
-The spec, the files and the protocol are those of ``anomalydino.py`` (this worker builds on its ``Family``):
-``params`` are ``resolution``, ``features`` and ``batch_size``; ``spec["test"]["random_weights"]`` (tests
-only) builds the network with random weights.
+The spec, the files and the protocol are those of ``anomalydino.py`` (this worker builds on its ``Family``
+through ``_resnet_patches.py``, which builds the ResNet): ``params`` are ``resolution``, ``features``
+and ``batch_size``; ``spec["test"]["random_weights"]`` (tests only) builds the network with random weights.
 
 - ``fit``: the mean and the inverse covariance of every position go into ``out/bank.npz`` (float32, with the
   channels kept, the patch grid and ``masked`` always false: PaDiM has no foreground mask). Each Normal image
@@ -24,41 +24,38 @@ only) builds the network with random weights.
 
 import json
 import time
-from pathlib import Path
 from typing import Any
 
 import _gaussian
 import numpy as np
-import timm
 import torch
 from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
-from anomalydino import Family as PatchKnnFamily
+from _resnet_patches import ResNetFamily
 
 DEFAULT_RESOLUTION = 256
 DEFAULT_FEATURES = 100
-OUT_INDICES = (1, 2, 3)  # layers 1, 2 and 3 of the ResNet: strides 4, 8 and 16
-STRIDE = 8  # the patch grid is the input over 8
 SELF_CHECK_SIZE = 64  # an 8 x 8 grid of patches
 SELF_CHECK_FEATURES = 16
 
 
-class Family(PatchKnnFamily):  # type: ignore[misc]
+class Family(ResNetFamily):  # type: ignore[misc]
     """The PaDiM worker.
 
     Args:
         spec: the content of ``spec.json``.
     """
 
+    OUT_INDICES = (1, 2, 3)  # layers 1, 2 and 3 of the ResNet: strides 4, 8 and 16
+
     def __init__(self, spec: dict[str, Any]) -> None:
         super().__init__(spec)
         params: dict[str, Any] = spec.get("params") or {}
-        self.model: Any = None
         self.size = int(params.get("resolution", DEFAULT_RESOLUTION))
         self.features = max(1, int(params.get("features", DEFAULT_FEATURES)))
         self.indices = np.zeros(0, dtype=np.int64)
 
     def load(self) -> float:
-        """Build the network, cut after layer 3, on the device, and choose the channels kept.
+        """Build the network and choose the channels kept.
 
         Returns:
             The seconds it took.
@@ -67,30 +64,11 @@ class Family(PatchKnnFamily):  # type: ignore[misc]
             FileNotFoundError: if the weights file is missing.
         """
         started = time.perf_counter()
-        if self.device == "cpu" and self.threads > 0:
-            torch.set_num_threads(self.threads)
-        torch.manual_seed(self.seed)
-        options: dict[str, Any] = {"features_only": True, "out_indices": OUT_INDICES}
-        if self.random_weights:
-            options["pretrained"] = False
-        else:
-            if not self.weights or not Path(str(self.weights)).is_file():
-                raise FileNotFoundError(f"weights file not found: {self.weights}")
-            options["pretrained"] = True
-            options["pretrained_cfg_overlay"] = {"file": str(self.weights)}
-        self.model = timm.create_model(self.model_name, **options).eval().to(self.device)
+        super().load()
         total = self.channels()
         generator = np.random.default_rng(self.seed)
         self.indices = np.sort(generator.permutation(total)[: min(self.features, total)]).astype(np.int64)
         return time.perf_counter() - started
-
-    def channels(self) -> int:
-        """Give the channels of the three layers together.
-
-        Returns:
-            The width of the joined features before the choice of the channels kept.
-        """
-        return int(sum(self.model.feature_info.channels()))
 
     def encode(self, batch: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Give the features kept at each position and the global embedding.
@@ -117,27 +95,6 @@ class Family(PatchKnnFamily):  # type: ignore[misc]
         tokens: np.ndarray = np.ascontiguousarray(kept.cpu().numpy(), dtype=np.float32)
         vectors: np.ndarray = np.ascontiguousarray(whole.cpu().numpy(), dtype=np.float32)
         return tokens, vectors
-
-    def grid(self) -> tuple[int, int]:
-        """Give the patch grid of the input size.
-
-        Returns:
-            ``(h, w)`` in patches.
-        """
-        return self.size // STRIDE, self.size // STRIDE
-
-    def stack_vectors(self, vectors: list[np.ndarray]) -> np.ndarray:
-        """Stack the global embeddings in a float16 matrix, empty but with the right width when none.
-
-        Args:
-            vectors: the embedding of each image read, float32 ``(dim,)``.
-
-        Returns:
-            float16 ``(len(vectors), dim)``.
-        """
-        if not vectors:
-            return np.zeros((0, self.channels()), dtype=np.float16)
-        return np.asarray(np.stack(vectors), dtype=np.float16)
 
     def fit(self, session: Any) -> dict[str, Any]:
         """Build the Gaussian of every position and the leave-one-out scores of the Normal images.

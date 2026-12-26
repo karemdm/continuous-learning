@@ -6,9 +6,10 @@ Normal image; a greedy coreset (``_coreset.py``) shrinks that memory bank, and a
 its Euclidean distance to the nearest patch of the bank. Nothing is trained. The server verified the weights
 file of the component and passes its path in ``component.weights``.
 
-The spec, the files and the protocol are those of ``anomalydino.py`` (this worker builds on its ``Family``):
-``params`` are ``resolution``, ``coreset_ratio`` and ``batch_size``; ``spec["test"]["random_weights"]`` (tests
-only) builds the network with random weights.
+The spec, the files and the protocol are those of ``anomalydino.py`` (this worker builds on its ``Family``
+through ``_resnet_patches.py``, which builds the ResNet): ``params`` are ``resolution``,
+``coreset_ratio`` and ``batch_size``; ``spec["test"]["random_weights"]`` (tests only) builds the network
+with random weights.
 
 - ``fit``: the patches of every Normal image are shrunk by the coreset into ``out/bank.npz`` (float32 patches,
   the image each row comes from, the patch grid, ``masked`` always false: PatchCore has no foreground mask).
@@ -23,62 +24,35 @@ only) builds the network with random weights.
 
 import json
 import time
-from pathlib import Path
 from typing import Any
 
 import _coreset
 import numpy as np
-import timm
 import torch
 from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
-from anomalydino import Family as PatchKnnFamily
+from _resnet_patches import ResNetFamily
 
 DEFAULT_RESOLUTION = 256
 DEFAULT_RATIO = 0.1
-OUT_INDICES = (2, 3)  # layers 2 and 3 of the ResNet: strides 8 and 16
-STRIDE = 8  # the stride of the joined features: the patch grid is the input over 8
 BANK_CHUNK = 16384  # bank rows compared at once (patches x chunk x 4 bytes of distances)
 SELF_CHECK_SIZE = 64  # an 8 x 8 grid of patches
 SELF_TOLERANCE = 0.05  # the distance of a patch to itself the matrix product of ``cdist`` may leave
 
 
-class Family(PatchKnnFamily):  # type: ignore[misc]
+class Family(ResNetFamily):  # type: ignore[misc]
     """The PatchCore worker.
 
     Args:
         spec: the content of ``spec.json``.
     """
 
+    OUT_INDICES = (2, 3)  # layers 2 and 3 of the ResNet: strides 8 and 16
+
     def __init__(self, spec: dict[str, Any]) -> None:
         super().__init__(spec)
-        self.model: Any = None
         params: dict[str, Any] = spec.get("params") or {}
         self.size = int(params.get("resolution", DEFAULT_RESOLUTION))
         self.ratio = float(params.get("coreset_ratio", DEFAULT_RATIO))
-
-    def load(self) -> float:
-        """Build the network, cut after layer 3, on the device.
-
-        Returns:
-            The seconds it took.
-
-        Raises:
-            FileNotFoundError: if the weights file is missing.
-        """
-        started = time.perf_counter()
-        if self.device == "cpu" and self.threads > 0:
-            torch.set_num_threads(self.threads)
-        torch.manual_seed(self.seed)
-        options: dict[str, Any] = {"features_only": True, "out_indices": OUT_INDICES}
-        if self.random_weights:
-            options["pretrained"] = False
-        else:
-            if not self.weights or not Path(str(self.weights)).is_file():
-                raise FileNotFoundError(f"weights file not found: {self.weights}")
-            options["pretrained"] = True
-            options["pretrained_cfg_overlay"] = {"file": str(self.weights)}
-        self.model = timm.create_model(self.model_name, **options).eval().to(self.device)
-        return time.perf_counter() - started
 
     def encode(self, batch: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Give the patch features (layers 2 and 3, averaged over neighbours, joined) and the embedding.
@@ -106,27 +80,6 @@ class Family(PatchKnnFamily):  # type: ignore[misc]
         tokens: np.ndarray = np.ascontiguousarray(patches.cpu().numpy(), dtype=np.float32)
         vectors: np.ndarray = np.ascontiguousarray(whole.cpu().numpy(), dtype=np.float32)
         return tokens, vectors
-
-    def grid(self) -> tuple[int, int]:
-        """Give the patch grid of the input size.
-
-        Returns:
-            ``(h, w)`` in patches.
-        """
-        return self.size // STRIDE, self.size // STRIDE
-
-    def stack_vectors(self, vectors: list[np.ndarray]) -> np.ndarray:
-        """Stack the global embeddings in a float16 matrix, empty but with the right width when none.
-
-        Args:
-            vectors: the embedding of each image read, float32 ``(dim,)``.
-
-        Returns:
-            float16 ``(len(vectors), dim)``.
-        """
-        if not vectors:
-            return np.zeros((0, int(sum(self.model.feature_info.channels()))), dtype=np.float16)
-        return np.asarray(np.stack(vectors), dtype=np.float16)
 
     def nearest(self, query: np.ndarray, bank: Any, keep: Any = None) -> np.ndarray:
         """Give the patch scores of one image against the bank: the distance to the nearest row.
