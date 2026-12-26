@@ -13,6 +13,7 @@ import re
 from functools import lru_cache
 from pathlib import Path, PurePath
 from typing import Literal
+from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse
@@ -90,8 +91,9 @@ class RevalidatedStaticFiles(CachedFiles):
     """Static files at their plain address, which the browser must check again before using a copy it kept.
 
     ``no-cache`` keeps the copies but makes the browser ask first; an unchanged file costs a 304 answer (the
-    files carry ``ETag`` and ``Last-Modified``). An address with ``?v=<build>`` (the stylesheets and the first
-    script of the page) names one state of the files, so its copy is kept for a year without asking.
+    files carry ``ETag`` and ``Last-Modified``). An address with the exact ``v=<build>`` parameter (the
+    stylesheets and the first script of the page; not ``nov=1`` or an empty ``v=``) names one state of the
+    files, so its copy is kept for a year without asking.
     """
 
     async def get_response(self, path: str, scope: Scope) -> Response:
@@ -105,7 +107,7 @@ class RevalidatedStaticFiles(CachedFiles):
             The response of :class:`CachedFiles` with the cache header added.
         """
         response = await super().get_response(path, scope)
-        versioned = b"v=" in scope.get("query_string", b"")
+        versioned = "v" in parse_qs(scope.get("query_string", b"").decode("latin-1"))
         response.headers["Cache-Control"] = CACHE_FOREVER if versioned else "no-cache"
         return response
 
