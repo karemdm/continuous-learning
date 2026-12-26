@@ -251,7 +251,7 @@ export function openTrainingSetDialog({ project, onStarted }) {
   s.format = createFormatChoice(project.type, project.multi_label === true);
   s.folder = createFolderField("trainset-folder", s.project.id);
   const previewSection = el("section", { class: "trainset-section", "aria-labelledby": "trainset-preview-title" }, el("h3", { class: "field-label", id: "trainset-preview-title", text: t("ui.trainset.preview.title") }), s.preview);
-  const body = el("div", { class: "form trainset" }, el("p", { text: t("ui.trainset.intro", { name: project.name }) }), split, previewSection, s.format.element, s.folder.element, el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t("ui.trainset.written") })));
+  const body = el("div", { class: "form trainset" }, el("p", { text: t("ui.trainset.intro", { name: project.name }) }), split, previewSection, s.format.element, s.folder.element, el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t("ui.trainset.written") })), s.folder.general);
   split.addEventListener("input", () => s.schedule.run());
   split.addEventListener("change", () => s.schedule.run());
   openDialog({ title: t("ui.trainset.title"), body, initialFocus: "#trainset-share-train", onClose: () => s.schedule.cancel(), actions: [{ label: t("ui.export.start"), kind: "primary", onClick: () => start(s) }] });

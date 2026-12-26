@@ -151,6 +151,29 @@ def test_a_system_folder_is_confirmed_by_sending_the_same_path_a_second_time():
 
 
 @needs_node
+def test_a_refusal_not_about_the_folder_goes_to_the_general_line_and_leaves_the_field_valid():
+    code = (
+        SETUP
+        + """
+        let answers = [
+          { status: 422, data: { code: "no_results_to_export", detail: "none" } },
+          { status: 409, data: { code: "export_folder_not_empty", detail: "used" } },
+        ];
+        routes["POST /api/x"] = () => answers.shift();
+        const field = mod.createFolderField("out", "p1");
+        field.input.value = "D:/sets/one";
+        const invalid = () => field.input.getAttribute("aria-invalid");
+        const lines = () => [field.general.textContent, field.error.textContent, invalid()];
+        await mod.sendToFolder(field, "/api/x", {});
+        const first = lines();
+        await mod.sendToFolder(field, "/api/x", {});
+        return [first, lines()];
+        """
+    )
+    assert dom_run(MODULE, code) == [["none", "", None], ["", "used", "true"]]
+
+
+@needs_node
 def test_enter_in_the_folder_field_presses_the_primary_button_of_the_open_dialog():
     code = (
         SETUP
