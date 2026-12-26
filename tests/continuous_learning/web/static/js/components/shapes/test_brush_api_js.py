@@ -95,9 +95,11 @@ def test_the_hud_names_the_class_and_its_digit_and_follows_what_is_selected():
         globalThis.chosen = { kind: "mask" };
         const extend = api.hud(false).key;
         api.setTool("eraser");
-        const eraser = api.hud(false).key;
+        const eraserMask = api.hud(false).key;
         globalThis.chosen = { kind: "polygon" };
-        return [plain.key, plain.params.name, extend, eraser, api.hud(false).key];
+        const eraserPolygon = api.hud(false).key;
+        globalThis.chosen = null;
+        return [plain.key, plain.params.name, extend, eraserMask, eraserPolygon, api.hud(false).key];
         """,
         over,
     )
@@ -105,28 +107,31 @@ def test_the_hud_names_the_class_and_its_digit_and_follows_what_is_selected():
         "ui.brush.hud.brush",
         "cat (3)",
         "ui.brush.hud.extend",
-        "ui.brush.hud.eraser",
+        "ui.brush.hud.eraser_mask",
         "ui.brush.hud.eraser_polygon",
+        "ui.brush.hud.eraser",
     ]
 
 
 @needs_node
-def test_a_selected_mask_is_named_with_its_number_in_the_shapes_list_not_the_key_of_its_class():
+def test_a_selected_mask_is_named_with_its_number_in_the_shapes_list_by_the_brush_and_the_eraser():
     over = "{ digitOf: () => 1, selected: () => globalThis.chosen ?? null }"
     found = run(
         """
         shapes.push({ id: "m1", kind: "mask", class_id: "c1" }, { id: "m2", kind: "mask", class_id: "c1" });
         api.setTool("brush");
         globalThis.chosen = shapes[1];
-        return api.hud(false).params.name;
+        const brush = api.hud(false).params.name;
+        api.setTool("eraser");
+        return [brush, api.hud(false).params.name];
         """,
         over,
     )
-    assert found == "cat ui.boxes.shapes.number"
+    assert found == ["cat ui.boxes.shapes.number", "cat ui.boxes.shapes.number"]
 
 
 @needs_node
-def test_the_counter_adds_the_pen_state_when_focused_and_the_alt_hint_only_off_touch():
+def test_the_counter_adds_the_pen_state_when_focused_and_the_keys_of_the_tool_only_off_touch():
     found = run("""
     api.setTool("brush");
     const idle = api.hud(true).count;
@@ -135,15 +140,20 @@ def test_the_counter_adds_the_pen_state_when_focused_and_the_alt_hint_only_off_t
     const unfocused = api.hud(false).count;
     api.penToggle();
     const up = api.hud(true).count;
+    api.setTool("eraser");
+    const eraser = api.hud(false).count;
     return [idle.includes("alt_hint"), down.includes("pen_down"), unfocused.includes("pen_down"),
-      up.includes("pen_up"), idle.includes("size_value")];
+      up.includes("pen_up"), idle.includes("size_value"), eraser.includes("eraser_hint"),
+      eraser.includes("alt_hint")];
     """)
     # the size is written next to its slider, never again in the counter
-    assert found == [True, True, False, True, False]
+    assert found == [True, True, False, True, False, True, False]
     coarse = run(
-        'api.setTool("brush"); return api.hud(false).count.includes("alt_hint");', "{ coarse: () => true }"
+        'api.setTool("eraser"); const e = api.hud(false).count; api.setTool("brush");'
+        " return [e, api.hud(false).count];",
+        "{ coarse: () => true }",
     )
-    assert coarse is False
+    assert coarse == ["", ""]
 
 
 @needs_node
