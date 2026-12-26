@@ -1,0 +1,1 @@
+- CLI: the end of a detection or segmentation training says how many images it was measured on, instead of printing the raw count object.
