@@ -7,11 +7,16 @@ from urllib.parse import quote, urlencode
 from continuous_learning.cli_api.jobs import STATE_WORDS, job_text, kind_name, progress_line, wait_for_job
 from continuous_learning.cli_api.runner import columns_text, common_options, run_command
 from continuous_learning.cli_api.transport import Transport
+from continuous_learning.core.errors import texts
 
 STATES = ("queued", "running", "done", "failed", "cancelled")
 HEADER = ("ID", "Project", "State", "Created", "Activity")
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 500  # the most the API gives in one answer (``LIMIT_MAX`` of ``web/api/system/jobs_api.py``)
+ACTIVITY = "ui.activity.kind."  # the texts that name each kind of job (``<kind>``, ``<kind>.ended``)
+SHOWN_ONLY = {"learn_by_example"}  # a name the activity gives some ``ml_train`` jobs, not a kind
+NAMED = {key.removeprefix(ACTIVITY).partition(".")[0] for key in texts("en") if key.startswith(ACTIVITY)}
+KINDS = tuple(sorted(NAMED - SHOWN_ONLY))
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -33,7 +38,14 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     listing.add_argument("--project", default=None, metavar="ID", help="only the jobs of this project")
     listing.add_argument("--state", action="append", choices=STATES, default=None, help="repeat for several")
-    listing.add_argument("--kind", action="append", default=None, help="import_images, ml_train...")
+    listing.add_argument(
+        "--kind",
+        action="append",
+        choices=KINDS,
+        default=None,
+        metavar="KIND",
+        help=f"repeat for several: {', '.join(KINDS)}",
+    )
     listing.add_argument(
         "--limit",
         type=limit_argument,

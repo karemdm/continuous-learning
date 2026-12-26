@@ -1,0 +1,1 @@
+- `jobs list --kind` refuses an unknown kind and lists the valid ones, instead of answering "No jobs."
