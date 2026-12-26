@@ -228,7 +228,7 @@ def test_the_empty_state_shows_its_texts_action_and_link_and_hides_again():
 
 
 @needs_node
-def test_an_empty_to_label_list_with_held_images_names_them_and_offers_to_review_them():
+def test_an_empty_to_label_list_points_to_the_suggestions_then_names_the_held_images():
     shown = dom_run(
         MODULE,
         SCREEN
@@ -241,9 +241,15 @@ def test_an_empty_to_label_list_with_held_images_names_them_and_offers_to_review
           text: s.q("#label-empty-state-text").textContent,
                        action: s.q("#label-empty-state-action").textContent,
                        link: s.q("#label-empty-state-link").textContent };
+        s.counts = { held_back: 4, to_review: 6 };
+        mod.showListEmpty(s);
+        const waiting = { title: s.q("#label-empty-state-title").textContent,
+          text: s.q("#label-empty-state-text").textContent,
+          action: s.q("#label-empty-state-action").textContent,
+          link: s.q("#label-empty-state-link").hidden };
         s.counts = { held_back: 0 };
         mod.showListEmpty(s);
-        return { held, done: s.q("#label-empty-state-title").textContent,
+        return { held, waiting, done: s.q("#label-empty-state-title").textContent,
           doneLink: s.q("#label-empty-state-link").hidden };
         """,
     )
@@ -252,6 +258,13 @@ def test_an_empty_to_label_list_with_held_images_names_them_and_offers_to_review
         "text": "ui.boxes.empty.held.text",
         "action": "ui.boxes.empty.held.action",
         "link": "ui.boxes.empty.import_more",
+    }
+    # suggestions waiting for review come first: the kept images stay kept
+    assert shown["waiting"] == {
+        "title": "ui.boxes.empty.held.title",
+        "text": "ui.review.empty.to_label_waiting",
+        "action": "ui.review.empty.show_review",
+        "link": True,
     }
     assert shown["done"] == "ui.boxes.empty.done.title"
     assert shown["doneLink"] is True
