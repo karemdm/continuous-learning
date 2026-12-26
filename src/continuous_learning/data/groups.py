@@ -36,6 +36,7 @@ import numpy as np
 
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import read_json, utc_now, write_json
+from continuous_learning.core.union_find import root_of
 from continuous_learning.labeling.classes.label_index import LabelEntry
 
 FORMAT_VERSION = 1
@@ -101,22 +102,6 @@ class Groups:
         }
 
 
-def _find(parent: list[int], item: int) -> int:
-    """Find the root of an item in a union-find forest, halving the path on the way.
-
-    Args:
-        parent: the parent of each item.
-        item: the item.
-
-    Returns:
-        Its root.
-    """
-    while parent[item] != item:
-        parent[item] = parent[parent[item]]
-        item = parent[item]
-    return item
-
-
 def near_duplicate_groups(
     ids: Sequence[str], vectors: np.ndarray, threshold: float = DEFAULT_THRESHOLD, block: int = BLOCK
 ) -> dict[str, str]:
@@ -143,12 +128,12 @@ def near_duplicate_groups(
         similarity = matrix[start : start + block] @ matrix.T
         rows, columns = np.nonzero(similarity >= threshold)
         for row, column in zip(rows.tolist(), columns.tolist(), strict=True):
-            first, second = _find(parent, start + row), _find(parent, column)
+            first, second = root_of(parent, start + row), root_of(parent, column)
             if first != second:
                 parent[max(first, second)] = min(first, second)
     members: dict[int, list[str]] = {}
     for index, image_id in enumerate(ids):
-        members.setdefault(_find(parent, index), []).append(image_id)
+        members.setdefault(root_of(parent, index), []).append(image_id)
     return {image_id: min(group) for group in members.values() for image_id in group}
 
 
