@@ -1,1 +1,0 @@
-- The images deleted together are listed by name in the Trash of Data (and in `GET .../images/trash`), not in an arbitrary order.

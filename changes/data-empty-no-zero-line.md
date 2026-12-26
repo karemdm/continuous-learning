@@ -1,1 +1,0 @@
-- The Data header of an empty project no longer shows a line of zeros above the empty state.

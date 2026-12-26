@@ -1,1 +1,0 @@
-- Runs and Evaluate no longer show "Suggestions (Likely: 0 · Uncertain: 0 · Don't know: 0)" for a version that made no suggestion, and a version card does not list those zero levels.

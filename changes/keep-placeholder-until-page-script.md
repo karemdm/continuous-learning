@@ -1,1 +1,0 @@
-- A reload of a project page keeps the grey shape of the page on screen until the page draws itself, instead of a bare title over an empty page.

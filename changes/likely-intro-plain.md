@@ -1,1 +1,0 @@
-- The Likely level card of Evaluate says plainly what a stricter level changes instead of "see what it costs".

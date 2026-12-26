@@ -1,1 +1,0 @@
-- CI: the browser tests wait up to 30 seconds for the server's answers instead of the 5 seconds httpx allows by default, which a busy runner sometimes exceeded.

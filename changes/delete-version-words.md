@@ -1,1 +1,0 @@
-- Deleting a version says that its card, its answers and what it learned are removed, instead of naming weights that a version learned from examples does not have.

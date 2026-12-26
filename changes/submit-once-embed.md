@@ -1,1 +1,0 @@
-- Two requests at the same moment no longer queue two embeddings of the same extractor, views and group threshold.

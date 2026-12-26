@@ -1,1 +1,0 @@
-- In the terminal, `import labeled` on a folder with no image ends with the same error as `import images`, not with a success that added nothing.

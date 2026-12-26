@@ -1,1 +1,0 @@
-- Internal: the header of the example dialog no longer promises a download size the consent does not show.

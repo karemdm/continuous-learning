@@ -1,1 +1,0 @@
-- Internal: the Label and Boxes screens share one "Show everything" of the review filter.

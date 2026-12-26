@@ -1,1 +1,0 @@
-- `jobs list`, `notes list` and `versions` print a header and columns, as `projects list` and `trash list` do.

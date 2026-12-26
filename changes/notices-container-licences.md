@@ -1,1 +1,0 @@
-- Internal: the notices of the container image state the real licences of its Python packages.

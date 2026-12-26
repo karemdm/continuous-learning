@@ -1,1 +1,0 @@
-- Data: after an import, the New badge marks the images of that import in any order or filter, and "Show the new images" lists the newest first.

@@ -1,1 +1,0 @@
-- Curation: the health tiles say how many images are not checked yet (added since the check) and offer to check them, and show the progress of a check that runs over its first results.

@@ -1,1 +1,0 @@
-- A disk error while labelling a selection now fails only the image it hit: the others are labelled and the report lists that image, instead of an unexpected error.

@@ -1,1 +1,0 @@
-- Changing the clustering method of the Curation map keeps its UMAP layout and only makes the clusters again, so it no longer waits for UMAP.

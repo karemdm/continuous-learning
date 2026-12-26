@@ -1,1 +1,0 @@
-- The time limit of a job and the several-classes choice of a new project refuse a value of the wrong type (true, 1 or "yes") instead of reading it as a number or a yes.

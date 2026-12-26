@@ -1,1 +1,0 @@
-- Internal: the terminal lists of projects and of the trash share one column layout.

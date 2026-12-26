@@ -1,1 +1,0 @@
-- Internal: one union-find helper replaces three copies.

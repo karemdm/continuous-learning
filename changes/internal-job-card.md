@@ -1,1 +1,0 @@
-- Internal: the archive and export cards share one running view and one way of drawing a job.

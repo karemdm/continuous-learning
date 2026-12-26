@@ -1,1 +1,0 @@
-- On the classification and anomaly Label screens the Note button and its shortcut speak of the image only, with no selected shape.

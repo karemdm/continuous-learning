@@ -1,1 +1,0 @@
-- Two requests at the same moment no longer queue twin image health, label check, text search or box comparison jobs.

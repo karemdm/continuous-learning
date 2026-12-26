@@ -11,6 +11,137 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.7 - 2026-12-26
+
+- The repeated Copy path buttons, Source links and Add this type buttons name what each one is for, for screen readers.
+- The Activity page names the project of a job made after the page opened, and adds it to the project filter, instead of showing its id.
+- On a Normal anomaly image, the Defect button of the Label rail keeps its name and adds that the mask marks no defect, instead of being renamed while pressed.
+- A project archive with a damaged file inside is refused as damaged instead of failing with an unknown error, and the refusal of an incomplete archive says it may be a copy that did not finish.
+- An archive export that fills the disk now says there is no disk space left instead of an unexpected error.
+- Exporting a project of many images no longer blocks it: the Projects page and the project stay usable while the archive is written.
+- The archive card titles a failed import "Import stopped by an error", like a failed export.
+- Importing a project archive no longer lists the new project before it is complete, and an import stopped with the app leaves no half project behind.
+- Box review: the count under the slider says "suggested boxes", not all the boxes of the image.
+- A disk error while labelling a selection now fails only the image it hit: the others are labelled and the report lists that image, instead of an unexpected error.
+- Labelling a selection, keeping images to measure, promoting imported references and moving the objects of a class are several times faster on thousands of images.
+- Each "View as a table" button of a chart names its chart for screen readers and points at its table; the button of the training charts is as tall as the others on a phone.
+- Label: Check labels is hidden while no label waits for a check and no image is flagged, instead of opening an empty walk.
+- In the terminal, `import labeled` on a folder with no image ends with the same error as `import images`, not with a success that added nothing.
+- The help of the import commands says what path is for each kind, and versions --no-wait says it only applies with --current.
+- In the terminal, `jobs list --limit` out of range says the allowed range (1 to 500) instead of a generic request error.
+- `jobs list`, `notes list` and `versions` print a header and columns, as `projects list` and `trash list` do.
+- `continuous-learning measure` works on the project's one type of boxes or shapes when `--type` is not given (it used detection), and asks for `--type` when the project has several.
+- In the terminal, `projects create --multi-label` makes a project whose images can have several classes.
+- `trash restore` and `trash purge` also take the project id shown by `trash list` when it has one copy, and a name already in use says to restore with `--name`.
+- Compare no longer says "127 groups of near-duplicates" when none of the images compared has a near duplicate: it says each image is its own group.
+- Comparing a version with itself is refused (both the comparison and the comparison by group), and the comparison by group refuses a version number below 1 like the other routes.
+- App settings > Components no longer says twice why the installed components cannot be removed; Portuguese texts that say what something needs use "de que".
+- A box or shape save that meets a conflict no longer shows Saved while the conflict dialog is open.
+- Curation: the health tiles say how many images are not checked yet (added since the check) and offer to check them, and show the progress of a check that runs over its first results.
+- The Curation map stays smooth when zooming and hovering on a large project: points are drawn in batches and the ones off the view are skipped.
+- Clicking the Curation map answers at once on a large project: the clusters and their outlines are worked out once per map.
+- Changing the clustering method of the Curation map keeps its UMAP layout and only makes the clusters again, so it no longer waits for UMAP.
+- Data: during the health check, a tile shows no empty progress bar before its count is known.
+- The Curation tiles are marked busy while a check runs, and "Select the N images" of a health tile shows the same number as the tile.
+- Data: the Select all button hides once every image shown is selected, so Clear selection no longer shows twice.
+- Data no longer repeats the image count on a line of its own under the toolbar; screen readers still hear it.
+- The Data header of an empty project no longer shows a line of zeros above the empty state.
+- Data > Images: "Go to image" sits beside "Select all" instead of on a row of its own above the grid.
+- Data: after an import, the New badge marks the images of that import in any order or filter, and "Show the new images" lists the newest first.
+- Data: moving more than 10,000 selected images to the trash, deleting them or moving them to a task now works; the images are sent in pieces.
+- Data: the sort-direction button is a square icon button like the ones of the other toolbars.
+- Data: the Trash button shows only while the trash holds images, as on the Projects page.
+- Deleting a version says that its card, its answers and what it learned are removed, instead of naming weights that a version learned from examples does not have.
+- A finished job keeps the progress of its last step that had a size (for example 10 of 10 epochs) instead of 0 of 0.
+- The Source links and Use this example buttons of the Example project dialog name their example, for screen readers.
+- Dataset export copies several files at once, so large exports finish several times faster.
+- Export: a picture that cannot be opened or turned upright is left out and listed as damaged, whatever the error, instead of ending the export with an unexpected error; an unexpected failure no longer leaves files behind in the export folder.
+- Export: labels.csv gives the class kept to measure as reference_class_id and reference_class_name, like class_id and class_name; the import still reads the reference_class column of an older export.
+- On a phone a fact list with a long name (the parameters of a training, the model environment) keeps its values readable instead of squeezing them to a few pixels.
+- The keyboard focus ring is the same two-tone ring on every control; a selected card or tag no longer hides it.
+- Geometry issues: Ignore this holds for the object as it was; a new object that takes the id of a deleted one, or an object changed since, shows its issues again.
+- The Progress card of a project with a single class (the Normal images of anomaly) no longer repeats it in a row of the whole project.
+- Evaluate and Compare show "Group by" as plain text, not a one-button selector, when only one grouping is available.
+- Evaluate and Compare offer "Group by Tag" only in a project whose images have tags.
+- The images deleted together are listed by name in the Trash of Data (and in `GET .../images/trash`), not in an arbitrary order.
+- The import line says how many files were ignored because they are not images, so a folder with none no longer just reads "0 added".
+- Install and Remove dialogs: the Details line names the Python packages and the technical name in plain words.
+- A reload of a project page keeps the grey shape of the page on screen until the page draws itself, instead of a bare title over an empty page.
+- Label: the Remove label button names its key (Delete) like the other buttons of the bar.
+- Label: the position line says Loading while the list of a classification or anomaly project is read, instead of No image in this list; the shortcuts list says that the other letters start the class search.
+- Label: the current class of the side panel is marked by its tint and left bar only, so a class name no longer breaks inside a word beside a check mark.
+- Label: while the suggestion of an image is read, the strip no longer says the image has no label first.
+- At 1024 px the four tabs of the Label side panel (Classes, Boxes, Info, Notes) fit on one row.
+- The tabs of the Label side panel wrap on a narrow panel instead of hiding the last one behind a scroll.
+- Label: an unlabeled image of a multi-label project asks for one or more classes, or None of these; the polygon hints name the New shape and Cut a hole modes as their buttons do.
+- An import with classes sets the labels in batches: about 2.4 times faster in the labels step (a few thousand images: 74 s to 30 s).
+- The learn line of Label and the family card of Models say how many classes already have enough examples, instead of a bare number.
+- Opening Models > Train reads the versions of the type once instead of twice.
+- The Likely level card of Evaluate says plainly what a stricter level changes instead of "see what it costs".
+- Evaluate: once the Likely level of a target is kept, the same target no longer offers "Use this level in the next round" again nor repeats the sentence of the kept level.
+- The Likely level card of Evaluate no longer repeats the Likely numbers that the measure of a classification version gives right above it.
+- Making the same version current twice at the same time queues one job that writes its suggestions, not two.
+- Making current the version that already is no longer records a second event in the version history nor queues a second writing of its suggestions.
+- The mask review says the suggestions are hidden by the slider, as the box review does.
+- Measuring again a version of a type that cannot be measured again (classification, anomaly) is refused with both types that can: detection and segmentation.
+- A canceled training and a canceled "Make current" now each say what really happened, and Runs names its measure columns the same way in every type.
+- Models: the card titles of Runs and Versions are second-level headings under the page title, so screen readers do not skip a level.
+- Opening Models reads the review rounds, notes, weights and "Don't know" report of the Versions tab once instead of twice.
+- A suggested box moved or resized before it is accepted is checked like a drawn box: a box under one pixel or outside the image is refused, so it can no longer block the next save of the image.
+- When no version is current, suggesting again says that a version never becomes current by itself and how to make one current, on the screen and in the terminal.
+- Runs and Evaluate no longer show "Suggestions (Likely: 0 · Uncertain: 0 · Don't know: 0)" for a version that made no suggestion, and a version card does not list those zero levels.
+- A project with one class per image now says so when a set of classes is sent, instead of a vague invalid request.
+- On the classification and anomaly Label screens the Note button and its shortcut speak of the image only, with no selected shape.
+- An import with boxes, polygons or masks (and Label from masks) sets the labels in batches: about 2.5 times faster in the labels step.
+- The project Overview says the images kept to measure once, in the Labeled tile, not again in the next-step text and the task row.
+- On a phone a long answer under a suggestion ("Send to “To label”", "It is" a long class) wraps inside its button instead of running over the next one.
+- Diverse picks no longer offers a count and Pick before the embeddings exist; it says to make them first, like the other checks that need them.
+- In Portuguese the model families "Tipo CLIP", "Destilados" and "CNNs compactas" are no longer named in English.
+- Label: the reference bar sentence wraps beside its buttons instead of being cut at narrow widths.
+- Reserving selected images to measure says once that they stop teaching, not twice.
+- The Shortcuts dialog now says which letters do not start the class search in Label.
+- Export: the preview of the training-set split with the images kept to measure answers faster on a large project.
+- Every API request body now refuses a value of the wrong type (`true` or `"5"` for a number, `1` or `"yes"` for a yes or no) and an unknown field with 422 `invalid_request`, instead of converting or ignoring it.
+- The time limit of a job and the several-classes choice of a new project refuse a value of the wrong type (true, 1 or "yes") instead of reading it as a number or a yes.
+- Two requests at the same moment no longer queue two box predictions of the current version.
+- Two requests at the same moment no longer queue two embeddings of the same extractor, views and group threshold.
+- Two requests at the same moment no longer queue two downloads of the same example project.
+- Two requests at the same moment no longer queue two class trainings with the same settings or two class predictions.
+- Two learn requests at the same moment no longer queue twin learnings or embeddings.
+- Two requests at the same moment no longer queue twin image health, label check, text search or box comparison jobs.
+- Two requests at the same moment no longer queue two embeddings or two predictions of a version of examples.
+- Two requests at the same moment no longer queue two polygon and mask trainings with the same settings or two measurements.
+- Two requests at the same moment no longer queue twin click-to-segment encodings or polygon and mask predictions, and making the current polygon and mask version current again queues no second prediction.
+- The tasks table of Data fits a window of medium width: the progress wraps instead of pushing Label out of sight.
+- A toast with an Undo button beside a narrow side panel puts its buttons under the message instead of squeezing the message into a thin column.
+- Settings > Annotation types: on a phone each type is a card instead of a table that scrolls sideways.
+- The measure column of Models > Versions no longer repeats in each cell the metric its header names.
+- Internal: the overlay of the segmentation measure calls agreement_map directly instead of a one-line alias.
+- Internal: the terminal lists of projects and of the trash share one column layout.
+- Internal: the Learn button of Data finds a learning already running in the job list the page reads, instead of reading the list again.
+- Internal: opening the Data page reads the project, its types and its job list once instead of two or three times.
+- Internal: four functions of the split, the shape import and the segmentation measure no longer take a parameter they never read.
+- Internal: the header of the example dialog no longer promises a download size the consent does not show.
+- Internal: the docstring of the family card names its Remove button.
+- Internal: the errors of example, component and manifest files share one base class.
+- Internal: the export format names are defined once, in the boxes formats module.
+- Internal: the archive and export cards share one running view and one way of drawing a job.
+- Internal: unused imports and a dead constant removed from five interface modules.
+- Internal: the fine-tuning workers write and read the description of a version through one helper.
+- Internal: the notices of the container image state the real licences of its Python packages.
+- Internal: one blank line between top-level constants, checked by a rule test.
+- Internal: the Label and Boxes screens share one "Show everything" of the review filter.
+- Internal: one union-find helper replaces three copies.
+- Internal: the region workers that paint one image at a time share how they open an image and fill a folder of predictions.
+- Internal: the run-log step names are defined once, next to the version states.
+- Internal: the job queue can submit a job unless an equal one is waiting or running, as one step.
+- Internal: the Mask R-CNN, SegFormer and U-Net engines share one base for the schedule, the best epoch and the weights file.
+- Internal: the delete of a version and what it takes no longer answer the sizes of its files, which nothing showed.
+- CI: the checkout steps of the CI and macOS workflows no longer keep the token in the local git config.
+- CI: the Docker job starts the image through compose, the documented way, and a rules test keeps the port on the loopback of the host.
+- CI: the browser tests wait up to 30 seconds for the server's answers instead of the 5 seconds httpx allows by default, which a busy runner sometimes exceeded.
+- CI: the browser tests wait for the first image of Label before pressing a class key.
+
 ## 0.5.6 - 2026-12-24
 
 - The Overview opens with fewer requests: the project and its types are read once for the page.

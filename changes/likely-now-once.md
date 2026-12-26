@@ -1,1 +1,0 @@
-- The Likely level card of Evaluate no longer repeats the Likely numbers that the measure of a classification version gives right above it.

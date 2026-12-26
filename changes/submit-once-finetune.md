@@ -1,1 +1,0 @@
-- Two requests at the same moment no longer queue two class trainings with the same settings or two class predictions.

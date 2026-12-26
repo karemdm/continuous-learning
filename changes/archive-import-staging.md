@@ -1,1 +1,0 @@
-- Importing a project archive no longer lists the new project before it is complete, and an import stopped with the app leaves no half project behind.

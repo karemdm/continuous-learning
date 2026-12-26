@@ -1,1 +1,0 @@
-- A suggested box moved or resized before it is accepted is checked like a drawn box: a box under one pixel or outside the image is refused, so it can no longer block the next save of the image.

@@ -1,1 +1,0 @@
-- When no version is current, suggesting again says that a version never becomes current by itself and how to make one current, on the screen and in the terminal.

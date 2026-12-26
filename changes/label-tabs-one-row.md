@@ -1,1 +1,0 @@
-- At 1024 px the four tabs of the Label side panel (Classes, Boxes, Info, Notes) fit on one row.

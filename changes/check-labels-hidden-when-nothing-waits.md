@@ -1,1 +1,0 @@
-- Label: Check labels is hidden while no label waits for a check and no image is flagged, instead of opening an empty walk.

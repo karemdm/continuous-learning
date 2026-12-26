@@ -1,1 +1,0 @@
-- The keyboard focus ring is the same two-tone ring on every control; a selected card or tag no longer hides it.

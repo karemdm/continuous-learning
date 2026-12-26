@@ -1,1 +1,0 @@
-- Compare no longer says "127 groups of near-duplicates" when none of the images compared has a near duplicate: it says each image is its own group.

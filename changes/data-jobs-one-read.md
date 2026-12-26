@@ -1,1 +1,0 @@
-- Internal: the Learn button of Data finds a learning already running in the job list the page reads, instead of reading the list again.
