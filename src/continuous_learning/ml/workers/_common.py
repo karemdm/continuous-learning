@@ -163,6 +163,58 @@ def tell_extended(session: Any, asked: int, epochs: int, min_steps: int) -> None
 MODEL_JSON = "weights/model.json"  # a fine-tuned version: its classes, its input size and its weights file
 
 
+def write_version(out_dir: Path, engine: Any, classes: list[str], **extra: Any) -> None:
+    """Write the weights of a fine-tuned version and its ``weights/model.json`` (what a prediction reads).
+
+    Args:
+        out_dir: the output folder of the job.
+        engine: the training engine; ``save(folder)`` writes the weights and returns their file name, and
+            ``size`` is the input size.
+        classes: the classes of the version, in order.
+        **extra: more fields of the description (the tile of a semantic version).
+    """
+    target = out_dir / MODEL_JSON
+    target.parent.mkdir(parents=True, exist_ok=True)
+    file = engine.save(target.parent)
+    description = {"classes": classes, "size": engine.size, **extra, "file": file}
+    target.write_text(json.dumps(description, indent=2), encoding="utf-8")
+
+
+def read_version(weights: Any) -> tuple[Path, dict[str, Any]]:
+    """Read the ``model.json`` of a fine-tuned version.
+
+    Args:
+        weights: either file of the version (``inputs.weights`` or ``inputs.start_weights``).
+
+    Returns:
+        The folder of the version and its description.
+
+    Raises:
+        OSError: if the description cannot be read.
+        ValueError: if it is not JSON.
+    """
+    folder = Path(str(weights)).parent
+    return folder, json.loads((folder / Path(MODEL_JSON).name).read_text(encoding="utf-8"))
+
+
+def load_version(weights: Any, engine: Any) -> tuple[list[str], dict[str, Any]]:
+    """Load a fine-tuned version into the engine.
+
+    Args:
+        weights: either file of the version (``inputs.weights``).
+        engine: the training engine; its ``size`` is set, and ``load(folder, classes, file)`` reads
+            the weights.
+
+    Returns:
+        The classes of the version and its whole description.
+    """
+    folder, description = read_version(weights)
+    classes = [str(name) for name in description["classes"]]
+    engine.size = int(description["size"])
+    engine.load(folder, classes, str(description["file"]))
+    return classes, description
+
+
 def warm_start_weights(given: Any, classes: list[str], session: Any) -> Path | None:
     """Find the weights of a warm start: the fine-tuned version named by ``inputs.start_weights``.
 
@@ -176,11 +228,10 @@ def warm_start_weights(given: Any, classes: list[str], session: Any) -> Path | N
     """
     if not given:
         return None
-    folder = Path(str(given)).parent
     try:
-        description = json.loads((folder / Path(MODEL_JSON).name).read_text(encoding="utf-8"))
+        folder, description = read_version(given)
     except (OSError, ValueError):
-        message = f"cannot read the version to start from: {folder}"
+        message = f"cannot read the version to start from: {Path(str(given)).parent}"
         session.warning("warm_start_skipped", message, {"reason": "unreadable"})
         return None
     if [str(name) for name in description.get("classes") or []] != classes:

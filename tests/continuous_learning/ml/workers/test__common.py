@@ -102,3 +102,34 @@ def test_a_warm_start_takes_a_version_with_the_same_classes_and_skips_any_other_
     assert _common.warm_start_weights(str(tmp_path / "nowhere" / "model.npz"), ["a", "b"], said) is None
     assert [params["reason"] for _, params in said.warnings] == ["classes", "unreadable"]
     assert _common.warm_start_weights(None, ["a", "b"], said) is None and len(said.warnings) == 2
+
+
+class Engine:
+    """An engine that saves and loads a named file and keeps what it was given."""
+
+    def __init__(self) -> None:
+        self.size = 320
+        self.loaded: tuple = ()
+
+    def save(self, folder):
+        (folder / "model.npz").write_bytes(b"w")
+        return "model.npz"
+
+    def load(self, folder, classes, file):
+        self.loaded = (folder, classes, file)
+
+
+def test_a_written_version_loads_back_with_its_classes_size_and_extra_fields(tmp_path):
+    _common.write_version(tmp_path, Engine(), ["a", "b"], tile=512)
+    folder = tmp_path / "weights"
+    assert json.loads((folder / "model.json").read_text(encoding="utf-8")) == {
+        "classes": ["a", "b"],
+        "size": 320,
+        "tile": 512,
+        "file": "model.npz",
+    }
+    engine = Engine()
+    engine.size = 0
+    classes, description = _common.load_version(str(folder / "model.npz"), engine)
+    assert classes == ["a", "b"] and description["tile"] == 512
+    assert engine.size == 320 and engine.loaded == (folder, ["a", "b"], "model.npz")
