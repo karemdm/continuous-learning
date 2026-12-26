@@ -73,7 +73,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"continuous-learning {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="command")
-    serve = commands.add_parser("serve", help="run the local web server (127.0.0.1 by default)")
+    serve = commands.add_parser(
+        "serve",
+        help="run the local web server (127.0.0.1 by default)",
+        description="Run the web app on the port until Ctrl+C or 'stop'. It holds the data folder: the other"
+        " commands then ask it.",
+    )
     serve.add_argument("--port", type=port_option, default=None, help=f"port to listen on ({PORT_DEFAULT})")
     serve.add_argument(
         "--host",
@@ -92,7 +97,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="lowest level written to the log (default: info or CONTINUOUS_LEARNING_LOG_LEVEL)",
     )
-    bench = commands.add_parser("bench", help="measure how many images per second an image model reads")
+    bench = commands.add_parser(
+        "bench",
+        help="measure how many images per second an image model reads",
+        description="Measure how fast an image model reads images and keep the result in the data folder. It"
+        " downloads no weights unless --download is given.",
+    )
     bench.add_argument("--device", default=AUTO, help=DEVICE_HELP)
     bench.add_argument(
         "--n",

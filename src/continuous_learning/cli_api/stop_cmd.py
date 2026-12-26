@@ -67,7 +67,12 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     Args:
         commands: the sub-commands of the main parser.
     """
-    stop = commands.add_parser("stop", help="stop the app running on a port (the one serve started)")
+    stop = commands.add_parser(
+        "stop",
+        help="stop the app running on a port (the one serve started)",
+        description="Ask the app on the port to exit cleanly, as Ctrl+C in its terminal would, and wait until it"
+        " is gone.",
+    )
     stop.add_argument("--port", type=port_option, default=None, help=f"port of the app ({PORT_DEFAULT})")
     stop.add_argument("--home", type=home_option, default=None, help=HOME_HELP)
 

@@ -311,6 +311,20 @@ def test_main_without_a_command_prints_the_help(capsys):
     assert "serve" in capsys.readouterr().out
 
 
+def leaf_parsers(parser):
+    """Give the name and the parser of every command that runs, going down through the groups of actions."""
+    found = []
+    for action in parser._subparsers._group_actions if parser._subparsers else []:
+        for name, sub in action.choices.items():
+            found += leaf_parsers(sub) if sub._subparsers else [(f"{parser.prog} {name}", sub)]
+    return found
+
+
+def test_every_command_has_a_description_in_its_help():
+    missing = [name for name, sub in leaf_parsers(build_parser()) if not sub.description]
+    assert not missing, f"commands with no description in --help: {missing}"
+
+
 def test_bench_measures_with_the_fake_backbone(tmp_path, monkeypatch, capsys, fake_components):
     monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
     monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
