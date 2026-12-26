@@ -227,7 +227,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ``CLOSE_SECONDS``, and the label index is saved before the lock is released.
 
     Args:
-        app: the application; ``app.state.settings`` tells which workspace to open.
+        app: the application; ``app.state.settings`` tells which workspace to open, and ``app.state.server``
+            (set by ``serve``) that the lock names the port the app is served on.
 
     Yields:
         Nothing; the server runs inside the ``with`` block.
@@ -236,7 +237,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         WorkspaceInUse: if another instance holds the workspace (the server does not start).
     """
     settings: Settings = app.state.settings
-    workspace = Workspace.open(settings.workspace)
+    served = getattr(app.state, "server", None) is not None  # else a command runs the app inside itself
+    workspace = Workspace.open(settings.workspace, settings.port if served else None)
     try:
         projects = Projects(workspace)
         app.state.workspace = workspace

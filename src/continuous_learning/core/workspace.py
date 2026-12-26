@@ -1,8 +1,9 @@
 """The workspace folder: ``workspace.json``, the id counters and the single-instance ``workspace.lock``.
 
 Only one process may use a workspace at a time. The lock file holds the PID, the host and the start time of
-the owner. A lock whose process is gone, or whose PID now belongs to a process started at another time, is
-an orphan (a crash or a power loss) and is taken over; a lock of a live process refuses the second instance.
+the owner, and the port of an owner that serves the app (so a command tells where the app answers). A lock
+whose process is gone, or whose PID now belongs to a process started at another time, is an orphan (a crash
+or a power loss) and is taken over; a lock of a live process refuses the second instance.
 A takeover holds ``workspace.lock.takeover``, so two processes that found the same orphan never both win.
 """
 
@@ -53,11 +54,14 @@ class LockInfo:
         pid: process id of the owner.
         host: name of the machine of the owner.
         started: start time of the owner process, in seconds since the epoch.
+        port: the port the owner serves the app on; None when it serves nothing (a command that runs the app
+            inside itself) or when the lock was written without it.
     """
 
     pid: int
     host: str
     started: float
+    port: int | None = None
 
 
 def current_lock_info() -> LockInfo:
@@ -82,7 +86,10 @@ def read_lock(path: Path) -> LockInfo | None:
     """
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        return LockInfo(int(data["pid"]), str(data["host"]), float(data["started"]))
+        port = data.get("port")
+        return LockInfo(
+            int(data["pid"]), str(data["host"]), float(data["started"]), None if port is None else int(port)
+        )
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
@@ -114,23 +121,26 @@ class Workspace:
 
     Attributes:
         root: the workspace folder.
+        port: the port this process serves the app on, written in the lock; None when it serves nothing.
     """
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, port: int | None = None) -> None:
         self.root = root
+        self.port = port
         self._guard = threading.Lock()
         self._counters: dict[str, int] = {}
         self._created = ""
         self._closed = False
 
     @classmethod
-    def open(cls, root: Path) -> "Workspace":
+    def open(cls, root: Path, port: int | None = None) -> "Workspace":
         """Open a workspace, creating the folder and ``workspace.json`` when they do not exist.
 
         A folder it creates is private to its owner (``PRIVATE_MODE``, where the system has such permissions).
 
         Args:
             root: the workspace folder.
+            port: the port a server answers on, written in the lock; None for a process that serves nothing.
 
         Returns:
             The open workspace, with its lock held.
@@ -141,7 +151,7 @@ class Workspace:
             UnsupportedFormatVersion: if ``workspace.json`` is newer than this version understands.
         """
         root.mkdir(mode=PRIVATE_MODE, parents=True, exist_ok=True)  # an existing folder keeps its permissions
-        workspace = cls(root)
+        workspace = cls(root, port)
         workspace._acquire()
         try:
             workspace._load()
@@ -208,7 +218,7 @@ class Workspace:
         for _ in range(3):
             existing = read_lock(self.lock_path)
             if existing is not None and is_alive(existing):
-                raise WorkspaceInUse(self.root, existing.pid, existing.host)
+                raise WorkspaceInUse(self.root, existing.pid, existing.host, existing.port)
             try:
                 if self.lock_path.exists():
                     self._take_over(existing)
@@ -218,7 +228,9 @@ class Workspace:
                 continue
             return
         owner = read_lock(self.lock_path)
-        raise WorkspaceInUse(self.root, owner.pid if owner else 0, owner.host if owner else "")
+        raise WorkspaceInUse(
+            self.root, owner.pid if owner else 0, owner.host if owner else "", owner.port if owner else None
+        )
 
     def _take_over(self, orphan: LockInfo | None) -> None:
         """Replace an orphan lock while holding the takeover marker.
@@ -252,7 +264,8 @@ class Workspace:
             FileExistsError: if another process created it first.
         """
         info = current_lock_info()
-        text = json.dumps({"pid": info.pid, "host": info.host, "started": info.started})
+        fields = {"pid": info.pid, "host": info.host, "started": info.started}
+        text = json.dumps(fields if self.port is None else {**fields, "port": self.port})
         descriptor = os.open(self.lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(text)

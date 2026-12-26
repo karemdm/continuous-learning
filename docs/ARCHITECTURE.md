@@ -66,7 +66,8 @@ Arrows mean "calls or uses". Rules that shape the design:
   marked `stale` if the support changed. Only structural operations (delete project or images, change the class
   set, delete a model) answer 409 while a job is active.
 - Workers are never launched directly by a route. Everything goes through the queue.
-- One instance per workspace: `workspace.lock` (PID + start time, orphan lock detected with `psutil`). The server
+- One instance per workspace: `workspace.lock` (PID + start time, and the port of a server, so a command tells
+  where the app answers; orphan lock detected with `psutil`). The server
   listens on `127.0.0.1` only; `LocalOnly` rejects foreign `Host` and `Origin` (403 `host_not_allowed` /
   `origin_not_allowed`), and any request to `/api/` that the browser marks as cross-site or same-site
   (`Sec-Fetch-Site`), so another page cannot make the server read through an `<img>`.
@@ -151,7 +152,7 @@ Settings come from the environment (`core/config.py`): `CONTINUOUS_LEARNING_HOME
 
 **Workspace, projects and classes** (`core/workspace.py`, `projects/projects.py`, `projects/classes.py`):
 
-- `Workspace.open(root)` creates `workspace.json` (`counters` holds one number per kind of id, written before the id is used, so an id is never reused) and takes `workspace.lock` (`pid`, `host`, `started` = process start time). A lock of a missing process, of a PID that now has another start time, or an unreadable lock is an orphan and is taken over; a live owner (or a lock from another host, which cannot be checked) raises `workspace_in_use`. `close()` and the context manager release the lock.
+- `Workspace.open(root)` creates `workspace.json` (`counters` holds one number per kind of id, written before the id is used, so an id is never reused) and takes `workspace.lock` (`pid`, `host`, `started` = process start time, `port` when the app is served). A lock of a missing process, of a PID that now has another start time, or an unreadable lock is an orphan and is taken over; a live owner (or a lock from another host, which cannot be checked) raises `workspace_in_use`. `close()` and the context manager release the lock.
 - Project ids are `p0001`, `p0002`, ... from the counter `project`; they do not depend on the name. Names (projects, and classes inside a project) are trimmed, 1 to 80 characters and unique ignoring case and Unicode form (saved and compared in NFC, so `Ação` typed composed or with combining marks is one name; `name_empty`, `name_too_long`, `name_taken`); control characters, text-direction and other invisible format characters, and names made only of dots are refused (`name_invalid`); the description has up to 500. A project has one or more annotation types (3.0); `classification`, `detection`, `instance_segmentation`, `semantic_segmentation` and `anomaly` can be chosen or added now, any other gives `type_unknown`.
 - Changes of a project run under its in-process lock (`Projects.update`); creating and renaming also take a registry lock, because names are unique across projects. `Projects.mark_busy(id, reason)` and `clear_busy` are the hook of the job queue: deleting (or deleting a class of) a busy project gives `project_busy`. Delete moves the folder to `trash/<id>-<UTC time>/`; `Projects.restore` moves it back under its own id (the Trash page, `ml/core/project_trash.py`).
 - Classes belong to an annotation type and live inside `project.json` (the order of the classes of one type is their display order; a class without `type` is a `classification` class). Ids are `c001`, `c002`, ... from `next_class`, one counter shared by the types, never reused in the project; names are unique inside a type. The colour is the first unused one of a fixed colour-blind-safe palette (`#rrggbb`), or one chosen by the user. Renaming, recolouring, reordering and adding are always allowed; deleting a class asks a label counter (`Classes(projects, count_labels)`, wired to `Labels.count_class`: a real count from the label index) and gives `class_in_use` when it has labels; renaming or recolouring never rewrites a label because labels hold the class id. The `key` (hotkey) of a class arrives with the annotation screen.
@@ -291,7 +292,7 @@ every other image is copied byte for byte.
 ```
 <workspace>/
   workspace.json              {format_version, created, counters: {project: n}}
-  workspace.lock              {pid, host, started}
+  workspace.lock              {pid, host, started, port?}
   trash/<id>-<time>/          deleted projects, restored or deleted for good from the Trash page
   settings.json               {language, theme, hotkeys, ml_python, limits, weights_cache, disk_budget_gb}
   queue.json                  {format_version, jobs}: waiting, running and the last 200 finished jobs

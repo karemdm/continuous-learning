@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from continuous_learning.core.errors_projects import DamagedFile, WorkspaceInUse
 from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
+from continuous_learning.core.workspace import Workspace, read_lock
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.project_models import ProjectListing
 from continuous_learning.projects.projects import Projects
@@ -35,6 +35,14 @@ def test_the_workspace_is_opened_on_startup_and_released_on_shutdown(app, settin
     assert not lock.exists()
     with Workspace.open(settings.workspace):  # the lock is free again
         pass
+
+
+@pytest.mark.parametrize(("served", "port"), [(False, None), (True, PORT)])
+def test_the_lock_names_the_port_only_when_the_app_is_served(app, settings, served, port):
+    if served:
+        app.state.server = SimpleNamespace()  # what ``serve`` sets before it runs the app
+    with TestClient(app, base_url=BASE_URL):
+        assert read_lock(settings.workspace / "workspace.lock").port == port
 
 
 def test_a_second_instance_on_the_same_workspace_does_not_start(client, settings):
