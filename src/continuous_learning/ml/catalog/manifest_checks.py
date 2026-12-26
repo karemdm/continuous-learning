@@ -10,7 +10,7 @@ plus the ``x-`` keywords (``x-only-with`` names the values of other parameters a
 from collections.abc import Iterable
 from typing import Any
 
-from continuous_learning.core.errors import LANGUAGES
+from continuous_learning.core.errors import LANGUAGES, FieldError
 from continuous_learning.ml.envs.devices import DEVICE_KINDS
 
 PARAM_TYPES: dict[str, tuple[type, ...]] = {
@@ -39,18 +39,8 @@ PARAM_KEYS = frozenset(
 FINGERPRINTS = frozenset({"extractor", "config"})
 
 
-class ManifestError(Exception):
-    """A manifest breaks the contract.
-
-    Args:
-        field: the field at fault (``licence.kind``, ``params.dim.default``...).
-        reason: what is wrong, in English.
-    """
-
-    def __init__(self, field: str, reason: str) -> None:
-        super().__init__(f"{field}: {reason}")
-        self.field = field
-        self.reason = reason
+class ManifestError(FieldError):
+    """A manifest breaks the contract."""
 
 
 def require(data: dict[str, Any], key: str, kind: type | tuple[type, ...], prefix: str = "") -> Any:

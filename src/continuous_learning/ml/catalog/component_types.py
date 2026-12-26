@@ -8,22 +8,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from continuous_learning.core.errors import FieldError
 from continuous_learning.core.errors_ml import ComponentNotFound
 from continuous_learning.ml.catalog.code import Code
 
 
-class ComponentError(Exception):
-    """A component file breaks the contract.
-
-    Args:
-        field: the field at fault.
-        reason: what is wrong, in English.
-    """
-
-    def __init__(self, field: str, reason: str) -> None:
-        super().__init__(f"{field}: {reason}")
-        self.field = field
-        self.reason = reason
+class ComponentError(FieldError):
+    """A component file breaks the contract."""
 
 
 @dataclass(frozen=True)
