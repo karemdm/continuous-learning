@@ -22,7 +22,7 @@
 .tabs { display: flex; gap: var(--space-1); border-block-end: 1px solid var(--border); }
 /* the tabs of the narrow Label panel: one line each; a row wider than the panel wraps, so no tab is cut or hidden */
 .label-tabs .tabs { flex: none; flex-wrap: wrap; gap: 0; }
-.label-tabs .tab { padding-inline: var(--space-2); }
+.label-tabs .tab { gap: var(--space-1); padding-inline: var(--space-1_5); }  /* four tabs and a count fit the panel at 1024 px */
 .tab {
   display: inline-flex;
   flex: none;
