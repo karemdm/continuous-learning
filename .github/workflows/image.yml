@@ -1,8 +1,9 @@
 name: image
 
 # When a person publishes a release (see RELEASING.md), builds the Docker image of its tag and pushes it to GHCR as
-# ghcr.io/<owner>/continuous-learning:<version>, and as :latest only when it is the highest release: publishing an
-# older patch later never moves :latest back. A draft release pushes nothing.
+# ghcr.io/<owner>/continuous-learning:<version>, and as :latest only when it is the highest published release
+# (drafts, pre-releases and tags without a release do not count): publishing an older patch later never moves
+# :latest back. A draft release pushes nothing.
 on:
   release:
     types: [published]
@@ -21,18 +22,18 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           ref: ${{ github.event.release.tag_name }}
-          fetch-depth: 0
           persist-credentials: false
       - name: Build the image and push it to GHCR with its version, and latest if highest
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release tag: $TAG"; exit 1; }
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           version="${TAG#v}"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          highest="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)"
+          highest="$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
           tags=(-t "$image:$version")
           if [ "$highest" = "$TAG" ]; then tags+=(-t "$image:latest"); fi
           docker build --build-arg "VERSION=$version" "${tags[@]}" .
