@@ -4,6 +4,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from continuous_learning.core.union_find import root_of
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.anomaly import (
     MIN_NORMAL,
@@ -36,22 +37,6 @@ def folders_are_parts(folders: Sequence[str]) -> bool:
     """
     counts = Counter(folders)
     return len(counts) >= MIN_NORMAL and max(counts.values()) * 2 < len(folders)
-
-
-def root_of(parent: dict[str, str], item: str) -> str:
-    """Find the representative of an item in a union-find forest, halving the path on the way.
-
-    Args:
-        parent: item to its parent (a root is its own parent).
-        item: the item.
-
-    Returns:
-        Its root.
-    """
-    while parent[item] != item:
-        parent[item] = parent[parent[item]]
-        item = parent[item]
-    return item
 
 
 def joined(ids: Sequence[str], keys: Sequence[Mapping[str, str]]) -> dict[str, str]:

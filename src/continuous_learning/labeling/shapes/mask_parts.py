@@ -9,25 +9,10 @@ from collections.abc import Iterator
 
 import numpy as np
 
+from continuous_learning.core.union_find import root_of
 from continuous_learning.labeling.shapes.geometry import Mask
 
 SPECK_SHARE = 0.001  # a part smaller than this share of the image is a speck, not an object
-
-
-def find(parents: list[int], item: int) -> int:
-    """Give the root of the set an item belongs to (path halving).
-
-    Args:
-        parents: the union-find forest.
-        item: the index of a run.
-
-    Returns:
-        The index of the root.
-    """
-    while parents[item] != item:
-        parents[item] = parents[parents[item]]
-        item = parents[item]
-    return item
 
 
 def row_runs(mask: Mask) -> list[tuple[int, int, int]]:
@@ -70,11 +55,11 @@ def grouped_runs(mask: Mask) -> tuple[list[tuple[int, int, int]], dict[int, list
                 cursor += 1
             probe = cursor
             while probe < len(below) and runs[below[probe]][1] < last:
-                parents[find(parents, below[probe])] = find(parents, upper)
+                parents[root_of(parents, below[probe])] = root_of(parents, upper)
                 probe += 1
     parts: dict[int, list[int]] = {}
     for number in range(len(runs)):
-        parts.setdefault(find(parents, number), []).append(number)
+        parts.setdefault(root_of(parents, number), []).append(number)
     sizes = {root: sum(runs[item][2] - runs[item][1] for item in numbers) for root, numbers in parts.items()}
     return runs, parts, sizes
 
