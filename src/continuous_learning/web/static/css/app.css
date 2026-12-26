@@ -216,6 +216,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 /* a field of a settings card: its label is a block (an inline one ignores its margins) and its help keeps a gap */
 .card > label.field-label { display: block; }
 #pace-card .muted { margin-block-start: var(--space-2); }
+#job-limit { inline-size: 8rem; }  /* a number of minutes, not a line of text */
 
 /* ---------- chips, badges and counts: three different things ---------- */
 

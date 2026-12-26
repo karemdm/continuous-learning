@@ -621,6 +621,7 @@
 .likely-body > p { margin: 0; }
 .likely-target { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .likely-target p, .likely-field .field-error:empty { margin: 0; }
+.likely-target > .segmented { justify-self: start; }  /* the switch keeps the width of its two buttons */
 .likely-target-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .likely-target-input { inline-size: 6rem; min-block-size: var(--hit-min); font-variant-numeric: tabular-nums; }
 .likely-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }

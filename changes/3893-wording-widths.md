@@ -1,0 +1,1 @@
+- Clearer wording in Components (environment note) and Evaluate (no Likely answer); the threshold switch of Evaluate and the job time limit of App settings keep a fitting width.
