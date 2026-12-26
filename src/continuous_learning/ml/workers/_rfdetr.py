@@ -107,7 +107,7 @@ class RfDetrEngine:
     """RF-DETR from ``transformers``, trained and run on one device.
 
     Another DETR of ``transformers`` with the same loss and outputs (``_dfine.DFineEngine``) changes only the
-    class attributes and the hooks of the input size and the export.
+    class attributes and the hook of the export.
 
     Args:
         spec: the content of ``spec.json``.
@@ -120,6 +120,8 @@ class RfDetrEngine:
     KEEP_CLASS_ROWS = True  # the class heads of another size start from the pretrained rows
     BACKBONE_PREFIX = BACKBONE_PREFIX  # the names of the parameters of the backbone start with it
     OUTPUTS: tuple[str, ...] = ("scores", "boxes")  # the outputs of the exported file, in this order
+    FIXED_STRIDE = 0  # a multiple every input side must be, or 0 for the block of the variant
+    FIXED_CHECK_SIZE = 0  # the input side of the self-check, or 0 for the smallest the variant runs on
 
     def __init__(self, spec: dict[str, Any]) -> None:
         component: dict[str, Any] = (spec.get("component") or {}).get("detector") or {}
@@ -157,17 +159,17 @@ class RfDetrEngine:
             asked: the resolution, in pixels.
 
         Returns:
-            The nearest multiple of the block of the variant.
+            The nearest multiple of ``FIXED_STRIDE``, or of the block of the variant.
         """
-        return fit_resolution(asked, block_of(self.config))
+        return fit_resolution(asked, self.FIXED_STRIDE or block_of(self.config))
 
     def check_size(self) -> int:
-        """Give the input side of the self-check: the smallest the network runs on.
+        """Give the input side of the self-check: ``FIXED_CHECK_SIZE``, or the smallest the network runs on.
 
         Returns:
             The side, in pixels.
         """
-        return smallest_resolution(self.config)
+        return self.FIXED_CHECK_SIZE or smallest_resolution(self.config)
 
     def modules(self) -> tuple[Any, Any]:
         """Import ``torch`` and ``transformers``.
