@@ -73,24 +73,30 @@
 .box-shape.is-selected { z-index: 2; background: color-mix(in srgb, var(--c) calc(var(--box-fill, 0) * 1% + 10%), transparent); }
 /* the selected box: a 3 px outline with a 1.5 px white halo, a light tint and its handles, so a group reads as selected */
 
+/* a selected box is the container of its handles: they are 12 screen px, down to 6 px (a quarter of the smaller side)
+   on a small box, so its middle stays free to move it at any zoom */
+.box-shape.is-selected, .sg-box.is-selected {
+  container-type: size;
+  --handle-size: clamp(calc(var(--k) * 6), 25cqmin, calc(var(--k) * 12));
+}
 .box-handle {
   position: absolute;
   z-index: 1;
-  inline-size: calc(var(--k) * 12);
-  block-size: calc(var(--k) * 12);
+  inline-size: var(--handle-size);
+  block-size: var(--handle-size);
   box-sizing: border-box;
   translate: -50% -50%;
   border: calc(var(--k) * 1.5) solid var(--handle-ring);
   background: var(--handle-fill);
   box-shadow: 0 0 0 calc(var(--k) * 1) var(--handle-fill);
 }
-/* the hit area is bigger than the handle: 24 px with a mouse, 44 px on touch (--hit-min) */
+/* the hit area is bigger than the handle: 24 px with a mouse, 44 px on touch, at most half the smaller side of the box */
 .box-handle::before {
   content: "";
   position: absolute;
   inset: 50% auto auto 50%;
-  inline-size: calc(var(--k) * var(--handle-hit-px));
-  block-size: calc(var(--k) * var(--handle-hit-px));
+  inline-size: min(50cqmin, calc(var(--k) * var(--handle-hit-px)));
+  block-size: min(50cqmin, calc(var(--k) * var(--handle-hit-px)));
   translate: -50% -50%;
 }
 .box-handle[data-handle="nw"] { left: 0; top: 0; cursor: nwse-resize; }
@@ -183,8 +189,8 @@
   transform-origin: 0 0;
   pointer-events: none;
 }
-.box-surface { --handle-hit-px: 24; }
-@media (pointer: coarse), (max-width: 767px) { .box-surface { --handle-hit-px: 44; } }
+.box-surface, .sg-surface { --handle-hit-px: 24; }
+@media (pointer: coarse), (max-width: 767px) { .box-surface, .sg-surface { --handle-hit-px: 44; } }
 /* the first corner of a box drawn with two taps: a handle-like mark until the second tap closes the box */
 .box-corner {
   position: absolute;
