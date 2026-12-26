@@ -162,6 +162,17 @@ def measure_again(kit: SegmentKit):
     )
 
 
+def test_two_measurements_asked_at_once_queue_one_job_that_both_follow(kit, at_once):
+    kit.populate(teach=6, unlabelled=1)
+    kit.add_reference(4)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    with kit.scheduler.hold():
+        jobs = at_once(kit.scheduler, partial(measure_again, kit))
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    assert [job.kind for job in kit.scheduler.list(kit.pid)].count("ml_measure") == 1
+    kit.scheduler.wait(jobs[0].id, WAIT)
+
+
 def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card_as_it_was(kit, monkeypatch):
     kit.populate(teach=6, unlabelled=1)
     held = kit.add_reference(12)

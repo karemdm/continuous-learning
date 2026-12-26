@@ -176,7 +176,7 @@ def submit_measure(
         components: the component catalogue; None reads the in-tree one.
 
     Returns:
-        The queued ``ml_measure`` job.
+        The queued ``ml_measure`` job, or the same measure already waiting or running.
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -205,4 +205,4 @@ def submit_measure(
         RESUME_MEASURE,
         {"project_id": project_id, "annotation_type": annotation_type, "model": model, "device": resolved},
     )
-    return scheduler.submit(MEASURE, run, project_id, params, lane=resolved, resume=resume)
+    return scheduler.submit_once(MEASURE, run, project_id, params, lane=resolved, resume=resume)
