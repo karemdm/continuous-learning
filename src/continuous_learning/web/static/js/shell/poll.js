@@ -4,8 +4,8 @@
  * The loop is one timer at a time (a slow answer never piles requests up) and stops as soon as the signal is
  * aborted, which the pages do when the person leaves them. A failed request (the server is busy, or the
  * network blinked) is retried more slowly; only "this job does not exist" ends the loop with an error.
- * `cancelJob` asks the queue to stop one. `findActiveJob` finds a job that is still waiting or running, to follow it again after a reload or a visit to
- * another screen.
+ * `cancelJob` asks the queue to stop one. `projectJobs` reads the jobs of a project. `findActiveJob` finds a job that
+ * is still waiting or running, to follow it again after a reload or a visit to another screen.
  * @module shell/poll
  */
 
@@ -23,6 +23,8 @@ const MEDIUM_ANSWERS = 30;  // then answers read every second: the first half mi
 /** The poller of each job followed now, by job id: a page asks the server once per answer, however many listen. */
 const followed = new Map();
 const reporting = new Set();
+/** The read of the job list of each project still waiting for its answer, by project id. */
+const listing = new Map();
 
 /**
  * Wait, unless the signal is aborted first.
@@ -208,6 +210,22 @@ export async function cancelFollowedJob(s) {
 }
 
 /**
+ * Read the jobs of a project, newest first. The parts of a page that open together (the import, the export and
+ * the Learn button of Data) share one request while it is waiting for its answer.
+ * @param {string} projectId - the project.
+ * @returns {Promise<Object[]>} the jobs as the API gives them; do not change the list, other readers share it.
+ */
+export function projectJobs(projectId) {
+  let read = listing.get(projectId);
+  if (read === undefined) {
+    read = api(`/api/jobs?project=${encodeURIComponent(projectId)}`, { quiet: true }).then((answer) => answer.jobs);
+    listing.set(projectId, read);
+    read.finally(() => listing.delete(projectId)).catch(() => undefined);
+  }
+  return read;
+}
+
+/**
  * Find a job of a project that has not ended yet (queued or running), the newest one that matches.
  * @param {string} projectId - the project.
  * @param {Function} matches - called with a job; true to take it.
@@ -216,7 +234,7 @@ export async function cancelFollowedJob(s) {
  */
 export async function findActiveJob(projectId, matches) {
   try {
-    const { jobs } = await api(`/api/jobs?project=${encodeURIComponent(projectId)}`, { quiet: true });
+    const jobs = await projectJobs(projectId);
     return jobs.find((job) => !FINISHED_STATES.includes(job.state) && matches(job)) ?? null;
   } catch (error) {
     return null;

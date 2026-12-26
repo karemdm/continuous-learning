@@ -7,6 +7,7 @@
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { takeRequestedTask } from "../../shell/image-filter.js";
 import { t } from "../../shell/i18n.js";
+import { projectJobs } from "../../shell/poll.js";
 import { findExports, followExport } from "../export-card.js";
 import { findImports, reportOfLast, trackJob } from "../import-session.js";
 import { follow, showReport, startImport } from "./data-import.js";
@@ -17,9 +18,10 @@ import { COUNTS_RECHECK_MS, dismissedExportKey, dismissedKey, gridScope, landedK
 /**
  * Show the last export, or follow the one that runs; only the newest result keeps its details open.
  * @param {Object} s - the state of the page.
+ * @param {Object[]} jobs - the jobs of the project, newest first.
  */
-async function showExports(s) {
-  const exports = await findExports(s.project.id);
+function showExports(s, jobs) {
+  const exports = findExports(jobs);
   if (exports.running) {
     followExport(exports.running, s.exportCard, s.signal);
   } else if (exports.last && exports.last.id !== readSetting(dismissedExportKey(s.project.id), "")) {
@@ -55,17 +57,18 @@ function landOnImages(s, last) {
  */
 async function findJobs(s) {
   try {
-    const { running, last, finished } = await findImports(s.project.id);
+    const jobs = await projectJobs(s.project.id);
     if (s.signal.aborted) {
       return false;
     }
+    const { running, last, finished } = findImports(jobs);
     if (running) {
       follow(s, trackJob(running, { onChange: s.progress.update, signal: s.signal }));
     } else if (last && last.id !== readSetting(dismissedKey(s.project.id), "")) {
       showReport(s, reportOfLast(last, finished));
       landOnImages(s, last);
     }
-    await showExports(s);
+    showExports(s, jobs);
   } catch (error) {
     /* without the job list the page still works; a running import is found at the next visit */
   }

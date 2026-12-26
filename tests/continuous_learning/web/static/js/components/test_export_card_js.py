@@ -44,24 +44,17 @@ def test_finding_exports_separates_the_one_that_runs_from_the_last_one_that_ende
     script = (
         SETUP
         + """
-    respond = () => ({ jobs: [
-      { id: "a", kind: "import_images", state: "running" }, { id: "b", kind: "export_dataset",
-        state: "done" },
-      { id: "c", kind: "export_dataset", state: "running" }, { id: "d", kind: "export_dataset",
-        state: "failed" } ] });
-    const found = await mod.findExports("proj 1");
-    respond = () => ({ jobs: [] });
-    const none = await mod.findExports("p");
-    return { running: found.running.id, last: found.last.id, path: calls[0].path, none };
+    const found = mod.findExports([
+      { id: "a", kind: "import_images", state: "running" },
+      { id: "b", kind: "export_dataset", state: "done" },
+      { id: "c", kind: "export_dataset", state: "running" },
+      { id: "d", kind: "export_dataset", state: "failed" },
+    ]);
+    return { running: found.running.id, last: found.last.id, none: mod.findExports([]), asked: calls.length };
     """
     )
     found = dom_run(MODULE, script)
-    assert found == {
-        "running": "c",
-        "last": "b",
-        "path": "/api/jobs?project=proj%201",
-        "none": {"running": None, "last": None},
-    }
+    assert found == {"running": "c", "last": "b", "none": {"running": None, "last": None}, "asked": 0}
 
 
 @needs_node

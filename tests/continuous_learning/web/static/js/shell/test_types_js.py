@@ -66,3 +66,24 @@ def test_the_type_constants_are_the_ids_of_the_server():
         "return [mod.CLASSIFICATION, mod.DETECTION, mod.SEGMENTATION, mod.ANOMALY];",
     )
     assert names == list(KNOWN_TYPES)
+
+
+@needs_node
+def test_reads_of_the_types_of_a_project_share_one_request_while_it_waits_for_its_answer():
+    seen = dom_run(
+        MODULE,
+        """
+        const urls = [];
+        let n = 0;
+        globalThis.fetch = async (url) => {
+          urls.push(String(url));
+          n += 1;
+          const body = { types: [{ id: `t${n}` }] };
+          return { ok: true, status: 200, json: async () => body, headers: new Headers() };
+        };
+        const [first, second] = await Promise.all([mod.loadTypes("p1"), mod.loadTypes("p1")]);
+        const later = await mod.loadTypes("p1");
+        return { ids: [first[0].id, second[0].id, later[0].id], urls };
+        """,
+    )
+    assert seen == {"ids": ["t1", "t1", "t2"], "urls": ["/api/projects/p1/types"] * 2}

@@ -1,0 +1,1 @@
+- Internal: opening the Data page reads the project, its types and its job list once instead of two or three times.

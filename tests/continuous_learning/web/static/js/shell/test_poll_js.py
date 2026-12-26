@@ -280,3 +280,18 @@ return { runs: runs.length, results };
 """,
     )
     assert seen == {"runs": 2, "results": ["first", None, "other"]}
+
+
+@needs_node
+def test_reads_of_the_jobs_of_a_project_share_one_request_while_it_waits_for_its_answer():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+answers = [{ body: { jobs: [{ id: "a" }] } }, { body: { jobs: [{ id: "b" }] } }];
+const [first, second] = await Promise.all([mod.projectJobs("p1"), mod.projectJobs("p1")]);
+const later = await mod.projectJobs("p1");
+return { first: first[0].id, second: second[0].id, later: later[0].id, urls };
+""",
+    )
+    assert seen == {"first": "a", "second": "a", "later": "b", "urls": ["/api/jobs?project=p1"] * 2}
