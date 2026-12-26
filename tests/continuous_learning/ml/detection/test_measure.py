@@ -16,6 +16,7 @@ from continuous_learning.data.groups import save_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
+from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core import operation
@@ -84,7 +85,11 @@ class DetectKit:
             self.labels.set_boxes(self.pid, image_id, self.boxes(0, 1), 0, complete=True)
         kept = self.add_images(references)
         for image_id in kept:
-            self.labels.import_box_reference(self.pid, image_id, self.boxes(0, 1), True, "measure_all")
+            answer_of(
+                self.labels.import_box_reference_batch(
+                    self.pid, [ObjectImport(image_id, tuple(self.boxes(0, 1)), True)], "measure_all"
+                )
+            )
         return {"taught": taught, "references": kept, "unlabelled": self.add_images(unlabelled)}
 
     def train(self, **options):
@@ -270,7 +275,11 @@ def test_measuring_again_leaves_difficult_reference_boxes_out_only_when_the_proj
     hard = BoxInput(None, kit.class_ids[0], SHAPES[0], HUMAN, None, frozenset({"difficult"}))
     for number, image_id in enumerate(kit.add_images(12)):
         first = [hard] if number < 3 else kit.boxes(0)
-        kit.labels.import_box_reference(kit.pid, image_id, [*first, *kit.boxes(1)], True, "measure_all")
+        answer_of(
+            kit.labels.import_box_reference_batch(
+                kit.pid, [ObjectImport(image_id, (*first, *kit.boxes(1)), True)], "measure_all"
+            )
+        )
     kit.scheduler.wait(kit.train().id, WAIT)
 
     def measure_again():

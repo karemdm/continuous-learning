@@ -26,7 +26,7 @@ from continuous_learning.labeling.classes.constants import (
 from continuous_learning.labeling.classes.label_index import LabelEntry, LabelIndex, save_cache
 from continuous_learning.labeling.classes.records import LabelFile, LabelRecord
 from continuous_learning.labeling.classes.review import ReviewOp
-from continuous_learning.labeling.classes.summaries import LabelCounts
+from continuous_learning.labeling.classes.summaries import ClassImport, LabelCounts
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.annotation_types import TypeFacts
 from continuous_learning.projects.classes import Classes
@@ -50,8 +50,8 @@ def fake_images(projects, project_id, count):
 
 
 def test_reference_ids_are_the_images_with_a_reference_nobody_labelled(labels, pid, ids):
-    labels.import_reference(pid, ids[0], "c001", "measure_all")
-    labels.import_reference(pid, ids[1], "c002", "measure_all")
+    labels.import_references(pid, [ClassImport(ids[0], "c001")], "measure_all")
+    labels.import_references(pid, [ClassImport(ids[1], "c002")], "measure_all")
     assert labels.reference_ids(pid, "classification") == {ids[0], ids[1]}
     labels.set_class(pid, ids[1], "c001", 0)  # a person labels it: it leaves the evaluation
     assert labels.reference_ids(pid, "classification") == {ids[0]}
@@ -134,7 +134,7 @@ def test_summary_of_a_project_without_images_or_labels(labels, projects, pid):
 
 def test_a_summary_of_some_images_counts_only_those(labels, pid, ids):
     labels.bulk_set(pid, ids[:3], "c001")
-    labels.import_reference(pid, ids[4], "c002", "measure_all")
+    labels.import_references(pid, [ClassImport(ids[4], "c002")], "measure_all")
     # an unknown id is left out
     summary = labels.summary(pid, only=[ids[0], ids[3], ids[4], "0000000000000fff"])
     assert (summary.total_images, summary.labeled, summary.unlabeled) == (3, 1, 2)
@@ -281,7 +281,7 @@ def test_the_sets_and_lists_follow_every_write_the_exclusions_and_the_removal_af
 ):
     assert read_sets(labels, pid)[:3] == (set(), set(), {})
     labels.set_class(pid, ids[0], "c001", 0)
-    labels.import_reference(pid, ids[1], "c001", "measure_all")
+    labels.import_references(pid, [ClassImport(ids[1], "c001")], "measure_all")
     assert read_sets(labels, pid) == (
         {ids[0]},
         {ids[1]},
@@ -352,7 +352,7 @@ def test_a_type_the_project_does_not_have_is_refused(labels, pid, ids):
 
 def test_a_person_labelling_an_image_with_a_reference_takes_it_out_of_the_evaluation(labels, pid, ids):
     for image, reference in zip(ids[:4], ("c001", "c001", "c002", "c002"), strict=True):
-        labels.import_reference(pid, image, reference, "measure_all")
+        labels.import_references(pid, [ClassImport(image, reference)], "measure_all")
     summary = labels.summary(pid).reference
     assert (summary.total, summary.seen, summary.paired, summary.agree) == (4, 0, 0, 0)
     assert summary.per_class == {"c001": 2, "c002": 2}
@@ -381,7 +381,7 @@ def test_the_index_keeps_the_reference_after_a_restart(tmp_path):
         created = projects.create("P")
         Classes(projects, store.count_class).add(created.id, "A")
         found = fake_images(projects, created.id, 2)
-        store.import_reference(created.id, found[0], "c001", "measure_all")
+        store.import_references(created.id, [ClassImport(found[0], "c001")], "measure_all")
         store.flush()
     with Workspace.open(root) as workspace:
         projects = Projects(workspace)
@@ -425,7 +425,7 @@ def test_the_review_list_holds_only_pending_images_in_review_order(labels, pid, 
 
 
 def test_an_image_kept_to_measure_is_held_back_from_the_review_unless_asked(labels, pid, ids):
-    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    labels.import_references(pid, [ClassImport(ids[0], "c001")], "measure_some")
     labels.suggest_many(pid, [(ids[0], guess("c001")), (ids[1], guess("c002"))])
     assert labels.list_images(pid, "all", 0, 10, suggested=True)[0] == 1
     assert labels.list_images(pid, "all", 0, 10, level="likely")[0] == 1
@@ -442,7 +442,7 @@ def test_an_image_kept_to_measure_is_held_back_from_the_review_unless_asked(labe
 def test_count_for_adds_labels_references_and_suggestions_of_the_images_asked(labels, pid, ids):
     labels.set_class(pid, ids[0], "c001", 0)
     labels.set_class(pid, ids[1], "c002", 0)
-    labels.import_reference(pid, ids[2], "c001", "measure_all")
+    labels.import_references(pid, [ClassImport(ids[2], "c001")], "measure_all")
     labels.suggest(pid, ids[3], "c001", 0.9, 1, "r1")
     labels.suggest(pid, ids[2], "c001", 0.9, 1, "r1")  # on an image kept to measure: nobody reviews it
     everything = labels.count_for(pid, ids)
@@ -569,7 +569,7 @@ def test_more_than_fifty_class_ids_are_refused(labels, pid, ids):
 
 
 def test_the_most_useful_order_sorts_both_lists_and_keeps_the_held_images_last(labels, pid, ids):
-    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    labels.import_references(pid, [ClassImport(ids[0], "c001")], "measure_some")
     levels = ["likely", "uncertain", "dont_know", "likely", "uncertain"]
     labels.suggest_many(pid, [(ids[i], guess("c001", level)) for i, level in enumerate(levels)])
     order = [ids[0], ids[3], ids[1], ids[4]]  # the held image is first in the file: it still goes last

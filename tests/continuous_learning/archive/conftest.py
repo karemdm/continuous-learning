@@ -5,6 +5,7 @@ import pytest
 from continuous_learning.archive import scrub
 from continuous_learning.archive.scrub import user_names
 from continuous_learning.data.media.tags import Tags
+from continuous_learning.labeling.classes.summaries import ClassImport
 
 FAKE_USER = "ana-test-user"
 
@@ -18,6 +19,8 @@ def kit(auto_kit, tmp_path, monkeypatch):
     auto_kit.ready()
     extra = auto_kit.add(2)
     for image_id in extra[:2]:
-        auto_kit.labels.import_reference(auto_kit.pid, image_id, auto_kit.class_ids[0], "measure_some")
+        auto_kit.labels.import_references(
+            auto_kit.pid, [ClassImport(image_id, auto_kit.class_ids[0])], "measure_some"
+        )
     Tags(auto_kit.projects).add(auto_kit.pid, extra[:3], "sunny")
     return auto_kit

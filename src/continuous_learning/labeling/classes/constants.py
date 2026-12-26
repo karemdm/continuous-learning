@@ -37,7 +37,7 @@ REFERENCE_SOURCE = "import"  # ``source`` of a reference label: it came with an 
 MEASURE_SOME = "measure_some"  # ``via`` of a reference kept after teaching from a few
 MEASURE_ALL = "measure_all"  # ``via`` of a reference when every label of the import is kept to measure
 MEASURE_HAND = "measure_hand"  # ``via`` of a reference a person made by keeping labelled images to measure
-# What ``Labels.import_class`` did with one image
+# What ``Labels.import_classes`` did with each image
 SET = "set"  # it had no class
 REPLACED = "replaced"  # it had another class and the import replaced it
 KEPT = "kept"  # it had another class and the import left it

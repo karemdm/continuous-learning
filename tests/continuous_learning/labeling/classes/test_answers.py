@@ -10,6 +10,7 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, CONFIRMED, CORRECTED, HUMAN
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput, polygon_of
@@ -268,7 +269,11 @@ def test_a_rejected_box_is_not_suggested_again_on_its_image_until_it_is_forgotte
 def test_accepting_a_box_takes_the_image_out_of_the_measure_and_rejecting_does_not(labels, boxes_project):
     pid, ids = boxes_project
     for image_id in ids[:2]:
-        labels.import_box_reference(pid, image_id, [box("c002", [0.1, 0.1, 0.5, 0.5])], True, "measure_all")
+        answer_of(
+            labels.import_box_reference_batch(
+                pid, [ObjectImport(image_id, (box("c002", [0.1, 0.1, 0.5, 0.5]),), True)], "measure_all"
+            )
+        )
         labels.suggest_boxes_many(pid, [(image_id, box_answer(LIKELY_BOX))])
     kept = labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")], annotation_type="detection")
     assert kept.reference is not None and kept.reference.seen_at is None

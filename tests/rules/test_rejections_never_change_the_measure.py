@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from continuous_learning.core.config import Settings
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.web.app import create_app
 
 TYPE = "types/classification"
@@ -60,7 +61,7 @@ def setup(tmp_path, make_image, fake_components):
             )
         labels = client.app.state.labels
         for image_id, class_id in zip(ids[12:], ("c001", "c002", "c003", "c001"), strict=True):
-            labels.import_reference(pid, image_id, class_id, "measure_all")
+            labels.import_references(pid, [ClassImport(image_id, class_id)], "measure_all")
         yield client, pid, ids
 
 

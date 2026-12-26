@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 from tests.continuous_learning.web.conftest import wait_for_job
 
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.ml.anomaly.anomaly import Threshold, map_values
 from continuous_learning.ml.anomaly.scores import MAPS_FOLDER
 from continuous_learning.ml.catalog.families import Families
@@ -94,8 +95,8 @@ def test_the_anomaly_learn_writes_a_version_and_the_maps_of_the_images_nobody_la
 
 def test_the_map_of_an_image_kept_to_measure_is_never_shown(client, parts):
     pid, by_name, _, defect = parts
-    client.app.state.labels.import_reference(
-        pid, by_name["u1.png"], defect, "measure_some", annotation_type="anomaly"
+    client.app.state.labels.import_references(
+        pid, [ClassImport(by_name["u1.png"], defect)], "measure_some", annotation_type="anomaly"
     )
     refused = client.get(f"/api/projects/{pid}/{ANOMALY_TYPE}/maps/{by_name['u1.png']}")
     assert (refused.status_code, refused.json()["code"]) == (404, "no_anomaly_map")
@@ -114,8 +115,8 @@ def test_the_map_route_needs_a_version_and_the_anomaly_type(client, parts):
 def learn_parts(client, pid, by_name, normal, defect):
     label_anomaly(client, pid, [by_name[f"n{number}.png"] for number in range(10)], normal)
     label_anomaly(client, pid, [by_name[f"d{number}.png"] for number in range(3)], defect)
-    client.app.state.labels.import_reference(
-        pid, by_name["u1.png"], defect, "measure_some", annotation_type="anomaly"
+    client.app.state.labels.import_references(
+        pid, [ClassImport(by_name["u1.png"], defect)], "measure_some", annotation_type="anomaly"
     )
     response = client.post(f"/api/projects/{pid}/{ANOMALY_TYPE}/learn", json={"component": "fakenet"})
     assert wait_for_job(client, response.json()["id"])["state"] == "done"

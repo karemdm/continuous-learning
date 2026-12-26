@@ -11,6 +11,7 @@ from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.data.media import image_ingest as images_module
 from continuous_learning.data.media.masks import REGION_FILL_ALPHA
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_answers, write_order
 
@@ -379,7 +380,7 @@ def test_most_useful_first_follows_the_order_of_the_suggesting_version(client, p
     url = f"/api/projects/{pid}/images"
     ids = [item["id"] for item in client.get(url).json()["items"]]
     labels = client.app.state.labels
-    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    labels.import_references(pid, [ClassImport(ids[0], "c001")], "measure_some")
     labels.suggest_many(
         pid,
         [

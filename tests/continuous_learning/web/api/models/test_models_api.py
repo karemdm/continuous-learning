@@ -6,6 +6,7 @@ from tests.conftest import finetune_families, write_colour_image, write_fake_com
 from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.detection import measure as detect_measure
@@ -40,7 +41,7 @@ def project(client, tmp_path, fake_families, fake_components, make_colour):
         if number < 6:
             state.labels.set_class(pid, image_id, classes[kind], 0)
         elif number < 16:
-            state.labels.import_reference(pid, image_id, classes[kind], "measure_some")
+            state.labels.import_references(pid, [ClassImport(image_id, classes[kind])], "measure_some")
     return pid
 
 
@@ -129,7 +130,11 @@ def boxes_project(client, tmp_path, make_image):
         assert client.put(f"/api/projects/{pid}{BOXES}/labels/{image_id}/boxes", json=body).status_code == 200
     for image_id in ids[8:20]:
         inputs = [BoxInput(None, item["class_id"], item["bbox"]) for item in boxes]
-        state.labels.import_box_reference(pid, image_id, inputs, True, "measure_all")
+        answer_of(
+            state.labels.import_box_reference_batch(
+                pid, [ObjectImport(image_id, tuple(inputs), True)], "measure_all"
+            )
+        )
     return pid, ids
 
 
@@ -350,7 +355,11 @@ def test_the_errors_are_cached_until_the_reference_or_the_answers_change(
         BoxInput(None, cid, bbox)
         for cid, bbox in zip(client.get(f"{base}/models/1").json()["classes"], SHAPES, strict=True)
     ]
-    client.app.state.labels.import_box_reference(pid, ids[8], inputs[:1], True, "measure_all")
+    answer_of(
+        client.app.state.labels.import_box_reference_batch(
+            pid, [ObjectImport(ids[8], tuple(inputs[:1]), True)], "measure_all"
+        )
+    )
     assert client.get(f"{base}/models/1/errors").json()["total"] >= 0 and len(reads) == 2
     assert first["looked"]
 

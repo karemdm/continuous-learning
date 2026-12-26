@@ -540,18 +540,18 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   labels by hand: the class (or the boxes and `complete`) of the selected images, or of a share drawn at random
   inside each class (`labeling/classes/reserve.py`), moves into a reference with `via: measure_hand`; for boxes promotion moves the reference boxes (ids renumbered, `source: human`,
   `via: import`) and `complete` into the label and drops the block, so the dataset view reads them and the
-  reference never measures them again. `Labels.import_reference` writes a reference and gives no reference to an
+  reference never measures them again. `Labels.import_references` writes a reference and gives no reference to an
   image already taught by an import with the same class, so a re-import with a different choice never makes an
   image both. The reference of a type of boxes has no `class`: it holds the boxes of the dataset in `objects`
   (`{id: "r1", kind: "box", class, bbox}`, no provenance) and `complete` when the dataset says every object is
   drawn. The Label screen never shows it, the dataset view of the boxes (`box_dataset`) and the counts never read
   it (a rule test keeps it so), and a person who saves the boxes of the image sets `seen_at`.
-  `Labels.import_box_reference` writes it (and gives none to an image already taught the same boxes by an
-  import); `Labels.import_boxes` sets the boxes of an import as examples (`human`, `via: import`), keeps or
-  replaces a different label and moves a reference into the label, as `import_class` does for a class.
+  `Labels.import_box_reference_batch` writes it (and gives none to an image already taught the same boxes by an
+  import); `Labels.import_box_batch` sets the boxes of an import as examples (`human`, `via: import`), keeps or
+  replaces a different label and moves a reference into the label, as `import_classes` does for a class.
   The reference of a type of polygons and masks works the same way with its objects (`polygon` or `mask`,
   without provenance; a mask keeps its own file under `masks/<iid>/`, which the clean-up after each write
-  keeps): `Labels.import_shapes` and `Labels.import_shape_reference` write an import as examples or as a
+  keeps): `Labels.import_shape_batch` and `Labels.import_shape_reference_batch` write an import as examples or as a
   reference, "keep to measure" moves the polygons, masks and `complete` of a label into it and "use as
   examples" moves them back with `source: human` and `via: import`. The mask file of a reference is never
   served by `GET .../masks/{oid}.png`, which reads the label only.
@@ -879,8 +879,8 @@ Images with boxes follow the same steps as the labelled import, for a project wi
 - **Apply** (`POST .../labeled-import/boxes`): `choices` (`existing`, `new`, `ignore`; a name with no choice is ignored,
   its boxes are counted in `skipped`), `conflicts` (`keep` or `replace` a different label an image already has),
   `purpose` (`teach_some` by default, `measure_all`, `teach_all`), `per_class`, `seed`, `task_name`, `job_size`. The
-  boxes that teach are `human` with `via: import` (`Labels.import_boxes`); the others are kept in the hidden `reference`
-  block (`Labels.import_box_reference`, 3.2), so Label never shows them and the training view never reads them. The draw
+  boxes that teach are `human` with `via: import` (`Labels.import_box_batch`); the others are kept in the hidden `reference`
+  block (`Labels.import_box_reference_batch`, 3.2), so Label never shows them and the training view never reads them. The draw
   (`reference_split.choose_taught_sets`, also for polygons and masks) counts an image for every class it shows: the
   classes are served from the rarest, each gets `per_class` images when the import has them, and images whose other
   classes still need examples come first; an image with no box is drawn apart. Which kinds of image (sets of classes)
@@ -917,7 +917,7 @@ pixels only when it is needed, so a large file is never held as masks in memory)
   unknown), the images with and without shapes, `polygons` and `masks` and the
   refused shapes by reason.
 - **Apply** (`POST .../labeled-import/shapes`): the body of the import with boxes. The job (`params.source: shapes`)
-  writes examples with `Labels.import_shapes` and references with `Labels.import_shape_reference`; the result `labels`
+  writes examples with `Labels.import_shape_batch` and references with `Labels.import_shape_reference_batch`; the result `labels`
   has the counts of boxes with `objects` and `reference_objects` instead of boxes, and `shapes: true`. A second import of the same source changes nothing (`same`). Round trip (tested for the four
   formats): the IoU of each object with what was written is above 0.99.
 

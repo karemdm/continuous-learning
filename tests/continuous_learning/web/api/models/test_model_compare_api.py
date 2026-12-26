@@ -6,6 +6,7 @@ import pytest
 from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
 from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.measure import compare_boxes_cache
@@ -37,7 +38,7 @@ def project(client, tmp_path, fake_families, fake_components, make_colour):
         if number < 6:
             state.labels.set_class(pid, image_id, classes[kind], 0)
         elif number < 16:
-            state.labels.import_reference(pid, image_id, classes[kind], "measure_some")
+            state.labels.import_references(pid, [ClassImport(image_id, classes[kind])], "measure_some")
     return pid
 
 
@@ -154,7 +155,11 @@ def boxes_project(client, tmp_path, make_image):
         assert client.put(f"/api/projects/{pid}{BOXES}/labels/{image_id}/boxes", json=body).status_code == 200
     for image_id in ids[8:20]:
         inputs = [BoxInput(None, item["class_id"], item["bbox"]) for item in boxes]
-        state.labels.import_box_reference(pid, image_id, inputs, True, "measure_all")
+        answer_of(
+            state.labels.import_box_reference_batch(
+                pid, [ObjectImport(image_id, tuple(inputs), True)], "measure_all"
+            )
+        )
     return pid, ids
 
 
@@ -211,8 +216,11 @@ def test_anomaly_versions_are_compared_on_the_image_auroc(client, tmp_path, colo
     )
     ids = sorted(state.images.load(pid))
     for index, image_id in enumerate(ids):
-        state.labels.import_reference(
-            pid, image_id, defect if index % 2 else normal, "measure_some", annotation_type=ANOMALY
+        state.labels.import_references(
+            pid,
+            [ClassImport(image_id, defect if index % 2 else normal)],
+            "measure_some",
+            annotation_type=ANOMALY,
         )
     project_dir = state.projects.path_of(pid)
     for scale in (0.0, 1.0):

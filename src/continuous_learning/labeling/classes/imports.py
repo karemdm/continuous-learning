@@ -31,39 +31,6 @@ from continuous_learning.projects.project_models import CLASSIFICATION, Project,
 class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
     """Classes and reference labels that came with an imported dataset."""
 
-    def import_class(
-        self,
-        project_id: str,
-        image_id: str,
-        class_id: str,
-        replace_existing: bool,
-        *,
-        annotation_type: str = CLASSIFICATION,
-        classes: Sequence[str] | None = None,
-    ) -> ImportedLabel:
-        """Set the class that came with an imported dataset: ``human``, ``via: import`` (one image).
-
-        As ``import_classes`` for one image.
-
-        Args:
-            project_id: the project id.
-            image_id: the image id.
-            class_id: the class; it must be a class of the annotation type.
-            replace_existing: True to replace a different class, False to keep it.
-            annotation_type: the annotation type; its label must be the class of the whole image.
-            classes: in a project with several classes per image, every class of the image (empty for "none of
-                these"; ``class_id`` is then not read) in the classification type; None for one class.
-
-        Returns:
-            What was done and the class the image had before.
-
-        Raises:
-            The errors of ``import_classes``.
-        """
-        wanted = ClassImport(image_id, class_id, None if classes is None else tuple(classes))
-        chosen = annotation_type if classes is None else CLASSIFICATION
-        return self.import_classes(project_id, [wanted], replace_existing, annotation_type=chosen)[image_id]
-
     def import_classes(
         self,
         project_id: str,
@@ -111,39 +78,6 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
         change = partial(self._imported_class, annotation_type, replace_existing, by_image, answers)
         self._bulk_or_raise(project_id, annotation_type, list(by_image), change)
         return answers
-
-    def import_reference(
-        self,
-        project_id: str,
-        image_id: str,
-        class_id: str,
-        via: str,
-        *,
-        annotation_type: str = CLASSIFICATION,
-        classes: Sequence[str] | None = None,
-    ) -> ImportedLabel:
-        """Keep the class that came with an imported dataset to measure, not to teach (one image).
-
-        As ``import_references`` for one image.
-
-        Args:
-            project_id: the project id.
-            image_id: the image id.
-            class_id: the class; it must be a class of the annotation type.
-            via: the choice of the import, ``measure_some`` or ``measure_all``.
-            annotation_type: the annotation type; its label must be the class of the whole image.
-            classes: in a project with several classes per image, every class of the image (empty for "none of
-                these"; ``class_id`` is then not read) in the classification type; None for one class.
-
-        Returns:
-            What was done and the class the reference had before.
-
-        Raises:
-            The errors of ``import_references``.
-        """
-        wanted = ClassImport(image_id, class_id, None if classes is None else tuple(classes))
-        chosen = annotation_type if classes is None else CLASSIFICATION
-        return self.import_references(project_id, [wanted], via, annotation_type=chosen)[image_id]
 
     def import_references(
         self,

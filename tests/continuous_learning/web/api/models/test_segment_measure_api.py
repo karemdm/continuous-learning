@@ -2,6 +2,7 @@ from tests.conftest import write_image
 from tests.continuous_learning.web.api.models.test_models_api import TRIANGLE
 from tests.continuous_learning.web.conftest import wait_for_job
 
+from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.projects.image_records import Candidate
 
@@ -29,8 +30,13 @@ def masks_with_reference(client, tmp_path, make_image, apart=False):
     for image_id in ids[:12]:
         state.labels.set_shapes(pid, image_id, shapes, 0, annotation_type="segmentation", complete=True)
     for image_id in ids[12:24]:
-        state.labels.import_shape_reference(
-            pid, image_id, shapes, True, "measure_all", annotation_type="segmentation"
+        answer_of(
+            state.labels.import_shape_reference_batch(
+                pid,
+                [ObjectImport(image_id, tuple(shapes), True)],
+                "measure_all",
+                annotation_type="segmentation",
+            )
         )
     return pid, ids
 

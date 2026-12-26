@@ -1,5 +1,6 @@
 """Tests of model_threshold_api."""
 
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
 from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.versions.models import reserve_number, write_card
@@ -29,7 +30,9 @@ def anomaly_version(client, tmp_path, colour_image, count=24):
     ids = sorted(state.images.load(pid))
     for index, image_id in enumerate(ids):
         label = defect if index % 2 else normal
-        state.labels.import_reference(pid, image_id, label, "measure_some", annotation_type=ANOMALY)
+        state.labels.import_references(
+            pid, [ClassImport(image_id, label)], "measure_some", annotation_type=ANOMALY
+        )
     project_dir = state.projects.path_of(pid)
     number = reserve_number(project_dir)
     write_card(project_dir, number, {"type": ANOMALY, "levels": {"threshold": 0.9}})

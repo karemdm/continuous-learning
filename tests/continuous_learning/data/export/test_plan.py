@@ -30,6 +30,7 @@ from continuous_learning.data.importing.detection.box_import import submit_impor
 from continuous_learning.data.importing.detection.box_plan import scan_boxes
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
@@ -156,7 +157,7 @@ def kept_to_measure(stack, source):
     projects, images, labels, *_ = stack
     loose = next(record.id for record, entry in labels.list_images(source, "all", 0, 10)[1] if entry is None)
     trinca = next(item.id for item in projects.get(source).classes if item.name == "Trinca")
-    labels.import_reference(source, loose, trinca, "measure_some")
+    labels.import_references(source, [ClassImport(loose, trinca)], "measure_some")
     return loose
 
 

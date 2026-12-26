@@ -6,6 +6,7 @@ from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotFound
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, CONFIRMED, CORRECTED
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.classes.summaries import ClassImport
 
 
 def image_id(number):
@@ -136,7 +137,7 @@ def test_correcting_to_the_class_the_model_guessed_is_an_accept(labels, pid, ids
 
 
 def test_reviewing_an_image_kept_to_measure_takes_it_out_and_undo_keeps_it_out(labels, pid, ids):
-    labels.import_reference(pid, ids[0], "c001", "measure_some")
+    labels.import_references(pid, [ClassImport(ids[0], "c001")], "measure_some")
     labels.suggest_many(pid, [(ids[0], guess("c001"))])
     accepted = labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")])
     assert accepted.reference.seen_at is not None
@@ -146,7 +147,7 @@ def test_reviewing_an_image_kept_to_measure_takes_it_out_and_undo_keeps_it_out(l
 
 
 def test_the_class_filter_never_reveals_the_class_of_an_image_kept_to_measure(labels, pid, ids):
-    labels.import_reference(pid, ids[0], "c002", "measure_some")
+    labels.import_references(pid, [ClassImport(ids[0], "c002")], "measure_some")
     labels.suggest_many(pid, [(ids[0], guess("c002", "likely")), (ids[1], guess("c002", "likely"))])
     for include in (False, True):
         total, page = labels.list_images(pid, "all", 0, 10, "c002", suggested=True, include_reference=include)

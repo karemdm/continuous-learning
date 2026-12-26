@@ -11,7 +11,7 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import derive_support
-from continuous_learning.labeling.classes.summaries import is_labeled
+from continuous_learning.labeling.classes.summaries import ClassImport, is_labeled
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
@@ -42,7 +42,7 @@ def setup(tmp_path):
 
 def test_guesses_never_count_as_labels_progress_or_support(setup):
     labels, pid = setup
-    labels.import_reference(pid, IMAGES[3], "c001", "measure_some")
+    labels.import_references(pid, [ClassImport(IMAGES[3], "c001")], "measure_some")
     guesses = [
         (image, {"class": "c001", "score": 0.99, "level": level, "model": 1, "run": "r1"})
         for image, level in zip(IMAGES, LEVELS, strict=True)

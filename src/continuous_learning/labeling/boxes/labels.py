@@ -32,7 +32,7 @@ from continuous_learning.labeling.classes.constants import (
 from continuous_learning.labeling.classes.filters import clean_source, ensure_box_type
 from continuous_learning.labeling.classes.records import LabelRecord, ReferenceLabel, stamp_of
 from continuous_learning.labeling.classes.store import LabelStore
-from continuous_learning.labeling.classes.summaries import ImportedBoxes, ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ImportedBoxes, ObjectImport
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import DETECTION, Project, require_type
@@ -121,40 +121,6 @@ class BoxLabels(LabelStore):
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
 
-    def import_boxes(
-        self,
-        project_id: str,
-        image_id: str,
-        boxes: Sequence[BoxInput],
-        complete: bool,
-        replace_existing: bool,
-        *,
-        annotation_type: str = DETECTION,
-    ) -> ImportedBoxes:
-        """Set the boxes that came with an imported dataset: ``human``, ``via: import`` (one image).
-
-        As ``import_box_batch`` for one image.
-
-        Args:
-            project_id: the project id.
-            image_id: the image id.
-            boxes: the boxes, ``bbox`` relative to the image (see ``boxes.clean_import``).
-            complete: True when the dataset says every object of the image is drawn (``complete``).
-            replace_existing: True to replace a different label, False to keep it.
-            annotation_type: the annotation type; its label must be a set of boxes.
-
-        Returns:
-            What was done, how many boxes the image had and how many came.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            AppError: the error ``import_box_batch`` gives the image.
-        """
-        wanted = [ObjectImport(image_id, tuple(boxes), complete)]
-        return answer_of(
-            self.import_box_batch(project_id, wanted, replace_existing, annotation_type=annotation_type)
-        )
-
     def import_box_batch(
         self,
         project_id: str,
@@ -195,40 +161,6 @@ class BoxLabels(LabelStore):
         change = partial(self._imported_boxes, annotation_type, replace_existing, by_image, answers)
         answers.update(self._bulk_failures(project_id, annotation_type, list(by_image), change))
         return answers
-
-    def import_box_reference(
-        self,
-        project_id: str,
-        image_id: str,
-        boxes: Sequence[BoxInput],
-        complete: bool,
-        via: str,
-        *,
-        annotation_type: str = DETECTION,
-    ) -> ImportedBoxes:
-        """Keep the boxes that came with an imported dataset to measure, not to teach (one image).
-
-        As ``import_box_reference_batch`` for one image.
-
-        Args:
-            project_id: the project id.
-            image_id: the image id.
-            boxes: the boxes, ``bbox`` relative to the image (see ``boxes.clean_import``).
-            complete: True when the dataset says every object of the image is drawn.
-            via: the choice of the import, ``measure_some`` or ``measure_all``.
-            annotation_type: the annotation type; its label must be a set of boxes.
-
-        Returns:
-            ``set``, ``replaced`` or ``same``, with the number of boxes the reference held before and now.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            AppError: the error ``import_box_reference_batch`` gives the image.
-        """
-        wanted = [ObjectImport(image_id, tuple(boxes), complete)]
-        return answer_of(
-            self.import_box_reference_batch(project_id, wanted, via, annotation_type=annotation_type)
-        )
 
     def import_box_reference_batch(
         self,

@@ -27,6 +27,7 @@ from continuous_learning.labeling.classes.constants import (
     HUMAN,
 )
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
@@ -476,7 +477,7 @@ def test_a_file_without_a_reference_keeps_the_bytes_of_the_released_versions(lab
 
 def test_a_reference_of_an_image_a_person_already_labelled_counts_as_seen(labels, pid, ids):
     labels.set_class(pid, ids[0], "c001", 0)
-    labels.import_reference(pid, ids[0], "c002", "measure_all")
+    labels.import_references(pid, [ClassImport(ids[0], "c002")], "measure_all")
     summary = labels.summary(pid).reference
     assert (summary.total, summary.seen, summary.paired, summary.agree) == (0, 1, 1, 0)
 
@@ -520,9 +521,9 @@ def test_every_write_says_how_it_was_made(labels, pid, ids):
     assert labels.clear(pid, ids[0], 2, how="key").updated["via"] == "key"
     labels.bulk_set(pid, [ids[1]], "c001")
     assert labels.get(pid, ids[1]).updated["via"] == "batch"
-    labels.import_class(pid, ids[2], "c002", replace_existing=False)
+    labels.import_classes(pid, [ClassImport(ids[2], "c002")], False)
     assert labels.get(pid, ids[2]).updated["via"] == "import"
-    labels.import_reference(pid, ids[3], "c001", "measure_some")
+    labels.import_references(pid, [ClassImport(ids[3], "c001")], "measure_some")
     labels.promote_reference(pid, [ids[3]])
     assert labels.get(pid, ids[3]).updated["via"] == "import"
     history = labels.get(pid, ids[0]).history

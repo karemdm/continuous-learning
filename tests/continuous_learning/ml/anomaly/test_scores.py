@@ -13,6 +13,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import Levels, Threshold
 from continuous_learning.ml.anomaly.learn import submit_learn
@@ -100,7 +101,9 @@ class AnomalyKit:
         self.labels.set_class(self.pid, image_id, class_id, 0, annotation_type=TYPE)
 
     def reference(self, image_id, class_id):
-        self.labels.import_reference(self.pid, image_id, class_id, "measure_some", annotation_type=TYPE)
+        self.labels.import_references(
+            self.pid, [ClassImport(image_id, class_id)], "measure_some", annotation_type=TYPE
+        )
 
     def learn(self, **options):
         job = submit_learn(

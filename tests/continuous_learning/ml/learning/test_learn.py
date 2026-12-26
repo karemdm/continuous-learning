@@ -18,6 +18,7 @@ from continuous_learning.data.groups import save_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CONFIRMED
 from continuous_learning.labeling.classes.review import LEVELS, review_counts
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.runner import Limits
@@ -101,7 +102,9 @@ class Stack:
             if position < teach:
                 self.labels.set_class(self.pid, image_id, self.class_ids[kind], 0)
             elif position < teach + references:
-                self.labels.import_reference(self.pid, image_id, self.class_ids[kind], "measure_some")
+                self.labels.import_references(
+                    self.pid, [ClassImport(image_id, self.class_ids[kind])], "measure_some"
+                )
         return ids, truth
 
     def learn(self, **options):
@@ -418,7 +421,9 @@ def test_the_incremental_protocol_never_loses_what_was_learned(stack):
     positions = np.tile(np.arange(per_class), len(CLASS_NAMES))
     for image_id, kind, position in zip(ids, kinds, positions, strict=True):
         if position >= per_class - references:  # the same reference images in every round
-            stack.labels.import_reference(stack.pid, image_id, stack.class_ids[int(kind)], "measure_some")
+            stack.labels.import_references(
+                stack.pid, [ClassImport(image_id, stack.class_ids[int(kind)])], "measure_some"
+            )
     rounds = []
     taught = set()
     for number, per_round in enumerate((10, 20, 30), start=1):
