@@ -54,14 +54,16 @@ def test_the_chip_is_added_to_the_upper_row_and_shows_the_count_once_read():
         + """
         const s = makeState();
         mod.buildIssuesFilter(s);
-        const before = s.issuesFilter.text.textContent;
+        const before = [s.issuesFilter.text.textContent, s.issuesFilter.button.hidden];
         await tick(); await tick();
         const button = s.upper.querySelector("button");
-        return { before, after: s.issuesFilter.text.textContent, url: requests[0],
+        return { before, after: s.issuesFilter.text.textContent, url: requests[0], shown: !button.hidden,
           pressed: button.getAttribute("aria-pressed"), inRow: button !== null };
         """,
     )
-    assert shown["before"] == "ui.checks.filter" and shown["after"] == "ui.flags.filter_count"
+    # hidden until the count is read, so a screen with no problem never shows it for a moment
+    assert shown["before"] == ["ui.checks.filter", True] and shown["after"] == "ui.flags.filter_count"
+    assert shown["shown"] is True
     assert shown["url"] == "/api/projects/p1/detection/geometry-issues?limit=0"  # the count alone
     assert shown["pressed"] == "false" and shown["inRow"] is True
 
@@ -99,10 +101,14 @@ def test_a_failed_count_read_keeps_the_chip_without_a_number():
         const s = makeState();
         mod.buildIssuesFilter(s);
         await tick(); await tick();
-        return { text: s.issuesFilter.text.textContent, count: s.issuesFilter.count ?? null };
+        const first = { text: s.issuesFilter.text.textContent, count: s.issuesFilter.count, hidden: s.issuesFilter.button.hidden };
+        s.issuesFilter.count = 3;  // a later read that fails keeps the count drawn before
+        mod.countLater(s);
+        await new Promise((done) => setTimeout(done, 900)); await tick(); await tick();
+        return { first, later: s.issuesFilter.count };
         """,
     )
-    assert shown == {"text": "ui.checks.filter", "count": None}
+    assert shown == {"first": {"text": "ui.checks.filter", "count": None, "hidden": False}, "later": 3}
 
 
 @needs_node
