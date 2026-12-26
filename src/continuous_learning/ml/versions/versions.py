@@ -37,7 +37,14 @@ from typing import Any
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.job import CANCELLED, DONE, FAILED, INTERRUPTED, RUNNING
-from continuous_learning.core.storage import JsonObject, read_json, read_types, utc_now, write_json
+from continuous_learning.core.storage import (
+    JsonObject,
+    read_json,
+    read_types,
+    utc_now,
+    write_json,
+    write_type,
+)
 from continuous_learning.ml.versions.card_warnings import shown_warnings
 from continuous_learning.ml.versions.models import (
     card_path,
@@ -107,10 +114,7 @@ def write_current(project_dir: Path, annotation_type: str, number: int) -> None:
         annotation_type: the annotation type.
         number: the version.
     """
-    path = current_path(project_dir)
-    types = dict(read_types(path, FORMAT_VERSION))
-    types[annotation_type] = number
-    write_json(path, {"format_version": FORMAT_VERSION, "types": types})
+    write_type(current_path(project_dir), FORMAT_VERSION, annotation_type, number)
 
 
 def writes_suggestions(project_dir: Path, annotation_type: str, number: int) -> bool:

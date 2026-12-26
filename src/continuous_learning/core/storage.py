@@ -296,6 +296,25 @@ def read_types(path: Path, format_version: int) -> JsonObject:
     return types
 
 
+def write_type(path: Path, format_version: int, annotation_type: str, value: Any) -> None:
+    """Write the setting of one annotation type in a file that keeps one per type (the others stay).
+
+    Call it under the lock of the project.
+
+    Args:
+        path: the file.
+        format_version: the format version the file is written in.
+        annotation_type: the annotation type.
+        value: its setting.
+
+    Raises:
+        DamagedFile: if the file cannot be read or ``types`` is not an object.
+    """
+    types = dict(read_types(path, format_version))
+    types[annotation_type] = value
+    write_json(path, {"format_version": format_version, "types": types})
+
+
 def load_versioned(path: Path) -> JsonObject:
     """Read a JSON object that carries a valid ``format_version``.
 

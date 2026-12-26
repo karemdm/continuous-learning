@@ -11,7 +11,7 @@ A type that has no entry has every option off (``DEFAULT_LEAVE_OUT_DIFFICULT``).
 from pathlib import Path
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import read_types, write_json
+from continuous_learning.core.storage import read_types, write_type
 
 FORMAT_VERSION = 1
 OPTIONS_FILE = "evaluate.json"
@@ -62,7 +62,4 @@ def write_leave_out_difficult(project_dir: Path, annotation_type: str, chosen: b
         annotation_type: the annotation type.
         chosen: True to leave the difficult reference objects out of the measure.
     """
-    path = options_path(project_dir)
-    types = dict(read_types(path, FORMAT_VERSION))
-    types[annotation_type] = {LEAVE_OUT_DIFFICULT: chosen}
-    write_json(path, {"format_version": FORMAT_VERSION, "types": types})
+    write_type(options_path(project_dir), FORMAT_VERSION, annotation_type, {LEAVE_OUT_DIFFICULT: chosen})
