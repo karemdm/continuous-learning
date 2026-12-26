@@ -56,7 +56,7 @@ const words = async () => {
 };
 const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null } = {}) => {
   answers = {
-    "/tasks": { tasks: [{ id: 7, name: "Task 7", images, labeled }] },
+    "/tasks": { tasks: [{ id: 7, name: "Task 7", images, labeled, references }] },
     "/labels/summary": { per_class: {}, reference: { total: references }, suggestions },
     "/models": { models, current },
     "/api/types": { types: [] },
@@ -224,6 +224,22 @@ def test_the_next_step_says_the_labeled_images_in_the_sentence_of_the_other_scre
     assert (
         shown == "ui.label.progress.text · ui.data.count.references. 6 to go."
     )  # the same sentence as Data, the list, the tile and the task
+
+
+@needs_node
+def test_the_images_kept_to_measure_are_said_once_on_the_overview_when_the_next_step_is_not_to_keep_them():
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        await words();
+        const ready = await mount({ images: 100, labeled: 10, references: 90 });
+        const only = await mount({ images: 90, labeled: 0, references: 90 });
+        const count = (text) => text.split("ui.data.count.references").length - 1;
+        return [count(ready.text), count(ready.tasks.textContent), count(ready.metrics), count(only.tasks.textContent)];
+        """,
+    )
+    assert shown == [0, 0, 1, 1]  # the banner and the task row leave it to the labeled tile; a task of only those says it
 
 
 @needs_node

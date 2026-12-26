@@ -32,7 +32,7 @@ import { changeTypeDialog } from "./change-type-dialog.js";
 import { addType, drawTypes, saveMultiLabel, tableHead } from "./project-types.js";
 import { sectionHref } from "../shell/current-project.js";
 import { modelsHref } from "../shell/routes.js";
-import { labelableImages, labeledSummary, progressFraction } from "../shell/progress.js";
+import { labelableImages, labeledSummary, progressFraction, progressSentence } from "../shell/progress.js";
 
 /** The steps whose sentence has a version for the types of boxes and of shapes (`ui.next.<step>.text_boxes`, `.text_shapes`). */
 const BOX_STEP_TEXTS = new Set(["classes", "label", "ready", "done"]);
@@ -177,7 +177,7 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses }) {
     total: formatNumber(work),
     all: formatNumber(counts.images),
     references: formatNumber(counts.references),
-    summary: labeledSummary(counts.images, counts.labeled, counts.references),
+    summary: step === "keep" ? labeledSummary(counts.images, counts.labeled, counts.references) : progressSentence(counts.labeled, work),
     left: formatNumber(Math.max(0, work - counts.labeled)),
     percent: formatPercent(progressFraction(counts.labeled, work)),
     review: formatNumber(counts.toReview ?? 0),
@@ -240,7 +240,8 @@ function showTask(projectId, taskId) {
 }
 
 /**
- * Build the row of a task in the summary.
+ * Build the row of a task in the summary. The images kept to measure are said once on the page, in the labeled tile;
+ * the row says them only for a task made of nothing else.
  * @param {Object} task - the task as the API gave it.
  * @param {string} projectId - the project.
  * @returns {HTMLElement} the `<tr>`.
@@ -257,7 +258,7 @@ function taskRow(task, projectId) {
       "td",
       { class: "cell-progress" },
       progressBar(task.labeled, work, task.name),
-      el("span", { class: "progress-text", text: labeledSummary(task.images, task.labeled, task.references ?? 0) }),
+      el("span", { class: "progress-text", text: work > 0 ? progressSentence(task.labeled, work) : labeledSummary(task.images, task.labeled, task.references ?? 0) }),
     ),
     el(
       "td",
