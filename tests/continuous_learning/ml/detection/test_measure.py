@@ -2,6 +2,7 @@
 
 import json
 import sys
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -115,6 +116,29 @@ asked: list[list[str]] = []  # the images each Measure again asked the worker fo
 def spy_on_predicted(job_id, family, variant, device, operation, params, component, inputs):
     asked.append([str(item["id"]) for item in inputs["predict"]])
     return REAL_WORKER_SPEC(job_id, family, variant, device, operation, params, component, inputs)
+
+
+def test_two_measurements_asked_at_once_queue_one_job_that_both_follow(kit, at_once):
+    kit.populate(teach=6, references=4, unlabelled=0)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    ask = partial(
+        detect_measure.submit_measure,
+        kit.scheduler,
+        kit.images,
+        kit.labels,
+        kit.families,
+        kit.devices,
+        kit.pid,
+        "detection",
+        1,
+        "cpu",
+        FAST,
+    )
+    with kit.scheduler.hold():
+        jobs = at_once(kit.scheduler, ask)
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    assert [job.kind for job in kit.scheduler.list(kit.pid)].count("ml_measure") == 1
+    kit.scheduler.wait(jobs[0].id, WAIT)
 
 
 def test_measuring_again_predicts_on_the_reference_it_has_now_and_keeps_the_card_as_it_was(kit, monkeypatch):
