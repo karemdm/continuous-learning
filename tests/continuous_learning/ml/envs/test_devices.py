@@ -182,6 +182,26 @@ def test_a_failed_probe_is_not_kept(monkeypatch, tmp_path):
     assert not cache.exists()
 
 
+def test_a_failed_probe_is_asked_again_after_a_pause(monkeypatch):
+    answers = iter([probe_with(ok=False), probe_with()])
+    monkeypatch.setattr(devices, "run_probe", lambda python, modules, timeout: next(answers))
+    cached = DeviceProbe(PYTHON)
+    assert cached.get().ok is False
+    assert cached.get().ok is False  # the same failed answer: no new probe yet
+    cached._failed_at -= devices.PROBE_RETRY  # the pause has gone by
+    assert cached.get().ok is True
+
+
+def test_a_renewal_that_fails_keeps_the_good_answer(monkeypatch, tmp_path):
+    cache = tmp_path / "probe.json"
+    monkeypatch.setattr(devices, "run_probe", lambda python, modules, timeout: probe_with())
+    kept = DeviceProbe(PYTHON, cache=cache).get()
+    monkeypatch.setattr(devices, "run_probe", lambda python, modules, timeout: probe_with(ok=False))
+    restarted = DeviceProbe(PYTHON, cache=cache)
+    restarted.warm().join(timeout=10)
+    assert restarted.get() == kept
+
+
 def test_warm_with_a_kept_answer_serves_it_while_the_python_answers_again(monkeypatch, tmp_path):
     release = threading.Event()
     fresh = probe_with(Device("cuda:1", "cuda", "New"))
