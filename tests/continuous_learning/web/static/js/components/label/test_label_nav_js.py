@@ -210,14 +210,21 @@ def test_load_suggestion_skips_an_image_kept_to_measure_and_keeps_none_when_ther
         + """
 s.suggestions = { load: async (id, held) => { calls.push(["suggestions.load", id,
   held]); return { has_suggestion: false }; } };
+add("label-current");
+for (const id of ["label-clear", "label-undo", "label-redo"]) add(id, "button");
+Object.assign(s, { project: { id: "p7", type: "classification" }, byId: new Map(),
+  session: { canUndo: () => false, canRedo: () => false, cached: () => null },
+  outline: { show: log("outline.show"), hide: log("outline.hide") }, info: { update: log("info.update") } });
 const held = { id: "a", reference: { seen: false } };
 await mod.loadSuggestion(s, held);
 const image = { id: "b" };
 s.queue.at = 1;
 await mod.loadSuggestion(s, image);
-return { calls, open: s.openSuggestion ?? null };
+return { calls: calls.filter((c) => c[0] === "suggestions.load"), open: s.openSuggestion ?? null,
+  strip: root.querySelector("#label-current").textContent };
 """,
     )
 
     assert shown["calls"] == [["suggestions.load", "b", False]]
     assert shown["open"] is None
+    assert shown["strip"] == "ui.label.current.none"  # read with no suggestion: the image is said unlabeled
