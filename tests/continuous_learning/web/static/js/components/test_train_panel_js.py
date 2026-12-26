@@ -197,6 +197,21 @@ def test_a_derived_family_says_what_it_makes_and_promises_no_charts():
 
 
 @needs_node
+def test_with_no_run_a_training_promises_charts_and_a_learning_by_example_does_not():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const keys = ["ui.models.train.run_empty_learn", "ui.models.train.run_empty_derived", "ui.models.train.run_empty"];
+        const said = async (options) => { const text = (await panelOf(options)).panel.element.textContent; return keys.find((key) => text.includes(key)); };
+        const example = { ...family("det-ex", "matching", "detection"), operations: { fit: { where: "worker" } } };
+        return [await said({ families: [family("cls-ft", "finetune")] }), await said({ type: "detection", unit: "boxes", families: [example] })];
+        """,
+    )
+    assert shown == ["ui.models.train.run_empty", "ui.models.train.run_empty_learn"]
+
+
+@needs_node
 def test_a_learning_by_example_that_failed_away_from_train_shows_its_failure_once_with_try_again():
     shown = dom_run(
         MODULE,
