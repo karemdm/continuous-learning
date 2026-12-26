@@ -1,0 +1,1 @@
+- A README or LICENSE text file no longer makes a Pascal VOC or LabelMe folder read as YOLO, and Roboflow's README.*.txt files no longer count as YOLO label files.

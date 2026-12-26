@@ -342,6 +342,8 @@ def test_the_format_is_told_from_the_path_and_checked_against_it(tmp_path, yolo)
     (voc / "Annotations").mkdir(parents=True)
     (voc / "Annotations" / "a.xml").write_text("<annotation/>", encoding="utf-8")
     assert detect_format(voc) == "voc"  # XML and no text file
+    (voc / "README.txt").write_text("About this dataset", encoding="utf-8")
+    assert detect_format(voc) == "voc"  # a README is not a label file
     (voc / "Annotations" / "classes.txt").write_text("x", encoding="utf-8")
     assert detect_format(voc) == "yolo"
     lm = tmp_path / "lm"
