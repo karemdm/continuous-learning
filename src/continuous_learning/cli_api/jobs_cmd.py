@@ -5,10 +5,11 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from continuous_learning.cli_api.jobs import STATE_WORDS, job_text, kind_name, progress_line, wait_for_job
-from continuous_learning.cli_api.runner import common_options, run_command
+from continuous_learning.cli_api.runner import columns_text, common_options, run_command
 from continuous_learning.cli_api.transport import Transport
 
 STATES = ("queued", "running", "done", "failed", "cancelled")
+HEADER = ("ID", "Project", "State", "Created", "Activity")
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 500  # the most the API gives in one answer (``LIMIT_MAX`` of ``web/api/system/jobs_api.py``)
 
@@ -130,8 +131,8 @@ def clear_jobs(transport: Transport, args: argparse.Namespace) -> object:
     return transport.call("DELETE", f"/api/jobs{suffix}")
 
 
-def job_line(job: dict[str, Any]) -> str:
-    """Write a job in one line.
+def job_cells(job: dict[str, Any]) -> tuple[str, ...]:
+    """Split a job into the cells of its line.
 
     Args:
         job: a job as the API gives it.
@@ -141,7 +142,7 @@ def job_line(job: dict[str, Any]) -> str:
     """
     state = STATE_WORDS.get(job["state"], job["state"])
     activity = progress_line(job) if job["state"] == "running" else kind_name(job["kind"], job.get("params"))
-    return "  ".join([job["id"], job.get("project") or "-", state, job["created"], activity])
+    return job["id"], job.get("project") or "-", state, job["created"], activity
 
 
 def list_text(result: object) -> str:
@@ -151,14 +152,18 @@ def list_text(result: object) -> str:
         result: the answer of ``GET /api/jobs``.
 
     Returns:
-        One line per job, then how many more match when the list was cut; ``No jobs.`` when there is none.
+        A header and one line per job in columns, then how many more match when the list was cut; ``No jobs.``
+        when there is none.
     """
     assert isinstance(result, dict)
-    lines = [job_line(job) for job in result["jobs"]]
-    hidden = result.get("total", len(lines)) - len(lines)
+    rows = [job_cells(job) for job in result["jobs"]]
+    if not rows:
+        return "No jobs."
+    lines = [columns_text([HEADER, *rows])]
+    hidden = result.get("total", len(rows)) - len(rows)
     if hidden > 0:
         lines.append(f"... and {hidden} more (use --limit)")
-    return "\n".join(lines) or "No jobs."
+    return "\n".join(lines)
 
 
 def cancel_text(result: object) -> str:

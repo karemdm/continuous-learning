@@ -4,10 +4,17 @@ import argparse
 from typing import Any
 from urllib.parse import urlencode
 
-from continuous_learning.cli_api.runner import add_type_option, common_options, project_options, run_command
+from continuous_learning.cli_api.runner import (
+    add_type_option,
+    columns_text,
+    common_options,
+    project_options,
+    run_command,
+)
 from continuous_learning.cli_api.transport import Transport
 
 STATES = ("open", "resolved", "all")
+HEADER = ("ID", "Image", "State", "Text")
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -50,20 +57,20 @@ def list_notes(transport: Transport, args: argparse.Namespace) -> object:
     return transport.call("GET", f"/api/projects/{args.project}/types/{args.type}/notes?{urlencode(query)}")
 
 
-def note_line(note: dict[str, Any]) -> str:
-    """Write a note in one line.
+def note_cells(note: dict[str, Any]) -> tuple[str, ...]:
+    """Split a note into the cells of its line.
 
     Args:
         note: the note, as the API gives it.
 
     Returns:
-        ``#<id>``, the image file name (with the shape, if any), ``open`` or ``resolved``, then the text.
+        ``#<id>``, the image file name (with the shape, if any), ``open`` or ``resolved``, and the text.
     """
     where = str(note.get("name") or note.get("image"))
     if note.get("shape"):
         where += f" [{note['shape']}]"
     state = "open" if note.get("resolved") is None else "resolved"
-    return f"#{note.get('id')}  {where}  {state}  {note.get('text')}"
+    return f"#{note.get('id')}", where, state, str(note.get("text"))
 
 
 def notes_text(result: object) -> str:
@@ -73,10 +80,11 @@ def notes_text(result: object) -> str:
         result: the answer of the notes route.
 
     Returns:
-        One line per note; ``No notes.`` when there is none.
+        A header and one line per note in columns; ``No notes.`` when there is none.
     """
     assert isinstance(result, dict)
-    return "\n".join(note_line(note) for note in result["notes"]) or "No notes."
+    rows = [note_cells(note) for note in result["notes"]]
+    return columns_text([HEADER, *rows]) if rows else "No notes."
 
 
 def run(args: argparse.Namespace) -> int:
