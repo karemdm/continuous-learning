@@ -42,6 +42,7 @@ def test_a_tile_is_drawn_for_each_check_and_one_that_has_not_run_says_so():
           label: leaks.querySelector(".cur-tile-label").textContent,
           tone: leaks.getAttribute("data-tone"),
           bar: leaks.querySelector(".cur-tile-bar span").style.cssText,
+          unknown: leaks.querySelector(".cur-tile-bar").classList.contains("is-unknown"),
         };
         """,
     )
@@ -52,6 +53,7 @@ def test_a_tile_is_drawn_for_each_check_and_one_that_has_not_run_says_so():
     assert shown["label"] == "ui.curation.check.leaks"
     assert shown["tone"] == "danger"
     assert shown["bar"] == "inline-size:0%"
+    assert shown["unknown"] is True  # no count yet: the empty track is hidden, not read as "none found"
 
 
 @needs_node
@@ -72,12 +74,13 @@ def test_counts_show_with_their_share_of_the_images_and_an_empty_one_is_marked()
           const tile = tileOf(row, check);
           return { figure: tile.querySelector(".cur-tile-count").textContent,
                    empty: tile.classList.contains("is-empty"),
-                   bar: tile.querySelector(".cur-tile-bar span").style.cssText };
+                   bar: tile.querySelector(".cur-tile-bar span").style.cssText,
+                   unknown: tile.querySelector(".cur-tile-bar").classList.contains("is-unknown") };
         };
         return { leaks: read("leaks"), duplicates: read("duplicates"), similar: read("similar") };
         """,
     )
-    assert shown["leaks"] == {"figure": "3", "empty": False, "bar": "inline-size:8%"}
+    assert shown["leaks"] == {"figure": "3", "empty": False, "bar": "inline-size:8%", "unknown": False}
     assert shown["duplicates"]["figure"] == "0"
     assert shown["duplicates"]["empty"] is True
     assert shown["similar"]["figure"] == "ui.curation.not_run"

@@ -40,7 +40,8 @@ function tileTitle(s, check, count) {
 function tile(s, check, count, onPick) {
   const total = Math.max(1, s.getTotal());
   const share = count === null ? 0 : Math.min(100, Math.round((100 * count) / total));
-  const bar = el("span", { class: "cur-tile-bar", "aria-hidden": "true" }, el("span", { style: `inline-size:${share}%` }));
+  // no share before the check counted: an empty track would read as "none found"
+  const bar = el("span", { class: `cur-tile-bar${count === null ? " is-unknown" : ""}`, "aria-hidden": "true" }, el("span", { style: `inline-size:${share}%` }));
   const checking = check === "mislabels" && s.parts.labelCheck?.reason === "checking";
   const running = count === null && (checking || (Boolean(s.healthJob) && check in HEALTH_ISSUES));
   const figure = count === null ? t(running ? "ui.curation.running" : "ui.curation.not_run") : formatNumber(count);

@@ -1,0 +1,1 @@
+- Data: during the health check, a tile shows no empty progress bar before its count is known.
