@@ -277,10 +277,8 @@ def compare_boxes_answer(
     if cached is not None:
         return cached
     params: dict[str, Any] = {"type": annotation_type, "a": a, "b": b, "key": key}
-    job = scheduler.find_active(COMPARE_JOB, project_id, params)
-    if job is None:
-        run = partial(run_compare, labels, project_id, annotation_type, a, b, key, groups)
-        job = scheduler.submit(COMPARE_JOB, run, project_id, params, lane=LIGHT)
+    run = partial(run_compare, labels, project_id, annotation_type, a, b, key, groups)
+    job = scheduler.submit_once(COMPARE_JOB, run, project_id, params, lane=LIGHT)
     job = scheduler.wait(job.id, BUDGET_SECONDS)
     if job.state == FAILED:
         raise AppError(job.error_code or "unknown", job.error_params)

@@ -1,4 +1,5 @@
 import sys
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -124,33 +125,18 @@ def test_a_cancel_stops_the_job_before_the_text(tmp_path, monkeypatch):
     assert read_text_vector(images.projects.workspace.root, chosen.tower, "a rose") is None
 
 
-class Scheduler:
-    def __init__(self, root, twin=None):
-        self.workspace = SimpleNamespace(root=root)
-        self.twin = twin
-        self.submitted = []
-
-    def find_active(self, kind, project, params):
-        return self.twin
-
-    def submit(self, kind, run, project, params, lane):
-        self.submitted.append((kind, project, params, lane))
-        return SimpleNamespace(id="j9")
-
-
 def devices(modules):
     probe = Probe(python=str(Path(sys.executable)), ok=True, devices=(core_cpu(),), modules=modules)
     return SimpleNamespace(get=lambda: probe, python=Path(sys.executable))
 
 
-def test_submit_asks_consent_checks_the_modules_and_follows_a_twin(tmp_path):
+def test_submit_asks_consent_checks_the_modules_and_two_searches_at_once_queue_one_job(
+    tmp_path, idle_queue, at_once
+):
     images = world(tmp_path)
-    root = images.projects.workspace.root
     towers = default_towers()
     with pytest.raises(WeightsConsentRequired) as refused:
-        submit_text_search(
-            Scheduler(root), images, Components(), devices(MODULES), towers, "p1", "rose", "pe"
-        )
+        submit_text_search(idle_queue, images, Components(), devices(MODULES), towers, "p1", "rose", "pe")
     assert refused.value.params["bytes"] == 95147760 + 348787644
     assert (
         refused.value.params["component"] == "pe"
@@ -159,22 +145,24 @@ def test_submit_asks_consent_checks_the_modules_and_follows_a_twin(tmp_path):
     with pytest.raises(ComponentNotInstalled) as missing:
         bare = devices({"torch": "2", "timm": "1"})
         submit_text_search(
-            Scheduler(root), images, Components(), bare, towers, "p1", "rose", "siglip2", consent=True
+            idle_queue, images, Components(), bare, towers, "p1", "rose", "siglip2", consent=True
         )
     assert missing.value.params["extra"] == "openclip"
-    scheduler = Scheduler(root)
-    job = submit_text_search(
-        scheduler, images, Components(), devices(MODULES), towers, "p1", " A  Rose", "pe", consent=True
+    call = partial(
+        submit_text_search,
+        idle_queue,
+        images,
+        Components(),
+        devices(MODULES),
+        towers,
+        "p1",
+        " A  Rose",
+        "pe",
+        consent=True,
     )
-    kind, project, params, lane = scheduler.submitted[0]
-    assert job.id == "j9" and (kind, project, lane) == (TEXT_SEARCH, "p1", "cpu")
-    assert params["query"] == "a rose" and params["component"] == "pe" and params["variant"] == "vit-s384"
-    twin = SimpleNamespace(id="j1")
-    following = Scheduler(root, twin)
-    assert (
-        submit_text_search(
-            following, images, Components(), devices(MODULES), towers, "p1", "rose", "pe", consent=True
-        )
-        is twin
-    )
-    assert following.submitted == []
+    jobs = at_once(idle_queue, call)
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    (job,) = idle_queue.list("p1")
+    assert (job.kind, job.lane) == (TEXT_SEARCH, "cpu")
+    assert job.params["query"] == "a rose" and job.params["component"] == "pe"
+    assert job.params["variant"] == "vit-s384"

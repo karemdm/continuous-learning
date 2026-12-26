@@ -81,8 +81,5 @@ def submit_label_check(
         The job.
     """
     params = {"type": annotation_type}
-    twin = scheduler.find_active(LABEL_CHECK_JOB, project_id, params)
-    if twin is not None:
-        return twin
     run = partial(run_label_check, images, labels, project_id, annotation_type)
-    return scheduler.submit(LABEL_CHECK_JOB, run, project_id, params, lane=LIGHT)
+    return scheduler.submit_once(LABEL_CHECK_JOB, run, project_id, params, lane=LIGHT)

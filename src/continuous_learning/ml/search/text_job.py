@@ -276,10 +276,7 @@ def submit_text_search(
         "extractor_fp": backbone.extractor.fingerprint,
         "query": cleaned,
     }
-    twin = scheduler.find_active(TEXT_SEARCH, project_id, params)
-    if twin is not None:
-        return twin
     run = partial(
         run_text_search, images, components, devices.python, project_id, backbone, resolved, consent, cleaned
     )
-    return scheduler.submit(TEXT_SEARCH, run, project_id, params, lane=resolved)
+    return scheduler.submit_once(TEXT_SEARCH, run, project_id, params, lane=resolved)
