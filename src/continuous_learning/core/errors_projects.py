@@ -186,6 +186,13 @@ class TypeNotAvailable(AppError):
         super().__init__("type_not_available", {"type": annotation_type, "available": available})
 
 
+class MultiLabelNeedsClassification(AppError):
+    """Several classes per image were asked for a project without the classification type."""
+
+    def __init__(self) -> None:
+        super().__init__("multi_label_needs_classification")
+
+
 class TypeUnknown(AppError):
     """The annotation type is none of the kinds the app knows."""
 

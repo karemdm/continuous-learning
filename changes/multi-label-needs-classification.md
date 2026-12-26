@@ -1,0 +1,1 @@
+- Creating a project with several classes per image but without the classification type says that classification is needed, instead of that the type may have been removed.

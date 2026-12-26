@@ -37,11 +37,11 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import (
     DamagedFile,
     LastType,
+    MultiLabelNeedsClassification,
     NameTaken,
     ProjectBusy,
     ProjectInList,
     ProjectNotFound,
-    TypeNotFound,
     UnsupportedFormatVersion,
     WriteFailed,
 )
@@ -160,11 +160,11 @@ class Projects:
             NameEmpty: if the name is empty.
             NameTooLong: if the name or the description is too long.
             NameTaken: if another project has the name.
-            TypeNotFound: if ``multi_label`` is asked without the classification type.
+            MultiLabelNeedsClassification: if ``multi_label`` is asked without the classification type.
         """
         chosen = clean_types(types)
         if multi_label and CLASSIFICATION not in chosen:
-            raise TypeNotFound(CLASSIFICATION)
+            raise MultiLabelNeedsClassification()
         clean = clean_name(name)
         text = clean_text(description, DESCRIPTION_MAX)
         with self._registry:
