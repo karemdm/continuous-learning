@@ -261,7 +261,7 @@ class ImageIngest(ImageStore):
             return Prepared(found)
         try:
             return Prepared(found, self._store(candidate.path, found.image_id))
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:
             # the job thread raises or reports it in the order of the files
             return Prepared(found, error)
 
