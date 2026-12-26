@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from tests.continuous_learning.web.dom_stub import dom_run, js_url, page_script
+from tests.continuous_learning.web.page_helpers import read_static
 
 from continuous_learning.core.errors import texts
 from continuous_learning.web.pages import STATIC_DIR
@@ -114,6 +115,27 @@ def test_the_title_is_the_new_section_and_the_page_shows_a_placeholder_while_the
     assert reading == ["Evaluate · Continuous Learning", "true"]
     assert read == ["Evaluate · Cats · Continuous Learning", None]
     assert project_page == ["true", None]  # the Overview shows its own placeholder until its parts are read
+
+
+def test_a_reload_shows_the_shape_of_the_page_at_once_and_never_a_bare_title():
+    # the template of Label was drawn before its script was read: a bare title for up to a second
+    during, after = main_run(
+        """
+        await boot("#/p/p0001/label", { "/api/projects/p0001": hold(CATS) });
+        const host = document.getElementById("view");
+        const title = () => host.querySelector("h1")?.textContent ?? null;
+        const shown = () => [Boolean(host.querySelector(".models-skeleton")), title()];
+        const during = shown();
+        release();
+        await settle();
+        return [during, shown()[1]];
+        """
+    )
+    assert during == [True, None]
+    assert after == "Label"
+    source = read_static("js", "main.js")
+    render = source[source.index("async function renderRoute") :]
+    assert render.index("await readPage(id, turn)") < render.index("view.replaceChildren(page)")
 
 
 def test_evaluate_is_drawn_again_when_the_language_changes_and_data_is_not():
