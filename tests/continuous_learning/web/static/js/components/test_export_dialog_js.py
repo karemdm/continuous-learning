@@ -153,3 +153,23 @@ def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_i
         for key in ("title", "instance", "instance_hint", "semantic", "semantic_hint"):
             assert words[f"ui.export.output.{key}"]
         assert words["error.export_output_format"]
+
+
+@needs_node
+def test_a_refusal_not_about_the_folder_shows_at_the_foot_and_leaves_the_folder_valid():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        open("detection");
+        const refusal = { ok: false, status: 422, headers: new Headers(), json: async () => ({ code: "nothing_to_export", detail: "none" }) };
+        globalThis.fetch = async () => refusal;
+        const folder = dialog().querySelector("#export-folder");
+        folder.value = "D:/out";
+        dialog().querySelector(".dialog-foot .btn-primary").click();
+        for (let i = 0; i < 6; i += 1) { await tick(); }
+        const errors = dialog().querySelectorAll(".field-error").map((line) => line.textContent).filter(Boolean);
+        return [errors, folder.getAttribute("aria-invalid"), dialog().querySelector(".form").lastChild.textContent];
+        """,
+    )
+    assert shown == [["none"], None, "none"]

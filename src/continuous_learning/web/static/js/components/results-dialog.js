@@ -95,6 +95,6 @@ export function openResultsDialog({ project, selected = [], task = null, onStart
   }
   s.folder = createFolderField("results-folder", s.project.id);
   const written = el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t(writtenKey(project.type)) }), el("p", { class: "muted", text: t("ui.export.results.kept") }));
-  const body = el("div", { class: "form" }, el("p", { text: intro }), scopeBlock(s), s.folder.element, written);
+  const body = el("div", { class: "form" }, el("p", { text: intro }), scopeBlock(s), s.folder.element, written, s.folder.general);
   openDialog({ title: t("ui.export.results.title"), body, initialFocus: "#results-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: () => start(s) }] });
 }

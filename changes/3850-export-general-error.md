@@ -1,0 +1,1 @@
+- The export dialogs write a refusal that is not about the folder (nothing to export, no result to export) at the foot of the dialog, and no longer mark the folder as wrong.

@@ -7,7 +7,8 @@
  * masks also choose the output: separate objects or the class of each pixel, and only the formats that write it
  * are offered (the per-class masks choose the class of each pixel). The server refuses a
  * folder that has anything in it, so nothing is ever overwritten; that refusal is written under the field (with
- * the names of the folders, the whole path is the tooltip) and the dialog stays open. The button that starts the
+ * the names of the folders, the whole path is the tooltip) and the dialog stays open; a refusal that is not about the
+ * folder (nothing to export, for example) is written at the foot of the dialog. The button that starts the
  * export is always enabled: an empty path is answered under the field, with no request.
  * @module components/export-dialog
  */
@@ -22,7 +23,7 @@ import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { BOX_TYPES, CLASSIFICATION, SHAPE_TYPES, offersMasks, typePath } from "../shell/types.js";
 import { createPathPicker } from "./path-picker.js";
-import { exportFolderKey } from "./training-set-form.js";
+import { aboutTheFolder, exportFolderKey } from "./training-set-form.js";
 
 const LAYOUT_KEY = "export_layout";
 const MASKS_KEY = "export_masks";
@@ -199,6 +200,7 @@ function createState(options) {
   s.folder = el("input", { class: "input", id: "export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(exportFolderKey(project.id), ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "export-folder-help export-folder-error" });
   s.picker = createPathPicker({ input: s.folder, id: "export-folder-picker", create: true, needsEmpty: true });
   s.error = el("p", { class: "field-error", id: "export-folder-error", role: "alert" });
+  s.general = el("p", { class: "field-error", role: "alert" });
   s.masks = el("input", { type: "checkbox", id: "export-masks" });
   s.masks.checked = readSetting(MASKS_KEY, "off") === "on";
   s.reference = el("input", { type: "checkbox", id: "export-reference" });
@@ -315,6 +317,7 @@ function bodyOf(s) {
     el("label", { class: "check", for: "export-masks", hidden: boxes || !offersMasks(project) }, s.masks, el("span", { text: t("ui.export.masks") })),
     boxes ? null : el("p", { class: "muted", text: t("ui.export.never_plain") }),
     boxes ? null : el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t("ui.export.never") })),
+    s.general,
   );
 }
 
@@ -343,6 +346,7 @@ async function start(s) {
   const { error, folder, chosen, boxes, project } = s;
   error.textContent = "";
   error.removeAttribute("title");
+  s.general.textContent = "";
   folder.removeAttribute("aria-invalid");
   const typed = folder.value.trim();
   if (isBlankPath(typed)) {
@@ -363,9 +367,13 @@ async function start(s) {
     if (!(failure instanceof ApiError)) {
       throw failure;
     }
+    s.warning.note(failure, typed);
+    if (!aboutTheFolder(failure)) {
+      s.general.textContent = errorText(failure);
+      return false;
+    }
     error.textContent = errorText(failure);
     error.title = errorText(failure);
-    s.warning.note(failure, typed);
     folder.setAttribute("aria-invalid", "true");
     folder.focus();
     return false;

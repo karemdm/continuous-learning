@@ -4,7 +4,8 @@
  * class folders, with nothing to choose, for classification and anomaly; an images folder and a labels.csv for a project
  * with several classes per image) and the destination folder, the same field
  * as the Export dialog (new or empty, outside the workspace; a system folder is confirmed by a second click; the
- * refusal of the server is written under the field and the dialog stays open).
+ * refusal of the server about the folder is written under the field, any other one in a line of its own at the foot of
+ * the dialog, and the dialog stays open).
  * @module components/training-set-form
  */
 
@@ -18,6 +19,17 @@ import { ANOMALY, BOX_TYPES, CLASSIFICATION, SHAPE_TYPES } from "../shell/types.
 import { createPathPicker } from "./path-picker.js";
 
 const FOLDER_KEY = "export_folder";
+/** The codes of a refusal about the folder itself, written under the field; any other refusal is not the folder's. */
+const FOLDER_CODE = /^(export_)?(folder|parent)_/;
+
+/**
+ * Tell whether a refusal of an export is about its folder (missing, not empty, a system folder...).
+ * @param {ApiError} failure - the refusal.
+ * @returns {boolean} true when the folder field is what to fix.
+ */
+export function aboutTheFolder(failure) {
+  return FOLDER_CODE.test(failure.code ?? "");
+}
 
 /**
  * Name the preference that keeps the last export folder of a project: each project remembers its own, so a folder
@@ -140,19 +152,22 @@ export function createFolderField(id, projectId) {
       document.querySelector("dialog[open] .dialog-foot .btn-primary")?.click();
     }
   });
-  return { element, input, error, warning: createFolderWarning(), key };
+  const general = el("p", { class: "field-error", role: "alert" });
+  return { element, input, error, general, warning: createFolderWarning(), key };
 }
 
 /**
- * Send an export to the folder of the field; a refusal is written under the field.
+ * Send an export to the folder of the field; a refusal about the folder is written under the field, any other one
+ * in the general line of the field (which the dialog places at its foot).
  * @param {Object} field - the folder field (`createFolderField`).
  * @param {string} path - the API path.
  * @param {Object} body - the body, without the folder.
  * @returns {Promise<Object|null>} the queued job, or null when the folder is empty or the server refused.
  */
 export async function sendToFolder(field, path, body) {
-  const { input, error, warning, key } = field;
+  const { input, error, general, warning, key } = field;
   error.textContent = "";
+  general.textContent = "";
   input.removeAttribute("aria-invalid");
   const typed = input.value.trim();
   if (isBlankPath(typed)) {
@@ -169,8 +184,12 @@ export async function sendToFolder(field, path, body) {
     if (!(failure instanceof ApiError)) {
       throw failure;
     }
-    error.textContent = errorText(failure);
     warning.note(failure, typed);
+    if (!aboutTheFolder(failure)) {
+      general.textContent = errorText(failure);
+      return null;
+    }
+    error.textContent = errorText(failure);
     input.setAttribute("aria-invalid", "true");
     input.focus();
     return null;
