@@ -8,7 +8,6 @@ one digit repeated (three or six times), an HTML entity and an address such as `
 match.
 """
 
-import ast
 import io
 import re
 import tokenize
@@ -17,6 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FOLDERS = (ROOT / "src", ROOT / "tests")
 SUFFIXES = {".py", ".js", ".css", ".html"}
+# tokens that never end a statement: comments, blank lines and the indentation around them
+SKIPPED = {tokenize.COMMENT, tokenize.NL, tokenize.INDENT, tokenize.DEDENT}
 
 CITATION = re.compile(r"[Ii]ssues? ?#\d|(?<![\w&#])#(?!(\d)\1\1(?:\1\1\1)?(?![\w-]))\d{2,5}(?![\w-])")
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
@@ -30,16 +31,22 @@ SCRIPT_PART = re.compile(
 
 
 def _python_comments(text: str) -> list[str]:
-    found = [
-        token.string
-        for token in tokenize.generate_tokens(io.StringIO(text).readline)
-        if token.type == tokenize.COMMENT
-    ]
-    for node in ast.walk(ast.parse(text)):
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-            docstring = ast.get_docstring(node, clean=False)
-            if docstring:
-                found.append(docstring)
+    """The comments of a module and its strings that stand alone as a statement (the docstrings).
+
+    One tokenize pass: a string is a statement when a new line (or the start) comes before it and after it.
+    """
+    found: list[str] = []
+    after_line = True
+    pending: str | None = None
+    for token in tokenize.generate_tokens(io.StringIO(text).readline):
+        if token.type in SKIPPED:
+            if token.type == tokenize.COMMENT:
+                found.append(token.string)
+            continue
+        if pending is not None and token.type in (tokenize.NEWLINE, tokenize.ENDMARKER):
+            found.append(pending)
+        pending = token.string if after_line and token.type == tokenize.STRING else None
+        after_line = token.type == tokenize.NEWLINE
     return found
 
 
