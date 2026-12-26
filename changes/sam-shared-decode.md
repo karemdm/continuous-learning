@@ -1,0 +1,1 @@
+- Internal: the SAM 2.1, MobileSAM and SAM-HQ adapters share one prompt decoding and one crop of the logits.

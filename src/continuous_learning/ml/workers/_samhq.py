@@ -15,10 +15,9 @@ import importlib
 from pathlib import Path
 from typing import Any
 
+import _sam_predict
 import numpy as np
 
-SIZE = 1024
-LOW_RES = 256  # side of the mask logits of SAM-HQ
 MODEL_TYPE = "vit_tiny"
 INTERM = "interm"  # prefix of the intermediate features in the embedding file
 PACKAGE = "segment_anything_hq"
@@ -31,7 +30,7 @@ class SamHqAdapter:
         spec: the content of ``spec.json``; ``component.model`` is the key of the model registry.
     """
 
-    low_res = LOW_RES
+    low_res = _sam_predict.LOW_RES
 
     def __init__(self, spec: dict[str, Any]) -> None:
         component: dict[str, Any] = spec.get("component") or {}
@@ -100,7 +99,9 @@ class SamHqAdapter:
         self.predictor.features = self.torch.from_numpy(features["image_embed"]).to(device)
         self.predictor.interm_features = interm
         self.predictor.original_size = hw
-        self.predictor.input_size = self.predictor.transform.get_preprocess_shape(hw[0], hw[1], SIZE)
+        self.predictor.input_size = self.predictor.transform.get_preprocess_shape(
+            hw[0], hw[1], _sam_predict.SIZE
+        )
         self.predictor.is_image_set = True
 
     def decode(
@@ -126,14 +127,10 @@ class SamHqAdapter:
             Boolean masks ``(K, H, W)`` and their predicted IoU ``(K,)``.
         """
         self._set(features, hw)
-        with self.torch.inference_mode():
-            masks, scores, _ = self.predictor.predict(
-                point_coords=points if points.shape[0] else None,
-                point_labels=labels if points.shape[0] else None,
-                box=box,
-                multimask_output=multimask,
-            )
-        return np.asarray(masks, dtype=bool), np.asarray(scores, dtype=np.float32)
+        found: tuple[np.ndarray, np.ndarray] = _sam_predict.predict_masks(
+            self.torch, self.predictor, points, labels, box, multimask
+        )
+        return found
 
     def decode_points(
         self, features: dict[str, np.ndarray], hw: tuple[int, int], coords: np.ndarray
@@ -157,20 +154,5 @@ class SamHqAdapter:
             _, scores, low = self.predictor.predict_torch(
                 moved[:, None, :], labels[:, None], multimask_output=True, return_logits=True
             )
-        low = self._over_image(low, self.predictor.input_size)
+        low = _sam_predict.over_image(low, self.predictor.input_size)
         return low.float().cpu().numpy(), scores.float().cpu().numpy()
-
-    def _over_image(self, low: Any, input_size: tuple[int, int]) -> Any:
-        """Crop low resolution logits to the image and stretch them back to the low resolution square.
-
-        Args:
-            low: logits ``(N, 3, 256, 256)`` over the padded square.
-            input_size: height and width of the resized image inside the 1024 square.
-
-        Returns:
-            Logits ``(N, 3, 256, 256)`` over the image alone.
-        """
-        functional = importlib.import_module("torch.nn.functional")
-        full = functional.interpolate(low, (SIZE, SIZE), mode="bilinear", align_corners=False)
-        cropped = full[..., : input_size[0], : input_size[1]]
-        return functional.interpolate(cropped, (LOW_RES, LOW_RES), mode="bilinear", align_corners=False)

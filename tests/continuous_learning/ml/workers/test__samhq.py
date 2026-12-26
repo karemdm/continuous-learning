@@ -118,7 +118,7 @@ def test_the_adapter_stores_the_image_embedding_and_the_early_features_and_decod
         arrays, (40, 60), np.zeros((0, 2), np.float32), np.zeros(0, np.int32), box, False
     )
     assert single.shape == (1, 40, 60)
-    monkeypatch.setattr(hq.SamHqAdapter, "_over_image", lambda self, low, size: low)
+    monkeypatch.setattr(hq._sam_predict, "over_image", lambda low, size: low)
     logits, found = network.decode_points(arrays, (40, 60), np.asarray([[10, 20], [30, 5]], dtype=np.float32))
     assert logits.shape == (2, 3, 256, 256) and found.shape == (2, 3)
 

@@ -14,10 +14,9 @@ import warnings
 from pathlib import Path
 from typing import Any
 
+import _sam_predict
 import numpy as np
 
-SIZE = 1024
-LOW_RES = 256  # side of the mask logits (a quarter of the input)
 MODEL_TYPE = "vit_t"
 EMBED_KEY = "image_embed"
 
@@ -29,7 +28,7 @@ class MobileSamAdapter:
         spec: the content of ``spec.json``.
     """
 
-    low_res = LOW_RES
+    low_res = _sam_predict.LOW_RES
 
     def __init__(self, spec: dict[str, Any]) -> None:
         component: dict[str, Any] = spec.get("component") or {}
@@ -90,7 +89,7 @@ class MobileSamAdapter:
         predictor.reset_image()
         predictor.features = self.torch.from_numpy(features[EMBED_KEY]).to(self.device)
         predictor.original_size = hw
-        predictor.input_size = predictor.transform.get_preprocess_shape(hw[0], hw[1], SIZE)
+        predictor.input_size = predictor.transform.get_preprocess_shape(hw[0], hw[1], _sam_predict.SIZE)
         predictor.is_image_set = True
 
     def decode(
@@ -116,14 +115,10 @@ class MobileSamAdapter:
             Boolean masks ``(K, H, W)`` and their predicted IoU ``(K,)``.
         """
         self._set(features, hw)
-        with self.torch.inference_mode():
-            masks, scores, _ = self.predictor.predict(
-                point_coords=points if points.shape[0] else None,
-                point_labels=labels if points.shape[0] else None,
-                box=box,
-                multimask_output=multimask,
-            )
-        return np.asarray(masks) > 0, np.asarray(scores, dtype=np.float32)
+        found: tuple[np.ndarray, np.ndarray] = _sam_predict.predict_masks(
+            self.torch, self.predictor, points, labels, box, multimask
+        )
+        return found
 
     def decode_points(
         self, features: dict[str, np.ndarray], hw: tuple[int, int], coords: np.ndarray
@@ -154,20 +149,5 @@ class MobileSamAdapter:
                 dense_prompt_embeddings=dense,
                 multimask_output=True,
             )
-            low = self._over_image(low, predictor.input_size)
+            low = _sam_predict.over_image(low, predictor.input_size)
         return low.float().cpu().numpy(), scores.float().cpu().numpy()
-
-    def _over_image(self, low: Any, input_size: tuple[int, int]) -> Any:
-        """Crop low resolution logits to the image and stretch them back to the low resolution square.
-
-        Args:
-            low: logits ``(N, 3, 256, 256)`` over the padded square.
-            input_size: height and width of the resized image inside the 1024 square.
-
-        Returns:
-            Logits ``(N, 3, 256, 256)`` over the image alone.
-        """
-        functional = importlib.import_module("torch.nn.functional")
-        full = functional.interpolate(low, (SIZE, SIZE), mode="bilinear", align_corners=False)
-        cropped = full[..., : input_size[0], : input_size[1]]
-        return functional.interpolate(cropped, (LOW_RES, LOW_RES), mode="bilinear", align_corners=False)
