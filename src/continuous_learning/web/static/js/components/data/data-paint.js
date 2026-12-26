@@ -206,8 +206,8 @@ function paintContext(s, importing, shown) {
     ? t("ui.data.count.images", { count: s.projectImages, number: formatNumber(s.projectImages) })
     : t("ui.data.count.images_shown", { count: s.projectImages, number: formatNumber(s.projectImages), shown: formatNumber(shown) });
   const tasks = t("ui.data.count.tasks", { count: s.tasks.length, number: formatNumber(s.tasks.length) });
-  if (shown !== null) {
-    project.textContent = `${images} · ${tasks}`;  // the labeled count is the whole project's: it does not sit next to a filtered count
+  if (shown !== null || s.tasksStale) {
+    project.textContent = `${images} · ${tasks}`;  // the labeled count is the whole project's: it does not sit next to a filtered count, nor next to old task counts
     return;
   }
   const text = t("ui.data.context", { images, tasks, progress: progressSentence(labeledTotal, labelableImages(s.projectImages, references)) });

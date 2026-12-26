@@ -139,6 +139,25 @@ def test_restoring_the_ticked_images_sends_their_ids_reads_the_list_again_and_te
 
 
 @needs_node
+def test_restoring_the_last_images_closes_the_dialog_instead_of_leaving_an_empty_trash():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        await mod.openTrash(s, () => changed.push(1));
+        const all = dialog().querySelector(".trash-all-box");
+        all.checked = true;
+        all.dispatchEvent(new Event("change", { bubbles: true }));
+        button("ui.data.trash.restore").click();
+        await settle();
+        return { open: dialog()?.open ?? false, changed: changed.length, toast: toastText() };
+        """,
+    )
+    assert shown["open"] is False and shown["changed"] == 1
+    assert "ui.data.trash.restored" in shown["toast"]
+
+
+@needs_node
 def test_select_all_ticks_every_image_and_deleting_them_all_empties_the_whole_trash():
     shown = dom_run(
         MODULE,
@@ -161,8 +180,7 @@ def test_select_all_ticks_every_image_and_deleting_them_all_empties_the_whole_tr
         await settle();
         button("ui.trash.delete").click();
         await settle();
-        return { one, forGood, ticked, empty: posts()[1], rows: rows().length, changed: changed.length,
-          hidden: dialog().querySelector(".trash-all-row").hidden };
+        return { one, forGood, ticked, empty: posts()[1], changed: changed.length, open: dialog()?.open ?? false };
         """,
     )
     assert shown["one"] == "ui.data.trash.count ui.data.trash.selected"
@@ -171,7 +189,7 @@ def test_select_all_ticks_every_image_and_deleting_them_all_empties_the_whole_tr
     assert shown["forGood"]["names"] == ["a.png", "c.png"]
     assert shown["ticked"] == [True, True]
     assert shown["empty"]["body"] == {}  # every image ticked: the images past the list go too
-    assert shown["rows"] == 0 and shown["changed"] == 2 and shown["hidden"] is True
+    assert shown["changed"] == 2 and shown["open"] is False  # the trash is empty: the dialog does not stay on it
 
 
 @needs_node
