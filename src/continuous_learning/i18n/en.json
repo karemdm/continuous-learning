@@ -1860,7 +1860,7 @@
   "ui.models.train.brief.recommended": "Learns from {examples} with {network}, the recommended choice.",
   "ui.models.train.brief.text": "Learns from {examples} with {network}.",
   "ui.models.train.brief.other": "Choose another network",
-  "ui.models.train.examples": "Examples",
+  "ui.models.train.examples": "Examples per class",
   "ui.models.train.example_count.one": "{shown} example",
   "ui.models.train.example_count.other": "{shown} examples",
   "ui.models.train.no_examples": "No examples yet. Label some images in Label first.",

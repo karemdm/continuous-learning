@@ -1860,7 +1860,7 @@
   "ui.models.train.brief.recommended": "Aprende com {examples} usando {network}, a escolha recomendada.",
   "ui.models.train.brief.text": "Aprende com {examples} usando {network}.",
   "ui.models.train.brief.other": "Escolher outra rede",
-  "ui.models.train.examples": "Exemplos",
+  "ui.models.train.examples": "Exemplos por classe",
   "ui.models.train.example_count.one": "{shown} exemplo",
   "ui.models.train.example_count.other": "{shown} exemplos",
   "ui.models.train.no_examples": "Ainda não há exemplos. Rotule algumas imagens em Rotular antes.",
