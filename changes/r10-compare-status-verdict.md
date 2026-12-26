@@ -1,1 +1,0 @@
-- Models, Compare: a screen reader announces only the verdict when a comparison comes in, not the whole result with its tables.

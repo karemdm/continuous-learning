@@ -1,1 +1,0 @@
-- Internal: the Docker build stage pins setuptools and setuptools-scm (`build-constraints.txt`, within the ranges of pyproject.toml).

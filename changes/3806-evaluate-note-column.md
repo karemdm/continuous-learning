@@ -1,1 +1,0 @@
-- Evaluate tables show the note column only when a row has a note.

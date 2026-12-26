@@ -1,1 +1,0 @@
-- Label: a small selected box keeps only its corner handles, and they shrink with the box, so its middle still moves it; the handles of a selected suggestion follow the zoom and get the same hit area as those of a drawn box.

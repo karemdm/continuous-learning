@@ -1,1 +1,0 @@
-- Importing boxes or shapes from the `labels` folder of a YOLO dataset, or one of its splits (`labels/train2017`), reads the images of the mirrored `images` folder and the class names of the dataset folder.

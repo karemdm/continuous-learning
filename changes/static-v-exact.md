@@ -1,1 +1,0 @@
-- A static file is kept for a year only when its address has the exact build parameter, not any query that ends in v=.

@@ -1,1 +1,0 @@
-- The Export menu names the training set "Training set (in three parts)" without repeating the word.

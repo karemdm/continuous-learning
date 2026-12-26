@@ -1,1 +1,0 @@
-- Label (detection, segmentation, anomaly): an empty To label points to the suggestions waiting for review before offering the images kept to measure.

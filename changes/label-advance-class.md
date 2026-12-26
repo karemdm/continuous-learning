@@ -1,1 +1,0 @@
-- Label: the "Learn again on its own" line of the header no longer sits a little lower than the goal beside it.

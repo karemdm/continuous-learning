@@ -1,1 +1,0 @@
-- Label: the geometry issues count of segmentation splits each mask file once and keeps it while the file is unchanged, so the count after a save comes in a fraction of the time.

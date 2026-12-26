@@ -1,1 +1,0 @@
-- The command line says when the data folder is held by the app of another machine that shares it, instead of waiting for a server that is still starting.

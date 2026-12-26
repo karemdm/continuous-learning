@@ -1,1 +1,0 @@
-- A device probe that failed (for example timed out on a busy machine) is asked again after 30 seconds instead of leaving the workers unavailable until a refresh; a failed renewal keeps the good answer.

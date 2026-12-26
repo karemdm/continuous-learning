@@ -1,1 +1,0 @@
-- Curation: the embed and health lines say the images are queued when no job runs before theirs, and how many jobs they wait for otherwise, instead of always waiting for another job.

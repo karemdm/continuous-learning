@@ -1,1 +1,0 @@
-- Internal: the boxes and shapes sent to the label routes share one model for their id, class, source and flags.

@@ -1,1 +1,0 @@
-- The first screen shows the grey shape of a page from the first paint, and the page asks for the modules of the shell at once instead of one level of imports at a time.

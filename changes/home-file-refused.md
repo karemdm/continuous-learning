@@ -1,1 +1,0 @@
-- `--home` (and CONTINUOUS_LEARNING_HOME) naming a file is refused with the usual message about the data folder instead of an error trace.

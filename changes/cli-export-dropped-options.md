@@ -1,1 +1,0 @@
-- CLI: export refuses --scope, --layout, --reference (and --format, except with --training-set) with --training-set, --results, --run-on or --model, instead of ignoring them.

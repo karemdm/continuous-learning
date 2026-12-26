@@ -1,1 +1,0 @@
-- Label: click-to-segment says a slow mask or one that covers almost the whole image in the hint under the image, so the image no longer moves under the pointer right after a click.

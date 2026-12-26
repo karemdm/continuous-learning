@@ -1,1 +1,0 @@
-- Train: once a version exists, a fine-tuning family says what learning again creates and replaces and its button reads "Learn again", as the memory families and the learn button of Data.

@@ -1,1 +1,0 @@
-- CI: the Docker image workflow moves `:latest` only when the published tag is the highest release.

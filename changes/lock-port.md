@@ -1,1 +1,0 @@
-- A command whose data folder is held by the app served on another port says at once which port to give with `--port`, instead of waiting 30 s; a folder held by another command is refused at once too.

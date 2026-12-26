@@ -1,1 +1,0 @@
-- Data: the image viewer closes when the screen changes, for example with the browser's Back button.

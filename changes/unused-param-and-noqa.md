@@ -1,1 +1,0 @@
-- Internal: an unused parameter of the shape import and two dead `noqa` comments are gone.

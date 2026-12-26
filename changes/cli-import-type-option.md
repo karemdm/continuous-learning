@@ -1,1 +1,0 @@
-- `import boxes` and `import shapes` no longer offer a `--type` that accepts only one value; `import labeled` and `import csv` list the types they take (classification, anomaly).
