@@ -170,9 +170,12 @@ def position(page) -> int:
     Returns:
         The 1-based position.
     """
-    page.wait_for_function("() => /\\d/.test(document.querySelector('#label-position')?.textContent ?? '')")
-    text = page.locator("#label-position").inner_text()
-    return int(re.match(r"\D*(\d+)", text).group(1))
+    # one read: the text can turn back to "Loading" between a wait and a second read (after going back)
+    text = page.wait_for_function(
+        "() => { const text = document.querySelector('#label-position')?.textContent ?? '';"
+        " return /\\d/.test(text) ? text : null; }"
+    ).json_value()
+    return int(re.search(r"\d+", text).group())
 
 
 def wait_for_hash(page, text: str) -> None:

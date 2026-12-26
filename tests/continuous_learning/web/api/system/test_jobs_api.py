@@ -330,3 +330,10 @@ def test_the_job_helper_of_the_js_tests_has_every_field_the_server_sends_and_no_
     made = dom_run(("components", "shapes", "sam-config.js"), "return jobOut();")
     assert set(made) == set(JobOut.model_fields)
     assert set(made["progress"]) == set(ProgressOut.model_fields)
+
+
+def test_a_training_job_with_its_settings_in_its_params_is_read(client, scheduler):
+    params = {"type": "segmentation", "settings": {"grid": 16, "region_threshold": 0.5}}
+    job = scheduler.submit("demo", lambda context: None, None, params)
+    assert job_out(job).params == params
+    assert client.get(f"/api/jobs/{job.id}").json()["params"] == params
