@@ -118,6 +118,19 @@ def test_the_family_column_reads_whole_and_the_short_start_counts_the_examples_o
     assert ".train-layout.is-brief .side-count { display: none; }" in css
 
 
+def test_the_versions_table_lines_up_its_runs_and_shows_the_whole_family_on_a_wide_window():
+    css = read_static("css", "models.css")
+    assert "td:first-child > .btn:first-child { min-inline-size: 5ch; justify-content: flex-start; }" in css
+    wide = css[css.index("@media (min-width: 1440px) {") :]
+    assert wide.index(".versions-table tbody td { max-inline-size: 22rem; }") < wide.index("}")
+
+
+def test_a_side_heading_sits_nearer_its_list_than_what_is_above():
+    css = read_static("css", "models.css")
+    assert ".side-label { margin: var(--space-3) 0 0;" in css and "1.33em" not in css
+    assert ".side-block > .side-label { margin: var(--space-2) 0 var(--space-3); }" in css
+
+
 def test_the_sticky_footer_of_the_run_card_cancels_the_padding_of_the_card():
     css = read_static("css", "models.css")
     assert "inset-block-end: calc(-1 * var(--space-4)); z-index: 1;" in css
