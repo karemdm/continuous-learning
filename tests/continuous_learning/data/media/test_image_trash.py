@@ -47,6 +47,13 @@ def test_a_moved_image_leaves_the_project_and_keeps_its_labels_and_files(world):
     assert label_file.is_file() and images.original_of(ids[1])[1].is_file()  # still served for the Trash view
 
 
+def test_the_images_of_one_deletion_are_listed_by_name(world):
+    _, images, trash, project, _ = world
+    names = {image_id: record.name for image_id, record in images.load(project).items()}
+    trash.move(project, sorted(names, key=names.get, reverse=True))
+    assert [names[item.record.id] for item in trash.entries(project)] == ["0.jpg", "1.jpg", "2.jpg"]
+
+
 def test_restore_puts_images_back_and_empties_their_entries(world):
     _, images, trash, project, _ = world
     ids = list(images.load(project))

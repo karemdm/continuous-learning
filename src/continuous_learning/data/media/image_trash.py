@@ -36,7 +36,7 @@ class ImageTrash:
             project_id: the project id.
 
         Returns:
-            The entries, the most recently deleted first.
+            The entries, the most recently deleted first; the images of one deletion by name.
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -44,7 +44,8 @@ class ImageTrash:
         """
         self.images.projects.get(project_id)
         found = read_trash(self.images.projects.path_of(project_id))
-        return sorted(found.values(), key=lambda item: item.deleted, reverse=True)
+        by_name = sorted(found.values(), key=lambda item: (item.record.name.casefold(), item.record.id))
+        return sorted(by_name, key=lambda item: item.deleted, reverse=True)  # stable: names stay in order
 
     def move(self, project_id: str, image_ids: Iterable[str]) -> list[str]:
         """Move images to the trash; their labels and suggestions stay.
