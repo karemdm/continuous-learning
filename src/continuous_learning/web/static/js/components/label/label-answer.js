@@ -4,6 +4,7 @@
  */
 
 import { errorText } from "../../shell/api.js";
+import { formatList } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { pushRecent } from "../../shell/recent-classes.js";
 import { showToast } from "../../shell/toast.js";
@@ -164,16 +165,27 @@ export async function rejectClass(s, classId) {
 }
 
 /**
+ * Give the classes the suggestion on screen offers: its set with several classes per image, else its class.
+ * @param {Object} s - the state of the editor.
+ * @returns {string[]} the class ids (none for a "Don't know").
+ */
+function offeredClasses(s) {
+  const set = s.multi ? (s.openSuggestion.classes ?? []).map((row) => row.class_id) : [];
+  return set.length > 0 ? set : [s.openSuggestion.class_id].filter(Boolean);
+}
+
+/**
  * Say what an answer did, with Undo (U or Ctrl+Z).
  * @param {Object} s - the state of the editor.
  * @param {"accept"|"correct"|"reject"} action - the answer.
  * @param {string|null} classId - the class it gave, or null for a reject.
  * @param {boolean} held - true when the image was kept to measure (it left the measure).
- * @param {string|null} [shown] - the class the rejected suggestion offered (the next learning skips it here).
+ * @param {string[]} [shown] - the classes the rejected suggestion offered (the next learning skips them here).
  */
-function sayAnswered(s, action, classId, held, shown = null) {
+function sayAnswered(s, action, classId, held, shown = []) {
   const name = classId ? (s.byId.get(classId)?.name ?? classId) : "";
-  const refused = shown && s.byId.has(shown) ? t("ui.review.rejected_class", { name: s.byId.get(shown).name }) : t("ui.review.rejected");
+  const names = shown.filter((id) => s.byId.has(id)).map((id) => s.byId.get(id).name);
+  const refused = names.length > 0 ? t("ui.review.rejected_class", { name: formatList(names) }) : t("ui.review.rejected");
   const said = { accept: t("ui.review.accepted", { name }), correct: t("ui.review.corrected", { name }), reject: refused }[action];
   const text = held && action !== "reject" ? `${said} ${t("ui.review.left_measure")}` : said;
   showToast(text, { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s), timeout: 6000 });
@@ -191,7 +203,7 @@ function sayAnswered(s, action, classId, held, shown = null) {
 async function answer(s, image, action, classId) {
   const level = s.openSuggestion?.level ?? image.suggestion?.level ?? null;
   const run = s.openSuggestion?.image_id === image.id ? (s.openSuggestion.run ?? null) : null;
-  const shown = s.openSuggestion?.image_id === image.id ? (s.openSuggestion.class_id ?? null) : null;
+  const shown = s.openSuggestion?.image_id === image.id ? offeredClasses(s) : [];
   const held = isHeld(s, image);
   const suggestion = image.suggestion ?? null;
   const removed = s.filter.kind === "review" ? s.queue.remove(image.id) : null;
