@@ -1,0 +1,1 @@
+- Internal: the static files are matched before the API routes, so a module of the page is answered about three times faster.

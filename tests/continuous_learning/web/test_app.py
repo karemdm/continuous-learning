@@ -139,3 +139,11 @@ def test_every_route_is_matched_once_when_the_app_is_built_so_the_first_page_doe
     ]
     warm_routes(SimpleNamespace(router=SimpleNamespace(routes=routes)))
     assert seen == [("a", "/"), ("b", "/")]
+
+
+def test_a_module_of_the_page_is_matched_before_any_api_route(app):
+    # each of the ~300 modules of a page was matched against every API route first: most of its answer time
+    paths = [getattr(route, "path", None) for route in app.router.routes]
+    versioned = paths.index("/static/v")
+    assert paths[:versioned] == [app.openapi_url]  # only the schema FastAPI adds itself comes before
+    assert paths[versioned + 1] == "/static"
