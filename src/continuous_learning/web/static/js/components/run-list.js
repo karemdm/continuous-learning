@@ -325,7 +325,7 @@ function announce(s, runs) {
   for (const run of runs) {
     const before = s.states.get(run.job);
     if (before !== undefined && before !== run.state) {
-      s.live.textContent = t("ui.models.runs.live", { number: run.seq ?? "", state: t(`ui.models.state.${run.state}`), model: run.model ?? "–" });
+      s.live.textContent = t(run.model ? "ui.models.runs.live" : "ui.models.runs.live_no_version", { number: run.seq ?? "", state: t(`ui.models.state.${run.state}`), model: run.model });
     }
     s.states.set(run.job, run.state);
   }
