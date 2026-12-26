@@ -96,6 +96,24 @@ def test_the_menus_offer_the_imports_and_the_exports_of_the_type_and_wait_during
 
 
 @needs_node
+def test_the_palette_names_an_import_once_and_an_export_after_its_menu():
+    hotkeys = json.dumps(STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri())
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + f"const keys = await import({hotkeys});"
+        + """
+        const s = make("classification");
+        mod.registerDataActions(s);
+        return keys.listCommands().map((item) => item.title).filter((title) => title.includes("ui."));
+        """,
+    )
+    imports = [title for title in shown if "export" not in title]
+    assert imports == ["ui.data.choose_files", "ui.data.import_folder", "ui.labeled.entry"]
+    assert all(title.startswith("ui.export.menu: ") for title in shown if title not in imports)
+
+
+@needs_node
 def test_the_yolo_export_of_polygons_is_named_as_the_import_names_it():
     shown = dom_run(
         MODULE,

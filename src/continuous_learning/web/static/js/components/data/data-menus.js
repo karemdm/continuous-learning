@@ -108,14 +108,15 @@ function importItems(s) {
 
 /**
  * Offer the actions of the Import and Export menus as commands of the page (the command palette lists them; they
- * go away when the person leaves the page). Import waits while an import runs, as its button does.
+ * go away when the person leaves the page). Import waits while an import runs, as its button does. An import item
+ * already says Import; an export item gets the name of its menu in front.
  * @param {Object} s - the state of the page.
  */
 export function registerDataActions(s) {
   const imports = importItems(s).map((_, index) => ({
     id: `data.import.${index}`,
     label: "",
-    description: () => `${t("ui.data.import")}: ${importItems(s)[index].label}`,
+    description: () => importItems(s)[index].label,
     handler: () => s.session === null && importItems(s)[index].onSelect(),
   }));
   const exports = exportItems(s).map((_, index) => ({
