@@ -282,7 +282,7 @@ def create_project(
 
     Returns:
         The new project; 404 ``template_not_found`` or ``project_not_found`` for a source that is gone,
-        ``type_not_found`` for ``multi_label`` without the classification type.
+        422 ``multi_label_needs_classification`` for ``multi_label`` without the classification type.
     """
     source = source_of(templates, projects, body.template, body.classes_from)
     if source is not None:

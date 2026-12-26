@@ -92,7 +92,7 @@ def test_list_survives_a_damaged_project_and_a_folder_without_project_json(clien
         ({"name": "taken"}, 409, "name_taken"),
         ({}, 422, "invalid_request"),
         ({"name": "A", "unknown": 1}, 422, "invalid_request"),
-        ({"name": "A", "types": ["detection"], "multi_label": True}, 404, "type_not_found"),
+        ({"name": "A", "types": ["detection"], "multi_label": True}, 422, "multi_label_needs_classification"),
         ({"name": "A", "template": "t0001", "multi_label": True}, 422, "invalid_request"),
     ],
 )

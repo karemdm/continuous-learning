@@ -73,6 +73,7 @@
   "error.mask_too_large": "A máscara da forma {index} é grande demais para enviar em uma só requisição.",
   "error.absent_has_shapes": "Uma classe marcada como “não está aqui” tem formas nesta imagem. Apague as formas ou desmarque a classe.",
   "error.not_multi_label": "Este projeto aceita uma classe por imagem, não várias.",
+  "error.multi_label_needs_classification": "Várias classes por imagem valem só para o tipo classificação: escolha classificação entre os tipos de anotação.",
   "error.invalid_color": "A cor “{value}” não é válida. Use o formato #rrggbb.",
   "error.invalid_class_order": "A nova ordem das classes deve listar cada classe exatamente uma vez.",
   "error.host_not_allowed": "O endereço “{host}” não é deste app. Abra o app no endereço que ele mostrou ao iniciar.",

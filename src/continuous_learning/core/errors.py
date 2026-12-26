@@ -353,6 +353,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "template_name_taken",
         "import_in_progress",
         "type_not_available",
+        "multi_label_needs_classification",
         "type_unknown",
         "type_not_found",
         "type_choice_needed",

@@ -73,6 +73,7 @@
   "error.mask_too_large": "The mask of shape {index} is too large to send in one request.",
   "error.absent_has_shapes": "A class marked “not here” has shapes on this image. Delete its shapes or unmark it.",
   "error.not_multi_label": "This project takes one class per image, not several.",
+  "error.multi_label_needs_classification": "Several classes per image apply to the classification type only: choose classification among the annotation types.",
   "error.invalid_color": "The color “{value}” is not valid. Use the format #rrggbb.",
   "error.invalid_class_order": "The new order of the classes must list every class exactly once.",
   "error.host_not_allowed": "The address “{host}” is not this app. Open the app at the address it showed when it started.",
