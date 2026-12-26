@@ -1,8 +1,10 @@
 import pytest
 
+from continuous_learning.archive.jobs import EXPORT_PROJECT
 from continuous_learning.cli import build_parser, main
 from continuous_learning.cli_api import jobs_cmd
 from continuous_learning.cli_api.jobs_cmd import (
+    KINDS,
     MAX_LIMIT,
     cancel_job,
     cancel_text,
@@ -13,6 +15,10 @@ from continuous_learning.cli_api.jobs_cmd import (
     list_text,
     wait_job,
 )
+from continuous_learning.data.importing.jobs import IMPORT_IMAGES
+from continuous_learning.ml.core.train_run import TRAIN
+from continuous_learning.ml.curation.map_job import MAP_JOB
+from continuous_learning.ml.learning.learn import LEARN
 from continuous_learning.web.api.system.jobs_api import LIMIT_MAX
 
 
@@ -56,9 +62,16 @@ def test_jobs_alone_lists_and_takes_the_server_options_before_or_after_the_actio
     assert (args.action, args.port, args.limit, args.project) == ("list", 8126, 20, None)
 
 
-def test_an_unknown_state_is_refused(capsys):
-    with pytest.raises(SystemExit):
-        build_parser().parse_args(["jobs", "list", "--state", "lost"])
+@pytest.mark.parametrize(("option", "listed"), [("--state", "running"), ("--kind", "ml_train")])
+def test_an_unknown_state_or_kind_is_refused_with_the_valid_ones(capsys, option, listed):
+    with pytest.raises(SystemExit) as stopped:
+        build_parser().parse_args(["jobs", "list", option, "lost"])
+    assert stopped.value.code == 2 and listed in capsys.readouterr().err
+
+
+def test_every_kind_the_app_queues_can_be_listed():
+    assert {TRAIN, LEARN, IMPORT_IMAGES, EXPORT_PROJECT, MAP_JOB} <= set(KINDS)
+    assert "learn_by_example" not in KINDS and all("." not in kind for kind in KINDS)
 
 
 def test_each_job_is_one_line_and_a_cut_list_says_how_many_more():
