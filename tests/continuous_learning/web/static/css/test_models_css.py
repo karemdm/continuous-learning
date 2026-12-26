@@ -131,6 +131,14 @@ def test_a_side_heading_sits_nearer_its_list_than_what_is_above():
     assert ".side-block > .side-label { margin: var(--space-2) 0 var(--space-3); }" in css
 
 
+def test_the_notes_of_this_run_share_one_size_and_one_gap():
+    # 14, 13 and 12 px notes, 12 or 24 px apart, and the class chips stuck to the sentence above them
+    css = read_static("css", "models.css")
+    assert ".train-side > p, .train-side > .side-block > * { margin: 0; }" in css
+    assert ".train-side > .side-block { display: grid; gap: var(--space-2); }" in css
+    assert ".train-side .auto-row { font-size: var(--text-md); }" in css and ".side-note" not in css
+
+
 def test_the_sticky_footer_of_the_run_card_cancels_the_padding_of_the_card():
     css = read_static("css", "models.css")
     assert "inset-block-end: calc(-1 * var(--space-4)); z-index: 1;" in css

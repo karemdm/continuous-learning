@@ -1,0 +1,1 @@
+- The notes of "This run" in Models > Train share one text size and one gap.
