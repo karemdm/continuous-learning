@@ -2677,6 +2677,8 @@
   "ui.activity.phase.write": "Writing the version",
   "ui.activity.phase.images": "Adding the images",
   "ui.activity.phase.labels": "Adding the labels",
+  "ui.activity.phase.check": "Checking the file",
+  "ui.activity.phase.project": "Restoring the project",
   "ui.activity.result.added": "{count} added",
   "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
