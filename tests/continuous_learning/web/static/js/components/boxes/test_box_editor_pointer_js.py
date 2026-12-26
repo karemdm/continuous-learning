@@ -330,7 +330,8 @@ def test_a_click_on_one_of_several_selected_boxes_keeps_that_one_alone():
         return { picked: picked(s), handles: s.shapes.querySelectorAll(".box-handle").length, commits: log.commits.length };
         """,
     )
-    assert shown == {"picked": ["b2"], "handles": 8, "commits": 0}
+    # the box is 40 px on screen: alone again, it shows its handles (only the corners, as a small box)
+    assert shown == {"picked": ["b2"], "handles": 4, "commits": 0}
 
 
 @needs_node

@@ -11,6 +11,8 @@ export const OPACITY_STEPS = [0, 20, 35, 70, 100];
 export const TAP_TOUCH_PX = 8;
 /** A hit area of a handle on touch, and the size under which a box keeps only its corners. */
 export const TOUCH_HIT_PX = 44;
+/** The hit area of a handle with a mouse; a box under twice this on a side keeps only its corners. */
+const MOUSE_HIT_PX = 24;
 const MIN_IMAGE_PX = 6;
 const CORNERS = ["nw", "ne", "se", "sw"];
 /** From this many boxes on one image the outlines take the thin step (1.5 px and a 1 px halo). */
@@ -62,14 +64,16 @@ export function pickHandle(rect, x, y) {
 }
 
 /**
- * List the handles a selected box shows.
+ * List the handles a selected box shows: under a finger a box under 44 px on a side keeps only its corners, and with a
+ * mouse a box under 48 px, where the hit areas of the sides would cover the corners and most of the box.
  * @param {number} width - the box on screen, pixels.
  * @param {number} height - the box on screen, pixels.
  * @param {boolean} coarse - true for a finger (touch or a phone screen).
- * @returns {string[]} all eight, or only the corners of a small box under a finger.
+ * @returns {string[]} all eight, or only the corners of a small box.
  */
 export function handlesFor(width, height, coarse) {
-  return coarse && (width < TOUCH_HIT_PX || height < TOUCH_HIT_PX) ? CORNERS : HANDLES;
+  const small = coarse ? TOUCH_HIT_PX : 2 * MOUSE_HIT_PX;
+  return width < small || height < small ? CORNERS : HANDLES;
 }
 
 /**

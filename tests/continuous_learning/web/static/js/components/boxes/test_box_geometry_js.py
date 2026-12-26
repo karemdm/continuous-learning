@@ -48,3 +48,14 @@ def test_a_box_is_placed_in_percent_of_the_image():
         """,
     )
     assert shown == ["10%", "25%", "50%", "12.5%"]
+
+
+@needs_node
+def test_a_small_box_keeps_only_its_corners_under_a_mouse_too():
+    # the eight handles of a box under 48 px covered most of it, so it could not be moved
+    shown = dom_run(
+        ("components", "boxes", "box-geometry.js"),
+        "return [mod.handlesFor(120, 48, false).length, mod.handlesFor(120, 40, false),"
+        " mod.handlesFor(60, 46, true).length];",
+    )
+    assert shown == [8, ["nw", "ne", "se", "sw"], 8]

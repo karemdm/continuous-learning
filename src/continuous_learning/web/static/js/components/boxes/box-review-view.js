@@ -7,7 +7,8 @@ import { el } from "../../shell/dom.js";
 import { boxPixels, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { DENSE_FROM } from "../label/label-config.js";
-import { HANDLES, place } from "./box-geometry.js";
+import { COARSE } from "./box-editor-state.js";
+import { handlesFor, place } from "./box-geometry.js";
 import { drawOrder } from "./box-pick.js";
 import { fitChips } from "../chip-fit.js";
 import { levelText } from "../provenance-chip.js";
@@ -36,15 +37,17 @@ export function describe(s, item) {
  * Build the element of one suggested box.
  * @param {Object} s - the state of the review (`createReviewState`).
  * @param {Object} item - the suggestion.
- * @returns {HTMLElement} the box with its outline, tag and (when selected) handles.
+ * @param {DOMRect} rect - the frame of the layer on screen.
+ * @returns {HTMLElement} the box with its outline, tag and (when selected) handles (only the corners on a small box).
  */
-function node(s, item) {
+function node(s, item, rect) {
   const box = suggestionNode(s, item);
-  place(box, boxOf(s, item));
+  const bbox = boxOf(s, item);
+  place(box, bbox);
   if (item.id === s.selectedId && !item.pending) {
-    for (const handle of HANDLES) {
-      box.append(el("span", { class: "box-handle", "data-handle": handle }));
-    }
+    const screenW = bbox[2] * rect.width;
+    const screenH = bbox[3] * rect.height;
+    box.append(...handlesFor(screenW, screenH, window.matchMedia(COARSE).matches).map((handle) => el("span", { class: "box-handle", "data-handle": handle })));
   }
   return box;
 }
@@ -56,7 +59,8 @@ function node(s, item) {
 export function render(s) {
   const drawn = drawOrder(s.items.filter((item) => visible(s, item)).map((item) => ({ id: item.id, bbox: boxOf(s, item), item })));
   s.surface.classList.toggle("is-dense", drawn.length >= DENSE_FROM);
-  s.surface.replaceChildren(...drawn.map((entry) => node(s, entry.item)));
+  const rect = s.surface.getBoundingClientRect();
+  s.surface.replaceChildren(...drawn.map((entry) => node(s, entry.item, rect)));
   fitChips(s.surface, ".sg-tag");
   s.onChange();
 }

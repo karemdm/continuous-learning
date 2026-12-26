@@ -6,7 +6,7 @@
 import { clampBox, minH, minW, resizeBox } from "./box-geometry.js";
 import { boxesUnder, clickTarget } from "./box-pick.js";
 import { acceptAll, acceptable, answer, open, refresh, select, settled, undo } from "../review/review-answers.js";
-import { atEdge, clear, describeOne, look, rejectOne, setHidden, setImage, setZoom, walk } from "../review/review-core.js";
+import { atEdge, clear, describeOne, look, rejectOne, setHidden, setImage, setZoom as zoomLayer, walk } from "../review/review-core.js";
 import { setBox } from "./box-review-drag.js";
 import {
   canRedoEdit, canUndoEdit, forgetEdits, recordEdit, redoEdit, undoEdit,
@@ -87,6 +87,19 @@ function prefetch(s, id) {
  */
 function setPeek(s, on) {
   s.host.classList.toggle("is-peek", on);
+}
+
+/**
+ * Follow the zoom: the lines keep their screen width, and the selected box is drawn again, since its handles depend on
+ * its size on screen.
+ * @param {Object} s - the state of the review (`createReviewState`).
+ * @param {number} zoom - 1 is "fit".
+ */
+function setZoom(s, zoom) {
+  zoomLayer(s, zoom);
+  if (s.selectedId !== null) {
+    render(s);
+  }
 }
 
 /**
