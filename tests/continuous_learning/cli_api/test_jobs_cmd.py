@@ -3,6 +3,7 @@ import pytest
 from continuous_learning.cli import build_parser, main
 from continuous_learning.cli_api import jobs_cmd
 from continuous_learning.cli_api.jobs_cmd import (
+    MAX_LIMIT,
     cancel_job,
     cancel_text,
     clear_jobs,
@@ -12,6 +13,7 @@ from continuous_learning.cli_api.jobs_cmd import (
     list_text,
     wait_job,
 )
+from continuous_learning.web.api.system.jobs_api import LIMIT_MAX
 
 
 class FakeTransport:
@@ -108,3 +110,15 @@ def test_each_action_runs_its_request_and_its_text(monkeypatch, argv, action, fo
     monkeypatch.setattr(jobs_cmd, "run_command", lambda args, run, text: chosen.append((run, text)) or 0)
     assert main(argv) == 0
     assert chosen == [(action, formatter)]
+
+
+@pytest.mark.parametrize("value", ["0", "-3", "501", "many"])
+def test_a_limit_out_of_range_is_refused_by_the_parser_with_the_range(value, capsys):
+    with pytest.raises(SystemExit) as stopped:
+        build_parser().parse_args(["jobs", "list", "--limit", value])
+    assert stopped.value.code == 2
+    assert "a whole number from 1 to 500" in capsys.readouterr().err
+
+
+def test_the_largest_limit_is_the_one_of_the_api():
+    assert MAX_LIMIT == LIMIT_MAX

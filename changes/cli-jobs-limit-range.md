@@ -1,0 +1,1 @@
+- In the terminal, `jobs list --limit` out of range says the allowed range (1 to 500) instead of a generic request error.
