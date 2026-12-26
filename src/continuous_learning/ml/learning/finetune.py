@@ -381,7 +381,7 @@ def submit_train(
             and its run log say it.
 
     Returns:
-        The queued ``ml_train`` job.
+        The queued ``ml_train`` job, or the same training (same settings) already waiting or running.
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -417,6 +417,7 @@ def submit_train(
         "variant": choice.variant["id"],
         "device": choice.device,
         "epochs": int(choice.params.get("epochs", 0)),
+        "settings": dict(choice.params),  # two trainings with other settings are not twins
     }
     if origin != TRAIN_ORIGIN:
         job_params["origin"] = origin
@@ -433,7 +434,7 @@ def submit_train(
             "origin": origin,
         },
     )
-    return scheduler.submit(TRAIN, run, project_id, job_params, lane=choice.device, resume=resume)
+    return scheduler.submit_once(TRAIN, run, project_id, job_params, lane=choice.device, resume=resume)
 
 
 def run_predict(
@@ -544,7 +545,7 @@ def submit_predict(
         limits: the watchdog times.
 
     Returns:
-        The queued ``ml_predict`` job.
+        The queued ``ml_predict`` job, or the same prediction already waiting or running.
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -592,4 +593,4 @@ def submit_predict(
         RESUME_PREDICT,
         {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": resolved},
     )
-    return scheduler.submit(PREDICT, run, project_id, params, lane=resolved, resume=resume)
+    return scheduler.submit_once(PREDICT, run, project_id, params, lane=resolved, resume=resume)
