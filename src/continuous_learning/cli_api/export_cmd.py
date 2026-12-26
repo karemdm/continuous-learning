@@ -145,16 +145,15 @@ def dataset_body(args: argparse.Namespace) -> dict[str, object]:
         args: the parsed options.
 
     Returns:
-        ``folder``, ``scope`` and ``layout`` (``all`` and ``folders`` when not given), ``reference`` and the
-        ``format`` and ``type`` that were given.
+        ``folder``, ``scope`` (``all`` when not given), ``reference`` and the ``layout``, ``format`` and
+        ``type`` that were given (the server refuses a layout or a format the type does not read).
     """
     body: dict[str, object] = {
         "folder": str(args.folder.resolve()),
         "scope": args.scope or "all",
-        "layout": args.layout or "folders",
         "reference": args.reference,
     }
-    for name in ("format", "type"):
+    for name in ("layout", "format", "type"):
         if getattr(args, name) is not None:
             body[name] = getattr(args, name)
     return body

@@ -29,6 +29,14 @@ def test_reference_option_reaches_the_request(tmp_path, extra, expected):
     assert transport.calls[0][2]["reference"] is expected
 
 
+@pytest.mark.parametrize(("extra", "expected"), [([], None), (["--layout", "csv"], "csv")])
+def test_the_layout_reaches_the_request_only_when_given(tmp_path, extra, expected):
+    args = build_parser().parse_args(["export", "--project", "p1", "--no-wait", *extra, str(tmp_path)])
+    transport = FakeTransport()
+    export_project(transport, args)
+    assert transport.calls[0][2].get("layout") == expected
+
+
 class ProjectTransport(FakeTransport):
     def call(self, method, path, body=None):
         self.calls.append((method, path, body))

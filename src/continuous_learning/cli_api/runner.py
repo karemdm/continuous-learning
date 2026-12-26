@@ -52,6 +52,12 @@ TERMINAL_TEXT = {
         "pt": "A família {family} precisa do componente {name}, que não está instalado. Instale no app:"
         " Configurações do app > Componentes, e rode isto de novo.",
     },
+    "export_option_type": {
+        "en": "--{option} does not apply to the type {type}: --layout is for classes, --format for boxes,"
+        " polygons and masks, and --output for the masks of a training set.",
+        "pt": "--{option} não vale para o tipo {type}: --layout é para classes, --format para caixas,"
+        " polígonos e máscaras, e --output para as máscaras de um conjunto de treinamento.",
+    },
 }
 # instead, when the licence of what is downloaded allows research and other non-commercial use only
 NON_COMMERCIAL_STEP = {

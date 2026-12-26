@@ -352,6 +352,22 @@ def test_the_training_set_export_refuses_wrong_shares_a_used_folder_and_a_wrong_
     assert not (tmp_path / "shapes").exists()
 
 
+def test_an_export_refuses_an_option_its_type_does_not_read(client, pid, boxes_pid, tmp_path):
+    refused = [
+        post(client, pid, tmp_path / "a", format="coco"),
+        post(client, boxes_pid, tmp_path / "b", type="detection", layout="csv"),
+        training(client, pid, tmp_path / "c", format="coco"),
+        training(client, boxes_pid, tmp_path / "d", type="detection", output="instance"),
+    ]
+    assert [(r.status_code, r.json()["code"], r.json()["params"]["option"]) for r in refused] == [
+        (422, "export_option_type", "format"),
+        (422, "export_option_type", "layout"),
+        (422, "export_option_type", "format"),
+        (422, "export_option_type", "output"),
+    ]
+    assert not any((tmp_path / name).exists() for name in "abcd")
+
+
 def test_the_training_set_of_boxes_takes_coco_or_yolo(client, boxes_pid, tmp_path):
     response = training(
         client, boxes_pid, tmp_path / "yolo", type="detection", format="yolo", train=100, val=0, test=0

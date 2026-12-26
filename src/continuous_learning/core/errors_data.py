@@ -219,6 +219,13 @@ class ExportOutputFormat(AppError):
         super().__init__("export_output_format", {"format": export_format, "output": output})
 
 
+class ExportOptionType(AppError):
+    """An export option its annotation type does not read: a layout for boxes, a format for classes."""
+
+    def __init__(self, option: str, annotation_type: str) -> None:
+        super().__init__("export_option_type", {"option": option, "type": annotation_type})
+
+
 class SplitShares(AppError):
     """The shares of train, validation and test do not add up to 100, or train has none."""
 
