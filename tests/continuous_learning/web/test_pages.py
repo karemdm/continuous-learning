@@ -441,6 +441,9 @@ def test_a_stylesheet_with_its_build_is_kept_and_without_it_is_checked_again(cli
     build = re.search(r"/static/css/app\.css\?v=([0-9a-f]{12})", client.get("/").text).group(1)
     assert client.get(f"/static/css/app.css?v={build}").headers["cache-control"].endswith("immutable")
     assert client.get("/static/css/app.css").headers["cache-control"] == "no-cache"
+    assert client.get(f"/static/css/app.css?x=1&v={build}").headers["cache-control"].endswith("immutable")
+    for query in ("nov=1", "v=", "a=v%3D1"):  # not the v parameter
+        assert client.get(f"/static/css/app.css?{query}").headers["cache-control"] == "no-cache"
 
 
 def test_the_build_changes_when_a_static_file_changes(monkeypatch, tmp_path):
