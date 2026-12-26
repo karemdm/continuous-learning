@@ -239,3 +239,15 @@ def warm_start_weights(given: Any, classes: list[str], session: Any) -> Path | N
         session.warning("warm_start_skipped", message, {"reason": "classes"})
         return None
     return folder / str(description["file"])
+
+
+def warn_unreadable(session: Any, image_id: Any, error: Exception | None = None) -> None:
+    """Give the ``bad_image`` warning of an image that cannot be read (the job goes on without it).
+
+    Args:
+        session: the protocol session.
+        image_id: the image.
+        error: why it cannot be read, or None when there is nothing more to say.
+    """
+    message = f"cannot read {image_id}" if error is None else f"cannot read {image_id}: {error}"
+    session.warning("bad_image", message, {"image": image_id})

@@ -60,7 +60,6 @@ import _matching_nested
 import _sam_adapters
 import _sam_masks
 import numpy as np
-from PIL import Image
 
 REFERENCES_JSON = "weights/references.json"
 BOXES_FILE = "boxes.jsonl"
@@ -219,8 +218,8 @@ class Family:
                 pass
         try:
             rgb = np.asarray(_embedding.decode(str(item["path"])))
-        except (OSError, ValueError, Image.DecompressionBombError) as error:
-            session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+        except _embedding.UNREADABLE as error:
+            _common.warn_unreadable(session, image_id, error)
             return None
         self.load()
         height, width = int(rgb.shape[0]), int(rgb.shape[1])
@@ -495,7 +494,7 @@ class Family:
             return empty
         try:
             rgb = np.asarray(_embedding.decode(str(item["path"])))
-        except (OSError, ValueError, Image.DecompressionBombError):
+        except _embedding.UNREADABLE:
             return empty
         self.load()
         grid = self.dino.patches(rgb)

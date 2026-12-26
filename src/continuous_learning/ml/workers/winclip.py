@@ -31,13 +31,13 @@ import time
 from pathlib import Path
 from typing import Any
 
+import _common
 import _embedding
 import _winclip
 import numpy as np
 import open_clip
 import torch
 from _common import BANK_FILE, FIT_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
-from PIL import Image
 from safetensors.torch import load_file
 
 SIZE = 224
@@ -157,8 +157,8 @@ class Family:
             try:
                 arrays.append(_embedding.prepare(image["path"], SIZE, self.mean, self.std, "bicubic"))
                 read.append(image)
-            except (OSError, ValueError, Image.DecompressionBombError) as error:
-                session.warning("bad_image", f"cannot read {image['id']}: {error}", {"image": image["id"]})
+            except _embedding.UNREADABLE as error:
+                _common.warn_unreadable(session, image["id"], error)
             session.progress(phase, index + 1, len(self.images))
         return read, arrays
 

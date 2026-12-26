@@ -241,9 +241,9 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
                 line, _ = samples[int(row)]
                 try:
                     one, masks, labels = self.training_view(line, rng)
-                except (OSError, ValueError, Image.DecompressionBombError) as error:
+                except _embedding.UNREADABLE as error:
                     image_id = str(line["image_id"])
-                    session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+                    _common.warn_unreadable(session, image_id, error)
                     continue
                 pixels.append(one)
                 targets.append((surround(masks), labels, masks))
@@ -280,8 +280,8 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
                     pixels.append(self.pixels(str(item["path"])))
                     sizes[image_id] = _embedding.decode(str(item["path"])).size
                     ids.append(image_id)
-                except (OSError, ValueError, Image.DecompressionBombError) as error:
-                    session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+                except _embedding.UNREADABLE as error:
+                    _common.warn_unreadable(session, image_id, error)
                     skipped.append(image_id)
             if pixels:
                 found.update(zip(ids, self.engine.predict(np.stack(pixels)), strict=True))
@@ -361,7 +361,7 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
                 if not len(labels):
                     continue
                 pixels = self.pixels(str(line["path"]))
-            except (OSError, ValueError, Image.DecompressionBombError):
+            except _embedding.UNREADABLE:
                 continue
             examples.append((pixels, (surround(masks), labels)))
         return examples

@@ -6,6 +6,7 @@ images without orientation, a rotation by 90 degrees and a vertical mirror.
 
 from typing import Any
 
+import _common
 import _embedding
 import numpy as np
 from PIL import Image
@@ -33,8 +34,8 @@ def load_pixels(
     for item in items:
         try:
             image = _embedding.decode(str(item["path"])).resize((size, size), Image.Resampling.BICUBIC)
-        except (OSError, ValueError, Image.DecompressionBombError) as error:
-            session.warning("bad_image", f"cannot read {item['id']}: {error}", {"image": item["id"]})
+        except _embedding.UNREADABLE as error:
+            _common.warn_unreadable(session, item["id"], error)
             continue
         kept.append(item)
         arrays.append(np.asarray(image, dtype=np.uint8))

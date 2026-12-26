@@ -44,7 +44,6 @@ import _instances
 import _matching
 import _sam_adapters
 import numpy as np
-from PIL import Image
 
 INSTANCES = "instances"
 VALIDATION = "validation.instances"
@@ -232,8 +231,8 @@ class Family:
                 continue
             try:
                 rgb = np.asarray(_embedding.decode(str(item["path"])))
-            except (OSError, ValueError, Image.DecompressionBombError) as error:
-                session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+            except _embedding.UNREADABLE as error:
+                _common.warn_unreadable(session, image_id, error)
                 skipped.append(image_id)
                 continue
             size = (int(rgb.shape[1]), int(rgb.shape[0]))

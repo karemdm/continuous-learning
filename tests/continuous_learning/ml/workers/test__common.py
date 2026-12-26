@@ -71,13 +71,14 @@ def test_normalise_keeps_a_zero_row_and_takes_the_epsilon_of_the_caller():
 
 class Said:
     def __init__(self):
-        self.logs, self.warnings = [], []
+        self.logs, self.warnings, self.messages = [], [], []
 
     def log(self, message):
         self.logs.append(message)
 
     def warning(self, code, message, params):
         self.warnings.append((code, params))
+        self.messages.append(message)
 
 
 def test_a_training_lengthened_past_the_epochs_asked_says_it_in_the_log_and_on_the_card():
@@ -133,3 +134,11 @@ def test_a_written_version_loads_back_with_its_classes_size_and_extra_fields(tmp
     classes, description = _common.load_version(str(folder / "model.npz"), engine)
     assert classes == ["a", "b"] and description["tile"] == 512
     assert engine.size == 320 and engine.loaded == (folder, ["a", "b"], "model.npz")
+
+
+def test_an_unreadable_image_is_warned_about_with_its_reason_when_there_is_one():
+    said = Said()
+    _common.warn_unreadable(said, "a", OSError("broken"))
+    _common.warn_unreadable(said, "b")
+    assert said.warnings == [("bad_image", {"image": "a"}), ("bad_image", {"image": "b"})]
+    assert said.messages == ["cannot read a: broken", "cannot read b"]

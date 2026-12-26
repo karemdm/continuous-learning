@@ -256,9 +256,9 @@ class Family:
                 line, boxes, labels = samples[int(row)]
                 try:
                     one, centres, kept = self.training_view(str(line["path"]), boxes, labels, rng)
-                except (OSError, ValueError, Image.DecompressionBombError) as error:
+                except _embedding.UNREADABLE as error:
                     image_id = str(line["image_id"])
-                    session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+                    _common.warn_unreadable(session, image_id, error)
                     continue
                 pixels.append(one)
                 targets.append((centres, kept))
@@ -292,8 +292,8 @@ class Family:
                 try:
                     pixels.append(self.pixels(str(item["path"])))
                     ids.append(image_id)
-                except (OSError, ValueError, Image.DecompressionBombError) as error:
-                    session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
+                except _embedding.UNREADABLE as error:
+                    _common.warn_unreadable(session, image_id, error)
                     skipped.append(image_id)
             if pixels:
                 found.update(zip(ids, self.engine.predict(np.stack(pixels)), strict=True))
@@ -367,7 +367,7 @@ class Family:
                 continue
             try:
                 pixels = self.pixels(str(line["path"]))
-            except (OSError, ValueError, Image.DecompressionBombError):
+            except _embedding.UNREADABLE:
                 continue
             examples.append((pixels, (_det_metrics.to_centres(boxes), labels)))
         return examples
