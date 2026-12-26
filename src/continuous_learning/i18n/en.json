@@ -489,7 +489,7 @@
   "ui.project.field.description": "Description (optional)",
   "ui.project.delete_title": "Delete project “{name}”?",
   "ui.project.delete_body": "The project “{name}” will disappear from the list.",
-  "ui.project.delete_recover": "It goes to the trash. Open Trash on the Projects page to restore it. Only “Also delete the trash copy and this project's caches” is final.",
+  "ui.project.delete_recover": "It goes to the trash. Open Trash on the Projects page to restore it.",
   "ui.project.delete_purge": "Also delete the trash copy and this project's caches",
   "ui.project.delete_purge_hint": "The project folder is removed for good, with its embeddings, its thumbnails and the downloaded weights that no remaining version uses. A job running now refuses this.",
   "ui.project.delete_confirm": "Delete project",

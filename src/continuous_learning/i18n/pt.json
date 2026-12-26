@@ -489,7 +489,7 @@
   "ui.project.field.description": "Descrição (opcional)",
   "ui.project.delete_title": "Apagar o projeto “{name}”?",
   "ui.project.delete_body": "O projeto “{name}” vai sumir da lista.",
-  "ui.project.delete_recover": "Ele vai para a lixeira. Abra Lixeira na página Projetos para restaurá-lo. Só “Apagar também a cópia na lixeira e os caches deste projeto” é definitivo.",
+  "ui.project.delete_recover": "Ele vai para a lixeira. Abra Lixeira na página Projetos para restaurá-lo.",
   "ui.project.delete_purge": "Apagar também a cópia na lixeira e os caches deste projeto",
   "ui.project.delete_purge_hint": "A pasta do projeto é removida de vez, junto com os embeddings, as miniaturas e os pesos baixados que nenhuma versão restante usa. Com um job em execução, o pedido é recusado.",
   "ui.project.delete_confirm": "Apagar projeto",

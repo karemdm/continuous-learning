@@ -52,7 +52,7 @@ function imageKey(field, key, impact) {
 }
 
 /**
- * Write the counts as a list: the images always, the other lines only when there is something to say.
+ * Write the counts as a list, a line only when there is something to say; with nothing at all the list is hidden.
  * @param {{images: number, labels: number, references: number, suggestions: number, kept: (number|undefined),
  *   trashed: (number|undefined)}} impact - the counts (`kept`: images whose files other projects keep;
  *   `trashed`: images of the project's trash, counted in `images`).
@@ -62,8 +62,10 @@ function imageKey(field, key, impact) {
  */
 export function impactList(impact, toTrash = false) {
   const lines = toTrash ? LINES.map(([field, key]) => [field, field === "images" ? "ui.delete.impact.images_to_trash" : key]) : LINES;
-  const items = lines.filter(([field]) => field === "images" || impact[field] > 0).map(([field, key]) =>
+  const items = lines.filter(([field]) => impact[field] > 0).map(([field, key]) =>
     el("li", { "data-impact": field, text: t(toTrash ? key : imageKey(field, key, impact), { count: impact[field], n: formatNumber(impact[field]), kept: formatNumber(impact.kept ?? 0) }) }),
   );
-  return el("ul", { class: "impact-list" }, ...items);
+  const list = el("ul", { class: "impact-list" }, ...items);
+  list.hidden = items.length === 0;
+  return list;
 }
