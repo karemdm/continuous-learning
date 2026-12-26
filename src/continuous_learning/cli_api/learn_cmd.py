@@ -58,7 +58,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     learn.add_argument(
         "--again",
         action="store_true",
-        help="learn even when no label changed since the newest version of the same family (a copy of it)",
+        help="learn from the examples even when no label changed since the newest version of the same family"
+        " (a copy of it); a training always runs, so it needs no --again",
     )
     measure = commands.add_parser(
         "measure",
