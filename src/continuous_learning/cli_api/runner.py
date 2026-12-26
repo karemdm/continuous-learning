@@ -14,7 +14,14 @@ from pathlib import Path
 
 from continuous_learning.cli_api.jobs import job_failed
 from continuous_learning.cli_api.transport import ApiError, Transport, connect, wait_for_server
-from continuous_learning.core.config import load_settings, parse_port, parse_workspace
+from continuous_learning.core.config import (
+    DEFAULT_PORT,
+    ENV_HOME,
+    ENV_PORT,
+    load_settings,
+    parse_port,
+    parse_workspace,
+)
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import ServerNotListening, WorkspaceInUse
 
@@ -22,6 +29,8 @@ OK = 0
 FAILED = 1
 DEFAULT_TYPE = "classification"
 DEVICE_HELP = "auto, cpu, mps or cuda:N (default: auto)"
+PORT_DEFAULT = f"default: {DEFAULT_PORT} or {ENV_PORT}"  # the --port of every command
+HOME_HELP = f"data folder (default: ~/.continuous-learning or {ENV_HOME})"  # the --home of every command
 # the next step in the terminal for a refusal the app answers with a dialog
 NEXT_STEP = {
     "weights_consent_required": {
@@ -109,13 +118,13 @@ def common_options(inherited: bool = False) -> argparse.ArgumentParser:
     common.add_argument(
         "--port",
         type=port_option,
-        help="port of the server (default: 8095 or CONTINUOUS_LEARNING_PORT); with none there, it runs"
-        " the app itself, unless another instance holds the workspace",
+        help=f"port of the server ({PORT_DEFAULT}); with none there, it runs the app itself, unless another"
+        " instance holds the workspace",
     )
     common.add_argument(
         "--home",
         type=home_option,
-        help="data folder (default: ~/.continuous-learning or CONTINUOUS_LEARNING_HOME)",
+        help=HOME_HELP,
     )
     return common
 

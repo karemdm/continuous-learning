@@ -4,10 +4,9 @@ import sys
 import time
 from typing import Any
 
-from continuous_learning.cli_api.transport import Transport
+from continuous_learning.cli_api.transport import POLL_SECONDS, Transport
 from continuous_learning.core.errors import message, texts
 
-POLL_SECONDS = 0.5
 FINISHED = ("done", "failed", "cancelled")
 STATE_WORDS = {"queued": "waiting", "done": "done", "failed": "failed", "cancelled": "canceled"}
 

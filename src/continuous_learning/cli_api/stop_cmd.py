@@ -16,8 +16,8 @@ from dataclasses import replace
 
 import psutil
 
-from continuous_learning.cli_api.runner import FAILED, OK, home_option, port_option
-from continuous_learning.cli_api.transport import ApiError, HttpTransport, health_of
+from continuous_learning.cli_api.runner import FAILED, HOME_HELP, OK, PORT_DEFAULT, home_option, port_option
+from continuous_learning.cli_api.transport import POLL_SECONDS, ApiError, HttpTransport, health_of
 from continuous_learning.core.config import Settings, load_settings
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import ServerLost, ServerNotRunning, ServerOtherWorkspace
@@ -30,7 +30,6 @@ STOP_PATH = "/api/server/stop"
 # and its processes are ended
 WAIT_SECONDS = 60.0
 END_SECONDS = 10.0  # time for the processes to go once they are ended
-POLL_SECONDS = 0.5
 STOPPED = {"en": "The app on port {port} stopped.", "pt": "O app na porta {port} foi encerrado."}
 STILL_RUNNING = {
     "en": "The app on port {port} was asked to stop but still answers. Wait a moment and run stop again.",
@@ -63,10 +62,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         commands: the sub-commands of the main parser.
     """
     stop = commands.add_parser("stop", help="stop the app running on a port (the one serve started)")
-    stop.add_argument(
-        "--port", type=port_option, default=None, help="port of the app (default: 8095 or the settings)"
-    )
-    stop.add_argument("--home", type=home_option, default=None, help="data folder of the app (see serve)")
+    stop.add_argument("--port", type=port_option, default=None, help=f"port of the app ({PORT_DEFAULT})")
+    stop.add_argument("--home", type=home_option, default=None, help=HOME_HELP)
 
 
 def wait_until_down(settings: Settings, seconds: float = WAIT_SECONDS) -> bool:
