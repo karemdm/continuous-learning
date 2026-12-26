@@ -29,11 +29,11 @@ globalThis.fetch = async (url, init = {}) => {
 };
 const settle = async () => { for (let i = 0; i < 10; i += 1) await tick(); };
 const family = (id, approach, functionality = "classification") => ({ id, group: "dino", approach, functionality, name: { en: id }, variants: [{ id: "s", label: "S" }], defaults: { cpu: { variant: "s", params: { epochs: 10 } } }, params: { properties: {} }, licence: { weights: "apache-2.0", code: "apache-2.0" }, recommended_for: ["cpu"] });
-const panelOf = async ({ type = "classification", families = [family("cls-ft", "finetune")], per_class = { c1: 5, c2: 5 }, unit = "examples", runs = [], current = null, inProgress = 0, derived = null, reference = null, images = null, support = Object.values(per_class).reduce((a, b) => a + b, 0) } = {}) => {
+const panelOf = async ({ type = "classification", families = [family("cls-ft", "finetune")], per_class = { c1: 5, c2: 5 }, unit = "examples", runs = [], current = null, inProgress = 0, derived = null, reference = null, images = null, latest = null, fresh = 0, support = Object.values(per_class).reduce((a, b) => a + b, 0) } = {}) => {
   const feed = { runs: () => runs, subscribe() {}, watch: () => () => {}, refresh: async () => {} };
   const ctx = { project: { id: "p0001", type, classes: [{ id: "c1", name: "cat", color: "#f00" }, { id: "c2", name: "dog", color: "#00f" }] }, base: `/api/projects/p0001/types/${type}`,
     signal: new AbortController().signal, feed, devices: { auto: "cpu", ml_python: { ok: true } }, families,
-    info: () => ({ state: { per_class, unit, support, latest: null, auto: null, new_since_last: 0, derived }, models: [], current }),
+    info: () => ({ state: { per_class, unit, support, latest, auto: null, new_since_last: fresh, derived }, models: [], current }),
     reload: async () => {}, openVersion() {}, openRuns() {}, restart() {}, reference, inProgress, images };
   const panel = mod.createTrainPanel(ctx);
   document.body.append(panel.element);
@@ -511,6 +511,24 @@ def test_train_of_a_project_without_images_points_to_data_and_offers_no_reserve(
     assert "ui.models.train.no_images" in empty[0] and "ui.models.train.go_import" in empty[0]
     assert "ui.models.boxrun.reserve" not in empty[0] and empty[1].endswith("/data")
     assert "ui.models.train.no_images" not in some[0] and "ui.models.boxrun.reserve" in some[0]
+
+
+@needs_node
+def test_once_a_version_exists_a_fine_tuning_says_what_learning_again_does_and_learn_again():
+    """As the card of the memory families and the learn button of Data: the examples only before the first version."""
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const read = ({ start, side }) => [start.textContent, [...side.querySelectorAll("p")].map((p) => p.textContent).find((text) => text.startsWith("ui.learn.again")) ?? null];
+        return [read(await panelOf()), read(await panelOf({ latest: 3 })), read(await panelOf({ latest: 3, fresh: 2, current: 1 }))];
+        """,
+    )
+    assert shown[0][0].endswith("ui.models.train.start") and shown[0][1] is None
+    assert shown[1] == [shown[1][0], "ui.learn.again.none ui.learn.again.replaces"]
+    assert shown[1][0].endswith("ui.learn.button_again")
+    assert shown[2][1] == "ui.learn.again.text ui.learn.again.keeps"
+    assert shown[2][0].endswith("ui.learn.button_again_new")
 
 
 @needs_node
