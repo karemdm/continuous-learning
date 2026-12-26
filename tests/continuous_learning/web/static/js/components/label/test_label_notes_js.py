@@ -116,3 +116,24 @@ def test_enter_and_escape_in_the_note_box_give_the_keys_back_to_the_image():
         """,
     )
     assert shown == [1, 2]
+
+
+@needs_node
+def test_a_screen_without_shapes_names_the_note_of_the_image_only():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        const plain = mod.labelNotes(s, badge);
+        plain.show({ id: "i1" });
+        s.notes.show({ id: "i1" });
+        await settle();
+        return [plain.button.title, plain.keyText(), s.notes.button.title, s.notes.keyText()];
+        """,
+    )
+    assert shown == [
+        "ui.notes.button_title_image",
+        "ui.notes.key_image",
+        "ui.notes.button_title",
+        "ui.notes.key",
+    ]
