@@ -31,7 +31,7 @@ from typing import Any
 
 import _deimv2_code
 import numpy as np
-from _rfdetr import RfDetrEngine, decode_queries, fit_resolution
+from _rfdetr import RfDetrEngine, decode_queries
 
 STRIDE = 32  # the largest stride of the network: every input side is a multiple of it
 CHECK_SIZE = 320  # enough anchors for the queries of every variant
@@ -125,6 +125,8 @@ class DeimEngine(RfDetrEngine):  # type: ignore[misc,unused-ignore]  # a sibling
     BACKBONE_PREFIX = "backbone"
     BACKBONE_FACTOR = BACKBONE_LR_FACTOR
     LAYER_DECAY = 1.0  # the convolutional backbone learns at one rate
+    FIXED_STRIDE = STRIDE
+    FIXED_CHECK_SIZE = CHECK_SIZE
     KEEP_CLASS_ROWS = False
 
     def __init__(self, spec: dict[str, Any]) -> None:
@@ -132,25 +134,6 @@ class DeimEngine(RfDetrEngine):  # type: ignore[misc,unused-ignore]  # a sibling
         self.criterion: Any = None
         component: dict[str, Any] = (spec.get("component") or {}).get("detector") or {}
         self.code: dict[str, Any] = dict(component.get("code") or {})
-
-    def fit_size(self, asked: int) -> int:
-        """Give the input side the network runs at for a resolution asked for.
-
-        Args:
-            asked: the resolution, in pixels.
-
-        Returns:
-            The nearest multiple of ``STRIDE``.
-        """
-        return int(fit_resolution(asked, STRIDE))
-
-    def check_size(self) -> int:
-        """Give the input side of the self-check.
-
-        Returns:
-            ``CHECK_SIZE``.
-        """
-        return CHECK_SIZE
 
     def modules(self) -> tuple[Any, Any]:
         """Import ``torch`` and check and load the downloaded code of DEIMv2.

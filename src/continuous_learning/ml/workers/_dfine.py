@@ -17,7 +17,7 @@ component), as the authors trained them.
 
 from typing import Any
 
-from _rfdetr import RfDetrEngine, fit_resolution
+from _rfdetr import RfDetrEngine
 
 STRIDE = 32  # the largest stride of the backbone: every input side is a multiple of it
 CHECK_SIZE = 320  # enough anchors for the 300 queries with the two levels of the Nano variant
@@ -35,26 +35,9 @@ class DFineEngine(RfDetrEngine):  # type: ignore[misc,unused-ignore]  # a siblin
     MODEL_CLASS = "DFineForObjectDetection"
     BACKBONE_FACTOR = BACKBONE_LR_FACTOR
     LAYER_DECAY = 1.0  # the HGNetV2 backbone learns at one rate
+    FIXED_STRIDE = STRIDE
+    FIXED_CHECK_SIZE = CHECK_SIZE
     KEEP_CLASS_ROWS = False  # the new class heads of D-FINE already learn from the start
-
-    def fit_size(self, asked: int) -> int:
-        """Give the input side the network runs at for a resolution asked for.
-
-        Args:
-            asked: the resolution, in pixels.
-
-        Returns:
-            The nearest multiple of ``STRIDE``.
-        """
-        return int(fit_resolution(asked, STRIDE))
-
-    def check_size(self) -> int:
-        """Give the input side of the self-check.
-
-        Returns:
-            ``CHECK_SIZE``.
-        """
-        return CHECK_SIZE
 
     def prepare_export(self, torch: Any) -> None:
         """Nothing to fix: the anchors and the positions of D-FINE follow the traced input.
