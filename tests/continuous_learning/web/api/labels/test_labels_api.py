@@ -6,6 +6,8 @@ from continuous_learning.data.groups import save_groups
 from continuous_learning.labeling.classes.reserve import choose_reserved, default_seed
 from continuous_learning.ml.versions.models import write_card
 from continuous_learning.ml.versions.versions import write_current
+from continuous_learning.web.api.labels import labels_api
+from continuous_learning.web.api.models.auto_learn_state import after_label_write
 
 WAIT = 10
 
@@ -1041,3 +1043,14 @@ def test_accept_likely_queues_nothing_for_a_missing_project_or_type(client, pid)
     lacking = client.post(f"/api/projects/{pid}/types/segmentation/suggestions/accept-likely", json={})
     assert lacking.status_code == 404 and lacking.json()["code"] == "type_not_found"
     assert len(jobs.list()) == before
+
+
+def test_every_label_write_lets_the_type_learn_again_on_its_own():
+    # promote and reserve change the examples too, so they run the same hook as the other writes
+    writes = {
+        (route.path, method): [dependency.call for dependency in route.dependant.dependencies]
+        for route in labels_api.router.routes
+        for method in route.methods
+        if method in {"POST", "PUT", "DELETE"}
+    }
+    assert writes and all(after_label_write in hooks for hooks in writes.values())

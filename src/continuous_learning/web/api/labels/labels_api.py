@@ -31,6 +31,7 @@ from continuous_learning.data.groups import load_groups
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
+from continuous_learning.labeling.classes.summaries import BulkReport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.curation.roles import record_role_change
 from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS
@@ -171,7 +172,23 @@ def type_move_objects(project_id: str, annotation_type: str, body: MoveSet, labe
     return MoveOut(**bulk_out(report).model_dump(), objects=report.boxes)
 
 
-@router.post(TYPE_PATH + "/labels/promote")
+def _role_change_out(labels: Labels, project_id: str, report: BulkReport) -> PromoteOut:
+    """Flag the measure of older versions when images changed role, and write the answer of the change.
+
+    Args:
+        labels: the label store.
+        project_id: the project id.
+        report: what moved between examples and references.
+
+    Returns:
+        The ids that moved, the ones that failed with the reason and the number of boxes that moved.
+    """
+    if report.updated:
+        record_role_change(labels.projects.path_of(project_id))
+    return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
+
+
+@router.post(TYPE_PATH + "/labels/promote", dependencies=[AfterLabelWrite])
 def type_promote_references(
     project_id: str, annotation_type: str, body: PromoteSet, labels: LabelsDep
 ) -> PromoteOut:
@@ -192,9 +209,7 @@ def type_promote_references(
         The ids that were promoted, the ones that failed with the reason and the number of boxes promoted.
     """
     report = labels.promote_reference(project_id, body.image_ids, annotation_type=annotation_type)
-    if report.updated:
-        record_role_change(labels.projects.path_of(project_id))  # the measure of older versions is flagged
-    return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
+    return _role_change_out(labels, project_id, report)
 
 
 def _near_groups(labels: Labels, project_id: str) -> dict[str, str] | None:
@@ -211,7 +226,7 @@ def _near_groups(labels: Labels, project_id: str) -> dict[str, str] | None:
     return None if found is None else found.by_image
 
 
-@router.post(TYPE_PATH + "/labels/reserve")
+@router.post(TYPE_PATH + "/labels/reserve", dependencies=[AfterLabelWrite])
 def type_reserve_labels(
     project_id: str, annotation_type: str, body: ReserveSet, labels: LabelsDep
 ) -> PromoteOut:
@@ -242,9 +257,7 @@ def type_reserve_labels(
         )
     else:
         report = labels.reserve(project_id, body.image_ids or [], annotation_type=annotation_type)
-    if report.updated:
-        record_role_change(labels.projects.path_of(project_id))  # the measure of older versions is flagged
-    return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
+    return _role_change_out(labels, project_id, report)
 
 
 @router.get(TYPE_PATH + "/labels/reserve/preview")

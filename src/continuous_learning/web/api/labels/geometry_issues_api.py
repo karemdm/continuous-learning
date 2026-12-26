@@ -21,6 +21,7 @@ from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 router = APIRouter(prefix="/api")
 
 PIXELS_MAX = 100_000_000  # the most pixels a tiny island may have; larger is no island
+ISLAND_COUNT_MAX = 100_000  # the highest number of tiny islands a project may set as the flag of a mask
 PAGE_MAX = 500  # the most images of one page of issues
 
 
@@ -113,7 +114,7 @@ def list_geometry_issues(
     min_area: Annotated[float | None, Query(ge=0, le=1)] = None,
     duplicate_iou: Annotated[float | None, Query(ge=0, le=1)] = None,
     island_pixels: Annotated[int | None, Query(ge=1, le=PIXELS_MAX)] = None,
-    island_count: Annotated[int | None, Query(ge=1, le=100_000)] = None,
+    island_count: Annotated[int | None, Query(ge=1, le=ISLAND_COUNT_MAX)] = None,
     include_ignored: bool = False,
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,

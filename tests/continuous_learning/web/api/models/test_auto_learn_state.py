@@ -106,6 +106,21 @@ def test_a_refused_write_does_not_look_at_the_type(client, project):
     assert len(automatic_jobs(client, pid)) == 1
 
 
+def test_promoting_references_counts_and_queues_a_learning(client, project):
+    pid, rest = project
+    store = client.app.state.labels
+    for image_id, class_id in rest[:5]:
+        store.set_class(pid, image_id, class_id, 0)
+    kept = [image_id for image_id, _ in rest[:5]]
+    store.reserve(pid, kept)  # kept to measure: references, no longer examples
+    client.put(f"/api/projects/{pid}/{TYPE}/auto-learn", json={"enabled": True, "every": 5})
+    assert automatic_jobs(client, pid) == []
+    promoted = client.post(f"/api/projects/{pid}/{TYPE}/labels/promote", json={"image_ids": kept})
+    assert promoted.status_code == 200 and sorted(promoted.json()["updated"]) == sorted(kept)
+    (job,) = automatic_jobs(client, pid)
+    assert wait_for_job(client, job["id"])["state"] == "done"
+
+
 def test_turning_it_on_with_enough_new_examples_starts_at_once(client, project):
     pid, rest = project
     for image_id, class_id in rest[:5]:  # five new examples, written while it was off
