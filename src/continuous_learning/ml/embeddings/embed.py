@@ -65,6 +65,7 @@ DEFAULT_COMPONENT = "dinov2"
 # Called with the result of a finished embed job; returns the id of the job it queued, if any.
 After = Callable[[JsonObject], str | None]
 VIEWS: tuple[int, ...] = (1, 4, 8)  # plain, the 4 rotations, the 8 symmetries
+TWIN_KEYS = ("extractor_fp", "views", "threshold")  # equal in two embeddings that ask for the same work
 SEGMENT_BATCHES = 4  # a segment holds this many batches: progress and commits stay frequent
 
 
@@ -365,7 +366,8 @@ def submit_embed(
         views: 1, 4 or 8 rotated views averaged per image (see ``choose_extractor``).
         extra: more values for the ``params`` of the job (the learning that follows says so here).
         same: the values that identify the work: a job waiting or running with equal ones is given back
-            instead of a new one (``Scheduler.submit_once``); None always queues a new job.
+            instead of a new one (``Scheduler.submit_once``); None takes the extractor, the views and the
+            threshold when there is no ``after`` and queues a new job when there is one.
 
     Returns:
         The queued job (or the one given back); its ``device`` is the resolved device.
@@ -401,6 +403,8 @@ def submit_embed(
     }
     resume = None  # an embedding that queues the learning after it ends is not made again by itself
     if after is None:
+        params["threshold"] = str(threshold)  # the groups that follow the embedding tell two of them apart
+        same = same or {key: params[key] for key in TWIN_KEYS}
         resume = Resume(
             RESUME_EMBED,
             {
