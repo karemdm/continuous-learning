@@ -1,0 +1,1 @@
+- Label: with no image on screen, Zoom in is disabled and the zoom keys do nothing.

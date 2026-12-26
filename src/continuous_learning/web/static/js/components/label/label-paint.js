@@ -103,9 +103,11 @@ export function paintQueue(s) {
  * Show the zoom and enable the zoom buttons.
  * @param {Object} s - the state of the editor.
  * @param {number} zoom - 1 is "fit".
+ * @param {boolean} shown - an image is on screen (an empty list has nothing to zoom).
  */
-export function paintZoom(s, zoom) {
+export function paintZoom(s, zoom, shown) {
   q(s, "#label-zoom").textContent = formatZoom(zoom);
+  q(s, "#label-zoom-in").disabled = !shown;
   q(s, "#label-fit").disabled = zoom === 1;
   q(s, "#label-zoom-out").disabled = zoom === 1;
 }
