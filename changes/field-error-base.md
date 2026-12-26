@@ -1,1 +1,0 @@
-- Internal: the errors of example, component and manifest files share one base class.

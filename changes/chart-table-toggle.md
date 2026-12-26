@@ -1,1 +1,0 @@
-- Each "View as a table" button of a chart names its chart for screen readers and points at its table; the button of the training charts is as tall as the others on a phone.

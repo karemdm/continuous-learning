@@ -1,1 +1,0 @@
-- App settings > Components no longer says twice why the installed components cannot be removed; Portuguese texts that say what something needs use "de que".

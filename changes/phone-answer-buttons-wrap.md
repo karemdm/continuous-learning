@@ -1,1 +1,0 @@
-- On a phone a long answer under a suggestion ("Send to “To label”", "It is" a long class) wraps inside its button instead of running over the next one.

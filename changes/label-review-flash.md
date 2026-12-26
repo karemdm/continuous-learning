@@ -1,1 +1,0 @@
-- Label: while the suggestion of an image is read, the strip no longer says the image has no label first.

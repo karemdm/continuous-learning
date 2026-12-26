@@ -1,1 +1,0 @@
-- Data > Images: "Go to image" sits beside "Select all" instead of on a row of its own above the grid.

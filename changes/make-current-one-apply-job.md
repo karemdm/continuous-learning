@@ -1,1 +1,0 @@
-- Making the same version current twice at the same time queues one job that writes its suggestions, not two.

@@ -1,1 +1,0 @@
-- In Portuguese the model families "Tipo CLIP", "Destilados" and "CNNs compactas" are no longer named in English.

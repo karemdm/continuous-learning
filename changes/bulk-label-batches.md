@@ -1,1 +1,0 @@
-- Labelling a selection, keeping images to measure, promoting imported references and moving the objects of a class are several times faster on thousands of images.

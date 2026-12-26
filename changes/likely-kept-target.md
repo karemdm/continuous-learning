@@ -1,1 +1,0 @@
-- Evaluate: once the Likely level of a target is kept, the same target no longer offers "Use this level in the next round" again nor repeats the sentence of the kept level.

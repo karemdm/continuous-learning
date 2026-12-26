@@ -1,1 +1,0 @@
-- Two requests at the same moment no longer queue twin click-to-segment encodings or polygon and mask predictions, and making the current polygon and mask version current again queues no second prediction.

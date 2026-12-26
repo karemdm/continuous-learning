@@ -1,1 +1,0 @@
-- A finished job keeps the progress of its last step that had a size (for example 10 of 10 epochs) instead of 0 of 0.

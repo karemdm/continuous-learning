@@ -1,1 +1,0 @@
-- Evaluate and Compare show "Group by" as plain text, not a one-button selector, when only one grouping is available.

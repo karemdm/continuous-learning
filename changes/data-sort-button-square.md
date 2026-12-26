@@ -1,1 +1,0 @@
-- Data: the sort-direction button is a square icon button like the ones of the other toolbars.

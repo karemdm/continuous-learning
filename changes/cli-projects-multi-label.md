@@ -1,1 +1,0 @@
-- In the terminal, `projects create --multi-label` makes a project whose images can have several classes.

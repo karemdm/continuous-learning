@@ -1,1 +1,0 @@
-- Internal: one blank line between top-level constants, checked by a rule test.

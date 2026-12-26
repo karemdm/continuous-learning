@@ -1,1 +1,0 @@
-- Data: moving more than 10,000 selected images to the trash, deleting them or moving them to a task now works; the images are sent in pieces.

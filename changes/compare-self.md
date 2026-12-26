@@ -1,1 +1,0 @@
-- Comparing a version with itself is refused (both the comparison and the comparison by group), and the comparison by group refuses a version number below 1 like the other routes.

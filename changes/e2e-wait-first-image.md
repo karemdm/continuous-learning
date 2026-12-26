@@ -1,1 +1,0 @@
-- CI: the browser tests wait for the first image of Label before pressing a class key.

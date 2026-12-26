@@ -1,1 +1,0 @@
-- Export: a picture that cannot be opened or turned upright is left out and listed as damaged, whatever the error, instead of ending the export with an unexpected error; an unexpected failure no longer leaves files behind in the export folder.

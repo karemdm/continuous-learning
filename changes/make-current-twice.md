@@ -1,1 +1,0 @@
-- Making current the version that already is no longer records a second event in the version history nor queues a second writing of its suggestions.

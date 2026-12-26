@@ -1,1 +1,0 @@
-- A toast with an Undo button beside a narrow side panel puts its buttons under the message instead of squeezing the message into a thin column.

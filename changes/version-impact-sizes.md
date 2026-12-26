@@ -1,1 +1,0 @@
-- Internal: the delete of a version and what it takes no longer answer the sizes of its files, which nothing showed.
