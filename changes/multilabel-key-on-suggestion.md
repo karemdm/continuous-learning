@@ -1,0 +1,1 @@
+- Label: in a project with several classes per image, a class key on an image with a suggestion adds the class to the suggested classes or takes it out, instead of labeling the image with that class alone.
