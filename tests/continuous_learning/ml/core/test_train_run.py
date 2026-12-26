@@ -6,7 +6,13 @@ from types import SimpleNamespace
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.protocol import Message
-from continuous_learning.ml.core.train_run import TrainRun, lines_by_image, load_groups_by_image, start_log
+from continuous_learning.ml.core.train_run import (
+    TrainRun,
+    lines_by_image,
+    load_groups_by_image,
+    settings_text,
+    start_log,
+)
 from continuous_learning.ml.versions.versions import run_path
 
 
@@ -68,3 +74,8 @@ def test_the_groups_of_a_project_are_empty_until_it_has_looked_for_near_duplicat
 def test_the_support_lines_are_indexed_by_the_text_of_their_image_id():
     lines = [{"image_id": 1, "x": "a"}, {"image_id": "2", "x": "b"}]
     assert lines_by_image(lines) == {"1": lines[0], "2": lines[1]}
+
+
+def test_equal_settings_make_equal_text_whatever_their_order():
+    assert settings_text({"b": 1, "a": 0.5}) == settings_text({"a": 0.5, "b": 1}) == '{"a": 0.5, "b": 1}'
+    assert settings_text({"a": 1}) != settings_text({"a": 2})

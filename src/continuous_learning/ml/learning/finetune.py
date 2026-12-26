@@ -85,7 +85,14 @@ from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import split_support
-from continuous_learning.ml.core.train_run import PREDICT, TRAIN, TrainRun, load_groups_by_image, start_log
+from continuous_learning.ml.core.train_run import (
+    PREDICT,
+    TRAIN,
+    TrainRun,
+    load_groups_by_image,
+    settings_text,
+    start_log,
+)
 from continuous_learning.ml.embeddings.heads import (
     LIKELY,
     MIN_CLASSES,
@@ -417,7 +424,7 @@ def submit_train(
         "variant": choice.variant["id"],
         "device": choice.device,
         "epochs": int(choice.params.get("epochs", 0)),
-        "settings": dict(choice.params),  # two trainings with other settings are not twins
+        "settings": settings_text(choice.params),  # two trainings with other settings are not twins
     }
     if origin != TRAIN_ORIGIN:
         job_params["origin"] = origin

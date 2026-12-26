@@ -23,6 +23,7 @@ from continuous_learning.ml.measure.likely_choice import write_choice
 from continuous_learning.ml.versions.models import list_cards, version_card, write_card
 from continuous_learning.ml.versions.promote import make_current
 from continuous_learning.ml.versions.versions import list_runs, run_summary, write_current
+from continuous_learning.web.api.system.jobs_api import job_out
 
 WAIT = 60
 
@@ -118,6 +119,7 @@ def test_two_trainings_asked_at_once_queue_one_job_and_other_settings_queue_anot
         other = train(train_kit, params={"epochs": 4})
     assert len(jobs) == 2 and jobs[0].id == jobs[1].id
     assert other.id != jobs[0].id
+    assert job_out(other).params["settings"]  # the jobs list can show it
     assert [job.kind for job in train_kit.scheduler.list(train_kit.pid)].count(train_run.TRAIN) == 2
     train_kit.scheduler.wait(other.id, WAIT)
 

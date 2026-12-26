@@ -41,6 +41,7 @@ from continuous_learning.ml.versions.versions import list_runs, read_answers, re
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
+from continuous_learning.web.api.system.jobs_api import job_out
 
 WAIT = 60
 
@@ -127,6 +128,7 @@ def test_two_trainings_asked_at_once_queue_one_job_and_other_settings_queue_anot
         jobs = at_once(kit.scheduler, kit.train)
         other = kit.train(params={"score_threshold": 0.6})
     assert len(jobs) == 2 and jobs[0].id == jobs[1].id and other.id != jobs[0].id
+    assert job_out(other).params["settings"]  # the jobs list can show it
     assert [job.kind for job in kit.scheduler.list(kit.pid)].count("ml_train") == 2
     kit.scheduler.wait(other.id, WAIT)
 
