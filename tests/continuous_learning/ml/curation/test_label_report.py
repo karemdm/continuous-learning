@@ -50,10 +50,7 @@ class Queue:
     def __init__(self):
         self.asked = 0
 
-    def find_active(self, kind, project, params):
-        return None
-
-    def submit(self, kind, run, project, params, lane):
+    def submit_once(self, kind, run, project, params, lane):
         self.asked += 1
         return SimpleNamespace(id="j0007")
 
