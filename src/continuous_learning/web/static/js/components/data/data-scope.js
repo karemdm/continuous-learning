@@ -96,6 +96,7 @@ export function showScope(s, next, reveal, setSelects = true) {
 export function onTasks(s, next) {
   s.tasks = next;
   s.tasksKnown = true;
+  s.tasksStale = false;
   if (s.scopeBar.setTasks(next)) {
     showScope(s, WHOLE, false);  // the task of the grid is gone (deleted)
   }

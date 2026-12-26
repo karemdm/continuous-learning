@@ -102,6 +102,7 @@ async function removeImages(s, ids, failure, forGood) {
       ? (await api(`/api/projects/${s.project.id}/images?purge=true`, { method: "DELETE", body: { ids: piece }, quiet: true })).removed
       : (await api(`/api/projects/${s.project.id}/images/trash`, { method: "POST", body: { ids: piece }, quiet: true })).ids);
     s.grid.removeIds(removed);
+    s.tasksStale = true;  // the progress waits for the tasks read again: their counts still hold the removed images
     refreshData(s, false);  // the counts leave the removed images out
     window.setTimeout(() => s.grid.state().loaded > 0 && s.grid.focusIndex(s.grid.activeIndex()), 0);  // the button that opened this is gone
     showToast(t(forGood ? "ui.data.remove.done" : "ui.data.trash.moved", { count: removed.length }), { kind: "ok" });
@@ -135,7 +136,7 @@ function confirmRemove(s) {
   const failure = el("p", { class: "field-error", role: "alert" });
   const trash = el("input", { type: "radio", name: "remove-mode", id: "remove-mode-trash", checked: true });
   const good = el("input", { type: "radio", name: "remove-mode", id: "remove-mode-good" });
-  const body = el("div", { class: "form" }, el("p", { text: t("ui.data.remove.body", { count: ids.length, name: s.project.name }) }), modeRow(trash, t("ui.data.remove.mode_trash"), t("ui.data.remove.mode_trash_hint")), modeRow(good, t("ui.data.remove.mode_good"), t("ui.data.remove.mode_good_hint")), failure);
+  const body = el("div", { class: "form" }, el("p", { text: t("ui.data.remove.body", { count: ids.length, name: s.project.name }) }), modeRow(trash, t("ui.data.remove.mode_trash"), t("ui.data.remove.mode_trash_hint", { count: ids.length })), modeRow(good, t("ui.data.remove.mode_good"), t("ui.data.remove.mode_good_hint", { count: ids.length })), failure);
   const dialog = openDialog({
     title: t("ui.data.remove.title", { count: ids.length }),
     body,

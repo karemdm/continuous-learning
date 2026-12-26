@@ -136,6 +136,28 @@ def test_the_data_header_says_how_many_images_are_kept_to_measure():
 
 
 @needs_node
+def test_the_data_header_leaves_the_progress_out_while_the_tasks_are_read_again_after_a_removal():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.settled = true;
+        s.tasksKnown = true;
+        s.projectImages = 10;
+        s.tasks = [{ id: 1, labeled: 12, references: 0 }];
+        s.tasksStale = true;
+        mod.paint(s);
+        const stale = text("data-project");
+        s.tasksStale = false;
+        mod.paint(s);
+        return [stale, text("data-project")];
+        """,
+    )
+    assert "ui.data.context" not in shown[0] and "ui.data.count.images" in shown[0]
+    assert "ui.data.context" in shown[1] or "progress" in shown[1].lower()
+
+
+@needs_node
 def test_the_data_header_of_an_empty_project_has_no_line_of_zeros():
     shown = dom_run(
         MODULE,

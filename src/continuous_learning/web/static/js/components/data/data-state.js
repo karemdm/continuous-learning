@@ -239,6 +239,7 @@ export function createState({ root, project, signal }) {
     projectImages: 0,  // images of the project (kept while no filter or scope narrows the list)
     showReference: readSetting(SHOW_REFERENCE_KEY, "off") === "on",
     tasks: [],
+    tasksStale: false,  // images were removed and the tasks are being read again (their labeled counts are old)
     tasksKnown: false,  // the tasks have been fetched (before that the header would say "0 tasks")
     session: null,
     info: { total: 0, loaded: 0, selected: 0, hasMore: false, loading: true, failed: false },

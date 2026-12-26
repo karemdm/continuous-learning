@@ -68,6 +68,9 @@ export async function paintTrash(s) {
  * @param {Object} view - the state of the dialog.
  */
 function showTrash(view) {
+  if (view.emptied) {
+    return;
+  }
   view.dialog = openDialog({
     title: t("ui.data.trash.title"),
     body: view.body,
@@ -263,5 +266,9 @@ async function change(view, action, body, doneKey, needsChoice = false) {
   view.every = false;
   await read(view);
   view.onChanged();
+  if (view.total === 0) {  // nothing is left to act on: the toast said what happened
+    view.emptied = true;
+    view.dialog.close();
+  }
   return false;
 }
