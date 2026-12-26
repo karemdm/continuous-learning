@@ -121,6 +121,16 @@ def kit(tmp_path, make_image):
         made.scheduler.shutdown()
 
 
+def test_two_trainings_asked_at_once_queue_one_job_and_other_settings_queue_another(kit, at_once):
+    kit.populate(teach=6, references=2, unlabelled=0)
+    with kit.scheduler.hold():
+        jobs = at_once(kit.scheduler, kit.train)
+        other = kit.train(params={"score_threshold": 0.6})
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id and other.id != jobs[0].id
+    assert [job.kind for job in kit.scheduler.list(kit.pid)].count("ml_train") == 2
+    kit.scheduler.wait(other.id, WAIT)
+
+
 def test_a_training_makes_a_version_with_answers_and_a_card_measured_on_the_reference(kit):
     found = kit.populate(teach=12, references=12, unlabelled=3)
     job = kit.train()
