@@ -128,13 +128,13 @@ def test_the_picker_line_of_a_family_by_example_or_derived_says_boxes_or_masks_b
 
 
 def test_the_picker_lines_by_example_or_derived_speak_of_boxes_or_of_masks():
-    for language, box in (("pt", "caixas"), ("en", "boxes")):
+    for language, box, mask in (("pt", "caixas", "máscaras"), ("en", "boxes", "masks")):
         words = texts(language)
         assert box in words["ui.models.picker.line.matching"]
-        assert "masks" not in words["ui.models.picker.line.matching"]
-        assert "masks" in words["ui.models.picker.line.matching_masks"]
-        assert "masks" in words["ui.models.picker.line.derived_masks"]
-        assert "masks" not in words["ui.models.picker.line.derived"]
+        assert mask not in words["ui.models.picker.line.matching"]
+        assert mask in words["ui.models.picker.line.matching_masks"]
+        assert mask in words["ui.models.picker.line.derived_masks"]
+        assert mask not in words["ui.models.picker.line.derived"]
 
 
 def test_a_family_that_trains_a_small_network_never_says_it_adjusts_the_image_model():
