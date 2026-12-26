@@ -85,7 +85,7 @@ def dice_loss(logits: Any, target: Any) -> Any:
     return ((1 - score) * present).sum() / present.sum().clamp(min=1)
 
 
-class SegformerEngine(TorchEngine):  # type: ignore[misc]  # a neighbour in the workers folder is Any to mypy
+class SegformerEngine(TorchEngine):  # type: ignore[misc,unused-ignore]  # a sibling module is Any to mypy
     """The SegFormer, its optimiser and its files.
 
     Args:

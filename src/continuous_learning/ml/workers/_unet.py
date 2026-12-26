@@ -49,7 +49,7 @@ def snap(side: int) -> int:
     return max(STRIDE, round(side / STRIDE) * STRIDE)
 
 
-class UnetEngine(TorchEngine):  # type: ignore[misc]  # a neighbour in the workers folder is Any to mypy
+class UnetEngine(TorchEngine):  # type: ignore[misc,unused-ignore]  # a sibling module is Any to mypy
     """The U-Net, its optimiser and its files.
 
     Args:

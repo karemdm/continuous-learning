@@ -97,7 +97,7 @@ def boxes_of(masks: np.ndarray) -> np.ndarray:
     return boxes
 
 
-class MaskRcnnEngine(TorchEngine):  # type: ignore[misc]  # a neighbour in the workers folder is Any to mypy
+class MaskRcnnEngine(TorchEngine):  # type: ignore[misc,unused-ignore]  # a sibling module is Any to mypy
     """Mask R-CNN, its optimiser and its files.
 
     Args:

@@ -1,0 +1,1 @@
+- Internal: the region workers that paint one image at a time share how they open an image and fill a folder of predictions.
