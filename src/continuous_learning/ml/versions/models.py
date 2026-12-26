@@ -672,8 +672,10 @@ def version_card(project_dir: Path, annotation_type: str, number: int) -> JsonOb
         The card.
 
     Raises:
-        ModelNotFound: if the type has no such version (or its card is damaged).
+        ModelNotFound: if the type has no such version, or its card is damaged (only a damage is logged).
     """
+    if not card_path(project_dir, number).is_file():
+        raise ModelNotFound(number)
     try:
         card = read_card(project_dir, number)
     except DamagedFile as error:

@@ -166,17 +166,19 @@ def test_the_check_images_are_the_entries_kept_to_measure():
     assert check_ids(entries) == ["b" * 16, "d" * 16]
 
 
-def test_a_version_card_is_read_only_for_its_type(tmp_path):
+def test_a_version_card_is_read_only_for_its_type(tmp_path, caplog):
     write_card(tmp_path, 1, {"type": "classification"})
     assert version_card(tmp_path, "classification", 1)["type"] == "classification"
     with pytest.raises(ModelNotFound):
         version_card(tmp_path, "detection", 1)
     with pytest.raises(ModelNotFound):
         version_card(tmp_path, "classification", 2)
+    assert "damaged_file" not in caplog.text  # a missing version is not a damaged file
     card_path(tmp_path, 3).parent.mkdir(parents=True)
     card_path(tmp_path, 3).write_text("{not json", encoding="utf-8")
     with pytest.raises(ModelNotFound):
         version_card(tmp_path, "classification", 3)
+    assert "damaged_file" in caplog.text
 
 
 def test_a_job_that_resumes_takes_the_number_it_reserved_again_emptied(tmp_path):
