@@ -63,6 +63,23 @@ def test_the_results_dialog_posts_the_scope_the_task_and_the_type():
 
 
 @needs_node
+def test_with_no_current_version_the_results_dialog_says_to_learn_first_and_cannot_start():
+    shown = dom_run(
+        MODULE,
+        DIALOG
+        + """
+        mod.openResultsDialog({ project: { id: "p1", name: "Cats", type: "classification" }, onStarted() {}, hasModel: false });
+        const dialog = [...document.querySelectorAll("dialog")].at(-1);
+        return { folder: dialog.querySelector("#results-folder") !== null, start: dialog.querySelector(".dialog-foot .btn-primary") !== null,
+          text: dialog.textContent.includes("ui.review.learn_first") };
+        """,
+    )
+    assert shown == {"folder": False, "start": False, "text": True}
+    menus = read_static("js", "components", "data", "data-menus.js")
+    assert "hasModel: s.currentModel !== null" in menus
+
+
+@needs_node
 def test_the_results_dialog_says_what_each_type_writes_in_both_languages():
     shown = dom_run(
         MODULE,
