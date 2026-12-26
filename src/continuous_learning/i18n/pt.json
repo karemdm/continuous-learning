@@ -4609,7 +4609,7 @@
   "ui.views.deleted": "Filtro salvo apagado: {name}.",
   "ui.views.undo": "Desfazer",
   "error.version_data_missing": "m{model} foi criada antes de o app guardar a lista das imagens com que aprendeu, então os dados dela não podem ser exportados. Uma versão nova guarda essa lista.",
-  "ui.export.menu.training_set": "Conjunto de treinamento (treinamento, validação, teste)",
+  "ui.export.menu.training_set": "Conjunto de treinamento (em três partes)",
   "ui.export.card.format.training_set": "Conjunto de treinamento",
   "ui.export.layout.training_set": "Conjunto de treinamento: pastas train, val e test e manifest.json",
   "ui.trainset.title": "Exportar um conjunto de treinamento",
