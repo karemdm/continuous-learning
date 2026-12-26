@@ -203,10 +203,45 @@ def predict_counts(result: dict[str, Any]) -> list[str]:
     return [f"{predicted} {'image' if predicted == 1 else 'images'} suggested"]
 
 
+# The names the screens give to the headline measures.
+METRIC_NAMES = {
+    "macro_f1": "macro-F1",
+    "micro_f1": "micro-F1",
+    "map50": "mAP50",
+    "miou": "mIoU",
+    "auroc": "AUROC",
+}
+
+
+def version_counts(result: dict[str, Any]) -> list[str]:
+    """Name the version a learning or a training made, with its headline measure when it has one.
+
+    Args:
+        result: the result of a ``learn_and_suggest`` or ``ml_train`` job.
+
+    Returns:
+        For example ``version m3 made, macro-F1 0.52 on 64 images kept to measure``; nothing without a
+        version.
+    """
+    number = result.get("model")
+    if not isinstance(number, int):
+        return []
+    measure = result.get("measure") or {}
+    primary = measure.get("primary")
+    headline = measure.get(primary) if measure.get("status") == "measured" and primary else None
+    if not isinstance(headline, dict) or headline.get("value") is None:
+        return [f"version m{number} made"]
+    name = METRIC_NAMES.get(str(primary), str(primary))
+    images = measure.get("n", 0)
+    return [f"version m{number} made, {name} {headline['value']:.2f} on {images} images kept to measure"]
+
+
 RESULT_COUNTS = {
     "import_images": import_counts,
     "export_dataset": export_counts,
     "ml_predict": predict_counts,
+    "learn_and_suggest": version_counts,
+    "ml_train": version_counts,
 }
 
 
@@ -217,16 +252,17 @@ def job_text(job: object) -> str:
         job: the job that ended.
 
     Returns:
-        The name of the activity, its state and the id of the job, then what an import, an export or a
-        prediction did (``Importing images: done (job j1): 0 added, 15 duplicates``), then the text of the
-        error when there is one.
+        The name of the activity, its state and the id of the job, then what an import, an export, a
+        prediction, a learning or a training did (``Importing images: done (job j1): 0 added, 15
+        duplicates``), then the text of the error when there is one.
     """
     assert isinstance(job, dict)
     name = kind_name(job["kind"], job.get("params"))
     line = f"{name}: {STATE_WORDS.get(job['state'], job['state'])} (job {job['id']})"
     summary = RESULT_COUNTS.get(job["kind"])
-    if summary and job["state"] == "done" and job.get("result"):
-        line = f"{line}: {', '.join(summary(job['result']))}"
+    parts = summary(job["result"]) if summary and job["state"] == "done" and job.get("result") else []
+    if parts:
+        line = f"{line}: {', '.join(parts)}"
     if not job.get("error_code"):
         return line
     return f"{line}\n{message(job['error_code'], job.get('error_params') or {}, 'en')}"

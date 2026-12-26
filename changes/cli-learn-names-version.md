@@ -1,0 +1,1 @@
+- `learn` in the terminal ends by naming the version it made and its headline measure.
