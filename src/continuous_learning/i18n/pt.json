@@ -1651,7 +1651,6 @@
   "ui.anomaly.region.caption": "Defeito",
   "ui.anomaly.region.key": "Mostrar a região do defeito que veio com a imagem",
   "ui.anomaly.region.none": "Esta imagem veio sem máscara, então não há região do defeito para mostrar.",
-  "ui.anomaly.region.empty_label": "Nenhum defeito nesta máscara (D)",
   "ui.anomaly.region.empty": "Nenhum defeito nesta máscara.",
   "ui.learn.rejected_single": "Você rejeitou {name} antes.",
   "ui.learn.rejected_several": "Você rejeitou {names} e {last} antes.",

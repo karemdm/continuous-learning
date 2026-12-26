@@ -1,0 +1,1 @@
+- On a Normal anomaly image, the Defect button of the Label rail keeps its name and adds that the mask marks no defect, instead of being renamed while pressed.

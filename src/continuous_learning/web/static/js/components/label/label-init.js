@@ -290,15 +290,15 @@ function whereChanged(s, { on, reason }) {
 }
 
 /**
- * The region tool changed: press, show or rename its tool.
+ * The region tool changed: press or show its tool, and say when the mask marks nothing.
  * @param {Object} s - the state of the screen.
  * @param {{on: boolean, available: boolean, empty?: boolean}} region - whether the region tool is on, can be used,
- *   and whether the mask of the image marks nothing (its name says so).
+ *   and whether the mask of the image marks nothing (said after its name, which stays the same).
  */
 function regionChanged(s, { on, available, empty = false }) {
   s.rail.setPressed("region", on && available);
   s.rail.setHidden("region", !available);
-  s.rail.setLabel("region", empty ? "ui.anomaly.region.empty_label" : "ui.anomaly.region.label");
+  s.rail.setNote("region", empty ? "ui.anomaly.region.empty" : "");
 }
 
 /**
