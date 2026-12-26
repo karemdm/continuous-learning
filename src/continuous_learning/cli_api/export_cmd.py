@@ -36,7 +36,12 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "--layout", choices=("folders", "csv"), help="class folders or a CSV (default: folders)"
     )
     export.add_argument(
-        "--format", default=None, help="boxes or shapes format: coco, yolo, cvat, voc, labelme..."
+        "--format",
+        default=None,
+        help=(
+            "boxes: coco, yolo, cvat, voc or labelme; polygons and masks: coco, yolo, cvat, labelme, "
+            "masks or mask_classes (default: coco)"
+        ),
     )
     export.add_argument("--type", default=None, help="annotation type (default: the first of the project)")
     export.add_argument(
@@ -63,9 +68,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         help="export the model's answers of --type instead: results.csv and results.json, COCO for objects",
     )
     export.add_argument(
-        "--task", type=int, default=None, metavar="N", help="--results: only the images of task N"
+        "--task", type=int, default=None, metavar="N", help="only the images of task N (needs --results)"
     )
-    export.add_argument("--tag", default=None, help="--results: only the images with this tag")
+    export.add_argument("--tag", default=None, help="only the images with this tag (needs --results)")
     export.add_argument(
         "--run-on",
         type=Path,
