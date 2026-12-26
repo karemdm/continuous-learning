@@ -2,8 +2,8 @@ import json
 from collections import Counter
 from unittest.mock import Mock
 
-import numpy as np
 import pytest
+from tests.continuous_learning.labeling.conftest import block_mask, image_id
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import write_json
@@ -45,10 +45,6 @@ def test_an_image_without_a_label_file_is_unlabeled_and_not_settled():
     assert role_of(None) == ROLE_UNLABELED
 
 
-def image_id(number):
-    return f"{number:016x}"
-
-
 @pytest.fixture
 def every_type(projects, classes):
     """A project of ten images of 40 x 30 px with the three kinds of label and one damaged label file.
@@ -73,12 +69,6 @@ def every_type(projects, classes):
 
 def box(class_id, bbox=(0.1, 0.1, 0.4, 0.4)):
     return BoxInput(None, class_id, list(bbox), HUMAN)
-
-
-def block_mask(top, left, bottom, right):
-    pixels = np.zeros((30, 40), dtype=bool)
-    pixels[top:bottom, left:right] = True
-    return pixels
 
 
 def write_classes(labels, pid, ids):

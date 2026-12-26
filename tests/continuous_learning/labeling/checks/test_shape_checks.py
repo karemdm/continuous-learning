@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from tests.continuous_learning.labeling.conftest import kinds
 
 from continuous_learning.labeling.checks.issues import ISLANDS, SELF_INTERSECTION, TINY, Limits
 from continuous_learning.labeling.checks.shape_checks import (
@@ -23,10 +24,6 @@ def polygon(object_id, points, holes=()):
 
 def mask_issues(object_id, pixels, limits):
     return parts_issues(object_id, part_sizes(pixels), pixels.size, limits)
-
-
-def kinds(issues):
-    return [(item.object_id, item.kind) for item in issues]
 
 
 def test_the_share_of_a_polygon_is_its_outer_ring_minus_its_holes():

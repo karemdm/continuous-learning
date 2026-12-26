@@ -1,3 +1,5 @@
+from tests.continuous_learning.labeling.conftest import kinds
+
 from continuous_learning.labeling.checks.box_checks import (
     box_issues,
     boxes_of,
@@ -13,10 +15,6 @@ LIMITS = Limits()
 
 def box(object_id, bbox, class_id="c001"):
     return {"id": object_id, "kind": "box", "class": class_id, "bbox": bbox}
-
-
-def kinds(issues):
-    return [(item.object_id, item.kind) for item in issues]
 
 
 def test_only_well_formed_boxes_are_read():

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from tests.continuous_learning.labeling.conftest import box, fake_images, image_id, reference_file
 
 from continuous_learning.core.errors_labels import LabelConflict, LabelProtected, NotMultiLabel
 from continuous_learning.core.errors_projects import (
@@ -14,11 +15,8 @@ from continuous_learning.core.errors_projects import (
     TypeNotFound,
     WriteFailed,
 )
-from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes import filters as labels_module
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
     CONFIRMED,
@@ -29,33 +27,7 @@ from continuous_learning.labeling.classes.constants import (
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
 from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
-
-
-def image_id(number):
-    return f"{number:016x}"
-
-
-def fake_images(projects, project_id, count):
-    """Write an ``images.json`` of ``count`` images without any file (a label needs only the index)."""
-    records = {
-        image_id(n): ImageRecord(image_id(n), f"{n}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g")
-        for n in range(1, count + 1)
-    }
-    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
-    write_json(projects.path_of(project_id) / "images.json", data)
-    return list(records)
-
-
-@pytest.fixture
-def several(projects, classes):
-    """A project whose images can have several classes: Sky, Tree and Car."""
-    created = projects.create("Scenes", multi_label=True)
-    for name in ("Sky", "Tree", "Car"):
-        classes.add(created.id, name)
-    fake_images(projects, created.id, 3)
-    return created.id
 
 
 def test_several_classes_are_set_as_a_set_and_none_of_them_is_a_label(labels, several):
@@ -391,22 +363,6 @@ RELEASED_KEYS = [
 ]
 
 
-@pytest.fixture
-def with_detection(monkeypatch):
-    """Let ``detection`` take image classes, so the code of a second type runs."""
-    monkeypatch.setattr(labels_module, "IMAGE_CLASS_TYPES", frozenset({"classification", "detection"}))
-
-
-@pytest.fixture
-def two_types(projects, classes, labels, with_detection):
-    """A project with two types, two classes in each and four images."""
-    project = projects.create("Two", types=["classification", "detection"])
-    for name in ("A", "B"):
-        classes.add(project.id, name)
-        classes.add(project.id, name, annotation_type="detection")
-    return project.id, fake_images(projects, project.id, 4)
-
-
 def test_a_write_keeps_the_released_shape_of_the_file(released_workspace):
     path = released_workspace / "projects" / "p0001" / "labels" / f"{image_id(2)}.json"
     with Workspace.open(released_workspace) as opened:
@@ -465,10 +421,6 @@ def test_clearing_a_type_with_no_block_writes_nothing(labels, two_types):
     assert labels.path_of(pid, ids[0]).read_text(encoding="utf-8") == before
 
 
-def reference_file(labels, pid, image):
-    return json.loads(labels.path_of(pid, image).read_text(encoding="utf-8"))
-
-
 def test_a_file_without_a_reference_keeps_the_bytes_of_the_released_versions(labels, pid, ids):
     labels.set_class(pid, ids[0], "c001", 0)
     data = reference_file(labels, pid, ids[0])
@@ -480,20 +432,6 @@ def test_a_reference_of_an_image_a_person_already_labelled_counts_as_seen(labels
     labels.import_references(pid, [ClassImport(ids[0], "c002")], "measure_all")
     summary = labels.summary(pid).reference
     assert (summary.total, summary.seen, summary.paired, summary.agree) == (0, 1, 1, 0)
-
-
-@pytest.fixture
-def boxes_project(projects, classes):
-    """A project with classification (A) and detection (Scratch, Void) and four images of 4 x 3 px."""
-    project = projects.create("Boxes", types=["classification", "detection"])
-    classes.add(project.id, "A")
-    classes.add(project.id, "Scratch", annotation_type="detection")
-    classes.add(project.id, "Void", annotation_type="detection")
-    return project.id, fake_images(projects, project.id, 4)
-
-
-def box(class_id, bbox, box_id=None, source=HUMAN):
-    return BoxInput(box_id, class_id, bbox, source)
 
 
 def test_boxes_have_their_own_revision_and_never_touch_the_class(labels, boxes_project):
@@ -558,8 +496,8 @@ def test_reserving_checks_the_type(labels, boxes_project):
 
 
 def test_reserving_a_share_draws_inside_each_class_and_leaves_examples(labels, pid, ids):
-    for position, image_id in enumerate(ids):
-        labels.set_class(pid, image_id, "c001" if position < 4 else "c002", 0)
+    for position, iid in enumerate(ids):
+        labels.set_class(pid, iid, "c001" if position < 4 else "c002", 0)
     report = labels.reserve_share(pid, 50)
     assert len(report.updated) == 3  # 2 of the 4 of c001, 1 of the 2 of c002
     summary = labels.summary(pid)
@@ -571,8 +509,8 @@ def test_reserving_a_share_draws_inside_each_class_and_leaves_examples(labels, p
 
 def test_the_preview_of_a_share_counts_what_the_share_keeps_and_keeps_nothing(labels, pid, ids):
     # the dialog says how many images each class gives before anything is kept
-    for position, image_id in enumerate(ids):
-        labels.set_class(pid, image_id, "c001" if position < 4 else "c002", 0)
+    for position, iid in enumerate(ids):
+        labels.set_class(pid, iid, "c001" if position < 4 else "c002", 0)
     assert labels.reserve_share_preview(pid, 50) == {"c001": 2, "c002": 1}
     assert labels.summary(pid).reference.total == 0  # nothing was kept
     report = labels.reserve_share(pid, 50)

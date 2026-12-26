@@ -1,16 +1,13 @@
 """Tests of labeling.classes.suggestions."""
 
 import pytest
+from tests.continuous_learning.labeling.conftest import guess, image_id
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotFound
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, CONFIRMED, CORRECTED
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.classes.summaries import ClassImport
-
-
-def image_id(number):
-    return f"{number:016x}"
 
 
 def test_suggestions_live_apart_and_change_neither_the_class_nor_the_revision(labels, pid, ids):
@@ -28,10 +25,6 @@ def test_suggestions_live_apart_and_change_neither_the_class_nor_the_revision(la
         labels.suggest(pid, ids[1], "c099", 0.5, 1, "r1")
     with pytest.raises(ImageNotFound):
         labels.suggest(pid, image_id(99), "c001", 0.5, 1, "r1")
-
-
-def guess(class_id, level="likely", model=1):
-    return {"class": class_id, "score": 0.8, "level": level, "margin": 0.3, "model": model, "run": "j0001"}
 
 
 def test_guesses_for_unknown_images_or_classes_are_refused_or_skipped(labels, pid, ids):

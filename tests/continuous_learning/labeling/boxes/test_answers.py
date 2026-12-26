@@ -1,49 +1,12 @@
 """Tests of labeling.boxes.answers."""
 
 import pytest
+from tests.continuous_learning.labeling.conftest import box, box_answer
 
 from continuous_learning.core.errors_labels import BoxDegenerate, BoxInvalid, BoxOutside
 from continuous_learning.core.errors_ml import SuggestionChanged
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable
-from continuous_learning.core.storage import write_json
-from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.classes.review import ReviewOp
-from continuous_learning.projects.image_records import ImageRecord
-
-
-def image_id(number):
-    return f"{number:016x}"
-
-
-def fake_images(projects, project_id, count):
-    """Write an ``images.json`` of ``count`` images without any file (a label needs only the index)."""
-    records = {
-        image_id(n): ImageRecord(image_id(n), f"{n}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g")
-        for n in range(1, count + 1)
-    }
-    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
-    write_json(projects.path_of(project_id) / "images.json", data)
-    return list(records)
-
-
-@pytest.fixture
-def boxes_project(projects, classes):
-    """A project with classification (A) and detection (Scratch, Void) and four images of 4 x 3 px."""
-    project = projects.create("Boxes", types=["classification", "detection"])
-    classes.add(project.id, "A")
-    classes.add(project.id, "Scratch", annotation_type="detection")
-    classes.add(project.id, "Void", annotation_type="detection")
-    return project.id, fake_images(projects, project.id, 4)
-
-
-def box(class_id, bbox, box_id=None, source=HUMAN):
-    return BoxInput(box_id, class_id, bbox, source)
-
-
-def box_answer(*boxes, model=2, run="j9"):
-    return {"boxes": [dict(item) for item in boxes], "model": model, "run": run}
-
 
 LIKELY_BOX = {"class": "c002", "bbox": [0.1, 0.1, 0.5, 0.5], "score": 0.9, "level": "likely"}
 

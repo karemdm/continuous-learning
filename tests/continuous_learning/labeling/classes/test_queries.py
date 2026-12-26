@@ -4,6 +4,7 @@ import json
 import time
 
 import pytest
+from tests.continuous_learning.labeling.conftest import box, box_answer, fake_images, guess, image_id
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
@@ -13,15 +14,11 @@ from continuous_learning.core.errors_projects import (
     TypeNotAvailable,
     TypeNotFound,
 )
-from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes import filters as labels_module
 from continuous_learning.labeling.classes import store as store_module
 from continuous_learning.labeling.classes.constants import (
     CONFIRMED,
-    HUMAN,
 )
 from continuous_learning.labeling.classes.label_index import LabelEntry, LabelIndex, save_cache
 from continuous_learning.labeling.classes.records import LabelFile, LabelRecord
@@ -30,23 +27,7 @@ from continuous_learning.labeling.classes.summaries import ClassImport, LabelCou
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.annotation_types import TypeFacts
 from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
-
-
-def image_id(number):
-    return f"{number:016x}"
-
-
-def fake_images(projects, project_id, count):
-    """Write an ``images.json`` of ``count`` images without any file (a label needs only the index)."""
-    records = {
-        image_id(n): ImageRecord(image_id(n), f"{n}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g")
-        for n in range(1, count + 1)
-    }
-    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
-    write_json(projects.path_of(project_id) / "images.json", data)
-    return list(records)
 
 
 def test_reference_ids_are_the_images_with_a_reference_nobody_labelled(labels, pid, ids):
@@ -231,22 +212,6 @@ RELEASED_KEYS = [
 ]
 
 
-@pytest.fixture
-def with_detection(monkeypatch):
-    """Let ``detection`` take image classes, so the code of a second type runs."""
-    monkeypatch.setattr(labels_module, "IMAGE_CLASS_TYPES", frozenset({"classification", "detection"}))
-
-
-@pytest.fixture
-def two_types(projects, classes, labels, with_detection):
-    """A project with two types, two classes in each and four images."""
-    project = projects.create("Two", types=["classification", "detection"])
-    for name in ("A", "B"):
-        classes.add(project.id, name)
-        classes.add(project.id, name, annotation_type="detection")
-    return project.id, fake_images(projects, project.id, 4)
-
-
 def test_counts_filters_and_support_are_per_type(labels, two_types):
     pid, ids = two_types
     labels.bulk_set(pid, ids[:3], "c001")
@@ -390,10 +355,6 @@ def test_the_index_keeps_the_reference_after_a_restart(tmp_path):
         assert (summary.total, summary.per_class) == (1, {"c001": 1})
 
 
-def guess(class_id, level="likely", model=1):
-    return {"class": class_id, "score": 0.8, "level": level, "margin": 0.3, "model": model, "run": "j0001"}
-
-
 def test_a_guess_is_never_a_label_and_leaves_the_support_alone(labels, pid, ids):
     labels.set_class(pid, ids[0], "c001", 0, CONFIRMED)
     labels.suggest_many(pid, [(ids[i], guess("c001")) for i in range(1, 6)])
@@ -454,20 +415,6 @@ def test_count_for_adds_labels_references_and_suggestions_of_the_images_asked(la
         labels.count_for("p9999", ids)
 
 
-@pytest.fixture
-def boxes_project(projects, classes):
-    """A project with classification (A) and detection (Scratch, Void) and four images of 4 x 3 px."""
-    project = projects.create("Boxes", types=["classification", "detection"])
-    classes.add(project.id, "A")
-    classes.add(project.id, "Scratch", annotation_type="detection")
-    classes.add(project.id, "Void", annotation_type="detection")
-    return project.id, fake_images(projects, project.id, 4)
-
-
-def box(class_id, bbox, box_id=None, source=HUMAN):
-    return BoxInput(box_id, class_id, bbox, source)
-
-
 def test_counts_per_class_filters_and_class_use_read_the_boxes(labels, classes, boxes_project):
     pid, ids = boxes_project
     two = [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c002", [0.5, 0.5, 0.4, 0.4])]
@@ -503,10 +450,6 @@ def test_a_released_workspace_takes_boxes_and_keeps_its_class_labels(released_wo
     assert after["format_version"] == 2
     kept = [key for key in RELEASED_KEYS if key != "format_version"]
     assert {key: after[key] for key in kept} == {key: before[key] for key in kept}
-
-
-def box_answer(*boxes, model=2, run="j9"):
-    return {"boxes": [dict(item) for item in boxes], "model": model, "run": run}
 
 
 LIKELY_BOX = {"class": "c002", "bbox": [0.1, 0.1, 0.5, 0.5], "score": 0.9, "level": "likely"}
