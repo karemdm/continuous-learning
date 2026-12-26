@@ -25,13 +25,9 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from continuous_learning.labeling.classes.review import DONT_KNOW
 from continuous_learning.ml.anomaly.anomaly import Threshold
-from continuous_learning.ml.embeddings.heads import (
-    DISTANCE_HEADROOM,
-    DISTANCE_QUANTILE,
-    DONT_KNOW,
-    DONT_KNOW_FROM,
-)
+from continuous_learning.ml.embeddings.heads import DISTANCE_HEADROOM, DISTANCE_QUANTILE, DONT_KNOW_FROM
 from continuous_learning.ml.embeddings.ranking import (
     POOL,
     SPREAD_LIMIT,

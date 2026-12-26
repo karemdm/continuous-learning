@@ -48,7 +48,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
-from continuous_learning.labeling.classes.review import shown_level_counts
+from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN, shown_level_counts
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import (
@@ -93,11 +93,7 @@ from continuous_learning.ml.core.train_run import (
     settings_text,
     start_log,
 )
-from continuous_learning.ml.embeddings.heads import (
-    LIKELY,
-    MIN_CLASSES,
-    UNCERTAIN,
-)
+from continuous_learning.ml.embeddings.heads import MIN_CLASSES
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.learning.finetune_card import train_card, train_result
 from continuous_learning.ml.learning.memory_family import MEMORY

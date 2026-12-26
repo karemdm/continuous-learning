@@ -34,16 +34,10 @@ from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import kept_apart
 from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.classes.review import DONT_KNOW, LIKELY, UNCERTAIN
 from continuous_learning.ml.anomaly.anomaly import Levels
 from continuous_learning.ml.anomaly.scores import share
-from continuous_learning.ml.embeddings.heads import (
-    DONT_KNOW,
-    LIKELY,
-    LIKELY_MIN_ANSWERS,
-    UNCERTAIN,
-    Model,
-    Predictions,
-)
+from continuous_learning.ml.embeddings.heads import LIKELY_MIN_ANSWERS, Model, Predictions
 from continuous_learning.ml.measure.coverage import NEVER, coverage_curve
 from continuous_learning.ml.measure.coverage_read import (
     anomaly_points,

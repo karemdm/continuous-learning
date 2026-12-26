@@ -34,15 +34,14 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN
 from continuous_learning.ml.detection.box_levels import OUTLOOK_MAX_IMAGES
 from continuous_learning.ml.embeddings.heads import (
-    LIKELY,
     LIKELY_MIN_ANSWERS,
     LIKELY_OK,
     LIKELY_PRECISION,
     LIKELY_TOO_FEW,
     LIKELY_UNREACHABLE,
-    UNCERTAIN,
     wilson_lower,
 )
 from continuous_learning.ml.measure.measure import (

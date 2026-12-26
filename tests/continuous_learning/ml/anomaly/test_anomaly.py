@@ -3,15 +3,14 @@
 import numpy as np
 import pytest
 
+from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN
 from continuous_learning.ml.anomaly import anomaly
 from continuous_learning.ml.embeddings.heads import (
-    LIKELY,
     LIKELY_MIN_ANSWERS,
     LIKELY_OK,
     LIKELY_PRECISION,
     LIKELY_TOO_FEW,
     LIKELY_UNREACHABLE,
-    UNCERTAIN,
     wilson_lower,
 )
 from continuous_learning.ml.measure.measure import MEASURED, NO_REFERENCE, NOT_ENOUGH_DATA

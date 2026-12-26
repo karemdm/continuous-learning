@@ -12,12 +12,12 @@ from typing import Any
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.review import LEVELS
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.choice import AnomalyChoice
 from continuous_learning.ml.core.finetune_choice import data_fingerprint
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection.card import licence_fields
-from continuous_learning.ml.embeddings.heads import LEVELS
 from continuous_learning.ml.versions.versions import RunLog
 from continuous_learning.ml.workers._common import BANK_FILE
 from continuous_learning.projects.project_models import Project

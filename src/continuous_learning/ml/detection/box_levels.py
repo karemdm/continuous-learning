@@ -29,6 +29,7 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN
 from continuous_learning.ml.detection.box_matching import (
     MAX_DETECTIONS,
     Detection,
@@ -38,13 +39,11 @@ from continuous_learning.ml.detection.box_matching import (
 )
 from continuous_learning.ml.detection.box_predictions import PredictedBox
 from continuous_learning.ml.embeddings.heads import (
-    LIKELY,
     LIKELY_MIN_ANSWERS,
     LIKELY_OK,
     LIKELY_PRECISION,
     LIKELY_TOO_FEW,
     LIKELY_UNREACHABLE,
-    UNCERTAIN,
     first_passing_count,
     likely_cutoff,
     wilson_lower,

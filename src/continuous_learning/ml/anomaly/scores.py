@@ -9,6 +9,7 @@ import numpy as np
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.classes.review import UNCERTAIN
 from continuous_learning.ml.anomaly.anomaly import (
     ABNORMAL,
     Levels,
@@ -18,7 +19,7 @@ from continuous_learning.ml.anomaly.anomaly import (
 )
 from continuous_learning.ml.anomaly.order import anomaly_order
 from continuous_learning.ml.core.review_counts import held_back
-from continuous_learning.ml.embeddings.heads import UNCERTAIN, wilson_lower
+from continuous_learning.ml.embeddings.heads import wilson_lower
 from continuous_learning.ml.embeddings.ranking import pool_of
 from continuous_learning.ml.measure.measure import MEASURED
 from continuous_learning.ml.workers._common import BANK_FILE

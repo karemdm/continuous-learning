@@ -60,16 +60,13 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from continuous_learning.labeling.classes.review import DONT_KNOW, LIKELY, UNCERTAIN
+
 HEAD_PROTOTYPE = "prototype"
 HEAD_RIDGE = "ridge"
 HEAD_KNN = "knn"
 HEAD_AUTO = "auto"
 HEADS: tuple[str, ...] = (HEAD_PROTOTYPE, HEAD_RIDGE, HEAD_KNN)  # also the order of preference on a tie
-
-LIKELY = "likely"
-UNCERTAIN = "uncertain"
-DONT_KNOW = "dont_know"
-LEVELS: tuple[str, ...] = (LIKELY, UNCERTAIN, DONT_KNOW)
 
 LAMBDAS: tuple[float, ...] = tuple(10.0**power for power in range(-3, 4))
 DEFAULT_LAMBDA = 1.0  # a ridge asked for without a leave-one-out

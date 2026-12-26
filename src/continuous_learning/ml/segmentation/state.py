@@ -13,6 +13,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.classes.review import UNCERTAIN
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_parts import kept_parts
@@ -27,11 +28,11 @@ from continuous_learning.ml.detection.box_levels import (
     level_of,
 )
 from continuous_learning.ml.detection.box_matching import MAX_DETECTIONS
+from continuous_learning.ml.detection.box_predictions import DEFAULT_NMS_IOU, DEFAULT_SCORE_THRESHOLD
 from continuous_learning.ml.detection.choice import (
     DetectChoice,
     require_consent_to_run,
 )
-from continuous_learning.ml.embeddings.heads import UNCERTAIN
 from continuous_learning.ml.learning.state import OBJECTS_UNIT, LearnState
 from continuous_learning.ml.segmentation.derived import (
     BOXES_FILE,
@@ -52,9 +53,7 @@ from continuous_learning.ml.segmentation.mask_matching import (
     match_image_masks,
 )
 from continuous_learning.ml.segmentation.mask_predictions import (
-    DEFAULT_NMS_IOU,
     DEFAULT_REGION_THRESHOLD,
-    DEFAULT_SCORE_THRESHOLD,
     INSTANCES_FOLDER,
     REGIONS_FOLDER,
     check_files,
