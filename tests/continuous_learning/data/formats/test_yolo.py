@@ -180,8 +180,9 @@ def test_label_files_with_no_image_next_to_them_are_counted(tmp_path):
     (tmp_path / "labels" / "a.txt").write_text("0 0.5 0.5 0.2 0.2", encoding="utf-8")
     (tmp_path / "labels" / "b.txt").write_text("", encoding="utf-8")
     (tmp_path / "classes.txt").write_text("Crack", encoding="utf-8")
+    (tmp_path / "README.txt").write_text("About this dataset", encoding="utf-8")
     scan = scan_yolo(tmp_path)
-    assert scan.images == [] and scan.orphans == 2  # classes.txt is the names file, not a label
+    assert scan.images == [] and scan.orphans == 2  # the names file and the README are not labels
 
 
 def test_a_line_is_a_polygon_a_box_or_invalid():

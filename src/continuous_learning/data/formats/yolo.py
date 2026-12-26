@@ -62,6 +62,8 @@ from continuous_learning.projects.project_models import ProjectClass
 
 NAMES_FILES: tuple[str, ...] = ("classes.txt", "obj.names", "data.yaml", "dataset.yaml", "data.yml")
 
+NOT_LABELS: frozenset[str] = frozenset({"readme", "license", "licence", "notes", "changelog"})
+
 LABELS = "labels"
 
 IMAGES = "images"
@@ -458,8 +460,21 @@ def yolo_label_paths(image: Path, root: Path, images_root: Path) -> list[Path]:
     return found
 
 
+def _is_label_name(name: str) -> bool:
+    """Tell whether a file name can be a YOLO label file.
+
+    Args:
+        name: the file name.
+
+    Returns:
+        True for a ``.txt`` file that is not a README, LICENSE or the like.
+    """
+    stem, suffix = os.path.splitext(name.lower())
+    return suffix == ".txt" and stem not in NOT_LABELS
+
+
 def count_label_files(root: Path, names_file: str | None) -> int:
-    """Count the ``.txt`` label files of a folder (the file of the class names left out).
+    """Count the ``.txt`` label files of a folder (the file of the class names, a README or a LICENSE left out).
 
     Args:
         root: the folder.
@@ -472,7 +487,7 @@ def count_label_files(root: Path, names_file: str | None) -> int:
     count = 0
     for _, subfolders, files in os.walk(root):
         subfolders[:] = [name for name in subfolders if not name.startswith(".")]
-        count += sum(1 for name in files if name.lower().endswith(".txt") and name != names)
+        count += sum(1 for name in files if _is_label_name(name) and name != names)
     return count
 
 

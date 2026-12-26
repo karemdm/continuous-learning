@@ -100,7 +100,7 @@
   "error.box_file_unsafe": "Este arquivo usa um recurso não permitido por segurança. Exporte-o de novo na ferramenta de anotação.",
   "error.box_file_unsupported": "O arquivo não é um arquivo de caixas que este app lê (CVAT for images, COCO ou YOLO).",
   "error.shapes_not_found": "Nenhum rótulo YOLO-seg encontrado para as imagens da pasta escolhida. Escolha a pasta do dataset com as imagens e os rótulos, ou a pasta de rótulos com a pasta de imagens.",
-  "error.box_format_unknown": "Não foi possível saber o formato da fonte: escolha COCO (.json), CVAT XML (.xml) ou YOLO (uma pasta).",
+  "error.box_format_unknown": "Não foi possível saber o formato da fonte: escolha COCO (.json), CVAT XML (.xml) ou, para uma pasta, YOLO, Pascal VOC, LabelMe ou máscaras.",
   "error.box_import_empty": "Nada a importar: nenhuma imagem desta fonte {format} foi encontrada ({orphans} {orphans:arquivo|arquivos} de rótulos sem imagem, {missing} {missing:imagem listada e não encontrada|imagens listadas e não encontradas}). As imagens precisam estar ao lado do arquivo de anotações ou na pasta das imagens; no YOLO, images/ e labels/ lado a lado, cada .txt ao lado da sua imagem, ou a pasta dos rótulos com a pasta das imagens.",
   "error.csv_too_few_columns": "O CSV precisa de pelo menos duas colunas, uma com o arquivo e outra com a classe. O arquivo tem {count}: {columns}.",
   "error.column_missing": "A coluna “{column}” não existe no cabeçalho do CSV. As colunas do arquivo: {columns}.",
