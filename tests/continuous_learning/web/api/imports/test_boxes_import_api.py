@@ -77,7 +77,8 @@ def test_the_preview_refuses_what_it_cannot_read(client, pid, coco, tmp_path):
     odd.write_text("x", encoding="utf-8")
     assert preview(client, pid, odd).json()["code"] == "box_format_unknown"
     assert preview(client, pid, coco, format="cvat").json()["code"] == "box_file_not_readable"
-    assert preview(client, pid, tmp_path, format="coco").json()["code"] == "box_format_unknown"
+    (tmp_path / "empty").mkdir()
+    assert preview(client, pid, tmp_path / "empty", format="coco").json()["code"] == "box_format_unknown"
     bad = tmp_path / "bad.xml"
     bad.write_text('<!DOCTYPE a [<!ENTITY b "c">]><annotations/>', encoding="utf-8")
     assert preview(client, pid, bad).json()["code"] == "box_file_unsafe"
