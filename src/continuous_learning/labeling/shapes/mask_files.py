@@ -41,12 +41,13 @@ def resolve(project_dir: Path, image_id: str, stored: str) -> Path | None:
         stored: the ``png`` of the object.
 
     Returns:
-        The file, or None when the path is not ``masks/<image_id>/<name>.png``.
+        The file, or None when the path is not ``masks/<image_id>/<name>.png`` or the name starts with a dot
+        or holds a backslash or a colon (a drive or a stream on Windows).
     """
     parts = PurePosixPath(stored).parts
     if len(parts) != 3 or parts[:2] != (MASKS_FOLDER, image_id) or not parts[2].endswith(MASK_SUFFIX):
         return None
-    if parts[2].startswith(".") or "\\" in parts[2]:
+    if parts[2].startswith(".") or "\\" in parts[2] or ":" in parts[2]:
         return None
     return project_dir / MASKS_FOLDER / image_id / parts[2]
 

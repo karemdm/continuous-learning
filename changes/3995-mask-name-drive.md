@@ -1,0 +1,1 @@
+- A mask file named with a drive or a colon in a label of an imported project is refused as damaged instead of being read from outside the project.
