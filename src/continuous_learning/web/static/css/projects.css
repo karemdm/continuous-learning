@@ -256,6 +256,7 @@ textarea.input { resize: vertical; }
 .th-sort { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .th-sort:hover { color: var(--text); }
 .th-sort::after { content: ""; inline-size: 1em; text-align: center; }
+th.num .th-sort { flex-direction: row-reverse; }  /* a number column: the arrow goes before the title, which ends where the numbers end */
 th[aria-sort="ascending"] .th-sort::after { content: "\2191"; }
 th[aria-sort="descending"] .th-sort::after { content: "\2193"; }
 th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color: var(--text); }
