@@ -93,15 +93,14 @@ export function preparingText(seconds, ahead = 0) {
 }
 
 /**
- * Place the list of candidates beside the object: right of it, else left, else below, else above, `POPOVER_GAP` from
- * it and inside the frame; when no side has room (the object fills the frame) it goes to the bottom-right corner.
- * @param {{left: number, top: number, right: number, bottom: number}} mark - the object and its prompts, in pixels
- *   from the top left of the frame.
+ * Find a side of a mark where the list of candidates fits: right of it, else left, else below, else above,
+ * `POPOVER_GAP` from it and inside the frame.
+ * @param {{left: number, top: number, right: number, bottom: number}} mark - in pixels from the top left of the frame.
  * @param {{width: number, height: number}} size - the size of the list.
  * @param {{width: number, height: number}} outer - the size of the frame.
- * @returns {{left: number, top: number}} the place of the list, in pixels from the top left of the frame.
+ * @returns {{left: number, top: number}|null} the place of the list, or null when no side has room.
  */
-export function placeBeside(mark, size, outer) {
+function sideOf(mark, size, outer) {
   const gap = POPOVER_GAP;
   const clamp = (value, room) => Math.min(Math.max(gap, value), Math.max(gap, room - gap));
   const top = clamp((mark.top + mark.bottom) / 2 - size.height / 2, outer.height - size.height);
@@ -113,10 +112,34 @@ export function placeBeside(mark, size, outer) {
     { left, top: mark.top - gap - size.height, fits: mark.top - gap - size.height >= gap },
   ];
   const side = sides.find((item) => item.fits);
-  if (side) {
-    return { left: side.left, top: side.top };
+  return side ? { left: side.left, top: side.top } : null;
+}
+
+/**
+ * Place the list of candidates beside the first mark that leaves room (`sideOf`): the marks go from the whole object
+ * to the prompts alone, so a mask that fills the frame still leaves its points in sight. When no mark leaves room
+ * the list goes to the corner of the frame farthest from the last mark.
+ * @param {Array<{left: number, top: number, right: number, bottom: number}>} marks - in pixels from the top left of
+ *   the frame, the widest first.
+ * @param {{width: number, height: number}} size - the size of the list.
+ * @param {{width: number, height: number}} outer - the size of the frame.
+ * @returns {{left: number, top: number}} the place of the list, in pixels from the top left of the frame.
+ */
+export function placeBeside(marks, size, outer) {
+  for (const mark of marks) {
+    const place = sideOf(mark, size, outer);
+    if (place) {
+      return place;
+    }
   }
-  return { left: Math.max(gap, outer.width - size.width - gap), top: Math.max(gap, outer.height - size.height - gap) };
+  const last = marks.at(-1);
+  const gap = POPOVER_GAP;
+  const right = Math.max(gap, outer.width - size.width - gap);
+  const bottom = Math.max(gap, outer.height - size.height - gap);
+  return {
+    left: (last.left + last.right) / 2 > outer.width / 2 ? gap : right,
+    top: (last.top + last.bottom) / 2 > outer.height / 2 ? gap : bottom,
+  };
 }
 
 /**

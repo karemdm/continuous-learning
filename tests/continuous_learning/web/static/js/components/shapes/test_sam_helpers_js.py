@@ -88,7 +88,7 @@ def test_the_candidate_list_goes_right_then_left_then_below_then_above_the_objec
         " [{left: 50, top: 300, right: 750, bottom: 590}, {width: 800, height: 600}],"
         " [{left: 0, top: 0, right: 800, bottom: 600}, {width: 800, height: 600}],"
         " [{left: 100, top: 0, right: 200, bottom: 30}, {width: 800, height: 600}]]"
-        ".map(([mark, outer]) => placeBeside(mark, {width: 120, height: 100}, outer))"
+        ".map(([mark, outer]) => placeBeside([mark], {width: 120, height: 100}, outer))"
     )
     shown = node_json(("components", "shapes", "sam-helpers.js"), SAM_NAMES, expression)
     assert shown == [
@@ -99,3 +99,15 @@ def test_the_candidate_list_goes_right_then_left_then_below_then_above_the_objec
         {"left": 672, "top": 492},
         {"left": 208, "top": 8},
     ]
+
+
+@needs_node
+def test_a_mask_that_fills_the_frame_puts_the_candidate_list_beside_the_points_or_far_from_them():
+    # the list went to the bottom-right corner, over the point that was just clicked there
+    expression = (
+        "[[{left: 0, top: 0, right: 800, bottom: 600}, {left: 600, top: 400, right: 610, bottom: 410}]]"
+        ".flatMap((marks) => [placeBeside(marks, {width: 500, height: 400}, {width: 800, height: 600}),"
+        " placeBeside(marks, {width: 700, height: 500}, {width: 800, height: 600})])"
+    )
+    shown = node_json(("components", "shapes", "sam-helpers.js"), SAM_NAMES, expression)
+    assert shown == [{"left": 92, "top": 192}, {"left": 8, "top": 8}]

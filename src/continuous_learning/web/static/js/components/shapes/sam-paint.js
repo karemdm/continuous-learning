@@ -267,33 +267,45 @@ function paintPopover(s) {
 }
 
 /**
- * Put the popover beside the object (the box of the candidates) and the prompts, inside the frame (`placeBeside`).
- * @param {Object} s - the state of the editor.
- * @param {{x: number, y: number, w: number, h: number}} around - the box that holds every candidate, on the grid.
+ * Give the box that holds some rectangles, relative to the frame.
+ * @param {Array<{left: number, top: number, right: number, bottom: number}>} rects - on screen.
+ * @param {DOMRect} outer - the frame on screen.
+ * @returns {{left: number, top: number, right: number, bottom: number}} in pixels from the top left of the frame.
  */
-function placePopover(s, around) {
-  const frame = s.host.frame;
-  const rects = [...s.markers.children, ...(s.boxMark.hidden ? [] : [s.boxMark])].map((item) => item.getBoundingClientRect());
-  const canvas = s.preview.getBoundingClientRect();
-  if (canvas.width > 0 && s.preview.width > 0) {
-    const sx = canvas.width / s.preview.width;
-    const sy = canvas.height / s.preview.height;
-    const left = canvas.left + around.x * sx;
-    const top = canvas.top + around.y * sy;
-    rects.push({ left, top, right: left + around.w * sx, bottom: top + around.h * sy });
-  }
-  if (!frame || rects.length === 0) {
-    return;
-  }
-  const outer = frame.getBoundingClientRect();
-  const mark = {
+function unionOf(rects, outer) {
+  return {
     left: Math.min(...rects.map((item) => item.left)) - outer.left,
     right: Math.max(...rects.map((item) => item.right)) - outer.left,
     top: Math.min(...rects.map((item) => item.top)) - outer.top,
     bottom: Math.max(...rects.map((item) => item.bottom)) - outer.top,
   };
+}
+
+/**
+ * Put the popover beside the object (the box of the candidates) and the prompts, inside the frame (`placeBeside`);
+ * when the object fills the frame, beside the prompts alone, so it does not hide the points that were just clicked.
+ * @param {Object} s - the state of the editor.
+ * @param {{x: number, y: number, w: number, h: number}} around - the box that holds every candidate, on the grid.
+ */
+function placePopover(s, around) {
+  const frame = s.host.frame;
+  const prompts = [...s.markers.children, ...(s.boxMark.hidden ? [] : [s.boxMark])].map((item) => item.getBoundingClientRect());
+  const canvas = s.preview.getBoundingClientRect();
+  const object = [...prompts];
+  if (canvas.width > 0 && s.preview.width > 0) {
+    const sx = canvas.width / s.preview.width;
+    const sy = canvas.height / s.preview.height;
+    const left = canvas.left + around.x * sx;
+    const top = canvas.top + around.y * sy;
+    object.push({ left, top, right: left + around.w * sx, bottom: top + around.h * sy });
+  }
+  if (!frame || object.length === 0) {
+    return;
+  }
+  const outer = frame.getBoundingClientRect();
+  const marks = prompts.length > 0 ? [unionOf(object, outer), unionOf(prompts, outer)] : [unionOf(object, outer)];
   const size = { width: s.popover.offsetWidth || 3 * (THUMB_PX + 16), height: s.popover.offsetHeight || THUMB_PX + 48 };
-  const place = placeBeside(mark, size, outer);
+  const place = placeBeside(marks, size, outer);
   s.popover.style.left = `${place.left}px`;
   s.popover.style.top = `${place.top}px`;
 }
