@@ -152,7 +152,7 @@ function drawUsed(s) {
 }
 
 /**
- * Draw the target field, its answer and the button that keeps the level.
+ * Draw the target field, its answer and, when there is a level to keep, the button that keeps it.
  * @param {Object} s - the state of the card.
  * @param {Object} found - the coverage answer with `target`.
  * @returns {HTMLElement} the block.
@@ -171,10 +171,13 @@ function drawTarget(s, found) {
   const reachable = found.target?.reachable === true;
   // the level kept already says what this target reaches: no sentence that repeats it, nothing to keep again
   const kept = isKept(s.card?.likely_choice, found);
-  const use = el("button", { type: "button", class: "btn btn-primary likely-use", disabled: !reachable || kept, "aria-describedby": "likely-use-help", text: t("ui.likely.use"), onclick: () => choose(s, found) });
+  // nothing to keep (the target is out of reach, the answer says why, or its level is kept already): no button
+  const button = el("button", { type: "button", class: "btn btn-primary likely-use", "aria-describedby": "likely-use-help", text: t("ui.likely.use"), onclick: () => choose(s, found) });
+  const help = el("p", { class: "muted field-help", id: "likely-use-help", text: t("ui.likely.use_help", { model: s.card.number }) });
+  const use = reachable && !kept ? el("div", { class: "likely-actions" }, button, help) : null;
   const field = el("div", { class: "field likely-field" }, el("label", { class: "field-label", for: "likely-target", text: t("ui.likely.target_label") }), el("div", { class: "likely-target-row" }, el("span", { "aria-hidden": "true", text: t("ui.likely.target_before") }), input, el("span", { "aria-hidden": "true", text: t("ui.likely.target_after") })), error);
   const answer = el("p", { id: "likely-target-answer", class: reachable ? "" : "muted", role: "status", hidden: kept, text: targetText(found) });
-  return el("div", { class: "likely-target" }, field, answer, el("div", { class: "likely-actions" }, use, el("p", { class: "muted field-help", id: "likely-use-help", text: t("ui.likely.use_help", { model: s.card.number }) })));
+  return el("div", { class: "likely-target" }, field, answer, use);
 }
 
 /**

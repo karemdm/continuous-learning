@@ -92,3 +92,19 @@ def test_the_level_now_is_written_once_when_the_measure_of_the_version_gives_it(
         """,
     )
     assert shown == [0, 1]
+
+
+@needs_node
+def test_the_button_that_keeps_the_level_shows_only_when_there_is_a_level_to_keep():
+    shown = dom_run(
+        ("components", "evaluate-likely.js"),
+        """
+        const target = (reachable) => ({ target: 0.9, reachable, level: reachable ? { level: 0.9, coverage: 0.5, n: 20, accuracy: { value: 0.95, low: 0.9, high: 1 } } : null });
+        const found = (reachable) => ({ status: "measured", n: 40, current: null, target: target(reachable), curve: [] });
+        const card = (choice) => ({ number: 2, measure: { status: "measured" }, likely_choice: choice });
+        const buttons = (reachable, choice = null) => mod.drawLikely({ type: "classification", card: card(choice), target: 90 }, found(reachable))
+          .filter((node) => node.className === "likely-target").map((node) => node.querySelectorAll(".likely-use").length)[0];
+        return [buttons(true), buttons(false), buttons(true, { target: 0.9, level: 0.9, n: 20, coverage: 0.5, measured: 40, accuracy: { value: 0.95, low: 0.9, high: 1 } })];
+        """,
+    )
+    assert shown == [1, 0, 0]
