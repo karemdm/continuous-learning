@@ -295,3 +295,17 @@ return { first: first[0].id, second: second[0].id, later: later[0].id, urls };
 """,
     )
     assert seen == {"first": "a", "second": "a", "later": "b", "urls": ["/api/jobs?project=p1"] * 2}
+
+
+@needs_node
+def test_the_active_job_is_found_in_the_list_the_page_already_asked_for():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+const listed = Promise.resolve([{ id: "a", state: "running", kind: "learn" }]);
+const found = await mod.findActiveJob("p1", () => true, listed);
+return { found: found.id, urls };
+""",
+    )
+    assert seen == {"found": "a", "urls": []}

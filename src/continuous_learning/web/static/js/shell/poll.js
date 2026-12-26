@@ -229,13 +229,14 @@ export function projectJobs(projectId) {
  * Find a job of a project that has not ended yet (queued or running), the newest one that matches.
  * @param {string} projectId - the project.
  * @param {Function} matches - called with a job; true to take it.
+ * @param {Promise<Object[]>|null} [jobs] - the job list the page already asks for (see `projectJobs`); null reads it.
  * @returns {Promise<Object|null>} the job as the API gives it, or null when there is none (or the list could not be
  *   read: the caller then simply does not reattach).
  */
-export async function findActiveJob(projectId, matches) {
+export async function findActiveJob(projectId, matches, jobs = null) {
   try {
-    const jobs = await projectJobs(projectId);
-    return jobs.find((job) => !FINISHED_STATES.includes(job.state) && matches(job)) ?? null;
+    const listed = await (jobs ?? projectJobs(projectId));
+    return listed.find((job) => !FINISHED_STATES.includes(job.state) && matches(job)) ?? null;
   } catch (error) {
     return null;
   }

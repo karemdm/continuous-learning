@@ -57,7 +57,7 @@ function landOnImages(s, last) {
  */
 async function findJobs(s) {
   try {
-    const jobs = await projectJobs(s.project.id);
+    const jobs = await (s.jobs ?? projectJobs(s.project.id));
     if (s.signal.aborted) {
       return false;
     }
