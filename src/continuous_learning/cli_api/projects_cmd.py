@@ -3,7 +3,7 @@
 import argparse
 from typing import Any
 
-from continuous_learning.cli_api.runner import common_options, run_command
+from continuous_learning.cli_api.runner import columns_text, common_options, run_command
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.errors import message
 
@@ -77,18 +77,6 @@ def create_project(transport: Transport, args: argparse.Namespace) -> object:
     return transport.call("POST", "/api/projects", body)
 
 
-def project_line(project: dict[str, Any]) -> str:
-    """Write a project in one line.
-
-    Args:
-        project: a project as the API gives it.
-
-    Returns:
-        ``id``, ``name`` and the annotation types, separated by two spaces.
-    """
-    return "  ".join(project_cells(project))
-
-
 def project_cells(project: dict[str, Any]) -> tuple[str, str, str]:
     """Give the columns of a project.
 
@@ -113,12 +101,7 @@ def list_text(result: object) -> str:
     """
     assert isinstance(result, dict)
     rows = [project_cells(project) for project in result["projects"]]
-    lines = []
-    if rows:
-        widths = [max(len(row[column]) for row in [HEADER, *rows]) for column in range(2)]
-        lines = [
-            "  ".join([row[0].ljust(widths[0]), row[1].ljust(widths[1]), row[2]]) for row in [HEADER, *rows]
-        ]
+    lines = [columns_text([HEADER, *rows])] if rows else []
     lines += [
         f"{item['id']}  could not be read: {message(item['code'], {}, 'en')}" for item in result["damaged"]
     ]
@@ -135,7 +118,7 @@ def create_text(result: object) -> str:
         ``Created`` and the line of the project.
     """
     assert isinstance(result, dict)
-    return f"Created {project_line(result)}"
+    return "Created " + "  ".join(project_cells(result))
 
 
 def run(args: argparse.Namespace) -> int:
