@@ -59,6 +59,18 @@ def test_the_page_reads_the_project_and_then_its_types_from_the_type_route():
 
 
 @needs_node
+def test_a_project_the_router_just_read_is_not_read_again():
+    found = run("""
+    answers["/api/projects/p1/types"] = { status: 200, body: { types: [{ id: "detection", classes: [] }] } };
+    const stop = mod.showData(make("p1"), () => {}, { id: "p1", name: "Demo" });
+    await settle();
+    stop();
+    return calls;
+    """)
+    assert found == ["/api/projects/p1/types"]
+
+
+@needs_node
 def test_a_project_that_is_gone_is_forgotten_so_the_page_starts_again():
     found = run("""
     answers["/api/projects/p1"] = { status: 404, body: { code: "project_not_found" } };

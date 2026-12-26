@@ -56,6 +56,8 @@ export function offersMasks(project) {
 }
 
 const STORAGE_PREFIX = "type_";
+/** The read of the types of each project still waiting for its answer, by project id. */
+const typeReads = new Map();
 
 /**
  * Give the base of the routes of one annotation type of a project.
@@ -68,12 +70,20 @@ export function typePath(projectId, type = CLASSIFICATION) {
 }
 
 /**
- * Read the types of a project with their classes and how many images are labeled in each.
+ * Read the types of a project with their classes and how many images are labeled in each. The top bar and the page
+ * that open together share one request while it is waiting for its answer.
  * @param {string} projectId - the project id.
- * @returns {Promise<Array<{id: string, available: boolean, classes: Object[], labeled: number}>>} the types.
+ * @returns {Promise<Array<{id: string, available: boolean, classes: Object[], labeled: number}>>} the types; do not
+ *   change them, other readers share them.
  */
 export function loadTypes(projectId) {
-  return api(`/api/projects/${projectId}/types`, { quiet: true }).then((listed) => listed.types);
+  let read = typeReads.get(projectId);
+  if (read === undefined) {
+    read = api(`/api/projects/${projectId}/types`, { quiet: true }).then((listed) => listed.types);
+    typeReads.set(projectId, read);
+    read.finally(() => typeReads.delete(projectId)).catch(() => undefined);
+  }
+  return read;
 }
 
 /**

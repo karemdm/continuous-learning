@@ -6,7 +6,7 @@
  * @module components/export-card
  */
 
-import { api, codeText } from "../shell/api.js";
+import { codeText } from "../shell/api.js";
 import { el, flipDetails } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
@@ -22,11 +22,10 @@ const LAYOUT_TEXT = { folders: "ui.export.layout.folders", csv: "ui.export.layou
 
 /**
  * Find the export of a project that should be on screen: one still running, else the newest that ended.
- * @param {string} projectId - the project id.
- * @returns {Promise<{running: Object|null, last: Object|null}>} the jobs as the API gives them.
+ * @param {Object[]} jobs - the jobs of the project, newest first (see `projectJobs`).
+ * @returns {{running: Object|null, last: Object|null}} the jobs as the API gives them.
  */
-export async function findExports(projectId) {
-  const { jobs } = await api(`/api/jobs?project=${encodeURIComponent(projectId)}`, { quiet: true });
+export function findExports(jobs) {
   const exports = jobs.filter((job) => job.kind === EXPORT_KIND);
   return {
     running: exports.find((job) => !FINISHED_STATES.includes(job.state)) ?? null,

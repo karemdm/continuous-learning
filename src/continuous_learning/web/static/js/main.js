@@ -207,7 +207,6 @@ async function renderRoute(moveFocus) {
     }
   }
   drawChrome();
-  drawTypeSwitcher(route.kind === "project" ? route.projectId : null, () => renderRoute(false));
 
   const id = { projects: "view-projects", activity: "view-activity", settings: "view-settings", "not-found": "view-notfound", offline: "view-offline" }[route.kind] ?? SECTION_VIEWS[route.section];
   const page = document.createElement("div");
@@ -225,6 +224,9 @@ async function renderRoute(moveFocus) {
   }
   translateDom(page);
   const module = await readPage(id, turn);
+  if (turn === renderCount) {  // drawn with the page, so both share one read of the types
+    drawTypeSwitcher(route.kind === "project" ? route.projectId : null, () => renderRoute(false));
+  }
   if (module === null) {
     return;  // the person went elsewhere while the page was read, or it could not be read (said on the page)
   }
@@ -266,7 +268,8 @@ async function readPage(id, turn) {
  * @param {string} id - the id of the template of the page.
  * @param {HTMLElement} page - the page, a copy of the template.
  * @param {Object} module - the module of the page (see `readPage`).
- * @param {Object|null} project - the project as the API gave it just now, for the Overview and Settings (or null).
+ * @param {Object|null} project - the project as the API gave it just now, for the Overview, Settings and Data (or
+ *   null).
  */
 function startPage(id, page, module, project) {
   if (id === "view-projects") {
@@ -274,7 +277,7 @@ function startPage(id, page, module, project) {
   } else if (id === "view-project") {
     module.showProject(page, route.projectId, route.section, project);
   } else if (id === "view-data") {
-    leavePage = module.showData(page, () => renderRoute(false));
+    leavePage = module.showData(page, () => renderRoute(false), project);
   } else if (id === "view-label") {
     leavePage = module.showLabel(page, () => renderRoute(false), route.scope);
   } else if (id === "view-models") {

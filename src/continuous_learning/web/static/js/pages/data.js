@@ -14,10 +14,11 @@ import { withTypes } from "../shell/types.js";
  * Show the Data page.
  * @param {HTMLElement} root - the element that holds the cloned `view-data` template.
  * @param {Function} restart - draws the page again (used when another project becomes the current one).
+ * @param {Object|null} [opened] - the project as the API gave it just now (null: it is read here).
  * @returns {Function} stops everything the page started (polling, drag and drop, observers); call it when the
  *   person leaves the page.
  */
-export function showData(root, restart) {
+export function showData(root, restart, opened = null) {
   const controller = new AbortController();
   const { signal } = controller;
   const shown = currentProject();
@@ -33,7 +34,8 @@ export function showData(root, restart) {
   );
 
   const stopLoading = startLoading(root.querySelector("#data-loading"), "tiles", restart, 0);
-  api(`/api/projects/${shown.id}`, { quiet: true }).then(withTypes).then(
+  const read = opened === null ? api(`/api/projects/${shown.id}`, { quiet: true }) : Promise.resolve(opened);
+  read.then(withTypes).then(
     (project) => (signal.aborted ? undefined : mountLibrary(root, project, signal)),
     (error) => {
       if (signal.aborted) {

@@ -10,6 +10,7 @@ import { el } from "../shell/dom.js";
 import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { projectJobs } from "../shell/poll.js";
 import { CLASSIFICATION, SHAPE_TYPES, isObjectType } from "../shell/types.js";
 import { createComparePanel, partnerOf } from "./compare-panel.js";
 import { createUnknownPanel } from "./unknown-panel.js";
@@ -60,9 +61,9 @@ export function createVersionList(ctx) {
  * @param {Object} ctx - what the page knows (`project`, `signal`).
  */
 function resumeExports(ctx) {
-  api(`/api/jobs?project=${encodeURIComponent(ctx.project.id)}`, { quiet: true }).then((answer) => {
-    resumeModelExports(ctx, answer?.jobs ?? []);
-    resumeVersionData(ctx, answer?.jobs ?? []);
+  projectJobs(ctx.project.id).then((jobs) => {
+    resumeModelExports(ctx, jobs);
+    resumeVersionData(ctx, jobs);
   }, () => undefined);
 }
 
