@@ -316,6 +316,8 @@ export function setMode(s, next) {
 export function refresh(s) {
   s.removeButton.querySelector("span").textContent = t("ui.shapes.remove_last");
   s.closeButton.querySelector("span").textContent = t("ui.shapes.close");
+  s.removeButton.title = t("ui.shapes.remove_last_hint");
+  s.closeButton.title = t("ui.shapes.close_hint");
   s.addButton.textContent = t("ui.shapes.mode.add");
   s.cutButton.textContent = t("ui.shapes.mode.cut");
   s.addButton.title = t("ui.shapes.mode.add_hint");
