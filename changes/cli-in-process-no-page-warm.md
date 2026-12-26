@@ -1,0 +1,1 @@
+- The commands that run the app inside themselves (no server on the port) start faster: they no longer prepare the pages and routes of the web interface.

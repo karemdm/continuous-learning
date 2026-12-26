@@ -195,7 +195,7 @@ def serve(
         opener = threading.Timer(OPEN_DELAY, webbrowser.open, args=(url,))
         opener.daemon = True
         opener.start()
-    app = build_app(settings, warm_probe=True)
+    app = build_app(settings, warm=True)
     config = uvicorn.Config(
         app,
         host=bind,
