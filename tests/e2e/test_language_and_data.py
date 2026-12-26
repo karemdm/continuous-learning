@@ -3,7 +3,7 @@
 import re
 
 import pytest
-from tests.e2e.helpers import api_project, eventually, go, make_images, summary
+from tests.e2e.helpers import api_project, eventually, go, make_images, position, summary
 
 pytestmark = pytest.mark.e2e
 
@@ -42,6 +42,7 @@ def test_overview_counts_follow_the_labels(page, server, tmp_path):
     project = api_project(server, "E2E counts", {"classification": ["cat", "dog"]}, make_images(tmp_path, 4))
     go(page, server, f"/p/{project}/label")
     page.locator(".canvas-img").wait_for()
+    position(page)  # the first image is loaded: a key now has an image to label
     page.keyboard.press("1")
     page.get_by_text("1 of 4 labeled").wait_for()
     eventually(lambda: summary(server, project, "classification")["labeled"] == 1)
