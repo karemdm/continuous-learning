@@ -13,6 +13,7 @@ import _segformer
 import _unet
 import numpy as np
 from _colour_means import ColourMeans
+from _torch_engine import snap
 
 SEGFORMER = "segformer"
 FAKE_SIZE = 32
@@ -90,7 +91,7 @@ class FakeEngine(ColourMeans):  # type: ignore[misc,unused-ignore]  # a sibling 
 
     def __init__(self, spec: dict[str, Any]) -> None:
         params: dict[str, Any] = spec.get("params") or {}
-        self.size = FAKE_SIZE if not params.get("resolution") else _unet.snap(int(params["resolution"]))
+        self.size = FAKE_SIZE if not params.get("resolution") else snap(int(params["resolution"]))
         self.size = int(params.get("tile_size") or 0) or self.size
         super().__init__()
 

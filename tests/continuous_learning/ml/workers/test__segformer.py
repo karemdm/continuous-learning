@@ -22,16 +22,12 @@ NEEDS_TORCH = pytest.mark.skipif(
 )
 
 
-def test_the_side_is_a_multiple_of_the_stride_and_at_least_one():
-    assert [_segformer.snap(side) for side in (10, 256, 300, 500)] == [32, 256, 288, 512]
-
-
 def test_the_tile_size_wins_and_the_config_comes_from_the_component():
     params = {"resolution": 384, "tile_size": 256}
     spec = {"params": params, "component": {"dino": {"config": {"depths": [1]}}}}
     engine = _segformer.SegformerEngine(spec)
     assert engine.size == 256 and engine.config == {"depths": [1]} and not engine.random_weights
-    assert _segformer.SegformerEngine({}).size == _segformer.DEFAULT_SIZE
+    assert _segformer.SegformerEngine({}).size == 256
     assert _segformer.SegformerEngine(TINY).config == _segformer.TINY_CONFIG
 
 

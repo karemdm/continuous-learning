@@ -17,10 +17,6 @@ def test_the_encoder_is_the_timm_architecture_of_the_model():
     assert _unet.encoder_name("efficientnet_b0.ra_in1k") == "tu-efficientnet_b0"
 
 
-def test_the_side_is_a_multiple_of_the_stride_and_at_least_one():
-    assert [_unet.snap(side) for side in (10, 256, 300, 500)] == [32, 256, 288, 512]
-
-
 def test_the_tile_size_wins_over_the_resolution_and_the_default_is_kept():
     spec = {
         "params": {"resolution": 384, "tile_size": 256},
@@ -28,4 +24,4 @@ def test_the_tile_size_wins_over_the_resolution_and_the_default_is_kept():
     }
     engine = _unet.UnetEngine(spec)
     assert engine.size == 256 and engine.model_name == "resnet34.a1_in1k"
-    assert _unet.UnetEngine({}).size == _unet.DEFAULT_SIZE
+    assert _unet.UnetEngine({}).size == 256
