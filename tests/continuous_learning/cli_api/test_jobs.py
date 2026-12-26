@@ -107,6 +107,17 @@ def test_the_end_of_a_prediction_says_how_many_images_got_a_suggestion():
     assert job_text(none).endswith("(job j6): no new image to suggest")
 
 
+def test_the_end_of_a_learning_or_a_training_names_its_version_and_measure():
+    measured = {"status": "measured", "primary": "macro_f1", "n": 64, "macro_f1": {"value": 0.5245}}
+    learned = job("j7", "done", {"model": 3, "measure": measured}, kind="ml_train")
+    assert job_text(learned).endswith("(job j7): version m3 made, macro-F1 0.52 on 64 images kept to measure")
+    unmeasured = job(
+        "j8", "done", {"model": 2, "measure": {"status": "not_measured"}}, kind="learn_and_suggest"
+    )
+    assert job_text(unmeasured).endswith("(job j8): version m2 made")
+    assert job_text(job("j9", "done", {"cancelled": True}, kind="ml_train")).endswith("(job j9)")
+
+
 def test_a_failed_job_stops_the_chain_and_counts_as_failed(monkeypatch):
     monkeypatch.setattr(jobs, "POLL_SECONDS", 0)
     api = Script([job("j1", "failed", {"next_job": "j2"}, error="device_unavailable")])
