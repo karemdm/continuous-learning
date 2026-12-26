@@ -1901,6 +1901,7 @@
   "ui.models.train.start_derived_boxes_source": "Make boxes from the version it rests on",
   "ui.models.train.start_derived_masks": "Make masks from the current detection version",
   "ui.models.train.run_empty_derived": "This family trains nothing, so it has no charts: its version is ready as soon as it is made.",
+  "ui.models.train.run_empty_learn": "Start a learning to follow it here.",
   "ui.models.train.all_runs": "See all runs",
   "ui.models.train.queued": "Waiting for its turn…",
   "ui.models.train.working": "Training: epoch {done} of {total} at most.",

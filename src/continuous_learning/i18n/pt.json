@@ -1901,6 +1901,7 @@
   "ui.models.train.start_derived_boxes_source": "Fazer caixas a partir da versão em que se apoia",
   "ui.models.train.start_derived_masks": "Fazer máscaras a partir da versão atual de detecção",
   "ui.models.train.run_empty_derived": "Esta família não treina nada, por isso não tem gráficos: a versão fica pronta assim que é feita.",
+  "ui.models.train.run_empty_learn": "Inicie um aprendizado para acompanhá-lo aqui.",
   "ui.models.train.all_runs": "Ver todas as execuções",
   "ui.models.train.queued": "Aguardando a vez…",
   "ui.models.train.working": "Treinando: epoch {done} de no máximo {total}.",

@@ -422,15 +422,16 @@ function startText(s, family, words, total) {
 }
 
 /**
- * Say that no run goes on, with a link to every run.
+ * Say that no run goes on, in the words of the family (a training has charts, a learning by example has none, a
+ * derived family trains nothing), with a link to every run.
  * @param {Object} s - the state of the panel.
  * @returns {HTMLElement[]} the sentence and the link.
  */
 function emptyRun(s) {
   const runs = s.feed.runs();
   const others = runs.filter((item) => item.family !== s.picker.family()?.id).length;
-  const derived = s.picker.family()?.approach === "derived";
-  const text = others > 0 && others === runs.length ? t("ui.models.train.run_empty_others", { count: others, n: others }) : t(derived ? "ui.models.train.run_empty_derived" : "ui.models.train.run_empty");
+  const own = { derived: "ui.models.train.run_empty_derived", finetune: "ui.models.train.run_empty" }[s.picker.family()?.approach] ?? "ui.models.train.run_empty_learn";
+  const text = others > 0 && others === runs.length ? t("ui.models.train.run_empty_others", { count: others, n: others }) : t(own);
   return [el("p", { class: "muted", text }), el("button", { type: "button", class: "btn btn-link", text: t("ui.models.train.all_runs"), onclick: () => s.ctx.openRuns() })];
 }
 
