@@ -423,7 +423,7 @@
   "ui.onboarding.step_two.title": "Importar imagens",
   "ui.onboarding.step_two.body": "Adicione suas imagens de uma pasta, de arquivos ou de um dataset rotulado.",
   "ui.onboarding.step_three.title": "Rotular algumas",
-  "ui.onboarding.step_three.body": "Rotule cerca de 30 e o modelo sugere o resto.",
+  "ui.onboarding.step_three.body": "Rotule algumas imagens de cada classe (a meta por classe diz quantas) e o modelo sugere o resto.",
   "ui.onboarding.upcoming": "Vem depois",
   "ui.onboarding.create": "Criar meu primeiro projeto",
   "ui.project.actions": "Ações do projeto {name}",

@@ -423,7 +423,7 @@
   "ui.onboarding.step_two.title": "Import images",
   "ui.onboarding.step_two.body": "Add your images from a folder, from files or from a labeled dataset.",
   "ui.onboarding.step_three.title": "Label a few",
-  "ui.onboarding.step_three.body": "Label about 30 and the model suggests the rest.",
+  "ui.onboarding.step_three.body": "Label a few images of each class (the goal per class says how many) and the model suggests the rest.",
   "ui.onboarding.upcoming": "Coming up",
   "ui.onboarding.create": "Create my first project",
   "ui.project.actions": "Actions for project {name}",

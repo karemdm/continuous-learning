@@ -94,6 +94,9 @@ def test_the_first_screen_names_the_four_types_and_that_images_stay_local():
         assert "comput" not in line.lower()  # no machine named on screen
         for key in ("ui.onboarding.step_two.body", "ui.onboarding.step_three.body"):
             assert "sort" not in words[key] and "organizar" not in words[key]
+        # how many to label is the goal per class, never a fixed number of its own
+        step = words["ui.onboarding.step_three.body"]
+        assert words["ui.goal.field"].lower() in step and not any(char.isdigit() for char in step)
 
 
 def test_the_storage_intro_does_not_promise_that_nothing_is_deleted_while_the_trash_can_delete_projects():
