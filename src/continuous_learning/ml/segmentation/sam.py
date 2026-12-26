@@ -53,6 +53,7 @@ from continuous_learning.ml.segmentation.sam_cache import (
 
 SAM_ENCODE = "ml_sam_encode"
 RESUME_ENCODE = "segmentation.sam_encode"  # how ``submit_encode`` is named in the ``Resume`` of its job
+TWIN_KEYS = ("component", "variant", "device", "precision")  # equal in two encodings of the same network
 OPERATION = "encode"
 WARM_KEYS = ("encoded", "skipped", "cancelled", "seconds", "load_seconds", "images_per_second")
 DEFAULT_COMPONENT = "sam21"
@@ -281,6 +282,47 @@ def run_encode(
     return result
 
 
+def encode_params(
+    root: Path, choice: SamChoice, device: str, image_ids: Sequence[str] | None
+) -> dict[str, Any]:
+    """Describe an encoding job: the values the interface shows and that tell two encodings apart.
+
+    Args:
+        root: the workspace.
+        choice: the network.
+        device: the resolved device.
+        image_ids: the images to encode, in order; None for every image of the project.
+
+    Returns:
+        ``component``, ``variant``, ``device`` and ``precision`` (``TWIN_KEYS``), ``download`` (whether the
+        weights are not cached yet) and ``images`` (comma-separated) when only some images are encoded.
+    """
+    params: dict[str, Any] = {
+        "component": choice.component.id,
+        "variant": choice.variant.id,
+        "device": device,
+        "precision": choice.precision,
+        "download": not is_cached(root, choice.component, choice.variant),
+    }
+    if image_ids is not None:
+        params["images"] = ",".join(dict.fromkeys(image_ids))
+    return params
+
+
+def covers(image_ids: Sequence[str] | None, job: Job) -> bool:
+    """Tell whether an encoding of the same network computes the images asked for.
+
+    Args:
+        image_ids: the images asked for; None for every image of the project.
+        job: the encoding job.
+
+    Returns:
+        True when the job encodes every image of the project, or at least the images asked for.
+    """
+    listed = job.params.get("images")
+    return listed is None or (image_ids is not None and set(image_ids) <= set(str(listed).split(",")))
+
+
 def submit_encode(
     scheduler: Scheduler,
     images: Images,
@@ -318,7 +360,8 @@ def submit_encode(
         warm: the warm encoder that keeps the network loaded between jobs; None runs a worker per job.
 
     Returns:
-        The queued job; its ``device`` is the resolved device.
+        The queued job, or the encoding of the same network already waiting or running that ``covers`` the
+        images; its ``device`` is the resolved device.
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -352,15 +395,7 @@ def submit_encode(
         image_ids,
         warm,
     )
-    params: dict[str, Any] = {
-        "component": component.id,
-        "variant": choice.variant.id,
-        "device": resolved,
-        "precision": choice.precision,
-        "download": not is_cached(root, component, choice.variant),
-    }
-    if image_ids is not None:
-        params["images"] = ",".join(dict.fromkeys(image_ids))
+    params = encode_params(root, choice, resolved, image_ids)
     resume = Resume(
         RESUME_ENCODE,
         {
@@ -375,5 +410,14 @@ def submit_encode(
             "image_ids": None if image_ids is None else list(image_ids),
         },
     )
-    # a person waits at the click tool: the encoding runs before the batch jobs queued on its device
-    return scheduler.submit(SAM_ENCODE, run, project_id, params, lane=resolved, resume=resume, first=True)
+    return scheduler.submit_once(
+        SAM_ENCODE,
+        run,
+        project_id,
+        params,
+        lane=resolved,
+        resume=resume,
+        first=True,  # a person waits at the click tool: it runs before the batch jobs queued on its device
+        same={key: params[key] for key in TWIN_KEYS},
+        covers=partial(covers, image_ids),
+    )

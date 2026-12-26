@@ -4,6 +4,7 @@ import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -17,7 +18,14 @@ from continuous_learning.ml.catalog.components import COMPONENTS_DIR, Components
 from continuous_learning.ml.catalog.weights import ensure_weights, is_cached
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.envs.devices import DeviceProbe, best_device
-from continuous_learning.ml.segmentation.sam import build_spec, choose, submit_encode
+from continuous_learning.ml.segmentation.sam import (
+    TWIN_KEYS,
+    build_spec,
+    choose,
+    covers,
+    encode_params,
+    submit_encode,
+)
 from continuous_learning.ml.segmentation.sam_cache import SamCache
 from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.projects.image_records import Candidate
@@ -125,6 +133,44 @@ def test_a_precision_is_its_own_cache_and_a_ceiling_evicts(stack, tmp_path, make
     ids = list(images.load(project))
     assert SamCache(root, "sam21", "tiny", "f32").missing(ids) == []
     assert SamCache(root, "sam21", "tiny").missing(ids) == ids
+
+
+def test_the_params_of_an_encoding_name_its_network_and_the_images_asked_for_once(tmp_path):
+    chosen = choose(write_catalogue(tmp_path / "c").get("sam21"), None, "cpu")
+    every = encode_params(tmp_path, chosen, "cpu", None)
+    assert {key: every[key] for key in TWIN_KEYS} == {
+        "component": "sam21",
+        "variant": chosen.variant.id,
+        "device": "cpu",
+        "precision": chosen.precision,
+    }
+    assert "images" not in every
+    assert encode_params(tmp_path, chosen, "cpu", ["b", "a", "b"])["images"] == "b,a"
+
+
+def test_an_encoding_covers_every_image_without_a_list_or_the_images_it_lists():
+    assert covers(["a"], SimpleNamespace(params={}))
+    assert covers(None, SimpleNamespace(params={}))
+    assert covers(["a", "b"], SimpleNamespace(params={"images": "a,b,c"}))
+    assert not covers(["a", "d"], SimpleNamespace(params={"images": "a,b,c"}))
+    assert not covers(None, SimpleNamespace(params={"images": "a,b,c"}))
+
+
+def test_two_encodings_asked_at_once_queue_one_job_and_a_covered_request_follows_it(
+    stack, tmp_path, make_image, at_once
+):
+    scheduler, images, components, devices, project = stack
+    add_images(images, project, tmp_path / "src", make_image, 3)
+    first, second, third = images.load(project)
+    ask = partial(submit_encode, scheduler, images, components, devices, project, "sam21", test=FAKE)
+    with scheduler.hold():
+        jobs = at_once(scheduler, partial(ask, image_ids=[first, second]))
+        assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+        assert ask(image_ids=[second]).id == jobs[0].id  # the images are part of the job already queued
+        other = ask(image_ids=[third])
+        assert other.id != jobs[0].id
+    for job in (jobs[0], other):
+        scheduler.wait(job.id, WAIT)
 
 
 def test_a_download_is_refused_before_queueing_without_consent(tmp_path, stack):
