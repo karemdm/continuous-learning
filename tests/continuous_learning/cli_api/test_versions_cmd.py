@@ -7,7 +7,7 @@ from continuous_learning.cli_api.versions_cmd import (
     make_current,
     run,
     start_suggest,
-    version_line,
+    version_cells,
     versions_text,
 )
 
@@ -56,9 +56,10 @@ def test_each_version_is_one_line_with_its_measure_and_the_current_one_marked():
         "current": 1,
     }
     assert versions_text(result).splitlines() == [
-        "m3  cls  2026-12-16  macro-F1 0.91 (0.86-0.94), n 24",
-        "m2  det-matching-ntt  2026-12-15  mAP50 0.50 (0.40-0.60), n 9",
-        "m1  -  -  not measured  current",
+        "Version  Family            Created     Measure",
+        "m3       cls               2026-12-16  macro-F1 0.91 (0.86-0.94), n 24",
+        "m2       det-matching-ntt  2026-12-15  mAP50 0.50 (0.40-0.60), n 9",
+        "m1       -                 -           not measured  current",
     ]
     assert versions_text({"models": [], "current": None}) == "No versions."
 
@@ -66,14 +67,14 @@ def test_each_version_is_one_line_with_its_measure_and_the_current_one_marked():
 def test_an_anomaly_version_shows_its_auroc_and_the_images_it_was_measured_on():
     estimate = {"value": 0.97, "low": 0.9, "high": 1.0}
     measure = {"status": "measured", "auroc": estimate, "normal": 12, "abnormal": 8}
-    line = version_line({"number": 1, "family": "ad", "created": "d", "measure": measure}, None)
-    assert line == "m1  ad  d  AUROC 0.97 (0.90-1.00), n 12 Normal, 8 abnormal"
+    cells = version_cells({"number": 1, "family": "ad", "created": "d", "measure": measure}, None)
+    assert cells == ("m1", "ad", "d", "AUROC 0.97 (0.90-1.00), n 12 Normal, 8 abnormal")
 
 
 def test_a_version_with_several_classes_per_image_shows_its_micro_f1_without_an_interval():
     measure = {"status": "measured", "multi_label": True, "n": 96, "micro_f1": 0.987, "macro_f1": 0.95}
-    line = version_line({"number": 1, "family": "cls", "created": "d", "measure": measure}, None)
-    assert line == "m1  cls  d  micro-F1 0.99, n 96"
+    cells = version_cells({"number": 1, "family": "cls", "created": "d", "measure": measure}, None)
+    assert cells == ("m1", "cls", "d", "micro-F1 0.99, n 96")
 
 
 class JobTransport:

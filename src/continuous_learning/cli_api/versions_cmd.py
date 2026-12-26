@@ -9,10 +9,13 @@ from continuous_learning.cli_api.runner import (
     add_device_option,
     add_no_wait_option,
     add_type_option,
+    columns_text,
     project_options,
     run_command,
 )
 from continuous_learning.cli_api.transport import Transport
+
+HEADER = ("Version", "Family", "Created", "Measure")
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -135,22 +138,21 @@ def measure_text(measure: dict[str, Any] | None) -> str:
     return "not measured"
 
 
-def version_line(card: dict[str, Any], current: int | None) -> str:
-    """Write a version in one line.
+def version_cells(card: dict[str, Any], current: int | None) -> tuple[str, ...]:
+    """Split a version into the cells of its line.
 
     Args:
         card: the card of the version, as the API gives it.
         current: the number of the current version, or None when none was chosen.
 
     Returns:
-        ``m<number>`` (as the app names it), the family, the date it was made and its measure, then
-        ``current`` for the current version.
+        ``m<number>`` (as the app names it), the family, the date it was made and its measure, with
+        ``current`` after the measure for the current version.
     """
-    parts = [f"m{card.get('number')}", str(card.get("family") or "-"), str(card.get("created") or "-")]
-    parts.append(measure_text(card.get("measure")))
+    measure = measure_text(card.get("measure"))
     if card.get("number") == current:
-        parts.append("current")
-    return "  ".join(parts)
+        measure += "  current"
+    return f"m{card.get('number')}", str(card.get("family") or "-"), str(card.get("created") or "-"), measure
 
 
 def current_text(result: object) -> str:
@@ -173,11 +175,11 @@ def versions_text(result: object) -> str:
         result: the answer of the models route.
 
     Returns:
-        One line per version, newest first; ``No versions.`` when there is none.
+        A header and one line per version in columns, newest first; ``No versions.`` when there is none.
     """
     assert isinstance(result, dict)
-    lines = [version_line(card, result.get("current")) for card in result["models"]]
-    return "\n".join(lines) or "No versions."
+    rows = [version_cells(card, result.get("current")) for card in result["models"]]
+    return columns_text([HEADER, *rows]) if rows else "No versions."
 
 
 def run(args: argparse.Namespace) -> int:

@@ -41,5 +41,9 @@ def test_each_note_is_one_line():
             {"id": 2, "image": "abc", "shape": None, "resolved": "t", "text": "blurry"},
         ]
     }
-    assert notes_text(result).splitlines() == ["#1  a.jpg [b2]  open  unsure", "#2  abc  resolved  blurry"]
+    assert notes_text(result).splitlines() == [
+        "ID  Image       State     Text",
+        "#1  a.jpg [b2]  open      unsure",
+        "#2  abc         resolved  blurry",
+    ]
     assert notes_text({"notes": []}) == "No notes."
