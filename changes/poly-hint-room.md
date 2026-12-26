@@ -1,0 +1,1 @@
+- Label: the hint of a polygon being drawn is shorter (the keys of Close and Remove last are in their tooltips), so it keeps to its room and the image no longer shrinks at the first point.
