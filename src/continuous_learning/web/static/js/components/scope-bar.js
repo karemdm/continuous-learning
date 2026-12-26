@@ -1,6 +1,7 @@
 /**
  * The "Task" and "Job" selects of the Data grid: show the images of the whole project, of one task or of one of
- * its jobs. The job select appears once a task is chosen. It is the same filter the "Show images" buttons of the
+ * its jobs. The job select appears once a task is chosen; a project with a single task has no Task select and
+ * lists the jobs of that task at once. It is the same filter the "Show images" buttons of the
  * Tasks panel set, so the two always agree.
  * @module components/scope-bar
  */
@@ -32,6 +33,19 @@ export function scopeQuery(scope) {
 }
 
 /**
+ * Give the task whose jobs the job select lists: the one in the scope or, when the project has a single task, that
+ * task (the Task select is hidden then, so "All tasks" would filter nothing).
+ * @param {Object} bar - the state of the bar (see `paintBar`).
+ * @returns {number|null} the task, or null when the scope is the whole project of several tasks.
+ */
+function jobsTask(bar) {
+  if (bar.current.task !== null) {
+    return bar.current.task;
+  }
+  return bar.tasks.length === 1 ? bar.tasks[0].id : null;
+}
+
+/**
  * Draw the selects for the current scope.
  * @param {Object} bar - the state of the bar: its elements (`element`, `taskField`, `jobField`, `taskSelect`,
  *   `jobSelect`) and what it shows (`tasks`, `jobs`, `current`).
@@ -45,7 +59,8 @@ function paintBar(bar) {
     ...bar.tasks.map((task) => el("option", { value: String(task.id), text: `${task.name} (${formatNumber(task.images)})` })),
   );
   bar.taskSelect.value = bar.current.task === null ? "" : String(bar.current.task);
-  bar.jobField.hidden = bar.current.task === null;
+  bar.taskField.hidden = bar.tasks.length === 1;  // one task: nothing to choose between
+  bar.jobField.hidden = jobsTask(bar) === null;
   bar.jobSelect.replaceChildren(
     el("option", { value: "", text: t("ui.scope.all_jobs") }),
     ...bar.jobs.map((job) => el("option", { value: String(job.n), text: t("ui.scope.job_option", { n: job.n, first: formatNumber(job.first), last: formatNumber(job.last) }) })),
@@ -62,9 +77,10 @@ async function loadJobs(bar) {
   bar.serial += 1;
   const mine = bar.serial;
   bar.jobs = [];
-  if (bar.current.task !== null) {
+  const task = jobsTask(bar);
+  if (task !== null) {
     try {
-      const answer = await api(`/api/projects/${bar.projectId}/tasks/${bar.current.task}/jobs?type=${encodeURIComponent(bar.type)}`, { quiet: true });
+      const answer = await api(`/api/projects/${bar.projectId}/tasks/${task}/jobs?type=${encodeURIComponent(bar.type)}`, { quiet: true });
       if (mine === bar.serial) {
         bar.jobs = answer.jobs;
       }
@@ -107,7 +123,8 @@ export function createScopeBar({ projectId, type, onChange, onJobs = ignore }) {
     onChange(bar.current);
   });
   jobSelect.addEventListener("change", () => {
-    bar.current = { task: bar.current.task, job: jobSelect.value === "" ? null : Number(jobSelect.value) };
+    const job = jobSelect.value === "" ? null : Number(jobSelect.value);
+    bar.current = job === null && bar.tasks.length === 1 ? WHOLE : { task: jobsTask(bar), job };
     onChange(bar.current);
   });
   paintBar(bar);
@@ -127,7 +144,7 @@ export function createScopeBar({ projectId, type, onChange, onJobs = ignore }) {
         bar.jobs = [];
       }
       paintBar(bar);
-      if (!gone && bar.current.task !== null) {
+      if (!gone && jobsTask(bar) !== null) {
         loadJobs(bar);
       }
       return gone;

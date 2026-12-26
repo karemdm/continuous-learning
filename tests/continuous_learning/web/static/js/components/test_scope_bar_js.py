@@ -36,3 +36,36 @@ def test_new_tasks_read_the_jobs_of_the_task_in_view_again():
     )
     assert shown["asked"] == 2 and shown["jobsRead"] == 2  # once to show the task, once after the change
     assert shown["job"] == "1"
+
+
+@needs_node
+def test_a_project_with_one_task_has_no_task_select_and_lists_its_jobs_at_once():
+    shown = dom_run(
+        ("components", "scope-bar.js"),
+        """
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          asked.push(String(url));
+          return { ok: true, status: 200, headers: new Headers(),
+            json: async () => ({ jobs: [{ n: 1, first: 1, last: 10 }, { n: 2, first: 11, last: 20 }] }) };
+        };
+        const scopes = [];
+        const bar = mod.createScopeBar({ projectId: "p", type: "classification",
+          onChange: (s) => scopes.push(s) });
+        bar.setTasks([{ id: 7, name: "Task 1", images: 20 }]);
+        for (let i = 0; i < 4; i++) { await tick(); }
+        const fields = bar.element.querySelectorAll(".scope-field");
+        const hidden = [fields[0].hidden, fields[1].hidden];
+        const job = bar.element.querySelector("#scope-job");
+        job.value = "2";
+        job.dispatchEvent(new Event("change"));
+        job.value = "";
+        job.dispatchEvent(new Event("change"));
+        bar.setTasks([{ id: 7, name: "Task 1", images: 20 }, { id: 8, name: "Task 2", images: 5 }]);
+        return { asked, hidden, scopes, twoTasks: [fields[0].hidden, fields[1].hidden] };
+        """,
+    )
+    assert shown["asked"] == ["/api/projects/p/tasks/7/jobs?type=classification"]
+    assert shown["hidden"] == [True, False]
+    assert shown["scopes"] == [{"task": 7, "job": 2}, {"task": None, "job": None}]
+    assert shown["twoTasks"] == [False, True]
