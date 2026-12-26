@@ -178,7 +178,7 @@ export function paintCurrent(s) {
       ...held,
       ...(guess
         ? [strip(s, guess, guessed), answerButtons(s, guessed), setDrops(s, guess), rejectedLine(s, guess, guessed)].filter(Boolean)
-        : held.length > 0 ? [] : [el("span", { class: "current-state", text: t(noLabelKey(s)) })]),
+        : held.length > 0 || s.loadingSuggestion === image.id ? [] : [el("span", { class: "current-state", text: t(noLabelKey(s)) })]),
     );
     return;
   }

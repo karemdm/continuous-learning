@@ -330,7 +330,7 @@ return byId("label-current").querySelector(".current-how").textContent;
 
 
 @needs_node
-def test_paint_current_for_an_unlabeled_image_says_so_and_for_no_image_clears_the_strip():
+def test_paint_current_says_an_image_is_unlabeled_once_its_suggestion_is_read_and_clears_with_no_image():
     shown = dom_run(
         MODULE,
         SCREEN
@@ -346,10 +346,13 @@ s.project = { ...s.project, type: "classification" };
 s.multi = true;
 mod.paintCurrent(s);
 const multi = holder.textContent;
+s.loadingSuggestion = s.queue.current().id;
+mod.paintCurrent(s);
+const loading = holder.textContent;
 calls.length = 0;
 s.queue.items = [];
 mod.paintCurrent(s);
-return { none, anomaly, multi, empty: { children: holder.childNodes.length,
+return { none, anomaly, multi, loading, empty: { children: holder.childNodes.length,
   info: calls.find((c) => c[0] === "info.update")[1] } };
 """,
     )
@@ -357,6 +360,7 @@ return { none, anomaly, multi, empty: { children: holder.childNodes.length,
     assert shown["none"] == {"text": "ui.label.current.none", "clear": True, "labeled": False}
     assert shown["anomaly"] == "ui.label.current.none_anomaly"  # says what Normal is for
     assert shown["multi"] == "ui.label.current.none_multi"  # one or more classes, or None of these
+    assert shown["loading"] == ""  # its suggestion may still come: nothing is claimed meanwhile
     assert shown["empty"] == {"children": 0, "info": None}
 
 

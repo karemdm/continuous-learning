@@ -53,10 +53,10 @@ export function showImage(s, index, image) {
   paintDimensions(s, image);
   s.picker.setCurrent(s.multi ? (setOf(image) ?? []) : (image?.label?.class_id ?? null));
   s.openSuggestion = null;
-  paintCurrent(s);
   if (image && !image.label) {
-    loadSuggestion(s, image);
+    loadSuggestion(s, image);  // first: while it is read the strip says nothing rather than "no label yet"
   }
+  paintCurrent(s);
   if (!image) {
     s.where?.setImage(null);
     s.region?.setImage(null);
@@ -104,16 +104,20 @@ export async function loadSuggestion(s, image) {
     return;  // kept to measure: nothing is even read until the person presses "Show suggestion"
   }
   s.loadingSuggestion = image.id;
-  const found = await s.suggestions.load(image.id, s.includeHeld).finally(() => {
+  let found = null;
+  try {
+    found = await s.suggestions.load(image.id, s.includeHeld);
+  } finally {
     if (s.loadingSuggestion === image.id) {
       s.loadingSuggestion = null;
     }
-  });
-  if (s.signal.aborted || s.queue.current()?.id !== image.id || image.label || !found?.has_suggestion) {
-    return;
+    if (!s.signal.aborted && s.queue.current()?.id === image.id && !image.label) {
+      if (found?.has_suggestion) {
+        s.openSuggestion = found;
+      }
+      paintCurrent(s);  // with no suggestion too: the strip now says the image has no label
+    }
   }
-  s.openSuggestion = found;
-  paintCurrent(s);
 }
 
 /**
