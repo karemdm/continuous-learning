@@ -1,1 +1,0 @@
-- Internal: the review levels, the run states and the box and mask prediction defaults are defined once.

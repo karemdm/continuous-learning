@@ -1,1 +1,0 @@
-- Models: the Delete version dialog says the suggestions it counts are the ones the images hold now, and the version card says its count is taken when the version learned, so the two numbers no longer read as a contradiction.

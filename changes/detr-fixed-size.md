@@ -1,1 +1,0 @@
-- Internal: D-FINE and DEIMv2 set their fixed input stride and self-check size as attributes instead of repeating the RF-DETR hooks.

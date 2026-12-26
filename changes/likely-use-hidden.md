@@ -1,1 +1,0 @@
-- Evaluate shows "Use this level for the next round" only when there is a level to keep: a target out of reach shows only the reason.

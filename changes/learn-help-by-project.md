@@ -1,1 +1,0 @@
-- The tooltip of Learn before the first version says what the project gets: one class for each image, one or several classes (multi-label), or which images look abnormal (anomaly).
