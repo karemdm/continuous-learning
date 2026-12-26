@@ -37,5 +37,5 @@ def test_the_templates_have_no_inline_script_style_or_handler():
     for path in Path(STATIC, "templates").rglob("*.html"):
         text = path.read_text(encoding="utf-8")
         # a JSON data block is never run, so the script policy has nothing to allow for it
-        assert not re.search(r"<script(?![^>]*\b(?:src=|type=\"application/json\"))[^>]*>", text), path
+        assert not re.search(r"<script(?![^>]*\s(?:src=|type=\"application/json\"))[^>]*>", text), path
         assert not re.search(r"<style\b|\sstyle=|\son[a-z]+=", text), path

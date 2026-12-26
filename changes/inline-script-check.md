@@ -1,0 +1,1 @@
+- Internal: the inline script check of the templates accepts only a real `src` or JSON `type` attribute.

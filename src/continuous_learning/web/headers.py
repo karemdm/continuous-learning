@@ -3,7 +3,8 @@
 - ``Content-Security-Policy``: scripts, styles, fonts and requests come from the server itself; images also
   from ``data:`` and ``blob:`` URLs (the masks and the canvas exports); no other site may frame a page, and
   forms post only to the server. The interface has no inline script or ``style`` attribute
-  (``shell/dom.js`` sets the style through the CSSOM, which the policy allows).
+  (``shell/dom.js`` sets the style through the CSSOM, which the policy allows); its one JSON data block
+  (``page-modules`` in ``base.html``) is never run, so the policy has nothing to allow for it.
 - ``X-Frame-Options: DENY`` for browsers that do not read ``frame-ancestors``.
 - ``X-Content-Type-Options: nosniff``: a file is used only as the type the server names.
 - ``Referrer-Policy: same-origin``: another site never gets the address of a page. ``no-referrer`` is not
