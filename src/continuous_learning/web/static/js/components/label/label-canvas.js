@@ -36,7 +36,8 @@ let counter = 0;
 /**
  * Create the canvas.
  * @param {Object} options - how it works.
- * @param {Function} options.onZoom - called with the zoom (1 is "fit") whenever it changes.
+ * @param {Function} options.onZoom - called with the zoom (1 is "fit") and whether an image is on screen, whenever
+ *   the zoom changes.
  * @param {Function} options.onSwipe - called with -1 (previous) or 1 (next) after a finger or a pen swipes a fitted image.
  * @param {Function} [options.onDoubleTap] - called after two quick taps of a finger; it gives true when it used them
  *   (then the image does not zoom).
@@ -73,15 +74,15 @@ export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }
 /**
  * Make the state of the canvas and its elements.
  * @param {string} filterId - the id of the SVG filter of the gamma.
- * @param {Function} onZoom - called with the zoom whenever it changes.
+ * @param {Function} onZoom - called with the zoom and whether an image is on screen whenever the zoom changes.
  * @param {Function} onSwipe - called with -1 or 1 after a finger or a pen swipes a fitted image.
  * @param {Function} onDoubleTap - called after two quick taps of a finger.
- * @returns {Object} the state: `lastTap` is where and when the last tap of a finger ended, `placedFor` the panel
- *   size the frame was last placed for, `settling` the animation frame that checks the frame again and `sharpen`
- *   the timer that draws the stage again at its zoom once it stops moving.
+ * @returns {Object} the state: `shown` tells whether an image is on screen, `lastTap` is where and when the last
+ *   tap of a finger ended, `placedFor` the panel size the frame was last placed for, `settling` the animation frame
+ *   that checks the frame again and `sharpen` the timer that draws the stage again at its zoom once it stops moving.
  */
 function createState(filterId, onZoom, onSwipe, onDoubleTap) {
-  const s = { filterId, onZoom, onSwipe, onDoubleTap, size: null, zoom: 1, x: 0, y: 0, token: 0, pointers: new Map() };
+  const s = { filterId, onZoom, onSwipe, onDoubleTap, size: null, shown: false, zoom: 1, x: 0, y: 0, token: 0, pointers: new Map() };
   Object.assign(s, { gesture: null, lastTap: null, tapUsedAt: 0, tapStart: null, placedFor: "", settling: 0, sharpen: 0 });
   s.picture = el("img", { class: "canvas-img", alt: "", decoding: "async", draggable: "false" });
   s.layers = new Map(LAYERS.map((name) => [name, el("div", { class: "canvas-layer", "data-layer": name })]));
@@ -215,7 +216,7 @@ function apply(s) {
   s.stage.style.transform = `translate(${s.x}px, ${s.y}px) scale(${s.zoom})`;
   moving(s);
   s.element.classList.toggle("is-zoomed", s.zoom > 1);
-  s.onZoom(s.zoom);
+  s.onZoom(s.zoom, s.shown);
   settle(s);
 }
 
@@ -236,6 +237,9 @@ function fit(s) {
  * @param {number} [py] - y of the point, in the panel (default: its centre).
  */
 function zoomAt(s, factor, px, py) {
+  if (!s.shown) {
+    return;  // an empty panel has nothing to zoom
+  }
   const box = s.element.getBoundingClientRect();
   const cx = px ?? box.width / 2;
   const cy = py ?? box.height / 2;
@@ -426,6 +430,7 @@ function notLoaded(s, mine) {
 function show(s, { thumb, src, alt, width, height }) {
   s.token += 1;
   const mine = s.token;
+  s.shown = true;
   s.size = width > 0 && height > 0 ? { width, height } : null;
   fit(s);
   s.failure.hidden = true;
@@ -444,6 +449,7 @@ function show(s, { thumb, src, alt, width, height }) {
  */
 function clear(s) {
   s.token += 1;
+  s.shown = false;
   s.size = null;
   fit(s);
   s.failure.hidden = true;
