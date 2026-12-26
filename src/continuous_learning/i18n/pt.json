@@ -2162,6 +2162,7 @@
   "ui.models.compare.not_covered_text": "Esta faixa cobre a escolha das imagens reservadas para medir, não a variação do treinamento nem a escolha do limiar. Sem diferença clara não significa igual.",
   "ui.models.compare.boxes": "Caixas comuns",
   "ui.models.compare.difference_short": "Diferença",
+  "ui.models.compare.signed_range": "{value} (de {low} a {high})",
   "ui.models.compare.note": "Nota",
   "ui.models.compare.not_enough_n": "Dados insuficientes (n {n})",
   "ui.models.compare.worse_on": "{b} é pior em {class}",

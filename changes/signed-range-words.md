@@ -1,0 +1,1 @@
+- Compare writes the interval of a difference in words ("from −0.54 to −0.26"), never as a dash between two minus signs.
