@@ -29,6 +29,10 @@
   {#- sets data-theme before the first paint (no flash); a classic script, the modules load later -#}
   <script src="/static/js/theme-init.js?v={{ build }}"></script>
   <script type="module" src="{{ versioned }}/{{ build }}/js/main.js"></script>
+  {#- every module main.js imports, asked for at once instead of one level of imports at a time -#}
+  {%- for module in preload %}
+  <link rel="modulepreload" href="{{ versioned }}/{{ build }}/{{ module }}">
+  {%- endfor %}
 </head>
 <body data-area="projects">
   <a class="skip-link" href="#main" data-i18n="ui.skip_to_content">{{ t["ui.skip_to_content"] }}</a>

@@ -9,6 +9,7 @@ The texts come from the route, not from a copy under ``static/``, so ``i18n/*.js
 import hashlib
 import json
 import mimetypes
+import re
 from functools import lru_cache
 from pathlib import PurePath
 from typing import Literal
@@ -30,6 +31,12 @@ VERSIONED_PREFIX = "/static/v"
 CACHE_FOREVER = "public, max-age=31536000, immutable"
 BUILD_DIGITS = 12
 HTTP_OK = 200
+MAIN_MODULE = "js/main.js"
+# a static `import ... from "./x.js"` or `import "./x.js"` at the start of a line; `import()` of a page is
+# left out
+STATIC_IMPORT = re.compile(
+    r'^\s*(?:import|export)\b[^;]*?\bfrom\s*"(\.{1,2}/[^"]+)"|^\s*import\s*"(\.{1,2}/[^"]+)"', re.M
+)
 NOT_MODIFIED = 304
 TEMPLATES = Jinja2Templates(directory=WEB_DIR / "templates")
 LANGUAGE_COOKIE = "cl_lang"  # the language the user chose: the first paint is in it (set by shell/i18n.js)
@@ -138,6 +145,30 @@ class VersionedStaticFiles(CachedFiles):
         return response
 
 
+@lru_cache(maxsize=1)
+def first_modules() -> tuple[str, ...]:
+    """List the modules ``main.js`` imports, directly or through another one, for the page to ask for at once.
+
+    Without the list the browser finds them one level of imports at a time, a wait per level before the first
+    screen is drawn. The pages of the sections (read with ``import()`` when their address opens) are left out.
+
+    Returns:
+        The paths under the static folder, sorted, without ``main.js`` itself.
+    """
+    root = STATIC_DIR.resolve()
+    start = root / MAIN_MODULE
+    seen = {start}
+    pending = [start]
+    while pending:
+        module = pending.pop()
+        for match in STATIC_IMPORT.finditer(module.read_text(encoding="utf-8")):
+            target = (module.parent / (match[1] or match[2])).resolve()
+            if target not in seen and target.is_file():
+                seen.add(target)
+                pending.append(target)
+    return tuple(sorted(path.relative_to(root).as_posix() for path in seen if path != start))
+
+
 def warm() -> None:
     """Prepare what the first page needs, so the first visit does not pay for it.
 
@@ -145,6 +176,7 @@ def warm() -> None:
     app does it while it starts, before it answers its health check.
     """
     current_build()
+    first_modules()
     TEMPLATES.get_template("index.html")
     for lang in LANGUAGES:
         texts(lang)
@@ -171,6 +203,7 @@ def index(request: Request) -> HTMLResponse:
         "version": __version__,
         "build": current_build(),
         "versioned": VERSIONED_PREFIX,
+        "preload": first_modules(),
     }
     response = TEMPLATES.TemplateResponse(request, "index.html", context)
     response.headers["Cache-Control"] = "no-cache"  # the page names the build: it is always read again

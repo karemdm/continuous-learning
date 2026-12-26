@@ -4,8 +4,14 @@
     #view. Texts are written in the language of the request and re-translated by i18n.js. -#}
 {% block content %}
 <div id="view">
-  {#- shown until main.js draws the page (after a moment, so a quick start does not flash it) -#}
-  <p class="muted boot-loading" role="status" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
+  {#- the grey shape of a page from the first paint, until main.js draws the page or the shape of its section -#}
+  <div class="models-skeleton boot-loading" role="status">
+    <p class="muted skeleton-label" data-i18n="ui.loading">{{ t["ui.loading"] }}</p>
+    <span class="skeleton skeleton-line" aria-hidden="true"></span>
+    <span class="skeleton skeleton-block" aria-hidden="true"></span>
+    <span class="skeleton skeleton-line" aria-hidden="true"></span>
+    <span class="skeleton skeleton-block" aria-hidden="true"></span>
+  </div>
 </div>
 
 <template id="view-projects">
