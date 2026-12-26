@@ -32,7 +32,6 @@ images.
 Progress phases: ``train``, ``validate``, ``predict``.
 """
 
-import json
 import time
 from pathlib import Path
 from typing import Any, Protocol
@@ -411,19 +410,11 @@ class Family:
 
     def write_model(self) -> None:
         """Write the weights and ``weights/model.json`` (what a prediction reads)."""
-        target = self.out_dir / _common.MODEL_JSON
-        target.parent.mkdir(parents=True, exist_ok=True)
-        file = self.engine.save(target.parent)
-        description = {"classes": self.classes, "size": self.engine.size, "file": file}
-        target.write_text(json.dumps(description, indent=2), encoding="utf-8")
+        _common.write_version(self.out_dir, self.engine, self.classes)
 
     def load_model(self) -> None:
         """Load the version named by ``inputs.weights`` (either file of the artefact)."""
-        folder = Path(str(self.inputs["weights"])).parent
-        description = json.loads((folder / Path(_common.MODEL_JSON).name).read_text(encoding="utf-8"))
-        self.classes = [str(name) for name in description["classes"]]
-        self.engine.size = int(description["size"])
-        self.engine.load(folder, self.classes, str(description["file"]))
+        self.classes, _ = _common.load_version(self.inputs["weights"], self.engine)
 
     def predict(self, session: Any) -> dict[str, Any]:
         """Predict ``inputs.predict`` with the version of ``inputs.weights``.

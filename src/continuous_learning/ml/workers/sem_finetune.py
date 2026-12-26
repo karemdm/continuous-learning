@@ -39,7 +39,6 @@ Progress phases: ``train``, ``validate``, ``predict``.
 
 import importlib
 import importlib.util
-import json
 import time
 from pathlib import Path
 from typing import Any
@@ -481,20 +480,12 @@ class Family:
 
     def write_model(self) -> None:
         """Write the weights and ``weights/model.json`` (what a prediction or an export reads)."""
-        target = self.out_dir / _common.MODEL_JSON
-        target.parent.mkdir(parents=True, exist_ok=True)
-        file = self.engine.save(target.parent)
-        description = {"classes": self.classes, "size": self.engine.size, "tile": self.tile, "file": file}
-        target.write_text(json.dumps(description, indent=2), encoding="utf-8")
+        _common.write_version(self.out_dir, self.engine, self.classes, tile=self.tile)
 
     def load_model(self) -> None:
         """Load the version named by ``inputs.weights`` (either file of the artefact)."""
-        folder = Path(str(self.inputs["weights"])).parent
-        description = json.loads((folder / Path(_common.MODEL_JSON).name).read_text(encoding="utf-8"))
-        self.classes = [str(name) for name in description["classes"]]
-        self.engine.size = int(description["size"])
+        self.classes, description = _common.load_version(self.inputs["weights"], self.engine)
         self.tile = int(description.get("tile", 0))
-        self.engine.load(folder, self.classes, str(description["file"]))
 
     def export(self, session: Any) -> dict[str, Any]:
         """Write ``model.onnx`` from the version of ``inputs.weights`` and check it with ONNX Runtime.

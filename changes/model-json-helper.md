@@ -1,0 +1,1 @@
+- Internal: the fine-tuning workers write and read the description of a version through one helper.
