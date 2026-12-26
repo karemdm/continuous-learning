@@ -189,7 +189,9 @@ def test_select_all_ticks_every_image_and_deleting_them_all_empties_the_whole_tr
     assert shown["forGood"]["names"] == ["a.png", "c.png"]
     assert shown["ticked"] == [True, True]
     assert shown["empty"]["body"] == {}  # every image ticked: the images past the list go too
-    assert shown["changed"] == 2 and shown["open"] is False  # the trash is empty: the dialog does not stay on it
+    assert (
+        shown["changed"] == 2 and shown["open"] is False
+    )  # the trash is empty: the dialog does not stay on it
 
 
 @needs_node
