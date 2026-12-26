@@ -8,7 +8,7 @@
 
 import { api, codeText } from "../shell/api.js";
 import { el, flipDetails } from "../shell/dom.js";
-import { formatDate, formatNumber } from "../shell/format.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { FINISHED_STATES, pollJob } from "../shell/poll.js";

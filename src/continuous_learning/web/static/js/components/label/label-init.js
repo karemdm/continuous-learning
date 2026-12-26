@@ -5,9 +5,7 @@
 
 import { api, ApiError, errorText } from "../../shell/api.js";
 import { sectionHref } from "../../shell/current-project.js";
-import { el } from "../../shell/dom.js";
 import { setScreenVariant } from "../../shell/help-dialog.js";
-import { t } from "../../shell/i18n.js";
 import {
   classIdsFromRoute,
   keepClassesInRoute,
