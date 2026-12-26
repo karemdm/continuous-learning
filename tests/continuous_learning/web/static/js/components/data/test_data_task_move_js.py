@@ -28,6 +28,11 @@ const removeButton = document.createElement("button");
 removeButton.id = "selection-remove";
 bar.append(removeButton);
 root.append(bar);
+for (const id of ["data-trash", "data-empty-trash"]) {
+  const button = document.createElement("button");
+  button.id = id;
+  root.append(button);
+}
 const calls = [];
 const s = {
   project: { id: "p1", type: "detection" },
@@ -40,6 +45,7 @@ const s = {
   reviewFilter: { setCounts: () => {} },
   referenceBar: { reload: () => calls.push(["referenceBar.reload"]) },
   learn: { refresh: () => calls.push(["learn.refresh"]) },
+  signal: new AbortController().signal,
 };
 mod.buildTaskMove(s);
 const dialog = () => document.querySelector("dialog");

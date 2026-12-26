@@ -189,7 +189,7 @@
       <span class="import-menu" data-import-menu></span>
       <span class="export-menu" data-export-menu></span>
       {#- on a phone Trash and Learn show only their icons, so the actions keep one row -#}
-      <button type="button" class="btn btn-secondary" id="data-trash" data-i18n-title="ui.data.trash.open" title="{{ t["ui.data.trash.open"] }}">{{ icon("trash") }}<span class="data-trash-label" data-i18n="ui.data.trash.open">{{ t["ui.data.trash.open"] }}</span></button>
+      <button type="button" class="btn btn-secondary" id="data-trash" hidden data-i18n-title="ui.data.trash.open" title="{{ t["ui.data.trash.open"] }}">{{ icon("trash") }}<span class="data-trash-label" data-i18n="ui.data.trash.open">{{ t["ui.data.trash.open"] }}</span></button>
       <div class="data-learn" id="data-learn"></div>
     </div>
   </header>

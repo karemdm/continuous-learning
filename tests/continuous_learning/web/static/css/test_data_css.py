@@ -80,7 +80,9 @@ def test_a_phone_shows_trash_and_learn_as_icon_buttons_named_by_their_words():
     assert ".data-trash-label, .data-actions .learn-label { position: absolute;" in phone
     assert "data-more-menu" not in css
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
-    assert 'id="data-trash" data-i18n-title="ui.data.trash.open"' in page and "data-more-menu" not in page
+    assert (
+        'id="data-trash" hidden data-i18n-title="ui.data.trash.open"' in page and "data-more-menu" not in page
+    )
 
 
 def test_the_search_keeps_room_for_its_placeholder_and_the_open_panel_hides_the_same_chips_in_the_toolbar():

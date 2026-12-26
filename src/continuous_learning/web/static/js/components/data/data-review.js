@@ -17,6 +17,7 @@ import { NO_TAGS } from "../tag-filter.js";
 import { clearMarks, readCounts } from "./data-flags.js";
 import { paint } from "./data-paint.js";
 import { FILTER_SEGMENTS, gridScope } from "./data-state.js";
+import { paintTrash } from "./data-trash.js";
 
 /**
  * Go to learning: Models > Train for boxes, polygons and masks (Data does not show their Learn button), else the
@@ -191,6 +192,7 @@ export function refreshData(s, grid = true) {
   s.referenceBar.reload();
   s.learn.refresh();
   readCounts(s);
+  paintTrash(s);
 }
 
 /**

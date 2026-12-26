@@ -1,0 +1,1 @@
+- Data: the Trash button shows only while the trash holds images, as on the Projects page.

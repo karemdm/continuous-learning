@@ -225,22 +225,27 @@ def test_deleting_for_good_asks_first_with_the_count_and_cancel_brings_the_trash
 
 
 @needs_node
-def test_the_empty_state_shows_its_trash_opener_only_while_the_trash_holds_images():
+def test_the_trash_buttons_show_only_while_the_trash_holds_images():
     shown = dom_run(
         MODULE,
         PAGE
         + """
-        const opener = document.createElement("opener");
-        opener.hidden = true;
-        const page = { project: { id: "p1" }, q: () => opener };
-        await mod.paintEmptyTrash(page);
-        const withImages = opener.hidden;
+        const buttons = { "#data-trash": document.createElement("button"),
+          "#data-empty-trash": document.createElement("button") };
+        const page = { project: { id: "p1" }, signal: new AbortController().signal, q: (id) => buttons[id] };
+        await mod.paintTrash(page);
+        const withImages = Object.values(buttons).map((button) => button.hidden);
         trash = [];
-        await mod.paintEmptyTrash(page);
-        return { withImages, empty: opener.hidden, url: requests[0].url };
+        await mod.paintTrash(page);
+        const empty = Object.values(buttons).map((button) => button.hidden);
+        return { withImages, empty, url: requests[0].url };
         """,
     )
-    assert shown == {"withImages": False, "empty": True, "url": "/api/projects/p1/images/trash?limit=1"}
+    assert shown == {
+        "withImages": [False, False],
+        "empty": [True, True],
+        "url": "/api/projects/p1/images/trash?limit=1",
+    }
 
 
 @needs_node

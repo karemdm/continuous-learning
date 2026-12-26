@@ -13,6 +13,7 @@ import { findImports, reportOfLast, trackJob } from "../import-session.js";
 import { follow, showReport, startImport } from "./data-import.js";
 import { paint } from "./data-paint.js";
 import { readReview, reserveShare } from "./data-review.js";
+import { paintTrash } from "./data-trash.js";
 import { COUNTS_RECHECK_MS, dismissedExportKey, dismissedKey, gridScope, landedKey } from "./data-state.js";
 
 /**
@@ -94,6 +95,7 @@ export async function openPage(s) {
   s.inLabel.textContent = t("ui.review.in_label");
   window.addEventListener("focus", () => readReview(s), { signal: s.signal });  // another tab may have reviewed
   readReview(s);
+  paintTrash(s);
   paint(s);
   const firstPage = s.scope.task === null ? s.grid.reload(s.filter) : Promise.resolve();
   s.taskPanel.reload();
