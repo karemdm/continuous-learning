@@ -64,8 +64,8 @@ def test_the_grid_of_a_segmentation_project_speaks_of_shapes():
 
 def test_the_data_page_and_the_viewer_draw_the_shapes_of_a_segmentation_project():
     library = read_data_page()
-    # one class for a whole image does not apply to regions: they are labelled in Label
-    assert 'q("#selection-label").hidden = selected === 0 || SHAPE_TYPES.has(s.project.type);' in library
+    # one class for a whole image does not apply to boxes or regions: they are labelled in Label
+    assert 'q("#selection-label").hidden = selected === 0 || isObjectType(s.project.type);' in library
     assert "marks: createLabelOverlay({ projectId: project.id, type: project.type," in library
     lightbox = read_static("js", "components", "lightbox.js")
     assert (
