@@ -16,7 +16,7 @@ from continuous_learning.core import (
     errors_ml,
     errors_projects,
 )
-from continuous_learning.core.errors import AppError, choose_plurals, message, texts
+from continuous_learning.core.errors import AppError, FieldError, choose_plurals, message, texts
 from continuous_learning.data.export.plan import EXPORT_DATASET
 from continuous_learning.data.importing.jobs import IMPORT_IMAGES
 from continuous_learning.ml.core.train_run import PREDICT, TRAIN
@@ -224,3 +224,9 @@ def test_every_error_module_defines_app_errors_whose_codes_have_texts_in_both_la
     assert codes
     for lang in ("pt", "en"):
         assert all(f"error.{code}" in texts(lang) for code in codes)
+
+
+def test_a_field_error_names_the_field_and_the_reason():
+    error = FieldError("licence.kind", "unknown kind")
+    assert (error.field, error.reason) == ("licence.kind", "unknown kind")
+    assert str(error) == "licence.kind: unknown kind"

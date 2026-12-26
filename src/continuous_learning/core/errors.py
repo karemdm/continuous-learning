@@ -219,6 +219,20 @@ def message(code: str, params: Params | None = None, lang: str = DEFAULT_LANGUAG
     return choose_plurals(template, values).format_map(values)
 
 
+class FieldError(Exception):
+    """Base of the errors of a file that breaks its contract, at one field (never shown to the user as is).
+
+    Args:
+        field: the field at fault (``licence.kind``, ``params.dim.default``...).
+        reason: what is wrong, in English.
+    """
+
+    def __init__(self, field: str, reason: str) -> None:
+        super().__init__(f"{field}: {reason}")
+        self.field = field
+        self.reason = reason
+
+
 class AppError(Exception):
     """Base of the errors shown to the user.
 

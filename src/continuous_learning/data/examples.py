@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from continuous_learning.core.errors import LANGUAGES
+from continuous_learning.core.errors import LANGUAGES, FieldError
 from continuous_learning.core.errors_install import ExampleNotFound
 from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
 from continuous_learning.paths import EXAMPLES_DIR
@@ -32,18 +32,8 @@ HEX64 = 64
 TYPES = (CLASSIFICATION, DETECTION)
 
 
-class ExampleError(Exception):
-    """An example file or archive breaks the contract.
-
-    Args:
-        field: the field at fault.
-        reason: what is wrong, in English.
-    """
-
-    def __init__(self, field: str, reason: str) -> None:
-        super().__init__(f"{field}: {reason}")
-        self.field = field
-        self.reason = reason
+class ExampleError(FieldError):
+    """An example file or archive breaks the contract."""
 
 
 @dataclass(frozen=True)
