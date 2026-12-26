@@ -1,5 +1,6 @@
 """The trash of deleted projects: list, restore, delete for good."""
 
+import shutil
 from contextlib import nullcontext
 from types import SimpleNamespace
 
@@ -59,6 +60,20 @@ def test_restore_puts_the_project_back_under_its_own_id(images):
     assert images.projects.get(project).name == "Back" and project_trash.list_trash(root) == []
     with pytest.raises(TrashCopyNotFound):
         project_trash.restore(root, images, copy)
+
+
+def test_a_project_id_finds_its_copy_unless_the_trash_holds_several(images):
+    root = images.projects.workspace.root
+    project = images.projects.create("Twin").id
+    images.projects.delete(project)
+    assert project_trash.find_copy(root, project).project_id == project
+    assert project_trash.restore(root, images, project) == {"id": project, "name": "Twin"}
+    images.projects.delete(project)
+    only = root / "trash" / project_trash.list_trash(root)[0].id
+    shutil.copytree(only, root / "trash" / f"{project}-20200101T000000000000")
+    assert len(project_trash.list_trash(root)) == 2
+    with pytest.raises(TrashCopyNotFound):
+        project_trash.find_copy(root, project)
 
 
 def test_restore_refuses_a_taken_name_or_an_id_in_the_list(images):

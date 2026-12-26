@@ -1,7 +1,10 @@
+from types import SimpleNamespace
+
 import pytest
 
 from continuous_learning.cli import build_parser, main
 from continuous_learning.cli_api import trash_cmd
+from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.cli_api.trash_cmd import (
     list_text,
     list_trash,
@@ -39,6 +42,21 @@ def test_each_action_asks_its_route():
         ("POST", "/api/storage/trash/clear", {}),
         ("POST", f"/api/trash/{COPY}/restore", {"name": "Flowers (2)"}),
     ]
+
+
+class RefusingTransport:
+    def call(self, method, path, body=None):
+        raise ApiError(409, "name_taken", "The name is in use.")
+
+
+def test_a_name_in_use_says_how_to_restore_under_another_name(monkeypatch):
+    monkeypatch.setattr(trash_cmd, "load_settings", lambda: SimpleNamespace(language="en"))
+    parser = build_parser()
+    with pytest.raises(ApiError, match="run again with --name"):
+        restore_copy(RefusingTransport(), parser.parse_args(["trash", "restore", COPY]))
+    with pytest.raises(ApiError) as other:  # already given a name: nothing to add
+        restore_copy(RefusingTransport(), parser.parse_args(["trash", "restore", COPY, "--name", "X"]))
+    assert str(other.value) == "The name is in use."
 
 
 def test_purge_needs_one_copy_or_all(capsys):

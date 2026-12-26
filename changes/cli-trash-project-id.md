@@ -1,0 +1,1 @@
+- `trash restore` and `trash purge` also take the project id shown by `trash list` when it has one copy, and a name already in use says to restore with `--name`.
