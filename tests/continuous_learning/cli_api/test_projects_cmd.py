@@ -95,3 +95,19 @@ def test_a_folder_that_cannot_be_read_says_what_happened_in_the_language_of_the_
     assert list_text(result).startswith(
         "p9  could not be read: Um arquivo da pasta de dados está danificado."
     )
+
+
+def test_delete_moves_the_project_to_the_trash_where_it_can_be_restored(capsys):
+    assert main(["projects", "create", "Demo", "--json"]) == 0
+    project = json.loads(capsys.readouterr().out)["id"]
+    assert main(["projects", "delete", project]) == 0
+    assert "trash restore" in capsys.readouterr().out
+    assert main(["trash", "list", "--json"]) == 0
+    assert [item["project_id"] for item in json.loads(capsys.readouterr().out)["projects"]] == [project]
+    assert main(["projects", "list"]) == 0
+    assert capsys.readouterr().out.strip() == "No projects."
+
+
+def test_deleting_an_unknown_project_is_refused(capsys):
+    assert main(["projects", "delete", "p9999", "--json"]) == 1
+    assert json.loads(capsys.readouterr().err)["error"]["code"] == "project_not_found"

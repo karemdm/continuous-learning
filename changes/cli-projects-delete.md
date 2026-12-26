@@ -1,0 +1,1 @@
+- `continuous-learning projects delete ID` moves a project to the trash from the terminal; `trash restore` brings it back.
