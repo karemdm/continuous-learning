@@ -38,7 +38,7 @@ import _gfsam
 import _mask_view
 import _matcher
 import _region_files
-import _sam_adapters
+import _sam_dino
 import _shots
 import numpy as np
 from PIL import Image
@@ -133,7 +133,7 @@ def plane(found: _gfsam.Found) -> np.ndarray:
     return result
 
 
-class Family:
+class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, not on the path of mypy
     """The worker of the region families that prompt SAM from DINOv2 matches.
 
     Args:
@@ -141,6 +141,7 @@ class Family:
     """
 
     def __init__(self, spec: dict[str, Any]) -> None:
+        super().__init__(spec, PrenormDino)
         params: dict[str, Any] = spec.get("params") or {}
         self.shots = int(params.get("shots", DEFAULT_SHOTS))
         self.max_points = int(params.get("max_points", _gfsam.MAX_POINTS))
@@ -154,26 +155,8 @@ class Family:
         self.inputs: dict[str, Any] = spec.get("inputs") or {}
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
-        self.sam_cache = Path(str(self.inputs["sam_cache"])) if self.inputs.get("sam_cache") else None
-        components: dict[str, Any] = spec.get("component") or {}
-        fake = bool((spec.get("test") or {}).get("fake"))
-        sam_spec = {**spec, "component": components.get("sam") or {}}
-        self.sam: _sam_adapters.FakeAdapter | _sam_adapters.Sam2Adapter = (
-            _sam_adapters.FakeAdapter(sam_spec) if fake else _sam_adapters.Sam2Adapter(sam_spec)
-        )
-        self.dino: _dino_patches.FakeDino | PrenormDino = (
-            _dino_patches.FakeDino(spec) if fake else PrenormDino(spec)
-        )
         self.paths: dict[str, str] = {}
         self.tokens: dict[str, np.ndarray] = {}
-        self.loaded = False
-
-    def load(self) -> None:
-        """Build both networks once."""
-        if not self.loaded:
-            self.sam.load()
-            self.dino.load()
-            self.loaded = True
 
     def open_rgb(self, item: dict[str, Any], session: Any, warn: bool = True) -> np.ndarray | None:
         """Decode one image, with a ``bad_image`` warning when it cannot be read.
@@ -251,32 +234,6 @@ class Family:
             return mask.astype(np.float32)
         result: np.ndarray = _gfsam.shares(mask, side)
         return result
-
-    def embedding(self, image_id: str, rgb: np.ndarray, keep: bool) -> dict[str, np.ndarray]:
-        """Give the SAM embedding of an image, from the SAM cache when it is there.
-
-        Args:
-            image_id: the image.
-            rgb: uint8 ``(H, W, 3)``.
-            keep: write it to the SAM cache (a support image, scored again on the next learning).
-
-        Returns:
-            The embedding arrays.
-        """
-        target = None if self.sam_cache is None else self.sam_cache / f"{image_id}.f16.npz"
-        if target is not None and target.is_file():
-            try:
-                stored: tuple[dict[str, np.ndarray], tuple[int, int]] = _sam_adapters.read_embedding(target)
-                if stored[1] == (int(rgb.shape[0]), int(rgb.shape[1])):
-                    return stored[0]
-            except (OSError, ValueError):
-                pass
-        arrays: dict[str, np.ndarray] = self.sam.encode(rgb)
-        if keep and target is not None:
-            _sam_adapters.write_embedding(
-                target, arrays, (int(rgb.shape[0]), int(rgb.shape[1])), _sam_adapters.HALF
-            )
-        return arrays
 
     def decode(self, found: dict[str, np.ndarray], hw: tuple[int, int], prompts: np.ndarray) -> np.ndarray:
         """Decode prompts of positive relative points into one mask each, on the working grid.
