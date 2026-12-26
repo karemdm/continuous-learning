@@ -31,9 +31,6 @@ export const DUPLICATE_SHIFT = 0.02;
 /** The room a chip needs above its shape (16 px of tag on the 3 px outline of a selected shape); with less, it sits inside. */
 export const CHIP_ROOM = 19;
 
-/** The stacked strokes of an outline, in screen pixels: white halo, black line, class colour (each centred). */
-const OUTLINE = { white: 5, black: 4, line: 2 };
-
 /** The fill added to a hovered or a selected mask (`--mask-hover-boost`, `--mask-select-boost`), and the opacity of
  * a dimmed one (`--overlay-dim`). */
 export const HOVER_BOOST = 0.15;

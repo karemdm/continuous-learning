@@ -116,6 +116,7 @@ function syncSidebar() {
 
 /**
  * Close the peek (after a navigation, Esc or a click on the scrim).
+ * @returns {boolean} true when the peek was open.
  */
 function closeOverlays() {
   const was = peek;

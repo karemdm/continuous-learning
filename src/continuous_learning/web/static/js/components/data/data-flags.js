@@ -15,7 +15,7 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { isObjectType, typePath } from "../../shell/types.js";
 import { createFlagRow, noteInput } from "../flag-row.js";
-import { FLAG_NOTE_MAX, NO_MARKS, applyFlagChange, marksChosen, paintTileFlag, readMarks, sendFlag } from "../image-flags.js";
+import { FLAG_NOTE_MAX, NO_MARKS, applyFlagChange, paintTileFlag, readMarks, sendFlag } from "../image-flags.js";
 import { paintTileTags } from "../image-tags.js";
 import { readSelection } from "../selected-images.js";
 import { gridScope } from "./data-state.js";

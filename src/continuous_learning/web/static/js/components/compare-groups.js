@@ -15,7 +15,6 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { rangeText } from "../shell/measure.js";
 import { cutsText, groupName, groupingsOf, groupsErrorText, noteKey, offerTagWhenTagged, shortLine } from "./evaluate-groups.js";
-import { reserveLink } from "./reserve-link.js";
 
 /** The name of each metric. */
 const METRICS = { macro_f1: "ui.evaluate.macro", map50: "ui.evaluate.box.map", mask_map50: "ui.evaluate.mask.map", auroc: "ui.models.compare.auroc" };
