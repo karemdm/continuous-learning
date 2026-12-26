@@ -3035,7 +3035,7 @@
   "ui.data.report.sum.kept_boxes.other": "{count} mantiveram as caixas",
   "ui.data.report.sum.kept_classes.one": "{count} manteve a classe",
   "ui.data.report.sum.kept_classes.other": "{count} mantiveram a classe",
-  "ui.export.card.sum.done": "Exportação ({format}): {parts}.",
+  "ui.export.card.sum.done": "Exportação: {format}. {parts}.",
   "ui.export.card.sum.images.one": "{count} imagem",
   "ui.export.card.sum.images.other": "{count} imagens",
   "ui.export.card.sum.boxes.one": "{count} caixa",
