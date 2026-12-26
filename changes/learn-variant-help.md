@@ -1,0 +1,1 @@
+- `learn --help` says `--variant` defaults to the variant the family names for the device, not its smallest.
