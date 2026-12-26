@@ -615,3 +615,43 @@ def example_kit(tmp_path):
     yield ExampleKit(tmp_path, f"http://127.0.0.1:{server.server_address[1]}")
     server.shutdown()
     server.server_close()
+
+
+def look_then_meet(meet, find, *args):
+    """Look for a twin, then wait for the other call to look too (it cannot while a lock keeps it out)."""
+    found = find(*args)
+    try:
+        meet.wait()
+    except threading.BrokenBarrierError:
+        pass
+    return found
+
+
+def call_into(answers, call):
+    answers.append(call())
+
+
+def two_calls_at_once(monkeypatch, scheduler, call):
+    """Run a call from two threads whose twin checks meet before either submits.
+
+    Without one lock around the check and the submit, both calls see no twin and queue a job each.
+
+    Returns:
+        The answers of the two calls (fewer when a call raised).
+    """
+    meet = threading.Barrier(2, timeout=1)
+    monkeypatch.setattr(scheduler, "find_active", partial(look_then_meet, meet, scheduler.find_active))
+    answers = []
+    threads = [threading.Thread(target=call_into, args=(answers, call)) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+    monkeypatch.delattr(scheduler, "find_active")
+    return answers
+
+
+@pytest.fixture
+def at_once(monkeypatch):
+    """Call ``at_once(scheduler, call)`` to run ``call`` twice at the same moment (``two_calls_at_once``)."""
+    return partial(two_calls_at_once, monkeypatch)
