@@ -399,6 +399,24 @@ def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_w
 
 
 @needs_node
+def test_cancel_of_a_training_started_elsewhere_ends_with_its_toast():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        routes["/api/jobs/j1/cancel"] = [200, { id: "j1", state: "running", cancel_requested: true }];
+        routes["/api/jobs/j1"] = [200, { id: "j1", state: "cancelled", started: true }];
+        const runs = [{ job: "j1", kind: "finetune", family: "cls-ft", variant: "s", state: "running", params: { epochs: 10 }, history: [] }];
+        const { working } = await panelOf({ runs });
+        working.querySelector("button").click();
+        await settle();
+        return [requests.some(([method, path]) => method === "POST" && path.endsWith("/api/jobs/j1/cancel")), toastTexts()];
+        """,
+    )
+    assert shown == [True, ["ui.models.train.cancelled"]]
+
+
+@needs_node
 def test_the_learn_button_comes_first_and_the_chooser_opens_from_choose_another_network():
     shown = dom_run(
         MODULE,
