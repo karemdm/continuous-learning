@@ -16,7 +16,7 @@ def test_the_name_and_description_rules_are_the_servers_rules():
     assert longest is None
     assert too_long == {"code": "name_too_long", "params": {"length": 81, "max": 80}}
     assert description_ok is None
-    assert description_long == {"code": "name_too_long", "params": {"length": 501, "max": 500}}
+    assert description_long == {"code": "text_too_long", "params": {"length": 501, "max": 500}}
     assert blank is True and typed is False
 
 

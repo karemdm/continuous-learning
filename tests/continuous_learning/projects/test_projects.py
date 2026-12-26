@@ -10,9 +10,9 @@ from continuous_learning.core.errors_projects import (
     DamagedFile,
     NameEmpty,
     NameTaken,
-    NameTooLong,
     ProjectBusy,
     ProjectNotFound,
+    TextTooLong,
     TypeExists,
     TypeUnknown,
     WriteFailed,
@@ -444,7 +444,7 @@ def test_instruct_keeps_the_labeling_instructions_and_an_empty_text_clears_them(
         "Box every open flower.\nSkip buds."
     )
     assert projects.get(created.id).instructions == "Box every open flower.\nSkip buds."
-    with pytest.raises(NameTooLong):
+    with pytest.raises(TextTooLong):
         projects.instruct(created.id, "x" * (INSTRUCTIONS_MAX + 1))
     assert projects.instruct(created.id, "").instructions == ""
 

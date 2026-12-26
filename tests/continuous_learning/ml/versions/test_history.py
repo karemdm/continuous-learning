@@ -2,7 +2,7 @@
 
 import pytest
 
-from continuous_learning.core.errors_projects import NameTooLong
+from continuous_learning.core.errors_projects import TextTooLong
 from continuous_learning.ml.versions import history
 from continuous_learning.ml.versions.history import (
     AUTO_LEARN_ON,
@@ -49,7 +49,7 @@ def test_a_note_is_kept_trimmed_replaced_and_removed(tmp_path):
     write_note(tmp_path, 3, "")
     drop_note(tmp_path, 4)
     assert read_notes(tmp_path) == {}
-    with pytest.raises(NameTooLong):
+    with pytest.raises(TextTooLong):
         write_note(tmp_path, 3, "x" * 301)
 
 
