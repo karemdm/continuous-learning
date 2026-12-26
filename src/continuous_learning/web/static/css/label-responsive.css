@@ -54,10 +54,11 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
 }
 
 /* 900 to 1099 (1024 x 768, a tablet sideways): the columns of a wide window, narrower (the splitter is off), so the
-   classes and the list of images stay beside the image, in the window */
+   classes and the list of images stay beside the image, in the window; the panel is wide enough for its four tabs
+   (Classes, Boxes and Notes with their counts, Info) on one row */
 @media (min-width: 900px) and (max-width: 1099px) {
-  .label-layout { grid-template-columns: minmax(0, 1fr) 15rem; }
-  .label-layout[data-queue="open"] { grid-template-columns: 10rem minmax(0, 1fr) 15rem; }
+  .label-layout { grid-template-columns: minmax(0, 1fr) 17.5rem; }
+  .label-layout[data-queue="open"] { grid-template-columns: 10rem minmax(0, 1fr) 17.5rem; }
 }
 
 .label-head-more { display: none; }  /* the ⋯ of the header exists on a phone only */
