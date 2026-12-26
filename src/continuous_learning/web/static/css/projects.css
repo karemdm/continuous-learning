@@ -398,6 +398,7 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 .table .col-actions .btn + .btn, .table .col-actions .btn + .menu { margin-inline-start: var(--space-1); }
 .table .col-actions .menu { display: inline-block; vertical-align: middle; }
 .task-actions { display: inline-flex; align-items: center; gap: var(--space-1); }
+.tasks-table .col-actions { text-align: start; }  /* "Show images" keeps its place on a row without "Label" */
 .task-actions .menu > .btn { border-color: transparent; background: transparent; }
 .class-summary-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); }
 .class-summary-list li { display: flex; align-items: center; gap: var(--space-2); min-block-size: 36px; padding-inline: var(--space-3); font-size: var(--text-base); }
@@ -487,18 +488,19 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 /* ---------- Overview: the card "Labels" (a person's labels and the model suggestions, never added together) ---------- */
 
 .labels-card { max-inline-size: 40rem; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
-.labels-list { display: grid; gap: var(--space-1_5); margin: 0 0 var(--space-2); }
-.labels-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 5rem auto; align-items: center; column-gap: var(--space-2); }
+/* one grid for every row (subgrid): the counts and the links of all the rows line up */
+.labels-list { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: var(--space-1_5) var(--space-2); margin: 0 0 var(--space-2); }
+.labels-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 .labels-row dd, .labels-sub dd { margin: 0; }
 .labels-name { display: contents; font-weight: var(--weight-medium); }
 .labels-marker { display: inline-flex; align-items: center; justify-content: center; }
 .labels-count { justify-self: end; text-align: end; font-variant-numeric: tabular-nums; font-weight: var(--weight-strong); }
-.labels-link { display: flex; flex-wrap: wrap; justify-content: end; justify-self: end; gap: 0 var(--space-3); padding-inline-start: var(--space-2); }  /* a row may hold two links (Not checked yet: Show, Check labels) */
-.labels-sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); padding-inline-start: calc(24px + var(--space-2)); color: var(--text-2); font-size: var(--text-sm); }
+.labels-link { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); padding-inline-start: var(--space-2); }  /* a row may hold two links (Not checked yet: Show, Check labels) */
+.labels-sub { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); padding-inline-start: calc(24px + var(--space-2)); color: var(--text-2); font-size: var(--text-sm); }
 .labels-sub dt { margin: 0; }
 @media (max-width: 480px) {
-  .labels-row { grid-template-columns: 24px minmax(0, 1fr) auto; }
-  .labels-link { grid-column: 2 / -1; justify-content: start; justify-self: start; padding-inline-start: 0; }
+  .labels-list { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .labels-link { grid-column: 2 / -1; padding-inline-start: 0; }
 }
 @media (pointer: coarse), (max-width: 767px) {
   .labels-link .btn-link { min-block-size: var(--hit-min); }  /* the links stack in the card: each row holds its whole 44 px */
