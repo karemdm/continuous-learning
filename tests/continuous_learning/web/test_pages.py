@@ -491,4 +491,5 @@ def test_the_first_screen_says_loading_in_the_language_of_the_request_until_the_
     for language, word in (("en", "Loading…"), ("pt-BR", "Carregando…")):
         page = client.get("/", headers={"Accept-Language": language}).text
         view = page[page.index('<div id="view">') : page.index('<template id="view-projects">')]
-        assert 'class="muted boot-loading"' in view and word in view
+        assert 'class="models-skeleton boot-loading"' in view and word in view
+        assert 'class="skeleton skeleton-block"' in view
