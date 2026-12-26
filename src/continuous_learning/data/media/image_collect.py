@@ -1,6 +1,5 @@
 """Looking for the images of a folder or an upload: names, hashes and the files that are candidates."""
 
-import hashlib
 import os
 import re
 from collections.abc import Iterable, Sequence
@@ -8,10 +7,10 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
+from continuous_learning.core.storage import file_sha256
 from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.projects.image_records import (
     BATCH,
-    CHUNK,
     EXTENSIONS,
     ID_LENGTH,
     IGNORED_KEPT,
@@ -56,11 +55,7 @@ def hash_file(path: Path) -> str:
     Raises:
         OSError: if the file cannot be read.
     """
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(CHUNK):
-            digest.update(chunk)
-    return digest.hexdigest()[:ID_LENGTH]
+    return file_sha256(path)[:ID_LENGTH]
 
 
 def clean_upload_name(name: str) -> str:

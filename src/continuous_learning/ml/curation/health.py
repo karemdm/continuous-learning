@@ -20,7 +20,6 @@ filters of ``find_issues`` take thresholds that the person moves, with a conserv
 is ever excluded by itself.
 """
 
-import hashlib
 import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -33,12 +32,11 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.data.media.display import flatten, to_eight_bits
+from continuous_learning.data.media.image_collect import hash_file
 
 FORMAT_VERSION = 1
 HEALTH_FILE = Path("curation") / "health.json"
 SIDE = 512
-ID_LENGTH = 16
-CHUNK = 1 << 20
 MEASURE_VERSION = 2  # 2: a wide or transparent picture is measured as it is shown
 MEASURES: StampCache[str, Mapping[str, JsonObject]] = StampCache()  # the files read, while unchanged
 
@@ -101,11 +99,7 @@ def file_matches_id(path: Path, image_id: str) -> bool:
     Returns:
         True when the hash agrees.
     """
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while block := handle.read(CHUNK):
-            digest.update(block)
-    return digest.hexdigest()[:ID_LENGTH] == image_id
+    return hash_file(path) == image_id
 
 
 def measure_image(path: Path, image_id: str) -> JsonObject:

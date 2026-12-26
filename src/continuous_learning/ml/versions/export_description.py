@@ -9,18 +9,16 @@ that reads the image in tiles). ``stamped`` adds what ties the file to the app a
 and the size of ``model.onnx`` and the version of the app (the card carries the version and its data).
 """
 
-import hashlib
 from pathlib import Path
 
 from continuous_learning import __version__
-from continuous_learning.core.storage import JsonObject
+from continuous_learning.core.storage import JsonObject, file_sha256
 from continuous_learning.ml.detection.choice import DetectChoice
 from continuous_learning.ml.embeddings.embed import Extractor
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.segmentation.mask_predictions import DEFAULT_REGION_THRESHOLD
 
 FORMAT_VERSION = 2  # 2: one ``outputs`` list for every kind (1 had ``output`` for some kinds)
-HASH_CHUNK = 1 << 20
 STRETCH = (
     "each plane stretched to the original image, bilinear with pixel centres aligned (align_corners false) "
     "and the edges clamped"
@@ -333,22 +331,6 @@ def finetuned_region_description(
         },
         "card": card,
     }
-
-
-def file_sha256(path: Path) -> str:
-    """Hash a file in chunks.
-
-    Args:
-        path: the file.
-
-    Returns:
-        The SHA-256 of its bytes, in hexadecimal.
-    """
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(HASH_CHUNK), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def stamped(description: JsonObject, model_file: Path) -> JsonObject:

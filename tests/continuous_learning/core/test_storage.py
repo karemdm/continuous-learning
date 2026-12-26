@@ -1,4 +1,5 @@
 import errno
+import hashlib
 import json
 import os
 import threading
@@ -383,3 +384,10 @@ def test_read_types_gives_the_types_object_and_refuses_another_value(tmp_path):
     storage.write_json(path, {"format_version": 1, "types": [3]})
     with pytest.raises(DamagedFile):
         storage.read_types(path, 1)
+
+
+def test_the_hash_of_a_file_bigger_than_a_chunk_is_the_hash_of_its_bytes(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "HASH_CHUNK", 4)
+    path = tmp_path / "f.bin"
+    path.write_bytes(b"0123456789")
+    assert storage.file_sha256(path) == hashlib.sha256(b"0123456789").hexdigest()

@@ -9,34 +9,13 @@ changes its modification time, so it is hashed again. ``verify`` ignores the rec
 The record is a hint: losing it (a cleared cache, two jobs writing at once) only means one more hash.
 """
 
-import hashlib
 import json
 import os
 from pathlib import Path
 
-from continuous_learning.core.storage import JsonObject, replace_file
+from continuous_learning.core.storage import JsonObject, file_sha256, replace_file
 
 VERIFIED_FILE = Path("cache") / "weights-verified.json"
-HASH_CHUNK = 4 * 1024 * 1024
-
-
-def file_sha256(path: Path) -> str:
-    """Hash a file.
-
-    Args:
-        path: the file.
-
-    Returns:
-        Its SHA-256 in hex.
-
-    Raises:
-        OSError: if it cannot be read.
-    """
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(HASH_CHUNK):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def read_records(workspace_root: Path) -> JsonObject:

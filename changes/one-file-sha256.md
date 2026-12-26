@@ -1,0 +1,1 @@
+- Internal: one helper computes the SHA-256 of a file for the weights check, the version export, the image ids and the curation health.

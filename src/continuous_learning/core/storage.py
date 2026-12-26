@@ -12,6 +12,7 @@ place and keeps the damaged file aside as ``<name>.damaged``.
 """
 
 import errno
+import hashlib
 import json
 import logging
 import os
@@ -39,6 +40,7 @@ READ_DELAY = (
     0.01  # seconds before the first retry of a read refused with a PermissionError; doubles on each one
 )
 BACKUP_SUFFIX = ".bak"
+HASH_CHUNK = 1 << 20  # bytes hashed at a time, so a big file is never loaded whole
 DAMAGED_SUFFIX = ".damaged"
 
 LOGGER = logging.getLogger(__name__)
@@ -137,6 +139,25 @@ def write_bytes(path: Path, content: bytes | Callable[[BinaryIO], object]) -> No
     except BaseException:
         temp.unlink(missing_ok=True)
         raise
+
+
+def file_sha256(path: Path) -> str:
+    """Hash a file in chunks.
+
+    Args:
+        path: the file.
+
+    Returns:
+        The SHA-256 of its bytes, in hexadecimal.
+
+    Raises:
+        OSError: if it cannot be read.
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(HASH_CHUNK):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def write_json(path: Path, data: JsonObject, *, backup: bool = False) -> None:
