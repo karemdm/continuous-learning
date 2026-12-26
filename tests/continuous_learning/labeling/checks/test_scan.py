@@ -2,10 +2,12 @@ import numpy as np
 
 from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.checks import scan
 from continuous_learning.labeling.checks.issues import DUPLICATE, ISLANDS, TINY, Limits
-from continuous_learning.labeling.checks.scan import image_issues, project_issues, read_mask
+from continuous_learning.labeling.checks.scan import image_issues, project_issues, read_parts
 from continuous_learning.labeling.classes import store as store_module
 from continuous_learning.labeling.shapes.mask_files import relative_path, write_mask
+from continuous_learning.labeling.shapes.mask_parts import part_sizes
 from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_name
 from continuous_learning.projects.image_records import ImageRecord
 
@@ -25,7 +27,8 @@ def test_every_kind_of_object_is_checked_and_a_mask_that_cannot_be_read_is_skipp
         {"id": "o3", "kind": "mask", "class": "c001", "png": "a"},
         {"id": "o4", "kind": "mask", "class": "c001", "png": "missing"},
     ]
-    found = image_issues(objects, 20, 20, LIMITS, lambda item: tiny_mask if item["id"] == "o3" else None)
+    parts = tuple(part_sizes(tiny_mask))
+    found = image_issues(objects, 20, 20, LIMITS, lambda item: parts if item["id"] == "o3" else None)
     assert [(item.object_id, item.kind) for item in found] == [
         ("o1", TINY),
         ("o2", "self_intersection"),
@@ -33,19 +36,35 @@ def test_every_kind_of_object_is_checked_and_a_mask_that_cannot_be_read_is_skipp
     ]
 
 
-def test_a_mask_is_read_from_its_file_and_anything_else_is_none(tmp_path):
+def test_the_parts_of_a_mask_are_read_from_its_file_and_anything_else_is_none(tmp_path):
     pixels = np.zeros((6, 8), dtype=bool)
     pixels[1:3, 2:5] = True
+    pixels[5, 7] = True
     name = mask_name("o1", pixels)
     write_mask(tmp_path, "img", name, encode_png(pixels))
     stored = relative_path("img", name)
-    assert np.array_equal(read_mask(tmp_path, "img", 8, 6, {"png": stored}), pixels)
-    assert read_mask(tmp_path, "img", 9, 6, {"png": stored}) is None  # not the size of the image
-    assert read_mask(tmp_path, "img", 8, 6, {"png": relative_path("img", "gone.png")}) is None
-    assert read_mask(tmp_path, "img", 8, 6, {"png": "../x.png"}) is None
-    assert read_mask(tmp_path, "img", 8, 6, {}) is None
+    assert read_parts(tmp_path, "img", 8, 6, {"png": stored}) == (6, 1)
+    assert read_parts(tmp_path, "img", 9, 6, {"png": stored}) is None  # not the size of the image
+    assert read_parts(tmp_path, "img", 8, 6, {"png": relative_path("img", "gone.png")}) is None
+    assert read_parts(tmp_path, "img", 8, 6, {"png": "../x.png"}) is None
+    assert read_parts(tmp_path, "img", 8, 6, {}) is None
     (tmp_path / "masks" / "img" / "bad.png").write_bytes(b"not a png")
-    assert read_mask(tmp_path, "img", 8, 6, {"png": relative_path("img", "bad.png")}) is None
+    assert read_parts(tmp_path, "img", 8, 6, {"png": relative_path("img", "bad.png")}) is None
+
+
+def test_a_mask_file_is_split_once_until_it_changes(tmp_path, monkeypatch):
+    pixels = np.zeros((6, 8), dtype=bool)
+    pixels[1:3, 2:5] = True
+    write_mask(tmp_path, "img", "o1.png", encode_png(pixels))
+    item = {"png": relative_path("img", "o1.png")}
+    split = []
+    monkeypatch.setattr(scan, "part_sizes", lambda mask: split.append(1) or part_sizes(mask))
+    scan._file_parts.cache_clear()
+    first = [read_parts(tmp_path, "img", 8, 6, item) for _ in range(3)]
+    pixels[5, 0:8] = True  # another file in the same place (a damaged file written again) is split again
+    (tmp_path / "masks" / "img" / "o1.png").write_bytes(encode_png(pixels))
+    assert first == [(6,)] * 3 and read_parts(tmp_path, "img", 8, 6, item) == (8, 6)
+    assert len(split) == 2
 
 
 def test_a_mask_in_many_bits_is_found_through_the_scan():
@@ -53,7 +72,8 @@ def test_a_mask_in_many_bits_is_found_through_the_scan():
     pixels[5:30, 5:40] = True
     for number in range(6):
         pixels[40, 2 + 3 * number] = True
-    found = image_issues([{"id": "o1", "kind": "mask"}], 80, 60, LIMITS, lambda item: pixels)
+    parts = tuple(part_sizes(pixels))
+    found = image_issues([{"id": "o1", "kind": "mask"}], 80, 60, LIMITS, lambda item: parts)
     assert [item.kind for item in found] == [ISLANDS]
 
 

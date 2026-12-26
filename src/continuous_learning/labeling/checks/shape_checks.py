@@ -1,7 +1,8 @@
 """Geometry checks of polygons and masks: tiny, a polygon that crosses itself, a mask in many bits.
 
 A polygon is the stored object of kind ``polygon`` (vertices relative to the image, ``holes`` optional); a
-mask is read as its pixels (``labeling/shapes/mask_files.py`` keeps the PNG). Each check is a pure function.
+mask is read as its pixels, or as the sizes of its connected parts (``labeling/shapes/mask_files.py`` keeps
+the PNG). Each check is a pure function.
 """
 
 from collections.abc import Sequence
@@ -93,12 +94,25 @@ def mask_issues(object_id: str, pixels: Mask, limits: Limits) -> list[Issue]:
         limits: the thresholds.
 
     Returns:
+        The issues (``parts_issues``).
+    """
+    return parts_issues(object_id, part_sizes(pixels), int(pixels.size), limits)
+
+
+def parts_issues(object_id: str, sizes: Sequence[int], total: int, limits: Limits) -> list[Issue]:
+    """Run the mask checks (tiny, many tiny islands) on the connected parts of one mask.
+
+    Args:
+        object_id: the id of the mask.
+        sizes: the pixels of each connected part, the largest first (``mask_parts.part_sizes``).
+        total: the pixels of the image.
+        limits: the thresholds.
+
+    Returns:
         The issues. ``islands`` carries ``tiny`` (parts under ``island_pixels``, the largest part never
         counts), ``parts`` and ``tiny_pixels``.
     """
-    total = max(int(pixels.size), 1)
-    sizes = part_sizes(pixels)
-    share = sum(sizes) / total
+    share = sum(sizes) / max(total, 1)
     found: list[Issue] = []
     if share < limits.min_area:
         values = {"area": round(share, DIGITS), "min_area": limits.min_area, "pixels": sum(sizes)}
