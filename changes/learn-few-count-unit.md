@@ -1,0 +1,1 @@
+- The learn line of Label and the family card of Models say how many classes already have enough examples, instead of a bare number.
