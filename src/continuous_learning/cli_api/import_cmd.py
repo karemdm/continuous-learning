@@ -14,6 +14,7 @@ from continuous_learning.cli_api.runner import (
 )
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.errors_data import FolderHasNoImage
+from continuous_learning.labeling.classes.constants import IMAGE_CLASS_TYPES
 
 KINDS = {
     "images": "/images/import-folder",
@@ -28,6 +29,7 @@ FOLDER_FORMATS = ("yolo", "masks")  # formats whose class names come from a file
 NO_NAMES = "No classes.txt or data.yaml was found: the classes are named by their number."
 DELIMITERS = {",": ",", ";": ";", "tab": "\t"}  # what --delimiter says, and what the route reads
 SHAPE_TYPE = "segmentation"  # the route of shapes needs the type: the one segmentation type there is
+CLASS_KINDS = ("labeled", "csv")  # the kinds that choose a type with --type: boxes and shapes have one each
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -88,11 +90,12 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 default=None,
                 help="what the labels are for (default: teach_some: a few per class teach, the rest measure)",
             )
+        if kind in CLASS_KINDS:
             sub.add_argument(
                 "--type",
+                choices=sorted(IMAGE_CLASS_TYPES),
                 default=None,
-                help="annotation type (default: classification; detection for boxes,"
-                " segmentation for shapes)",
+                help="annotation type the classes go to (default: classification)",
             )
 
 
@@ -110,6 +113,7 @@ def add_csv_options(sub: argparse.ArgumentParser) -> None:
         "--delimiter",
         choices=tuple(DELIMITERS),
         default=None,
+        metavar='{",",";",tab}',
         help="the separator of the columns (default: detected)",
     )
     sub.add_argument(

@@ -171,3 +171,14 @@ def test_import_a_csv_with_its_columns(capsys, dataset, tmp_path):
     args = ["import", "csv", "--project", project, str(csv), "--file-column", "path"]
     assert main([*args, "--class-column", "kind", "--delimiter", ";", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["state"] == "done"
+
+
+def test_only_the_kinds_of_classes_choose_a_type(tmp_path):
+    parser = build_parser()
+    parsed = parser.parse_args(["import", "labeled", "--project", "p1", "--type", "anomaly", str(tmp_path)])
+    assert body_of(parsed)["type"] == "anomaly"
+    for kind in ("boxes", "shapes"):  # one type each: detection, segmentation
+        with pytest.raises(SystemExit):
+            parser.parse_args(["import", kind, "--project", "p1", "--format", "coco", "--type", "x", "f"])
+    with pytest.raises(SystemExit):
+        parser.parse_args(["import", "csv", "--project", "p1", "--type", "detection", str(tmp_path)])
