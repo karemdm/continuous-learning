@@ -72,6 +72,29 @@ def test_a_change_of_screen_closes_the_viewer_and_stops_listening():
 
 
 @needs_node
+def test_closing_the_viewer_stops_watching_the_size_of_the_picture_and_of_its_marks():
+    seen = dom_run(
+        MODULE,
+        """
+        const watchers = [];
+        globalThis.ResizeObserver = class {
+          constructor() { this.watched = 0; watchers.push(this); }
+          observe() { this.watched += 1; }
+          disconnect() { this.watched = 0; }
+        };
+        globalThis.Image = class { decode() { return new Promise(() => {}); } };
+        const image = { id: "i0", name: "img0.jpg", width: 640, height: 480 };
+        const marks = { element: document.createElement("div"), control: null, show() {} };
+        mod.openLightbox({ index: 0, imageAt: () => image, total: () => 1, loadMore: async () => {}, onClose() {}, marks });
+        const open = watchers.map((watcher) => watcher.watched);
+        [...document.querySelectorAll("dialog button")].find((button) => button.textContent === "ui.close").click();
+        return { open, closed: watchers.map((watcher) => watcher.watched) };
+        """,
+    )
+    assert seen == {"open": [1, 1], "closed": [0, 0]}
+
+
+@needs_node
 def test_the_picture_takes_its_final_size_before_the_original_loads_and_a_small_one_is_enlarged_only_so_far():
     seen = dom_run(
         MODULE,

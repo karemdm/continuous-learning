@@ -69,8 +69,7 @@ def test_the_data_page_and_the_viewer_draw_the_shapes_of_a_segmentation_project(
     assert "marks: createLabelOverlay({ projectId: project.id, type: project.type," in library
     lightbox = read_static("js", "components", "lightbox.js")
     assert (
-        "marks?.show(image);" in lightbox
-        and "new ResizeObserver(() => fitMarks(marks, picture)).observe(picture)" in lightbox
+        "marks?.show(image);" in lightbox and "new ResizeObserver(() => fitMarks(marks, picture))" in lightbox
     )
     overlay = read_static("js", "components", "label", "label-overlay.js")
     assert "`${path}/masks/${encodeURIComponent(shape.id)}.png`" in overlay
