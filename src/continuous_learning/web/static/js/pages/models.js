@@ -19,7 +19,7 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
-import { findActiveJob } from "../shell/poll.js";
+import { findActiveJob, projectJobs } from "../shell/poll.js";
 import { MODELS_TABS, modelsHref, parseHash, readQuery } from "../shell/routes.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { chosenType, loadTypes, typePath } from "../shell/types.js";
@@ -139,6 +139,47 @@ async function reloadModels(m) {
 }
 
 /**
+ * Name the newest job of the type and its state, so a change of the queue is seen in one comparison.
+ * @param {Array<Object>} jobs - the jobs of the project, newest first.
+ * @param {string} type - the annotation type shown.
+ * @returns {{mark: string, job: Object|null}} the mark (`"j0012:running"`, "" for none) and the job.
+ */
+export function newestOfType(jobs, type) {
+  const job = jobs.find((item) => item.params?.type === type) ?? null;
+  return { mark: job ? `${job.id}:${job.state}` : "", job };
+}
+
+/**
+ * Read the queue again when the Activity button read it: a job of the type made elsewhere (the terminal, the API,
+ * another tab) that started or ended changes the page as one started here would. A training that starts gets its
+ * card; a job that ended reads the runs and the versions again.
+ * @param {Object} m - the state of the page (`mark`: the newest job of the type last seen, undefined before the first read).
+ * @param {Object} project - the project (`id`, `type`).
+ * @returns {Promise<void>} settles when the page followed the change.
+ */
+async function followQueue(m, project) {
+  let found;
+  try {
+    found = newestOfType(await projectJobs(project.id), project.type);
+  } catch (error) {
+    return;  // the next reading of the queue tries again
+  }
+  const seen = m.mark;
+  m.mark = found.mark;
+  if (seen === undefined || seen === found.mark) {
+    return;
+  }
+  if (found.job && ["queued", "running"].includes(found.job.state)) {
+    await m.feed.refresh();  // the feed polls while it runs
+    if (found.job.kind === TRAIN_JOB) {
+      m.train.adopt(found.job);
+    }
+    return;
+  }
+  await reloadModels(m);
+}
+
+/**
  * Open a version on the Versions tab.
  * @param {Object} m - the state of the page.
  * @param {number} number - the version.
@@ -170,7 +211,7 @@ function mountModels(root, project, data, signal, restart) {
   const { base } = data;
   const feed = createRunsFeed({ base, signal });
   const panels = { train: el("div"), runs: el("div"), versions: el("div") };
-  const m = { base, feed, info: data.info, current: data.current, tabs: null, train: null, runs: null, versions: null };
+  const m = { base, feed, info: data.info, current: data.current, tabs: null, train: null, runs: null, versions: null, mark: undefined };
   const ctx = {
     project, base, signal, feed, restart,
     families: data.families,
@@ -226,6 +267,8 @@ function mountModels(root, project, data, signal, restart) {
       train.adopt(job);
     }
   });
+  followQueue(m, project);  // the first reading only takes the mark
+  document.addEventListener("cl:queue", () => followQueue(m, project), { signal });
 }
 
 /**

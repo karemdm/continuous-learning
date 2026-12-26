@@ -238,3 +238,28 @@ def test_a_training_started_before_the_page_was_drawn_is_followed_again():
     return out;
     """)
     assert found == [True, False, False]  # only a running training of this type keeps Train disabled
+
+
+@needs_node
+def test_a_job_of_the_type_made_elsewhere_reads_the_versions_again_when_the_queue_is_read():
+    reads = run("""
+    const root = make();
+    const stop = mod.showModels(root, () => {});
+    await settle();
+    const versions = () => calls.filter((path) => path === BASE + "/models").length;
+    const counts = [versions()];
+    document.dispatchEvent(new CustomEvent("cl:queue"));  // the same queue: nothing to read
+    await settle();
+    counts.push(versions());
+    const job = (id, state, type) => ({ id, kind: "learn_and_suggest", state, params: { type } });
+    reply("/api/jobs?project=p1", { jobs: [job("j2", "done", "classification")] });
+    document.dispatchEvent(new CustomEvent("cl:queue"));
+    await settle();
+    counts.push(versions());
+    stop();
+    const jobs = [job("j3", "running", "detection"), job("j2", "done", "classification")];
+    const newest = mod.newestOfType(jobs, "classification");
+    return [counts, newest.mark];
+    """)
+    assert reads[0][1] == reads[0][0] and reads[0][2] == reads[0][0] + 1
+    assert reads[1] == "j2:done"  # a job of another type is not the one followed

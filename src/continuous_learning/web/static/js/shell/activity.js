@@ -442,6 +442,7 @@ async function refreshActivity(withEnded = Boolean(popover?.isOpen())) {
     return;
   }
   drawActivity();
+  document.dispatchEvent(new CustomEvent("cl:queue"));  // a screen that shows what jobs make reads it again (Models)
 }
 
 /**
