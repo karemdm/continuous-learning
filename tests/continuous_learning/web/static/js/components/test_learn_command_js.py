@@ -16,6 +16,7 @@ document.body.append(region);
 const setup = (disabled, why) => {
   const button = document.createElement("button");
   button.disabled = disabled;
+  button.title = "Learn from your examples";
   const reason = document.createElement("p");
   reason.textContent = why;
   const calls = [];
@@ -58,7 +59,7 @@ def test_the_command_says_why_the_button_is_off_instead_of_acting():
 
 
 @needs_node
-def test_an_off_button_without_a_reason_line_gives_the_general_help():
+def test_an_off_button_without_a_reason_line_gives_the_help_of_its_tooltip():
     shown = dom_run(
         MODULE,
         PAGE
@@ -68,7 +69,7 @@ def test_an_off_button_without_a_reason_line_gives_the_general_help():
         return toasts();
         """,
     )
-    assert shown == ["ui.learn.help"]
+    assert shown == ["Learn from your examples"]
 
 
 @needs_node

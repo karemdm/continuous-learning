@@ -96,6 +96,7 @@ export function createTrainPanel(ctx) {
   s.learn = createLearnPanel({
     projectId: s.project.id,
     type: s.project.type,
+    multiLabel: s.project.multi_label === true,
     signal: s.signal,
     onLearned: () => ctx.reload(),
     onStarted: () => rememberRun(s),

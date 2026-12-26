@@ -166,6 +166,7 @@ export function buildLearn(s) {
     jobs: s.jobs,
     projectId: project.id,
     type: project.type,
+    multiLabel: project.multi_label === true,
     signal: s.signal,
     toTrain: isObjectType(project.type),  // boxes, polygons and masks learn in Models > Train
     fold: true,  // one line "Model m7, 55 examples. Details": the second sentence is behind the disclosure

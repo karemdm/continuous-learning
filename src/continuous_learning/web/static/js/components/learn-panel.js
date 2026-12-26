@@ -83,14 +83,16 @@ function modelsQuery(type, options) {
  * @param {Function} [options.known] - gives the `GET .../models` the screen read last (Models reads it for its tabs):
  *   the first drawing and `refresh()` use it instead of reading it again; what the panel does itself (a learning that
  *   ended, Learn again on its own, Change version) still reads it. Not for a family chosen in the request (anomaly).
+ * @param {boolean} [options.multiLabel] - the project gives each image one, several or no class: the tooltip of the
+ *   button says so before the first version.
  * @param {Promise<Object[]>|null} [options.jobs] - the job list of the project the screen reads when it opens (Data):
  *   the panel finds the learning queued before it was drawn there instead of reading the list again.
  * @returns {{button: HTMLElement, card: HTMLElement, autoBar: HTMLElement|null, refresh: Function, busy: Function, latest: Function}} the
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null, jobs = null }) {
-  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known, jobs });
+export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null, jobs = null, multiLabel = false }) {
+  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known, jobs, multiLabel });
   buildElements(s, primary, autoLearn);
   registerLearnCommand(s.button, s.reason, () => act(s), signal);
   paint(s);
@@ -175,6 +177,20 @@ function shownModel(s) {
 }
 
 /**
+ * Say what Learn does, for the tooltip of the button: learn again with the next number, or what the first learning
+ * suggests in this project (one class, one or several, or which images look abnormal).
+ * @param {Object} s - the state of the panel (`type`, `multiLabel`).
+ * @param {Object|null} newest - the newest model card.
+ * @returns {string} the sentence.
+ */
+function helpText(s, newest) {
+  if (newest) {
+    return t("ui.learn.help_again", { model: newest.number + 1 });
+  }
+  return t(s.type === ANOMALY ? "ui.learn.help_anomaly" : s.multiLabel ? "ui.learn.help_multi" : "ui.learn.help");
+}
+
+/**
  * Draw the button: its label, whether it is off, and the reason beside it.
  * @param {Object} s - the state of the panel.
  * @param {Object|undefined} state - the learn state of the type, when it is read.
@@ -189,7 +205,7 @@ function paintButton(s, state, newest) {
   const missing = state && !toTrain ? missingText(state) : "";
   const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? missing || t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
   // below the Normal images of the suggestions, the button says that it learns without suggesting
-  button.title = [why || missing || (newest ? t("ui.learn.help_again", { model: newest.number + 1 }) : t("ui.learn.help")), modelNote(s)].filter(Boolean).join(" ");
+  button.title = [why || missing || helpText(s, newest), modelNote(s)].filter(Boolean).join(" ");
   if (toTrain) {
     button.title = t(`${trainKey(s.type)}.help`);
   }
