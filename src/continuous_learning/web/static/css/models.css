@@ -331,8 +331,8 @@
 .eval-matrix .table-frame { max-inline-size: 100%; }
 .matrix { inline-size: auto; }
 .matrix th, .matrix td { white-space: nowrap; }
-.matrix-head { vertical-align: bottom; }
-.matrix-cell { --share: 0; text-align: end; font-variant-numeric: tabular-nums; min-inline-size: 3.5rem; }
+.table .matrix-head { vertical-align: bottom; text-align: end; }
+.table .matrix-cell { --share: 0; text-align: end; font-variant-numeric: tabular-nums; min-inline-size: 3.5rem; }
 .matrix-right { background: color-mix(in srgb, var(--brand) calc(var(--share) * 40%), transparent); }
 .matrix-wrong { background: color-mix(in srgb, var(--danger) calc(var(--share) * 40%), transparent); }
 .table tbody tr:hover > .matrix-right, .table tbody tr:hover > .matrix-wrong { background: color-mix(in srgb, var(--brand) 12%, var(--surface-2)); }
