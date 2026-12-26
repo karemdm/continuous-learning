@@ -1,1 +1,0 @@
-- Overview: the counts of the card Labels line up in one column, and a task's "Show images" keeps its place when the task has nothing left to label.

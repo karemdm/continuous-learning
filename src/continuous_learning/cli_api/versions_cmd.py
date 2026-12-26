@@ -4,7 +4,7 @@ import argparse
 import sys
 from typing import Any
 
-from continuous_learning.cli_api.jobs import METRIC_NAMES, job_text, measured_images, wait_for_job
+from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.runner import (
     add_device_option,
     add_no_wait_option,
@@ -125,15 +125,16 @@ def measure_text(measure: dict[str, Any] | None) -> str:
     measure = measure or {}
     if measure.get("status") != "measured":
         return "not measured"
-    images = measured_images(measure)
+    n = measure.get("n")
+    images = n.get("images", 0) if isinstance(n, dict) else n
     if "auroc" in measure:
         normal, abnormal = measure.get("normal"), measure.get("abnormal")
         return f"AUROC {estimate_text(measure['auroc'])}, n {normal} Normal, {abnormal} abnormal"
     if measure.get("multi_label") and "micro_f1" in measure:
         return f"micro-F1 {estimate_text(measure['micro_f1'])}, n {images}"
-    for key in ("macro_f1", "map50", "miou"):
+    for key, name in (("macro_f1", "macro-F1"), ("map50", "mAP50"), ("miou", "mIoU")):
         if measure.get(key):
-            return f"{METRIC_NAMES[key]} {estimate_text(measure[key])}, n {images}"
+            return f"{name} {estimate_text(measure[key])}, n {images}"
     return "not measured"
 
 

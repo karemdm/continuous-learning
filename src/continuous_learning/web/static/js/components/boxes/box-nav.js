@@ -26,8 +26,8 @@ import { DRAW_HINT, QUEUE_KEY } from "./box-state.js";
 const PRELOAD_AHEAD = 2;
 /** A phone screen, where the first pick of the brush says that a bigger screen is easier. */
 const PHONE = "(max-width: 767px)";
-/** The title of the empty state of each list (To label: when suggestions wait for review). */
-const EMPTY_TITLES = { to_label: "ui.boxes.empty.held.title", review: "ui.boxes.empty.title.review", labeled: "ui.boxes.empty.title.labeled", status: "ui.boxes.empty.title.status" };
+/** The title of the empty state of a list that is not To label. */
+const EMPTY_TITLES = { review: "ui.boxes.empty.title.review", labeled: "ui.boxes.empty.title.labeled", status: "ui.boxes.empty.title.status" };
 const IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"];  // toasts that belong to the image they were raised on
 
 /** The buttons of the bar under the image: a click on one gives the keys back to the image. */
@@ -260,9 +260,8 @@ export function showEmptyState(s, content) {
 }
 
 /**
- * Say why the list is empty, with the one button that helps: an empty To label points to the suggestions waiting
- * for review, then names the images kept to measure as the reason, and with nothing kept says that everything is
- * labelled.
+ * Say why the list is empty, with the one button that helps: images kept to measure are named as the reason, and
+ * an empty To label with nothing kept says that everything is labelled.
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function showListEmpty(s) {
@@ -278,8 +277,7 @@ export function showListEmpty(s) {
   const names = s.classIds.map((id) => s.byId.get(id)?.name).filter(Boolean);
   const held = s.counts?.held_back ?? 0;
   const link = { label: s.say("ui.boxes.empty.import_more"), href: sectionHref("data") };
-  // suggestions waiting for review come before the images kept to measure: they are the next step
-  if (names.length === 0 && s.filter.kind === "to_label" && (s.counts?.to_review ?? 0) === 0) {
+  if (names.length === 0 && s.filter.kind === "to_label") {
     if (!s.includeHeld && held > 0) {
       showEmptyState(s, {
         title: s.say("ui.boxes.empty.held.title"),

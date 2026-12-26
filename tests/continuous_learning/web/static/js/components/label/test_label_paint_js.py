@@ -18,7 +18,7 @@ const add = (id, tag = "div") => {
 };
 for (const id of ["label-save", "label-zoom", "label-current", "label-note", "label-empty-state",
   "label-empty-state-text", "label-empty", "label-empty-title", "label-empty-text"]) add(id);
-for (const id of ["label-fit", "label-zoom-in", "label-zoom-out", "label-clear", "label-undo", "label-redo",
+for (const id of ["label-fit", "label-zoom-out", "label-clear", "label-undo", "label-redo",
   "label-empty-link", "label-empty-state-action"]) add(id, "button");
 const classes = [{ id: "c1", name: "Snow", color: "#112233" }, { id: "c2", name: "Rock", color: "#445566" }];
 const s = {
@@ -117,26 +117,22 @@ return { state: box.dataset.state, text: box.querySelector("span:last-of-type") 
 
 
 @needs_node
-def test_paint_zoom_writes_the_zoom_and_disables_the_buttons_that_do_nothing():
+def test_paint_zoom_writes_the_zoom_and_disables_fit_and_zoom_out_at_fit():
     shown = dom_run(
         MODULE,
         SCREEN
         + """
-mod.paintZoom(s, 2.5, true);
+mod.paintZoom(s, 2.5);
 const zoomed = { text: byId("label-zoom").textContent, fit: byId("label-fit").disabled,
-  out: byId("label-zoom-out").disabled, in: byId("label-zoom-in").disabled };
-mod.paintZoom(s, 1, true);
-const fitted = { fit: byId("label-fit").disabled, out: byId("label-zoom-out").disabled,
-  in: byId("label-zoom-in").disabled };
-mod.paintZoom(s, 1, false);
-return { zoomed, fitted, empty: byId("label-zoom-in").disabled };
+  out: byId("label-zoom-out").disabled };
+mod.paintZoom(s, 1);
+return { zoomed, fitted: { fit: byId("label-fit").disabled, out: byId("label-zoom-out").disabled } };
 """,
     )
 
     assert re.fullmatch("2[.,]5×", shown["zoomed"]["text"])
-    assert shown["zoomed"] == {"text": shown["zoomed"]["text"], "fit": False, "out": False, "in": False}
-    assert shown["fitted"] == {"fit": True, "out": True, "in": False}
-    assert shown["empty"] is True
+    assert shown["zoomed"]["fit"] is False and shown["zoomed"]["out"] is False
+    assert shown["fitted"] == {"fit": True, "out": True}
 
 
 @needs_node

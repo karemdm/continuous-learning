@@ -143,12 +143,15 @@ def parse_workspace(value: str) -> Path:
         The absolute path.
 
     Raises:
-        InvalidWorkspace: if the text is empty or cannot be a path.
+        InvalidWorkspace: if the text is empty, cannot be a path or names a file.
     """
     text = value.strip()
     if not text or "\0" in text:
         raise InvalidWorkspace(value)
-    return Path(text).expanduser().absolute()
+    path = Path(text).expanduser().absolute()
+    if path.exists() and not path.is_dir():
+        raise InvalidWorkspace(value)
+    return path
 
 
 def parse_ml_python(value: str) -> Path | None:
