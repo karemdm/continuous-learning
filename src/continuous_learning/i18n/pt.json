@@ -4335,6 +4335,7 @@
   "ui.evaluate.groups.short_whole": "Dados insuficientes na medida inteira",
   "ui.evaluate.groups.whole_short": "A medida inteira não tem dados suficientes, então nenhum grupo recebe um número: só as contagens são mostradas.",
   "ui.evaluate.groups.one_class": "(recall: uma classe)",
+  "ui.evaluate.groups.one_class_all": "Cada grupo tem uma só classe, então o número é o recall dessa classe.",
   "ui.evaluate.groups.none_worse": "Nenhum grupo é muito pior que o resto.",
   "ui.evaluate.groups.overlap": "Uma imagem com várias tags conta em cada um dos seus grupos.",
   "ui.evaluate.groups.worse": "{metric} em {group} é {value}, contra {rest} no resto. Os intervalos não se sobrepõem, então o modelo é muito pior ali.",

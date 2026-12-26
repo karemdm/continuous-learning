@@ -150,6 +150,26 @@ export function groupValueText(value, valueOf) {
 }
 
 /**
+ * Tell whether every group with a number holds one class: the table then says once that each number is a recall, and
+ * its cells show the number alone.
+ * @param {Array<Object>} groups - the rows (`status`, `value_of`).
+ * @returns {boolean} true when at least one group has a number and every such group is of one class.
+ */
+export function oneClassEach(groups) {
+  const measured = groups.filter((row) => row.status === "measured");
+  return measured.length > 0 && measured.every((row) => row.value_of === "recall");
+}
+
+/**
+ * Say once that each number is the recall of the class of its group, when every group with a number is of one class.
+ * @param {Array<Object>} groups - the rows.
+ * @returns {HTMLElement|null} the line, or null when a group of several classes has a number.
+ */
+export function oneClassLine(groups) {
+  return oneClassEach(groups) ? el("p", { class: "muted", text: t("ui.evaluate.groups.one_class_all") }) : null;
+}
+
+/**
  * Draw the line of a table with no number: the whole measure below its floor, or every group below it.
  * @param {Array<Object>} groups - the rows.
  * @returns {HTMLElement} the line.
@@ -200,13 +220,14 @@ function groupNote(row, answer) {
  * @param {Object} row - a group.
  * @param {Object} answer - the groups answer (`by`, `metric`, `unit`, `floor`).
  * @param {boolean} noted - whether the table has a note column (a row of the table has a note).
+ * @param {boolean} each - every group with a number is of one class (said once, not in each cell).
  * @returns {HTMLElement} the row.
  */
-function groupRow(row, answer, noted) {
+function groupRow(row, answer, noted, each) {
   const value = row[answer.metric];
   const name = el("span", { class: "group-name", text: groupName(row.group, answer.by) });
   const below = groupNote(row, answer);
-  return el("tr", {}, el("th", { scope: "row" }, name, sideLine(row), below ? el("span", { class: "group-note-under" }, below) : null), answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) }), answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null, el("td", { class: "num group-value", text: groupValueText(value, row.value_of) }), noted ? el("td", { class: "group-note" }, groupNote(row, answer)) : null);
+  return el("tr", {}, el("th", { scope: "row" }, name, sideLine(row), below ? el("span", { class: "group-note-under" }, below) : null), answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) }), answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null, el("td", { class: "num group-value", text: groupValueText(value, each ? null : row.value_of) }), noted ? el("td", { class: "group-note" }, groupNote(row, answer)) : null);
 }
 
 /**
@@ -219,8 +240,9 @@ function groupTable(answer) {
   const head = ["ui.evaluate.groups.group", ...(answer.by === "size" ? [] : ["ui.evaluate.images"]), ...(answer.unit === "objects" ? ["ui.evaluate.groups.objects"] : []), METRICS[answer.metric]];
   const cells = head.map((key, index) => el("th", { scope: "col", class: index === 0 ? null : "num", text: t(key) }));
   const noted = answer.groups.some((row) => noteKey(row, answer.metric) !== null);
+  const each = oneClassEach(answer.groups);
   const note = noted ? el("th", { scope: "col", class: "group-note" }, el("span", { class: "sr-only", text: t("ui.evaluate.groups.note") })) : null;
-  return el("div", { class: "table-frame" }, el("table", { class: "table groups-table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.groups.caption") }), el("thead", {}, el("tr", {}, ...cells, note)), el("tbody", {}, ...answer.groups.map((row) => groupRow(row, answer, noted)))));
+  return el("div", { class: "table-frame" }, el("table", { class: "table groups-table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.groups.caption") }), el("thead", {}, el("tr", {}, ...cells, note)), el("tbody", {}, ...answer.groups.map((row) => groupRow(row, answer, noted, each)))));
 }
 
 /**
@@ -259,7 +281,7 @@ export function drawGroups(answer, projectId, measure = null) {
   const anyMeasured = answer.groups.some((row) => row.status === "measured");
   const calm = worse.length === 0 && anyMeasured ? el("p", { class: "muted", text: t("ui.evaluate.groups.none_worse") }) : null;
   const short = anyMeasured ? null : shortLine(answer.groups);
-  return [measured, cuts, groupTable(answer), overlap, ...worse, calm, short].filter(Boolean);
+  return [measured, oneClassLine(answer.groups), cuts, groupTable(answer), overlap, ...worse, calm, short].filter(Boolean);
 }
 
 /**

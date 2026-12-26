@@ -4335,6 +4335,7 @@
   "ui.evaluate.groups.short_whole": "Not enough data in the whole measure",
   "ui.evaluate.groups.whole_short": "The whole measure does not have enough data, so no group gets a number: only the counts are shown.",
   "ui.evaluate.groups.one_class": "(recall: one class)",
+  "ui.evaluate.groups.one_class_all": "Each group holds one class, so its number is the recall of that class.",
   "ui.evaluate.groups.none_worse": "No group is much worse than the rest.",
   "ui.evaluate.groups.overlap": "An image with several tags counts in each of its groups.",
   "ui.evaluate.groups.worse": "{metric} on {group} is {value}, against {rest} on the rest. The intervals do not overlap, so the model is much worse there.",
