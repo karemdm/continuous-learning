@@ -64,6 +64,11 @@ RUNNING = "running"  # the states of a run
 DONE = "done"
 CANCELLED = "cancelled"
 FAILED = "failed"
+READING = "reading"  # the steps of a learning, written in its run log as ``step``
+LEARNING = "learning"  # a learning from examples
+FINDING = "finding"  # a training of boxes, polygons or masks
+MEASURING = "measuring"
+WRITING = "writing"
 
 
 def current_path(project_dir: Path) -> Path:

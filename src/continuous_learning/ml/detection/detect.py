@@ -129,7 +129,11 @@ from continuous_learning.ml.versions.models import (
     write_card,
 )
 from continuous_learning.ml.versions.versions import (
+    FINDING,
+    MEASURING,
+    READING,
     TRAIN_ORIGIN,
+    WRITING,
     read_current,
     write_answers,
     write_order,
@@ -148,21 +152,6 @@ SUPPORT_FILE = (
 
 
 WEIGHTS_FOLDER = "weights"
-
-
-READING = "reading"  # the steps of a detection training, written in its run log as ``step``
-
-
-FINDING = "finding"
-
-
-MEASURING = "measuring"
-
-
-WRITING = "writing"
-
-
-STEPS = (READING, FINDING, MEASURING, WRITING)
 
 
 VALIDATION_VIEW = "validation.jsonl"  # a family that trains: the boxes of the validation images

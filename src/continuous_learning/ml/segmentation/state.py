@@ -94,18 +94,6 @@ WEIGHTS_FOLDER = "weights"
 MIN_CLASSES = 1
 
 
-READING = "reading"  # the steps of a segmentation training, written in its run log as ``step``
-
-
-FINDING = "finding"
-
-
-MEASURING = "measuring"
-
-
-WRITING = "writing"
-
-
 IOU = 0.5  # the overlap from which a mask or a region is right
 
 

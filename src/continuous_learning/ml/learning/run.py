@@ -24,10 +24,6 @@ from continuous_learning.ml.versions.models import HEAD_FILE
 from continuous_learning.ml.versions.versions import RunLog
 
 EVERYTHING = 10**9
-READING = "reading"  # the steps of a learning from examples, written in its run log as ``step``
-LEARNING = "learning"
-MEASURING = "measuring"
-WRITING = "writing"
 
 
 @dataclass

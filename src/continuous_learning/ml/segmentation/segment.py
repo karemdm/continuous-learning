@@ -119,14 +119,10 @@ from continuous_learning.ml.segmentation.measure import (
 from continuous_learning.ml.segmentation.region_order import region_order
 from continuous_learning.ml.segmentation.state import (
     BASELINE_FOLDER,
-    FINDING,
-    MEASURING,
-    READING,
     SUPPORT,
     VALIDATION,
     WEIGHTS_FOLDER,
     WRITES_ORDER,
-    WRITING,
     SegmentRun,
     is_segmenter,
     mask_support,
@@ -138,7 +134,11 @@ from continuous_learning.ml.segmentation.state import (
 from continuous_learning.ml.versions.lineage import version_lineage
 from continuous_learning.ml.versions.models import check_ids, reserve_number, version_dir, write_card
 from continuous_learning.ml.versions.versions import (
+    FINDING,
+    MEASURING,
+    READING,
     TRAIN_ORIGIN,
+    WRITING,
     write_answers,
     write_order,
     writes_suggestions,
