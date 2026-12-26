@@ -369,6 +369,15 @@ def test_the_source_must_exist_and_be_readable(tmp_path, yolo):
         check_source(str(tmp_path / "missing.json"))
 
 
+def test_the_folder_of_a_coco_or_cvat_export_is_read_as_its_file(tmp_path):
+    for name in ("annotations.json", "annotations.xml", "manifest.json"):
+        (tmp_path / name).write_text("{}", encoding="utf-8")
+    folder = tmp_path.resolve()
+    assert check_source(str(tmp_path)) == folder / "annotations.json"
+    assert check_source(str(tmp_path), "cvat") == folder / "annotations.xml"
+    assert check_source(str(tmp_path), "yolo") == folder
+
+
 def coco_scan(tmp_path, make_image):
     for number, name in enumerate("abc", start=1):
         make_image(tmp_path / f"{name}.jpg", seed=number, size=SIZE)

@@ -53,7 +53,8 @@ def test_the_preview_counts_shapes_and_refused(client, pid, coco):
 
 def test_the_preview_refuses_a_type_of_boxes_and_a_format_that_does_not_fit(client, pid, coco):
     assert preview(client, pid, coco, type="detection").status_code == 422
-    assert preview(client, pid, coco.parent, format="coco").status_code == 422
+    assert preview(client, pid, coco.parent, format="cvat").status_code == 422  # no annotations.xml
+    assert preview(client, pid, coco.parent).json()["images"] == 2  # an export folder: its annotations.json
     assert preview(client, pid, coco, format="voc").status_code == 422
     assert preview(client, pid, coco, type=None).status_code == 422
 

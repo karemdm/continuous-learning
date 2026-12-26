@@ -1,0 +1,1 @@
+- Import: choosing the folder of a COCO or CVAT export reads its annotations.json or annotations.xml, for boxes and shapes, instead of finding nothing.

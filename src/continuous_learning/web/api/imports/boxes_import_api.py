@@ -292,7 +292,7 @@ def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> Bo
     """
     project = projects.get(project_id)
     root = projects.workspace.root
-    source = check_source(body.path)
+    source = check_source(body.path, body.format)
     ensure_outside_workspace(source, root, body.path)
     ensure_confirmed(str(source), body.confirmed)
     require_type(project, body.type)
@@ -347,7 +347,7 @@ def import_boxes(
         BoxImportEmpty: (422) if the source gives no image (the message says what was looked for).
     """
     root = images.projects.workspace.root
-    source = check_source(body.path)
+    source = check_source(body.path, body.format)
     ensure_outside_workspace(source, root, body.path)
     ensure_confirmed(str(source), body.confirmed)
     annotation_format = detect_format(source, body.format)
