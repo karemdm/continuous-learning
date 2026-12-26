@@ -1,0 +1,1 @@
+- Data and Label: the "+ Class" filter button is hidden while the annotation type has no class, instead of opening an empty list.
