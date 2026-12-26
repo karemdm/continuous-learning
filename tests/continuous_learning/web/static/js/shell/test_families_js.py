@@ -142,7 +142,7 @@ def test_the_choice_of_the_picker_goes_in_the_address_without_values_it_cannot_u
     assert good == {"group": "dino", "network": "cls-memory-dinov2", "size": "s"}
     assert bad == {"group": None, "network": None, "size": None}
     assert mixed == {"group": "cnn", "network": "cls-memory-timm", "size": None}
-    assert written == {"tab": "train", "family": "dino", "network": "cls-memory-dinov2"}
+    assert written == {"family": "dino", "network": "cls-memory-dinov2"}
 
 
 @needs_node

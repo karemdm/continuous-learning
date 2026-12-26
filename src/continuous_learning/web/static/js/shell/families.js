@@ -499,9 +499,9 @@ export function readChoice(query, networks) {
 /**
  * Write the choice of the picker as query pairs (the parameters never go in the address).
  * @param {{group: string|null, network: string|null, size: string|null}} choice - the choice.
- * @returns {Object<string, string>} `{tab, family, network, size}` without the empty ones.
+ * @returns {Object<string, string>} `{family, network, size}` without the empty ones (the tab is in the path).
  */
 export function writeChoice(choice) {
-  const pairs = { tab: "train", family: choice.group ?? "", network: choice.network ?? "", size: choice.size ?? "" };
+  const pairs = { family: choice.group ?? "", network: choice.network ?? "", size: choice.size ?? "" };
   return Object.fromEntries(Object.entries(pairs).filter(([, value]) => value !== ""));
 }
