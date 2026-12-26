@@ -119,17 +119,28 @@ def test_every_progress_counts_against_the_images_a_person_can_label():
 
 
 @needs_node
-def test_a_project_whose_images_are_all_kept_to_measure_does_not_say_it_has_no_images():
+def test_a_place_whose_images_are_all_kept_to_measure_does_not_say_it_has_no_images_and_names_the_place():
     shown = dom_run(
         MODULE,
         SERVER
         + """
         const project = await mod.readProjectSummary("/api/projects/p1/types/classification");
         const task = await mod.readScopeSummary("/api/projects/p1/types/classification", { task: 3, job: null });
-        return [project.kept, task.kept, mod.noWorkKey({ kept: 200 }), mod.noWorkKey({ kept: 0 }), mod.noWorkKey({})];
+        return [project.kept, task.kept, mod.noWorkKey({ kept: 200 }), mod.noWorkKey({ kept: 0 }), mod.noWorkKey({}),
+          mod.noWorkKey({ kept: 2 }, { task: 3, job: null }), mod.noWorkKey({ kept: 2 }, { task: 3, job: 1 }),
+          mod.noWorkKey({ kept: 0 }, { task: 3, job: 1 })];
         """,
     )
-    assert shown == [6, 1, "ui.label.all_kept", "ui.label.no_images", "ui.label.no_images"]
+    assert shown == [
+        6,
+        1,
+        "ui.label.all_kept",
+        "ui.label.no_images",
+        "ui.label.no_images",
+        "ui.label.all_kept_task",
+        "ui.label.all_kept_job",
+        "ui.label.no_images",
+    ]
 
 
 def test_the_other_screens_count_their_progress_against_the_images_a_person_can_label():

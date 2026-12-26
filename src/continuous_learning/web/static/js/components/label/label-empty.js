@@ -11,6 +11,8 @@ const EMPTY_TITLES = {
   "ui.label.nothing_yet": "ui.label.nothing_yet_title",
   "ui.label.no_images": "ui.label.no_images_title",
   "ui.label.all_kept": "ui.label.all_kept_title",
+  "ui.label.all_kept_task": "ui.label.all_kept_title",
+  "ui.label.all_kept_job": "ui.label.all_kept_title",
 };
 
 /**
@@ -52,9 +54,10 @@ export function showLabelEmpty(root, signal, textKey, linkKey, href) {
  * @param {AbortSignal} signal - aborted when the person leaves the page.
  * @param {{total_images: number, kept?: number}} summary - the numbers of the screen (`readOpening`).
  * @param {Array} classes - the classes of the project.
+ * @param {{task: number, job: number|null}|null} scope - the task or the job, or null for the whole project.
  * @returns {boolean} true when an empty state was shown in place of the screen.
  */
-export function showNoWork(root, signal, summary, classes) {
+export function showNoWork(root, signal, summary, classes, scope) {
   if (classes.length === 0) {
     // no classes and no images: both steps at once
     const key = summary.total_images === 0 ? "ui.label.nothing_yet" : "ui.label.no_classes";
@@ -62,7 +65,7 @@ export function showNoWork(root, signal, summary, classes) {
     return true;
   }
   if (summary.total_images === 0) {
-    showLabelEmpty(root, signal, noWorkKey(summary), "ui.label.go_data", sectionHref("data"));
+    showLabelEmpty(root, signal, noWorkKey(summary, scope), "ui.label.go_data", sectionHref("data"));
     return true;
   }
   return false;

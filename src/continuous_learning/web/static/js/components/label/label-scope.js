@@ -133,13 +133,17 @@ function projectNumbers(summary) {
 }
 
 /**
- * Tell which sentence the Label screen shows when there is nothing to label: a project whose images are all kept to
- * measure has images, so it must not say that it has none.
+ * Tell which sentence the Label screen shows when there is nothing to label: a project, task or job whose images are
+ * all kept to measure has images, so it must not say that it has none, and it names the place that is empty.
  * @param {{kept?: number}} summary - the numbers of the screen (`readOpening`).
+ * @param {{task: number, job: number|null}|null} [scope] - the task or the job, or null for the whole project.
  * @returns {string} the key of the sentence.
  */
-export function noWorkKey(summary) {
-  return (summary.kept ?? 0) > 0 ? "ui.label.all_kept" : "ui.label.no_images";
+export function noWorkKey(summary, scope = null) {
+  if ((summary.kept ?? 0) === 0) {
+    return "ui.label.no_images";
+  }
+  return scope ? (scope.job === null ? "ui.label.all_kept_task" : "ui.label.all_kept_job") : "ui.label.all_kept";
 }
 
 /**

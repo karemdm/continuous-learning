@@ -1,0 +1,1 @@
+- Label opened on a task or a job whose images are all kept to measure names that task or job, and says how to find those images in Data.

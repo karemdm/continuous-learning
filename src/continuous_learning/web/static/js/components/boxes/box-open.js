@@ -57,7 +57,7 @@ export async function openScope(s) {
   if (s.signal.aborted) {
     return false;
   }
-  return !showNoWork(s.root, s.signal, s.summary, s.classes);
+  return !showNoWork(s.root, s.signal, s.summary, s.classes, s.scope);
 }
 
 /**
