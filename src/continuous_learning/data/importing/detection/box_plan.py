@@ -25,7 +25,7 @@ from continuous_learning.data.formats.coco import scan_coco
 from continuous_learning.data.formats.cvat import scan_cvat
 from continuous_learning.data.formats.labelme import scan_labelme
 from continuous_learning.data.formats.voc import scan_voc
-from continuous_learning.data.formats.yolo import scan_yolo
+from continuous_learning.data.formats.yolo import is_label_name, scan_yolo
 from continuous_learning.data.importing.classification.labeled_names import (
     Suggestion,
     normalize_name,
@@ -276,23 +276,21 @@ def check_source(path: str, requested: str | None = None) -> Path:
 
 
 def _folder_format(folder: Path) -> str:
-    """Tell the format of a folder: VOC when it has XML files, LabelMe when it has JSON files, else YOLO.
+    """Tell the format of a folder: YOLO when it has label files, else VOC (XML), LabelMe (JSON) or YOLO.
 
     Args:
         folder: the folder.
 
     Returns:
-        ``yolo`` as soon as a ``.txt`` file is under it; else ``voc`` when an ``.xml`` file is, else
-        ``labelme`` when a ``.json`` file is, else ``yolo``.
+        ``yolo`` as soon as a label ``.txt`` file is under it (a README or LICENSE is not one); else ``voc``
+        when an ``.xml`` file is, else ``labelme`` when a ``.json`` file is, else ``yolo``.
     """
     kinds: set[str] = set()
     for _, subfolders, files in os.walk(folder):
         subfolders[:] = [name for name in subfolders if not name.startswith(".")]
-        for name in files:
-            suffix = Path(name).suffix.lower()
-            if suffix == ".txt":
-                return YOLO
-            kinds.add(suffix)
+        if any(is_label_name(name) for name in files):
+            return YOLO
+        kinds.update(Path(name).suffix.lower() for name in files)
     if ".xml" in kinds:
         return VOC
     return LABELME if ".json" in kinds else YOLO
