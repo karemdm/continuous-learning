@@ -18,7 +18,6 @@ from continuous_learning.labeling.shapes.geometry import Mask
 
 MASK_BYTES_MAX = 16 * 1024 * 1024  # a PNG sent for one mask
 
-
 HASH_LENGTH = 16  # hex digits of the pixels' hash in the name of a mask file
 
 

@@ -43,7 +43,6 @@ THRESHOLD = 0.5
 Prompt = tuple[np.ndarray, np.ndarray]  # a squashed image (SIDE, SIDE, 3) and its mask (SIDE, SIDE)
 Prompts = dict[int, list[Prompt]]
 
-
 Candidates = dict[int, list[Any]]  # ``_shots.Candidates``: class position to its candidates
 
 

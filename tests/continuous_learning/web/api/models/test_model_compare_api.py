@@ -134,7 +134,6 @@ def test_a_version_that_is_not_current_can_be_deleted_and_its_number_is_never_us
 
 BOXES = "/types/detection"
 
-
 SHAPES = ([0.1, 0.1, 0.3, 0.3], [0.55, 0.5, 0.35, 0.4])
 
 

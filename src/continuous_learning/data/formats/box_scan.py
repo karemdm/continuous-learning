@@ -43,24 +43,17 @@ from continuous_learning.projects.image_records import EXTENSIONS, Candidate
 
 SHAPE = "box_shape"
 
-
 DATASET_FILE_MAX = 1024 * 1024 * 1024  # a file for a whole dataset (COCO, CVAT) larger than this is not read
-
 
 IMAGE_FILE_MAX = 64 * 1024 * 1024  # one file for one image (Pascal VOC, YOLO) larger than this is not read
 
-
 INVALID = "box_invalid"
-
 
 UNREADABLE = "box_unreadable"
 
-
 UNKNOWN_CATEGORY = "box_category_unknown"
 
-
 UNLISTED_IMAGE = "box_image_unlisted"
-
 
 Size = tuple[int, int]
 

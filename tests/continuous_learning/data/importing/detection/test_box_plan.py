@@ -29,9 +29,7 @@ from continuous_learning.projects.projects import Projects
 
 WAIT = 20
 
-
 SIZE = (100, 50)
-
 
 DETECTION = "detection"
 

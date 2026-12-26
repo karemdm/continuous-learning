@@ -59,7 +59,6 @@ from continuous_learning.projects.project_models import require_type
 
 BACKGROUND = "background"  # stratum of an image where no mapped value shows
 
-
 UNIT = "labels"  # unit of the progress while the images are labelled
 
 

@@ -71,7 +71,6 @@ from continuous_learning.projects.task_models import (
 
 RESTORED_NAME = "Restored from trash"
 
-
 Dropper = Callable[[str, Sequence[str]], Sequence[str]]
 """Takes images out of a project (the project id and the image ids) and gives back the ids it took."""
 

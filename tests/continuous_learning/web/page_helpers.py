@@ -12,7 +12,6 @@ from continuous_learning.web.pages import STATIC_DIR
 
 ASSET = re.compile(r'(?:href|src)="(/static/[^"?]+)')
 
-
 NODE = shutil.which("node")
 
 
@@ -60,7 +59,6 @@ def read_label_css():
 
 
 REVIEW_SHARED = ("review/review-scope.js", "conflict-dialog.js")
-
 
 LABEL_SCREEN_MODULES = (
     "label-answer.js",
@@ -138,7 +136,6 @@ BOX_REVIEW_MODULES = (
     "box-review-api.js",
 )
 
-
 BOX_EDITOR_MODULES = (
     "box-editor.js",
     "box-geometry.js",
@@ -148,14 +145,12 @@ BOX_EDITOR_MODULES = (
     "box-editor-pointer.js",
 )
 
-
 BOX_DIALOG_MODULES = (
     "boxes-dialog.js",
     "boxes-dialog-parts.js",
     "boxes-dialog-source.js",
     "boxes-dialog-preview.js",
 )
-
 
 BOX_SPLIT = {
     "box-review.js": BOX_REVIEW_MODULES,
@@ -212,12 +207,10 @@ def node_json(module: tuple[str, ...], names: str, expression: str):
 
 needs_node = pytest.mark.skipif(NODE is None, reason="Node is not installed")
 
-
 NETWORKS = (
     "const net = (id, group, approach = 'memory', extra = {}) => ({id, group, approach, variants: [{id: 's'}],"  # noqa: E501 (JavaScript)
     " ...extra});"
 )
-
 
 COMPONENTS = STATIC_DIR / "js" / "components"
 
@@ -249,18 +242,15 @@ RUN_ROWS = """[
    finished: "2026-01-01T09:00:00Z", epochs: 1, support: {images: 1}}
 ]"""
 
-
 MASK_NAMES = (
     "workSize, bitsFrom, unpack, stampSegment, fullResolution, combine, bitsHas, bitsExtent, maskChanged,"
     " stepSize, clampSize, sizeOfSlider, sliderOfSize, smoothPoint, ringOffset"
 )
 
-
 SAM_NAMES = (
     "candidateHint, candidateKey, decodeBody, isDrag, isWide, placeBeside, "
     "preparingText, relativeBox, stepCandidate"
 )
-
 
 CONVERT_NAMES = "polygonBits, ringsCross, simplifyOutline, simplifyRing"
 
@@ -295,9 +285,7 @@ def picture_floor(css: str) -> tuple[int, int]:
 
 GEOMETRY = ("components", "curation", "map-geometry.js")
 
-
 DOCS = Path(__file__).resolve().parents[3] / "docs"
-
 
 # copy the boxes of the previous labeled image
 COPY_KEYS = (
@@ -377,7 +365,6 @@ SHAPE_COPY_KEYS = (
     "ui.shapes.copy.pick.kind.polygon",
     "ui.shapes.copy.pick.kind.mask",
 )
-
 
 CATALOG_FILE = STATIC_DIR / "js" / "shell" / "key-catalog.js"
 
@@ -459,10 +446,8 @@ const shown = (root) => root.querySelector("#label-goto").value;  // the positio
 const settle = async () => { for (let k = 0; k < 8; k++) await tick(); };  // the calls of one answer are in
 """
 
-
 # The Label screen of a classification project (``label_fixture``).
 LABEL_FIXTURE = label_fixture()
-
 
 # Suggestions of a version on the three images of `LABEL_FIXTURE`: a Likely cat, a "don't know", a Likely dog.
 REVIEW_FIXTURE = r"""
@@ -486,7 +471,6 @@ const reviewRoutes = (over = {}) => labelRoutes({
   },
 });
 """
-
 
 # The Data page of a project mounted as the router does (after ``page_script()``): ``mountData(project, hash,
 # routes)`` gives the page, ``imageCalls()`` the queries of the image lists read and ``tabState(root)`` the

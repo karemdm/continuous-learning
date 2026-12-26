@@ -41,69 +41,47 @@ from continuous_learning.projects.image_records import Candidate
 
 MASKS = "masks"
 
-
 SHAPE_FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, MASKS, LABELME)
-
 
 RINGS = "rings"
 
-
 COCO_RLE = "coco_rle"
-
 
 CVAT_MASK = "cvat_mask"
 
-
 VALUES = "values"
-
 
 INSTANCE = "instance"  # the pixels of one object id of an instance mask file: one object, whatever its parts
 
-
 SHAPE_KIND = "shape_kind"
-
 
 SHAPE_INVALID = "shape_invalid"
 
-
 SHAPE_CROWD = "shape_crowd"
-
 
 SHAPE_EMPTY = "shape_empty"
 
-
 GREY_OR_COLOUR_CHANNELS = (1, 2, 3, 4)  # grey, grey and alpha, colour, colour and alpha
-
 
 RING_MIN = 3  # vertices of the smallest polygon
 
-
 RLE_BITS = 5  # bits of a run per character of a compressed COCO run-length
-
 
 RLE_MORE = 0x20  # the bit that says another character follows
 
-
 RLE_SIGN = 0x10  # the sign bit of the last character
-
 
 RLE_BASE = 48  # the character of the value 0
 
-
 Point = tuple[float, float]
-
 
 Ring = tuple[Point, ...]
 
-
 Rings = tuple[Ring, ...]
-
 
 CvatRuns = tuple[tuple[int, ...], int, int, int, int]  # counts, left, top, width, height
 
-
 FileValues = tuple[Path, tuple[int, ...]]  # the mask file and the values of the shape
-
 
 Geometry = Rings | Mapping[str, object] | CvatRuns | FileValues
 

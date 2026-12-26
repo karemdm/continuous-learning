@@ -7,7 +7,6 @@ from continuous_learning.projects.image_records import Candidate
 
 BOXES = "/types/detection"
 
-
 SHAPES = ([0.1, 0.1, 0.3, 0.3], [0.55, 0.5, 0.35, 0.4])
 
 

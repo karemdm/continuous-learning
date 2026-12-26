@@ -20,71 +20,52 @@ from continuous_learning.core.storage import JsonObject, Migration, identity_mig
 
 FORMAT_VERSION = 2
 
-
 LEGACY_VERSION = 1  # written while the project has only the classification type (readable by older versions)
-
 
 # Where the first versions kept the annotation types: read, never written (a task is a package of images)
 LEGACY_TYPES_KEY = "tasks"
 
-
 PROJECTS_FOLDER = "projects"
-
 
 TRASH_FOLDER = "trash"
 
-
 PROJECT_FILE = "project.json"
 
-
 PROJECT_COUNTER = "project"
-
 
 # The form of a project id: ``p`` and the counter, at least four digits (``p0001``); nothing else is one.
 PROJECT_ID_PATTERN = re.compile(r"p[0-9]{4,}")
 
-
 NAME_MAX = 80
-
 
 # Unicode categories a name cannot have: control (Cc), invisible format such as text direction and zero width
 # (Cf), surrogates (Cs), line and paragraph separators (Zl, Zp).
 FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 
-
 DESCRIPTION_MAX = 500
 CLASS_DESCRIPTION_MAX = 300  # the description of a class: how to label it, shown as a hint
 INSTRUCTIONS_MAX = 5000  # the labeling instructions of a project
 
-
 CLASSIFICATION = "classification"
-
 
 DETECTION = "detection"
 
-
 ANOMALY = "anomaly"
-
 
 # One annotation type of polygons and masks, one object each; instance or semantic is the output of the model
 SEGMENTATION = "segmentation"
 OBJECT_ID_PREFIX = "o"  # the ids of the boxes, polygons and masks of a label: ``o1``, ``o2``, ...
-
 
 # The classes an anomaly type starts with: the reserved **Normal** (the images that look right; fixed name, it
 # cannot be renamed or deleted and is always first) and a first defect class. Every class but Normal means
 # "abnormal". Colours are two of the palette of ``classes.py``.
 NORMAL_NAME = "Normal"
 
-
 NORMAL_COLOR = "#00a37a"
-
 
 DEFECT_NAME = "Defect"
 
-
 DEFECT_COLOR = "#d9480f"
-
 
 # Every annotation type kind the data model knows (the functionalities of docs/models), in display order. An
 # annotation type id is its kind: a project has at most one annotation type of each.

@@ -23,7 +23,6 @@ from continuous_learning.labeling.shapes.shapes import (
 
 WIDTH, HEIGHT = 120, 80
 
-
 STAMP = "2026-12-04T10:00:00+00:00"
 
 

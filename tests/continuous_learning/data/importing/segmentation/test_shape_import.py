@@ -31,15 +31,11 @@ from continuous_learning.projects.projects import Projects
 
 WIDTH, HEIGHT = 60, 40
 
-
 WAIT = 30
-
 
 SEGMENTATION = "segmentation"
 
-
 CELL_RECT = (4, 4, 24, 24)
-
 
 DUST_RECT = (16, 10, 40, 30)
 

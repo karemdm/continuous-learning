@@ -60,7 +60,6 @@ const ev = (type, x, y, extra = {}) => {
 };
 """
 
-
 BUILD = """
 const host = makeHost();
 const s = (await import(STATE)).createState(host);

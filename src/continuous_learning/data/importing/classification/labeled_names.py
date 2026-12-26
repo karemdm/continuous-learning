@@ -18,11 +18,9 @@ NO_CLASS = ""  # in a plan: import the file with no label
 NONE_NAME = "_none"
 SEPARATORS = "_- ."  # a prefix of names ends at one of these (``MT_``, ``class-``, ``img.``)
 
-
 # Words that name the images with no defect (``MT_Free``, ``good``, ``OK``): in an anomaly project a name with
 # one of them is proposed for Normal and every other name for a defect class.
 NORMAL_WORDS = frozenset({"normal", "good", "free", "ok", "nodefect", "defectfree", "healthy", "bom", "boa"})
-
 
 # Names (whole; case, accents and the separators ``_``, ``-`` and ``.`` do not matter) of a folder of
 # images with no label: the folder of an export (``_unlabeled``) and the names people give to such a folder.

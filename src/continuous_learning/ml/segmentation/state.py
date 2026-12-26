@@ -81,24 +81,17 @@ OUTPUTS: dict[str, tuple[str, str]] = {  # what a family produces -> (kind of su
     "region_probs": (KIND_REGION, REGIONS_FOLDER),
 }
 
-
 VALIDATION = "validation."  # the prefix of the folder of the predictions on the validation images
-
 
 SUPPORT = "support."  # the prefix of the folder of the support images scored leaving each image out
 
-
 WEIGHTS_FOLDER = "weights"
-
 
 MIN_CLASSES = 1
 
-
 IOU = 0.5  # the overlap from which a mask or a region is right
 
-
 BASELINE_FOLDER = "baseline"  # in the run folder: the files of the position prior of a version of regions
-
 
 # The most useful order of regions is kept only when it saves labels against random order; the replay of
 # tools/eval/segmentation/order.py did not show a steady saving, so a version keeps none

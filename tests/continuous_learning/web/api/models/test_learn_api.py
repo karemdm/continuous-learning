@@ -18,9 +18,7 @@ from continuous_learning.ml.versions.versions import write_current
 
 TYPE = "types/classification"
 
-
 ANOMALY_TYPE = "types/anomaly"
-
 
 FAKE_ANOMALY = Path(__file__).parents[3] / "ml" / "fake_anomaly.py"
 

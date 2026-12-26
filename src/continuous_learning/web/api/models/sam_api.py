@@ -57,12 +57,9 @@ from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 
-
 MAX_PREPARE = 4  # images prepared in one call: the one on screen and the next ones
 
-
 MAX_POINTS = 64  # clicks in one prompt
-
 
 PNG_TEXT_MAX = (MASK_BYTES_MAX * 4) // 3 + 4  # base64 of the largest PNG of a mask
 

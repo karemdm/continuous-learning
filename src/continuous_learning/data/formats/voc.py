@@ -51,9 +51,7 @@ from continuous_learning.projects.project_models import ProjectClass
 
 ROOT_TAG = "annotation"
 
-
 POLYGON_TAGS: frozenset[str] = frozenset({"polygon", "segmentation"})
-
 
 SIBLING_FOLDERS: tuple[str, ...] = ("images", "JPEGImages")
 

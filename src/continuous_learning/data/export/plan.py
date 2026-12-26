@@ -38,45 +38,31 @@ from continuous_learning.projects.tasks import Tasks
 
 EXPORT_DATASET = "export_dataset"
 
-
 FORMAT_VERSION = 1
-
 
 FOLDERS = "folders"
 
-
 CSV = "csv"
-
 
 LAYOUTS: tuple[str, ...] = (FOLDERS, CSV)
 
-
 ALL = "all"
-
 
 LABELED = "labeled"
 
-
 SELECTED = "selected"
-
 
 SCOPES: tuple[str, ...] = (ALL, LABELED, SELECTED)
 
-
 IMAGES_FOLDER = "images"
-
 
 MASKS_FOLDER = "masks"
 
-
 UNLABELED_FOLDER = UNLABELED_NAME
-
 
 CSV_FILE = "labels.csv"
 
-
 MANIFEST_FILE = "manifest.json"
-
 
 BOX_FILES: dict[str, str] = {
     box_formats.COCO: box_formats.COCO_FILE,
@@ -85,7 +71,6 @@ BOX_FILES: dict[str, str] = {
     box_formats.VOC: box_formats.VOC_FOLDER,
     box_formats.LABELME: box_formats.LABELME_FOLDER,
 }
-
 
 SHAPE_FILES: dict[str, str] = {
     box_formats.COCO: box_formats.COCO_FILE,
@@ -96,9 +81,7 @@ SHAPE_FILES: dict[str, str] = {
     shape_formats.MASK_CLASSES: shape_formats.MASKS_FOLDER,
 }
 
-
 CSV_COLUMNS: tuple[str, ...] = ("image_id", "file", "class_id", "class_name", "source")
-
 
 # Added to the CSV when an image has a class kept to measure, as ``class_id`` and ``class_name`` for its label
 REFERENCE_COLUMNS: tuple[str, ...] = ("reference_class_id", "reference_class_name")
@@ -106,36 +89,27 @@ REFERENCE_COLUMNS: tuple[str, ...] = ("reference_class_id", "reference_class_nam
 # an older export gave it
 REFERENCE_NAME_COLUMNS: tuple[str, ...] = ("reference_class_name", "reference_class")
 
-
 TAGS_COLUMN = (
     "tags"  # added to the CSV when an image has a tag; the tags of an image joined by TAGS_SEPARATOR
 )
 
-
 TAGS_SEPARATOR = ";"
-
 
 FAILED_KEPT = 200  # images that could not be copied listed in the result; the count covers all
 
-
 NAME_LIMIT = 120  # characters of a class folder or of a file stem
-
 
 BUSY_REASON = "export"
 
-
 SHARING_VIOLATION = 32  # the Windows error of a file another program has open
-
 
 INVALID_CHARACTERS = re.compile(
     r'[<>:"/\\|?*\x00-\x1f\x7f-\x9f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]'
 )  # forbidden by Windows, control, text-direction and zero-width characters
 
-
 RESERVED_NAMES = frozenset(
     {"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)), *(f"lpt{n}" for n in range(1, 10))}
 )
-
 
 SAME_FORMAT: dict[str, frozenset[str]] = {
     ".jpg": frozenset({".jpg", ".jpeg"}),

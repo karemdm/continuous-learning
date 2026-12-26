@@ -27,12 +27,9 @@ from continuous_learning.ml.workers._common import BANK_FILE
 # tools/eval/anomaly/order.py did not, so the version keeps none (docs/models/anomaly.md)
 WRITES_ORDER = False
 
-
 MAPS_FOLDER = "maps"  # in the version folder: the map of every image it suggested for or labelled a defect
 
-
 OUT = "out"
-
 
 SHARE_Z = (
     1.959964  # the Wilson interval of the shares at the threshold: 95%, the confidence of ``measure.py``

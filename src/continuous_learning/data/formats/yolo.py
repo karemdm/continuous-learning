@@ -60,24 +60,17 @@ from continuous_learning.projects.project_models import ProjectClass
 
 NAMES_FILES: tuple[str, ...] = ("classes.txt", "obj.names", "data.yaml", "dataset.yaml", "data.yml")
 
-
 LABELS = "labels"
-
 
 IMAGES = "images"
 
-
 BOX_VALUES = 5  # class cx cy w h
-
 
 WITH_CONFIDENCE = 6
 
-
 MIN_POLYGON_VALUES = 6  # three points, x and y of each
 
-
 KEY_LINE = re.compile(r"^names\s*:\s*(.*)$")
-
 
 ITEM_LINE = re.compile(r"^\s+(?:-\s*(?P<item>.+)|(?P<index>\d+)\s*:\s*(?P<name>.+))$")
 

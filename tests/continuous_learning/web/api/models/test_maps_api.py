@@ -15,9 +15,7 @@ from continuous_learning.ml.versions.models import read_card, version_dir
 
 TYPE = "types/classification"
 
-
 ANOMALY_TYPE = "types/anomaly"
-
 
 FAKE_ANOMALY = Path(__file__).parents[3] / "ml" / "fake_anomaly.py"
 

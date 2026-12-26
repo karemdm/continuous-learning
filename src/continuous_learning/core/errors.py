@@ -14,25 +14,19 @@ from typing import Any
 
 LOGGER = logging.getLogger(__name__)
 
-
 LANGUAGES: tuple[str, ...] = ("pt", "en")
-
 
 DEFAULT_LANGUAGE = "en"
 
-
 UNKNOWN_CODE = "unknown"
-
 
 # Values for the placeholders of a text. A value may also be JSON (a dict or a list) that only the interface
 # reads, like the current label inside ``label_conflict``; the texts use plain values only.
 Params = dict[str, Any]
 
-
 # Values that may hold a path of the file system or the text of a failure (an exception, the last lines of a
 # worker): they go to the log only, never to a response, a job or a text of the interface.
 PRIVATE_PARAMS: frozenset[str] = frozenset({"path", "parent", "stderr", "message"})
-
 
 # Codes whose ``reason`` is the text of a failure, so private too (elsewhere it is a word like ``import``).
 PRIVATE_REASON_CODES: frozenset[str] = frozenset(
@@ -279,7 +273,6 @@ IMAGE_REFUSAL_CODES: frozenset[str] = frozenset(
     }
 )
 
-
 # Codes of the ML plumbing (workers, devices, families). A worker may report any of them in an ``error`` line.
 ML_ERROR_CODES: frozenset[str] = frozenset(
     {
@@ -331,7 +324,6 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "sam_decode_failed",
     }
 )
-
 
 # Every code that can be raised; the i18n parity test requires a text in each language for all of them.
 ERROR_CODES: frozenset[str] = frozenset(

@@ -14,9 +14,7 @@ from continuous_learning.projects.image_records import ImageRecord
 
 BY_PART = "part"  # how the leave-one-out scores were made: what was left out with each Normal image
 
-
 BY_NEAR_DUPLICATE = "near_duplicate"
-
 
 BY_IMAGE = "image"
 

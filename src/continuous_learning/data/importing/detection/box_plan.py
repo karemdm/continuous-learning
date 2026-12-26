@@ -38,15 +38,11 @@ from continuous_learning.projects.project_models import DETECTION, ProjectClass
 
 BOX_VALUES = 4  # numbers of a box: x, y, width, height
 
-
 REFUSED_KEPT = 200  # refused boxes listed with their image in the result; the counts always cover all
-
 
 BOX_DEGENERATE = "box_degenerate"  # the reason code of a box with no area
 
-
 BOX_OUTSIDE = "box_outside"  # the reason code of a box with nothing inside the image
-
 
 SUFFIX_FORMATS: dict[str, str] = {".json": COCO, ".xml": CVAT}
 

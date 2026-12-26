@@ -39,12 +39,9 @@ from continuous_learning.projects.project_models import (
 
 KEEP = "keep"
 
-
 REPLACE = "replace"
 
-
 CONFLICTS_KEPT = 200  # conflicts (and missing files) listed in the result; the counts always cover all
-
 
 MISSING_KEPT = 200
 

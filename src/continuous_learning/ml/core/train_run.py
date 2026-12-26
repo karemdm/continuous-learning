@@ -28,9 +28,7 @@ from continuous_learning.ml.versions.versions import FINETUNE_RUN, RunLog
 
 TRAIN = "ml_train"
 
-
 PREDICT = "ml_predict"
-
 
 MEASURE = "ml_measure"
 

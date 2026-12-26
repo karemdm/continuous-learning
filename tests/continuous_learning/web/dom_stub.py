@@ -510,7 +510,6 @@ PAGE_BUILDER = (
     "};\n"
 )
 
-
 # a 2D context that draws nothing: a canvas of a whole screen can be painted (its pixels stay empty)
 CANVAS_2D = """
 const NO_OP = () => {};
