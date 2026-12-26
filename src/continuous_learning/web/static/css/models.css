@@ -124,7 +124,7 @@
 .chart-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-4); inline-size: 100%; }
 .chart-figure { margin: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); min-inline-size: 0; }
 .chart-title { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-base); font-weight: var(--weight-medium); }
-.chart-last { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.chart-last { font-variant-numeric: tabular-nums; }
 .chart { display: block; inline-size: 100%; block-size: auto; max-block-size: 14rem; }
 .chart-grid { stroke: var(--border); stroke-width: 1; }
 .chart-tick { fill: var(--muted); font-size: 11px; font-family: var(--font); }
