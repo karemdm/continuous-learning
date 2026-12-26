@@ -15,6 +15,7 @@
   "error.app_open_on_other_port": "O app já está aberto com esta pasta de dados na porta {port}: abra {url}.",
   "error.server_not_listening": "O app está aberto com esta pasta de dados na porta {port}, mas não responde: ele ainda está iniciando. Tente de novo em instantes.",
   "error.server_on_other_port": "O app está aberto com esta pasta de dados na porta {served}, não na {port}. Rode o comando de novo com --port {served}.",
+  "error.server_on_other_host": "A pasta de dados está em uso pelo app de outra máquina (“{host}”) que a compartilha. Feche o app lá ou use outra pasta de dados.",
   "error.server_other_workspace": "O app na porta {port} está aberto com outra pasta de dados. Informe em --port a porta do app aberto com esta pasta de dados ou feche esse app.",
   "error.server_not_running": "Nada responde na porta {port}, então não há app para parar nela. Informe em --port a porta do app.",
   "error.server_lost": "O app na porta {port} parou de responder antes de o comando terminar. Inicie-o de novo e veja jobs list antes de rodar o comando outra vez.",

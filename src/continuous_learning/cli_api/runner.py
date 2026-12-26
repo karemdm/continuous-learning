@@ -7,6 +7,7 @@ the settings refused (the text goes to stderr; with ``--json`` stderr holds ``{"
 
 import argparse
 import json
+import socket
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import replace
@@ -23,7 +24,12 @@ from continuous_learning.core.config import (
     parse_workspace,
 )
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_projects import ServerNotListening, ServerOnOtherPort, WorkspaceInUse
+from continuous_learning.core.errors_projects import (
+    ServerNotListening,
+    ServerOnOtherHost,
+    ServerOnOtherPort,
+    WorkspaceInUse,
+)
 
 OK = 0
 FAILED = 1
@@ -248,6 +254,19 @@ def fail(error: ApiError | AppError, language: str, as_json: bool) -> int:
     return FAILED
 
 
+def held_here(error: WorkspaceInUse, port: int) -> bool:
+    """Tell whether the holder of the workspace may be a server of this machine that is still starting.
+
+    Args:
+        error: the refusal of the workspace.
+        port: the port the command asked.
+
+    Returns:
+        True when the holder runs on this machine and serves the asked port.
+    """
+    return bool(error.params["host"] == socket.gethostname() and error.params["port"] == port)
+
+
 def held_refusal(error: WorkspaceInUse, port: int) -> AppError:
     """Say why a command cannot use the workspace another instance holds.
 
@@ -256,9 +275,13 @@ def held_refusal(error: WorkspaceInUse, port: int) -> AppError:
         port: the port the command asked.
 
     Returns:
-        ``error`` itself when the holder serves nothing (another command), ``ServerOnOtherPort`` when it
-        serves on another port, else ``ServerNotListening`` (it serves on this port but does not answer).
+        ``ServerOnOtherHost`` when the holder runs on another machine (its port cannot be waited for from
+        here), ``error`` itself when the holder serves nothing (another command), ``ServerOnOtherPort``
+        when it serves on another port, else ``ServerNotListening`` (it serves on this port but does not
+        answer).
     """
+    if error.params["host"] != socket.gethostname():
+        return ServerOnOtherHost(error.params["host"])
     served = error.params["port"]
     if served is None:
         return error
@@ -288,7 +311,7 @@ def run_command(args: argparse.Namespace, action: Action, formatter: Formatter) 
         with connect(settings) as transport:
             result = action(transport, args)
     except WorkspaceInUse as error:
-        if error.params["port"] == settings.port and wait_for_server(settings):  # it was only starting
+        if held_here(error, settings.port) and wait_for_server(settings):  # it was only starting
             return run_command(args, action, formatter)
         return fail(held_refusal(error, settings.port), settings.language, args.json)
     except (ApiError, AppError) as error:
