@@ -20,7 +20,9 @@ from continuous_learning.core.storage import replace_file, utc_now
 from continuous_learning.data.media.image_collect import (
     batch_size,
     clean_upload_name,
+    common_folder,
     hash_file,
+    inner_path,
     now_group,
     upload_folder,
 )
@@ -184,7 +186,9 @@ class ImageIngest(ImageStore):
         Returns:
             The report.
         """
-        run = ImportRun(dict(self.load(project_id)), ImportReport(ignored=ignored))
+        run = ImportRun(
+            dict(self.load(project_id)), ImportReport(ignored=ignored), root=common_folder(candidates)
+        )
         places = [(item.folder or item.group, item.name) for item in candidates]
         pairs = find_pairs(places) if detect_masks else Pairs()
         masks_of = pairs.of_image()
@@ -469,7 +473,9 @@ class ImageIngest(ImageStore):
         if is_new:
             run.known[existing.id] = replace(existing, aliases=(*existing.aliases, candidate.name))
             run.dirty += 1
-        run.report.duplicates.append(Duplicate(existing.id, candidate.name, is_new))
+        run.report.duplicates.append(
+            Duplicate(existing.id, candidate.name, is_new, inner_path(candidate, run.root))
+        )
 
     def _store(self, path: Path, image_id: str) -> ImageInfo:
         """Put the original in the store (when it is not there yet) and make its thumbnail.

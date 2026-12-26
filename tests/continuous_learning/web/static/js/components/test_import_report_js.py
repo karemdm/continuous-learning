@@ -149,3 +149,31 @@ def test_a_report_that_became_a_toast_goes_away_by_itself_unless_it_is_in_use():
         """,
     )
     assert shown == {"docked": True, "waiting": 0, "after": 1, "kept": 1}
+
+
+@needs_node
+def test_duplicates_say_each_reason_once_over_the_paths_of_their_files():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const duplicates = [
+          { name: "a.jpg", path: "train/a.jpg", alias: false },
+          { name: "a.jpg", path: "val/a.jpg", alias: false },
+          { name: "b.jpg", path: "b.jpg", alias: true },
+        ];
+        const card = report({ counts: counts({ duplicates: 3 }), duplicates });
+        const list = card.querySelector(".refused-details-dup");
+        return list.querySelectorAll("li").map((item) => [item.className, item.textContent]);
+        """,
+    )
+    assert shown == [
+        ["refused-heading", "Already in the project (same content)."],
+        ["refused-item", "train/a.jpg"],
+        ["refused-item", "val/a.jpg"],
+        [
+            "refused-heading",
+            "Already in the project (same content); this name was added to it as another name.",
+        ],
+        ["refused-item", "b.jpg"],
+    ]

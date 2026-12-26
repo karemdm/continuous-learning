@@ -3,7 +3,7 @@
 import hashlib
 import os
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
@@ -121,6 +121,41 @@ def collect(paths: Iterable[Path]) -> Collected:
                     if len(ignored_names) < IGNORED_KEPT:
                         ignored_names.append(name)
     return Collected(candidates, ignored, tuple(ignored_names))
+
+
+def common_folder(candidates: Sequence[Candidate]) -> str:
+    """Find the folder that holds every file read from disk (an upload names its files itself).
+
+    Args:
+        candidates: the files of an import.
+
+    Returns:
+        The deepest folder that holds them all; empty when there is none (no such file, or several drives).
+    """
+    folders = [str(item.path.parent) for item in candidates if not item.source]
+    try:
+        return os.path.commonpath(folders) if folders else ""
+    except ValueError:  # files of several drives share no folder
+        return ""
+
+
+def inner_path(candidate: Candidate, root: str) -> str:
+    """Name a file by where it was inside the import, so files of one name in two folders differ.
+
+    Args:
+        candidate: the file.
+        root: the folder that holds every file of the import (see ``common_folder``).
+
+    Returns:
+        The path of an upload as the browser gave it, the path inside ``root`` with ``/``, or the file name
+        when the file is not inside ``root``.
+    """
+    if candidate.source:
+        return candidate.source
+    try:
+        return candidate.path.relative_to(root).as_posix() if root else candidate.name
+    except ValueError:  # not inside the root
+        return candidate.name
 
 
 def check_folder(path: str) -> Path:

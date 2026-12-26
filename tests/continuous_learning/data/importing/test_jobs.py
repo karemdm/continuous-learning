@@ -96,7 +96,7 @@ def wait_until_done(queue, job_id, done):
 def test_report_result_has_the_counts_and_the_refused_files():
     report = ImportReport(
         added=[Added("a", "a.jpg")],
-        duplicates=[Duplicate("a", "b.jpg", True), Duplicate("a", "c.jpg", False)],
+        duplicates=[Duplicate("a", "b.jpg", True), Duplicate("a", "c.jpg", False, "day/c.jpg")],
         refused=[Refusal("d.png", "corrupted_image"), Refusal("e.png", "image_too_large", {"pixels": 9})],
         ignored=3,
     )
@@ -115,7 +115,10 @@ def test_report_result_has_the_counts_and_the_refused_files():
             {"name": "e.png", "code": "image_too_large", "params": {"pixels": 9}},
         ],
         "refused_omitted": 0,
-        "duplicates": [{"name": "b.jpg", "alias": True}, {"name": "c.jpg", "alias": False}],
+        "duplicates": [
+            {"name": "b.jpg", "path": "b.jpg", "alias": True},
+            {"name": "c.jpg", "path": "day/c.jpg", "alias": False},
+        ],
         "duplicates_omitted": 0,
         "ignored": [],
         "ignored_omitted": 3,
@@ -152,7 +155,7 @@ def test_import_folder_as_a_job(queue, store, pid, folder):
         "masks_unsure": 0,
     }
     assert ended.result["refused"] == [{"name": "broken.png", "code": "not_an_image", "params": {}}]
-    assert ended.result["duplicates"] == [{"name": "copy.jpg", "alias": True}]
+    assert ended.result["duplicates"] == [{"name": "copy.jpg", "path": "copy.jpg", "alias": True}]
     assert ended.result["ignored"] == ["readme.txt"] and ended.result["ignored_omitted"] == 0
     assert len(store.load(pid)) == 6
 

@@ -13,7 +13,9 @@ from continuous_learning.data.media.image_collect import (
     check_folder,
     clean_upload_name,
     collect,
+    common_folder,
     hash_file,
+    inner_path,
     upload_folder,
 )
 from continuous_learning.projects.image_records import BATCH, Candidate
@@ -92,3 +94,19 @@ def test_upload_folder_keeps_only_safe_folder_parts(path, folder):
 def test_a_relative_import_folder_is_refused():
     with pytest.raises(FolderNotAbsolute):
         image_collect.check_folder(".")
+
+
+def test_a_file_is_named_by_its_path_inside_the_folder_that_holds_the_import(tmp_path):
+    files = [
+        Candidate(tmp_path / "a" / "x.jpg", "x.jpg", ""),
+        Candidate(tmp_path / "b" / "c" / "x.jpg", "x.jpg", ""),
+    ]
+    upload = Candidate(tmp_path / "spool" / "1.jpg", "1.jpg", "upload-1", "day/1.jpg")
+    root = common_folder(
+        [*files, upload]
+    )  # an upload names its files itself: its spool is not a folder of the import
+    assert root == str(tmp_path)
+    assert [inner_path(item, root) for item in (*files, upload)] == ["a/x.jpg", "b/c/x.jpg", "day/1.jpg"]
+    assert common_folder([upload]) == ""
+    assert inner_path(files[0], "") == "x.jpg"
+    assert inner_path(files[0], str(tmp_path / "b")) == "x.jpg"  # not inside: the name alone
