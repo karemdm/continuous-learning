@@ -1,0 +1,1 @@
+- Internal: the mask checks of the geometry scan have one entry point, the sizes of the parts of a mask.
