@@ -168,6 +168,13 @@ def test_a_missing_or_broken_body_is_invalid_request(client):
     assert nothing.status_code == 422 and nothing.json()["params"] == {"fields": "body"}
 
 
+def test_a_form_body_that_cannot_be_parsed_is_invalid_request(client):
+    headers = {"Content-Type": "multipart/form-data"}  # no boundary
+    broken = client.post("/api/projects/p0001/images/upload", content=b"garbage", headers=headers)
+    assert broken.status_code == 422
+    assert broken.json()["code"] == "invalid_request" and broken.json()["params"] == {"fields": "body"}
+
+
 def test_a_value_outside_a_list_names_the_allowed_values(client):
     pid = client.post("/api/projects", json={"name": "P"}).json()["id"]
     response = client.get(f"/api/projects/{pid}/images", params={"sort": "size"})
